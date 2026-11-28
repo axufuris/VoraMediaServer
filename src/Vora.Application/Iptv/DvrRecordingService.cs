@@ -88,13 +88,15 @@ public class DvrRecordingService : IDvrRecordingService
     private readonly ConcurrentDictionary<Guid, ActiveRecording> _activeRecordings = new();
     private readonly IServiceProvider _serviceProvider;
     private readonly ITunerRegistry _tunerRegistry;
+    private readonly ILiveInputResolver _liveInputs;
     private readonly StoragePathsOptions _storagePaths;
     private readonly ILogger<DvrRecordingService> _logger;
 
-    public DvrRecordingService(IServiceProvider serviceProvider, ITunerRegistry tunerRegistry, IOptions<StoragePathsOptions> storagePaths, ILogger<DvrRecordingService> logger)
+    public DvrRecordingService(IServiceProvider serviceProvider, ITunerRegistry tunerRegistry, ILiveInputResolver liveInputs, IOptions<StoragePathsOptions> storagePaths, ILogger<DvrRecordingService> logger)
     {
         _serviceProvider = serviceProvider;
         _tunerRegistry = tunerRegistry;
+        _liveInputs = liveInputs;
         _storagePaths = storagePaths.Value;
         _logger = logger;
     }
@@ -228,7 +230,8 @@ public class DvrRecordingService : IDvrRecordingService
 
         while (DateTime.UtcNow < endTime && !token.IsCancellationRequested)
         {
-            var process = new Process { StartInfo = BuildRecordingProcessInfo(upstream.Url, upstream.Policy) };
+            var input = await _liveInputs.ResolveAsync(upstream, token);
+            var process = new Process { StartInfo = BuildRecordingProcessInfo(input, upstream.Policy) };
             activeRec.AttachProcess(process);
             process.Start();
 
@@ -255,7 +258,7 @@ public class DvrRecordingService : IDvrRecordingService
         }
     }
 
-    internal static ProcessStartInfo BuildRecordingProcessInfo(string streamUrl, IptvRequestPolicy policy)
+    internal static ProcessStartInfo BuildRecordingProcessInfo(LiveInput input, IptvRequestPolicy policy)
     {
         var psi = new ProcessStartInfo
         {
@@ -265,15 +268,7 @@ public class DvrRecordingService : IDvrRecordingService
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        psi.ArgumentList.Add("-reconnect");
-        psi.ArgumentList.Add("1");
-        psi.ArgumentList.Add("-reconnect_streamed");
-        psi.ArgumentList.Add("1");
-        psi.ArgumentList.Add("-reconnect_delay_max");
-        psi.ArgumentList.Add("5");
-        foreach (var option in policy.FfmpegInputOptions()) psi.ArgumentList.Add(option);
-        psi.ArgumentList.Add("-i");
-        psi.ArgumentList.Add(policy.FfmpegInputUrl(streamUrl));
+        foreach (var argument in input.FfmpegArguments(policy)) psi.ArgumentList.Add(argument);
         psi.ArgumentList.Add("-fflags");
         psi.ArgumentList.Add("+genpts");
         psi.ArgumentList.Add("-c");

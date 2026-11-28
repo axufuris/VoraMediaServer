@@ -71,6 +71,7 @@ public class IptvManager : IIptvManager
     private readonly IEncodeSlots _encodeSlots;
     private readonly IIptvChannelLoader _channelLoader;
     private readonly IIptvUpstreamResolver _upstreamResolver;
+    private readonly ILiveInputResolver _liveInputs;
     private readonly IIptvSecretProtector _secretProtector;
     private readonly ILogger<IptvManager> _logger;
 
@@ -86,6 +87,7 @@ public class IptvManager : IIptvManager
         IEncodeSlots encodeSlots,
         IIptvChannelLoader channelLoader,
         IIptvUpstreamResolver upstreamResolver,
+        ILiveInputResolver liveInputs,
         IIptvSecretProtector secretProtector,
         ILogger<IptvManager> logger)
     {
@@ -100,6 +102,7 @@ public class IptvManager : IIptvManager
         _encodeSlots = encodeSlots;
         _channelLoader = channelLoader;
         _upstreamResolver = upstreamResolver;
+        _liveInputs = liveInputs;
         _secretProtector = secretProtector;
         _logger = logger;
     }
@@ -704,7 +707,8 @@ public class IptvManager : IIptvManager
         var outputPath = Path.Combine(sessionPath, PlaylistFileName).Replace("\\", "/");
         var segmentPath = Path.Combine(sessionPath, SegmentFilePattern).Replace("\\", "/");
 
-        var process = BuildTimeshiftProcess(upstream.Url, upstream.Policy, outputPath, segmentPath, video, kind == LiveSessionKind.Remux);
+        var input = await _liveInputs.ResolveAsync(upstream);
+        var process = BuildTimeshiftProcess(input, upstream.Policy, outputPath, segmentPath, video, kind == LiveSessionKind.Remux);
 
         await _timeshiftCoordinator.StopAsync(profileId);
         var share = new LiveSessionShare(channelId, video.Encodes ? encode : null, source);
@@ -823,7 +827,7 @@ public class IptvManager : IIptvManager
         }
     }
 
-    internal static Process BuildTimeshiftProcess(string streamUrl, IptvRequestPolicy policy, string outputPath, string segmentPath, TimeshiftVideoArguments video, bool rollingWindow = false)
+    internal static Process BuildTimeshiftProcess(LiveInput input, IptvRequestPolicy policy, string outputPath, string segmentPath, TimeshiftVideoArguments video, bool rollingWindow = false)
     {
         var process = new Process
         {
@@ -842,11 +846,7 @@ public class IptvManager : IIptvManager
         args.Add("-nostats");
         args.Add("-loglevel"); args.Add("warning");
         foreach (var argument in video.BeforeInput) args.Add(argument);
-        args.Add("-reconnect"); args.Add("1");
-        args.Add("-reconnect_streamed"); args.Add("1");
-        args.Add("-reconnect_delay_max"); args.Add("5");
-        foreach (var argument in policy.FfmpegInputOptions()) args.Add(argument);
-        args.Add("-i"); args.Add(policy.FfmpegInputUrl(streamUrl));
+        foreach (var argument in input.FfmpegArguments(policy)) args.Add(argument);
         foreach (var argument in video.Video) args.Add(argument);
         // Stereo AAC. ffmpeg's AAC encoder writes a 5.1(side) source (the usual
         // layout of a channel's AC-3 surround) with a program config element
