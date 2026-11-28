@@ -172,6 +172,32 @@ public sealed class TimeshiftClientLimitsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Two_devices_of_one_profile_on_a_channel_share_its_session_and_one_leaving_leaves_the_other_watching()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var channel = Serve(await SampleAsync("high10", "yuv420p10le", "5.1", cancellationToken), High10At1080, hold: true);
+        var manager = Manager();
+        var account = Guid.NewGuid();
+
+        var roku = await manager.StartTimeshiftSessionAsync(channel.Id, account, _profileId, Roku, "roku-living-room");
+        var shield = await manager.StartTimeshiftSessionAsync(channel.Id, account, _profileId, Roku, "shield-bedroom");
+
+        shield.Should().Be(roku, "the second device joins the session instead of ending the first one's");
+        _accepted.Should().Be(1);
+        _coordinator.SharedSessions(channel.Id, LiveSessionKind.Timeshift).Should().ContainSingle().Which.Viewers.Should().Be(2);
+
+        await manager.StopTimeshiftSessionAsync(_profileId, "shield-bedroom");
+
+        _coordinator.SharedSessions(channel.Id, LiveSessionKind.Timeshift).Should().ContainSingle("the Roku is still watching").Which.Viewers.Should().Be(1);
+        File.Exists(PlaylistOf(roku)).Should().BeTrue();
+
+        await manager.StopTimeshiftSessionAsync(_profileId, "roku-living-room");
+
+        _coordinator.SharedSessions(channel.Id, LiveSessionKind.Timeshift).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_player_that_cannot_take_the_shared_encode_gets_one_of_its_own()
     {
         Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);

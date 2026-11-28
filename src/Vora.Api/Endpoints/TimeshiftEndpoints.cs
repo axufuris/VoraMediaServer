@@ -34,7 +34,8 @@ public static class TimeshiftEndpoints
     private static async Task<IResult> StartAsync(
         [FromBody] StartTimeshiftRequestDto request,
         ClaimsPrincipal user,
-        IIptvManager manager)
+        IIptvManager manager,
+        HttpContext context)
     {
         var accountId = user.GetAccountId();
         var profileId = user.GetProfileId();
@@ -53,7 +54,7 @@ public static class TimeshiftEndpoints
         string? url;
         try
         {
-            url = await manager.StartTimeshiftSessionAsync(request.ChannelId, accountId.Value, profileId.Value, limits);
+            url = await manager.StartTimeshiftSessionAsync(request.ChannelId, accountId.Value, profileId.Value, limits, context.Request.ReadDeviceId());
         }
         catch (UnauthorizedAccessException)
         {
@@ -70,22 +71,22 @@ public static class TimeshiftEndpoints
         return Results.Ok(new TimeshiftStartVM { Url = url });
     }
 
-    private static async Task<IResult> StopAsync(ClaimsPrincipal user, IIptvManager manager)
+    private static async Task<IResult> StopAsync(ClaimsPrincipal user, IIptvManager manager, HttpContext context)
     {
         var profileId = user.GetProfileId();
         if (profileId != null)
         {
-            await manager.StopTimeshiftSessionAsync(profileId.Value);
+            await manager.StopTimeshiftSessionAsync(profileId.Value, context.Request.ReadDeviceId());
         }
         return Results.Ok();
     }
 
-    private static IResult PingAsync(ClaimsPrincipal user, IIptvManager manager)
+    private static IResult PingAsync(ClaimsPrincipal user, IIptvManager manager, HttpContext context)
     {
         var profileId = user.GetProfileId();
         if (profileId != null)
         {
-            manager.PingTimeshiftSession(profileId.Value);
+            manager.PingTimeshiftSession(profileId.Value, context.Request.ReadDeviceId());
         }
         return Results.Ok();
     }

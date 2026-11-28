@@ -31,9 +31,9 @@ public interface IIptvManager
     Task<Dictionary<string, List<IptvProgramDto>>> GetFilteredGuideAsync(Guid userId, Guid profileId, List<string> requestedChannelIds, DateTime startTime, DateTime endTime);
     Task ToggleChannelVisibilityAsync(Guid channelId);
     Task SetChannelKindAsync(Guid channelId, IptvChannelKind kind);
-    Task<string?> StartTimeshiftSessionAsync(Guid channelId, Guid userId, Guid profileId, LiveVideoLimits? limits);
-    Task StopTimeshiftSessionAsync(Guid profileId);
-    void PingTimeshiftSession(Guid profileId);
+    Task<string?> StartTimeshiftSessionAsync(Guid channelId, Guid userId, Guid profileId, LiveVideoLimits? limits, string? deviceId = null);
+    Task StopTimeshiftSessionAsync(Guid profileId, string? deviceId = null);
+    void PingTimeshiftSession(Guid profileId, string? deviceId = null);
     Task<string> StartLiveRemuxAsync(IptvChannel channel, IptvUpstream upstream, Guid viewerKey, int connectionLimit, LiveVideoLimits? limits = null);
     Task StopLiveRemuxAsync(Guid viewerKey);
 }
@@ -397,7 +397,7 @@ public class IptvManager : IIptvManager
     public Task SetChannelKindAsync(Guid channelId, IptvChannelKind kind) =>
         _repository.SetChannelKindAsync(channelId, kind);
 
-    public async Task<string?> StartTimeshiftSessionAsync(Guid channelId, Guid userId, Guid profileId, LiveVideoLimits? limits)
+    public async Task<string?> StartTimeshiftSessionAsync(Guid channelId, Guid userId, Guid profileId, LiveVideoLimits? limits, string? deviceId = null)
     {
         var channel = await _repository.GetChannelWithPlaylistAsync(channelId);
         if (channel == null) throw new InvalidOperationException("Channel not found.");
@@ -411,12 +411,13 @@ public class IptvManager : IIptvManager
         var upstream = _upstreamResolver.Resolve(playlist, channel);
         var secret = playlist is null ? null : _upstreamResolver.PasswordFor(playlist);
 
-        await using var profileLock = await _timeshiftCoordinator.LockProfileAsync(profileId);
+        var viewerKey = LiveViewer.Key(profileId, deviceId);
+        await using var viewerLock = await _timeshiftCoordinator.LockProfileAsync(viewerKey);
 
-        _tunerRegistry.ReleaseStartingWith(IptvPassthroughService.ViewerLiveLeasePrefix(profileId, channel.PlaylistId));
+        _tunerRegistry.ReleaseStartingWith(IptvPassthroughService.ViewerLiveLeasePrefix(viewerKey, channel.PlaylistId));
 
         var maxConcurrent = playlist is null ? 0 : IptvConnectionLimit.Of(playlist);
-        var result = await JoinOrStartAsync(channel, profileId, upstream, secret, limits, LiveSessionKind.Timeshift, maxConcurrent);
+        var result = await JoinOrStartAsync(channel, viewerKey, upstream, secret, limits, LiveSessionKind.Timeshift, maxConcurrent);
         if (result.Session is { } session) return SessionUrl(session);
 
         if (result.Failure == LiveStartFailure.StreamUnreadable)
@@ -426,14 +427,15 @@ public class IptvManager : IIptvManager
         return null;
     }
 
-    public async Task StopTimeshiftSessionAsync(Guid profileId)
+    public async Task StopTimeshiftSessionAsync(Guid profileId, string? deviceId = null)
     {
-        await using var profileLock = await _timeshiftCoordinator.LockProfileAsync(profileId);
-        await LeaveAsync(profileId);
+        var viewerKey = LiveViewer.Key(profileId, deviceId);
+        await using var viewerLock = await _timeshiftCoordinator.LockProfileAsync(viewerKey);
+        await LeaveAsync(viewerKey);
     }
 
-    public void PingTimeshiftSession(Guid profileId) =>
-        _timeshiftCoordinator.HeartbeatViewer(profileId);
+    public void PingTimeshiftSession(Guid profileId, string? deviceId = null) =>
+        _timeshiftCoordinator.HeartbeatViewer(LiveViewer.Key(profileId, deviceId));
 
     public async Task<string> StartLiveRemuxAsync(IptvChannel channel, IptvUpstream upstream, Guid viewerKey, int connectionLimit, LiveVideoLimits? limits = null)
     {

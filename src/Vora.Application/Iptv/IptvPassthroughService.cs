@@ -47,7 +47,7 @@ public sealed class PassthroughAudioStream : IDisposable
 
 public interface IIptvPassthroughService
 {
-    Task<PassthroughStartResult> StartPassthroughAsync(Guid channelId, Guid userId, Guid? profileId, LiveVideoLimits? limits = null);
+    Task<PassthroughStartResult> StartPassthroughAsync(Guid channelId, Guid userId, Guid? profileId, LiveVideoLimits? limits = null, string? deviceId = null);
     Task<PassthroughPlaylistResult?> GetRewrittenPlaylistAsync(string token);
     Task<HttpResponseMessage?> FetchSegmentAsync(string token, CancellationToken cancellationToken);
     Task<PassthroughAudioStream?> FetchAudioStreamAsync(string token, CancellationToken cancellationToken);
@@ -115,7 +115,7 @@ public class IptvPassthroughService : IIptvPassthroughService
 
     private sealed record StreamProbe(string Url, string Type, string? Format);
 
-    public async Task<PassthroughStartResult> StartPassthroughAsync(Guid channelId, Guid userId, Guid? profileId, LiveVideoLimits? limits = null)
+    public async Task<PassthroughStartResult> StartPassthroughAsync(Guid channelId, Guid userId, Guid? profileId, LiveVideoLimits? limits = null, string? deviceId = null)
     {
         var channel = await _repository.GetChannelWithPlaylistAsync(channelId)
             ?? throw new InvalidOperationException("Channel not found.");
@@ -136,7 +136,7 @@ public class IptvPassthroughService : IIptvPassthroughService
         var (resolvedUrl, streamType, format) = probe;
         var audioFormat = channel.Kind == IptvChannelKind.Tv ? null : format;
 
-        var viewerKey = profileId ?? Guid.NewGuid();
+        var viewerKey = profileId is { } profile ? LiveViewer.Key(profile, deviceId) : Guid.NewGuid();
         var viewerLeases = ViewerLeasePrefix(viewerKey, channel.PlaylistId);
         _tunerRegistry.ReleaseStartingWith(ViewerLiveLeasePrefix(viewerKey, channel.PlaylistId));
 
