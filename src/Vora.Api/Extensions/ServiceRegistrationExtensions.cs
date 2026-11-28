@@ -624,6 +624,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService(sp => sp.GetRequiredService<TaskJournal>());
         services.AddHostedService<TaskProcessingWorker>();
         services.AddHostedService<TimeshiftJanitorWorker>();
+        services.AddHostedService<LiveSessionWatchdogWorker>();
         services.AddHostedService<TranscodeJanitorWorker>();
         services.AddHostedService<TranscodeThrottleWorker>();
         return services;

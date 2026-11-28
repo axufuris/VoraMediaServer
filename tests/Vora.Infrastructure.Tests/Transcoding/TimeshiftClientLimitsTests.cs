@@ -404,4 +404,61 @@ public sealed class TimeshiftClientLimitsTests : IAsyncDisposable
             }
         }
     }
+
+    [Fact]
+    public async Task A_session_whose_stream_stalls_is_restarted_and_its_playlist_carries_on()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var channel = Serve(await SampleAsync("high10", "yuv420p10le", "5.1", cancellationToken), High10At1080, hold: true);
+        var manager = Manager();
+        var url = await manager.StartTimeshiftSessionAsync(channel.Id, Guid.NewGuid(), _profileId, Roku);
+        var playlist = PlaylistOf(url);
+        var stalledAt = await SegmentsOnceTheyStopAsync(playlist, cancellationToken);
+
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromSeconds(1), cancellationToken)).Should().ContainSingle();
+
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (SegmentCount(playlist) <= stalledAt && DateTime.UtcNow < until)
+        {
+            await Task.Delay(200, cancellationToken);
+        }
+        var text = await File.ReadAllTextAsync(playlist, cancellationToken);
+        SegmentCount(playlist).Should().BeGreaterThan(stalledAt, "the new ffmpeg appends to the same playlist");
+        (text.Split("#EXT-X-DISCONTINUITY").Length - 1).Should().Be(2, "one at the start and one where the restart joins");
+        text.Should().NotContain("#EXT-X-ENDLIST");
+        _accepted.Should().Be(2, "the stalled connection was dropped and one new one opened");
+    }
+
+    private string PlaylistOf(string? url)
+    {
+        url.Should().NotBeNull();
+        var parts = (url ?? string.Empty).Split('/');
+        return Path.Combine(_root, TimeshiftCoordinator.TimeshiftSubdirectory, parts[^3], parts[^2], "index.m3u8");
+    }
+
+    private static int SegmentCount(string playlist) =>
+        File.Exists(playlist) ? File.ReadAllLines(playlist).Count(line => line.StartsWith("#EXTINF", StringComparison.Ordinal)) : 0;
+
+    private static async Task<int> SegmentsOnceTheyStopAsync(string playlist, CancellationToken cancellationToken)
+    {
+        var count = SegmentCount(playlist);
+        var steadySince = DateTime.UtcNow;
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < until)
+        {
+            await Task.Delay(250, cancellationToken);
+            var now = SegmentCount(playlist);
+            if (now != count)
+            {
+                count = now;
+                steadySince = DateTime.UtcNow;
+            }
+            else if (count > 0 && DateTime.UtcNow - steadySince > TimeSpan.FromSeconds(3))
+            {
+                return count;
+            }
+        }
+        return count;
+    }
 }
