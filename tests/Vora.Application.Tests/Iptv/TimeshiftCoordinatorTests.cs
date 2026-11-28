@@ -343,4 +343,94 @@ public class TimeshiftCoordinatorTests : IDisposable
         await first.DisposeAsync();
         await using var second = await sameChannel.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
+
+    private string WatchedSession(Guid key, DateTime playlistWritten, Func<CancellationToken, Task<Process?>> relaunch)
+    {
+        var folder = Path.Combine(_root, key.ToString(), "session");
+        Directory.CreateDirectory(folder);
+        var playlist = Path.Combine(folder, "index.m3u8");
+        File.WriteAllText(playlist, "#EXTM3U");
+        File.SetLastWriteTimeUtc(playlist, playlistWritten);
+        _coordinator.TryRegister(key, new Process(), folder).Should().BeTrue();
+        _coordinator.WatchForStalls(key, playlist, relaunch);
+        return playlist;
+    }
+
+    [Fact]
+    public async Task A_session_whose_playlist_stopped_growing_gets_a_new_ffmpeg_and_a_fresh_wait()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var key = Guid.NewGuid();
+        var starts = 0;
+        WatchedSession(key, DateTime.UtcNow - TimeSpan.FromMinutes(1), _ => { starts++; return Task.FromResult<Process?>(new Process()); });
+        await Task.Delay(50, cancellationToken);
+
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromMilliseconds(10), cancellationToken)).Should().Equal(key);
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromMinutes(1), cancellationToken)).Should().BeEmpty("the wait starts again from the restart");
+
+        starts.Should().Be(1);
+        _coordinator.IsActive(key).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_session_still_writing_segments_is_left_alone()
+    {
+        var starts = 0;
+        WatchedSession(Guid.NewGuid(), DateTime.UtcNow, _ => { starts++; return Task.FromResult<Process?>(new Process()); });
+
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).Should().BeEmpty();
+
+        starts.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_session_that_is_still_starting_is_not_watched()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var key = Guid.NewGuid();
+        var folder = Path.Combine(_root, key.ToString(), "session");
+        Directory.CreateDirectory(folder);
+        _coordinator.TryRegister(key, new Process(), folder).Should().BeTrue();
+        await Task.Delay(50, cancellationToken);
+
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromMilliseconds(10), cancellationToken)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_restart_that_fails_is_tried_again_after_the_next_wait()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var key = Guid.NewGuid();
+        var starts = 0;
+        WatchedSession(key, DateTime.UtcNow - TimeSpan.FromMinutes(1), _ =>
+        {
+            starts++;
+            return starts == 1 ? throw new InvalidOperationException("tuner busy") : Task.FromResult<Process?>(new Process());
+        });
+        await Task.Delay(50, cancellationToken);
+
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromMilliseconds(10), cancellationToken)).Should().BeEmpty();
+        _coordinator.IsActive(key).Should().BeTrue("a failed restart keeps the session for the next try");
+        await Task.Delay(50, cancellationToken);
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromMilliseconds(10), cancellationToken)).Should().Equal(key);
+
+        starts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_session_stopped_while_its_ffmpeg_restarts_is_not_brought_back()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var key = Guid.NewGuid();
+        WatchedSession(key, DateTime.UtcNow - TimeSpan.FromMinutes(1), async _ =>
+        {
+            await _coordinator.StopAsync(key);
+            return new Process();
+        });
+        await Task.Delay(50, cancellationToken);
+
+        (await _coordinator.RelaunchStalledAsync(TimeSpan.FromMilliseconds(10), cancellationToken)).Should().BeEmpty();
+
+        _coordinator.IsActive(key).Should().BeFalse();
+    }
 }

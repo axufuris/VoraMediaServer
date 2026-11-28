@@ -35,7 +35,7 @@ public class TimeshiftProcessTests
             "-f", "hls",
             "-hls_time", "2",
             "-hls_list_size", "10",
-            "-hls_flags", "delete_segments+temp_file",
+            "-hls_flags", "delete_segments+append_list+temp_file+omit_endlist",
             "-hls_segment_filename", Segments,
             Playlist);
     }
@@ -60,7 +60,7 @@ public class TimeshiftProcessTests
             "-f", "hls",
             "-hls_time", "4",
             "-hls_list_size", "0",
-            "-hls_flags", "append_list+temp_file",
+            "-hls_flags", "append_list+temp_file+omit_endlist",
             "-hls_segment_filename", Segments,
             Playlist);
     }
@@ -94,7 +94,7 @@ public class TimeshiftProcessTests
             "-f", "hls",
             "-hls_time", "4",
             "-hls_list_size", "0",
-            "-hls_flags", "append_list+temp_file",
+            "-hls_flags", "append_list+temp_file+omit_endlist",
             "-hls_segment_filename", Segments,
             Playlist);
     }
@@ -126,7 +126,7 @@ public class TimeshiftProcessTests
             "-f", "hls",
             "-hls_time", "4",
             "-hls_list_size", "0",
-            "-hls_flags", "append_list+temp_file",
+            "-hls_flags", "append_list+temp_file+omit_endlist",
             "-hls_segment_filename", Segments,
             Playlist);
     }
@@ -154,7 +154,7 @@ public class TimeshiftProcessTests
             "-f", "hls",
             "-hls_time", "4",
             "-hls_list_size", "0",
-            "-hls_flags", "append_list+temp_file",
+            "-hls_flags", "append_list+temp_file+omit_endlist",
             "-hls_segment_filename", Segments,
             Playlist);
     }

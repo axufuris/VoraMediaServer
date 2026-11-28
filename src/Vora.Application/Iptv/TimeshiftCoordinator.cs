@@ -36,6 +36,8 @@ public interface ITimeshiftCoordinator : IEncodeSource
     Task<IAsyncDisposable> LockChannelAsync(Guid channelId, LiveSessionKind kind);
     Task<IReadOnlyList<Guid>> EvictStaleSessionsAsync(TimeSpan maxIdleDuration, TimeSpan maxSessionLifetime, TimeSpan? remuxMaxIdle = null);
     Task ReapOrphanedDirectoriesAsync(string timeshiftRoot, TimeSpan maxIdleAge);
+    void WatchForStalls(Guid sessionKey, string playlistPath, Func<CancellationToken, Task<Process?>> relaunch);
+    Task<IReadOnlyList<Guid>> RelaunchStalledAsync(TimeSpan stallLimit, CancellationToken cancellationToken = default);
 }
 
 public class TimeshiftCoordinator : ITimeshiftCoordinator
@@ -43,6 +45,7 @@ public class TimeshiftCoordinator : ITimeshiftCoordinator
     public const string TimeshiftSubdirectory = "timeshift";
 
     public static readonly TimeSpan LiveRemuxMaxIdle = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(20);
 
     private const int ProcessQuitTimeoutMs = 2000;
     private const int DirectoryDeleteRetries = 3;
@@ -67,8 +70,9 @@ public class TimeshiftCoordinator : ITimeshiftCoordinator
         {
             if (_sessions.ContainsKey(sessionKey)) return false;
 
-            _sessions[sessionKey] = new ActiveSession(process, sessionPath, kind, encode, share)
+            _sessions[sessionKey] = new ActiveSession(sessionPath, kind, encode, share)
             {
+                Process = process,
                 StartedAtUtc = now,
                 LastHeartbeatUtc = now,
                 Source = share?.Source
@@ -365,6 +369,96 @@ public class TimeshiftCoordinator : ITimeshiftCoordinator
         return Task.CompletedTask;
     }
 
+    public void WatchForStalls(Guid sessionKey, string playlistPath, Func<CancellationToken, Task<Process?>> relaunch)
+    {
+        lock (_sync)
+        {
+            if (_sessions.TryGetValue(sessionKey, out var session))
+            {
+                session.Watch = new StallWatch(playlistPath, relaunch, DateTime.UtcNow);
+            }
+        }
+    }
+
+    public async Task<IReadOnlyList<Guid>> RelaunchStalledAsync(TimeSpan stallLimit, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var stalled = new List<(Guid Key, ActiveSession Session, StallWatch Watch, Process Process, TimeSpan Quiet)>();
+        lock (_sync)
+        {
+            foreach (var (key, session) in _sessions)
+            {
+                if (session.Watch is not { Relaunching: false } watch) continue;
+                var quiet = now - LastProgressUtc(watch);
+                if (quiet <= stallLimit) continue;
+
+                watch.Relaunching = true;
+                stalled.Add((key, session, watch, session.Process, quiet));
+            }
+        }
+
+        var relaunched = new List<Guid>();
+        foreach (var (key, session, watch, stuck, quiet) in stalled)
+        {
+            _logger.LogWarning("Live session {SessionKey} wrote no segment for {Seconds} s; restarting FFmpeg into the same playlist.", key, (int)quiet.TotalSeconds);
+            Kill(stuck, key);
+
+            Process? next = null;
+            try
+            {
+                next = await watch.Relaunch(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Could not restart FFmpeg for live session {SessionKey}; trying again later.", key);
+            }
+
+            var kept = false;
+            lock (_sync)
+            {
+                watch.Relaunching = false;
+                watch.ProgressSinceUtc = DateTime.UtcNow;
+                if (next is not null && _sessions.TryGetValue(key, out var current) && ReferenceEquals(current, session))
+                {
+                    session.Process = next;
+                    kept = true;
+                }
+            }
+
+            if (kept)
+            {
+                stuck.Dispose();
+                relaunched.Add(key);
+            }
+            else if (next is not null)
+            {
+                Kill(next, key);
+                next.Dispose();
+            }
+        }
+        return relaunched;
+    }
+
+    private static DateTime LastProgressUtc(StallWatch watch)
+    {
+        var written = File.Exists(watch.PlaylistPath) ? File.GetLastWriteTimeUtc(watch.PlaylistPath) : DateTime.MinValue;
+        return written > watch.ProgressSinceUtc ? written : watch.ProgressSinceUtc;
+    }
+
+    private void Kill(Process process, Guid sessionKey)
+    {
+        try
+        {
+            if (process.HasExited) return;
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit(ProcessQuitTimeoutMs);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            _logger.LogDebug(ex, "FFmpeg of live session {SessionKey} was not running.", sessionKey);
+        }
+    }
+
     private void TerminateProcess(Process process, Guid profileId)
     {
         try
@@ -458,8 +552,18 @@ public class TimeshiftCoordinator : ITimeshiftCoordinator
         }
     }
 
-    private sealed record ActiveSession(Process Process, string SessionPath, LiveSessionKind Kind, RunningEncode? Encode, LiveSessionShare? Share)
+    private sealed class StallWatch(string playlistPath, Func<CancellationToken, Task<Process?>> relaunch, DateTime since)
     {
+        public string PlaylistPath { get; } = playlistPath;
+        public Func<CancellationToken, Task<Process?>> Relaunch { get; } = relaunch;
+        public DateTime ProgressSinceUtc { get; set; } = since;
+        public bool Relaunching { get; set; }
+    }
+
+    private sealed record ActiveSession(string SessionPath, LiveSessionKind Kind, RunningEncode? Encode, LiveSessionShare? Share)
+    {
+        public required Process Process { get; set; }
+        public StallWatch? Watch { get; set; }
         public required DateTime StartedAtUtc { get; init; }
         public required DateTime LastHeartbeatUtc { get; set; }
         public LiveVideoFormat? Source { get; set; }

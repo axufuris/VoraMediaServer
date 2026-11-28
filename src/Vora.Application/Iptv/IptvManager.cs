@@ -541,6 +541,8 @@ public class IptvManager : IIptvManager
                 return LiveStartResult.Failed(TunerIsBusy(run, channel) ? LiveStartFailure.TunersBusy : LiveStartFailure.StreamUnreadable);
             }
 
+            _timeshiftCoordinator.WatchForStalls(sessionKey, run.PlaylistPath, run.Relaunch);
+
             if (!(await _timeshiftCoordinator.AttachAsync(viewerKey, sessionKey)).Attached)
             {
                 _tunerRegistry.Release(leaseKey);
@@ -593,7 +595,7 @@ public class IptvManager : IIptvManager
         public volatile bool UpstreamBusy;
     }
 
-    private sealed record TimeshiftRun(Process Process, string SessionPath, string PlaylistPath, DateTime ReadyBy, RunDiagnostics Diagnostics);
+    private sealed record TimeshiftRun(Process Process, string SessionPath, string PlaylistPath, DateTime ReadyBy, RunDiagnostics Diagnostics, Func<CancellationToken, Task<Process?>> Relaunch);
 
     // What ffmpeg prints when the upstream answers 503. A tuner answers that when every tuner is in use.
     internal static bool IsUpstreamBusy(string ffmpegLine) =>
@@ -707,8 +709,9 @@ public class IptvManager : IIptvManager
         var outputPath = Path.Combine(sessionPath, PlaylistFileName).Replace("\\", "/");
         var segmentPath = Path.Combine(sessionPath, SegmentFilePattern).Replace("\\", "/");
 
+        var rollingWindow = kind == LiveSessionKind.Remux;
         var input = await _liveInputs.ResolveAsync(upstream);
-        var process = BuildTimeshiftProcess(input, upstream.Policy, outputPath, segmentPath, video, kind == LiveSessionKind.Remux);
+        var process = BuildTimeshiftProcess(input, upstream.Policy, outputPath, segmentPath, video, rollingWindow);
 
         await _timeshiftCoordinator.StopAsync(profileId);
         var share = new LiveSessionShare(channelId, video.Encodes ? encode : null, source);
@@ -719,17 +722,33 @@ public class IptvManager : IIptvManager
             return null;
         }
         var diagnostics = new RunDiagnostics();
+        var liveInputs = _liveInputs;
+        var logger = _logger;
+        StartFfmpeg(process, profileId, secret, diagnostics, logger);
+
+        async Task<Process?> RelaunchAsync(CancellationToken cancellationToken)
+        {
+            var again = await liveInputs.ResolveAsync(upstream, cancellationToken);
+            var next = BuildTimeshiftProcess(again, upstream.Policy, outputPath, segmentPath, video, rollingWindow);
+            StartFfmpeg(next, profileId, secret, diagnostics, logger);
+            return next;
+        }
+
+        return new TimeshiftRun(process, sessionPath, outputPath, DateTime.UtcNow + InitializationTimeout, diagnostics, RelaunchAsync);
+    }
+
+    private static void StartFfmpeg(Process process, Guid sessionKey, string? secret, RunDiagnostics diagnostics, ILogger logger)
+    {
         process.ErrorDataReceived += (_, line) =>
         {
             if (!string.IsNullOrWhiteSpace(line.Data))
             {
                 if (IsUpstreamBusy(line.Data)) diagnostics.UpstreamBusy = true;
-                _logger.LogDebug("Timeshift ffmpeg for profile {ProfileId}: {Output}", profileId, IptvUrlRedactor.Redact(line.Data, secret));
+                logger.LogDebug("Timeshift ffmpeg for profile {ProfileId}: {Output}", sessionKey, IptvUrlRedactor.Redact(line.Data, secret));
             }
         };
         process.Start();
         process.BeginErrorReadLine();
-        return new TimeshiftRun(process, sessionPath, outputPath, DateTime.UtcNow + InitializationTimeout, diagnostics);
     }
 
     private async Task<LiveVideoFormat?> LearnVideoFormatAsync(IptvChannel channel, LiveVideoFormat? known, Guid profileId, TimeshiftRun run)
@@ -860,12 +879,12 @@ public class IptvManager : IIptvManager
         if (rollingWindow)
         {
             args.Add("-hls_list_size"); args.Add(LiveRemuxWindowSegments.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            args.Add("-hls_flags"); args.Add("delete_segments+temp_file");
+            args.Add("-hls_flags"); args.Add("delete_segments+append_list+temp_file+omit_endlist");
         }
         else
         {
             args.Add("-hls_list_size"); args.Add("0");
-            args.Add("-hls_flags"); args.Add("append_list+temp_file");
+            args.Add("-hls_flags"); args.Add("append_list+temp_file+omit_endlist");
         }
         args.Add("-hls_segment_filename"); args.Add(segmentPath);
         args.Add(outputPath);
