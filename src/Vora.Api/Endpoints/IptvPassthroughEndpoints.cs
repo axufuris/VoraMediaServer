@@ -46,7 +46,8 @@ public static class IptvPassthroughEndpoints
     private static async Task<IResult> StartAsync(
         [FromBody] StartPassthroughRequestDto request,
         ClaimsPrincipal user,
-        IIptvPassthroughService service)
+        IIptvPassthroughService service,
+        HttpContext context)
     {
         var accountId = user.GetAccountId();
         if (accountId == null) return Results.Unauthorized();
@@ -54,7 +55,7 @@ public static class IptvPassthroughEndpoints
         try
         {
             var limits = new LiveVideoLimits(request.VideoCodecs, request.MaxH264Level, request.H264Profiles, request.MaxHeight);
-            var result = await service.StartPassthroughAsync(request.ChannelId, accountId.Value, user.GetProfileId(), limits);
+            var result = await service.StartPassthroughAsync(request.ChannelId, accountId.Value, user.GetProfileId(), limits, context.Request.ReadDeviceId());
             return Results.Ok(new PassthroughStartVM { Url = result.Url, StreamType = result.StreamType, AudioFormat = result.AudioFormat });
         }
         catch (UnauthorizedAccessException)
