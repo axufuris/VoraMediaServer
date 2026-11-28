@@ -9,7 +9,7 @@ public class DvrRecordingArgumentsTests
     [Fact]
     public void A_recording_of_a_free_channel_reads_the_stream_as_before()
     {
-        var info = DvrRecordingService.BuildRecordingProcessInfo("https://iptv.example.com/news.ts", IptvRequestPolicy.None);
+        var info = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput("https://iptv.example.com/news.ts"), IptvRequestPolicy.None);
 
         info.ArgumentList.Should().Equal(
             "-reconnect", "1",
@@ -27,7 +27,7 @@ public class DvrRecordingArgumentsTests
     {
         var policy = new IptvRequestPolicy("IPTVSmartersPro", "https://portal.example.com/", null);
 
-        var info = DvrRecordingService.BuildRecordingProcessInfo(StreamUrl, policy);
+        var info = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput(StreamUrl), policy);
 
         info.ArgumentList.Should().Equal(
             "-reconnect", "1",
@@ -36,6 +36,30 @@ public class DvrRecordingArgumentsTests
             "-user_agent", "IPTVSmartersPro",
             "-headers", "Referer: https://portal.example.com/\r\n",
             "-i", StreamUrl,
+            "-fflags", "+genpts",
+            "-c", "copy",
+            "-f", "mpegts",
+            "pipe:1");
+    }
+
+    [Fact]
+    public void A_recording_of_a_stream_with_its_audio_in_a_playlist_of_its_own_reads_the_video_and_the_audio_as_two_inputs()
+    {
+        var input = new LiveInput("https://cdn.example.com/abc/3321280/playlist.m3u8", "https://cdn.example.com/abc/audio/en.m3u8");
+
+        var info = DvrRecordingService.BuildRecordingProcessInfo(input, IptvRequestPolicy.None);
+
+        info.ArgumentList.Should().Equal(
+            "-reconnect", "1",
+            "-reconnect_streamed", "1",
+            "-reconnect_delay_max", "5",
+            "-i", "https://cdn.example.com/abc/3321280/playlist.m3u8",
+            "-reconnect", "1",
+            "-reconnect_streamed", "1",
+            "-reconnect_delay_max", "5",
+            "-i", "https://cdn.example.com/abc/audio/en.m3u8",
+            "-map", "0:v:0",
+            "-map", "1:a:0",
             "-fflags", "+genpts",
             "-c", "copy",
             "-f", "mpegts",

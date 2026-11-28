@@ -11,7 +11,7 @@ public class TimeshiftProcessTests
 
     private static List<string> Arguments(TimeshiftVideoArguments video, IptvRequestPolicy? policy = null, string streamUrl = StreamUrl, bool rollingWindow = false)
     {
-        using var process = IptvManager.BuildTimeshiftProcess(streamUrl, policy ?? IptvRequestPolicy.None, Playlist, Segments, video, rollingWindow);
+        using var process = IptvManager.BuildTimeshiftProcess(new LiveInput(streamUrl), policy ?? IptvRequestPolicy.None, Playlist, Segments, video, rollingWindow);
         return [.. process.StartInfo.ArgumentList];
     }
 
@@ -53,6 +53,40 @@ public class TimeshiftProcessTests
             "-user_agent", "IPTVSmartersPro",
             "-headers", "Referer: https://portal.example.com/\r\n",
             "-i", StreamUrl,
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-ac", "2",
+            "-b:a", "128k",
+            "-f", "hls",
+            "-hls_time", "4",
+            "-hls_list_size", "0",
+            "-hls_flags", "append_list+temp_file",
+            "-hls_segment_filename", Segments,
+            Playlist);
+    }
+
+    [Fact]
+    public void A_stream_with_its_audio_in_a_playlist_of_its_own_is_read_as_two_inputs_each_reconnecting_with_the_provider_s_headers()
+    {
+        var policy = new IptvRequestPolicy("IPTVSmartersPro", null, null);
+        var input = new LiveInput("https://cdn.example.com/abc/3321280/playlist.m3u8", "https://cdn.example.com/abc/audio/en.m3u8");
+
+        using var process = IptvManager.BuildTimeshiftProcess(input, policy, Playlist, Segments, TimeshiftVideoArguments.Copy);
+
+        process.StartInfo.ArgumentList.Should().Equal(
+            "-hide_banner", "-nostats", "-loglevel", "warning",
+            "-reconnect", "1",
+            "-reconnect_streamed", "1",
+            "-reconnect_delay_max", "5",
+            "-user_agent", "IPTVSmartersPro",
+            "-i", "https://cdn.example.com/abc/3321280/playlist.m3u8",
+            "-reconnect", "1",
+            "-reconnect_streamed", "1",
+            "-reconnect_delay_max", "5",
+            "-user_agent", "IPTVSmartersPro",
+            "-i", "https://cdn.example.com/abc/audio/en.m3u8",
+            "-map", "0:v:0",
+            "-map", "1:a:0",
             "-c:v", "copy",
             "-c:a", "aac",
             "-ac", "2",
@@ -128,7 +162,7 @@ public class TimeshiftProcessTests
     [Fact]
     public void Ffmpeg_output_is_read_by_the_server_rather_than_written_to_the_console()
     {
-        using var process = IptvManager.BuildTimeshiftProcess(StreamUrl, IptvRequestPolicy.None, Playlist, Segments, TimeshiftVideoArguments.Copy);
+        using var process = IptvManager.BuildTimeshiftProcess(new LiveInput(StreamUrl), IptvRequestPolicy.None, Playlist, Segments, TimeshiftVideoArguments.Copy);
 
         process.StartInfo.RedirectStandardError.Should().BeTrue();
         process.StartInfo.RedirectStandardInput.Should().BeTrue();

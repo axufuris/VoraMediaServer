@@ -27,7 +27,7 @@ public class IptvProviderManagerTests
         var resolver = new IptvUpstreamResolver(_protector);
         _repo.GetServerSettingsAsync().Returns(new ServerSetting());
         _manager = new IptvManager(_repo, Substitute.For<IIptvEpgService>(), _users, _tasks, _timeshift, _tuners,
-            Substitute.For<IStreamingTokenSigner>(), Substitute.For<ITimeshiftVideo>(), Substitute.For<IEncodeSlots>(), new IptvChannelLoader(_upstream, resolver), resolver, _protector,
+            Substitute.For<IStreamingTokenSigner>(), Substitute.For<ITimeshiftVideo>(), Substitute.For<IEncodeSlots>(), new IptvChannelLoader(_upstream, resolver), resolver, new LiveInputResolver(Substitute.For<IHttpClientFactory>(), NullLogger<LiveInputResolver>.Instance), _protector,
             NullLogger<IptvManager>.Instance);
     }
 

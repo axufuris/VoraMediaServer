@@ -300,6 +300,7 @@ public sealed class TimeshiftClientLimitsTests : IAsyncDisposable
             slots,
             Substitute.For<IIptvChannelLoader>(),
             new IptvUpstreamResolver(protector),
+            new LiveInputResolver(Substitute.For<IHttpClientFactory>(), NullLogger<LiveInputResolver>.Instance),
             protector,
             NullLogger<IptvManager>.Instance);
     }
