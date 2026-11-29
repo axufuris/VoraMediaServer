@@ -37,6 +37,10 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
 
     private sealed record StitchedSegment(string Name, bool Discontinuity, bool Encrypted, bool Lost);
 
+    private sealed record SplitSegment(string Clip, int Index, bool Discontinuity, bool AudioLost);
+
+    private readonly List<SplitSegment> _split = [];
+
     private sealed class PlainHttp : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new();
@@ -101,6 +105,63 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         Steps(audio).Max().Should().BeLessThan(0.5, "the sound carries on too");
         (video[^1] - video[0]).Should().BeInRange(21.5, 25.5, "the segments that were served play, and the lost one leaves no hole");
         Math.Abs(video[^1] - audio[^1]).Should().BeLessThan(0.3, "the picture and the sound end together");
+    }
+
+    [Fact]
+    public async Task A_stream_with_its_sound_in_a_playlist_of_its_own_keeps_it_with_the_picture_through_a_break_and_a_lost_audio_segment()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var media = Path.Combine(_root, "split");
+        await SplitClipAsync(media, "c", "testsrc2", 440, 20, ["-output_ts_offset", "500"], cancellationToken);
+        await SplitClipAsync(media, "a", "smptebars", 880, 6, [], cancellationToken);
+        _split.AddRange(Enumerable.Range(0, 5).Select(index => new SplitSegment("c", index, false, false)));
+        _split.AddRange(Enumerable.Range(0, 3).Select(index => new SplitSegment("a", index, index == 0, false)));
+        _split.AddRange(Enumerable.Range(5, 5).Select(index => new SplitSegment("c", index, index == 5, index == 5)));
+        var channel = Serve(media, "/split.m3u8");
+
+        var url = await Manager().StartTimeshiftSessionAsync(channel.Id, Guid.NewGuid(), _profileId, Roku);
+        var playlist = PlaylistOf(url);
+        await WaitForSecondsAsync(playlist, 23, TimeSpan.FromSeconds(75), cancellationToken);
+        var (video, audio) = Timeline(playlist);
+
+        video.Should().NotBeEmpty();
+        audio.Should().NotBeEmpty();
+        Steps(video).Max().Should().BeLessThan(0.5, "the picture plays through the break");
+        Steps(audio).Max().Should().BeLessThan(2.5, "the lost audio segment is a gap of its own length, no more");
+        Math.Abs(video[^1] - audio[^1]).Should().BeLessThan(0.3, "losing the sound of one segment does not leave the rest of the sound behind or ahead of the picture");
+    }
+
+    private static Task SplitClipAsync(string media, string clip, string picture, int tone, int seconds, string[] timing, CancellationToken cancellationToken) =>
+        FfmpegTool.RunAsync(cancellationToken,
+        [
+            "-f", "lavfi", "-i", $"{picture}=size=640x360:rate=25:duration={seconds}",
+            "-f", "lavfi", "-i", $"sine=frequency={tone}:duration={seconds}",
+            "-map", "0:v", "-map", "1:a",
+            "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", "4.1", "-pix_fmt", "yuv420p",
+            "-force_key_frames", $"expr:gte(t,n_forced*{SegmentSeconds})",
+            "-c:a", "aac",
+            .. timing,
+            "-f", "hls", "-hls_time", SegmentSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4",
+            "-var_stream_map", "v:0,agroup:aud a:0,agroup:aud", "-master_pl_name", "master.m3u8",
+            "-hls_segment_filename", Path.Combine(media, clip, "stream_%v", "seg_%d.m4s"), Path.Combine(media, clip, "stream_%v", "index.m3u8")
+        ]);
+
+    private string SplitPlaylist(int stream)
+    {
+        _liveSince ??= DateTime.UtcNow;
+        var available = Math.Min(_split.Count, 3 + (int)((DateTime.UtcNow - _liveSince.Value).TotalSeconds / SegmentSeconds));
+        var first = Math.Max(0, available - 6);
+        var playlist = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:{SegmentSeconds}\n#EXT-X-MEDIA-SEQUENCE:{first}\n");
+        for (var index = first; index < available; index++)
+        {
+            var segment = _split[index];
+            if (segment.Discontinuity) playlist.Append("#EXT-X-DISCONTINUITY\n");
+            if (index == first || segment.Clip != _split[index - 1].Clip) playlist.Append($"#EXT-X-MAP:URI=\"{segment.Clip}/stream_{stream}/init_{stream}.mp4\"\n");
+            playlist.Append($"#EXTINF:{SegmentSeconds}.000000,\n{segment.Clip}/stream_{stream}/seg_{segment.Index}.m4s\n");
+        }
+        if (available == _split.Count) playlist.Append("#EXT-X-ENDLIST\n");
+        return playlist.ToString();
     }
 
     private async Task<string> StitchedMediaAsync(CancellationToken cancellationToken)
@@ -207,6 +268,24 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
                 else if (path == "/key")
                 {
                     await WriteAsync(network, "application/octet-stream", _key, cancellationToken);
+                }
+                else if (path == "/split.m3u8")
+                {
+                    const string master = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"English\",DEFAULT=YES,URI=\"split_a.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO=\"aud\"\nsplit_v.m3u8\n";
+                    await WriteAsync(network, "application/vnd.apple.mpegurl", Encoding.ASCII.GetBytes(master), cancellationToken);
+                }
+                else if (path is "/split_v.m3u8" or "/split_a.m3u8")
+                {
+                    await WriteAsync(network, "application/vnd.apple.mpegurl", Encoding.ASCII.GetBytes(SplitPlaylist(path == "/split_v.m3u8" ? 0 : 1)), cancellationToken);
+                }
+                else if (path.StartsWith("/c/stream_", StringComparison.Ordinal) || path.StartsWith("/a/stream_", StringComparison.Ordinal))
+                {
+                    var lost = _split.Any(segment => segment.AudioLost && path == $"/{segment.Clip}/stream_1/seg_{segment.Index}.m4s");
+                    var file = Path.Combine(media, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                    if (!lost && !path.Contains("..", StringComparison.Ordinal) && File.Exists(file))
+                    {
+                        await WriteAsync(network, "video/mp4", await File.ReadAllBytesAsync(file, cancellationToken), cancellationToken);
+                    }
                 }
                 else if (stitched >= 0)
                 {
