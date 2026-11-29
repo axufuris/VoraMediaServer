@@ -23,8 +23,9 @@ public sealed class LiveInputResolver : ILiveInputResolver
 
     public async Task<LiveInput> ResolveAsync(IptvUpstream upstream, CancellationToken cancellationToken = default)
     {
-        var asGiven = new LiveInput(upstream.Url);
-        if (!IsHlsAddress(upstream.Url)) return asGiven;
+        var hls = IsHlsAddress(upstream.Url);
+        var asGiven = new LiveInput(upstream.Url, Hls: hls);
+        if (!hls) return asGiven;
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(FetchTimeout);

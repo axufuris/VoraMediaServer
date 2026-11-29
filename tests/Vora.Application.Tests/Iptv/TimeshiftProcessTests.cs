@@ -66,10 +66,31 @@ public class TimeshiftProcessTests
     }
 
     [Fact]
+    public void An_hls_stream_gives_up_on_a_segment_its_server_does_not_answer_within_four_seconds_and_takes_segments_of_any_name()
+    {
+        using var process = IptvManager.BuildTimeshiftProcess(new LiveInput("https://cdn.example.com/live/news.m3u8", Hls: true), IptvRequestPolicy.None, Playlist, Segments, TimeshiftVideoArguments.Copy);
+
+        process.StartInfo.ArgumentList.Take(16).Should().Equal(
+            "-hide_banner", "-nostats", "-loglevel", "warning",
+            "-reconnect", "1",
+            "-reconnect_streamed", "1",
+            "-reconnect_delay_max", "5",
+            "-rw_timeout", "4000000",
+            "-http_persistent", "0",
+            "-extension_picky", "0");
+    }
+
+    [Fact]
+    public void A_transport_stream_or_tuner_keeps_waiting_for_its_first_bytes()
+    {
+        Arguments(TimeshiftVideoArguments.Copy).Should().NotContain("-rw_timeout").And.NotContain("-http_persistent").And.NotContain("-extension_picky");
+    }
+
+    [Fact]
     public void A_stream_with_its_audio_in_a_playlist_of_its_own_is_read_as_two_inputs_each_reconnecting_with_the_provider_s_headers()
     {
         var policy = new IptvRequestPolicy("IPTVSmartersPro", null, null);
-        var input = new LiveInput("https://cdn.example.com/abc/3321280/playlist.m3u8", "https://cdn.example.com/abc/audio/en.m3u8");
+        var input = new LiveInput("https://cdn.example.com/abc/3321280/playlist.m3u8", "https://cdn.example.com/abc/audio/en.m3u8", Hls: true);
 
         using var process = IptvManager.BuildTimeshiftProcess(input, policy, Playlist, Segments, TimeshiftVideoArguments.Copy);
 
@@ -78,11 +99,17 @@ public class TimeshiftProcessTests
             "-reconnect", "1",
             "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",
+            "-rw_timeout", "4000000",
+            "-http_persistent", "0",
+            "-extension_picky", "0",
             "-user_agent", "IPTVSmartersPro",
             "-i", "https://cdn.example.com/abc/3321280/playlist.m3u8",
             "-reconnect", "1",
             "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",
+            "-rw_timeout", "4000000",
+            "-http_persistent", "0",
+            "-extension_picky", "0",
             "-user_agent", "IPTVSmartersPro",
             "-i", "https://cdn.example.com/abc/audio/en.m3u8",
             "-map", "0:v:0",

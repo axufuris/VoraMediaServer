@@ -47,7 +47,8 @@ public class LiveInputResolverTests
 
         input.Should().Be(new LiveInput(
             "https://stitcher.example.com/channel/abc/3321280/playlist.m3u8?jwt=t1",
-            "https://stitcher.example.com/channel/abc/audio/en.m3u8?jwt=t1"));
+            "https://stitcher.example.com/channel/abc/audio/en.m3u8?jwt=t1",
+            Hls: true));
         stub.Requested.Should().Equal("https://redirect.example.com/plu-abc.m3u8");
     }
 
@@ -69,7 +70,7 @@ public class LiveInputResolverTests
 
         var input = await Resolver(stub).ResolveAsync(Upstream("https://iptv.example.com/live/news.m3u8"));
 
-        input.Should().Be(new LiveInput("https://iptv.example.com/live/news.m3u8"));
+        input.Should().Be(new LiveInput("https://iptv.example.com/live/news.m3u8", Hls: true));
     }
 
     [Fact]
@@ -79,7 +80,7 @@ public class LiveInputResolverTests
 
         var input = await Resolver(stub).ResolveAsync(Upstream("https://iptv.example.com/live/news.m3u8"));
 
-        input.Should().Be(new LiveInput("https://iptv.example.com/live/news.m3u8"));
+        input.Should().Be(new LiveInput("https://iptv.example.com/live/news.m3u8", Hls: true));
     }
 
     [Theory]

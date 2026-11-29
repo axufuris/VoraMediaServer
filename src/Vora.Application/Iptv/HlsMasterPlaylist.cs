@@ -32,7 +32,7 @@ public static class HlsMasterPlaylist
 
         if (best?.AudioGroup is not { } group || !renditions.TryGetValue(group, out var audio)) return null;
         if (!Uri.TryCreate(address, best.Uri, out var videoUri) || !Uri.TryCreate(address, audio.Uri, out var audioUri)) return null;
-        return new LiveInput(videoUri.AbsoluteUri, audioUri.AbsoluteUri);
+        return new LiveInput(videoUri.AbsoluteUri, audioUri.AbsoluteUri, Hls: true);
     }
 
     private static void AddAudioRendition(Dictionary<string, AudioRendition> renditions, Dictionary<string, string> attributes)
