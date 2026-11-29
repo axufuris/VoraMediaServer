@@ -412,7 +412,7 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
             slots,
             Substitute.For<IIptvChannelLoader>(),
             new IptvUpstreamResolver(protector),
-            new LiveInputResolver(new PlainHttp(), NullLogger<LiveInputResolver>.Instance),
+            new LiveInputResolver(new PlainHttp(), new FfmpegSegmentRemuxer(NullLogger<FfmpegSegmentRemuxer>.Instance), NullLogger<LiveInputResolver>.Instance),
             protector,
             NullLogger<IptvManager>.Instance);
     }

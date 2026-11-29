@@ -49,14 +49,25 @@ public class HlsMediaPlaylistTests
     }
 
     [Theory]
-    [InlineData("#EXT-X-MAP:URI=\"init.mp4\"")]
+    [InlineData("#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"720@0\"")]
     [InlineData("#EXT-X-BYTERANGE:1000@0")]
     [InlineData("#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"k.key\"")]
-    public void A_playlist_that_cannot_be_joined_as_mpeg_ts_says_so(string tag)
+    public void A_playlist_whose_segments_cannot_be_read_whole_says_so(string tag)
     {
         var playlist = HlsMediaPlaylist.Parse($"#EXTM3U\n#EXT-X-TARGETDURATION:6\n{tag}\n#EXTINF:6,\nseg.ts\n", Address);
 
         playlist.Joinable.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_fragmented_mp4_playlist_gives_each_segment_its_init_section()
+    {
+        var playlist = HlsMediaPlaylist.Parse("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MAP:URI=\"../init_1.mp4\"\n#EXTINF:6,\nseg_1.m4s\n#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI=\"init_2.mp4\"\n#EXTINF:6,\nseg_2.m4s\n", Address);
+
+        playlist.Joinable.Should().BeTrue();
+        playlist.Segments.Select(segment => segment.Initialization).Should().Equal(
+            new Uri("https://stitcher.example.com/channel/abc/init_1.mp4"),
+            new Uri("https://stitcher.example.com/channel/abc/3321280/init_2.mp4"));
     }
 
     [Fact]

@@ -211,7 +211,7 @@ public sealed class LiveRemuxTests : IAsyncDisposable
             slots,
             Substitute.For<IIptvChannelLoader>(),
             new IptvUpstreamResolver(protector),
-            new LiveInputResolver(Substitute.For<IHttpClientFactory>(), NullLogger<LiveInputResolver>.Instance),
+            new LiveInputResolver(Substitute.For<IHttpClientFactory>(), Substitute.For<ILiveSegmentRemuxer>(), NullLogger<LiveInputResolver>.Instance),
             protector,
             NullLogger<IptvManager>.Instance);
     }

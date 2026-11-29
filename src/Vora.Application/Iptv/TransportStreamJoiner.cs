@@ -29,7 +29,7 @@ public sealed class TransportStreamJoiner
     private long _reference;
     private bool _realign;
 
-    public sealed record Contents(bool HasVideo, bool HasAudio);
+    public sealed record Contents(bool HasVideo, bool HasAudio, bool Aligned = true);
 
     public bool Realigned { get; private set; }
 
@@ -41,7 +41,11 @@ public sealed class TransportStreamJoiner
         var tracks = new TransportStreamJoiner().Measure(packets, out _);
         var timed = tracks.Values.Where(track => track.Timed).ToList();
         if (timed.Count == 0) return null;
-        return new Contents(timed.Any(track => track.Kind == TrackKind.Video), timed.Any(track => track.Kind == TrackKind.Audio));
+
+        var video = timed.Where(track => track.Kind == TrackKind.Video).Select(track => track.First).ToList();
+        var audio = timed.Where(track => track.Kind == TrackKind.Audio).Select(track => track.First).ToList();
+        var aligned = video.Count == 0 || audio.Count == 0 || Math.Abs(video.Min() - audio.Min()) <= ClockRate;
+        return new Contents(video.Count > 0, audio.Count > 0, aligned);
     }
 
     public bool TryJoin(byte[] segment, bool discontinuity, out ArraySegment<byte> joined)
