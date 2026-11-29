@@ -17,6 +17,13 @@ public sealed class StubUpstream : HttpMessageHandler, IHttpClientFactory
         return this;
     }
 
+    public StubUpstream OnEach(Func<Uri, bool> matches, params string[] bodies)
+    {
+        var served = 0;
+        _routes.Add((matches, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(bodies[Math.Min(served++, bodies.Length - 1)], Encoding.UTF8, "application/vnd.apple.mpegurl") }));
+        return this;
+    }
+
     public StubUpstream OnBytes(Func<Uri, bool> matches, byte[] body, string contentType = "application/xml")
     {
         _routes.Add((matches, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType) } } }));

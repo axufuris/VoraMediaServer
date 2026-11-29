@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,7 @@ public sealed class HlsLiveFeed
     private const int MaxCachedInitializations = 8;
     private const int AudioListingRetries = 3;
     private const int CopyBufferBytes = 81_920;
+    private const int SegmentProbeBytes = 1024;
 
     private static readonly TimeSpan PlaylistTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromMilliseconds(LiveInput.HlsReadTimeoutMicroseconds / 1000);
@@ -85,6 +87,26 @@ public sealed class HlsLiveFeed
 
             var remaining = TimeSpan.FromSeconds(wait) - Stopwatch.GetElapsedTime(reloaded);
             if (remaining > TimeSpan.Zero) await Task.Delay(remaining, cancellationToken);
+        }
+    }
+
+    public async Task<bool> SegmentAnswersAsync(HlsSegment segment, CancellationToken cancellationToken)
+    {
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        quiet.CancelAfter(ReadTimeout);
+        try
+        {
+            using var request = _policy.Get(segment.Address.AbsoluteUri);
+            request.Headers.Range = new RangeHeaderValue(0, SegmentProbeBytes - 1);
+            using var response = await _clients.CreateClient(IptvManager.HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, quiet.Token);
+            if (!response.IsSuccessStatusCode) return false;
+
+            await using var body = await response.Content.ReadAsStreamAsync(quiet.Token);
+            return await body.ReadAsync(new byte[SegmentProbeBytes], quiet.Token) > 0;
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or IOException or OperationCanceledException) && !cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
     }
 
