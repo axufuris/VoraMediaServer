@@ -25,7 +25,8 @@ public class HlsMasterPlaylistTests
 
         input.Should().Be(new LiveInput(
             "https://cdn.example.com/stitch/hls/channel/abc/3321280/playlist.m3u8?sid=s1&jwt=t1",
-            "https://cdn.example.com/stitch/hls/channel/abc/audio/audio/English/audio.m3u8?sid=s1&jwt=t1"));
+            "https://cdn.example.com/stitch/hls/channel/abc/audio/audio/English/audio.m3u8?sid=s1&jwt=t1",
+            Hls: true));
     }
 
     [Fact]
@@ -41,7 +42,7 @@ public class HlsMasterPlaylistTests
 
         var input = HlsMasterPlaylist.SeparateAudio(master, Address);
 
-        input.Should().Be(new LiveInput("https://video.example.com/720.m3u8", "https://cdn.example.com/stitch/hls/channel/abc/en.m3u8"));
+        input.Should().Be(new LiveInput("https://video.example.com/720.m3u8", "https://cdn.example.com/stitch/hls/channel/abc/en.m3u8", Hls: true));
     }
 
     [Fact]

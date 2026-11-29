@@ -1,7 +1,9 @@
 namespace Vora.Application.Iptv;
 
-public sealed record LiveInput(string Url, string? AudioUrl = null)
+public sealed record LiveInput(string Url, string? AudioUrl = null, bool Hls = false)
 {
+    public const int HlsReadTimeoutMicroseconds = 4_000_000;
+
     public IReadOnlyList<string> FfmpegArguments(IptvRequestPolicy policy)
     {
         var arguments = new List<string>();
@@ -13,9 +15,13 @@ public sealed record LiveInput(string Url, string? AudioUrl = null)
         return arguments;
     }
 
-    private static void AddInput(List<string> arguments, string url, IptvRequestPolicy policy)
+    private void AddInput(List<string> arguments, string url, IptvRequestPolicy policy)
     {
         arguments.AddRange(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]);
+        if (Hls)
+        {
+            arguments.AddRange(["-rw_timeout", HlsReadTimeoutMicroseconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "-http_persistent", "0", "-extension_picky", "0"]);
+        }
         arguments.AddRange(policy.FfmpegInputOptions());
         arguments.AddRange(["-i", policy.FfmpegInputUrl(url)]);
     }

@@ -45,7 +45,7 @@ public class DvrRecordingArgumentsTests
     [Fact]
     public void A_recording_of_a_stream_with_its_audio_in_a_playlist_of_its_own_reads_the_video_and_the_audio_as_two_inputs()
     {
-        var input = new LiveInput("https://cdn.example.com/abc/3321280/playlist.m3u8", "https://cdn.example.com/abc/audio/en.m3u8");
+        var input = new LiveInput("https://cdn.example.com/abc/3321280/playlist.m3u8", "https://cdn.example.com/abc/audio/en.m3u8", Hls: true);
 
         var info = DvrRecordingService.BuildRecordingProcessInfo(input, IptvRequestPolicy.None);
 
@@ -53,10 +53,16 @@ public class DvrRecordingArgumentsTests
             "-reconnect", "1",
             "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",
+            "-rw_timeout", "4000000",
+            "-http_persistent", "0",
+            "-extension_picky", "0",
             "-i", "https://cdn.example.com/abc/3321280/playlist.m3u8",
             "-reconnect", "1",
             "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",
+            "-rw_timeout", "4000000",
+            "-http_persistent", "0",
+            "-extension_picky", "0",
             "-i", "https://cdn.example.com/abc/audio/en.m3u8",
             "-map", "0:v:0",
             "-map", "1:a:0",
