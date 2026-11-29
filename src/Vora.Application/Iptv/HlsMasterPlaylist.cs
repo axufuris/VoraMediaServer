@@ -9,7 +9,14 @@ public static class HlsMasterPlaylist
 
     private sealed record Variant(string Uri, long Bandwidth, string? AudioGroup);
 
-    public static LiveInput? SeparateAudio(string playlist, Uri address)
+    public sealed record Choice(Uri Video, Uri? Audio);
+
+    public static bool IsMaster(string playlist) => playlist.Contains(VariantTag, StringComparison.Ordinal);
+
+    public static LiveInput? SeparateAudio(string playlist, Uri address) =>
+        Choose(playlist, address) is { Audio: { } audio } choice ? new LiveInput(choice.Video.AbsoluteUri, audio.AbsoluteUri, Hls: true) : null;
+
+    public static Choice? Choose(string playlist, Uri address)
     {
         var lines = playlist.Split('\n').Select(line => line.Trim()).ToList();
         var renditions = new Dictionary<string, AudioRendition>(StringComparer.Ordinal);
@@ -30,9 +37,9 @@ public static class HlsMasterPlaylist
             }
         }
 
-        if (best?.AudioGroup is not { } group || !renditions.TryGetValue(group, out var audio)) return null;
-        if (!Uri.TryCreate(address, best.Uri, out var videoUri) || !Uri.TryCreate(address, audio.Uri, out var audioUri)) return null;
-        return new LiveInput(videoUri.AbsoluteUri, audioUri.AbsoluteUri, Hls: true);
+        if (best is null || !Uri.TryCreate(address, best.Uri, out var videoUri)) return null;
+        if (best.AudioGroup is not { } group || !renditions.TryGetValue(group, out var audio)) return new Choice(videoUri, null);
+        return Uri.TryCreate(address, audio.Uri, out var audioUri) ? new Choice(videoUri, audioUri) : null;
     }
 
     private static void AddAudioRendition(Dictionary<string, AudioRendition> renditions, Dictionary<string, string> attributes)
@@ -58,7 +65,7 @@ public static class HlsMasterPlaylist
         return null;
     }
 
-    private static Dictionary<string, string> Attributes(string list)
+    internal static Dictionary<string, string> Attributes(string list)
     {
         var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
         var position = 0;

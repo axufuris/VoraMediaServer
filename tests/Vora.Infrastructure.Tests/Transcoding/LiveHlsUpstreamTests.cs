@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Iptv;
@@ -28,9 +29,13 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
     private readonly TunerRegistry _tuners = new();
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly CancellationTokenSource _serving = new();
+    private readonly List<StitchedSegment> _stitched = [];
+    private readonly byte[] _key = RandomNumberGenerator.GetBytes(16);
     private TcpListener? _listener;
     private int _unansweredRequests;
     private DateTime? _liveSince;
+
+    private sealed record StitchedSegment(string Name, bool Discontinuity, bool Encrypted, bool Lost);
 
     private sealed class PlainHttp : IHttpClientFactory
     {
@@ -76,6 +81,54 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         longestQuiet.Should().BeLessThan(TimeSpan.FromSeconds(12), "a dead segment costs one read timeout, not the stream");
     }
 
+    [Fact]
+    public async Task A_stitched_stream_plays_through_an_encrypted_ad_break_and_a_lost_segment_without_a_pause()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var media = await StitchedMediaAsync(cancellationToken);
+        var channel = Serve(media, "/stitched.m3u8");
+
+        var url = await Manager().StartTimeshiftSessionAsync(channel.Id, Guid.NewGuid(), _profileId, Roku);
+        var playlist = PlaylistOf(url);
+        await WaitForSecondsAsync(playlist, 23, TimeSpan.FromSeconds(75), cancellationToken);
+        var (video, audio) = Timeline(playlist);
+
+        video.Should().NotBeEmpty();
+        audio.Should().NotBeEmpty();
+        Steps(video).Max().Should().BeLessThan(0.5, "neither the ad break nor the lost segment leaves the picture standing");
+        Steps(video).Min().Should().BeGreaterThan(0.001, "no frame is squeezed onto the one before it");
+        Steps(audio).Max().Should().BeLessThan(0.5, "the sound carries on too");
+        (video[^1] - video[0]).Should().BeInRange(21.5, 25.5, "the segments that were served play, and the lost one leaves no hole");
+        Math.Abs(video[^1] - audio[^1]).Should().BeLessThan(0.3, "the picture and the sound end together");
+    }
+
+    private async Task<string> StitchedMediaAsync(CancellationToken cancellationToken)
+    {
+        var folder = Path.Combine(_root, "stitched");
+        Directory.CreateDirectory(folder);
+        await EncodeAsync(folder, "c", "testsrc2", 440, 20, ["-output_ts_offset", "500"], cancellationToken);
+        await EncodeAsync(folder, "a", "smptebars", 880, 6, [], cancellationToken);
+
+        _stitched.AddRange(Enumerable.Range(0, 5).Select(index => new StitchedSegment($"c{index:00}.ts", false, false, false)));
+        _stitched.AddRange(Enumerable.Range(0, 3).Select(index => new StitchedSegment($"a{index:00}.ts", index == 0, true, false)));
+        _stitched.AddRange(Enumerable.Range(5, 5).Select(index => new StitchedSegment($"c{index:00}.ts", index == 5, false, index == 6)));
+        return folder;
+    }
+
+    private static Task EncodeAsync(string folder, string prefix, string picture, int tone, int seconds, string[] timing, CancellationToken cancellationToken) =>
+        FfmpegTool.RunAsync(cancellationToken,
+        [
+            "-f", "lavfi", "-i", $"{picture}=size=640x360:rate=25:duration={seconds}",
+            "-f", "lavfi", "-i", $"sine=frequency={tone}:duration={seconds}",
+            "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", "4.1", "-pix_fmt", "yuv420p",
+            "-force_key_frames", $"expr:gte(t,n_forced*{SegmentSeconds})",
+            "-c:a", "aac",
+            .. timing,
+            "-f", "hls", "-hls_time", SegmentSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "-hls_playlist_type", "vod",
+            "-hls_segment_filename", Path.Combine(folder, prefix + "%02d.ts"), Path.Combine(folder, prefix + ".m3u8")
+        ]);
+
     private async Task<string> LiveMediaAsync(CancellationToken cancellationToken)
     {
         var folder = Path.Combine(_root, "upstream");
@@ -91,7 +144,7 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         return folder;
     }
 
-    private IptvChannel Serve(string media)
+    private IptvChannel Serve(string media, string playlistPath = "/live.m3u8")
     {
         _listener = new TcpListener(IPAddress.Loopback, 0);
         _listener.Start();
@@ -102,7 +155,7 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         {
             ExternalChannelId = "stitched",
             Name = "Stitched Live",
-            StreamUrl = $"http://127.0.0.1:{port}/live.m3u8",
+            StreamUrl = $"http://127.0.0.1:{port}{playlistPath}",
             PlaylistId = Guid.NewGuid(),
             VideoCodec = "h264",
             VideoProfile = "High",
@@ -142,9 +195,25 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
                 var path = await RequestPathAsync(network, cancellationToken);
                 if (path is null) return;
 
+                var stitched = _stitched.FindIndex(segment => "/" + segment.Name == path);
                 if (path == "/live.m3u8")
                 {
                     await WriteAsync(network, "application/vnd.apple.mpegurl", Encoding.ASCII.GetBytes(LivePlaylist(media)), cancellationToken);
+                }
+                else if (path == "/stitched.m3u8")
+                {
+                    await WriteAsync(network, "application/vnd.apple.mpegurl", Encoding.ASCII.GetBytes(StitchedPlaylist()), cancellationToken);
+                }
+                else if (path == "/key")
+                {
+                    await WriteAsync(network, "application/octet-stream", _key, cancellationToken);
+                }
+                else if (stitched >= 0)
+                {
+                    var segment = _stitched[stitched];
+                    if (segment.Lost) return;
+                    var bytes = await File.ReadAllBytesAsync(Path.Combine(media, segment.Name), cancellationToken);
+                    await WriteAsync(network, "video/mp2t", segment.Encrypted ? Encrypt(bytes, stitched) : bytes, cancellationToken);
                 }
                 else if (path == "/" + UnansweredSegment)
                 {
@@ -176,6 +245,94 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         }
         return playlist.ToString();
     }
+
+    private string StitchedPlaylist()
+    {
+        _liveSince ??= DateTime.UtcNow;
+        var available = Math.Min(_stitched.Count, 3 + (int)((DateTime.UtcNow - _liveSince.Value).TotalSeconds / SegmentSeconds));
+        var first = Math.Max(0, available - 6);
+        var playlist = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:{SegmentSeconds}\n#EXT-X-MEDIA-SEQUENCE:{first}\n");
+        for (var index = first; index < available; index++)
+        {
+            var segment = _stitched[index];
+            if (segment.Discontinuity) playlist.Append("#EXT-X-DISCONTINUITY\n");
+            playlist.Append(segment.Encrypted ? "#EXT-X-KEY:METHOD=AES-128,URI=\"/key\"\n" : "#EXT-X-KEY:METHOD=NONE\n");
+            playlist.Append($"#EXTINF:{SegmentSeconds}.000000,\n{segment.Name}\n");
+        }
+        if (available == _stitched.Count) playlist.Append("#EXT-X-ENDLIST\n");
+        return playlist.ToString();
+    }
+
+    private byte[] Encrypt(byte[] segment, long sequence)
+    {
+        var iv = new byte[16];
+        for (var index = 0; index < 8; index++) iv[15 - index] = (byte)(sequence >> (8 * index));
+        using var aes = Aes.Create();
+        aes.Key = _key;
+        return aes.EncryptCbc(segment, iv, PaddingMode.PKCS7);
+    }
+
+    private static async Task WaitForSecondsAsync(string playlist, double seconds, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        var watch = Stopwatch.StartNew();
+        while (PlaylistSeconds(playlist) < seconds && watch.Elapsed < limit)
+        {
+            await Task.Delay(500, cancellationToken);
+        }
+    }
+
+    private static double PlaylistSeconds(string playlist) =>
+        File.Exists(playlist)
+            ? File.ReadAllLines(playlist).Where(line => line.StartsWith("#EXTINF:", StringComparison.Ordinal))
+                .Sum(line => double.Parse(line[8..].TrimEnd(','), System.Globalization.CultureInfo.InvariantCulture))
+            : 0;
+
+    private static (List<double> Video, List<double> Audio) Timeline(string playlist)
+    {
+        var video = new List<double>();
+        var audio = new List<double>();
+        var folder = Path.GetDirectoryName(playlist) ?? string.Empty;
+        foreach (var name in File.ReadAllLines(playlist).Where(line => line.Length > 0 && !line.StartsWith('#')))
+        {
+            var stream = File.ReadAllBytes(Path.Combine(folder, name));
+            var programMap = -1;
+            var kinds = new Dictionary<int, byte>();
+            for (var at = 0; at + 188 <= stream.Length; at += 188)
+            {
+                var pid = ((stream[at + 1] & 0x1F) << 8) | stream[at + 2];
+                var control = (stream[at + 3] >> 4) & 3;
+                if ((stream[at + 1] & 0x40) == 0 || (control & 1) == 0) continue;
+                var payload = (control & 2) != 0 ? at + 5 + stream[at + 4] : at + 4;
+                if (pid == 0)
+                {
+                    var section = payload + 1 + stream[payload];
+                    programMap = ((stream[section + 10] & 0x1F) << 8) | stream[section + 11];
+                }
+                else if (pid == programMap)
+                {
+                    var section = payload + 1 + stream[payload];
+                    var end = section + 3 + (((stream[section + 1] & 0x0F) << 8) | stream[section + 2]) - 4;
+                    for (var entry = section + 12 + (((stream[section + 10] & 0x0F) << 8) | stream[section + 11]); entry + 5 <= end; entry += 5 + (((stream[entry + 3] & 0x0F) << 8) | stream[entry + 4]))
+                    {
+                        kinds[((stream[entry + 1] & 0x1F) << 8) | stream[entry + 2]] = stream[entry];
+                    }
+                }
+                else if (kinds.TryGetValue(pid, out var kind) && stream[payload] == 0 && stream[payload + 1] == 0 && stream[payload + 2] == 1 && (stream[payload + 7] & 0x80) != 0)
+                {
+                    var at90k = (stream[payload + 7] & 0x40) != 0 ? payload + 14 : payload + 9;
+                    var seconds = ReadTimestamp(stream, at90k) / 90_000.0;
+                    if (kind == 0x1B) video.Add(seconds);
+                    else if (kind == 0x0F) audio.Add(seconds);
+                }
+            }
+        }
+        return (video, audio);
+    }
+
+    private static long ReadTimestamp(byte[] buffer, int at) =>
+        ((long)(buffer[at] & 0x0E) << 29) | ((long)buffer[at + 1] << 22) | ((long)(buffer[at + 2] & 0xFE) << 14) | ((long)buffer[at + 3] << 7) | ((long)buffer[at + 4] >> 1);
+
+    private static IEnumerable<double> Steps(List<double> times) => times.Zip(times.Skip(1)).Select(pair => pair.Second - pair.First);
 
     private static async Task<string?> RequestPathAsync(NetworkStream network, CancellationToken cancellationToken)
     {

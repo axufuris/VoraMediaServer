@@ -726,20 +726,20 @@ public class IptvManager : IIptvManager
         var diagnostics = new RunDiagnostics();
         var liveInputs = _liveInputs;
         var logger = _logger;
-        StartFfmpeg(process, profileId, secret, diagnostics, logger);
+        StartFfmpeg(process, input, upstream.Policy, liveInputs, profileId, secret, diagnostics, logger);
 
         async Task<Process?> RelaunchAsync(CancellationToken cancellationToken)
         {
             var again = await liveInputs.ResolveAsync(upstream, cancellationToken);
             var next = BuildTimeshiftProcess(again, upstream.Policy, outputPath, segmentPath, video, rollingWindow);
-            StartFfmpeg(next, profileId, secret, diagnostics, logger);
+            StartFfmpeg(next, again, upstream.Policy, liveInputs, profileId, secret, diagnostics, logger);
             return next;
         }
 
         return new TimeshiftRun(process, sessionPath, outputPath, DateTime.UtcNow + InitializationTimeout, diagnostics, RelaunchAsync);
     }
 
-    private static void StartFfmpeg(Process process, Guid sessionKey, string? secret, RunDiagnostics diagnostics, ILogger logger)
+    private static void StartFfmpeg(Process process, LiveInput input, IptvRequestPolicy policy, ILiveInputResolver liveInputs, Guid sessionKey, string? secret, RunDiagnostics diagnostics, ILogger logger)
     {
         process.ErrorDataReceived += (_, line) =>
         {
@@ -751,6 +751,7 @@ public class IptvManager : IIptvManager
         };
         process.Start();
         process.BeginErrorReadLine();
+        if (input.Joined) LiveInputFeed.Start(process, (destination, token) => liveInputs.FeedAsync(input, policy, destination, token), logger);
     }
 
     private async Task<LiveVideoFormat?> LearnVideoFormatAsync(IptvChannel channel, LiveVideoFormat? known, Guid profileId, TimeshiftRun run)
