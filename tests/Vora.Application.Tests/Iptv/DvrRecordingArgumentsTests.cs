@@ -43,6 +43,17 @@ public class DvrRecordingArgumentsTests
     }
 
     [Fact]
+    public void A_recording_of_a_joined_hls_stream_reads_it_from_standard_input()
+    {
+        var joined = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput("https://cdn.example.com/live/news.m3u8", Hls: true, Joined: true), IptvRequestPolicy.None);
+        var given = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput("https://cdn.example.com/live/news.m3u8", Hls: true), IptvRequestPolicy.None);
+
+        joined.ArgumentList.Should().Equal("-f", "mpegts", "-i", "pipe:0", "-fflags", "+genpts", "-c", "copy", "-f", "mpegts", "pipe:1");
+        joined.RedirectStandardInput.Should().BeTrue();
+        given.RedirectStandardInput.Should().BeFalse("FFmpeg reads the provider itself");
+    }
+
+    [Fact]
     public void A_recording_of_a_stream_with_its_audio_in_a_playlist_of_its_own_reads_the_video_and_the_audio_as_two_inputs()
     {
         var input = new LiveInput("https://cdn.example.com/abc/3321280/playlist.m3u8", "https://cdn.example.com/abc/audio/en.m3u8", Hls: true);

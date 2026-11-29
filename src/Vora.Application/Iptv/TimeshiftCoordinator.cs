@@ -467,7 +467,8 @@ public class TimeshiftCoordinator : ITimeshiftCoordinator
             {
                 try
                 {
-                    process.StandardInput.WriteLine("q");
+                    if (LiveInput.ReadsStandardInput(process.StartInfo)) process.StandardInput.Close();
+                    else process.StandardInput.WriteLine("q");
                 }
                 catch (Exception ex)
                 {

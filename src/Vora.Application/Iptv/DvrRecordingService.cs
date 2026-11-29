@@ -234,6 +234,7 @@ public class DvrRecordingService : IDvrRecordingService
             var process = new Process { StartInfo = BuildRecordingProcessInfo(input, upstream.Policy) };
             activeRec.AttachProcess(process);
             process.Start();
+            if (input.Joined) LiveInputFeed.Start(process, (destination, feedToken) => _liveInputs.FeedAsync(input, upstream.Policy, destination, feedToken), _logger);
 
             var stderrTask = DrainStandardErrorAsync(process, token);
 
@@ -263,6 +264,7 @@ public class DvrRecordingService : IDvrRecordingService
         var psi = new ProcessStartInfo
         {
             FileName = "ffmpeg",
+            RedirectStandardInput = input.Joined,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

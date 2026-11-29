@@ -81,6 +81,18 @@ public class TimeshiftProcessTests
     }
 
     [Fact]
+    public void A_joined_hls_stream_is_read_from_standard_input_as_one_transport_stream()
+    {
+        var policy = new IptvRequestPolicy("IPTVSmartersPro", null, null);
+        using var process = IptvManager.BuildTimeshiftProcess(new LiveInput("https://cdn.example.com/live/news.m3u8", Hls: true, Joined: true), policy, Playlist, Segments, TimeshiftVideoArguments.Copy);
+
+        process.StartInfo.ArgumentList.Take(8).Should().Equal("-hide_banner", "-nostats", "-loglevel", "warning", "-f", "mpegts", "-i", "pipe:0");
+        process.StartInfo.ArgumentList.Should().NotContain("-reconnect").And.NotContain("-user_agent").And.NotContain("https://cdn.example.com/live/news.m3u8");
+        process.StartInfo.RedirectStandardInput.Should().BeTrue();
+        LiveInput.ReadsStandardInput(process.StartInfo).Should().BeTrue();
+    }
+
+    [Fact]
     public void A_transport_stream_or_tuner_keeps_waiting_for_its_first_bytes()
     {
         Arguments(TimeshiftVideoArguments.Copy).Should().NotContain("-rw_timeout").And.NotContain("-http_persistent").And.NotContain("-extension_picky");

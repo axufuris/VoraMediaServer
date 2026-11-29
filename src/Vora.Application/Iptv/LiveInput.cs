@@ -1,11 +1,16 @@
+using System.Diagnostics;
+
 namespace Vora.Application.Iptv;
 
-public sealed record LiveInput(string Url, string? AudioUrl = null, bool Hls = false)
+public sealed record LiveInput(string Url, string? AudioUrl = null, bool Hls = false, bool Joined = false)
 {
     public const int HlsReadTimeoutMicroseconds = 4_000_000;
+    public const string StandardInput = "pipe:0";
 
     public IReadOnlyList<string> FfmpegArguments(IptvRequestPolicy policy)
     {
+        if (Joined) return ["-f", "mpegts", "-i", StandardInput];
+
         var arguments = new List<string>();
         AddInput(arguments, Url, policy);
         if (AudioUrl is null) return arguments;
@@ -14,6 +19,8 @@ public sealed record LiveInput(string Url, string? AudioUrl = null, bool Hls = f
         arguments.AddRange(["-map", "0:v:0", "-map", "1:a:0"]);
         return arguments;
     }
+
+    public static bool ReadsStandardInput(ProcessStartInfo startInfo) => startInfo.ArgumentList.Contains(StandardInput);
 
     private void AddInput(List<string> arguments, string url, IptvRequestPolicy policy)
     {

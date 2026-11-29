@@ -1,0 +1,204 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.Logging;
+
+namespace Vora.Application.Iptv;
+
+public sealed class HlsLiveFeed
+{
+    public const int SegmentsBehindLive = 3;
+
+    private const int MaxPlaylistBytes = 4 * 1024 * 1024;
+    private const int MaxSegmentBytes = 64 * 1024 * 1024;
+    private const int MaxKeyBytes = 1024;
+    private const int KeyLength = 16;
+    private const int MaxCachedKeys = 32;
+    private const int CopyBufferBytes = 81_920;
+
+    private static readonly TimeSpan PlaylistTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromMilliseconds(LiveInput.HlsReadTimeoutMicroseconds / 1000);
+    private static readonly TimeSpan PlaylistRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(30);
+
+    private readonly IHttpClientFactory _clients;
+    private readonly IptvRequestPolicy _policy;
+    private readonly ILogger _logger;
+    private readonly Dictionary<string, byte[]> _keys = new(StringComparer.Ordinal);
+
+    public HlsLiveFeed(IHttpClientFactory clients, IptvRequestPolicy policy, ILogger logger)
+    {
+        _clients = clients;
+        _policy = policy;
+        _logger = logger;
+    }
+
+    public async Task CopyToAsync(string playlistUrl, Stream destination, CancellationToken cancellationToken)
+    {
+        var joiner = new TransportStreamJoiner();
+        long? next = null;
+        long? failingSince = null;
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var reloaded = Stopwatch.GetTimestamp();
+            var playlist = await ReadPlaylistAsync(playlistUrl, cancellationToken);
+            if (playlist is null)
+            {
+                long since = failingSince ??= reloaded;
+                if (Stopwatch.GetElapsedTime(since) > GiveUpAfter)
+                {
+                    _logger.LogWarning("The channel's HLS playlist could not be read for {Seconds} s; the live stream ends here.", (int)GiveUpAfter.TotalSeconds);
+                    return;
+                }
+                await Task.Delay(PlaylistRetryDelay, cancellationToken);
+                continue;
+            }
+            failingSince = null;
+
+            var wait = playlist.TargetDuration / 2;
+            if (playlist.Segments.Count > 0)
+            {
+                var first = NextToRead(playlist, next, joiner);
+                foreach (var segment in playlist.Segments.Where(segment => segment.Sequence >= first))
+                {
+                    await CopySegmentAsync(segment, joiner, destination, cancellationToken);
+                    next = segment.Sequence + 1;
+                    wait = segment.Duration;
+                }
+                next ??= first;
+            }
+
+            if (playlist.Ended) return;
+
+            var remaining = TimeSpan.FromSeconds(wait) - Stopwatch.GetElapsedTime(reloaded);
+            if (remaining > TimeSpan.Zero) await Task.Delay(remaining, cancellationToken);
+        }
+    }
+
+    public async Task<byte[]?> ReadSegmentAsync(HlsSegment segment, CancellationToken cancellationToken)
+    {
+        if (await DownloadAsync(segment.Address, MaxSegmentBytes, ReadTimeout, cancellationToken) is not { } download) return null;
+        if (segment.Key is not { } key) return download.Data;
+        if (await KeyAsync(key.Address, cancellationToken) is not { } secret) return null;
+
+        try
+        {
+            using var aes = Aes.Create();
+            aes.Key = secret;
+            return aes.DecryptCbc(download.Data, key.InitializationVector ?? SequenceVector(segment.Sequence), PaddingMode.PKCS7);
+        }
+        catch (CryptographicException)
+        {
+            _logger.LogDebug("Live HLS segment {Sequence} could not be decrypted.", segment.Sequence);
+            return null;
+        }
+    }
+
+    public sealed record PlaylistText(string Text, Uri Address);
+
+    public async Task<PlaylistText?> ReadPlaylistTextAsync(string playlistUrl, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(playlistUrl, UriKind.Absolute, out var address)) return null;
+        if (await DownloadAsync(address, MaxPlaylistBytes, PlaylistTimeout, cancellationToken) is not { } download) return null;
+        return new PlaylistText(Encoding.UTF8.GetString(download.Data), download.Address);
+    }
+
+    public async Task<HlsMediaPlaylist?> ReadPlaylistAsync(string playlistUrl, CancellationToken cancellationToken) =>
+        await ReadPlaylistTextAsync(playlistUrl, cancellationToken) is { } playlist && !HlsMasterPlaylist.IsMaster(playlist.Text)
+            ? HlsMediaPlaylist.Parse(playlist.Text, playlist.Address)
+            : null;
+
+    private long NextToRead(HlsMediaPlaylist playlist, long? next, TransportStreamJoiner joiner)
+    {
+        var segments = playlist.Segments;
+        var liveEdge = segments[playlist.LiveStartIndex(SegmentsBehindLive)].Sequence;
+        if (next is not { } expected) return liveEdge;
+
+        var oldest = segments[0].Sequence;
+        if (expected < oldest)
+        {
+            _logger.LogInformation("Live HLS fell {Count} segment(s) behind the channel's playlist; it carries on from the oldest one still listed.", oldest - expected);
+            joiner.MarkGap();
+            return oldest;
+        }
+        if (expected > segments[^1].Sequence + 1 + segments.Count)
+        {
+            _logger.LogInformation("The channel restarted its segment numbering; the live stream carries on from the live edge.");
+            joiner.MarkGap();
+            return liveEdge;
+        }
+        return expected;
+    }
+
+    private async Task CopySegmentAsync(HlsSegment segment, TransportStreamJoiner joiner, Stream destination, CancellationToken cancellationToken)
+    {
+        var data = await ReadSegmentAsync(segment, cancellationToken);
+        if (data is null || !joiner.TryJoin(data, segment.Discontinuity, out var joined))
+        {
+            joiner.MarkGap();
+            _logger.LogInformation("Live HLS segment {Sequence} could not be read; the stream carries on from the next one without a gap.", segment.Sequence);
+            return;
+        }
+        if (joiner.Realigned)
+        {
+            _logger.LogDebug("Live HLS segment {Sequence} starts a new timeline and is placed straight after the previous one.", segment.Sequence);
+        }
+
+        await destination.WriteAsync(joined.AsMemory(), cancellationToken);
+        await destination.FlushAsync(cancellationToken);
+    }
+
+    private async Task<byte[]?> KeyAsync(Uri address, CancellationToken cancellationToken)
+    {
+        if (_keys.TryGetValue(address.AbsoluteUri, out var known)) return known;
+        if (await DownloadAsync(address, MaxKeyBytes, ReadTimeout, cancellationToken) is not { Data.Length: KeyLength } download) return null;
+
+        if (_keys.Count >= MaxCachedKeys) _keys.Clear();
+        _keys[address.AbsoluteUri] = download.Data;
+        return download.Data;
+    }
+
+    private static byte[] SequenceVector(long sequence)
+    {
+        var vector = new byte[16];
+        for (var index = 0; index < 8; index++) vector[15 - index] = (byte)(sequence >> (8 * index));
+        return vector;
+    }
+
+    private sealed record Download(byte[] Data, Uri Address);
+
+    private async Task<Download?> DownloadAsync(Uri address, int limit, TimeSpan quietLimit, CancellationToken cancellationToken)
+    {
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        quiet.CancelAfter(quietLimit);
+        try
+        {
+            using var request = _policy.Get(address.AbsoluteUri);
+            using var response = await _clients.CreateClient(IptvManager.HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, quiet.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogDebug("Live HLS request answered {Status}.", (int)response.StatusCode);
+                return null;
+            }
+
+            await using var body = await response.Content.ReadAsStreamAsync(quiet.Token);
+            using var memory = new MemoryStream();
+            var buffer = new byte[CopyBufferBytes];
+            while (true)
+            {
+                quiet.CancelAfter(quietLimit);
+                var read = await body.ReadAsync(buffer, quiet.Token);
+                if (read == 0) break;
+                if (memory.Length + read > limit) return null;
+                memory.Write(buffer, 0, read);
+            }
+            return new Download(memory.ToArray(), response.RequestMessage?.RequestUri ?? address);
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or IOException or OperationCanceledException) && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogDebug("Live HLS request failed ({Error}).", ex.GetType().Name);
+            return null;
+        }
+    }
+}
