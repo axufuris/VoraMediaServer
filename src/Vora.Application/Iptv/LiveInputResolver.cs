@@ -14,11 +14,13 @@ public sealed class LiveInputResolver : ILiveInputResolver
     private static readonly TimeSpan ResolveTimeout = TimeSpan.FromSeconds(10);
 
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly ILiveSegmentRemuxer _remuxer;
     private readonly ILogger<LiveInputResolver> _logger;
 
-    public LiveInputResolver(IHttpClientFactory httpClientFactory, ILogger<LiveInputResolver> logger)
+    public LiveInputResolver(IHttpClientFactory httpClientFactory, ILiveSegmentRemuxer remuxer, ILogger<LiveInputResolver> logger)
     {
         _httpClientFactory = httpClientFactory;
+        _remuxer = remuxer;
         _logger = logger;
     }
 
@@ -52,11 +54,23 @@ public sealed class LiveInputResolver : ILiveInputResolver
             if (playlist is not { Joinable: true }) return Unjoined(fallback);
 
             var start = playlist.Segments[playlist.LiveStartIndex(HlsLiveFeed.SegmentsBehindLive)];
-            var contents = await feed.ReadSegmentAsync(start, timeout.Token) is { } segment ? TransportStreamJoiner.Probe(segment) : null;
-            if (contents is null || (!contents.HasAudio && fallback.AudioUrl is not null)) return Unjoined(fallback);
+            if (start.Initialization is null)
+            {
+                var contents = await feed.ReadSegmentAsync(start, timeout.Token) is { } segment ? TransportStreamJoiner.Probe(segment) : null;
+                if (contents is not null && (contents.HasAudio || fallback.AudioUrl is null)) return Joined(new LiveInput(media.AbsoluteUri, Hls: true, Joined: true));
+            }
 
-            _logger.LogInformation("The channel's HLS segments are joined into one stream for FFmpeg, with timestamps that carry on across ad breaks and lost segments.");
-            return new LiveInput(media.AbsoluteUri, Hls: true, Joined: true);
+            HlsSegment? audioStart = null;
+            if (fallback.AudioUrl is { } audioUrl)
+            {
+                var audioPlaylist = await feed.ReadPlaylistAsync(audioUrl, timeout.Token);
+                audioStart = audioPlaylist is { Joinable: true } ? audioPlaylist.Segments.FirstOrDefault(segment => segment.Sequence == start.Sequence) : null;
+                if (audioStart is null) return Unjoined(fallback);
+            }
+
+            var remuxed = await feed.ReadTransportStreamAsync(start, audioStart, remux: true, timeout.Token) is { } stream ? TransportStreamJoiner.Probe(stream) : null;
+            if (remuxed is not { HasVideo: true, HasAudio: true, Aligned: true }) return Unjoined(fallback);
+            return Joined(new LiveInput(media.AbsoluteUri, fallback.AudioUrl, Hls: true, Joined: true));
         }
         catch (Exception ex) when ((ex is HttpRequestException or OperationCanceledException or UriFormatException or InvalidOperationException or IOException) && !cancellationToken.IsCancellationRequested)
         {
@@ -66,7 +80,7 @@ public sealed class LiveInputResolver : ILiveInputResolver
     }
 
     public Task FeedAsync(LiveInput input, IptvRequestPolicy policy, Stream destination, CancellationToken cancellationToken = default) =>
-        Feed(policy).CopyToAsync(input.Url, destination, cancellationToken);
+        Feed(policy).CopyToAsync(input.Url, input.AudioUrl, destination, cancellationToken);
 
     internal static bool IsHlsAddress(string url)
     {
@@ -76,7 +90,15 @@ public sealed class LiveInputResolver : ILiveInputResolver
     }
 
     private HlsLiveFeed Feed(IptvRequestPolicy policy) =>
-        new(_httpClientFactory, policy, _logger);
+        new(_httpClientFactory, policy, _remuxer, _logger);
+
+    private LiveInput Joined(LiveInput input)
+    {
+        _logger.LogInformation(input.AudioUrl is null
+            ? "The channel's HLS segments are joined into one stream for FFmpeg, with timestamps that carry on across ad breaks and lost segments."
+            : "The channel's HLS video and audio segments are paired and joined into one stream for FFmpeg, so the sound stays with the picture across breaks.");
+        return input;
+    }
 
     private LiveInput Unjoined(LiveInput fallback)
     {

@@ -14,6 +14,8 @@ public sealed class HlsLiveFeed
     private const int MaxKeyBytes = 1024;
     private const int KeyLength = 16;
     private const int MaxCachedKeys = 32;
+    private const int MaxCachedInitializations = 8;
+    private const int AudioListingRetries = 3;
     private const int CopyBufferBytes = 81_920;
 
     private static readonly TimeSpan PlaylistTimeout = TimeSpan.FromSeconds(10);
@@ -23,21 +25,25 @@ public sealed class HlsLiveFeed
 
     private readonly IHttpClientFactory _clients;
     private readonly IptvRequestPolicy _policy;
+    private readonly ILiveSegmentRemuxer _remuxer;
     private readonly ILogger _logger;
     private readonly Dictionary<string, byte[]> _keys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> _initializations = new(StringComparer.Ordinal);
 
-    public HlsLiveFeed(IHttpClientFactory clients, IptvRequestPolicy policy, ILogger logger)
+    public HlsLiveFeed(IHttpClientFactory clients, IptvRequestPolicy policy, ILiveSegmentRemuxer remuxer, ILogger logger)
     {
         _clients = clients;
         _policy = policy;
+        _remuxer = remuxer;
         _logger = logger;
     }
 
-    public async Task CopyToAsync(string playlistUrl, Stream destination, CancellationToken cancellationToken)
+    public async Task CopyToAsync(string playlistUrl, string? audioPlaylistUrl, Stream destination, CancellationToken cancellationToken)
     {
         var joiner = new TransportStreamJoiner();
         long? next = null;
         long? failingSince = null;
+        HlsMediaPlaylist? audio = null;
 
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -62,7 +68,13 @@ public sealed class HlsLiveFeed
                 var first = NextToRead(playlist, next, joiner);
                 foreach (var segment in playlist.Segments.Where(segment => segment.Sequence >= first))
                 {
-                    await CopySegmentAsync(segment, joiner, destination, cancellationToken);
+                    HlsSegment? audioSegment = null;
+                    if (audioPlaylistUrl is not null)
+                    {
+                        audio = await AudioListingAsync(audioPlaylistUrl, audio, segment.Sequence, cancellationToken);
+                        audioSegment = audio?.Segments.FirstOrDefault(listed => listed.Sequence == segment.Sequence);
+                    }
+                    await CopySegmentAsync(segment, audioSegment, audioPlaylistUrl is not null, joiner, destination, cancellationToken);
                     next = segment.Sequence + 1;
                     wait = segment.Duration;
                 }
@@ -93,6 +105,20 @@ public sealed class HlsLiveFeed
             _logger.LogDebug("Live HLS segment {Sequence} could not be decrypted.", segment.Sequence);
             return null;
         }
+    }
+
+    public async Task<byte[]?> ReadTransportStreamAsync(HlsSegment video, HlsSegment? audio, bool remux, CancellationToken cancellationToken)
+    {
+        if (await ReadSegmentAsync(video, cancellationToken) is not { } videoData) return null;
+        if (!remux) return videoData;
+
+        var videoPart = new LiveSegmentPart(videoData, await InitializationAsync(video, cancellationToken));
+        LiveSegmentPart? audioPart = null;
+        if (audio is not null && await ReadSegmentAsync(audio, cancellationToken) is { } audioData)
+        {
+            audioPart = new LiveSegmentPart(audioData, await InitializationAsync(audio, cancellationToken));
+        }
+        return await _remuxer.ToTransportStreamAsync(videoPart, audioPart, cancellationToken);
     }
 
     public sealed record PlaylistText(string Text, Uri Address);
@@ -131,10 +157,36 @@ public sealed class HlsLiveFeed
         return expected;
     }
 
-    private async Task CopySegmentAsync(HlsSegment segment, TransportStreamJoiner joiner, Stream destination, CancellationToken cancellationToken)
+    private async Task<HlsMediaPlaylist?> AudioListingAsync(string audioPlaylistUrl, HlsMediaPlaylist? known, long sequence, CancellationToken cancellationToken)
     {
-        var data = await ReadSegmentAsync(segment, cancellationToken);
-        if (data is null || !joiner.TryJoin(data, segment.Discontinuity, out var joined))
+        var listing = known;
+        for (var attempt = 0; attempt <= AudioListingRetries; attempt++)
+        {
+            if (listing is not null && (listing.Segments.Any(segment => segment.Sequence == sequence) || listing.Segments.Count == 0 || listing.Segments[^1].Sequence > sequence)) return listing;
+            if (attempt > 0) await Task.Delay(PlaylistRetryDelay, cancellationToken);
+            listing = await ReadPlaylistAsync(audioPlaylistUrl, cancellationToken) ?? listing;
+        }
+        _logger.LogInformation("The audio of live HLS segment {Sequence} is not listed; that segment plays without sound.", sequence);
+        return listing;
+    }
+
+    private async Task<byte[]?> InitializationAsync(HlsSegment segment, CancellationToken cancellationToken)
+    {
+        if (segment.Initialization is not { } address) return null;
+        if (_initializations.TryGetValue(address.AbsoluteUri, out var known)) return known;
+        if (await DownloadAsync(address, MaxSegmentBytes, ReadTimeout, cancellationToken) is not { } download) return null;
+
+        if (_initializations.Count >= MaxCachedInitializations) _initializations.Clear();
+        _initializations[address.AbsoluteUri] = download.Data;
+        return download.Data;
+    }
+
+    private async Task CopySegmentAsync(HlsSegment segment, HlsSegment? audioSegment, bool separateAudio, TransportStreamJoiner joiner, Stream destination, CancellationToken cancellationToken)
+    {
+        var remux = separateAudio || segment.Initialization is not null;
+        var data = await ReadTransportStreamAsync(segment, audioSegment, remux, cancellationToken);
+        var discontinuity = segment.Discontinuity || audioSegment?.Discontinuity == true;
+        if (data is null || !joiner.TryJoin(data, discontinuity, out var joined))
         {
             joiner.MarkGap();
             _logger.LogInformation("Live HLS segment {Sequence} could not be read; the stream carries on from the next one without a gap.", segment.Sequence);

@@ -24,7 +24,7 @@ public class HlsLiveFeedTests
     }
 
     private static HlsLiveFeed Feed(StubUpstream upstream) =>
-        new(upstream, IptvRequestPolicy.None, NullLogger.Instance);
+        new(upstream, IptvRequestPolicy.None, Substitute.For<ILiveSegmentRemuxer>(), NullLogger.Instance);
 
     private static string Playlist(long firstSequence, int count, bool ended, string? key = null)
     {
@@ -48,7 +48,7 @@ public class HlsLiveFeedTests
             .OnBytes(Path("seg_3.ts"), Segment(start + 3 * SegmentTicks, Frames), "video/mp2t");
         using var output = new MemoryStream();
 
-        await Feed(upstream).CopyToAsync(Live, output, TestContext.Current.CancellationToken);
+        await Feed(upstream).CopyToAsync(Live, null, output, TestContext.Current.CancellationToken);
 
         var video = Timestamps(output.ToArray()).Where(pes => pes.Pid == VideoPid).Select(pes => pes.Decode ?? 0).ToList();
         video.Should().HaveCount(3 * Frames);
@@ -68,7 +68,7 @@ public class HlsLiveFeedTests
             .OnBytes(Path("seg_42.ts"), Encrypt(plain[1], key, 42), "video/mp2t");
         using var output = new MemoryStream();
 
-        await Feed(upstream).CopyToAsync(Live, output, TestContext.Current.CancellationToken);
+        await Feed(upstream).CopyToAsync(Live, null, output, TestContext.Current.CancellationToken);
 
         output.Length.Should().Be(plain[0].Length + plain[1].Length);
         Timestamps(output.ToArray()).Count(pes => pes.Pid == VideoPid).Should().Be(2 * Frames);
@@ -86,11 +86,58 @@ public class HlsLiveFeedTests
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await using var output = new Received(3, cancel);
 
-        var copying = () => Feed(upstream).CopyToAsync(Live, output, cancel.Token);
+        var copying = () => Feed(upstream).CopyToAsync(Live, null, output, cancel.Token);
 
         await copying.Should().ThrowAsync<OperationCanceledException>();
         upstream.Requests.Select(request => request.RequestUri?.AbsolutePath).Where(path => path?.EndsWith(".ts", StringComparison.Ordinal) == true)
             .Should().Equal("/live/seg_103.ts", "/live/seg_104.ts", "/live/seg_105.ts");
+    }
+
+    private sealed class Pairing : ILiveSegmentRemuxer
+    {
+        public List<(byte[] Video, byte[]? Audio)> Calls { get; } = [];
+
+        public Task<byte[]?> ToTransportStreamAsync(LiveSegmentPart video, LiveSegmentPart? audio, CancellationToken cancellationToken = default)
+        {
+            Calls.Add(([.. video.Initialization ?? [], .. video.Data], audio is null ? null : [.. audio.Initialization ?? [], .. audio.Data]));
+            return Task.FromResult<byte[]?>(Segment(TransportStreamJoiner.ClockRate + (Calls.Count - 1) * SegmentTicks, Frames));
+        }
+    }
+
+    [Fact]
+    public async Task Each_video_segment_is_remuxed_with_the_audio_segment_of_the_same_number()
+    {
+        var upstream = new StubUpstream()
+            .On(Path("channel.m3u8"), "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MAP:URI=\"v.mp4\"\n#EXTINF:4,\nv_7.m4s\n#EXTINF:4,\nv_8.m4s\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl")
+            .On(Path("audio.m3u8"), "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-MAP:URI=\"a.mp4\"\n#EXTINF:4,\na_7.m4s\n#EXTINF:4,\na_8.m4s\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl")
+            .OnBytes(Path("v.mp4"), [10], "video/mp4")
+            .OnBytes(Path("v_7.m4s"), [17], "video/mp4")
+            .OnBytes(Path("v_8.m4s"), [18], "video/mp4")
+            .OnBytes(Path("a.mp4"), [20], "audio/mp4")
+            .OnBytes(Path("a_7.m4s"), [27], "audio/mp4")
+            .OnBytes(Path("a_8.m4s"), [28], "audio/mp4");
+        var remuxer = new Pairing();
+        using var output = new MemoryStream();
+
+        await new HlsLiveFeed(upstream, IptvRequestPolicy.None, remuxer, NullLogger.Instance)
+            .CopyToAsync(Live, "https://cdn.example.com/live/audio.m3u8", output, TestContext.Current.CancellationToken);
+
+        remuxer.Calls.Select(call => call.Video).Should().BeEquivalentTo(new[] { new byte[] { 10, 17 }, new byte[] { 10, 18 } }, options => options.WithStrictOrdering());
+        remuxer.Calls.Select(call => call.Audio).Should().BeEquivalentTo(new[] { new byte[] { 20, 27 }, new byte[] { 20, 28 } }, options => options.WithStrictOrdering());
+        Timestamps(output.ToArray()).Count(pes => pes.Pid == VideoPid).Should().Be(2 * Frames, "both remuxed segments are joined");
+        upstream.Requests.Count(request => request.RequestUri?.AbsolutePath == "/live/v.mp4").Should().Be(1, "the init section is fetched once");
+    }
+
+    [Fact]
+    public void Packed_audio_carries_its_start_in_an_id3_timestamp()
+    {
+        byte[] owner = [.. "com.apple.streaming.transportStreamTimestamp"u8, 0];
+        byte[] timestamp = [0, 0, 0, 0, 0x5E, 0x23, 0x05, 0x78];
+        var frameSize = owner.Length + timestamp.Length;
+        byte[] tag = [(byte)'I', (byte)'D', (byte)'3', 4, 0, 0, 0, 0, 0, (byte)(10 + frameSize), (byte)'P', (byte)'R', (byte)'I', (byte)'V', 0, 0, 0, (byte)frameSize, 0, 0, .. owner, .. timestamp, 0xFF, 0xF1];
+
+        PackedAudio.StartTicks(tag).Should().Be(0x5E230578);
+        PackedAudio.StartTicks([0xFF, 0xF1, 0x50, 0x80, 0x02, 0x1F, 0xFC]).Should().BeNull("plain ADTS has no tag");
     }
 
     private static byte[] Encrypt(byte[] plain, byte[] key, long sequence)

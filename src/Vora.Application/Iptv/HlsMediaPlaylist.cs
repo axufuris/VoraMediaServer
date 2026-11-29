@@ -4,7 +4,7 @@ namespace Vora.Application.Iptv;
 
 public sealed record HlsSegmentKey(Uri Address, byte[]? InitializationVector);
 
-public sealed record HlsSegment(long Sequence, Uri Address, double Duration, bool Discontinuity, HlsSegmentKey? Key);
+public sealed record HlsSegment(long Sequence, Uri Address, double Duration, bool Discontinuity, HlsSegmentKey? Key, Uri? Initialization = null);
 
 public sealed class HlsMediaPlaylist
 {
@@ -25,6 +25,7 @@ public sealed class HlsMediaPlaylist
         var discontinuity = false;
         double duration = 0;
         HlsSegmentKey? key = null;
+        Uri? initialization = null;
 
         foreach (var raw in text.Split('\n'))
         {
@@ -55,7 +56,11 @@ public sealed class HlsMediaPlaylist
                 {
                     key = ReadKey(HlsMasterPlaylist.Attributes(keyAttributes), address, ref joinable);
                 }
-                else if (line.StartsWith("#EXT-X-MAP:", StringComparison.Ordinal) || line.StartsWith("#EXT-X-BYTERANGE:", StringComparison.Ordinal))
+                else if (TagValue(line, "#EXT-X-MAP:") is { } map)
+                {
+                    initialization = ReadInitialization(HlsMasterPlaylist.Attributes(map), address, ref joinable);
+                }
+                else if (line.StartsWith("#EXT-X-BYTERANGE:", StringComparison.Ordinal))
                 {
                     joinable = false;
                 }
@@ -68,7 +73,7 @@ public sealed class HlsMediaPlaylist
 
             if (Uri.TryCreate(address, line, out var segmentAddress))
             {
-                segments.Add(new HlsSegment(sequence, segmentAddress, duration > 0 ? duration : targetDuration, discontinuity, key));
+                segments.Add(new HlsSegment(sequence, segmentAddress, duration > 0 ? duration : targetDuration, discontinuity, key, initialization));
             }
             sequence++;
             discontinuity = false;
@@ -85,6 +90,16 @@ public sealed class HlsMediaPlaylist
     }
 
     public int LiveStartIndex(int segmentsBehindLive) => Ended ? 0 : Math.Max(0, Segments.Count - segmentsBehindLive);
+
+    private static Uri? ReadInitialization(Dictionary<string, string> attributes, Uri address, ref bool joinable)
+    {
+        if (attributes.ContainsKey("BYTERANGE") || !attributes.TryGetValue("URI", out var uri) || !Uri.TryCreate(address, uri, out var initialization))
+        {
+            joinable = false;
+            return null;
+        }
+        return initialization;
+    }
 
     private static HlsSegmentKey? ReadKey(Dictionary<string, string> attributes, Uri address, ref bool joinable)
     {

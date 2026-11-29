@@ -67,7 +67,58 @@ public class LiveInputResolverTests
     private static readonly Uri Redirect = new("https://redirect.example.com/plu-abc.m3u8");
     private static readonly Uri Stitcher = new("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1");
 
-    private static LiveInputResolver Resolver(IHttpClientFactory upstream) => new(upstream, NullLogger<LiveInputResolver>.Instance);
+    private sealed class PairingRemuxer(byte[]? result) : ILiveSegmentRemuxer
+    {
+        public List<(LiveSegmentPart Video, LiveSegmentPart? Audio)> Calls { get; } = [];
+
+        public Task<byte[]?> ToTransportStreamAsync(LiveSegmentPart video, LiveSegmentPart? audio, CancellationToken cancellationToken = default)
+        {
+            Calls.Add((video, audio));
+            return Task.FromResult(result);
+        }
+    }
+
+    private const string FragmentedVariant = """
+        #EXTM3U
+        #EXT-X-TARGETDURATION:4
+        #EXT-X-MEDIA-SEQUENCE:20
+        #EXT-X-MAP:URI="init.mp4"
+        #EXTINF:4,
+        seg_20.m4s
+        #EXTINF:4,
+        seg_21.m4s
+        #EXTINF:4,
+        seg_22.m4s
+        #EXTINF:4,
+        seg_23.m4s
+        """;
+
+    private const string AudioRendition = """
+        #EXTM3U
+        #EXT-X-TARGETDURATION:4
+        #EXT-X-MEDIA-SEQUENCE:20
+        #EXT-X-MAP:URI="a_init.mp4"
+        #EXTINF:4,
+        a_20.m4s
+        #EXTINF:4,
+        a_21.m4s
+        #EXTINF:4,
+        a_22.m4s
+        #EXTINF:4,
+        a_23.m4s
+        """;
+
+    private static LiveInputResolver Resolver(IHttpClientFactory upstream, ILiveSegmentRemuxer? remuxer = null) =>
+        new(upstream, remuxer ?? new PairingRemuxer(null), NullLogger<LiveInputResolver>.Instance);
+
+    private static StubUpstream FragmentedChannel(string audioRendition) => new StubUpstream()
+        .On(Path("/master.m3u8"), Master)
+        .On(Path("/3321280/playlist.m3u8"), FragmentedVariant)
+        .On(Path("/audio/en.m3u8"), audioRendition)
+        .OnBytes(Path("/3321280/init.mp4"), [1, 2, 3], "video/mp4")
+        .OnBytes(Path("/3321280/seg_21.m4s"), [4, 5, 6], "video/mp4")
+        .OnBytes(Path("/audio/a_init.mp4"), [7, 8], "audio/mp4")
+        .OnBytes(Path("/audio/a_21.m4s"), [9], "audio/mp4");
 
     private static IptvUpstream Upstream(string url) => new(url, IptvRequestPolicy.None);
 
@@ -98,7 +149,7 @@ public class LiveInputResolverTests
     }
 
     [Fact]
-    public async Task Video_segments_without_audio_keep_the_audio_playlist_as_a_second_input()
+    public async Task Video_segments_without_audio_whose_audio_playlist_cannot_be_read_keep_two_inputs()
     {
         var stub = new StubUpstream()
             .On(Path("/master.m3u8"), Master)
@@ -139,18 +190,46 @@ public class LiveInputResolverTests
     }
 
     [Fact]
-    public async Task Fragmented_mp4_segments_are_left_to_ffmpeg()
+    public async Task Fragmented_video_and_its_audio_playlist_are_paired_by_segment_number_and_joined()
     {
-        var stub = new StubUpstream()
-            .On(Path("/master.m3u8"), Master)
-            .On(Path("/3321280/playlist.m3u8"), "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4,\nseg_1.m4s\n");
+        var remuxer = new PairingRemuxer(Segment(0, 30));
 
-        var input = await Resolver(stub).ResolveAsync(Upstream("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1"), TestContext.Current.CancellationToken);
+        var input = await Resolver(FragmentedChannel(AudioRendition), remuxer).ResolveAsync(Upstream("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1"), TestContext.Current.CancellationToken);
 
         input.Should().Be(new LiveInput(
             "https://stitcher.example.com/channel/abc/3321280/playlist.m3u8?jwt=t1",
             "https://stitcher.example.com/channel/abc/audio/en.m3u8?jwt=t1",
-            Hls: true));
+            Hls: true,
+            Joined: true));
+        var (video, audio) = remuxer.Calls.Single();
+        video.Initialization.Should().Equal((byte)1, (byte)2, (byte)3);
+        video.Data.Should().Equal((byte)4, (byte)5, (byte)6);
+        audio.Should().NotBeNull();
+        audio?.Initialization.Should().Equal((byte)7, (byte)8);
+        audio?.Data.Should().Equal((byte)9);
+    }
+
+    [Fact]
+    public async Task An_audio_playlist_numbered_unlike_the_video_keeps_two_inputs()
+    {
+        var remuxer = new PairingRemuxer(Segment(0, 30));
+
+        var input = await Resolver(FragmentedChannel(AudioRendition.Replace("SEQUENCE:20", "SEQUENCE:900", StringComparison.Ordinal)), remuxer)
+            .ResolveAsync(Upstream("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1"), TestContext.Current.CancellationToken);
+
+        input.Joined.Should().BeFalse();
+        input.AudioUrl.Should().NotBeNull();
+        remuxer.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_pair_whose_sound_and_picture_start_seconds_apart_keeps_two_inputs()
+    {
+        var remuxer = new PairingRemuxer(Segment(0, 30, audioLead: 5 * TransportStreamJoiner.ClockRate));
+
+        var input = await Resolver(FragmentedChannel(AudioRendition), remuxer).ResolveAsync(Upstream("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1"), TestContext.Current.CancellationToken);
+
+        input.Joined.Should().BeFalse();
     }
 
     [Fact]

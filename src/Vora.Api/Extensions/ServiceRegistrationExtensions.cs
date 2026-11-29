@@ -558,6 +558,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IIptvSecretProtector, DataProtectionIptvSecretProtector>();
         services.AddSingleton<IIptvPassthroughTokenProtector, DataProtectionPassthroughTokenProtector>();
         services.AddSingleton<IIptvUpstreamResolver, IptvUpstreamResolver>();
+        services.AddSingleton<ILiveSegmentRemuxer, FfmpegSegmentRemuxer>();
         services.AddSingleton<ILiveInputResolver, LiveInputResolver>();
         services.AddScoped<IIptvChannelLoader, IptvChannelLoader>();
         services.AddSingleton<IHdHomeRunClient, HdHomeRunClient>();
