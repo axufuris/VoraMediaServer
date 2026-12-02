@@ -210,6 +210,26 @@ public class SubtitleSearchManagerTests
         saved.ExternalFilePath.Should().EndWith(".vtt");
     }
 
+    [Theory]
+    [InlineData("vtt")]
+    [InlineData("srt")]
+    public async Task The_stored_file_survives_and_only_the_staged_download_is_removed(string format)
+    {
+        Arrange();
+        var provider = Provider("opensubtitles_search", configured: true);
+        provider.DownloadAsync("9001", Arg.Any<CancellationToken>())
+            .Returns(new SubtitleDownloadDto { Content = "WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n"u8.ToArray(), Format = format });
+
+        MediaSubtitleTrack? saved = null;
+        await _media.AddSubtitleTrackAsync(Arg.Do<MediaSubtitleTrack>(t => saved = t));
+
+        await NewManager(provider).DownloadAndAttachAsync(MediaId, "9001", "en", cancellationToken: TestContext.Current.CancellationToken);
+
+        saved.Should().NotBeNull();
+        File.Exists(saved!.ExternalFilePath).Should().BeTrue();
+        Directory.GetFiles(Path.GetDirectoryName(saved.ExternalFilePath!)!).Should().Equal(saved.ExternalFilePath);
+    }
+
     [Fact]
     public async Task A_failed_conversion_attaches_no_track()
     {

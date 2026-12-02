@@ -56,9 +56,9 @@ Good news: the DataProtection keys are not DPAPI-bound, so they move between hos
 - **Backups are pruned by `CreationTimeUtc`** (`BackupManager.cs:489`, **verified**; also `:193`, `MediaDedupeManager.cs:502`). Windows resets creation time on copy, so the newest backup can be pruned after a move. Use the UTC stamp in the name.
 - **Case and separators in stored paths.** Ordinal comparisons in `FileSystemBrowserService.cs:294-306` (**verified**), `MediaRepository.cs:1446-1486` (EF turns these into case-sensitive Postgres), `VoraLocalMediaScannerProvider.cs:108, 646, 1008`, `ArrWebhookProviderBase.cs:87, 109`, `MediaAnalyzerManager.cs:357-403`. Compare case-insensitively on Windows. `LibraryManager.cs:166` is the reverse: case-insensitive everywhere.
 - **Webhook fallback.** `MediaWebhookPathResolver.cs:97-105` joins reported segments without the `Inside()` check the mapped branch has; a `C:` or `\\host` segment could replace the root. Reported, not run; reject `:` and re-check.
-- **Folder walks.** `ResilientDirectory.cs` uses the legacy `Directory.GetDirectories/GetFiles` and follows junctions with no cycle guard. On a drive-root library `System Volume Information` throws every pass, and `PollingFolderWatcherProvider.cs:125-130` (**verified**) then calls every pass incomplete. Skip hidden, system and reparse-point folders (`$RECYCLE.BIN` too).
-- **File locking.** Windows will not delete or overwrite a file another process has open, and Linux does. Sites: `ArtworkThumbnailService.cs:164`, `FFmpegVideoThumbnailGeneratorService.cs:151`, `DvrPostProcessingWorker.cs:137` (`File.Delete` of the original; a failure leaves an orphan `.mp4` re-converted every minute), `IptvRepository.cs:464`, `DvrManager.cs:256`, `BackupManager.cs:154, 397, 405, 495`, `VideoFrameArtworkService.cs:180`, `IptvManager.cs:815-850` (no retry; `TimeshiftCoordinator` has one). Open readers with `FileShare.ReadWrite | Delete`, and retry deletes.
-- **NFO reading.** `LocalMediaFolders.cs:55` uses `File.OpenRead`, so an NFO Sonarr or Kodi has open is skipped with a warning.
+- **Folder walks.** `ResilientDirectory.cs` uses the legacy `Directory.GetDirectories/GetFiles` and follows junctions (a cycle guard is in: a folder already on the path from the root is not entered again). On a drive-root library `System Volume Information` throws every pass, and `PollingFolderWatcherProvider.cs:125-130` (**verified**) then calls every pass incomplete. Skip hidden, system and reparse-point folders (`$RECYCLE.BIN` too).
+- **File locking.** Windows will not delete or overwrite a file another process has open, and Linux does. Sites: `ArtworkThumbnailService.cs:164`, `FFmpegVideoThumbnailGeneratorService.cs:151`, `DvrPostProcessingWorker.cs:137` (`File.Delete` of the original; a failure re-converted the recording every minute, fixed: the row moves to the `.mp4` and the `.ts` is left with a warning), `IptvRepository.cs:464`, `DvrManager.cs:256`, `BackupManager.cs:154, 397, 405, 495`, `VideoFrameArtworkService.cs:180`, `IptvManager.cs:815-850` (no retry; `TimeshiftCoordinator` has one). Open readers with `FileShare.ReadWrite | Delete`, and retry deletes.
+- **NFO reading.** `LocalMediaFolders.cs:55` used `File.OpenRead`, so an NFO Sonarr or Kodi has open was skipped with a warning (fixed: opened with `FileShare.ReadWrite | Delete`).
 
 ## Checked and safe
 
@@ -79,7 +79,7 @@ Every variable part is a Guid, integer, hash, date or constant, or is whiteliste
 
 ## Separate bugs the audit noticed
 
-Not Windows-specific and not run: `SubtitleSearchManager.cs:93-106` may delete the converted file when the provider already returns `vtt`; `DvrPostProcessingWorker.cs:251` overwrites and then deletes any `comskip.ini` the user keeps in the DVR folder. Check both.
+Not Windows-specific and not run: `SubtitleSearchManager.cs:93-106` deleted the converted file when the provider already returned `vtt` (fixed: the staged download is `{trackId}.download.{ext}`); `DvrPostProcessingWorker.cs:251` overwrote and then deleted any `comskip.ini` the user keeps in the DVR folder (fixed: Vora's ini is `<recording>.comskip.ini`).
 
 ## Order
 

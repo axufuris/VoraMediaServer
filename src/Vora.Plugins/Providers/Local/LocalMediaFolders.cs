@@ -52,7 +52,7 @@ public sealed class LocalMediaFolders(ILogger logger)
         var roots = new List<XElement>();
         try
         {
-            using var stream = File.OpenRead(path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (stream.Length > MaxDocumentBytes || !LooksLikeXml(stream))
             {
                 logger.LogDebug("Skipping {NfoPath}: it is not an XML metadata file.", path);
