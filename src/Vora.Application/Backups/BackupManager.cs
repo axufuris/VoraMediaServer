@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
@@ -16,7 +15,7 @@ public sealed class BackupManagerOptions
     public int SupportedSchemaVersion { get; set; } = 1;
 }
 
-public sealed partial class BackupManager : IBackupManager
+public sealed class BackupManager : IBackupManager
 {
     public const string LibraryDefinitionsKey = "library.definitions";
 
@@ -81,7 +80,7 @@ public sealed partial class BackupManager : IBackupManager
         if (name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) name = name[..^Extension.Length];
         if (!name.Any(c => c != '.' && !char.IsWhiteSpace(c) && !char.IsControl(c))) return null;
 
-        return SafeFileName.Make(DotBeforeDot().Replace(name, "\u2024"));
+        return SafeFileName.Make(name);
     }
 
     private static DateTime? StampOf(string fileName)
@@ -94,9 +93,6 @@ public sealed partial class BackupManager : IBackupManager
             ? stamp
             : null;
     }
-
-    [GeneratedRegex(@"\.(?=\.)")]
-    private static partial Regex DotBeforeDot();
 
     public async Task<string> GetEffectiveDirectoryAsync(CancellationToken ct = default)
     {

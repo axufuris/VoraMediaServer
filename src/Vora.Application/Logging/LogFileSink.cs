@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.Extensions.Hosting;
@@ -134,7 +135,9 @@ public sealed class LogFileSink : IHostedService, IDisposable
     }
 
     private string SegmentPath(DateOnly date, int segment) =>
-        Path.Combine(_options.Directory, segment == 0 ? $"vora-{date:yyyyMMdd}.log" : $"vora-{date:yyyyMMdd}.{segment}.log");
+        Path.Combine(_options.Directory, segment == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"vora-{date:yyyyMMdd}.log")
+            : string.Create(CultureInfo.InvariantCulture, $"vora-{date:yyyyMMdd}.{segment}.log"));
 
     private DateTime _lastPrune = DateTime.MinValue;
     private void TryPrune()
@@ -148,7 +151,7 @@ public sealed class LogFileSink : IHostedService, IDisposable
             {
                 var name = Path.GetFileNameWithoutExtension(file);
                 var datePart = name.Length >= 13 ? name[5..13] : null;
-                if (datePart != null && DateTime.TryParseExact(datePart, "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var dt))
+                if (datePart != null && DateTime.TryParseExact(datePart, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
                 {
                     if (dt < cutoff)
                     {

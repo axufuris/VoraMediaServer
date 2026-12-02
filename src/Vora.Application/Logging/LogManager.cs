@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Vora.Application.Logging.ViewModels;
@@ -47,7 +48,7 @@ public sealed class LogManager : ILogManager
     {
         var all = _buffer.Snapshot();
         var filtered = ApplyFilter(all, request).ToList();
-        var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+        var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
         if (string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
         {

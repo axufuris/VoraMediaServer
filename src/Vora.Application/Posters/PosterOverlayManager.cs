@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Vora.Application.FileSystem;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Media;
@@ -34,6 +35,7 @@ public class PosterOverlayManager : IPosterOverlayManager
 
     private readonly IServiceScopeFactory _scopeFactory;
     private static readonly TimeSpan OrphanGracePeriod = TimeSpan.FromMinutes(10);
+    private const int OriginalArtworkCacheNameMaxBytes = 255;
 
     public PosterOverlayManager(
         IMediaRepository mediaRepo,
@@ -333,8 +335,8 @@ public class PosterOverlayManager : IPosterOverlayManager
         if (urlOrPath.StartsWith("/api/artwork/custom/", StringComparison.OrdinalIgnoreCase))
         {
             var routeFileName = urlOrPath.Split('/').Last();
-            var physicalRoutePath = Path.Combine(_overlayDirectory, routeFileName);
-            if (File.Exists(physicalRoutePath)) return physicalRoutePath;
+            var physicalRoutePath = SafePathResolver.ResolveContainedFilePath(_overlayDirectory, routeFileName);
+            if (physicalRoutePath != null && File.Exists(physicalRoutePath)) return physicalRoutePath;
         }
 
         if (!urlOrPath.StartsWith("http", StringComparison.OrdinalIgnoreCase))
@@ -369,7 +371,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return null;
         if (!Uri.TryCreate(UpgradeArtworkUrlForOverlay(url), UriKind.Absolute, out var uri)) return null;
         var name = string.Concat(uri.AbsolutePath.Where(c => char.IsLetterOrDigit(c) || c == '.' || c == '-'));
-        return name.Length == 0 ? null : name;
+        return name.Length == 0 ? null : SafeFileName.Make(name, OriginalArtworkCacheNameMaxBytes);
     }
 
     private static string UpgradeArtworkUrlForOverlay(string url)
@@ -430,7 +432,12 @@ public class PosterOverlayManager : IPosterOverlayManager
             _thumbnails.RemoveThumbnailsForSource(currentUrl);
 
             var oldFileName = currentUrl.Split('/').Last();
-            var oldPhysicalPath = Path.Combine(_overlayDirectory, oldFileName);
+            var oldPhysicalPath = SafePathResolver.ResolveContainedFilePath(_overlayDirectory, oldFileName);
+            if (oldPhysicalPath == null)
+            {
+                _logger.LogWarning("An old overlay address names a file outside the artwork folder; no file was deleted.");
+                return;
+            }
 
             if (!File.Exists(oldPhysicalPath)) return;
 

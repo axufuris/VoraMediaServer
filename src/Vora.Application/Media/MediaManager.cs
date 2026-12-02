@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
+using Vora.Application.FileSystem;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
@@ -338,7 +339,12 @@ public class MediaManager : IMediaManager
             if (string.IsNullOrEmpty(url) || !url.Contains(OverlayMarker) || !url.StartsWith(CustomArtworkUrlPrefix)) continue;
 
             var fileName = url.Split('/').Last();
-            var physicalPath = Path.Combine(overlayDir, fileName);
+            var physicalPath = SafePathResolver.ResolveContainedFilePath(overlayDir, fileName);
+            if (physicalPath == null)
+            {
+                _logger.LogWarning("The overlay of {MediaItemId} names a file outside the artwork folder; no file was deleted.", item.Id);
+                continue;
+            }
             if (!File.Exists(physicalPath)) continue;
 
             try

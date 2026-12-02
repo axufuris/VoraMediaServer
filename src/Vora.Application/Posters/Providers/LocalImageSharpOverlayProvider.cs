@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -158,19 +159,19 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         var builder = new StringBuilder();
         builder.Append(CacheKeyVersion).Append('|');
         builder.Append(templateJson).Append('|');
-        builder.Append(sourceInfo.Length).Append('|');
-        builder.Append(sourceInfo.LastWriteTimeUtc.Ticks).Append('|');
+        builder.Append(sourceInfo.Length.ToString(CultureInfo.InvariantCulture)).Append('|');
+        builder.Append(sourceInfo.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture)).Append('|');
         builder.Append(item.Resolution).Append('|');
         builder.Append(item.VideoFormat).Append('|');
         builder.Append(item.AudioCodec).Append('|');
         builder.Append(item.ContentRating).Append('|');
         builder.Append(item.HasStinger).Append('|');
         builder.Append(item.Edition).Append('|');
-        builder.Append(item.ServerAdminRating).Append('|');
+        builder.Append(item.ServerAdminRating?.ToString(CultureInfo.InvariantCulture)).Append('|');
         builder.Append(item.ThirdPartyRating1Name).Append('|');
-        builder.Append(item.ThirdPartyRating1).Append('|');
+        builder.Append(item.ThirdPartyRating1?.ToString(CultureInfo.InvariantCulture)).Append('|');
         builder.Append(item.ThirdPartyRating2Name).Append('|');
-        builder.Append(item.ThirdPartyRating2);
+        builder.Append(item.ThirdPartyRating2?.ToString(CultureInfo.InvariantCulture));
 
         // Only a title that draws the tag adds to the key, so every other poster keeps
         // the file name it already has.

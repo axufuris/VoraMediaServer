@@ -26,6 +26,7 @@ public class PluginManager(
 {
     private const string EnabledSettingKey = "is_enabled";
     private const string DisabledValue = "false";
+    private const string PluginExtension = ".dll";
 
     public async Task<IEnumerable<PluginVM>> GetActivePluginsAsync()
     {
@@ -161,7 +162,8 @@ public class PluginManager(
 
     public async Task UploadPluginAsync(UploadedFile file)
     {
-        if (file == null || !file.FileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+        var fileName = file?.FileName.Split('/', '\\')[^1];
+        if (file == null || fileName == null || !fileName.EndsWith(PluginExtension, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Only .dll plugin files are supported.");
         }
@@ -172,7 +174,8 @@ public class PluginManager(
             Directory.CreateDirectory(pluginsPath);
         }
 
-        var filePath = Path.Combine(pluginsPath, file.FileName);
+        var filePath = SafePathResolver.ResolveContainedFilePath(pluginsPath, StoredPluginName(fileName))
+            ?? throw new InvalidOperationException("That plugin file name can't be used.");
 
         try
         {
@@ -184,6 +187,15 @@ public class PluginManager(
             logger.LogError(ex, "Failed to upload plugin {FileName} to {FilePath}.", file.FileName, filePath);
             throw;
         }
+    }
+
+    private static string StoredPluginName(string fileName)
+    {
+        var safe = SafeFileName.Make(fileName);
+        if (safe.EndsWith(PluginExtension, StringComparison.OrdinalIgnoreCase)) return safe;
+
+        var extension = fileName[^PluginExtension.Length..];
+        return SafeFileName.Make(fileName[..^PluginExtension.Length], SafeFileName.DefaultMaxUtf8Bytes - extension.Length) + extension;
     }
 
     public bool UninstallPlugin(string id)

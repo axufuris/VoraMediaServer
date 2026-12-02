@@ -7,7 +7,7 @@ Vora captures every `Microsoft.Extensions.Logging` entry into an in-memory ring 
 All in `Vora.Application/Logging/`:
 
 - **`InMemoryLogBuffer`** — thread-safe ring buffer (default 10,000 entries, configurable via `Logging:Vora:BufferCapacity`). Drops oldest on overflow. Raises an `EntryAppended` event consumed by the SignalR broadcaster.
-- **`LogFileSink`** — `IHostedService` writing to `StoragePaths:Logs/vora-yyyyMMdd.log`. Backed by a bounded `Channel<LogEntry>` (drop-oldest) so logging never blocks the request path. Prunes files older than `Logging:Vora:RetentionDays` (default 14).
+- **`LogFileSink`** — `IHostedService` writing to `StoragePaths:Logs/vora-yyyyMMdd.log` (`vora-yyyyMMdd.N.log` past the size cap). Backed by a bounded `Channel<LogEntry>` (drop-oldest) so logging never blocks the request path. Prunes files older than `Logging:Vora:RetentionDays` (default 14) by the date in the name. The date is written and read with the invariant culture: under a Thai culture the old code wrote a Buddhist year and read Gregorian names as five centuries old, pruning every log.
 - **`LogLevelOverrideProvider`** — runtime per-category overrides with longest-prefix match. The default level is read from `Logging:LogLevel:Default` at startup and can be changed at runtime from the admin Logs page.
 - **`VoraLoggerProvider`** — `ILoggerProvider` that fans every entry into the buffer + file sink, gated by the override provider. Registered in `AddVoraLogging` (`Vora.Api/Extensions/ServiceRegistrationExtensions.cs`) before `builder.Build()` so it captures startup logs.
 
@@ -18,7 +18,7 @@ The framework filter for `VoraLoggerProvider` is forced to `Trace` so the overri
 `Vora.Application/Logging/LogManager.cs` exposes:
 
 - `Query(LogQueryRequest)` — filter by level set, category prefix (case-insensitive), free-text (over message + exception), since/until, `beforeId` paging.
-- `Export(request, "txt" | "json")` — full filtered set as a download stream.
+- `Export(request, "txt" | "json")` — full filtered set as a download stream, named `vora-logs-<UTC yyyyMMdd-HHmmss>.txt|json` (invariant culture).
 - `GetLevelState()` / `SetLevel(category, level)` / `ClearOverride(category)` — manage runtime overrides.
 - `GetKnownCategories()` — the distinct categories currently in the buffer (for the UI's autocomplete).
 

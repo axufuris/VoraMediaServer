@@ -86,6 +86,7 @@ public class DvrRecordingService : IDvrRecordingService
     }
 
     private readonly ConcurrentDictionary<Guid, ActiveRecording> _activeRecordings = new();
+    private readonly ConcurrentDictionary<string, Guid> _outputPaths = new(StringComparer.Ordinal);
     private readonly IServiceProvider _serviceProvider;
     private readonly ITunerRegistry _tunerRegistry;
     private readonly ILiveInputResolver _liveInputs;
@@ -132,10 +133,6 @@ public class DvrRecordingService : IDvrRecordingService
         string dvrBaseDir = Vora.Application.Settings.StorageRoots.DvrRecordingFolder(_storagePaths, settings.DvrStoragePath);
         if (!Directory.Exists(dvrBaseDir)) Directory.CreateDirectory(dvrBaseDir);
 
-        string safeTitle = string.Join("_", session.Title.Split(Path.GetInvalidFileNameChars())).Replace(" ", "_");
-        string fileName = $"{safeTitle}_{DateTime.UtcNow:yyyyMMdd_HHmmss}.ts";
-        string outputPath = Path.Combine(dvrBaseDir, fileName);
-
         var activeRec = new ActiveRecording(_logger);
         if (!_activeRecordings.TryAdd(sessionId, activeRec))
         {
@@ -174,6 +171,7 @@ public class DvrRecordingService : IDvrRecordingService
             return false;
         }
 
+        var outputPath = DvrRecordingFileName.PickPath(dvrBaseDir, session.Title, DateTime.UtcNow, path => _outputPaths.TryAdd(path, sessionId));
         _ = Task.Run(() => RecordingLoopAsync(sessionId, upstream, secret, outputPath, session.EndTime, activeRec));
 
         await repo.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Recording, outputPath: outputPath);
@@ -217,6 +215,7 @@ public class DvrRecordingService : IDvrRecordingService
         {
             _tunerRegistry.Release(DvrLeaseKey(sessionId));
             _activeRecordings.TryRemove(sessionId, out _);
+            _outputPaths.TryRemove(outputPath, out _);
             activeRec.Dispose();
         }
     }
