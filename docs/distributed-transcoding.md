@@ -1,6 +1,6 @@
 # Distributed transcoding (being built)
 
-**Status: approved 2026-12-02, built in four steps; nothing ships switched on.** With no workers configured, the server behaves exactly as before. Each step's state is noted below.
+**Status: approved 2026-12-02, built in four steps; step 1 is done, steps 2 to 4 are not built yet; nothing ships switched on.** With no workers configured, the server behaves exactly as before. Each step's state is noted below.
 
 The server can hand playback transcodes to **workers**: other machines with a GPU (mini PCs in a Kubernetes cluster, or any PC running Docker), so two streams that need transcoding can run on two machines. Docker first: nothing in the server is Kubernetes-specific.
 
@@ -62,7 +62,7 @@ A revocable, admin-issued token per worker replaces the shared secret when the a
 
 ## Placement and failure
 
-- `ITranscodeExecutor`: `LocalTranscodeExecutor` (today's process code, unchanged) and `WorkerTranscodeExecutor`.
+- `ITranscodeExecutor` (built in step 1): `Prepare(job)` gives a run with its FFmpeg arguments, `Start(callbacks)` starts it, and the run reports progress and one exit, pauses, resumes and stops. The job carries what the builder needs (input, output paths, decision, `TranscodeOptions`, segment launch, the hardware the server chose), so a worker can resolve its own GPU and build its own arguments. `LocalTranscodeExecutor` is today's process code, unchanged; `WorkerTranscodeExecutor` comes in step 4.
 - **Placement** (only with `Workers__Dispatch`): a worker with a free slot that can do what the decision needs (10-bit HEVC to keep HDR), least loaded first; a session stays on its worker across seeks; otherwise the server itself.
 - **Slots:** each worker's slots come from its registration; its encodes are their own `IEncodeSource`, so `EncodeSlots` counts them apart from the server's `MaxGpuTranscodes` / `MaxCpuTranscodes`.
 - **Failure:** three missed heartbeats (15 s) mark a worker gone; its jobs restart from the first segment not yet on the server, on another worker or locally, the way `RetryOnCpuAsync` restarts a failed GPU encode. A GPU failure on a worker retries on the CPU, as on the server.
@@ -76,7 +76,7 @@ Live TV and timeshift (the server feeds ffmpeg through live pipes), DVR conversi
 
 | Step | Done when |
 | --- | --- |
-| 1. Extract `Vora.Transcoding` | the server uses it with no change in behaviour: every transcoding and hardware test passes with at most a changed `using`, and the server image builds. Done as two PRs: the code moves, then the `ITranscodeExecutor` seam |
+| 1. Extract `Vora.Transcoding` | the server uses it with no change in behaviour: every transcoding and hardware test passes with at most a changed `using`, and the server image builds. **Done**, as two PRs: the code moves (#386), then the `ITranscodeExecutor` seam with `LocalTranscodeExecutor` |
 | 2. `Vora.Worker` + image + CI | `docker run --device /dev/dri ghcr.io/axufuris/vora-transcode-worker self-test` lists the GPUs, runs the probes and a test transcode, prints a report; no server change |
 | 3. Workers connect | with `Workers__Enabled` and a token, a worker registers, heartbeats and shows in `GET /api/admin/workers` and the logs; a disconnect is noticed; with it off nothing is listening |
 | 4. Jobs on workers | with `Workers__Dispatch`, a transcode runs on a worker, seeks work, killing the worker moves the stream, none free means local; off means nothing changes. Proven with two Docker hosts. |

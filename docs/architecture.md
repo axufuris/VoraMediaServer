@@ -28,10 +28,11 @@ All source lives under `/src`. The solution is `Vora.slnx` at the repo root.
   - **FFmpeg analyzer**, filesystem analyzers
   - **Workers** (background hosted services)
   - **Migrations** in `/Migrations`
-  - The server's side of transcoding: sessions, seeks, encode slots, the CPU retry, the throttle loop, launching and stopping FFmpeg
+  - The server's side of transcoding: sessions, seeks, encode slots, the CPU retry, the throttle loop, and when to launch, pause and stop FFmpeg (through `ITranscodeExecutor`)
 
 - **`/src/Vora.Transcoding`** — The transcoding core, apart so a transcode worker can share it. References only `Vora.Domain` (for the shared enums and `ServerSetting`) and `Microsoft.Extensions.Logging.Abstractions`:
   - **Playback FFmpeg arguments** (`PlaybackArguments.Build`, from the decision, `TranscodeOptions` and the hardware)
+  - **The FFmpeg run** (`ITranscodeExecutor`, `LocalTranscodeExecutor`: build the arguments for a `TranscodeJob`, start FFmpeg, progress from stderr, the pause and resume keys, stop, one exit report)
   - **GPU discovery and the hardware tests** (`HardwareResolver`, `GpuDeviceDiscovery`, `HardwareProbe`, `HardwareArguments`)
   - **Segments**: the plan, the keyframe readers, publishing finished segments (`SegmentFiles`), throttling decisions
   - **Readers and helpers**: `TranscodeSummary`, `TranscodeProgress`, `SegmentProbe`, `SourceDuration`, `HostEnvironmentDetector`, `ProcessExtensions`
