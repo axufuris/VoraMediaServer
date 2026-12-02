@@ -107,4 +107,32 @@ public class SubtitleStorePathTests
     {
         SubtitleSearchManager.NormalizeExtension(format).Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData('/')]
+    [InlineData('\\')]
+    public void A_downloaded_subtitle_path_from_any_server_gives_back_its_place_in_the_store(char separator)
+    {
+        var item = Guid.Parse("3fa85f64-5717-4562-b3fc-2c963f66afa6");
+        var track = Guid.Parse("9b2e1c0d-1111-4222-8333-444455556666");
+        var stored = string.Join(separator, "old-server", "subtitles", "3f", "3fa85f6457174562b3fc2c963f66afa6", "9b2e1c0d111142228333444455556666.vtt");
+
+        SubtitleStorePath.TrackSegmentsOf(stored).Should().Equal("3f", "3fa85f6457174562b3fc2c963f66afa6", "9b2e1c0d111142228333444455556666.vtt");
+        Path.GetRelativePath("/store", SubtitleStorePath.TrackFile(Paths(subtitles: "/store"), item, track))
+            .Should().Be(Path.Combine("3f", "3fa85f6457174562b3fc2c963f66afa6", "9b2e1c0d111142228333444455556666.vtt"));
+    }
+
+    [Theory]
+    [InlineData("/etc/passwd")]
+    [InlineData("/subtitles/3f/3fa85f6457174562b3fc2c963f66afa6/notes.vtt")]
+    [InlineData("/subtitles/aa/3fa85f6457174562b3fc2c963f66afa6/9b2e1c0d111142228333444455556666.vtt")]
+    [InlineData("/subtitles/3f/3fa85f6457174562b3fc2c963f66afa6/9b2e1c0d111142228333444455556666.srt")]
+    [InlineData("/subtitles/3F/3FA85F6457174562B3FC2C963F66AFA6/9b2e1c0d111142228333444455556666.vtt")]
+    [InlineData("/subtitles/3f/3fa85f64-5717-4562-b3fc-2c963f66afa6/9b2e1c0d111142228333444455556666.vtt")]
+    [InlineData("3fa85f6457174562b3fc2c963f66afa6/9b2e1c0d111142228333444455556666.vtt")]
+    [InlineData("/subtitles/3f/3fa85f6457174562b3fc2c963f66afa6/..")]
+    public void A_path_not_laid_out_like_the_store_gives_nothing_back(string stored)
+    {
+        SubtitleStorePath.TrackSegmentsOf(stored).Should().BeNull();
+    }
 }

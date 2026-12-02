@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Backups;
 using Vora.Domain.Entities.Notifications;
@@ -60,7 +61,7 @@ public sealed class WebhooksBackupSection : EntityTableBackupSection<WebhookConf
     protected override DbSet<WebhookConfig> Set(VoraDbContext db) => db.WebhookConfigs;
 }
 
-public sealed class DataProtectionKeysBackupSection : IBackupSection
+public sealed partial class DataProtectionKeysBackupSection : IBackupSection
 {
     private readonly string _keysDirectory;
 
@@ -103,19 +104,33 @@ public sealed class DataProtectionKeysBackupSection : IBackupSection
         foreach (var name in index)
         {
             ct.ThrowIfCancellationRequested();
+            if (!IsKeyFileName(name))
+            {
+                warnings.Add($"Skipped '{name}' because it isn't named like a DataProtection key file, so it wasn't written to the keys folder.");
+                continue;
+            }
             var bytes = await reader.ReadBytesAsync($"{Key}/{name}", ct);
             if (bytes == null)
             {
                 warnings.Add($"Missing key file '{name}' in backup.");
                 continue;
             }
-            var target = Path.Combine(_keysDirectory, Path.GetFileName(name));
+            var target = Path.Combine(_keysDirectory, name);
             await File.WriteAllBytesAsync(target, bytes, ct);
             imported++;
         }
 
         return new BackupSectionImportResult { RowsImported = imported, Warnings = warnings };
     }
+
+    private static bool IsKeyFileName(string? name) =>
+        !string.IsNullOrEmpty(name)
+        && name.IndexOfAny(['/', '\\']) < 0
+        && Path.GetFileName(name) == name
+        && KeyFileName().IsMatch(name);
+
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]+\.xml\z")]
+    private static partial Regex KeyFileName();
 }
 
 public sealed class DataProtectionKeysBackupOptions

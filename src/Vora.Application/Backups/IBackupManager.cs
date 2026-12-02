@@ -10,7 +10,7 @@ public interface IBackupManager
     Task<RestoreBackupResult> RestoreBackupAsync(string fileName, RestoreBackupRequest request, Guid? currentAdminUserId, CancellationToken ct = default);
     Task DeleteBackupAsync(string fileName, CancellationToken ct = default);
     Task<Stream> OpenBackupStreamAsync(string fileName, CancellationToken ct = default);
-    Task<BackupSummaryVM> UploadBackupAsync(Stream input, string suggestedFileName, CancellationToken ct = default);
+    Task<BackupSummaryVM> UploadBackupAsync(Stream input, string? originalFileName, CancellationToken ct = default);
     Task<List<AvailableSectionVM>> GetAvailableSectionsAsync(CancellationToken ct = default);
     Task<BackupSettingsVM> GetSettingsAsync(CancellationToken ct = default);
     Task<BackupSettingsVM> UpdateSettingsAsync(BackupSettingsVM request, CancellationToken ct = default);

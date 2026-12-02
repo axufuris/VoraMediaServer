@@ -5,6 +5,7 @@ export type DayOfWeekName = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thu
 
 export interface BackupSummaryVM {
     fileName: string;
+    displayName?: string | null;
     createdAtUtc: string;
     fileSizeBytes: number;
     sectionCount: number;

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Vora.Application.Backups;
+using Vora.Application.Settings;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Iptv;
@@ -31,12 +33,12 @@ public sealed class FullRestoreTests
         new CollectionsBackupSection(db, references),
         new SmartListsBackupSection(db, references),
         new DedupeRulesBackupSection(db, references),
-        new MediaEditsBackupSection(db, references),
+        new MediaEditsBackupSection(db, references, Options.Create(new StoragePathsOptions())),
         new IptvPlaylistsBackupSection(db),
         new IptvChannelSettingsBackupSection(db),
         new IptvTunerProfilesBackupSection(db),
         new IptvRecordingSchedulesBackupSection(db, references),
-        new DvrRecordingsBackupSection(db),
+        new DvrRecordingsBackupSection(db, Options.Create(new StoragePathsOptions())),
         new RequestServersBackupSection(db),
         new WatchHistoryBackupSection(db, references),
         new RatingsBackupSection(db, references),

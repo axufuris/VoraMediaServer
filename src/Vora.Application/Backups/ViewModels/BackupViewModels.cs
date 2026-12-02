@@ -3,6 +3,7 @@ namespace Vora.Application.Backups.ViewModels;
 public sealed class BackupSummaryVM
 {
     public string FileName { get; set; } = string.Empty;
+    public string? DisplayName { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public long FileSizeBytes { get; set; }
     public int SectionCount { get; set; }

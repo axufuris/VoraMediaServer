@@ -1,8 +1,11 @@
+using System.Globalization;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Backups.ViewModels;
+using Vora.Application.FileSystem;
 using Vora.Application.Watchers;
 
 namespace Vora.Application.Backups;
@@ -13,14 +16,22 @@ public sealed class BackupManagerOptions
     public int SupportedSchemaVersion { get; set; } = 1;
 }
 
-public sealed class BackupManager : IBackupManager
+public sealed partial class BackupManager : IBackupManager
 {
     public const string LibraryDefinitionsKey = "library.definitions";
+
+    private const string FilePrefix = "vora-backup-";
+    private const string Extension = ".zip";
+    private const string FilePattern = FilePrefix + "*" + Extension;
+    private const string StampFormat = "yyyyMMdd-HHmmss";
+    private const string UploadedMarker = "-uploaded";
+    private const int MaxFileNameBytes = 255;
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IBackupSettingsStore _settingsStore;
     private readonly IBackupSizeEstimator _sizeEstimator;
     private readonly BackupManagerOptions _options;
+    private readonly TimeProvider _clock;
     private readonly ILogger<BackupManager> _logger;
 
     public BackupManager(
@@ -28,14 +39,64 @@ public sealed class BackupManager : IBackupManager
         IBackupSettingsStore settingsStore,
         IBackupSizeEstimator sizeEstimator,
         BackupManagerOptions options,
+        TimeProvider clock,
         ILogger<BackupManager> logger)
     {
         _scopeFactory = scopeFactory;
         _settingsStore = settingsStore;
         _sizeEstimator = sizeEstimator;
         _options = options;
+        _clock = clock;
         _logger = logger;
     }
+
+    private DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
+
+    private static string Stamp(DateTime utc) => utc.ToString(StampFormat, CultureInfo.InvariantCulture);
+
+    private static bool IsBackupFileName(string? fileName) =>
+        !string.IsNullOrEmpty(fileName)
+        && fileName.IndexOfAny(['/', '\\']) < 0
+        && Path.GetFileName(fileName) == fileName
+        && fileName.StartsWith(FilePrefix, StringComparison.Ordinal)
+        && fileName.EndsWith(Extension, StringComparison.Ordinal)
+        && SafeFileName.Make(fileName, MaxFileNameBytes) == fileName;
+
+    private static bool IsUploaded(string fileName) => fileName.Contains(UploadedMarker, StringComparison.Ordinal);
+
+    private static string? DisplayNameOf(string fileName)
+    {
+        var marker = fileName.IndexOf(UploadedMarker + "-", StringComparison.Ordinal);
+        if (marker < 0) return null;
+
+        var shown = fileName[(marker + UploadedMarker.Length + 1)..^Extension.Length];
+        return shown.Length == 0 ? null : shown;
+    }
+
+    private static string? UploadedName(string? originalFileName)
+    {
+        if (string.IsNullOrWhiteSpace(originalFileName)) return null;
+
+        var name = originalFileName.Split('/', '\\')[^1];
+        if (name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) name = name[..^Extension.Length];
+        if (!name.Any(c => c != '.' && !char.IsWhiteSpace(c) && !char.IsControl(c))) return null;
+
+        return SafeFileName.Make(DotBeforeDot().Replace(name, "\u2024"));
+    }
+
+    private static DateTime? StampOf(string fileName)
+    {
+        var end = FilePrefix.Length + StampFormat.Length;
+        if (!fileName.StartsWith(FilePrefix, StringComparison.Ordinal) || fileName.Length <= end || fileName[end] is not ('-' or '.' or ' ')) return null;
+
+        return DateTime.TryParseExact(fileName.AsSpan(FilePrefix.Length, StampFormat.Length), StampFormat, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var stamp)
+            ? stamp
+            : null;
+    }
+
+    [GeneratedRegex(@"\.(?=\.)")]
+    private static partial Regex DotBeforeDot();
 
     public async Task<string> GetEffectiveDirectoryAsync(CancellationToken ct = default)
     {
@@ -85,14 +146,14 @@ public sealed class BackupManager : IBackupManager
         var directory = await GetEffectiveDirectoryAsync(ct);
         var sections = await GetAvailableSectionsAsync(ct);
         var zone = await _settingsStore.GetScheduleTimeZoneAsync(ct);
-        return BackupSettingsMapper.ToVM(settings, directory, sections, zone, DateTime.UtcNow);
+        return BackupSettingsMapper.ToVM(settings, directory, sections, zone, UtcNow);
     }
 
     public async Task<BackupSummaryVM> CreateBackupAsync(string reason, CancellationToken ct = default)
     {
         var dir = await GetEffectiveDirectoryAsync(ct);
-        var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
-        var fileName = $"vora-backup-{stamp}.zip";
+        var createdAt = UtcNow;
+        var fileName = $"{FilePrefix}{Stamp(createdAt)}.zip";
         var fullPath = Path.Combine(dir, fileName);
         var tmpPath = fullPath + ".tmp";
 
@@ -100,7 +161,7 @@ public sealed class BackupManager : IBackupManager
         {
             SchemaVersion = _options.SupportedSchemaVersion,
             VoraServerVersion = GetServerVersion(),
-            CreatedAtUtc = DateTime.UtcNow,
+            CreatedAtUtc = createdAt,
             Kind = "configuration",
             Reason = reason
         };
@@ -154,7 +215,7 @@ public sealed class BackupManager : IBackupManager
         File.Move(tmpPath, fullPath, overwrite: true);
 
         var settings = await _settingsStore.GetAsync(ct);
-        settings.LastSuccessfulRunUtc = DateTime.UtcNow;
+        settings.LastSuccessfulRunUtc = UtcNow;
         await _settingsStore.SaveAsync(settings, ct);
 
         await PruneAsync(dir, settings.MaxToKeep, ct);
@@ -183,20 +244,20 @@ public sealed class BackupManager : IBackupManager
         var dir = await GetEffectiveDirectoryAsync(ct);
         var result = new List<BackupSummaryVM>();
 
-        foreach (var file in Directory.EnumerateFiles(dir, "vora-backup-*.zip"))
+        foreach (var fi in BackupFiles(dir))
         {
             ct.ThrowIfCancellationRequested();
-            var fi = new FileInfo(file);
             var summary = new BackupSummaryVM
             {
                 FileName = fi.Name,
-                CreatedAtUtc = fi.CreationTimeUtc,
+                DisplayName = DisplayNameOf(fi.Name),
+                CreatedAtUtc = StampOrWriteTime(fi),
                 FileSizeBytes = fi.Length,
                 ManifestReadable = false
             };
             try
             {
-                await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                await using var stream = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
                 using var reader = new ZipBackupReader(stream);
                 var manifest = reader.ReadManifest();
                 if (manifest != null)
@@ -405,20 +466,10 @@ public sealed class BackupManager : IBackupManager
         return new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
     }
 
-    public async Task<BackupSummaryVM> UploadBackupAsync(Stream input, string suggestedFileName, CancellationToken ct = default)
+    public async Task<BackupSummaryVM> UploadBackupAsync(Stream input, string? originalFileName, CancellationToken ct = default)
     {
-        var safeName = SanitizeFileName(suggestedFileName);
-        if (!safeName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-        {
-            safeName += ".zip";
-        }
         var dir = await GetEffectiveDirectoryAsync(ct);
-        var fullPath = Path.Combine(dir, safeName);
-
-        await using (var fs = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            await input.CopyToAsync(fs, ct);
-        }
+        var fullPath = await SaveUploadAsync(dir, input, originalFileName, ct);
 
         try
         {
@@ -437,8 +488,9 @@ public sealed class BackupManager : IBackupManager
 
         return new BackupSummaryVM
         {
-            FileName = safeName,
-            CreatedAtUtc = manifest?.CreatedAtUtc ?? fi.CreationTimeUtc,
+            FileName = fi.Name,
+            DisplayName = DisplayNameOf(fi.Name),
+            CreatedAtUtc = manifest?.CreatedAtUtc ?? StampOrWriteTime(fi),
             FileSizeBytes = fi.Length,
             SectionCount = manifest?.Sections.Count ?? 0,
             Reason = manifest?.Reason ?? "uploaded",
@@ -447,13 +499,53 @@ public sealed class BackupManager : IBackupManager
         };
     }
 
+    private async Task<string> SaveUploadAsync(string dir, Stream input, string? originalFileName, CancellationToken ct)
+    {
+        var original = UploadedName(originalFileName);
+        var stem = $"{FilePrefix}{Stamp(UtcNow)}{UploadedMarker}{(original == null ? string.Empty : "-" + original)}";
+        for (var copy = 1; ; copy++)
+        {
+            var fullPath = Path.Combine(dir, copy == 1 ? $"{stem}{Extension}" : $"{stem} ({copy}){Extension}");
+            FileStream output;
+            try
+            {
+                output = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            }
+            catch (IOException) when (File.Exists(fullPath))
+            {
+                continue;
+            }
+
+            try
+            {
+                await using (output)
+                {
+                    await input.CopyToAsync(output, ct);
+                }
+            }
+            catch
+            {
+                File.Delete(fullPath);
+                throw;
+            }
+            return fullPath;
+        }
+    }
+
     private async Task<string?> ResolveFileAsync(string fileName, CancellationToken ct)
     {
-        var safe = SanitizeFileName(fileName);
+        if (!IsBackupFileName(fileName)) return null;
         var dir = await GetEffectiveDirectoryAsync(ct);
-        var path = Path.Combine(dir, safe);
-        return File.Exists(path) ? path : null;
+        var path = SafePathResolver.ResolveContainedFilePath(dir, fileName);
+        return path != null && File.Exists(path) ? path : null;
     }
+
+    private static IEnumerable<FileInfo> BackupFiles(string dir) =>
+        Directory.EnumerateFiles(dir, FilePattern)
+            .Where(path => IsBackupFileName(Path.GetFileName(path)))
+            .Select(path => new FileInfo(path));
+
+    private static DateTime StampOrWriteTime(FileInfo file) => StampOf(file.Name) ?? file.LastWriteTimeUtc;
 
     private async Task SelfTestAsync(string path, CancellationToken ct)
     {
@@ -484,9 +576,11 @@ public sealed class BackupManager : IBackupManager
     private async Task PruneAsync(string dir, int maxToKeep, CancellationToken ct)
     {
         if (maxToKeep <= 0) return;
-        var files = Directory.EnumerateFiles(dir, "vora-backup-*.zip")
-            .Select(p => new FileInfo(p))
-            .OrderByDescending(f => f.CreationTimeUtc)
+        var files = BackupFiles(dir)
+            .Where(f => !IsUploaded(f.Name))
+            .OrderByDescending(StampOrWriteTime)
+            .ThenByDescending(f => f.LastWriteTimeUtc)
+            .ThenByDescending(f => f.Name, StringComparer.Ordinal)
             .ToList();
 
         foreach (var stale in files.Skip(maxToKeep))
@@ -499,16 +593,6 @@ public sealed class BackupManager : IBackupManager
             }
         }
         await Task.CompletedTask;
-    }
-
-    private static string SanitizeFileName(string name)
-    {
-        var trimmed = Path.GetFileName(name);
-        foreach (var c in Path.GetInvalidFileNameChars())
-        {
-            trimmed = trimmed.Replace(c, '_');
-        }
-        return trimmed;
     }
 
     private static string GetServerVersion()

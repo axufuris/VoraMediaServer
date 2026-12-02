@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Vora.Application.Metadata;
+using Vora.Application.Settings;
+using Vora.Application.Subtitles;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
@@ -12,11 +15,30 @@ public sealed class MediaEditsRestoreTests : IDisposable
     private const string MatrixFile = "/media/Movies/The Matrix (1999)/The Matrix (1999).mkv";
     private const string PilotFile = "/media/TV Shows/Breaking Bad/Season 01/Breaking Bad - S01E02.mkv";
     private const string TrackFile = "/media/Music/Radiohead/OK Computer/02 - Paranoid Android.flac";
-    private readonly string _subtitles = Path.Combine(Path.GetTempPath(), "vora-subs-" + Guid.NewGuid().ToString("N"));
+    private readonly string _scratch = Path.Combine(Path.GetTempPath(), "vora-subs-" + Guid.NewGuid().ToString("N"));
+
+    private string Subtitles => Path.Combine(_scratch, "subtitles");
 
     public void Dispose()
     {
-        if (Directory.Exists(_subtitles)) Directory.Delete(_subtitles, recursive: true);
+        if (Directory.Exists(_scratch)) Directory.Delete(_scratch, recursive: true);
+    }
+
+    private MediaEditsBackupSection Section(BackupTestWorld world) =>
+        new(world.Db, world.References, Options.Create(new StoragePathsOptions { Subtitles = Subtitles }));
+
+    private static async Task<string> WriteSubtitleAsync(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+        await File.WriteAllTextAsync(path, "WEBVTT", TestContext.Current.CancellationToken);
+        return path;
+    }
+
+    private static async Task AddDownloadedSubtitleAsync(BackupTestWorld world, string externalFilePath)
+    {
+        var part = await world.Db.MediaParts.SingleAsync(p => p.FilePath == MatrixFile, TestContext.Current.CancellationToken);
+        world.Db.MediaSubtitleTracks.Add(new MediaSubtitleTrack { MediaPartId = part.Id, ExternalFilePath = externalFilePath, IsDownloaded = true, Language = "English", Codec = "webvtt" });
+        await world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private static void AddFiles(BackupTestWorld world)
@@ -37,9 +59,7 @@ public sealed class MediaEditsRestoreTests : IDisposable
         AddFiles(source);
         AddFiles(target);
         var ct = TestContext.Current.CancellationToken;
-        Directory.CreateDirectory(_subtitles);
-        var subtitleFile = Path.Combine(_subtitles, "matrix.en.vtt");
-        await File.WriteAllTextAsync(subtitleFile, "WEBVTT", ct);
+        var subtitleFile = await WriteSubtitleAsync(SubtitleStorePath.TrackFile(new StoragePathsOptions { Subtitles = Subtitles }, source.Matrix, Guid.NewGuid()));
 
         var matrix = await source.Db.MediaItems.SingleAsync(m => m.Id == source.Matrix, ct);
         matrix.Title = "The Matrix (Director's Cut)";
@@ -75,9 +95,7 @@ public sealed class MediaEditsRestoreTests : IDisposable
         await target.Db.SaveChangesAsync(ct);
         target.Db.ChangeTracker.Clear();
 
-        var (_, result) = await BackupTestWorld.CopyAsync(
-            new MediaEditsBackupSection(source.Db, source.References),
-            new MediaEditsBackupSection(target.Db, target.References));
+        var (_, result) = await BackupTestWorld.CopyAsync(Section(source), Section(target));
 
         var restored = await target.Db.MediaItems.AsNoTracking().SingleAsync(m => m.Id == target.Matrix, ct);
         restored.Title.Should().Be("The Matrix (Director's Cut)");
@@ -115,9 +133,7 @@ public sealed class MediaEditsRestoreTests : IDisposable
         matrix.LockedFields = new List<string> { nameof(MediaItem.PosterUrl) };
         await source.Db.SaveChangesAsync(ct);
 
-        await BackupTestWorld.CopyAsync(
-            new MediaEditsBackupSection(source.Db, source.References),
-            new MediaEditsBackupSection(target.Db, target.References));
+        await BackupTestWorld.CopyAsync(Section(source), Section(target));
 
         target.Matrix.Should().NotBe(source.Matrix);
         (await target.Db.MediaItems.AsNoTracking().SingleAsync(m => m.Id == target.Matrix, ct)).PosterUrl
@@ -132,16 +148,57 @@ public sealed class MediaEditsRestoreTests : IDisposable
         AddFiles(source);
         AddFiles(target);
         var ct = TestContext.Current.CancellationToken;
-        var part = await source.Db.MediaParts.SingleAsync(p => p.FilePath == MatrixFile, ct);
-        source.Db.MediaSubtitleTracks.Add(new MediaSubtitleTrack { MediaPartId = part.Id, ExternalFilePath = Path.Combine(_subtitles, "gone.vtt"), IsDownloaded = true });
-        await source.Db.SaveChangesAsync(ct);
+        await AddDownloadedSubtitleAsync(source, SubtitleStorePath.TrackFile(new StoragePathsOptions { Subtitles = Subtitles }, source.Matrix, Guid.NewGuid()));
 
-        var (_, result) = await BackupTestWorld.CopyAsync(
-            new MediaEditsBackupSection(source.Db, source.References),
-            new MediaEditsBackupSection(target.Db, target.References));
+        var (_, result) = await BackupTestWorld.CopyAsync(Section(source), Section(target));
 
         (await target.Db.MediaSubtitleTracks.CountAsync(ct)).Should().Be(0);
         result.Warnings.Should().Contain(w => w.StartsWith("1 downloaded subtitle was skipped because its file isn't on this server."));
+    }
+
+    [Theory]
+    [InlineData('/', "/srv/old-vora/data/subtitles")]
+    [InlineData('\\', @"D:\OldVora\subtitles")]
+    public async Task A_downloaded_subtitle_from_another_server_is_found_in_this_servers_subtitle_folder(char separator, string oldRoot)
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        AddFiles(source);
+        AddFiles(target);
+        var ct = TestContext.Current.CancellationToken;
+        var trackId = Guid.NewGuid();
+        var layout = Path.GetRelativePath(Subtitles, SubtitleStorePath.TrackFile(new StoragePathsOptions { Subtitles = Subtitles }, source.Matrix, trackId));
+        var copied = await WriteSubtitleAsync(Path.Combine(Subtitles, layout));
+        await AddDownloadedSubtitleAsync(source, oldRoot + separator + layout.Replace(Path.DirectorySeparatorChar, separator));
+
+        var (_, result) = await BackupTestWorld.CopyAsync(Section(source), Section(target));
+
+        var targetPart = await target.Db.MediaParts.SingleAsync(p => p.FilePath == MatrixFile, ct);
+        (await target.Db.MediaSubtitleTracks.SingleAsync(t => t.MediaPartId == targetPart.Id, ct)).ExternalFilePath.Should().Be(Path.GetFullPath(copied));
+        result.RowsSkipped.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_downloaded_subtitle_outside_this_servers_subtitle_folder_is_never_attached()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        AddFiles(source);
+        AddFiles(target);
+        var ct = TestContext.Current.CancellationToken;
+        var elsewhere = Path.Combine(_scratch, "elsewhere");
+        var systemFile = await WriteSubtitleAsync(Path.Combine(elsewhere, "passwd"));
+        var shapedLikeTheStore = await WriteSubtitleAsync(SubtitleStorePath.TrackFile(new StoragePathsOptions { Subtitles = elsewhere }, source.Matrix, Guid.NewGuid()));
+        var climbsOut = Path.Combine(Subtitles, "..", "elsewhere", "passwd");
+        await AddDownloadedSubtitleAsync(source, systemFile);
+        await AddDownloadedSubtitleAsync(source, shapedLikeTheStore);
+        await AddDownloadedSubtitleAsync(source, climbsOut);
+        await AddDownloadedSubtitleAsync(source, typeof(object).Assembly.Location);
+
+        var (_, result) = await BackupTestWorld.CopyAsync(Section(source), Section(target));
+
+        (await target.Db.MediaSubtitleTracks.CountAsync(ct)).Should().Be(0);
+        result.Warnings.Should().Contain(w => w.StartsWith("4 downloaded subtitles were skipped because their file isn't on this server."));
     }
 
     [Fact]
@@ -173,6 +230,28 @@ public sealed class MediaEditsRestoreTests : IDisposable
         var targetAnime = libraries.Single(l => l.Name == "Anime");
         targetAnime.Id.Should().Be(anime.Id);
         targetAnime.EnableIntroDetection.Should().BeFalse();
-        result.Warnings.Should().Equal("Added the library Anime. Scan it to bring its titles in, then restore the user-data sections again.");
+        result.Warnings[0].Should().Be("Added the library Anime. Scan it to bring its titles in, then restore the user-data sections again.");
+    }
+
+    [Fact]
+    public async Task A_library_whose_folders_this_server_cannot_see_is_restored_as_it_was_with_a_warning()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        var ct = TestContext.Current.CancellationToken;
+        var mounted = Directory.CreateDirectory(Path.Combine(_scratch, "movies")).FullName;
+        var movies = await source.Db.MediaLibraries.SingleAsync(l => l.Id == source.MoviesLibrary, ct);
+        movies.FolderPaths = new List<string> { mounted };
+        var music = await source.Db.MediaLibraries.SingleAsync(l => l.Id == source.MusicLibrary, ct);
+        music.FolderPaths = new List<string> { "/media/Music", mounted, "/mnt/music2" };
+        await source.Db.SaveChangesAsync(ct);
+
+        var (_, result) = await BackupTestWorld.CopyAsync(new LibraryDefinitionsBackupSection(source.Db), new LibraryDefinitionsBackupSection(target.Db));
+
+        (await target.Db.MediaLibraries.AsNoTracking().SingleAsync(l => l.Name == "TV Shows", ct)).FolderPaths.Should().Equal("/media/TV Shows");
+        (await target.Db.MediaLibraries.AsNoTracking().SingleAsync(l => l.Name == "Music", ct)).FolderPaths.Should().Equal("/media/Music", mounted, "/mnt/music2");
+        result.Warnings.Should().BeEquivalentTo(
+            "The library TV Shows points at /media/TV Shows, which this server can't see. Check that the folder is mounted, or edit the library.",
+            "The library Music points at /media/Music and /mnt/music2, which this server can't see. Check that the folders are mounted, or edit the library.");
     }
 }
