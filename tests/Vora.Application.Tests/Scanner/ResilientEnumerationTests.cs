@@ -104,6 +104,23 @@ public class ResilientEnumerationTests
     }
 
     [Fact]
+    public void A_link_back_to_a_folder_above_it_is_not_followed()
+    {
+        string[] Subdirectories(string dir) => Path.GetFileName(dir) switch
+        {
+            "m" => [dir + "/show"],
+            "show" => [dir + "/back"],
+            "back" => [dir + "/show"],
+            _ => None,
+        };
+        string[] Files(string dir) => Path.GetFileName(dir) == "show" ? [dir + "/episode.mkv"] : None;
+        string? Link(string dir) => Path.GetFileName(dir) == "back" ? "/m" : null;
+
+        ResilientDirectory.EnumerateFiles("/m", Subdirectories, Files, Link, (_, _) => { }).Take(10)
+            .Should().Equal("/m/show/episode.mkv");
+    }
+
+    [Fact]
     public void An_unreadable_root_yields_nothing_rather_than_throwing()
     {
         var walk = () => Walk("/m", new Dictionary<string, string[]>(), new Dictionary<string, string[]>()).ToList();
