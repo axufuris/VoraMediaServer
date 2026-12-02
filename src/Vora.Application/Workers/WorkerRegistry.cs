@@ -16,6 +16,10 @@ public interface IWorkerRegistry
     IReadOnlyList<ConnectedWorker> RemoveSilentWorkers();
 
     IReadOnlyList<WorkerVM> List();
+
+    IReadOnlyList<ConnectedWorker> Connected();
+
+    bool IsConnected(string connectionId);
 }
 
 public sealed record ConnectedWorker(
@@ -121,12 +125,16 @@ public sealed class WorkerRegistry(string serverVersion, TimeProvider clock, ILo
     }
 
     public IReadOnlyList<WorkerVM> List() =>
+        Connected().Select(ToVM).ToList();
+
+    public IReadOnlyList<ConnectedWorker> Connected() =>
         _entries.Values
             .Select(entry => entry.Worker)
             .OrderBy(worker => worker.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(worker => worker.ConnectedAt)
-            .Select(ToVM)
             .ToList();
+
+    public bool IsConnected(string connectionId) => _entries.ContainsKey(connectionId);
 
     private string? WhyRefused(WorkerRegistration? registration)
     {

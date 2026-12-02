@@ -19,7 +19,18 @@ namespace Vora.Api.Tests.Workers;
 
 public sealed class TranscodeWorkersOffTests(VoraApiTestFactory factory) : IClassFixture<VoraApiTestFactory>
 {
-    private static readonly Type[] WorkerServices = [typeof(IWorkerRegistry), typeof(WorkerJoinAttempts), typeof(TranscodeWorkerWatchdog), typeof(WorkerJoinTokenHandler)];
+    private static readonly Type[] WorkerServices =
+    [
+        typeof(IWorkerRegistry),
+        typeof(WorkerJoinAttempts),
+        typeof(TranscodeWorkerWatchdog),
+        typeof(WorkerJoinTokenHandler),
+        typeof(IWorkerJobs),
+        typeof(IWorkerChannel),
+        typeof(TranscodeWorkerDispatch)
+    ];
+
+    private static readonly Type[] DispatchServices = [typeof(IWorkerChannel), typeof(TranscodeWorkerDispatch)];
 
     [Fact]
     public async Task Off_by_default_the_worker_hub_and_list_answer_like_any_unknown_route()
@@ -63,10 +74,46 @@ public sealed class TranscodeWorkersOffTests(VoraApiTestFactory factory) : IClas
     }
 
     [Theory]
+    [InlineData("--Workers:Enabled=true|--Workers:JoinToken=a-token")]
+    [InlineData("--Workers:Enabled=true|--Workers:JoinToken=a-token|--Workers:Dispatch=false")]
+    public void Without_dispatch_nothing_sends_transcodes_to_workers(string args)
+    {
+        var services = VoraServices(args.Split('|', StringSplitOptions.RemoveEmptyEntries));
+
+        services.Should().Contain(descriptor => descriptor.ServiceType == typeof(IWorkerJobs));
+        services.Should().NotContain(descriptor => DispatchServices.Contains(descriptor.ServiceType));
+    }
+
+    [Fact]
+    public void With_dispatch_the_transcoder_gets_the_dispatch()
+    {
+        var services = VoraServices(["--Workers:Enabled=true", "--Workers:JoinToken=a-token", "--Workers:Dispatch=true"]);
+
+        services.Should().Contain(descriptor => descriptor.ServiceType == typeof(IWorkerChannel) && descriptor.ImplementationType == typeof(SignalRWorkerChannel));
+        services.Should().Contain(descriptor => descriptor.ServiceType == typeof(TranscodeWorkerDispatch));
+    }
+
+    [Fact]
+    public async Task Without_dispatch_the_job_routes_answer_like_any_unknown_route()
+    {
+        await using var host = factory.WithWorkers(JoinToken);
+        using var client = host.CreateClient();
+
+        var source = await client.GetAsync($"/api/workers/jobs/{Guid.NewGuid():N}/source", TestContext.Current.CancellationToken);
+        var segment = await client.PutAsync($"/api/workers/jobs/{Guid.NewGuid():N}/segments/{Guid.NewGuid()}_0.ts", new ByteArrayContent([1]), TestContext.Current.CancellationToken);
+
+        source.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        segment.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        host.Services.GetService<TranscodeWorkerDispatch>().Should().BeNull();
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("--Workers:Enabled=false|--Workers:JoinToken=a-token")]
     [InlineData("--Workers:Enabled=true")]
     [InlineData("--Workers:Enabled=true|--Workers:JoinToken=   ")]
+    [InlineData("--Workers:Dispatch=true")]
+    [InlineData("--Workers:Enabled=true|--Workers:Dispatch=true")]
     public void Unless_it_is_on_with_a_join_token_no_worker_service_is_registered(string args)
     {
         var services = VoraServices(args.Split('|', StringSplitOptions.RemoveEmptyEntries));

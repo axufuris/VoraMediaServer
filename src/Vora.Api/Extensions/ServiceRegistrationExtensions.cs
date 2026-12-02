@@ -229,7 +229,13 @@ public static class ServiceRegistrationExtensions
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<WorkerRegistry>>()));
         services.AddSingleton<WorkerJoinAttempts>();
+        services.AddSingleton<IWorkerJobs, WorkerJobs>();
         services.AddHostedService<TranscodeWorkerWatchdog>();
+        if (workers.Dispatch)
+        {
+            services.AddSingleton<IWorkerChannel, SignalRWorkerChannel>();
+            services.AddSingleton<TranscodeWorkerDispatch>();
+        }
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, WorkerJoinTokenHandler>(WorkerJoinTokenHandler.SchemeName, null);
         services.AddAuthorization(options => options.AddPolicy(WorkerJoinTokenHandler.PolicyName, policy => policy
