@@ -1,10 +1,13 @@
 using Vora.Transcoding.Workers;
+using Vora.Worker.Jobs;
 
 namespace Vora.Worker.Connection;
 
-internal interface IServerLink : IAsyncDisposable
+internal interface IServerLink : IJobReports, IAsyncDisposable
 {
     Task<Exception?> Closed { get; }
+
+    void Receive(IJobHost jobs);
 
     Task StartAsync(CancellationToken cancellationToken);
 

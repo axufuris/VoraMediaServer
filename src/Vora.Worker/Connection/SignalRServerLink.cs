@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.Connections.Client;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Transcoding.Workers;
+using Vora.Worker.Jobs;
 
 namespace Vora.Worker.Connection;
 
@@ -30,7 +31,24 @@ internal sealed class SignalRServerLink : IServerLink
 
     public Task<Exception?> Closed => _closed.Task;
 
+    public void Receive(IJobHost jobs)
+    {
+        _connection.On<StartJob>(WorkerProtocol.StartJobMethod, job => jobs.Accept(job, this));
+        _connection.On<PauseJob, bool>(WorkerProtocol.PauseJobMethod, message => jobs.SetPausedAsync(message.JobId, true));
+        _connection.On<ResumeJob, bool>(WorkerProtocol.ResumeJobMethod, message => jobs.SetPausedAsync(message.JobId, false));
+        _connection.On<StopJob>(WorkerProtocol.StopJobMethod, message => jobs.Stop(message.JobId));
+    }
+
     public Task StartAsync(CancellationToken cancellationToken) => _connection.StartAsync(cancellationToken);
+
+    public Task JobStartedAsync(JobStarted started, CancellationToken cancellationToken) =>
+        _connection.InvokeAsync(WorkerProtocol.JobStartedMethod, started, cancellationToken);
+
+    public Task JobProgressAsync(JobProgress progress, CancellationToken cancellationToken) =>
+        _connection.SendAsync(WorkerProtocol.JobProgressMethod, progress, cancellationToken);
+
+    public Task JobExitedAsync(JobExited exited, CancellationToken cancellationToken) =>
+        _connection.InvokeAsync(WorkerProtocol.JobExitedMethod, exited, cancellationToken);
 
     public Task<WorkerRegistrationResult> RegisterAsync(WorkerRegistration registration, CancellationToken cancellationToken) =>
         _connection.InvokeAsync<WorkerRegistrationResult>(WorkerProtocol.RegisterMethod, registration, cancellationToken);
