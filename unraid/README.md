@@ -13,6 +13,15 @@ Docker network (create one under **Settings → Docker → Add network**, e.g. `
 can reach Postgres by container name. If you name the pgvector container something other than
 `vora-postgres`, update the **Database Connection** host in the Vora template to match.
 
+## Transcode workers (optional)
+Other machines with a GPU can take Vora's playback transcodes by running the
+`ghcr.io/axufuris/vora-transcode-worker` image. On the Vora container, open **Show more settings**
+and set **Transcode Workers: Enabled** and **Dispatch** to `true` and **Join Token** to a long random
+string. Each worker needs the server's address (`Vora__ServerUrl`) and the same token
+(`Vora__JoinToken`), and must use the same image tag as the server. There is no worker template yet: the
+[README](../README.md#optional-transcode-workers) lists the fields for adding one by hand on another
+Unraid server, and the `docker run` and compose versions for any other machine.
+
 ## Submitting to Community Applications
 1. Ensure a `:latest` image tag exists (cut a production GitHub release).
 2. Push these files to the public repo.

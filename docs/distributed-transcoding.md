@@ -1,6 +1,6 @@
 # Distributed transcoding
 
-**Status: approved 2026-12-02, built in four steps, all four built; nothing ships switched on.** With no workers configured, or `Workers__Dispatch` off, the server behaves exactly as before. A worker can test a machine (*Try the self-test*), connect to a server and register (*Try a worker against a server*), and, with dispatch on, run the server's playback transcodes (*Try dispatch*).
+**Status: approved 2026-12-02, built in four steps, all four built; nothing ships switched on.** With no workers configured, or `Workers__Dispatch` off, the server behaves exactly as before. A worker can test a machine (*Try the self-test*), connect to a server and register (*Try a worker against a server*), and, with dispatch on, run the server's playback transcodes (*Try dispatch*). **The user-facing setup** (what to put in the server's and each worker's variables, `docker run`, compose, Unraid fields, media access, reverse proxies) is in the README under *Optional: transcode workers*; keep the two in step when a setting changes. The worker image's first release is the one after 1.4.0.
 
 The server can hand playback transcodes to **workers**: other machines with a GPU (mini PCs in a Kubernetes cluster, or any PC running Docker), so two streams that need transcoding can run on two machines. Docker first: nothing in the server is Kubernetes-specific.
 
@@ -124,6 +124,10 @@ Live TV and timeshift (live pipes), DVR conversion, thumbnails, marker analysis,
 ## Security
 
 The join token gives a worker media paths and the right to start jobs: treat it like a password (a Kubernetes Secret). Job tokens are scoped to one launch, one media item's segment names and its one source file, and expire with it. Workers hold no database credentials. Use TLS (the usual reverse proxy) when workers connect over a network you do not trust: the source and segments cross it.
+
+**Through a reverse proxy:** the hub needs WebSockets passed through, and each segment `PUT` is a body of several MB, which Nginx's default `client_max_body_size` (1 MB) refuses with 413 before the server sees it. The worker logs `The server refused segment … HTTP 413.` and keeps retrying while ffmpeg runs, and hands the job back only when ffmpeg ends, so the player stalls until then. On a LAN, point workers at the server's own address instead.
+
+**Settings the server leaves alone:** placement reads `UseHardwareAcceleration` and `UseHardwareEncoding` (both on by default), not the server's own GPU, so a server with no GPU still sends video encodes to a worker's GPU slot. Turning hardware encoding off makes every encode a CPU job, which a worker takes only when it offers CPU slots (`Vora__MaxCpuTranscodes`, default 0).
 
 ## Kubernetes, briefly
 
