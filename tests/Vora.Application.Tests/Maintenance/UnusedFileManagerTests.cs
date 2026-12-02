@@ -283,6 +283,20 @@ public sealed class UnusedFileManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task Recordings_named_with_spaces_look_alikes_or_a_copy_number_are_still_recognised()
+    {
+        var known = Old(Path.Combine(Recordings, "NCIS： Los Angeles_20261201_183005 (2).mp4"));
+        _recordings.Add(Path.ChangeExtension(known, ".ts"));
+        var unknownCopy = Old(Path.Combine(Recordings, "Law & Order (2024)_20250101_200000 (3).ts"));
+        var unknown = Old(Path.Combine(Recordings, "What If․․.？_20250101_200000.mp4"));
+
+        var report = await _manager.ScanAsync(TestContext.Current.CancellationToken);
+
+        Group(report, UnusedFileKind.Recordings).Examples.Should().BeEquivalentTo(Path.GetFileName(unknownCopy), Path.GetFileName(unknown));
+        File.Exists(known).Should().BeTrue();
+    }
+
+    [Fact]
     public void A_folder_that_holds_another_storage_folder_is_never_swept()
     {
         UnusedFileManager.HoldsOtherStorage("/app/data", new[] { "/app/data", "/app/data/custom_artwork" }).Should().BeTrue();

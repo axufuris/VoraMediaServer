@@ -377,6 +377,75 @@ public class PluginManagerTests
         }
     }
 
+    [Theory]
+    [InlineData("../evil.dll", "evil.dll")]
+    [InlineData(@"..\evil.dll", "evil.dll")]
+    [InlineData(@"..\..\..\evil.dll", "evil.dll")]
+    [InlineData("/etc/evil.dll", "evil.dll")]
+    [InlineData(@"C:\Windows\System32\evil.dll", "evil.dll")]
+    [InlineData(@"C:\fakepath\Vora.Plugin.Example.dll", "Vora.Plugin.Example.dll")]
+    [InlineData("My Plugin: Été?.dll", "My Plugin\uFF1A Été\uFF1F.dll")]
+    [InlineData("plugin..dll", "plugin\u2024.dll")]
+    [InlineData("CON.dll", "CON_.dll")]
+    [InlineData("Plugin.DLL", "Plugin.DLL")]
+    [InlineData("AUX.Plugin.dll", "AUX․Plugin.dll")]
+    public async Task UploadPluginAsync_keeps_the_upload_inside_the_plugins_folder_under_a_safe_name(string clientName, string stored)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vora-plugin-test-" + Guid.NewGuid());
+        var plugins = Path.Combine(root, "plugins");
+        try
+        {
+            var manager = new PluginManager(Array.Empty<IVoraPlugin>(), _settings, Options.Create(new StoragePathsOptions { Plugins = plugins }), _openAi, NullLogger<PluginManager>.Instance);
+            await using var stream = new MemoryStream([1, 2, 3]);
+
+            await manager.UploadPluginAsync(new UploadedFile(stream, clientName));
+
+            Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Select(Path.GetFileName)
+                .Should().Equal(stored);
+            File.ReadAllBytes(Path.Combine(plugins, stored)).Should().Equal(1, 2, 3);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task UploadPluginAsync_keeps_dll_on_a_name_too_long_to_store_whole()
+    {
+        var plugins = Path.Combine(Path.GetTempPath(), "vora-plugin-test-" + Guid.NewGuid());
+        try
+        {
+            var manager = new PluginManager(Array.Empty<IVoraPlugin>(), _settings, Options.Create(new StoragePathsOptions { Plugins = plugins }), _openAi, NullLogger<PluginManager>.Instance);
+            await using var stream = new MemoryStream([1]);
+
+            await manager.UploadPluginAsync(new UploadedFile(stream, new string('p', 300) + ".dll"));
+
+            var stored = Path.GetFileName(Directory.EnumerateFiles(plugins).Should().ContainSingle().Subject);
+            stored.Should().Be(new string('p', 193) + "\u2026.dll");
+            System.Text.Encoding.UTF8.GetByteCount(stored).Should().BeLessThanOrEqualTo(SafeFileName.DefaultMaxUtf8Bytes);
+        }
+        finally
+        {
+            if (Directory.Exists(plugins)) Directory.Delete(plugins, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("evil.dll/")]
+    [InlineData("evil.dll.exe")]
+    [InlineData("evil.dll ")]
+    [InlineData("dll")]
+    [InlineData("")]
+    public async Task UploadPluginAsync_refuses_a_name_that_does_not_end_in_dll(string clientName)
+    {
+        await using var stream = new MemoryStream();
+
+        var act = async () => await Build().UploadPluginAsync(new UploadedFile(stream, clientName));
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*.dll*");
+    }
+
     [Fact]
     public void UninstallPlugin_returns_false_for_unknown_id()
     {

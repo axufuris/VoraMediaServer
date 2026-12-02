@@ -61,14 +61,23 @@ public class CollectionArtworkService : ICollectionArtworkService
 
     public async Task<string> UploadAsync(Guid collectionId, UploadedFile file, ArtworkKind kind)
     {
-        var ext = Path.GetExtension(file.FileName);
+        byte[] imageBytes;
+        await using (var buffer = new MemoryStream())
+        {
+            await file.Content.CopyToAsync(buffer);
+            imageBytes = buffer.ToArray();
+        }
+
+        var ext = ImageContentValidator.DetectImageExtension(imageBytes);
+        if (ext == null)
+        {
+            throw new InvalidOperationException("Uploaded file is not a supported image (JPEG, PNG, WebP, or GIF).");
+        }
+
         var fileName = $"coll_{collectionId}_{kind.ToString().ToLower()}_{Guid.NewGuid()}{ext}";
         var filePath = Path.Combine(_basePath, fileName);
 
-        using (var stream = new FileStream(filePath, FileMode.Create))
-        {
-            await file.Content.CopyToAsync(stream);
-        }
+        await File.WriteAllBytesAsync(filePath, imageBytes);
 
         var publicUrl = $"/api/artwork/custom/{fileName}";
 
@@ -116,8 +125,9 @@ public class CollectionArtworkService : ICollectionArtworkService
         if (artwork.Url.StartsWith("/api/artwork/custom/"))
         {
             var fileName = artwork.Url.Split('/').Last();
-            var physicalPath = Path.Combine(_basePath, fileName);
-            if (File.Exists(physicalPath)) File.Delete(physicalPath);
+            var physicalPath = SafePathResolver.ResolveContainedFilePath(_basePath, fileName);
+            if (physicalPath == null) _logger.LogWarning("Collection artwork {ArtworkId} names a file outside the artwork folder; no file was deleted.", artworkId);
+            else if (File.Exists(physicalPath)) File.Delete(physicalPath);
         }
 
         await _repository.DeleteCollectionArtworkAsync(artworkId);

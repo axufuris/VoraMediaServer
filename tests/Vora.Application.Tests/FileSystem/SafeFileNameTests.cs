@@ -42,13 +42,45 @@ public class SafeFileNameTests
     [InlineData("name.", "name")]
     [InlineData("name . . ", "name")]
     [InlineData(" name", " name")]
-    [InlineData("...", "_")]
+    [InlineData(". . .", "_")]
     [InlineData("  ", "_")]
     [InlineData("", "_")]
     [InlineData(null, "_")]
     public void Trailing_dots_and_spaces_are_trimmed_and_nothing_left_is_an_underscore(string? name, string expected)
     {
         SafeFileName.Make(name).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("a..b", "a․.b")]
+    [InlineData("What If...?", "What If․․.？")]
+    [InlineData("a....b", "a․․․.b")]
+    [InlineData("..", "․")]
+    [InlineData("...", "․․")]
+    [InlineData("abc..", "abc․")]
+    [InlineData("a.\u0001.b", "a․.b")]
+    [InlineData("CON..txt", "CON․.txt")]
+    [InlineData("a.b.c", "a.b.c")]
+    public void A_dot_followed_by_another_dot_becomes_a_one_dot_leader(string name, string expected)
+    {
+        SafeFileName.Make(name).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("a..b")]
+    [InlineData("..")]
+    [InlineData("What If...?")]
+    [InlineData("..\\..\\evil.dll")]
+    [InlineData("../../evil.dll")]
+    [InlineData("a.\u0000.b")]
+    public void A_safe_name_never_holds_two_dots_in_a_row_and_resolves_inside_its_folder(string name)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vora-safe-name");
+
+        var safe = SafeFileName.Make(name);
+
+        safe.Should().NotContain("..");
+        SafePathResolver.ResolveContainedFilePath(root, safe).Should().Be(Path.Combine(Path.GetFullPath(root), safe));
     }
 
     [Theory]
@@ -127,6 +159,8 @@ public class SafeFileNameTests
     [InlineData("CON.AUX.txt")]
     [InlineData("name. . ")]
     [InlineData("...")]
+    [InlineData("What If...?")]
+    [InlineData("a....b..")]
     [InlineData("Sauvegarde été 日本語 🎬")]
     public void Making_a_safe_name_twice_changes_nothing(string name)
     {
@@ -159,6 +193,7 @@ public class SafeFileNameTests
     [Theory]
     [InlineData("NCIS: Los Angeles")]
     [InlineData("What If...?")]
+    [InlineData("a..b")]
     [InlineData("<Tom & Jerry> | \"Cats\" / Mice * 2")]
     [InlineData("Con.Air")]
     [InlineData("aux")]

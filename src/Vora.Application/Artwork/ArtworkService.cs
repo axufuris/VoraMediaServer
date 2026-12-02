@@ -176,8 +176,12 @@ public class ArtworkService : IArtworkService
             try
             {
                 var fileName = artwork.Url.Split('/').Last();
-                var physicalPath = Path.Combine(_basePath, fileName);
-                if (File.Exists(physicalPath))
+                var physicalPath = SafePathResolver.ResolveContainedFilePath(_basePath, fileName);
+                if (physicalPath == null)
+                {
+                    _logger.LogWarning("Artwork {ArtworkId} names a file outside the artwork folder; no file was deleted.", artworkId);
+                }
+                else if (File.Exists(physicalPath))
                 {
                     File.Delete(physicalPath);
                 }

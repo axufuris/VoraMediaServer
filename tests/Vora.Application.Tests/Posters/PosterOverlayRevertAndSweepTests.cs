@@ -84,6 +84,23 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         File.Exists(deletedFile).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(@"..\outside_overlay_1.png")]
+    [InlineData(@"x_overlay_\..\..\outside_overlay_1.png")]
+    [InlineData("x_overlay_/..")]
+    public async Task Reverting_an_overlay_whose_address_climbs_out_deletes_nothing_outside_the_folder(string name)
+    {
+        var outside = Path.Combine(_root, "outside_overlay_1.png");
+        File.WriteAllBytes(outside, [1]);
+        var item = Overlaid("Odd", name);
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { item });
+
+        await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        File.Exists(outside).Should().BeTrue();
+        await _scopedMedia.Received(1).UpdateMediaItemAsync(Arg.Is<MediaItem>(m => m.Id == item.Id && m.PosterUrl == item.OriginalPosterUrl));
+    }
+
     [Fact]
     public async Task The_sweep_removes_old_orphans_but_not_a_file_just_written()
     {

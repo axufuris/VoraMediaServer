@@ -109,6 +109,8 @@ Categories marked TBD don't have a dedicated admin page yet, so their plugin set
 
 The **Plugin Management** page at `/admin/plugins` is a separate concern: it lists every installed plugin and lets admins upload, enable, disable, and uninstall whole plugin packages. It does not host per-plugin settings.
 
+**An uploaded plugin's name** (`PluginManager.UploadPluginAsync`) is the last segment of the name the browser sent (split on `/` and `\`, so `../x.dll` or `C:\x\y.dll` can't climb out). It must end in `.dll` (any case), or the upload is refused as before. It is stored as `SafeFileName.Make` of that name; when that would lose the `.dll` (a device name such as `CON.dll`, a name over 200 bytes) the part before `.dll` is made safe instead. The path is resolved with `SafePathResolver.ResolveContainedFilePath` and the upload refused only if that finds nothing. Spaces, Unicode and punctuation are kept.
+
 ## Admin theme bundles (separate from code plugins)
 
 Admin themes are NOT code plugins. They're folder bundles at `<install>/Themes/<theme-id>/` containing a `manifest.json` and an optional `assets/` directory. They have their own loader (`IThemeBundleLoader` in `Vora.Application.Themes`) and are deliberately kept outside `<install>/Plugins/` so the code-plugin loader's recursive `*.dll` scan never walks into theme assets.

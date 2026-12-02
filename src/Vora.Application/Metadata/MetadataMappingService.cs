@@ -3,6 +3,7 @@ using System.Text.Json;
 using Vora.Application.Actors;
 using Vora.Application.Artwork;
 using Vora.Application.Collections;
+using Vora.Application.FileSystem;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Actors;
@@ -676,8 +677,8 @@ public class MetadataMappingService : IMetadataMappingService
             if (!string.IsNullOrEmpty(url) && url.Contains("_overlay_") && url.StartsWith("/api/artwork/custom/"))
             {
                 var fileName = url.Split('/').Last();
-                var physicalPath = Path.Combine(overlayDir, fileName);
-                if (File.Exists(physicalPath))
+                var physicalPath = SafePathResolver.ResolveContainedFilePath(overlayDir, fileName);
+                if (physicalPath != null && File.Exists(physicalPath))
                 {
                     try { File.Delete(physicalPath); } catch { }
                 }

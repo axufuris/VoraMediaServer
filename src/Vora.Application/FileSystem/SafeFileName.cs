@@ -21,7 +21,7 @@ public static class SafeFileName
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxUtf8Bytes, Encoding.UTF8.GetByteCount(Ellipsis));
 
-        var mapped = MapCharacters(name ?? string.Empty).TrimEnd('.', ' ');
+        var mapped = WithoutDotRuns(MapCharacters(name ?? string.Empty)).TrimEnd('.', ' ');
         if (mapped.Length == 0) return "_";
 
         return Cap(AvoidReservedName(mapped), maxUtf8Bytes);
@@ -80,6 +80,18 @@ public static class SafeFileName
             });
         }
         return safe.ToString();
+    }
+
+    private static string WithoutDotRuns(string name)
+    {
+        if (!name.Contains("..", StringComparison.Ordinal)) return name;
+
+        var safe = name.ToCharArray();
+        for (var i = 0; i < safe.Length - 1; i++)
+        {
+            if (safe[i] == '.' && safe[i + 1] == '.') safe[i] = OneDotLeader;
+        }
+        return new string(safe);
     }
 
     private static string AvoidReservedName(string name)

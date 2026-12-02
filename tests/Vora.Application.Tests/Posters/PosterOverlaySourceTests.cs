@@ -20,6 +20,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
     private readonly IOverlayTemplateRepository _templates = Substitute.For<IOverlayTemplateRepository>();
     private readonly IOverlayProvider _provider = Substitute.For<IOverlayProvider>();
     private readonly ILocalArtworkLocator _localArtwork = Substitute.For<ILocalArtworkLocator>();
+    private readonly IHttpClientFactory _httpClients = Substitute.For<IHttpClientFactory>();
     private readonly PosterOverlayManager _manager;
 
     public PosterOverlaySourceTests()
@@ -33,7 +34,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
             _templates,
             [_provider],
             Microsoft.Extensions.Options.Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "custom"), OriginalArtworkCache = Path.Combine(_root, "original") }),
-            Substitute.For<IHttpClientFactory>(),
+            _httpClients,
             new NullTaskProgressReporter(),
             Substitute.For<IArtworkThumbnailService>(),
             _localArtwork,
@@ -78,6 +79,38 @@ public sealed class PosterOverlaySourceTests : IDisposable
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
         movie.PosterUrl.Should().Be(address);
+    }
+
+    [Theory]
+    [InlineData("https://image.tmdb.org/t/p/w500/AbC123xyz.jpg", "tporiginalAbC123xyz.jpg")]
+    [InlineData("https://image.tmdb.org/t/p/original/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg", "tporiginal8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg")]
+    public async Task A_poster_already_cached_is_drawn_on_without_being_downloaded_again(string posterUrl, string cachedName)
+    {
+        var movie = new Movie { Title = "Alien", PosterUrl = posterUrl, OriginalPosterUrl = posterUrl };
+        _media.GetForPosterOverlayAsync(movie.Id).Returns(movie);
+        var cached = Path.Combine(_root, "original", cachedName);
+        File.WriteAllBytes(cached, [1]);
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), cached, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns("/api/artwork/custom/alien_overlay_1.jpg");
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.PosterUrl.Should().Be("/api/artwork/custom/alien_overlay_1.jpg");
+        _httpClients.DidNotReceive().CreateClient(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task A_poster_address_that_climbs_out_of_the_artwork_folder_is_not_read()
+    {
+        File.WriteAllBytes(Path.Combine(_root, "secret_overlay_1.jpg"), [1]);
+        var address = @"/api/artwork/custom/..\secret_overlay_1.jpg";
+        var movie = new Movie { Title = "Alien", PosterUrl = address, OriginalPosterUrl = address };
+        _media.GetForPosterOverlayAsync(movie.Id).Returns(movie);
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.PosterUrl.Should().Be(address);
+        await _provider.DidNotReceive().GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

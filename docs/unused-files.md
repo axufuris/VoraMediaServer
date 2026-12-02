@@ -22,7 +22,7 @@ Vora names most of what it writes under the data folder after a database id. Whe
 | `SubtitleCache` | `{transcode dir}/subcache` | `{partId}_{trackId}_{fp}.vtt` / `.failed` whose part is gone |
 | `RemovedPlugins` | `StoragePaths:Plugins` | `*.deleted` (what an uninstall leaves; only `*.dll` loads) |
 | `UnfinishedFiles` | several | `imagecache/**/*.tmp`, backup `*.tmp`, `fp_*.wav` in the fingerprint folder, `subcache/*.tmp` — older than a day |
-| `Recordings` | `DvrStoragePath` or `StoragePaths:IptvDvr` | a `*_yyyyMMdd_HHmmss.ts/.mp4` whose path (either extension) is no session's `OutputFilePath` — **reported, never removed** |
+| `Recordings` | `DvrStoragePath` or `StoragePaths:IptvDvr` | a `*_yyyyMMdd_HHmmss.ts/.mp4` (or `… (2).ts`, a second recording in the same second) whose path (either extension) is no session's `OutputFilePath` — **reported, never removed** |
 
 Artwork and profile pictures are referenced by URL from many places — media items, albums, artists, collections, playlists, generated mixes, profiles, settings JSON, saved task recipes — and a hand-written list of columns would delete a file the day someone adds a column. So `FindReferencedNamesAsync` reads every `text`, `varchar`, `char`, `json`, `jsonb` and text-array column of every table in the current schema (`information_schema`), and for each runs `regexp_matches(col::text, '(prefix|…)([A-Za-z0-9_.%/+=~-]+)', 'g')`, filtered by `LIKE ANY` so only rows mentioning a prefix are searched. Prefixes are escaped for both. On QA (330 such columns, 29,580 artwork references) the whole pass takes about 3 seconds. A captured name is also kept URL-decoded and cut at its first `/`, so `x.jpg?v=2`, `x%20y.jpg` and `x.jpg/…` all keep their file.
 
