@@ -19,6 +19,9 @@ public static class StorageRoots
     public static string IptvDvr(StoragePathsOptions paths, string? configuredInSettings) =>
         IptvDvr(paths, configuredInSettings, AppContext.BaseDirectory);
 
+    public static string DvrRecordingFolder(StoragePathsOptions paths, string? configuredInSettings) =>
+        Configured(configuredInSettings) ?? paths.IptvDvr ?? "/app/data/iptv/dvr";
+
     public static string VideoThumbnails(StoragePathsOptions paths) => VideoThumbnails(paths, AppContext.BaseDirectory);
 
     public static string Logs(StoragePathsOptions paths) => Logs(paths, AppContext.BaseDirectory);

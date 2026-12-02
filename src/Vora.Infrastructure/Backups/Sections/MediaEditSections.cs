@@ -1,9 +1,13 @@
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Vora.Application.Artwork;
 using Vora.Application.Backups;
+using Vora.Application.FileSystem;
 using Vora.Application.Metadata;
+using Vora.Application.Settings;
+using Vora.Application.Subtitles;
 using Vora.Domain.Entities.Common;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -66,7 +70,22 @@ public sealed class LibraryDefinitionsBackupSection : IBackupSection
         {
             result.Warnings.Add($"Added {added.Count} libraries ({string.Join(", ", added)}). Scan them to bring their titles in, then restore the user-data sections again.");
         }
+        foreach (var library in libraries)
+        {
+            var unseen = UnseenFolderWarning(library);
+            if (unseen != null) result.Warnings.Add(unseen);
+        }
         return result;
+    }
+
+    private static string? UnseenFolderWarning(MediaLibrary library)
+    {
+        var missing = (library.FolderPaths ?? []).Where(f => !string.IsNullOrWhiteSpace(f) && !Directory.Exists(f)).ToList();
+        if (missing.Count == 0) return null;
+
+        var folders = missing.Count == 1 ? missing[0] : $"{string.Join(", ", missing[..^1])} and {missing[^1]}";
+        var check = missing.Count == 1 ? "the folder is" : "the folders are";
+        return $"The library {library.Name} points at {folders}, which this server can't see. Check that {check} mounted, or edit the library.";
     }
 }
 
@@ -108,11 +127,13 @@ public sealed class MediaEditsBackupSection : IBackupSection
 
     private readonly VoraDbContext _db;
     private readonly BackupReferenceMapper _references;
+    private readonly string _subtitleRoot;
 
-    public MediaEditsBackupSection(VoraDbContext db, BackupReferenceMapper references)
+    public MediaEditsBackupSection(VoraDbContext db, BackupReferenceMapper references, IOptions<StoragePathsOptions> storagePaths)
     {
         _db = db;
         _references = references;
+        _subtitleRoot = SubtitleStorePath.Resolve(storagePaths.Value);
     }
 
     public string Key => "library.media-edits";
@@ -295,8 +316,8 @@ public sealed class MediaEditsBackupSection : IBackupSection
                 continue;
             }
 
-            var file = subtitle.Track.ExternalFilePath;
-            if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
+            var file = SubtitleFileHere(subtitle.Track.ExternalFilePath);
+            if (file == null)
             {
                 tally.Skip(SubtitleNoun, BackupSkipReason.MissingFile);
                 continue;
@@ -306,8 +327,22 @@ public sealed class MediaEditsBackupSection : IBackupSection
 
             subtitle.Track.Id = Guid.NewGuid();
             subtitle.Track.MediaPartId = partId.Value;
+            subtitle.Track.ExternalFilePath = file;
             _db.MediaSubtitleTracks.Add(subtitle.Track);
         }
+    }
+
+    private string? SubtitleFileHere(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return null;
+
+        var segments = SubtitleStorePath.TrackSegmentsOf(stored);
+        if (segments == null) return null;
+
+        var here = SafePathResolver.ResolveContainedSubPath(_subtitleRoot, segments);
+        if (here == null || !File.Exists(here)) return null;
+
+        return SafePathResolver.ResolveContainedPath(_subtitleRoot, stored) == here ? stored : here;
     }
 
     internal static Dictionary<string, JsonElement> LockedValues(LockableEntity entity)

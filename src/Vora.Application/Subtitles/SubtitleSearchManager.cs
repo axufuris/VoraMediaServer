@@ -205,12 +205,8 @@ public class SubtitleSearchManager : ISubtitleSearchManager
         };
     }
 
-    private string BuildStorePath(Guid mediaItemId, Guid trackId)
-    {
-        var root = SubtitleStorePath.Resolve(_storagePaths);
-        var shard = mediaItemId.ToString("N")[..2];
-        return Path.Combine(root, shard, mediaItemId.ToString("N"), $"{trackId:N}.vtt");
-    }
+    private string BuildStorePath(Guid mediaItemId, Guid trackId) =>
+        SubtitleStorePath.TrackFile(_storagePaths, mediaItemId, trackId);
 
     public static string NormalizeExtension(string? format)
     {

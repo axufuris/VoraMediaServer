@@ -15,10 +15,37 @@ public static class SubtitleStorePath
 {
     public const string DirectoryName = "subtitles";
 
+    private static readonly int TrackDepth = TrackSegments(Guid.Empty, Guid.Empty).Length;
+
     // Everything downloaded for one item shares a directory, which is what makes
     // deleting the item a single directory removal.
     public static string ItemDirectory(StoragePathsOptions paths, Guid mediaItemId) =>
-        Path.Combine(Resolve(paths), mediaItemId.ToString("N")[..2], mediaItemId.ToString("N"));
+        Path.Combine([Resolve(paths), .. ItemSegments(mediaItemId)]);
+
+    public static string TrackFile(StoragePathsOptions paths, Guid mediaItemId, Guid trackId) =>
+        Path.Combine([Resolve(paths), .. TrackSegments(mediaItemId, trackId)]);
+
+    public static string[]? TrackSegmentsOf(string path)
+    {
+        var parts = path.Split('/', '\\');
+        if (parts.Length < TrackDepth) return null;
+
+        var tail = parts[^TrackDepth..];
+        if (!Guid.TryParseExact(tail[^2], "N", out var mediaItemId)) return null;
+        if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(tail[^1]), "N", out var trackId)) return null;
+
+        var expected = TrackSegments(mediaItemId, trackId);
+        return expected.SequenceEqual(tail, StringComparer.Ordinal) ? expected : null;
+    }
+
+    private static string[] ItemSegments(Guid mediaItemId)
+    {
+        var item = mediaItemId.ToString("N");
+        return [item[..2], item];
+    }
+
+    private static string[] TrackSegments(Guid mediaItemId, Guid trackId) =>
+        [.. ItemSegments(mediaItemId), $"{trackId:N}.vtt"];
 
     public static string Resolve(StoragePathsOptions paths) => Resolve(paths, AppContext.BaseDirectory);
 

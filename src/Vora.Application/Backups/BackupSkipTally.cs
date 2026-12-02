@@ -15,6 +15,7 @@ public enum BackupSkipReason
     MissingPodcast,
     MissingRecordingSchedule,
     MissingFile,
+    OutsideDvrFolder,
     MissingAuthProvider,
     Duplicate
 }
@@ -81,6 +82,8 @@ public sealed class BackupSkipTally
                 $"{subject} {was} skipped because {its} recording schedule isn't on this server. Restore IPTV Recording Schedules once the playlist's channels have loaded, then restore this section again.",
             BackupSkipReason.MissingFile =>
                 $"{subject} {was} skipped because {its} file isn't on this server. Copy the recordings folder over, then restore this section again.",
+            BackupSkipReason.OutsideDvrFolder =>
+                $"{subject} {was} skipped because {its} file is outside this server's DVR folder and no file with the same name is in that folder. Copy the recordings into the DVR folder, then restore this section again.",
             BackupSkipReason.MissingAuthProvider =>
                 $"{subject} {was} skipped because {its} sign-in provider isn't on this server. Restore Sign-in Providers too.",
             BackupSkipReason.Duplicate =>

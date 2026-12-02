@@ -238,7 +238,11 @@ function BackupRow({ item, onRestore, onDownload, onDelete }: BackupRowProps) {
     return (
         <div className="vora-card p-4 flex flex-wrap items-center gap-3 justify-between">
             <div className="min-w-0 flex-1 max-md:basis-full">
-                <div className="font-mono text-sm text-[var(--vora-text-primary)] truncate">{item.fileName}</div>
+                {item.displayName ? (
+                    <div className="text-sm font-semibold text-[var(--vora-text-primary)] truncate" title={item.fileName}>{item.displayName}</div>
+                ) : (
+                    <div className="font-mono text-sm text-[var(--vora-text-primary)] truncate">{item.fileName}</div>
+                )}
                 <div className="text-xs text-[var(--vora-text-muted)] mt-1 flex flex-wrap gap-3">
                     <span>{formatDate(item.createdAtUtc)}</span>
                     <span>{formatBackupSize(item.fileSizeBytes)}</span>

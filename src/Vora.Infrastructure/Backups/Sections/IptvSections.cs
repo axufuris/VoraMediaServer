@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Vora.Application.Backups;
+using Vora.Application.FileSystem;
+using Vora.Application.Settings;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Persistence;
@@ -97,7 +100,12 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
 {
     private static readonly BackupRowNoun Noun = new("recording", "recordings");
 
-    public DvrRecordingsBackupSection(VoraDbContext db) : base(db) { }
+    private readonly StoragePathsOptions _storagePaths;
+
+    public DvrRecordingsBackupSection(VoraDbContext db, IOptions<StoragePathsOptions> storagePaths) : base(db)
+    {
+        _storagePaths = storagePaths.Value;
+    }
 
     public override string Key => "iptv.recordings";
     public override string DisplayName => "DVR Recordings";
@@ -116,6 +124,7 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
 
         var tally = new BackupSkipTally();
         var scheduleIds = await Db.IptvRecordingSchedules.Select(s => s.Id).ToHashSetAsync(ct);
+        var dvrFolders = await DvrFoldersAsync(ct);
         var restorable = new List<IptvRecordingSession>();
         foreach (var row in rows)
         {
@@ -124,9 +133,9 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
                 tally.Skip(Noun, BackupSkipReason.MissingRecordingSchedule);
                 continue;
             }
-            if (string.IsNullOrWhiteSpace(row.OutputFilePath) || !File.Exists(row.OutputFilePath))
+            if (PointIntoDvrFolder(row, dvrFolders) is { } reason)
             {
-                tally.Skip(Noun, BackupSkipReason.MissingFile);
+                tally.Skip(Noun, reason);
                 continue;
             }
             restorable.Add(row);
@@ -135,6 +144,36 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
         var ids = restorable.Select(r => r.Id).ToList();
         await BackupTableSync.ReplaceAsync(Db, Db.IptvRecordingSessions.Where(s => ids.Contains(s.Id)), restorable, ct);
         return tally.ToResult(restorable.Count);
+    }
+
+    private async Task<IReadOnlyList<string>> DvrFoldersAsync(CancellationToken ct)
+    {
+        var configured = await Db.ServerSettings.AsNoTracking().OrderBy(s => s.Id).Select(s => s.DvrStoragePath).FirstOrDefaultAsync(ct);
+        return new[] { StorageRoots.DvrRecordingFolder(_storagePaths, configured), StorageRoots.IptvDvr(_storagePaths, configured) }
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static BackupSkipReason? PointIntoDvrFolder(IptvRecordingSession row, IReadOnlyList<string> dvrFolders)
+    {
+        var file = row.OutputFilePath;
+        if (string.IsNullOrWhiteSpace(file)) return BackupSkipReason.MissingFile;
+        if (dvrFolders.Any(folder => SafePathResolver.ResolveContainedPath(folder, file) != null)) return File.Exists(file) ? null : BackupSkipReason.MissingFile;
+
+        var sameName = dvrFolders.Select(folder => SameNameIn(folder, file)).FirstOrDefault(found => found != null);
+        if (sameName == null) return BackupSkipReason.OutsideDvrFolder;
+
+        row.OutputFilePath = sameName;
+        return null;
+    }
+
+    private static string? SameNameIn(string dvrFolder, string file)
+    {
+        var name = file.Split('/', '\\')[^1];
+        if (name.Length == 0 || Path.IsPathRooted(name)) return null;
+
+        var here = SafePathResolver.ResolveContainedPath(dvrFolder, Path.Combine(dvrFolder, name));
+        return here != null && File.Exists(here) ? here : null;
     }
 }
 

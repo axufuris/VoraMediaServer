@@ -39,4 +39,23 @@ public static class SafePathResolver
         var candidateFull = Path.GetFullPath(Path.Combine(combined));
         return candidateFull.StartsWith(rootWithSep, StringComparison.Ordinal) ? candidateFull : null;
     }
+
+    public static string? ResolveContainedPath(string rootDirectory, string path)
+    {
+        if (string.IsNullOrWhiteSpace(rootDirectory) || string.IsNullOrWhiteSpace(path) || path.Contains('\0'))
+        {
+            return null;
+        }
+        try
+        {
+            var rootFull = Path.GetFullPath(rootDirectory);
+            var rootWithSep = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
+            var candidateFull = Path.GetFullPath(path);
+            return candidateFull.StartsWith(rootWithSep, StringComparison.Ordinal) ? candidateFull : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
 }

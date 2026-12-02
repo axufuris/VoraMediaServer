@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Vora.Application.Settings;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Entities.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Backups.Sections;
 
@@ -11,11 +14,43 @@ namespace Vora.Infrastructure.Tests.Backups;
 public sealed class UserMadeDataRestoreTests : IDisposable
 {
     private static readonly Guid Profile = BackupTestWorld.ProfileId;
-    private readonly string _recordings = Path.Combine(Path.GetTempPath(), "vora-dvr-" + Guid.NewGuid().ToString("N"));
+    private readonly string _scratch = Path.Combine(Path.GetTempPath(), "vora-dvr-" + Guid.NewGuid().ToString("N"));
+
+    private string Recordings => Path.Combine(_scratch, "dvr");
 
     public void Dispose()
     {
-        if (Directory.Exists(_recordings)) Directory.Delete(_recordings, recursive: true);
+        if (Directory.Exists(_scratch)) Directory.Delete(_scratch, recursive: true);
+    }
+
+    private DvrRecordingsBackupSection DvrSection(BackupTestWorld world) =>
+        new(world.Db, Options.Create(new StoragePathsOptions { IptvDvr = Recordings }));
+
+    private static async Task<string> WriteRecordingAsync(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+        await File.WriteAllBytesAsync(path, new byte[16], TestContext.Current.CancellationToken);
+        return path;
+    }
+
+    private static async Task<Dictionary<string, Guid>> AddFinishedRecordingsAsync(BackupTestWorld source, BackupTestWorld target, params string[] files)
+    {
+        var scheduleId = Guid.NewGuid();
+        foreach (var world in new[] { source, target })
+        {
+            world.Db.IptvRecordingSchedules.Add(new IptvRecordingSchedule { Id = scheduleId, Title = "News", UserId = BackupTestWorld.UserId, ProfileId = Profile, ChannelId = Guid.NewGuid() });
+            await world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var ids = new Dictionary<string, Guid>();
+        foreach (var file in files)
+        {
+            var session = new IptvRecordingSession { Title = "News", ScheduleId = scheduleId, Status = IptvRecordingSessionStatus.Completed, OutputFilePath = file };
+            source.Db.IptvRecordingSessions.Add(session);
+            ids[file] = session.Id;
+        }
+        await source.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        target.Db.ChangeTracker.Clear();
+        return ids;
     }
 
     private static GeneratedMix Mix(GeneratedMixKind kind, int slot, params Guid[] tracks) => new()
@@ -99,8 +134,8 @@ public sealed class UserMadeDataRestoreTests : IDisposable
     {
         using var source = BackupTestWorld.Source();
         using var target = BackupTestWorld.RebuiltTarget();
-        Directory.CreateDirectory(_recordings);
-        var kept = Path.Combine(_recordings, "News_20261001_180000.mp4");
+        Directory.CreateDirectory(Recordings);
+        var kept = Path.Combine(Recordings, "News_20261001_180000.mp4");
         await File.WriteAllBytesAsync(kept, new byte[16], TestContext.Current.CancellationToken);
         var scheduleId = Guid.NewGuid();
         IptvRecordingSchedule Schedule() => new() { Id = scheduleId, Title = "News", UserId = BackupTestWorld.UserId, ProfileId = Profile, ChannelId = Guid.NewGuid() };
@@ -121,24 +156,74 @@ public sealed class UserMadeDataRestoreTests : IDisposable
         source.Db.IptvRecordingSessions.AddRange(
             finished,
             orphanedSchedule,
-            Session(IptvRecordingSessionStatus.Completed, Path.Combine(_recordings, "Gone_20250101_180000.mp4")),
+            Session(IptvRecordingSessionStatus.Completed, Path.Combine(Recordings, "Gone_20250101_180000.mp4")),
             Session(IptvRecordingSessionStatus.Pending, null));
         await source.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         target.Db.IptvRecordingSchedules.Add(Schedule());
-        var alreadyHere = Session(IptvRecordingSessionStatus.Completed, Path.Combine(_recordings, "Earlier_20250901_180000.mp4"));
+        var alreadyHere = Session(IptvRecordingSessionStatus.Completed, Path.Combine(Recordings, "Earlier_20250901_180000.mp4"));
         target.Db.IptvRecordingSessions.Add(alreadyHere);
         await target.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
         target.Db.ChangeTracker.Clear();
 
-        var (_, result) = await BackupTestWorld.CopyAsync(
-            new DvrRecordingsBackupSection(source.Db),
-            new DvrRecordingsBackupSection(target.Db));
+        var (_, result) = await BackupTestWorld.CopyAsync(DvrSection(source), DvrSection(target));
 
         (await target.Db.IptvRecordingSessions.Select(s => s.Id).ToListAsync(TestContext.Current.CancellationToken))
             .Should().BeEquivalentTo(new[] { alreadyHere.Id, finished.Id });
+        (await target.Db.IptvRecordingSessions.SingleAsync(s => s.Id == finished.Id, TestContext.Current.CancellationToken)).OutputFilePath.Should().Be(kept);
         result.Warnings.Should().Contain(w => w.StartsWith("1 recording was skipped because its file isn't on this server."));
         result.Warnings.Should().Contain(w => w.StartsWith("1 recording was skipped because its recording schedule isn't on this server."));
+    }
+
+    [Theory]
+    [InlineData("/srv/old-vora/iptv/dvr/News_20261001_180000.ts")]
+    [InlineData(@"D:\OldVora\dvr\News_20261001_180000.ts")]
+    public async Task A_recording_from_another_server_is_pointed_at_the_file_of_the_same_name_in_this_servers_dvr_folder(string oldPath)
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        var copied = await WriteRecordingAsync(Path.Combine(Recordings, "News_20261001_180000.ts"));
+        var ids = await AddFinishedRecordingsAsync(source, target, oldPath);
+
+        var (_, result) = await BackupTestWorld.CopyAsync(DvrSection(source), DvrSection(target));
+
+        (await target.Db.IptvRecordingSessions.SingleAsync(s => s.Id == ids[oldPath], TestContext.Current.CancellationToken))
+            .OutputFilePath.Should().Be(Path.GetFullPath(copied));
+        result.RowsSkipped.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_recording_outside_this_servers_dvr_folder_is_skipped_even_when_its_file_exists()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        Directory.CreateDirectory(Recordings);
+        var elsewhere = await WriteRecordingAsync(Path.Combine(_scratch, "elsewhere", "Sport_20261002_180000.ts"));
+        var climbsOut = Path.Combine(Recordings, "..", "elsewhere", "Sport_20261002_180000.ts");
+        await AddFinishedRecordingsAsync(source, target, elsewhere, climbsOut, typeof(object).Assembly.Location);
+
+        var (_, result) = await BackupTestWorld.CopyAsync(DvrSection(source), DvrSection(target));
+
+        (await target.Db.IptvRecordingSessions.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        result.Warnings.Should().Equal("3 recordings were skipped because their file is outside this server's DVR folder and no file with the same name is in that folder. Copy the recordings into the DVR folder, then restore this section again.");
+    }
+
+    [Fact]
+    public async Task The_dvr_folder_set_in_server_settings_is_the_one_recordings_must_be_in()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        var chosen = Path.Combine(_scratch, "chosen");
+        target.Db.ServerSettings.Add(new ServerSetting { DvrStoragePath = chosen });
+        await target.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var inChosen = await WriteRecordingAsync(Path.Combine(chosen, "News_20261001_180000.ts"));
+        var inDefault = await WriteRecordingAsync(Path.Combine(Recordings, "Sport_20261002_180000.ts"));
+        var ids = await AddFinishedRecordingsAsync(source, target, inChosen, inDefault);
+
+        var (_, result) = await BackupTestWorld.CopyAsync(DvrSection(source), DvrSection(target));
+
+        (await target.Db.IptvRecordingSessions.Select(s => s.Id).ToListAsync(TestContext.Current.CancellationToken)).Should().Equal(ids[inChosen]);
+        result.Warnings.Should().ContainSingle(w => w.StartsWith("1 recording was skipped because its file is outside this server's DVR folder"));
     }
 
     [Fact]
