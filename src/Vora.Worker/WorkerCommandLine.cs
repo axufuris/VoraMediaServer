@@ -26,7 +26,11 @@ internal static class WorkerCommandLine
           self-test    Find the GPUs, run the hardware tests and a test transcode on the
                        CPU and on each GPU that passed, and print a report. Exits 0 when
                        at least the CPU transcode works.
-          run          Connect to a Vora server and run its transcodes (not available yet).
+          run          Test the GPUs, connect to a Vora server, register and send a
+                       heartbeat every 5 s until stopped (no transcodes yet). Needs
+                       Vora__ServerUrl and Vora__JoinToken. Exits 0 when stopped, 1
+                       when the server refuses this worker, 2 when a setting is
+                       missing or wrong.
 
         Options:
           --json       Print the self-test report as JSON.
@@ -34,11 +38,10 @@ internal static class WorkerCommandLine
           --help       Print this text.
           --Key=Value  Set a setting, e.g. --Vora:TempDirectory=/scratch.
 
-        Settings also come from environment variables, e.g. Vora__TempDirectory.
+        Settings also come from environment variables: Vora__ServerUrl, Vora__JoinToken,
+        Vora__WorkerName, Vora__MaxGpuTranscodes, Vora__MaxCpuTranscodes,
+        Vora__PathMappings and Vora__TempDirectory.
         """;
-
-    public const string RunNotAvailable =
-        "The run command isn't available yet: connecting to a Vora server comes in a later version. Use self-test to check this machine.";
 
     public static WorkerCommand Parse(IReadOnlyList<string> args)
     {

@@ -148,7 +148,7 @@ ENV NVIDIA_VISIBLE_DEVICES=all
 ENV NVIDIA_DRIVER_CAPABILITIES=all
 USER root
 ENTRYPOINT ["/usr/local/bin/worker-entrypoint.sh"]
-CMD ["self-test"]
+CMD ["run"]
 
 # Stage 5: final
 FROM base AS final

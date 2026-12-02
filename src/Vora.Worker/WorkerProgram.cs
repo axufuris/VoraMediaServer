@@ -1,5 +1,8 @@
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Vora.Transcoding.Workers;
+using Vora.Worker.Connection;
 using Vora.Worker.SelfTest;
 
 namespace Vora.Worker;
@@ -22,8 +25,7 @@ internal static class WorkerProgram
                 await output.WriteLineAsync(WorkerVersion.Current.Describe());
                 return Succeeded;
             case WorkerCommandKind.Run:
-                await errors.WriteLineAsync(WorkerCommandLine.RunNotAvailable);
-                return Misused;
+                return await ServeAsync(command, errors);
             case WorkerCommandKind.SelfTest:
                 return await SelfTestAsync(command, output, errors);
             default:
@@ -36,26 +38,51 @@ internal static class WorkerProgram
 
     private static async Task<int> SelfTestAsync(WorkerCommand command, TextWriter output, TextWriter errors)
     {
-        using var stopping = new CancellationTokenSource();
-        void Stop(PosixSignalContext signal)
-        {
-            signal.Cancel = true;
-            stopping.Cancel();
-        }
-        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
-        using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
-
+        using var signals = new StopSignals();
         using var host = WorkerHost.Build(command.Configuration);
         try
         {
-            var report = await host.Services.GetRequiredService<SelfTestRunner>().RunAsync(stopping.Token);
+            var report = await host.Services.GetRequiredService<SelfTestRunner>().RunAsync(signals.Token);
             await output.WriteAsync(command.Json ? SelfTestJson.Write(report) : SelfTestText.Write(report));
             return report.Passed ? Succeeded : Failed;
         }
-        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        catch (OperationCanceledException) when (signals.Stopped)
         {
             await errors.WriteLineAsync("The self-test was stopped before it finished.");
             return Failed;
         }
+    }
+
+    private static async Task<int> ServeAsync(WorkerCommand command, TextWriter errors)
+    {
+        using var host = WorkerHost.Build(command.Configuration, LogLevel.Information);
+        var reading = RunSettings.Read(host.Services.GetRequiredService<IConfiguration>(), Environment.MachineName);
+        if (reading.Settings is not { } settings)
+        {
+            await errors.WriteLineAsync(RunSettings.Guidance(reading.Problems));
+            return Misused;
+        }
+
+        using var signals = new StopSignals();
+        var logger = host.Services.GetRequiredService<ILogger<ServerConnection>>();
+        logger.LogInformation("{Worker} starting as {Name}.", WorkerVersion.Current.Describe(), settings.WorkerName);
+
+        WorkerRegistration registration;
+        try
+        {
+            registration = await host.Services.GetRequiredService<RegistrationBuilder>().DetectAsync(settings, signals.Token);
+        }
+        catch (OperationCanceledException) when (signals.Stopped)
+        {
+            logger.LogInformation("Stopped before connecting.");
+            return Succeeded;
+        }
+
+        var connection = new ServerConnection(
+            settings.ServerUrl,
+            () => new SignalRServerLink(settings.HubUrl, settings.JoinToken),
+            RunTimings.Default,
+            logger);
+        return await connection.RunAsync(registration, signals.Token);
     }
 }

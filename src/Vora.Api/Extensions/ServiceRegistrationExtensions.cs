@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
@@ -49,6 +50,7 @@ using Vora.Application.Templates;
 using Vora.Application.Themes;
 using Vora.Application.Users;
 using Vora.Application.Watchers;
+using Vora.Application.Workers;
 using Vora.Infrastructure.Analysis;
 using Vora.Infrastructure.Email;
 using Vora.Infrastructure.FileSystem;
@@ -91,6 +93,7 @@ public static class ServiceRegistrationExtensions
         builder.Services.AddVoraPluginSystem(builder.Configuration);
         builder.Services.AddVoraBackups(builder.Configuration);
         builder.Services.AddVoraAuthenticationAndAuthorization(builder.Configuration, builder.Environment);
+        builder.Services.AddVoraTranscodeWorkers(builder.Configuration);
         builder.Services.AddVoraCors(builder.Configuration);
         builder.Services.AddVoraJsonOptions();
         builder.Services.AddVoraRateLimiting();
@@ -209,6 +212,29 @@ public static class ServiceRegistrationExtensions
         services.Configure<Vora.Application.Settings.StoragePathsOptions>(configuration.GetSection(Vora.Application.Settings.StoragePathsOptions.SectionName));
         services.Configure<Vora.Application.Settings.ForwardedHeadersConfigOptions>(configuration.GetSection(Vora.Application.Settings.ForwardedHeadersConfigOptions.SectionName));
         services.Configure<Vora.Application.Settings.CorsConfigOptions>(configuration.GetSection(Vora.Application.Settings.CorsConfigOptions.SectionName));
+        services.Configure<WorkersOptions>(configuration.GetSection(WorkersOptions.SectionName));
+        return services;
+    }
+
+    private static IServiceCollection AddVoraTranscodeWorkers(this IServiceCollection services, IConfiguration configuration)
+    {
+        var workers = configuration.GetSection(WorkersOptions.SectionName).Get<WorkersOptions>() ?? new WorkersOptions();
+        if (!workers.AcceptsWorkers)
+        {
+            return services;
+        }
+
+        services.AddSingleton<IWorkerRegistry>(sp => new WorkerRegistry(
+            ServerVersion.Read(typeof(WorkerHub).Assembly).Version,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<WorkerRegistry>>()));
+        services.AddSingleton<WorkerJoinAttempts>();
+        services.AddHostedService<TranscodeWorkerWatchdog>();
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, WorkerJoinTokenHandler>(WorkerJoinTokenHandler.SchemeName, null);
+        services.AddAuthorization(options => options.AddPolicy(WorkerJoinTokenHandler.PolicyName, policy => policy
+            .AddAuthenticationSchemes(WorkerJoinTokenHandler.SchemeName)
+            .RequireAuthenticatedUser()));
         return services;
     }
 
