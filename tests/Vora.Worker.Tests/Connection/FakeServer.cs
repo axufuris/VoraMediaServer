@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Vora.Transcoding.Workers;
 using Vora.Worker.Connection;
+using Vora.Worker.Jobs;
 
 namespace Vora.Worker.Tests.Connection;
 
@@ -46,12 +48,32 @@ internal sealed class FakeLink(FakeServer server, int index) : IServerLink
 
     public int Heartbeats => Volatile.Read(ref _heartbeats);
 
+    public WorkerHeartbeat? LastHeartbeat { get; private set; }
+
     public IReadOnlyList<WorkerRegistration> Registrations
     {
         get { lock (_registrations) return _registrations.ToList(); }
     }
 
     public Task<Exception?> Closed => _closed.Task;
+
+    public IJobHost? Jobs { get; private set; }
+
+    public ConcurrentQueue<object> Reports { get; } = new();
+
+    public void Receive(IJobHost jobs) => Jobs = jobs;
+
+    public Task JobStartedAsync(JobStarted started, CancellationToken cancellationToken) => Report(started);
+
+    public Task JobProgressAsync(JobProgress progress, CancellationToken cancellationToken) => Report(progress);
+
+    public Task JobExitedAsync(JobExited exited, CancellationToken cancellationToken) => Report(exited);
+
+    private Task Report(object message)
+    {
+        Reports.Enqueue(message);
+        return Task.CompletedTask;
+    }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -69,6 +91,7 @@ internal sealed class FakeLink(FakeServer server, int index) : IServerLink
     public Task HeartbeatAsync(WorkerHeartbeat heartbeat, CancellationToken cancellationToken)
     {
         if (server.HeartbeatFails(Index)) return Task.FromException(new InvalidOperationException("The connection is not active."));
+        LastHeartbeat = heartbeat;
         Interlocked.Increment(ref _heartbeats);
         return Task.CompletedTask;
     }

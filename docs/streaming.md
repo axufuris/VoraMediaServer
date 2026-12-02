@@ -17,7 +17,7 @@ GET  /api/streaming/sessions/{sessionId}/subtitle/{trackId}.vtt
                                    (extracted on demand if it isn't there yet)
 ```
 
-`FFmpegTranscodeService` decides every launch, seek, pause and stop, and runs FFmpeg through `ITranscodeExecutor` (in `Vora.Transcoding`). `LocalTranscodeExecutor.Prepare` builds the arguments (`PlaybackArguments.Build`, with `TranscodeOptions` read from the settings at each launch) and the run's `Start` starts the process; the run reports FFmpeg's progress lines and exactly one exit (code, stderr, whether Vora stopped it), writes the pause and resume keys, and kills the process. A transcode worker will be a second executor (`docs/distributed-transcoding.md`).
+`FFmpegTranscodeService` decides every launch, seek, pause and stop, and runs FFmpeg through `ITranscodeExecutor` (in `Vora.Transcoding`). `LocalTranscodeExecutor.Prepare` builds the arguments (`PlaybackArguments.Build`, with `TranscodeOptions` read from the settings at each launch) and the run's `Start` starts the process; the run reports FFmpeg's progress lines and exactly one exit (code, stderr, whether Vora stopped it), writes the pause and resume keys, and kills the process. With `Workers__Dispatch` on, a session may run on a **transcode worker** instead (`WorkerTranscodeExecutor`, chosen before a local slot is taken and kept across seeks): its arguments, and so the launch log line and Playback info, arrive when the worker starts it, pause, resume and stop go to the worker, and its finished segments are uploaded into this folder under the same names before it reports its exit, so everything below works unchanged. A worker that leaves hands its sessions back, and they restart from the first segment not yet here (`docs/distributed-transcoding.md`).
 
 `/play` and the HLS route are **not** `RequireAuthorization`. They are gated by short-lived HMAC tokens from `IStreamingTokenSigner`, so a `<video src>` works without carrying an auth header. `/start`, `/start-extra`, and the subtitle route are authenticated normally.
 
@@ -88,7 +88,7 @@ _ffmpeg_{key}.m3u8      FFmpeg's own internal playlist (encoding)
 _ffmpeg_{key}.list      the copied segments FFmpeg has finished, one per line (copying)
 ```
 
-The **subtitle cache** is deliberately *not* in here — it lives in a `subcache/` subdirectory, is keyed on content rather than session, and is served by its own route (see below).
+The **subtitle cache** is deliberately *not* in here — it lives in a `subcache/` subdirectory, is keyed on content rather than session, and is served by its own route (see below). A segment uploaded by a transcode worker is written as `{key}_{n}.{job id}.ts.tmp` and renamed, so it is whole or absent; the cleanup's `{key}_*.ts.tmp` pattern removes one left behind.
 
 `GET /api/streaming/hls/s/{token}/{fileName}` serves a file only when **`fileName.StartsWith(<the prefix the token signs>)`** and the extension is one of `.m3u8`, `.ts`, `.m4s`, `.mp4`, `.vtt`. That is the whole authorization model for session output.
 

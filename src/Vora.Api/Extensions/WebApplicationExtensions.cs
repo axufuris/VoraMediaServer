@@ -6,6 +6,7 @@ using Vora.Api.Hubs;
 using Vora.Api.Middleware;
 using Vora.Application.Settings;
 using Vora.Application.Workers;
+using Vora.Infrastructure.Workers;
 using Vora.Transcoding.Workers;
 
 namespace Vora.Api.Extensions;
@@ -195,6 +196,11 @@ public static class WebApplicationExtensions
         app.MapWorkerEndpoints();
         app.MapHub<WorkerHub>(WorkerProtocol.HubPath, VoraHubConnections.Configure).RequireAuthorization(WorkerJoinTokenHandler.PolicyName);
         logger.LogInformation("Transcode workers can connect at {HubPath} with the join token.", WorkerProtocol.HubPath);
+        if (app.Services.GetService<TranscodeWorkerDispatch>() is not null)
+        {
+            app.MapWorkerJobEndpoints();
+            logger.LogInformation("Playback transcodes go to a transcode worker with a free slot, else run on this server (Workers__Dispatch).");
+        }
         return app;
     }
 }

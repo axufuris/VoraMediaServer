@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Transcoding.Workers;
 using Vora.Worker.Connection;
+using Vora.Worker.Jobs;
 using Vora.Worker.SelfTest;
 
 namespace Vora.Worker;
@@ -78,11 +79,27 @@ internal static class WorkerProgram
             return Succeeded;
         }
 
+        var http = host.Services.GetRequiredService<IHttpClientFactory>();
+        var jobs = new JobRunner(
+            JobRunnerSettingsFor(settings, host.Services.GetRequiredService<WorkerSettings>(), registration),
+            host.Services.GetRequiredService<IJobProcesses>(),
+            () => http.CreateClient(JobRunner.HttpClientName),
+            JobTimings.Default,
+            host.Services.GetRequiredService<ILogger<JobRunner>>());
         var connection = new ServerConnection(
             settings.ServerUrl,
             () => new SignalRServerLink(settings.HubUrl, settings.JoinToken),
             RunTimings.Default,
-            logger);
+            logger,
+            jobs);
         return await connection.RunAsync(registration, signals.Token);
     }
+
+    public static JobRunnerSettings JobRunnerSettingsFor(RunSettings settings, WorkerSettings worker, WorkerRegistration registration) => new(
+        settings.ServerUrl,
+        settings.PathMappings,
+        registration.MaxGpuTranscodes,
+        registration.MaxCpuTranscodes,
+        worker.TempDirectory,
+        registration.Accelerators.Select(accelerator => accelerator.ToHardware()).ToList());
 }

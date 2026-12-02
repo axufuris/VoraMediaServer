@@ -3,12 +3,15 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
 using Vora.Worker.Connection;
+using Vora.Worker.Jobs;
 using Vora.Worker.SelfTest;
 
 namespace Vora.Worker;
 
 internal static class WorkerHost
 {
+    private static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(5);
+
     public static IHost Build(IReadOnlyList<string> configurationArgs, LogLevel minimumLevel = LogLevel.Warning)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = [.. configurationArgs] });
@@ -23,6 +26,8 @@ internal static class WorkerHost
         builder.Services.AddSingleton<IMachine, ThisMachine>();
         builder.Services.AddSingleton<SelfTestRunner>();
         builder.Services.AddSingleton<RegistrationBuilder>();
+        builder.Services.AddSingleton<IJobProcesses, FfmpegJobProcesses>();
+        builder.Services.AddHttpClient(JobRunner.HttpClientName, client => client.Timeout = UploadTimeout);
 
         return builder.Build();
     }

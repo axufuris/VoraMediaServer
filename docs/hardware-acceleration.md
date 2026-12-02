@@ -30,6 +30,8 @@ An encode takes a GPU slot while there is one, then a CPU slot, then is refused:
 
 Each place that encodes keeps its own record of what it is running and reports it through `IEncodeSource` (the transcode dictionary, the live session registry, `DvrEncodes`), so nothing has to be kept in step and a stopped session can't leave a slot taken. `EncodeSlots` adds them up when a start asks. The start holds `IEncodeSlots.HoldAsync` from choosing a slot until it has registered its encode, so two starts at the same moment (every viewer reconnecting after a restart) can't both take the last slot.
 
+**Transcode workers** (`Workers__Dispatch`, `docs/distributed-transcoding.md`) have slots of their own: a playback transcode placed on a worker never asks `IEncodeSlots` and is left out of the server's count (`FFmpegTranscodeService.RunningEncodes` skips it), and each worker's GPU and CPU slots are counted from the jobs the server gave it (`WorkerJobs.Loads`). A worker resolves its own GPU from the tests it ran at startup; the server only says whether to encode on a GPU (`UseHardwareAcceleration` and `UseHardwareEncoding`), decode on one, or use the CPU.
+
 ## Finding the GPU
 
 `GpuDeviceDiscovery` lists what the container can see, once per process:
@@ -106,6 +108,8 @@ A **remux** (`-c:v copy`) never touches the GPU.
 A GPU transcode that exits with an error now restarts on the CPU instead of leaving the session waiting for a segment that never comes. In `OnFFmpegExited`, a non-zero exit of the session's current launch (not one Vora killed for a seek or a stop) clears `TranscodeContext.Hardware` and sets `RetryingOnCpu` before the process leaves `_activeTranscodes`, so segment waiters keep waiting. `RetryOnCpuAsync` then relaunches on the CPU from the first segment not yet on disk. The session stays on the CPU for later seeks. A CPU failure is not retried.
 
 Every launch gets an id from a process-wide counter, and the exit handler removes only its own process from `_activeTranscodes` (`TryRemove` by key and value). A killed process's late `Exited` event therefore can't remove the launch that replaced it.
+
+On a **transcode worker**, a GPU transcode that fails retries on that worker's CPU when it offers a CPU slot, else on this server's CPU (through `IEncodeSlots`, held to the CPU limit), from the first segment not yet uploaded (`MoveOffWorkerAsync`); the worker uploads what it finished before it reports the failure. Playback info shows it as moved to the CPU, as on the server.
 
 The marker scan, thumbnails and DVR post-processing already retried a failed hardware pass on the CPU; they now decode on the resolved GPU instead of always CUDA (thumbnails used `-hwaccel auto`), and the DVR worker uses the resolved encoder instead of the first one FFmpeg was built with (it picked NVENC on Intel machines) and retries on the CPU too.
 

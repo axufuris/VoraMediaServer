@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Settings;
 using Vora.Application.Workers.ViewModels;
+using Vora.Domain.Entities.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Workers;
 using Vora.Transcoding.Workers;
@@ -45,10 +46,13 @@ internal static class WorkerTestKit
         this VoraApiTestFactory factory,
         string? joinToken,
         ManualClock? clock = null,
-        CapturedLogs? logs = null) => factory.WithWebHostBuilder(builder =>
+        CapturedLogs? logs = null,
+        bool dispatch = false,
+        ServerSetting? settings = null) => factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Workers:Enabled", "true");
             if (joinToken is not null) builder.UseSetting("Workers:JoinToken", joinToken);
+            if (dispatch) builder.UseSetting("Workers:Dispatch", "true");
             builder.ConfigureTestServices(services =>
             {
                 if (clock is not null)
@@ -57,6 +61,13 @@ internal static class WorkerTestKit
                     services.AddSingleton<TimeProvider>(clock);
                 }
                 if (logs is not null) services.AddSingleton<ILoggerProvider>(logs);
+                if (settings is not null)
+                {
+                    var repository = Substitute.For<ISystemSettingsRepository>();
+                    repository.GetSettingsAsync().Returns(settings);
+                    services.RemoveAll<ISystemSettingsRepository>();
+                    services.AddScoped(_ => repository);
+                }
                 if (!string.IsNullOrWhiteSpace(joinToken)) services.AddHostedService<TranscodeWorkerWatchdog>();
             });
         });

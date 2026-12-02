@@ -11,6 +11,7 @@ using Vora.Domain.Entities.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Analysis;
 using Vora.Infrastructure.Transcoding.Keyframes;
+using Vora.Infrastructure.Workers;
 using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Transcoding;
@@ -32,20 +33,22 @@ public class FFmpegTranscodeService : ITranscodeService
     private readonly IEncodeSlots _slots;
     private readonly ILogger<FFmpegTranscodeService> _logger;
     private readonly ITranscodeExecutor _executor;
+    private readonly TranscodeWorkerDispatch? _dispatch;
 
-    public FFmpegTranscodeService(IServiceProvider serviceProvider, IHardwareCapabilityService hardware, IEncodeSlots slots, ILogger<FFmpegTranscodeService> logger)
+    public FFmpegTranscodeService(IServiceProvider serviceProvider, IHardwareCapabilityService hardware, IEncodeSlots slots, ILogger<FFmpegTranscodeService> logger, TranscodeWorkerDispatch? dispatch = null)
     {
         _serviceProvider = serviceProvider;
         _hardware = hardware;
         _slots = slots;
         _logger = logger;
         _executor = new LocalTranscodeExecutor(logger);
+        _dispatch = dispatch;
     }
 
     /// <summary>The video encodes running now, other than the one for <paramref name="except"/> (a seek restarting a transcode doesn't count itself).</summary>
     internal static IReadOnlyList<RunningEncode> RunningEncodes(Guid except) =>
         _activeTranscodes
-            .Where(running => running.Key != except && running.Value.EncodesVideo)
+            .Where(running => running.Key != except && running.Value.EncodesVideo && !running.Value.OnWorker)
             .Select(running => new RunningEncode(running.Value.IsGpu))
             .ToList();
 
@@ -88,9 +91,10 @@ public class FFmpegTranscodeService : ITranscodeService
         try
         {
             bool encodesVideo = !PlaybackArguments.CopiesVideo(decision);
+            var onWorker = _dispatch?.Place(decision.MediaItemId, sourceFilePath, decision, settings, []);
             // Held until LaunchFFmpegAsync has recorded the process, so a live TV start at the same moment sees it.
-            using var slotHold = encodesVideo ? await _slots.HoldAsync(cancellationToken) : null;
-            var slot = encodesVideo
+            using var slotHold = encodesVideo && onWorker is null ? await _slots.HoldAsync(cancellationToken) : null;
+            var slot = encodesVideo && onWorker is null
                 ? _slots.Assign(decision.MediaItemId, accelerator is not null && settings.UseHardwareEncoding, settings.MaxGpuTranscodes, settings.MaxCpuTranscodes)
                 : new EncodeSlot(OnGpu: false, Refusal: null);
             if (slot.Refusal is { } refusal) throw new InvalidOperationException(refusal);
@@ -99,14 +103,20 @@ public class FFmpegTranscodeService : ITranscodeService
 
             WriteVodPlaylist(outputPath, decision.MediaItemId, plan, startSegment);
 
-            var hardware = accelerator is null || !encodesVideo ? null : new TranscodeHardware(accelerator, Encode: slot.OnGpu);
-            if (!PlaybackArguments.CopiesVideo(decision) && PlaybackArguments.KeepsDynamicRange(decision.OutputHdrType) && PlaybackArguments.KeepsDynamicRange(decision.SourceHdrType) && !PlaybackArguments.KeepsHdr(decision, hardware))
+            var hardware = accelerator is null || !encodesVideo || onWorker is not null ? null : new TranscodeHardware(accelerator, Encode: slot.OnGpu);
+            bool keepsHdr = onWorker is null ? PlaybackArguments.KeepsHdr(decision, hardware) : onWorker.OnGpu && PlaybackArguments.WantsHdr(decision);
+            if (!PlaybackArguments.CopiesVideo(decision) && PlaybackArguments.KeepsDynamicRange(decision.OutputHdrType) && PlaybackArguments.KeepsDynamicRange(decision.SourceHdrType) && !keepsHdr)
             {
                 _logger.LogInformation("{MediaItemId} was to keep {Hdr}, but this transcode runs on the CPU or a GPU without 10-bit HEVC, so it is tone-mapped to SDR H.264.",
                     decision.MediaItemId, decision.OutputHdrType);
             }
-            ctx = new TranscodeContext(sourceFilePath, decision, targetDir, plan, startSegment, hardware);
+            ctx = new TranscodeContext(sourceFilePath, decision, targetDir, plan, startSegment, hardware) { Worker = onWorker };
             _transcodeContexts[decision.MediaItemId] = ctx;
+            if (onWorker is not null)
+            {
+                _logger.LogInformation("The transcode of {MediaItemId} goes to transcode worker {Worker} on a {Slot} slot.",
+                    decision.MediaItemId, onWorker.Worker.Name, onWorker.SlotName);
+            }
 
             await LaunchFFmpegAsync(decision.MediaItemId, startSegment, settings);
         }
@@ -635,13 +645,17 @@ public class FFmpegTranscodeService : ITranscodeService
 
     private static bool IsEncoding(Guid mediaItemId) =>
         _activeTranscodes.ContainsKey(mediaItemId)
-        || (_transcodeContexts.TryGetValue(mediaItemId, out var ctx) && ctx.RetryingOnCpu);
+        || (_transcodeContexts.TryGetValue(mediaItemId, out var ctx) && (ctx.RetryingOnCpu || ctx.Relaunching));
 
     private Task LaunchFFmpegAsync(Guid mediaItemId, int startSegment, ServerSetting settings)
     {
         if (!_transcodeContexts.TryGetValue(mediaItemId, out var ctx))
         {
             throw new InvalidOperationException("No transcode context to launch.");
+        }
+        if (ctx.Worker is { } onWorker && _dispatch is not null)
+        {
+            return LaunchOnWorkerAsync(mediaItemId, startSegment, settings, ctx, onWorker, _dispatch);
         }
 
         var segmentPattern = Path.Combine(ctx.TargetDir, ctx.Plan.FollowsKeyframes ? $"{mediaItemId}_%d{SegmentFiles.UnfinishedSegmentExtension}" : $"{mediaItemId}_%d.ts");
@@ -667,12 +681,42 @@ public class FFmpegTranscodeService : ITranscodeService
         return Task.CompletedTask;
     }
 
+    private Task LaunchOnWorkerAsync(Guid mediaItemId, int startSegment, ServerSetting settings, TranscodeContext ctx, WorkerPlacementChoice onWorker, TranscodeWorkerDispatch dispatch)
+    {
+        var segmentPattern = Path.Combine(ctx.TargetDir, ctx.Plan.FollowsKeyframes ? $"{mediaItemId}_%d{SegmentFiles.UnfinishedSegmentExtension}" : $"{mediaItemId}_%d.ts");
+        var internalPlaylist = ctx.Plan.FollowsKeyframes ? SegmentFiles.SegmentListPath(ctx.TargetDir, mediaItemId) : Path.Combine(ctx.TargetDir, $"_ffmpeg_{mediaItemId}.m3u8");
+        var launch = new TranscodeLaunch(Interlocked.Increment(ref _launchCounter), startSegment, null, onWorker);
+        var run = dispatch.ExecutorFor(onWorker, launch.Id)
+            .Prepare(new TranscodeJob(mediaItemId, ctx.SourceFile, ctx.TargetDir, segmentPattern, internalPlaylist, ctx.Decision, TranscodeOptions.From(settings), ctx.Plan.LaunchAt(startSegment), null));
+        ctx.LaunchId = launch.Id;
+        ctx.Summary = null;
+        ctx.Progress = null;
+
+        var entry = new ActiveTranscode(run, isGpu: onWorker.OnGpu, encodesVideo: !PlaybackArguments.CopiesVideo(ctx.Decision), onWorker: true);
+        _activeTranscodes[mediaItemId] = entry;
+        _logger.LogInformation("Sent the transcode of {MediaItemId} from segment {StartSegment} to transcode worker {Worker}.",
+            mediaItemId, startSegment, onWorker.Worker.Name);
+        run.Start(new TranscodeCallbacks(
+            reading =>
+            {
+                if (ctx.LaunchId == launch.Id) ctx.Progress = reading;
+            },
+            exit => OnFFmpegExited(mediaItemId, entry, launch, exit, $"ffmpeg {string.Join(" ", run.Arguments)}"),
+            started =>
+            {
+                if (ctx.LaunchId == launch.Id) ctx.Summary = TranscodeSummary.From(started.Arguments);
+                _logger.LogInformation("FFmpeg transcode launched for {MediaItemId} startSegment={StartSegment} on transcode worker {Worker} with {Hardware}: {Command}",
+                    mediaItemId, startSegment, onWorker.Worker.Name, started.Hardware, $"ffmpeg {string.Join(" ", started.Arguments)}");
+            }));
+        return Task.CompletedTask;
+    }
+
     private void OnFFmpegExited(Guid mediaItemId, ActiveTranscode entry, TranscodeLaunch launch, TranscodeExit exit, string cmdLine)
     {
         int exitCode = exit.ExitCode;
-        bool failed = exitCode != 0 && !exit.Stopped;
+        bool failed = exitCode != 0 && !exit.Stopped && !exit.HandedBack;
 
-        if (exitCode == 0 && !exit.Stopped
+        if (exitCode == 0 && !exit.Stopped && !exit.HandedBack
             && _transcodeContexts.TryGetValue(mediaItemId, out var finished) && finished.LaunchId == launch.Id)
         {
             RecordWhereTheFileEnds(mediaItemId, finished, launch.StartSegment);
@@ -688,24 +732,50 @@ public class FFmpegTranscodeService : ITranscodeService
             ctx.RetriedOnCpu = true;
         }
 
+        TranscodeContext? moveContext = null;
+        bool moveToCpu = failed && launch.Worker is { OnGpu: true };
+        if (launch.Worker is not null && (moveToCpu || (exit.HandedBack && !exit.Stopped))
+            && _transcodeContexts.TryGetValue(mediaItemId, out var moving) && moving.LaunchId == launch.Id)
+        {
+            moveContext = moving;
+            moving.Relaunching = true;
+            if (moveToCpu) moving.RetriedOnCpu = true;
+        }
+
         if (!_activeTranscodes.TryRemove(new KeyValuePair<Guid, ActiveTranscode>(mediaItemId, entry)))
         {
             if (retryContext is not null) retryContext.RetryingOnCpu = false;
+            if (moveContext is not null) moveContext.Relaunching = false;
             return;
         }
 
-        if (failed)
+        if (failed && launch.Worker is { } failedOn)
+        {
+            _logger.LogError(
+                "FFmpeg transcode on transcode worker {Worker} exited with code {ExitCode} for {MediaItemId}. Command: {Command}\nStderr: {Stderr}",
+                failedOn.Worker.Name, exitCode, mediaItemId, cmdLine, exit.Stderr);
+        }
+        else if (failed)
         {
             var stderr = exit.Stderr;
             _logger.LogError(
                 "FFmpeg transcode exited with code {ExitCode} for {MediaItemId}. Command: {Command}\nStderr: {Stderr}",
                 exitCode, mediaItemId, cmdLine, stderr);
         }
+        else if (launch.Worker is { } handedBackBy && exit.HandedBack && !exit.Stopped)
+        {
+            _logger.LogWarning("Transcode worker {Worker} handed back the transcode of {MediaItemId}: {Reason}",
+                handedBackBy.Worker.Name, mediaItemId, exit.Stderr);
+        }
         entry.Run.Dispose();
 
         if (retryContext is not null)
         {
             _ = RetryOnCpuAsync(mediaItemId, launch, retryContext);
+        }
+        if (moveContext is not null)
+        {
+            _ = MoveOffWorkerAsync(mediaItemId, launch, moveContext, moveToCpu);
         }
     }
 
@@ -749,6 +819,87 @@ public class FFmpegTranscodeService : ITranscodeService
         }
     }
 
+    private async Task MoveOffWorkerAsync(Guid mediaItemId, TranscodeLaunch launch, TranscodeContext ctx, bool toCpu)
+    {
+        await _transcodeLock.WaitAsync();
+        try
+        {
+            bool stillCurrent = _transcodeContexts.TryGetValue(mediaItemId, out var current)
+                && ReferenceEquals(current, ctx)
+                && ctx.LaunchId == launch.Id
+                && !_activeTranscodes.ContainsKey(mediaItemId);
+            if (!stillCurrent || launch.Worker is not { } from) return;
+
+            if (ctx.Plan.FollowsKeyframes) SegmentFiles.SettleUnfinishedSegments(mediaItemId, ctx.TargetDir);
+            var resumeAt = SegmentFiles.FirstMissingSegment(mediaItemId, ctx.TargetDir, launch.StartSegment);
+            if (resumeAt >= ctx.Plan.Count) return;
+
+            var settings = await LoadSettingsAsync();
+            if (!toCpu) ctx.AvoidWorkers.Add(from.Worker.Id);
+            var next = toCpu
+                ? _dispatch?.PlaceOnItsCpu(mediaItemId, from.Worker.Id)
+                : _dispatch?.Place(mediaItemId, ctx.SourceFile, ctx.Decision, settings, ctx.AvoidWorkers);
+
+            if (next is not null)
+            {
+                if (toCpu)
+                {
+                    _logger.LogWarning("GPU transcode failed for {MediaItemId} on transcode worker {Worker}; retrying on its CPU from segment {Segment}.",
+                        mediaItemId, from.Worker.Name, resumeAt);
+                }
+                else
+                {
+                    _logger.LogWarning("The transcode of {MediaItemId} moves from transcode worker {Worker} to transcode worker {Next} from segment {Segment}.",
+                        mediaItemId, from.Worker.Name, next.Worker.Name, resumeAt);
+                }
+                ctx.Worker = next;
+                ctx.CurrentStartSegment = resumeAt;
+                ctx.LaunchedAt = DateTime.UtcNow;
+                await LaunchFFmpegAsync(mediaItemId, resumeAt, settings);
+                return;
+            }
+
+            bool encodesVideo = !PlaybackArguments.CopiesVideo(ctx.Decision);
+            var accelerator = !toCpu && encodesVideo && settings.UseHardwareAcceleration
+                ? await _hardware.ResolveAsync(settings.HardwareAccelerationType, settings.HardwareTranscodingDevice, CancellationToken.None)
+                : null;
+            using var slotHold = encodesVideo ? await _slots.HoldAsync() : null;
+            var slot = encodesVideo
+                ? _slots.Assign(mediaItemId, accelerator is not null && settings.UseHardwareEncoding, settings.MaxGpuTranscodes, settings.MaxCpuTranscodes)
+                : new EncodeSlot(OnGpu: false, Refusal: null);
+            if (slot.Refusal is { } refusal)
+            {
+                _logger.LogError("The transcode of {MediaItemId} could not move from transcode worker {Worker} to this server: {Refusal}", mediaItemId, from.Worker.Name, refusal);
+                return;
+            }
+
+            if (toCpu)
+            {
+                _logger.LogWarning("GPU transcode failed for {MediaItemId} on transcode worker {Worker}; retrying on this server's CPU from segment {Segment}.",
+                    mediaItemId, from.Worker.Name, resumeAt);
+            }
+            else
+            {
+                _logger.LogWarning("The transcode of {MediaItemId} moves from transcode worker {Worker} to this server from segment {Segment}.",
+                    mediaItemId, from.Worker.Name, resumeAt);
+            }
+            ctx.Worker = null;
+            ctx.Hardware = accelerator is null ? null : new TranscodeHardware(accelerator, Encode: slot.OnGpu);
+            ctx.CurrentStartSegment = resumeAt;
+            ctx.LaunchedAt = DateTime.UtcNow;
+            await LaunchFFmpegAsync(mediaItemId, resumeAt, settings);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not move the transcode of {MediaItemId} off its transcode worker.", mediaItemId);
+        }
+        finally
+        {
+            ctx.Relaunching = false;
+            _transcodeLock.Release();
+        }
+    }
+
     internal static void PublishFinishedSegments(string targetDir, string segmentListPath) =>
         SegmentFiles.PublishFinishedSegments(targetDir, segmentListPath);
 
@@ -774,15 +925,16 @@ public class FFmpegTranscodeService : ITranscodeService
     internal sealed record TranscodeHardware(HardwareAccelerator Accelerator, bool Encode)
         : Vora.Transcoding.TranscodeHardware(Accelerator, Encode);
 
-    private sealed record TranscodeLaunch(int Id, int StartSegment, TranscodeHardware? Hardware);
+    private sealed record TranscodeLaunch(int Id, int StartSegment, TranscodeHardware? Hardware, WorkerPlacementChoice? Worker = null);
 
-    private sealed class ActiveTranscode(ITranscodeRun run, bool isGpu, bool encodesVideo)
+    private sealed class ActiveTranscode(ITranscodeRun run, bool isGpu, bool encodesVideo, bool onWorker = false)
     {
         private volatile bool _paused;
 
         public ITranscodeRun Run { get; } = run;
         public bool IsGpu { get; } = isGpu;
         public bool EncodesVideo { get; } = encodesVideo;
+        public bool OnWorker { get; } = onWorker;
         public SemaphoreSlim Control { get; } = new(1, 1);
         public bool Paused
         {
@@ -794,6 +946,7 @@ public class FFmpegTranscodeService : ITranscodeService
     private sealed class TranscodeContext
     {
         private volatile bool _retryingOnCpu;
+        private volatile bool _relaunching;
 
         public TranscodeContext(string sourceFile, PlaybackDecisionVM decision, string targetDir, SegmentPlan plan, int currentStartSegment, TranscodeHardware? hardware)
         {
@@ -822,6 +975,13 @@ public class FFmpegTranscodeService : ITranscodeService
         {
             get => _retryingOnCpu;
             set => _retryingOnCpu = value;
+        }
+        public WorkerPlacementChoice? Worker { get; set; }
+        public HashSet<Guid> AvoidWorkers { get; } = [];
+        public bool Relaunching
+        {
+            get => _relaunching;
+            set => _relaunching = value;
         }
         public DateTime LaunchedAt { get; set; }
         public DateTime LastActivityAt { get; set; }

@@ -1,10 +1,11 @@
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Vora.Transcoding.Workers;
+using Vora.Worker.Jobs;
 
 namespace Vora.Worker.Connection;
 
-internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, RunTimings timings, ILogger<ServerConnection> logger)
+internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, RunTimings timings, ILogger<ServerConnection> logger, IJobHost? jobs = null)
 {
     private enum SessionEnd
     {
@@ -42,6 +43,7 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
     private async Task<SessionEnd> SessionAsync(WorkerRegistration registration, CancellationToken stopping)
     {
         await using var link = openLink();
+        if (jobs is not null) link.Receive(jobs);
         using (var connecting = CancellationTokenSource.CreateLinkedTokenSource(stopping))
         {
             connecting.CancelAfter(timings.ConnectTimeout);
@@ -107,6 +109,7 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
 
             if (stopping.IsCancellationRequested)
             {
+                if (jobs is not null) await jobs.HandBackAllAsync();
                 await DisconnectAsync(link);
                 logger.LogInformation("Disconnected from {Server}.", server);
                 return SessionEnd.Stopped;
@@ -115,12 +118,13 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
             {
                 var error = await link.Closed;
                 logger.LogWarning("Lost the connection to {Server}: {Reason}", server, error?.Message ?? "the server closed it.");
+                if (jobs is not null) await jobs.AbandonAllAsync();
                 return SessionEnd.Lost;
             }
 
             try
             {
-                await link.HeartbeatAsync(new WorkerHeartbeat(0), stopping);
+                await link.HeartbeatAsync(new WorkerHeartbeat(jobs?.RunningJobs ?? 0), stopping);
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested)
             {
@@ -128,6 +132,7 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
             catch (Exception ex)
             {
                 logger.LogWarning("Lost the connection to {Server}: {Reason}", server, ex.Message);
+                if (jobs is not null) await jobs.AbandonAllAsync();
                 return SessionEnd.Lost;
             }
         }
