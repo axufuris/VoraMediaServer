@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Settings;
@@ -22,6 +23,8 @@ public class FFmpegTranscodeService : ITranscodeService
     private const double FallbackDurationSeconds = 4 * 60 * 60;
     private const double EncodingPathSeconds = 60 * SegmentSeconds;
     private const double BackwardRequestSeconds = 5 * SegmentSeconds;
+    private static readonly TimeSpan FirstSegmentWait = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan StartingFor = TimeSpan.FromSeconds(60);
 
     private static readonly ConcurrentDictionary<Guid, ActiveTranscode> _activeTranscodes = new();
     private static readonly ConcurrentDictionary<Guid, TranscodeContext> _transcodeContexts = new();
@@ -54,6 +57,9 @@ public class FFmpegTranscodeService : ITranscodeService
 
     public async Task<string> StartTranscodeSessionAsync(string sourceFilePath, string outputDirectory, PlaybackDecisionVM decision, CancellationToken cancellationToken = default)
     {
+        var request = RequestKey(sourceFilePath, decision);
+        if (await JoinSameTranscodeAsync(decision, request, cancellationToken) is { } runningPlaylist) return runningPlaylist;
+
         using var scope = _serviceProvider.CreateScope();
         var settingsRepo = scope.ServiceProvider.GetRequiredService<ISystemSettingsRepository>();
         var settings = await settingsRepo.GetSettingsAsync();
@@ -110,7 +116,7 @@ public class FFmpegTranscodeService : ITranscodeService
                 _logger.LogInformation("{MediaItemId} was to keep {Hdr}, but this transcode runs on the CPU or a GPU without 10-bit HEVC, so it is tone-mapped to SDR H.264.",
                     decision.MediaItemId, decision.OutputHdrType);
             }
-            ctx = new TranscodeContext(sourceFilePath, decision, targetDir, plan, startSegment, hardware) { Worker = onWorker };
+            ctx = new TranscodeContext(sourceFilePath, decision, targetDir, plan, startSegment, hardware) { Worker = onWorker, Request = request };
             _transcodeContexts[decision.MediaItemId] = ctx;
             if (onWorker is not null)
             {
@@ -125,12 +131,48 @@ public class FFmpegTranscodeService : ITranscodeService
             _transcodeLock.Release();
         }
 
-        if (await WaitForSegmentSealedAsync(decision.MediaItemId, startSegment, ctx, TimeSpan.FromSeconds(30), cancellationToken))
+        if (await WaitForSegmentSealedAsync(decision.MediaItemId, startSegment, ctx, FirstSegmentWait, cancellationToken))
         {
             // Not awaited: the player gets its playlist now; the probe only writes a log line.
             _ = LogFirstSegmentAsync(decision.MediaItemId, startSegment, SegmentFiles.SegmentPath(ctx.TargetDir, decision.MediaItemId, startSegment));
         }
         return outputPath;
+    }
+
+    private static string RequestKey(string sourceFilePath, PlaybackDecisionVM decision) =>
+        sourceFilePath + "\n" + JsonSerializer.Serialize(decision);
+
+    private async Task<string?> JoinSameTranscodeAsync(PlaybackDecisionVM decision, string request, CancellationToken cancellationToken)
+    {
+        var mediaItemId = decision.MediaItemId;
+        TranscodeContext? running;
+        await _transcodeLock.WaitAsync(cancellationToken);
+        try
+        {
+            running = SameTranscodeStillWorking(mediaItemId, request, decision.StartPositionSeconds);
+            if (running is not null) running.LastActivityAt = DateTime.UtcNow;
+        }
+        finally
+        {
+            _transcodeLock.Release();
+        }
+        if (running is null) return null;
+
+        int startSegment = running.Plan.IndexAt(Math.Max(0, decision.StartPositionSeconds));
+        _logger.LogInformation("{MediaItemId} was asked for again with the same settings from segment {StartSegment} while its transcode runs; the player gets that transcode rather than a new one that starts over.",
+            mediaItemId, startSegment);
+        if (startSegment >= running.CurrentStartSegment)
+        {
+            await WaitForSegmentSealedAsync(mediaItemId, startSegment, running, FirstSegmentWait, cancellationToken);
+        }
+        return Path.Combine(running.TargetDir, $"{mediaItemId}.m3u8");
+    }
+
+    private static TranscodeContext? SameTranscodeStillWorking(Guid mediaItemId, string request, double startSeconds)
+    {
+        if (!_transcodeContexts.TryGetValue(mediaItemId, out var running) || running.Request != request || !IsEncoding(mediaItemId)) return null;
+        bool starting = DateTime.UtcNow - running.LaunchedAt < StartingFor;
+        return starting || IsSegmentSealed(mediaItemId, running.Plan.IndexAt(Math.Max(0, startSeconds)), running) ? running : null;
     }
 
     /// <summary>
@@ -962,6 +1004,7 @@ public class FFmpegTranscodeService : ITranscodeService
             LastServedSegment = -1;
         }
         public string SourceFile { get; }
+        public string Request { get; init; } = string.Empty;
         public PlaybackDecisionVM Decision { get; }
         public string TargetDir { get; }
         public SegmentPlan Plan { get; }

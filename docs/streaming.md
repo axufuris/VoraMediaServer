@@ -23,6 +23,8 @@ GET  /api/streaming/sessions/{sessionId}/subtitle/{trackId}.vtt
 
 **HEAD on `/play`** runs the same token and session checks. A DirectPlay session answers with the file's headers (length, type, `Accept-Ranges: bytes`) and no body; a session that streams through HLS answers 405 with `Allow: GET` and starts nothing, because the GET starts FFmpeg. The route used to be GET-only, so a HEAD fell through to the web app's `index.html`. Any unknown `/api/...` path or method is now a 404, not the web app (`MapFallback("/api/{**rest}")` ahead of `MapFallbackToFile`).
 
+**A GET on `/play` holds the answer until the first segment exists** (up to 30 s), so the player's first segment request finds it. A player whose playlist request times out asks again: hls.js gives up after 20 s and tries three times. **The same request asked again joins the transcode already making it** (`JoinSameTranscodeAsync`): the source and every field of the decision match (`RequestKey`), it is still running, and it is either under a minute old or has written the segment asked for. Anything else stops it and starts a new one, as before. Before this, every retry killed the run that was about to deliver and started a cold one at the same place. A 4K remux whose first segment took about 20 s from a cold disk (read over HTTP by a transcode worker) never played: three runs started and were killed 20 s apart, and the player gave up. A run that has written nothing in a minute is not joined, so asking again still replaces a stuck one.
+
 The subtitle route is deliberately **off the video path**. Nothing about starting or serving the stream depends on it, so a slow extraction can't stall or time out playback.
 
 ## The decision
