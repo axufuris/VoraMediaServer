@@ -50,7 +50,7 @@ Each place that encodes keeps its own record of what it is running and reports i
 
 ## Transcode pipelines
 
-`FFmpegTranscodeService.BuildFFmpegArguments` takes a `TranscodeHardware` (the accelerator plus whether it encodes). `TranscodeArgumentTests` pins the full argument list for every pipeline.
+`PlaybackArguments.Build` (in `Vora.Transcoding`, which `FFmpegTranscodeService.BuildFFmpegArguments` calls with the settings as `TranscodeOptions`) takes a `TranscodeHardware` (the accelerator plus whether it encodes). `TranscodeArgumentTests` pins the full argument list for every pipeline.
 
 | | Decode | Filters | Encode |
 |---|---|---|---|
@@ -61,7 +61,7 @@ Each place that encodes keeps its own record of what it is running and reports i
 
 Quick Sync decodes and scales through VAAPI and maps to QSV only for the encoder; that is jellyfin-ffmpeg's default Linux path and lets both Intel pipelines share one filter chain. `-forced_idr 1` (QSV) and `-forced-idr 1` (NVENC) matter: without them the encoder turns the segment-boundary keyframes into plain I-frames that aren't flagged as keyframes, so the HLS muxer can only cut at the encoder's own GOP (250 frames, about 10 s) under a playlist that promises 4 s segments. NVENC ran that way until the flag was added; players coped by following the timestamps, but the playlist's timing was wrong. VAAPI and x264 turn a forced keyframe into an IDR frame on their own.
 
-**Rate control** follows Jellyfin's per-encoder settings, with a target below the cap (`FFmpegTranscodeService.RateArguments`; the cap is the session's `BandwidthKbps`, the target 85% of it, see `docs/streaming.md`):
+**Rate control** follows Jellyfin's per-encoder settings, with a target below the cap (`PlaybackArguments.RateArguments`; the cap is the session's `BandwidthKbps`, the target 85% of it, see `docs/streaming.md`):
 
 | Encoder | Flags |
 |---|---|

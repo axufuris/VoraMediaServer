@@ -28,6 +28,14 @@ All source lives under `/src`. The solution is `Vora.slnx` at the repo root.
   - **FFmpeg analyzer**, filesystem analyzers
   - **Workers** (background hosted services)
   - **Migrations** in `/Migrations`
+  - The server's side of transcoding: sessions, seeks, encode slots, the CPU retry, the throttle loop, launching and stopping FFmpeg
+
+- **`/src/Vora.Transcoding`** — The transcoding core, apart so a transcode worker can share it. References only `Vora.Domain` (for the shared enums and `ServerSetting`) and `Microsoft.Extensions.Logging.Abstractions`:
+  - **Playback FFmpeg arguments** (`PlaybackArguments.Build`, from the decision, `TranscodeOptions` and the hardware)
+  - **GPU discovery and the hardware tests** (`HardwareResolver`, `GpuDeviceDiscovery`, `HardwareProbe`, `HardwareArguments`)
+  - **Segments**: the plan, the keyframe readers, publishing finished segments (`SegmentFiles`), throttling decisions
+  - **Readers and helpers**: `TranscodeSummary`, `TranscodeProgress`, `SegmentProbe`, `SourceDuration`, `HostEnvironmentDetector`, `ProcessExtensions`
+  - Moved types keep their old namespaces (`Vora.Infrastructure.Transcoding`, `Vora.Infrastructure.Settings`, `Vora.Application.Settings`, …) and sit in folders named after them (`Infrastructure/Transcoding/`), so call sites and log categories did not change; new types use `Vora.Transcoding`. Never leave the same full type name in two assemblies.
 
 ### Plugin system
 
@@ -56,8 +64,9 @@ Two consequences bind the backend. The OpenAPI document is load-bearing for ever
 | Project | Depends on |
 | --- | --- |
 | `Vora.Domain` | nothing in the solution |
-| `Vora.Application` | `Vora.Domain` |
-| `Vora.Infrastructure` | `Vora.Application`, `Vora.Domain` |
+| `Vora.Transcoding` | `Vora.Domain` only (never Application, Infrastructure, EF Core or ImageSharp) |
+| `Vora.Application` | `Vora.Domain`, `Vora.Plugins`, `Vora.Transcoding` |
+| `Vora.Infrastructure` | `Vora.Application`, `Vora.Domain`, `Vora.Transcoding` |
 | `Vora.Api` | `Vora.Application` (+ `Vora.Infrastructure` for DI wire-up) |
 | `Vora.Plugins` | nothing concrete (only `Vora.Domain` if entities are needed) |
 | external plugin DLLs | `Vora.Plugins` (+ `Vora.Domain` if needed) |
@@ -78,6 +87,7 @@ If you ever feel like adding a reference that breaks this graph, stop and restru
 | New Request / Response shape | `Vora.Application` | — |
 | New background worker | `Vora.Infrastructure` | `ServiceRegistrationExtensions.AddVoraWorkers` |
 | New media or filesystem analyzer | `Vora.Infrastructure` | — |
+| New code a transcode worker would also run (FFmpeg arguments, GPU tests, segment files) | `Vora.Transcoding`, namespace `Vora.Transcoding`; anything that needs the database, DI or a session stays in `Vora.Infrastructure` | — |
 | New plugin contract | `Vora.Plugins/Interfaces/` (and supporting DTOs in `Vora.Plugins/Dtos/`) | also add to `PluginLoaderExtensions.PluginProviderInterfaces` |
 | New built-in provider | `Vora.Plugins/Providers/<Source>/` | — (the loader discovers it automatically) |
 | New external plugin | separate assembly built into `<install>/Plugins/`, references `Vora.Plugins` | — |

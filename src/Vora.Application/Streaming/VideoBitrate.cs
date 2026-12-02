@@ -1,4 +1,5 @@
 using Vora.Domain.Enums;
+using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
 
@@ -6,7 +7,7 @@ public readonly record struct VideoRate(int TargetKbps, int MaxKbps);
 
 public static class VideoBitrate
 {
-    public const double Headroom = 0.85;
+    public const double Headroom = TargetBitrate.Headroom;
     public const int MaxSaneKbps = 400_000;
     private const double PixelExponent = 0.75;
 
@@ -24,7 +25,7 @@ public static class VideoBitrate
         _ => 1.0,
     };
 
-    public static int TargetFromCap(int maxKbps) => (int)Math.Round(maxKbps * Headroom);
+    public static int TargetFromCap(int maxKbps) => TargetBitrate.FromCap(maxKbps);
 
     public static VideoRate For(
         int sourceKbps,

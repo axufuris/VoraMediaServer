@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Vora.Domain\Vora.Domain.csproj" />
     <ProjectReference Include="..\Vora.Plugins\Vora.Plugins.csproj" />
+    <ProjectReference Include="..\Vora.Transcoding\Vora.Transcoding.csproj" />
   </ItemGroup>
 
   <ItemGroup>

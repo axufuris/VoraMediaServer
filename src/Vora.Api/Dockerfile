@@ -95,6 +95,7 @@ COPY ["src/Vora.Api/Vora.Api.csproj", "src/Vora.Api/"]
 COPY ["src/Vora.Application/Vora.Application.csproj", "src/Vora.Application/"]
 COPY ["src/Vora.Domain/Vora.Domain.csproj", "src/Vora.Domain/"]
 COPY ["src/Vora.Infrastructure/Vora.Infrastructure.csproj", "src/Vora.Infrastructure/"]
+COPY ["src/Vora.Transcoding/Vora.Transcoding.csproj", "src/Vora.Transcoding/"]
 RUN dotnet restore "src/Vora.Api/Vora.Api.csproj"
 
 # Copy the entire source tree
