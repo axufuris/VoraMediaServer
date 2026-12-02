@@ -38,6 +38,8 @@ All source lives under `/src`. The solution is `Vora.slnx` at the repo root.
   - **Readers and helpers**: `TranscodeSummary`, `TranscodeProgress`, `SegmentProbe`, `SourceDuration`, `HostEnvironmentDetector`, `ProcessExtensions`
   - Moved types keep their old namespaces (`Vora.Infrastructure.Transcoding`, `Vora.Infrastructure.Settings`, `Vora.Application.Settings`, …) and sit in folders named after them (`Infrastructure/Transcoding/`), so call sites and log categories did not change; new types use `Vora.Transcoding`. Never leave the same full type name in two assemblies.
 
+- **`/src/Vora.Worker`** — The transcode worker, a console app on `Microsoft.Extensions.Hosting` (settings from environment variables and `--Key=Value`, console logs on stderr). References only `Vora.Transcoding` (which gives it `InternalsVisibleTo`). Today it has `self-test` (`SelfTest/`: GPUs, the server's hardware tests through `HardwareResolver`, a real playback transcode through `LocalTranscodeExecutor`, a text or `--json` report) and `--version`; `run` is reserved for connecting to a server. It ships as its own image, `vora-transcode-worker`. See `docs/distributed-transcoding.md`.
+
 ### Plugin system
 
 - **`/src/Vora.Plugins`** — Single project containing the provider interfaces, the DTOs that cross the plugin boundary, and the built-in provider implementations under `Providers/<Source>/`. External (third-party) plugins are separate `*.dll`s loaded at runtime from `<install>/Plugins/`. See `docs/plugins.md`.
@@ -58,7 +60,7 @@ Two consequences bind the backend. The OpenAPI document is load-bearing for ever
 
 - **`/docker-compose.dcproj`** — Visual Studio Docker Compose project (startup project).
 - **`/docker-compose.yml`** — services, images, networks, volumes.
-- **`/Dockerfile`** — API image (includes FFmpeg).
+- **`/src/Vora.Api/Dockerfile`** — the server image (includes FFmpeg) when built without a target. `--target worker` builds the transcode worker image from the same base stage (jellyfin-ffmpeg, GPU drivers) in stages of its own placed before the server's final stage, without the server's build stage or the Six Labors licence; `src/Vora.Worker/worker-entrypoint.sh` is its entrypoint.
 
 ## Dependency rules
 
@@ -66,6 +68,7 @@ Two consequences bind the backend. The OpenAPI document is load-bearing for ever
 | --- | --- |
 | `Vora.Domain` | nothing in the solution |
 | `Vora.Transcoding` | `Vora.Domain` only (never Application, Infrastructure, EF Core or ImageSharp) |
+| `Vora.Worker` | `Vora.Transcoding` only |
 | `Vora.Application` | `Vora.Domain`, `Vora.Plugins`, `Vora.Transcoding` |
 | `Vora.Infrastructure` | `Vora.Application`, `Vora.Domain`, `Vora.Transcoding` |
 | `Vora.Api` | `Vora.Application` (+ `Vora.Infrastructure` for DI wire-up) |
@@ -89,6 +92,7 @@ If you ever feel like adding a reference that breaks this graph, stop and restru
 | New background worker | `Vora.Infrastructure` | `ServiceRegistrationExtensions.AddVoraWorkers` |
 | New media or filesystem analyzer | `Vora.Infrastructure` | — |
 | New code a transcode worker would also run (FFmpeg arguments, GPU tests, segment files) | `Vora.Transcoding`, namespace `Vora.Transcoding`; anything that needs the database, DI or a session stays in `Vora.Infrastructure` | — |
+| New code only the transcode worker runs (its commands, the self-test) | `Vora.Worker` | `WorkerHost.Build` |
 | New plugin contract | `Vora.Plugins/Interfaces/` (and supporting DTOs in `Vora.Plugins/Dtos/`) | also add to `PluginLoaderExtensions.PluginProviderInterfaces` |
 | New built-in provider | `Vora.Plugins/Providers/<Source>/` | — (the loader discovers it automatically) |
 | New external plugin | separate assembly built into `<install>/Plugins/`, references `Vora.Plugins` | — |
