@@ -50,7 +50,7 @@ Each place that encodes keeps its own record of what it is running and reports i
 
 ## Transcode pipelines
 
-`FFmpegTranscodeService.BuildFFmpegArguments` takes a `TranscodeHardware` (the accelerator plus whether it encodes). `TranscodeArgumentTests` pins the full argument list for every pipeline.
+`PlaybackArguments.Build` (in `Vora.Transcoding`, which `FFmpegTranscodeService.BuildFFmpegArguments` calls with the settings as `TranscodeOptions`) takes a `TranscodeHardware` (the accelerator plus whether it encodes). `TranscodeArgumentTests` pins the full argument list for every pipeline.
 
 | | Decode | Filters | Encode |
 |---|---|---|---|
@@ -61,7 +61,7 @@ Each place that encodes keeps its own record of what it is running and reports i
 
 Quick Sync decodes and scales through VAAPI and maps to QSV only for the encoder; that is jellyfin-ffmpeg's default Linux path and lets both Intel pipelines share one filter chain. `-forced_idr 1` (QSV) and `-forced-idr 1` (NVENC) matter: without them the encoder turns the segment-boundary keyframes into plain I-frames that aren't flagged as keyframes, so the HLS muxer can only cut at the encoder's own GOP (250 frames, about 10 s) under a playlist that promises 4 s segments. NVENC ran that way until the flag was added; players coped by following the timestamps, but the playlist's timing was wrong. VAAPI and x264 turn a forced keyframe into an IDR frame on their own.
 
-**Rate control** follows Jellyfin's per-encoder settings, with a target below the cap (`FFmpegTranscodeService.RateArguments`; the cap is the session's `BandwidthKbps`, the target 85% of it, see `docs/streaming.md`):
+**Rate control** follows Jellyfin's per-encoder settings, with a target below the cap (`PlaybackArguments.RateArguments`; the cap is the session's `BandwidthKbps`, the target 85% of it, see `docs/streaming.md`):
 
 | Encoder | Flags |
 |---|---|
@@ -79,6 +79,7 @@ NVENC used to get no `-b:v`, and FFmpeg's `h264_nvenc` then aims at its default 
 - **AMD**: `tonemap_vaapi` is an Intel driver feature. AMD maps the frame to Vulkan and tone-maps with `libplacebo`, then maps back to VAAPI. The startup probe checks that this works on the card (`HardwareAccelerator.HasVulkanInterop`); if not, the frame is downloaded, tone-mapped on the CPU and uploaded again, still decoding and encoding on the GPU.
 
 `HdrTonemapQuality` / `HdrTranscodeDownscale` on Auto follow where the tone map runs: on the GPU they mean Quality and no downscale; on the CPU, Fast and a 1080p downscale.
+The CPU tone map has three qualities: **Quality** is the full `zscale` to linear, `tonemap`, then BT.709 chain, accurate but slow on 4K even multi-threaded; **Fast** is one `zscale` colour-space conversion, well under real time at 1080p but brighter, with blown highlights; **Off** only converts the pixel format, so the picture looks wrong but encodes fastest. On the CPU the 1080p downscale happens on the GPU **before** the tone map, so the CPU only tone-maps 1080p frames.
 
 **Keeping HDR instead** (when to is in `docs/streaming.md`) needs a GPU that encodes 10-bit HEVC.
 - **The test:** after the H.264 test passes, a second 2-second probe encodes `format=p010le` with `hevc_nvenc` / `hevc_qsv` / `hevc_vaapi -profile:v main10` (`HardwareProbe.Hdr10Bit`). Its result is `HardwareAccelerator.EncodesHdr`, cached like the others. **Test hardware** says whether it passed. Older GPUs that encode H.264 but not 10-bit HEVC keep tone-mapping.

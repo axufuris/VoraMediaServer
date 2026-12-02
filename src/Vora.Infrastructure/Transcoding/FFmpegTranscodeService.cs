@@ -12,6 +12,7 @@ using Vora.Domain.Entities.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Analysis;
 using Vora.Infrastructure.Transcoding.Keyframes;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Transcoding;
 
@@ -21,13 +22,11 @@ public class FFmpegTranscodeService : ITranscodeService
     private const double FallbackDurationSeconds = 4 * 60 * 60;
     private const double EncodingPathSeconds = 60 * SegmentSeconds;
     private const double BackwardRequestSeconds = 5 * SegmentSeconds;
-    private const string UnfinishedSegmentExtension = ".part";
     private static readonly TimeSpan KilledProcessExitWait = TimeSpan.FromSeconds(2);
 
     private static readonly ConcurrentDictionary<Guid, TranscodeProcess> _activeTranscodes = new();
     private static readonly ConcurrentDictionary<Guid, TranscodeContext> _transcodeContexts = new();
     private static readonly SemaphoreSlim _transcodeLock = new(1, 1);
-    private static readonly Lock _segmentPublishLock = new();
     private static int _launchCounter;
 
     private readonly IServiceProvider _serviceProvider;
@@ -61,7 +60,7 @@ public class FFmpegTranscodeService : ITranscodeService
             throw new InvalidOperationException("Video stream transcoding is disabled on this server.");
         }
 
-        if (!CopiesVideo(decision) && HdrClassifier.HasNoKnownBaseLayer(decision.SourceHdrType))
+        if (!PlaybackArguments.CopiesVideo(decision) && HdrClassifier.HasNoKnownBaseLayer(decision.SourceHdrType))
         {
             await RecheckDynamicRangeAsync(sourceFilePath, decision, cancellationToken);
         }
@@ -88,7 +87,7 @@ public class FFmpegTranscodeService : ITranscodeService
         await _transcodeLock.WaitAsync(cancellationToken);
         try
         {
-            bool encodesVideo = !CopiesVideo(decision);
+            bool encodesVideo = !PlaybackArguments.CopiesVideo(decision);
             // Held until LaunchFFmpegAsync has recorded the process, so a live TV start at the same moment sees it.
             using var slotHold = encodesVideo ? await _slots.HoldAsync(cancellationToken) : null;
             var slot = encodesVideo
@@ -101,7 +100,7 @@ public class FFmpegTranscodeService : ITranscodeService
             WriteVodPlaylist(outputPath, decision.MediaItemId, plan, startSegment);
 
             var hardware = accelerator is null || !encodesVideo ? null : new TranscodeHardware(accelerator, Encode: slot.OnGpu);
-            if (!CopiesVideo(decision) && KeepsDynamicRange(decision.OutputHdrType) && KeepsDynamicRange(decision.SourceHdrType) && !KeepsHdr(decision, hardware))
+            if (!PlaybackArguments.CopiesVideo(decision) && PlaybackArguments.KeepsDynamicRange(decision.OutputHdrType) && PlaybackArguments.KeepsDynamicRange(decision.SourceHdrType) && !PlaybackArguments.KeepsHdr(decision, hardware))
             {
                 _logger.LogInformation("{MediaItemId} was to keep {Hdr}, but this transcode runs on the CPU or a GPU without 10-bit HEVC, so it is tone-mapped to SDR H.264.",
                     decision.MediaItemId, decision.OutputHdrType);
@@ -119,7 +118,7 @@ public class FFmpegTranscodeService : ITranscodeService
         if (await WaitForSegmentSealedAsync(decision.MediaItemId, startSegment, ctx, TimeSpan.FromSeconds(30), cancellationToken))
         {
             // Not awaited: the player gets its playlist now; the probe only writes a log line.
-            _ = LogFirstSegmentAsync(decision.MediaItemId, startSegment, SegmentPath(ctx.TargetDir, decision.MediaItemId, startSegment));
+            _ = LogFirstSegmentAsync(decision.MediaItemId, startSegment, SegmentFiles.SegmentPath(ctx.TargetDir, decision.MediaItemId, startSegment));
         }
         return outputPath;
     }
@@ -168,7 +167,7 @@ public class FFmpegTranscodeService : ITranscodeService
 
     private SegmentPlan PlanSegments(string sourceFilePath, PlaybackDecisionVM decision, double durationSeconds)
     {
-        if (decision.SourceDurationSeconds <= 0 || !CopiesVideo(decision)) return SegmentPlan.Uniform(durationSeconds);
+        if (decision.SourceDurationSeconds <= 0 || !PlaybackArguments.CopiesVideo(decision)) return SegmentPlan.Uniform(durationSeconds);
 
         var keyframes = KeyframeIndex.TryRead(sourceFilePath, decision.SelectedVideoStreamIndex ?? 0);
         var plan = keyframes is null ? null : SegmentPlan.FromKeyframes(keyframes, durationSeconds);
@@ -181,12 +180,6 @@ public class FFmpegTranscodeService : ITranscodeService
         _logger.LogInformation("Copied video for {MediaItemId} is cut at its own keyframes: {Count} segments.", decision.MediaItemId, plan.Count);
         return plan;
     }
-
-    private static bool CopiesVideo(PlaybackDecisionVM decision) =>
-        decision.Decision == StreamingState.DirectPlay
-        || decision.Decision == StreamingState.Remux
-        || decision.VideoStrategy == "Copy"
-        || decision.VideoStrategy == "DirectStream";
 
     public async Task<SegmentAvailability> EnsureSegmentAvailableAsync(Guid mediaItemId, int segmentIndex, CancellationToken cancellationToken = default)
     {
@@ -237,7 +230,7 @@ public class FFmpegTranscodeService : ITranscodeService
         // ctx.CurrentStartSegment and is producing segments sequentially.
         // The leading edge on disk tells us where it's gotten to.
         int currentStart = ctx.CurrentStartSegment;
-        int leadingEdge = ComputeLeadingEdge(mediaItemId, ctx.TargetDir);
+        int leadingEdge = SegmentFiles.ComputeLeadingEdge(mediaItemId, ctx.TargetDir);
 
         // If the requested segment is within the range the current encoder
         // will reach soon (start ≤ requested ≤ start+60, ≈4min of buffer),
@@ -297,8 +290,8 @@ public class FFmpegTranscodeService : ITranscodeService
 
     private static bool IsSegmentSealed(Guid mediaItemId, int segmentIndex, TranscodeContext ctx)
     {
-        var segmentPath = SegmentPath(ctx.TargetDir, mediaItemId, segmentIndex);
-        if (ctx.Plan.FollowsKeyframes) PublishFinishedSegments(ctx.TargetDir, SegmentListPath(ctx.TargetDir, mediaItemId));
+        var segmentPath = SegmentFiles.SegmentPath(ctx.TargetDir, mediaItemId, segmentIndex);
+        if (ctx.Plan.FollowsKeyframes) SegmentFiles.PublishFinishedSegments(ctx.TargetDir, SegmentFiles.SegmentListPath(ctx.TargetDir, mediaItemId));
         return File.Exists(segmentPath);
     }
 
@@ -395,7 +388,7 @@ public class FFmpegTranscodeService : ITranscodeService
 
     public Task ThrottleAsync(CancellationToken cancellationToken = default) => ThrottleAsync(TranscodeHost.Detect(), cancellationToken);
 
-    internal async Task ThrottleAsync(TranscodeHost host, CancellationToken cancellationToken)
+    internal async Task ThrottleAsync(Vora.Transcoding.TranscodeHost host, CancellationToken cancellationToken)
     {
         if (_activeTranscodes.IsEmpty) return;
 
@@ -406,8 +399,8 @@ public class FFmpegTranscodeService : ITranscodeService
             cancellationToken.ThrowIfCancellationRequested();
             if (!_transcodeContexts.TryGetValue(mediaItemId, out var ctx)) continue;
 
-            bool canPause = pausable && settings.TranscoderThrottleBuffer > 0 && !CopiesVideo(ctx.Decision);
-            int leadingEdge = canPause ? FirstMissingSegment(mediaItemId, ctx.TargetDir, ctx.CurrentStartSegment) - 1 : -1;
+            bool canPause = pausable && settings.TranscoderThrottleBuffer > 0 && !PlaybackArguments.CopiesVideo(ctx.Decision);
+            int leadingEdge = canPause ? SegmentFiles.FirstMissingSegment(mediaItemId, ctx.TargetDir, ctx.CurrentStartSegment) - 1 : -1;
             switch (TranscodeThrottle.Decide(settings.TranscoderThrottleBuffer, canPause, entry.Paused, ctx.Plan, ctx.LastServedSegment, leadingEdge))
             {
                 case ThrottleStep.Pause:
@@ -528,7 +521,7 @@ public class FFmpegTranscodeService : ITranscodeService
             // Kill the existing process but DO NOT wipe existing .ts files —
             // they're already-encoded ranges the user may seek back to.
             await KillProcessOnlyAsync(mediaItemId);
-            if (ctx.Plan.FollowsKeyframes) SettleUnfinishedSegments(mediaItemId, ctx.TargetDir);
+            if (ctx.Plan.FollowsKeyframes) SegmentFiles.SettleUnfinishedSegments(mediaItemId, ctx.TargetDir);
 
             var settings = await LoadSettingsAsync();
             ctx.CurrentStartSegment = newStartSegment;
@@ -579,8 +572,8 @@ public class FFmpegTranscodeService : ITranscodeService
             {
                 try { File.Delete(f); } catch { /* keep going */ }
             }
-            DeleteUnfinishedSegments(mediaItemId, targetDir);
-            DeleteQuietly(SegmentListPath(targetDir, mediaItemId));
+            SegmentFiles.DeleteUnfinishedSegments(mediaItemId, targetDir);
+            SegmentFiles.DeleteQuietly(SegmentFiles.SegmentListPath(targetDir, mediaItemId));
         }
         catch (Exception ex)
         {
@@ -611,31 +604,6 @@ public class FFmpegTranscodeService : ITranscodeService
             }
         }
         return Task.CompletedTask;
-    }
-
-    private static int ComputeLeadingEdge(Guid mediaItemId, string targetDir)
-    {
-        if (!Directory.Exists(targetDir)) return -1;
-        int leadingEdge = -1;
-        var prefix = $"{mediaItemId}_";
-        try
-        {
-            foreach (var f in Directory.EnumerateFiles(targetDir, $"{prefix}*.ts"))
-            {
-                var name = Path.GetFileNameWithoutExtension(f);
-                if (name.Length <= prefix.Length) continue;
-                var idxStr = name[prefix.Length..];
-                if (int.TryParse(idxStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx))
-                {
-                    if (idx > leadingEdge) leadingEdge = idx;
-                }
-            }
-        }
-        catch
-        {
-            return leadingEdge;
-        }
-        return leadingEdge;
     }
 
     private static void WriteVodPlaylist(string outputPath, Guid mediaItemId, SegmentPlan plan, int startSegment) =>
@@ -690,8 +658,8 @@ public class FFmpegTranscodeService : ITranscodeService
             throw new InvalidOperationException("No transcode context to launch.");
         }
 
-        var segmentPattern = Path.Combine(ctx.TargetDir, ctx.Plan.FollowsKeyframes ? $"{mediaItemId}_%d{UnfinishedSegmentExtension}" : $"{mediaItemId}_%d.ts");
-        var internalPlaylist = ctx.Plan.FollowsKeyframes ? SegmentListPath(ctx.TargetDir, mediaItemId) : Path.Combine(ctx.TargetDir, $"_ffmpeg_{mediaItemId}.m3u8");
+        var segmentPattern = Path.Combine(ctx.TargetDir, ctx.Plan.FollowsKeyframes ? $"{mediaItemId}_%d{SegmentFiles.UnfinishedSegmentExtension}" : $"{mediaItemId}_%d.ts");
+        var internalPlaylist = ctx.Plan.FollowsKeyframes ? SegmentFiles.SegmentListPath(ctx.TargetDir, mediaItemId) : Path.Combine(ctx.TargetDir, $"_ffmpeg_{mediaItemId}.m3u8");
         var hardware = ctx.Hardware;
         var arguments = BuildFFmpegArguments(ctx.SourceFile, segmentPattern, internalPlaylist, ctx.Decision, settings, hardware, ctx.Plan.LaunchAt(startSegment), TranscodeHost.Detect());
         var launch = new TranscodeLaunch(Interlocked.Increment(ref _launchCounter), startSegment, hardware);
@@ -714,7 +682,7 @@ public class FFmpegTranscodeService : ITranscodeService
         };
         foreach (var arg in arguments) process.StartInfo.ArgumentList.Add(arg);
 
-        var entry = new TranscodeProcess(process, isGpu: hardware?.Encode == true, encodesVideo: !CopiesVideo(ctx.Decision));
+        var entry = new TranscodeProcess(process, isGpu: hardware?.Encode == true, encodesVideo: !PlaybackArguments.CopiesVideo(ctx.Decision));
         var stderrBuffer = new StringBuilder();
         process.ErrorDataReceived += (_, args) =>
         {
@@ -783,8 +751,8 @@ public class FFmpegTranscodeService : ITranscodeService
 
     private static void RecordWhereTheFileEnds(Guid mediaItemId, TranscodeContext ctx, int startSegment)
     {
-        if (ctx.Plan.FollowsKeyframes) PublishFinishedSegments(ctx.TargetDir, SegmentListPath(ctx.TargetDir, mediaItemId));
-        ctx.FileEndsAfterSegment = Math.Max(ComputeLeadingEdge(mediaItemId, ctx.TargetDir), startSegment - 1);
+        if (ctx.Plan.FollowsKeyframes) SegmentFiles.PublishFinishedSegments(ctx.TargetDir, SegmentFiles.SegmentListPath(ctx.TargetDir, mediaItemId));
+        ctx.FileEndsAfterSegment = Math.Max(SegmentFiles.ComputeLeadingEdge(mediaItemId, ctx.TargetDir), startSegment - 1);
     }
 
     private async Task RetryOnCpuAsync(Guid mediaItemId, TranscodeLaunch launch, TranscodeContext ctx)
@@ -798,8 +766,8 @@ public class FFmpegTranscodeService : ITranscodeService
                 && !_activeTranscodes.ContainsKey(mediaItemId);
             if (!stillCurrent) return;
 
-            if (ctx.Plan.FollowsKeyframes) SettleUnfinishedSegments(mediaItemId, ctx.TargetDir);
-            var resumeAt = FirstMissingSegment(mediaItemId, ctx.TargetDir, launch.StartSegment);
+            if (ctx.Plan.FollowsKeyframes) SegmentFiles.SettleUnfinishedSegments(mediaItemId, ctx.TargetDir);
+            var resumeAt = SegmentFiles.FirstMissingSegment(mediaItemId, ctx.TargetDir, launch.StartSegment);
             if (resumeAt >= ctx.Plan.Count) return;
 
             _logger.LogWarning("{Hardware} transcode failed for {MediaItemId}; retrying on the CPU from segment {Segment}.",
@@ -821,77 +789,8 @@ public class FFmpegTranscodeService : ITranscodeService
         }
     }
 
-    private static int FirstMissingSegment(Guid mediaItemId, string targetDir, int fromSegment)
-    {
-        var segment = fromSegment;
-        while (File.Exists(SegmentPath(targetDir, mediaItemId, segment))) segment++;
-        return segment;
-    }
-
-    private static string SegmentPath(string targetDir, Guid mediaItemId, int segment) => Path.Combine(targetDir, $"{mediaItemId}_{segment}.ts");
-
-    private static string SegmentListPath(string targetDir, Guid mediaItemId) => Path.Combine(targetDir, $"_ffmpeg_{mediaItemId}.list");
-
-    internal static void PublishFinishedSegments(string targetDir, string segmentListPath)
-    {
-        lock (_segmentPublishLock)
-        {
-            string listed;
-            try
-            {
-                using var stream = new FileStream(segmentListPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var reader = new StreamReader(stream);
-                listed = reader.ReadToEnd();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                return;
-            }
-
-            int lastCompleteLine = listed.LastIndexOf('\n');
-            if (lastCompleteLine < 0) return;
-            foreach (var line in listed[..lastCompleteLine].Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-            {
-                var unfinished = Path.Combine(targetDir, Path.GetFileName(line));
-                if (!unfinished.EndsWith(UnfinishedSegmentExtension, StringComparison.Ordinal) || !File.Exists(unfinished)) continue;
-                try
-                {
-                    File.Move(unfinished, Path.ChangeExtension(unfinished, ".ts"), overwrite: true);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                }
-            }
-        }
-    }
-
-    private static void SettleUnfinishedSegments(Guid mediaItemId, string targetDir)
-    {
-        var segmentList = SegmentListPath(targetDir, mediaItemId);
-        lock (_segmentPublishLock)
-        {
-            PublishFinishedSegments(targetDir, segmentList);
-            DeleteQuietly(segmentList);
-            DeleteUnfinishedSegments(mediaItemId, targetDir);
-        }
-    }
-
-    private static void DeleteUnfinishedSegments(Guid mediaItemId, string targetDir)
-    {
-        if (!Directory.Exists(targetDir)) return;
-        foreach (var unfinished in Directory.EnumerateFiles(targetDir, $"{mediaItemId}_*{UnfinishedSegmentExtension}")) DeleteQuietly(unfinished);
-    }
-
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
+    internal static void PublishFinishedSegments(string targetDir, string segmentListPath) =>
+        SegmentFiles.PublishFinishedSegments(targetDir, segmentListPath);
 
     internal static List<string> BuildFFmpegArguments(
         string sourceFile,
@@ -899,452 +798,21 @@ public class FFmpegTranscodeService : ITranscodeService
         string internalPlaylistPath,
         PlaybackDecisionVM decision,
         ServerSetting settings,
-        TranscodeHardware? hardware,
+        Vora.Transcoding.TranscodeHardware? hardware,
         SegmentLaunch launch,
-        TranscodeHost host)
-    {
-        var args = new List<string>();
-        void Flag(string fragment) => args.AddRange(fragment.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        Vora.Transcoding.TranscodeHost host) =>
+        PlaybackArguments.Build(sourceFile, segmentPattern, internalPlaylistPath, decision, TranscodeOptions.From(settings), hardware, launch, host);
 
-        bool encodingVideo = !CopiesVideo(decision);
+    internal static bool KeepsHdr(PlaybackDecisionVM decision, Vora.Transcoding.TranscodeHardware? hardware) =>
+        PlaybackArguments.KeepsHdr(decision, hardware);
 
-        var hdrType = decision.SourceHdrType;
-        bool isHdrSource = !string.IsNullOrWhiteSpace(hdrType)
-            && !string.Equals(hdrType, "SDR", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(hdrType, "None", StringComparison.OrdinalIgnoreCase);
-        bool burnIn = encodingVideo && decision.RequiresSubtitleBurnIn;
-        var decoder = encodingVideo ? hardware?.Accelerator : null;
-        var encoder = encodingVideo && hardware is { Encode: true } ? hardware.Accelerator : null;
-        var gpuPipeline = burnIn ? null : encoder;
-
-        bool wantsHdr = encodingVideo && isHdrSource && KeepsDynamicRange(decision.OutputHdrType);
-        bool keepsHdr = KeepsHdr(decision, hardware);
-        bool needsTonemap = encodingVideo && settings.EnableHdrToneMapping && isHdrSource && !keepsHdr;
-        bool encodeHevc = decision.TargetVideoCodec == VideoCodec.Hevc && (!wantsHdr || keepsHdr);
-
-        bool canTonemapOnGpu = gpuPipeline is { Type: not HardwareAccelerationType.Nvidia }
-            ? gpuPipeline.TonemapsOnGpu
-            : host.CanUseGpuHdrTonemap;
-        var resolvedTonemapQuality = ResolveTonemapQuality(settings.HdrTonemapQuality, canTonemapOnGpu);
-        var resolvedDownscale = ResolveDownscaleMode(settings.HdrTranscodeDownscale, canTonemapOnGpu);
-        bool downscaleForHdr = needsTonemap && resolvedDownscale == "Always";
-
-        var scale = ScaleTarget.For(decision, downscaleForHdr);
-
-        if (decoder is not null)
-        {
-            bool vulkan = gpuPipeline is not null && needsTonemap && UsesVulkanTonemap(gpuPipeline);
-            args.AddRange(HardwareArguments.InitDevices(decoder, withVulkan: vulkan));
-            args.AddRange(HardwareArguments.Decode(decoder, keepFramesOnGpu: gpuPipeline is not null));
-            if (gpuPipeline is { Type: HardwareAccelerationType.Nvidia })
-            {
-                Flag("-filter_threads 0");
-                Flag("-filter_complex_threads 0");
-            }
-        }
-
-        if (launch.Seeks)
-        {
-            if (launch.FollowsKeyframes) Flag("-noaccurate_seek");
-            Flag($"-ss {Seconds(launch.SeekSeconds)}");
-        }
-        Flag("-i"); args.Add(sourceFile);
-
-        var externalSubtitle = burnIn ? SubtitleInput(decision.SelectedSubtitleExternalPath) : null;
-        if (externalSubtitle is not null)
-        {
-            Flag("-isync 0");
-            Flag("-i"); args.Add(externalSubtitle);
-        }
-
-        if (burnIn)
-        {
-            Flag("-filter_complex");
-            args.Add(BurnInGraph(decision, externalSubtitle is not null, CpuFilters(settings, needsTonemap, scale), UploadFilters(encoder)));
-            Flag("-map [v]");
-        }
-        else if (decision.SelectedVideoStreamIndex.HasValue)
-        {
-            Flag($"-map 0:{decision.SelectedVideoStreamIndex.Value}");
-        }
-        if (decision.SelectedAudioStreamIndex.HasValue)
-        {
-            Flag($"-map 0:{decision.SelectedAudioStreamIndex.Value}");
-        }
-        Flag("-sn");
-
-        if (!encodingVideo)
-        {
-            Flag("-c:v copy");
-        }
-        else
-        {
-            if (encoder is not null)
-            {
-                args.AddRange(EncoderArguments(encoder, encodeHevc, settings, decision));
-                if (keepsHdr) args.AddRange(HdrOutputArguments(decision.OutputHdrType));
-            }
-            else
-            {
-                string swPreset = settings.TranscodeQuality switch { 1 => "superfast", 2 => "medium", 3 => "veryslow", _ => "veryfast" };
-                Flag(encodeHevc ? "-c:v libx265" : "-c:v libx264");
-                Flag($"-preset {swPreset}");
-            }
-
-            if (!encodeHevc && gpuPipeline is null && encoder is null or { Type: HardwareAccelerationType.Nvidia })
-            {
-                Flag("-pix_fmt yuv420p");
-            }
-
-            Flag("-force_key_frames"); args.Add($"expr:gte(t,n_forced*{SegmentSeconds})");
-
-            if (!burnIn)
-            {
-                var filters = gpuPipeline is not null
-                    ? GpuFilters(gpuPipeline, settings, host, needsTonemap, isHdrSource, encodeHevc, scale, resolvedTonemapQuality)
-                    : [.. CpuFilters(settings, needsTonemap, scale), .. UploadFilters(encoder)];
-                if (filters.Count > 0)
-                {
-                    Flag("-vf"); args.Add(string.Join(",", filters));
-                }
-            }
-
-            if (decision.BandwidthKbps > 0)
-            {
-                args.AddRange(RateArguments(encoder, decision.BandwidthKbps, encodeHevc));
-            }
-        }
-
-        // Audio strategy resolution. The decision manager picks "Copy" when
-        // it thinks the client can decode the source audio directly, but
-        // that's a lie for several codec/container combinations:
-        //   - DTS-HD MA / TrueHD / DTS-HD HRA copied into mpegts loses the
-        //     HD extensions or produces nothing playable by ExoPlayer.
-        //   - PCM / FLAC / Opus / Vorbis are also problematic in mpegts
-        //     and unsupported by many HLS players.
-        // The safe set for mpegts + HLS playback across web + Android is
-        // {aac, mp3, ac3, eac3}. If "Copy" is requested but the source
-        // codec isn't in that set, force-transcode to AAC stereo so the
-        // user actually hears audio.
-        bool shouldCopyAudio = decision.Decision == StreamingState.DirectPlay
-            || decision.Decision == StreamingState.Remux
-            || decision.AudioStrategy == "Copy"
-            || decision.AudioStrategy == "DirectStream";
-
-        if (shouldCopyAudio && !AudioPlayback.CanCopyToHls(decision.SourceAudioCodec))
-        {
-            shouldCopyAudio = false;
-        }
-
-        if (shouldCopyAudio)
-        {
-            Flag("-c:a copy");
-        }
-        else
-        {
-            Flag(ConvertedAudioArguments(decision.TargetAudioCodec, decision.TargetAudioChannels));
-        }
-
-        // CRITICAL: when -ss seeks the input, FFmpeg by default resets
-        // output PTS to 0. Without compensation, segment _155.ts (which
-        // we promise the player sits at the 620-624s slot in our VOD
-        // playlist) actually contains PTS [0, 4). The video decoder can
-        // limp through this because the segment starts at a keyframe,
-        // but the audio renderer sees A/V drift of 620 seconds and
-        // gives up — which is exactly the "audio plays briefly then
-        // dies after a seek" symptom.
-        //
-        // -output_ts_offset shifts the muxed PTS so the segment content's
-        // timestamps match the playlist position. Internal encoding still
-        // runs with PTS=0 so -force_key_frames math works, but the muxer
-        // writes PTS+offset.
-        if (launch.TimestampOffsetSeconds > 0.0)
-        {
-            Flag($"-output_ts_offset {Seconds(launch.TimestampOffsetSeconds)}");
-        }
-
-        if (launch.CutTimes is { } cutTimes)
-        {
-            Flag("-f segment -segment_format mpegts");
-            if (cutTimes.Count > 0)
-            {
-                Flag("-segment_times"); args.Add(string.Join(",", cutTimes.Select(Seconds)));
-            }
-            Flag("-segment_list"); args.Add(internalPlaylistPath);
-            Flag("-segment_list_type flat");
-            Flag($"-segment_start_number {launch.StartSegment} -reset_timestamps 0");
-            args.Add(segmentPattern);
-            return args;
-        }
-
-        // Use FFmpeg's HLS muxer for actual segment writing — it handles
-        // audio/video sync, mpegts packetization, and segment cut points
-        // correctly. FFmpeg writes its own m3u8 to an internal path we
-        // never serve; the client gets our pre-written VOD playlist
-        // referencing the same .ts segment files. -start_number gives
-        // FFmpeg the absolute starting segment number so filenames line
-        // up with our pre-written playlist after a seek-restart.
-        Flag($"-f hls -hls_time {SegmentSeconds} -hls_playlist_type vod -hls_list_size 0");
-        Flag("-hls_flags independent_segments+temp_file");
-        Flag("-hls_segment_filename"); args.Add(segmentPattern);
-        // FFmpeg's HLS muxer uses `-start_number` for the starting sequence
-        // number, NOT `-hls_start_number`. Easy thing to get wrong (the
-        // segment muxer's equivalent IS `-segment_start_number`). Using
-        // the wrong name makes FFmpeg exit with code 8 + "Unrecognized
-        // option 'hls_start_number'. Error splitting the argument list:
-        // Option not found".
-        Flag($"-start_number {launch.StartSegment}");
-        args.Add(internalPlaylistPath);
-
-        return args;
-    }
-
-    private static string Seconds(double seconds) => seconds.ToString("0.000", CultureInfo.InvariantCulture);
-
-    internal static bool KeepsHdr(PlaybackDecisionVM decision, TranscodeHardware? hardware) =>
-        !CopiesVideo(decision)
-        && !decision.RequiresSubtitleBurnIn
-        && decision.TargetVideoCodec == VideoCodec.Hevc
-        && KeepsDynamicRange(decision.OutputHdrType)
-        && KeepsDynamicRange(decision.SourceHdrType)
-        && hardware is { Encode: true, Accelerator.EncodesHdr: true };
-
-    private static bool KeepsDynamicRange(string? hdrType) =>
-        !string.IsNullOrWhiteSpace(hdrType)
-        && !string.Equals(hdrType, "SDR", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(hdrType, "None", StringComparison.OrdinalIgnoreCase);
-
-    private static List<string> HdrOutputArguments(string? outputHdr) =>
-    [
-        "-profile:v", "main10",
-        "-color_primaries", "bt2020",
-        "-color_trc", outputHdr?.Contains("HLG", StringComparison.OrdinalIgnoreCase) == true ? "arib-std-b67" : "smpte2084",
-        "-colorspace", "bt2020nc",
-        "-color_range", "tv",
-    ];
-
-    private static List<string> EncoderArguments(HardwareAccelerator encoder, bool encodeHevc, ServerSetting settings, PlaybackDecisionVM decision)
-    {
-        switch (encoder.Type)
-        {
-            case HardwareAccelerationType.Nvidia:
-                var nvencPreset = settings.TranscodeQuality switch { 1 => "p2", 2 => "p6", 3 => "p7", _ => "p4" };
-                var nvenc = new List<string> { "-c:v", encodeHevc ? "hevc_nvenc" : "h264_nvenc", "-preset", nvencPreset, "-tune", "hq", "-forced-idr", "1" };
-                if (settings.EnableHevcOptimization && encodeHevc) nvenc.AddRange(["-rc", "vbr", "-cq", "28", "-qmin", "28", "-qmax", "34"]);
-                return nvenc;
-            case HardwareAccelerationType.QuickSync:
-                var qsvPreset = settings.TranscodeQuality switch { 1 => "veryfast", 2 => "slow", 3 => "veryslow", _ => "medium" };
-                var qsv = new List<string> { "-c:v", encodeHevc ? "hevc_qsv" : "h264_qsv", "-preset", qsvPreset, "-forced_idr", "1" };
-                if (decision.BandwidthKbps <= 0) qsv.AddRange(["-global_quality", "23"]);
-                return qsv;
-            default:
-                return ["-c:v", encodeHevc ? "hevc_vaapi" : "h264_vaapi"];
-        }
-    }
-
-    internal static List<string> RateArguments(HardwareAccelerator? encoder, int maxKbps, bool encodeHevc)
-    {
-        int target = VideoBitrate.TargetFromCap(maxKbps);
-        switch (encoder?.Type)
-        {
-            case null:
-                return ["-maxrate", Kbps(maxKbps), "-bufsize", Kbps(maxKbps * 2)];
-            case HardwareAccelerationType.QuickSync:
-                if (!encodeHevc) target = Math.Max(target, QuickSyncMinimumH264Kbps);
-                return ["-b:v", Kbps(target), "-maxrate", Kbps(Math.Max(maxKbps, target + 1)), "-rc_init_occupancy", Kbps(target * 2), "-bufsize", Kbps(target * 4)];
-            case HardwareAccelerationType.Vaapi:
-                return ["-rc_mode", "VBR", "-b:v", Kbps(target), "-maxrate", Kbps(maxKbps), "-bufsize", Kbps(maxKbps * 2)];
-            default:
-                return ["-b:v", Kbps(target), "-maxrate", Kbps(maxKbps), "-bufsize", Kbps(maxKbps * 2)];
-        }
-    }
-
-    private const int QuickSyncMinimumH264Kbps = 1000;
-
-    private static string Kbps(int value) => value.ToString(CultureInfo.InvariantCulture) + "k";
-
-    private static bool UsesVulkanTonemap(HardwareAccelerator gpu) =>
-        gpu.Type != HardwareAccelerationType.Nvidia && gpu.Vendor != GpuVendor.Intel && gpu.HasVulkanInterop;
-
-    private static List<string> GpuFilters(
-        HardwareAccelerator gpu,
-        ServerSetting settings,
-        TranscodeHost host,
-        bool needsTonemap,
-        bool isHdrSource,
-        bool encodeHevc,
-        ScaleTarget? scale,
-        string tonemapQuality)
-    {
-        var chain = new List<string>();
-        if (gpu.Type == HardwareAccelerationType.Nvidia)
-        {
-            if (needsTonemap && scale is { } tonemapScale) chain.Add($"scale_cuda={tonemapScale.Cuda}:format=p010le");
-            if (needsTonemap && host.HasJellyfinFfmpeg)
-            {
-                chain.Add($"tonemap_cuda=tonemap={settings.TonemappingAlgorithm}:format=nv12:peak=1000");
-            }
-            else if (needsTonemap)
-            {
-                chain.AddRange(["hwdownload", "format=p010le", BuildHdrTonemapCpuChain(tonemapQuality, settings.TonemappingAlgorithm)]);
-            }
-            else
-            {
-                chain.Add($"scale_cuda={scale?.Cuda ?? "iw:ih"}:format={(encodeHevc ? "p010le" : "nv12")}");
-            }
-            return chain;
-        }
-
-        if (needsTonemap && UsesVulkanTonemap(gpu))
-        {
-            chain.Add(HardwareArguments.VulkanTonemap(settings.TonemappingAlgorithm, scale?.Sized));
-        }
-        else if (needsTonemap)
-        {
-            if (scale is { } vaapiScale) chain.Add($"scale_vaapi={vaapiScale.Sized}");
-            if (gpu.Vendor == GpuVendor.Intel)
-            {
-                chain.Add("tonemap_vaapi=format=nv12:p=bt709:t=bt709:m=bt709");
-            }
-            else
-            {
-                chain.AddRange(["hwdownload", "format=p010le", BuildHdrTonemapCpuChain(tonemapQuality, settings.TonemappingAlgorithm), "format=nv12", "hwupload"]);
-            }
-        }
-        else
-        {
-            var format = encodeHevc && isHdrSource ? "p010" : "nv12";
-            chain.Add(scale is { } sized ? $"scale_vaapi={sized.Sized}:format={format}" : $"scale_vaapi=format={format}");
-        }
-
-        if (gpu.Type == HardwareAccelerationType.QuickSync)
-        {
-            chain.AddRange(["hwmap=derive_device=qsv", "format=qsv"]);
-        }
-        return chain;
-    }
-
-    private static List<string> CpuFilters(ServerSetting settings, bool needsTonemap, ScaleTarget? scale)
-    {
-        var chain = new List<string>();
-        if (scale is { } cpuScale) chain.Add(cpuScale.Cpu);
-        if (needsTonemap)
-        {
-            chain.Add($"zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap={settings.TonemappingAlgorithm}:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
-        }
-        return chain;
-    }
-
-    private static List<string> UploadFilters(HardwareAccelerator? encoder) => encoder?.Type switch
-    {
-        HardwareAccelerationType.Vaapi => ["format=nv12", "hwupload"],
-        HardwareAccelerationType.QuickSync => ["format=nv12"],
-        _ => []
-    };
-
-    private const string SubtitleCanvasFit =
-        "scale2ref=w='trunc(main_w*min(iw/main_w,ih/main_h)/2)*2':h='trunc(main_h*min(iw/main_w,ih/main_h)/2)*2'";
-
-    private static string BurnInGraph(PlaybackDecisionVM decision, bool externalSubtitle, List<string> before, List<string> after)
-    {
-        var video = decision.SelectedVideoStreamIndex is { } videoIndex ? $"0:{videoIndex}" : "0:v:0";
-        var subtitle = externalSubtitle
-            ? "1:s:0"
-            : decision.SelectedSubtitleStreamIndex is { } subtitleIndex ? $"0:{subtitleIndex}" : "0:s:0";
-
-        var graph = new StringBuilder();
-        var main = video;
-        if (before.Count > 0)
-        {
-            graph.Append('[').Append(video).Append(']').AppendJoin(',', before).Append("[main];");
-            main = "main";
-        }
-        graph.Append('[').Append(subtitle).Append("][").Append(main).Append(']').Append(SubtitleCanvasFit).Append("[sub][base];");
-        graph.Append("[base][sub]overlay=x=(W-w)/2:y=H-h:eof_action=pass:repeatlast=0");
-        if (after.Count > 0) graph.Append(',').AppendJoin(',', after);
-        return graph.Append("[v]").ToString();
-    }
-
-    internal static string ConvertedAudioArguments(AudioCodec codec, int channels)
-    {
-        if (codec == AudioCodec.Aac) return channels > 2 ? $"-c:a aac -ac {channels} -b:a 384k" : "-c:a aac -ac 2 -b:a 192k";
-        return channels > 2
-            ? $"-c:a ac3 -ac {Math.Min(channels, AudioPlayback.DolbyDigitalChannels)} -b:a 640k"
-            : "-c:a ac3 -ac 2 -b:a 192k";
-    }
-
-    internal static string? SubtitleInput(string? externalPath)
-    {
-        if (string.IsNullOrWhiteSpace(externalPath)) return null;
-        if (!string.Equals(Path.GetExtension(externalPath), ".sub", StringComparison.OrdinalIgnoreCase)) return externalPath;
-
-        return new[] { ".idx", ".IDX" }
-            .Select(extension => Path.ChangeExtension(externalPath, extension))
-            .FirstOrDefault(File.Exists) ?? externalPath;
-    }
-
-    // Resolve HdrTonemapQuality from the server setting (which may be
-    // "Auto") to a concrete pick. On hosts that can't reach a GPU HDR
-    // tonemap path (WSL2, no Vulkan ICD), Auto falls back to Fast so
-    // the CPU work is real-time. On hosts that can, Auto picks Quality.
-    private static string ResolveTonemapQuality(string setting, bool canTonemapOnGpu)
-    {
-        if (!string.Equals(setting, "Auto", StringComparison.OrdinalIgnoreCase))
-        {
-            return setting;
-        }
-        return canTonemapOnGpu ? "Quality" : "Fast";
-    }
-
-    private static string ResolveDownscaleMode(string setting, bool canTonemapOnGpu)
-    {
-        if (!string.Equals(setting, "Auto", StringComparison.OrdinalIgnoreCase))
-        {
-            return setting;
-        }
-        // When GPU tonemap isn't reachable, the CPU tonemap on a 4K HDR
-        // source can't keep up at full source resolution even multi-
-        // threaded — downscale on the GPU before tonemap so we're only
-        // tonemapping 1080p frames on the CPU.
-        return canTonemapOnGpu ? "Never" : "Always";
-    }
-
-    // Build just the CPU-side portion of the HDR tonemap filter chain
-    // (the part after hwdownload + format=p010le). The choice of
-    // quality affects how many passes we make over each frame:
-    //
-    //   Quality : full zscale → linear → tonemap → bt709 chain. Most
-    //             accurate. Slow on 4K HDR even multi-threaded —
-    //             intended for hosts that have time to spare or where
-    //             a downscale to 1080p is also in play.
-    //   Fast    : single zscale colorspace conversion + format. Skips
-    //             proper PQ→linear→tonemap mapping. Highlights blow
-    //             out a bit and overall picture looks brighter than
-    //             a reference HDR→SDR conversion, but it's well under
-    //             real-time at 1080p on CPU.
-    //   Off     : just format=yuv420p. HDR transfer function is
-    //             discarded — picture will look noticeably wrong but
-    //             encodes very fast.
-    private static string BuildHdrTonemapCpuChain(string quality, string algorithm)
-    {
-        switch (quality)
-        {
-            case "Off":
-                return "format=yuv420p";
-            case "Fast":
-                return "zscale=p=bt709:t=bt709:m=bt709:r=tv:d=ordered,format=yuv420p";
-            case "Quality":
-            default:
-                return $"zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap={algorithm}:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
-        }
-    }
+    internal static string? SubtitleInput(string? externalPath) => PlaybackArguments.SubtitleInput(externalPath);
 
     internal sealed record TranscodeHost(bool HasJellyfinFfmpeg, bool CanUseGpuHdrTonemap)
-    {
-        public static TranscodeHost Detect() => new(HostEnvironmentDetector.HasJellyfinFfmpeg, HostEnvironmentDetector.CanUseGpuHdrTonemap);
-    }
+        : Vora.Transcoding.TranscodeHost(HasJellyfinFfmpeg, CanUseGpuHdrTonemap);
 
-    internal sealed record TranscodeHardware(HardwareAccelerator Accelerator, bool Encode);
+    internal sealed record TranscodeHardware(HardwareAccelerator Accelerator, bool Encode)
+        : Vora.Transcoding.TranscodeHardware(Accelerator, Encode);
 
     private sealed record TranscodeLaunch(int Id, int StartSegment, TranscodeHardware? Hardware);
 

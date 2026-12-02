@@ -1,4 +1,5 @@
 using Vora.Domain.Enums;
+using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
 
@@ -50,7 +51,7 @@ public static class AudioPlayback
 {
     public const string Aac = "aac";
     public const string DolbyDigital = "ac3";
-    public const int DolbyDigitalChannels = 6;
+    public const int DolbyDigitalChannels = HlsAudio.DolbyDigitalChannels;
 
     public const int RemuxPenalty = 50;
     public const int ConversionPenalty = 40;
@@ -58,8 +59,7 @@ public static class AudioPlayback
     public const int PickMissedPenalty = 60;
     public const int SurroundLostPenalty = 200;
 
-    public static bool CanCopyToHls(string? codec) =>
-        codec?.ToLowerInvariant() is "aac" or "mp3" or "ac3" or "eac3";
+    public static bool CanCopyToHls(string? codec) => HlsAudio.CanCopy(codec);
 
     public static int QualityRank(string? codec) => codec?.ToLowerInvariant() switch
     {

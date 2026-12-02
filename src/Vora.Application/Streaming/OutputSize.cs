@@ -1,19 +1,15 @@
 using Vora.Domain.Enums;
+using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
-
-public readonly record struct FrameSize(int Width, int Height)
-{
-    public long Pixels => (long)Width * Height;
-}
 
 public readonly record struct DisplayHint(int Width, int Height);
 
 public static class OutputSize
 {
     public const int DefaultMaxHeight = 2160;
-    public const int MaxEncoderDimension = 4096;
-    public static readonly FrameSize HdrDownscaleBox = new(1920, 1080);
+    public const int MaxEncoderDimension = FrameFit.MaxEncoderDimension;
+    public static readonly FrameSize HdrDownscaleBox = FrameFit.HdrDownscaleBox;
 
     private static readonly (int Width, int Kbps)[] WidthForBitrateLadder =
     [
@@ -62,17 +58,7 @@ public static class OutputSize
     public static FrameSize Within(FrameSize box, FrameSize other) =>
         new(Math.Min(box.Width, other.Width), Math.Min(box.Height, other.Height));
 
-    public static FrameSize Fit(FrameSize source, FrameSize box)
-    {
-        var maxWidth = Math.Min(box.Width, MaxEncoderDimension);
-        var maxHeight = Math.Min(box.Height, MaxEncoderDimension);
-        if (source.Width <= maxWidth && source.Height <= maxHeight) return source;
-
-        var scale = Math.Min((double)maxWidth / source.Width, (double)maxHeight / source.Height);
-        var width = Math.Min(maxWidth, (int)Math.Round(source.Width * scale));
-        var height = Math.Min(maxHeight, (int)Math.Round(source.Height * scale));
-        return new FrameSize(Math.Max(2, width / 2 * 2), Math.Max(2, height / 2 * 2));
-    }
+    public static FrameSize Fit(FrameSize source, FrameSize box) => FrameFit.Fit(source, box);
 
     public static int HeightClass(FrameSize size)
     {
