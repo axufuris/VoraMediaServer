@@ -189,12 +189,15 @@ internal static class PlaybackArguments
     private static string Seconds(double seconds) => seconds.ToString("0.000", CultureInfo.InvariantCulture);
 
     public static bool KeepsHdr(PlaybackDecisionVM decision, TranscodeHardware? hardware) =>
+        WantsHdr(decision)
+        && hardware is { Encode: true, Accelerator.EncodesHdr: true };
+
+    public static bool WantsHdr(PlaybackDecisionVM decision) =>
         !CopiesVideo(decision)
         && !decision.RequiresSubtitleBurnIn
         && decision.TargetVideoCodec == VideoCodec.Hevc
         && KeepsDynamicRange(decision.OutputHdrType)
-        && KeepsDynamicRange(decision.SourceHdrType)
-        && hardware is { Encode: true, Accelerator.EncodesHdr: true };
+        && KeepsDynamicRange(decision.SourceHdrType);
 
     public static bool KeepsDynamicRange(string? hdrType) =>
         !string.IsNullOrWhiteSpace(hdrType)

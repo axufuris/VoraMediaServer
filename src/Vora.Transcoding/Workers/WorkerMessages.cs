@@ -15,6 +15,8 @@ public sealed record WorkerAccelerator(HardwareAccelerationType Type, string? De
     public static WorkerAccelerator From(HardwareAccelerator hardware) =>
         new(hardware.Type, hardware.Device, hardware.Vendor, hardware.EncodesHdr, hardware.HasVulkanInterop);
 
+    public HardwareAccelerator ToHardware() => new(Type, Device, Vendor, HasVulkanInterop, EncodesHdr);
+
     public string Describe()
     {
         var name = $"{HardwareArguments.Label(Type)} on {HardwareResolver.DeviceText(Device)}";

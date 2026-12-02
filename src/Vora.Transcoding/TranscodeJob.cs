@@ -14,13 +14,17 @@ internal sealed record TranscodeJob(
     SegmentLaunch Launch,
     TranscodeHardware? Hardware);
 
-internal sealed record TranscodeCallbacks(Action<TranscodeProgressReading> Progress, Action<TranscodeExit> Exited);
+internal sealed record TranscodeCallbacks(Action<TranscodeProgressReading> Progress, Action<TranscodeExit> Exited, Action<TranscodeStarted>? Started = null);
 
-internal sealed class TranscodeExit(int exitCode, Func<bool> stopped, Func<string> stderr)
+internal sealed record TranscodeStarted(IReadOnlyList<string> Arguments, string Hardware);
+
+internal sealed class TranscodeExit(int exitCode, Func<bool> stopped, Func<string> stderr, bool handedBack = false)
 {
     public int ExitCode { get; } = exitCode;
 
     public bool Stopped => stopped();
 
     public string Stderr => stderr();
+
+    public bool HandedBack { get; } = handedBack;
 }

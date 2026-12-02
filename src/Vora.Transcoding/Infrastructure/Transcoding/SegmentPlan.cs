@@ -1,9 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace Vora.Infrastructure.Transcoding;
 
-internal sealed record SegmentLaunch(int StartSegment, double SeekSeconds, double TimestampOffsetSeconds, IReadOnlyList<double>? CutTimes)
+public sealed record SegmentLaunch(int StartSegment, double SeekSeconds, double TimestampOffsetSeconds, IReadOnlyList<double>? CutTimes)
 {
+    [JsonIgnore]
     public bool Seeks => SeekSeconds > 0;
 
+    [JsonIgnore]
     public bool FollowsKeyframes => CutTimes is not null;
 
     public static SegmentLaunch Uniform(int segment)

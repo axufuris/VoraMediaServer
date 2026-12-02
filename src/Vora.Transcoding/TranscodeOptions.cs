@@ -2,7 +2,7 @@ using Vora.Domain.Entities.Settings;
 
 namespace Vora.Transcoding;
 
-internal sealed record TranscodeOptions(
+public sealed record TranscodeOptions(
     int TranscodeQuality = 0,
     bool EnableHevcOptimization = true,
     bool EnableHdrToneMapping = true,
