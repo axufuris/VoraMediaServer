@@ -79,7 +79,7 @@ Every variable part is a Guid, integer, hash, date or constant, or is whiteliste
 
 ## Separate bugs the audit noticed
 
-Not Windows-specific and not run: `SubtitleSearchManager.cs:93-106` may delete the converted file when the provider already returns `vtt`; `DvrPostProcessingWorker.cs:251` overwrites and then deletes any `comskip.ini` the user keeps in the DVR folder. Check both.
+Not Windows-specific and not run: `SubtitleSearchManager.cs:93-106` deleted the converted file when the provider already returned `vtt` (fixed: the staged download is `{trackId}.download.{ext}`); `DvrPostProcessingWorker.cs:251` overwrites and then deletes any `comskip.ini` the user keeps in the DVR folder. Check it.
 
 ## Order
 

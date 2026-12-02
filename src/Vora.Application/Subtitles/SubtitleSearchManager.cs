@@ -90,7 +90,7 @@ public class SubtitleSearchManager : ISubtitleSearchManager
         // serves — the per-request path then never runs FFmpeg for it at all.
         // The staging file keeps the source's real extension: FFmpeg picks its
         // demuxer partly from that, and a neutral suffix makes it guess.
-        var stagedSource = Path.ChangeExtension(storePath, NormalizeExtension(download.Format));
+        var stagedSource = StagedSourcePath(storePath, download.Format);
         try
         {
             await File.WriteAllBytesAsync(stagedSource, download.Content, cancellationToken);
@@ -207,6 +207,9 @@ public class SubtitleSearchManager : ISubtitleSearchManager
 
     private string BuildStorePath(Guid mediaItemId, Guid trackId) =>
         SubtitleStorePath.TrackFile(_storagePaths, mediaItemId, trackId);
+
+    private static string StagedSourcePath(string storePath, string? format) =>
+        Path.ChangeExtension(storePath, $"download.{NormalizeExtension(format)}");
 
     public static string NormalizeExtension(string? format)
     {
