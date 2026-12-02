@@ -17,6 +17,8 @@ GET  /api/streaming/sessions/{sessionId}/subtitle/{trackId}.vtt
                                    (extracted on demand if it isn't there yet)
 ```
 
+`FFmpegTranscodeService` decides every launch, seek, pause and stop, and runs FFmpeg through `ITranscodeExecutor` (in `Vora.Transcoding`). `LocalTranscodeExecutor.Prepare` builds the arguments (`PlaybackArguments.Build`, with `TranscodeOptions` read from the settings at each launch) and the run's `Start` starts the process; the run reports FFmpeg's progress lines and exactly one exit (code, stderr, whether Vora stopped it), writes the pause and resume keys, and kills the process. A transcode worker will be a second executor (`docs/distributed-transcoding.md`).
+
 `/play` and the HLS route are **not** `RequireAuthorization`. They are gated by short-lived HMAC tokens from `IStreamingTokenSigner`, so a `<video src>` works without carrying an auth header. `/start`, `/start-extra`, and the subtitle route are authenticated normally.
 
 **HEAD on `/play`** runs the same token and session checks. A DirectPlay session answers with the file's headers (length, type, `Accept-Ranges: bytes`) and no body; a session that streams through HLS answers 405 with `Allow: GET` and starts nothing, because the GET starts FFmpeg. The route used to be GET-only, so a HEAD fell through to the web app's `index.html`. Any unknown `/api/...` path or method is now a 404, not the web app (`MapFallback("/api/{**rest}")` ahead of `MapFallbackToFile`).
@@ -124,7 +126,7 @@ Tests: `SegmentPlanTests`, `KeyframeReaderTests` (built EBML and MP4 boxes), `Ke
 
 A transcode stops working ahead of the viewer once it has a buffer written. `TranscodeThrottleWorker` calls `ITranscodeService.ThrottleAsync` every 5 seconds. For each encoding session it measures how far the last finished segment runs past the one the player last fetched (`LastServedSegment`, set by `NotifySegmentServed`), and `TranscodeThrottle.Decide` says what to do:
 
-- **Pause** at `TranscoderThrottleBuffer` seconds ahead (Server Settings → Core → Transcoder → Throttle Buffer, default 60, never under 30). FFmpeg pauses on `p` written to its stdin and resumes on `u`. Only jellyfin-ffmpeg understands them; the Docker image ships it (`HostEnvironmentDetector.HasJellyfinFfmpeg`), and without it nothing pauses.
+- **Pause** at `TranscoderThrottleBuffer` seconds ahead (Server Settings → Core → Transcoder → Throttle Buffer, default 60, never under 30). FFmpeg pauses on `p` written to its stdin and resumes on `u` (`LocalTranscodeRun.SetPausedAsync`). Only jellyfin-ffmpeg understands them; the Docker image ships it (`HostEnvironmentDetector.HasJellyfinFfmpeg`), and without it nothing pauses.
 - **Resume** when the player is within half the buffer of the edge, so it doesn't flap at the line, and at once when the player asks for a segment that isn't written yet (`EnsureSegmentAvailableAsync`), whether it caught up or seeked.
 - **Leave alone** copied video (cheap to run to the end), a setting of 0, and a session the player hasn't fetched from yet.
 

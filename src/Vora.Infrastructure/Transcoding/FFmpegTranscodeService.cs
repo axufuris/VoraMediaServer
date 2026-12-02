@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,9 +21,8 @@ public class FFmpegTranscodeService : ITranscodeService
     private const double FallbackDurationSeconds = 4 * 60 * 60;
     private const double EncodingPathSeconds = 60 * SegmentSeconds;
     private const double BackwardRequestSeconds = 5 * SegmentSeconds;
-    private static readonly TimeSpan KilledProcessExitWait = TimeSpan.FromSeconds(2);
 
-    private static readonly ConcurrentDictionary<Guid, TranscodeProcess> _activeTranscodes = new();
+    private static readonly ConcurrentDictionary<Guid, ActiveTranscode> _activeTranscodes = new();
     private static readonly ConcurrentDictionary<Guid, TranscodeContext> _transcodeContexts = new();
     private static readonly SemaphoreSlim _transcodeLock = new(1, 1);
     private static int _launchCounter;
@@ -33,6 +31,7 @@ public class FFmpegTranscodeService : ITranscodeService
     private readonly IHardwareCapabilityService _hardware;
     private readonly IEncodeSlots _slots;
     private readonly ILogger<FFmpegTranscodeService> _logger;
+    private readonly ITranscodeExecutor _executor;
 
     public FFmpegTranscodeService(IServiceProvider serviceProvider, IHardwareCapabilityService hardware, IEncodeSlots slots, ILogger<FFmpegTranscodeService> logger)
     {
@@ -40,6 +39,7 @@ public class FFmpegTranscodeService : ITranscodeService
         _hardware = hardware;
         _slots = slots;
         _logger = logger;
+        _executor = new LocalTranscodeExecutor(logger);
     }
 
     /// <summary>The video encodes running now, other than the one for <paramref name="except"/> (a seek restarting a transcode doesn't count itself).</summary>
@@ -422,29 +422,20 @@ public class FFmpegTranscodeService : ITranscodeService
         }
     }
 
-    private async Task SetPausedAsync(Guid mediaItemId, TranscodeProcess entry, bool pause, string reason)
+    private async Task SetPausedAsync(Guid mediaItemId, ActiveTranscode entry, bool pause, string reason)
     {
         await entry.Control.WaitAsync();
         try
         {
-            if (entry.Paused == pause || entry.Stopping || entry.Process.HasExited) return;
-            await entry.Process.StandardInput.WriteAsync(pause ? PauseKey : ResumeKey);
-            await entry.Process.StandardInput.FlushAsync();
+            if (entry.Paused == pause || !await entry.Run.SetPausedAsync(pause)) return;
             entry.Paused = pause;
             _logger.LogInformation(pause ? "Paused the transcode of {MediaItemId}: {Reason}." : "Resumed the transcode of {MediaItemId}: {Reason}.", mediaItemId, reason);
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
-        {
-            _logger.LogDebug(ex, "Could not {Action} the transcode of {MediaItemId}.", pause ? "pause" : "resume", mediaItemId);
         }
         finally
         {
             entry.Control.Release();
         }
     }
-
-    private const string PauseKey = "p";
-    private const string ResumeKey = "u";
 
     public async Task EvictIdleSessionsAsync(TimeSpan maxIdle)
     {
@@ -585,14 +576,9 @@ public class FFmpegTranscodeService : ITranscodeService
     {
         if (_activeTranscodes.TryRemove(mediaItemId, out var entry))
         {
-            entry.Stopping = true;
             try
             {
-                if (!entry.Process.HasExited)
-                {
-                    entry.Process.Kill(entireProcessTree: true);
-                    entry.Process.WaitForExit(KilledProcessExitWait);
-                }
+                entry.Run.Stop();
             }
             catch (Exception ex)
             {
@@ -600,7 +586,7 @@ public class FFmpegTranscodeService : ITranscodeService
             }
             finally
             {
-                entry.Process.Dispose();
+                entry.Run.Dispose();
             }
         }
         return Task.CompletedTask;
@@ -661,57 +647,32 @@ public class FFmpegTranscodeService : ITranscodeService
         var segmentPattern = Path.Combine(ctx.TargetDir, ctx.Plan.FollowsKeyframes ? $"{mediaItemId}_%d{SegmentFiles.UnfinishedSegmentExtension}" : $"{mediaItemId}_%d.ts");
         var internalPlaylist = ctx.Plan.FollowsKeyframes ? SegmentFiles.SegmentListPath(ctx.TargetDir, mediaItemId) : Path.Combine(ctx.TargetDir, $"_ffmpeg_{mediaItemId}.m3u8");
         var hardware = ctx.Hardware;
-        var arguments = BuildFFmpegArguments(ctx.SourceFile, segmentPattern, internalPlaylist, ctx.Decision, settings, hardware, ctx.Plan.LaunchAt(startSegment), TranscodeHost.Detect());
+        var run = _executor.Prepare(new TranscodeJob(mediaItemId, ctx.SourceFile, ctx.TargetDir, segmentPattern, internalPlaylist, ctx.Decision, TranscodeOptions.From(settings), ctx.Plan.LaunchAt(startSegment), hardware));
         var launch = new TranscodeLaunch(Interlocked.Increment(ref _launchCounter), startSegment, hardware);
         ctx.LaunchId = launch.Id;
-        ctx.Summary = TranscodeSummary.From(arguments);
+        ctx.Summary = TranscodeSummary.From(run.Arguments);
         ctx.Progress = null;
 
-        var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
+        var entry = new ActiveTranscode(run, isGpu: hardware?.Encode == true, encodesVideo: !PlaybackArguments.CopiesVideo(ctx.Decision));
+        var cmdLine = $"ffmpeg {string.Join(" ", run.Arguments)}";
+        run.Start(new TranscodeCallbacks(
+            reading =>
             {
-                FileName = "ffmpeg",
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
+                if (ctx.LaunchId == launch.Id) ctx.Progress = reading;
             },
-            EnableRaisingEvents = true
-        };
-        foreach (var arg in arguments) process.StartInfo.ArgumentList.Add(arg);
-
-        var entry = new TranscodeProcess(process, isGpu: hardware?.Encode == true, encodesVideo: !PlaybackArguments.CopiesVideo(ctx.Decision));
-        var stderrBuffer = new StringBuilder();
-        process.ErrorDataReceived += (_, args) =>
-        {
-            if (args.Data == null) return;
-            if (TranscodeProgress.TryRead(args.Data, out var fps, out var speed))
-            {
-                if (ctx.LaunchId == launch.Id) ctx.Progress = new TranscodeProgressReading(fps, speed);
-                return;
-            }
-            lock (stderrBuffer) stderrBuffer.AppendLine(args.Data);
-        };
-        var cmdLine = $"ffmpeg {string.Join(" ", arguments)}";
-        process.Exited += (_, _) => OnFFmpegExited(mediaItemId, entry, launch, stderrBuffer, cmdLine);
-
-        process.Start();
-        process.BeginErrorReadLine();
+            exit => OnFFmpegExited(mediaItemId, entry, launch, exit, cmdLine)));
         _activeTranscodes[mediaItemId] = entry;
         _logger.LogInformation("FFmpeg transcode launched for {MediaItemId} startSegment={StartSegment}: {Command}",
             mediaItemId, startSegment, cmdLine);
         return Task.CompletedTask;
     }
 
-    private void OnFFmpegExited(Guid mediaItemId, TranscodeProcess entry, TranscodeLaunch launch, StringBuilder stderrBuffer, string cmdLine)
+    private void OnFFmpegExited(Guid mediaItemId, ActiveTranscode entry, TranscodeLaunch launch, TranscodeExit exit, string cmdLine)
     {
-        int exitCode;
-        try { exitCode = entry.Process.ExitCode; } catch (InvalidOperationException) { exitCode = -1; }
-        bool failed = exitCode != 0 && !entry.Stopping;
+        int exitCode = exit.ExitCode;
+        bool failed = exitCode != 0 && !exit.Stopped;
 
-        if (exitCode == 0 && !entry.Stopping
+        if (exitCode == 0 && !exit.Stopped
             && _transcodeContexts.TryGetValue(mediaItemId, out var finished) && finished.LaunchId == launch.Id)
         {
             RecordWhereTheFileEnds(mediaItemId, finished, launch.StartSegment);
@@ -727,7 +688,7 @@ public class FFmpegTranscodeService : ITranscodeService
             ctx.RetriedOnCpu = true;
         }
 
-        if (!_activeTranscodes.TryRemove(new KeyValuePair<Guid, TranscodeProcess>(mediaItemId, entry)))
+        if (!_activeTranscodes.TryRemove(new KeyValuePair<Guid, ActiveTranscode>(mediaItemId, entry)))
         {
             if (retryContext is not null) retryContext.RetryingOnCpu = false;
             return;
@@ -735,13 +696,12 @@ public class FFmpegTranscodeService : ITranscodeService
 
         if (failed)
         {
-            string stderr;
-            lock (stderrBuffer) stderr = stderrBuffer.ToString();
+            var stderr = exit.Stderr;
             _logger.LogError(
                 "FFmpeg transcode exited with code {ExitCode} for {MediaItemId}. Command: {Command}\nStderr: {Stderr}",
                 exitCode, mediaItemId, cmdLine, stderr);
         }
-        entry.Process.Dispose();
+        entry.Run.Dispose();
 
         if (retryContext is not null)
         {
@@ -816,20 +776,14 @@ public class FFmpegTranscodeService : ITranscodeService
 
     private sealed record TranscodeLaunch(int Id, int StartSegment, TranscodeHardware? Hardware);
 
-    private sealed class TranscodeProcess(Process process, bool isGpu, bool encodesVideo)
+    private sealed class ActiveTranscode(ITranscodeRun run, bool isGpu, bool encodesVideo)
     {
-        private volatile bool _stopping;
         private volatile bool _paused;
 
-        public Process Process { get; } = process;
+        public ITranscodeRun Run { get; } = run;
         public bool IsGpu { get; } = isGpu;
         public bool EncodesVideo { get; } = encodesVideo;
         public SemaphoreSlim Control { get; } = new(1, 1);
-        public bool Stopping
-        {
-            get => _stopping;
-            set => _stopping = value;
-        }
         public bool Paused
         {
             get => _paused;
