@@ -18,6 +18,8 @@
     <InternalsVisibleTo Include="Vora.Application" />
     <InternalsVisibleTo Include="Vora.Infrastructure" />
     <InternalsVisibleTo Include="Vora.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="Vora.Worker" />
+    <InternalsVisibleTo Include="Vora.Worker.Tests" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
 # Distributed transcoding (being built)
 
-**Status: approved 2026-12-02, built in four steps; step 1 is done, steps 2 to 4 are not built yet; nothing ships switched on.** With no workers configured, the server behaves exactly as before. Each step's state is noted below.
+**Status: approved 2026-12-02, built in four steps; steps 1 and 2 are done, steps 3 and 4 are not built yet; nothing ships switched on.** With no workers configured, the server behaves exactly as before. Each step's state is noted below. The worker image exists and can test a machine (*Try the self-test* below), but it can't connect to a server yet.
 
 The server can hand playback transcodes to **workers**: other machines with a GPU (mini PCs in a Kubernetes cluster, or any PC running Docker), so two streams that need transcoding can run on two machines. Docker first: nothing in the server is Kubernetes-specific.
 
@@ -23,12 +23,13 @@ clients ──HLS──▶ Vora server ◀── outbound connection ── work
 | Project | What |
 | --- | --- |
 | `Vora.Transcoding` (new) | the transcoding core: ffmpeg argument building, GPU discovery and probes, the single-run executor (start, progress from stderr, pause/resume keys, kill, exit report), segment publishing (`.part` to `.ts` from the segment list), process helpers. References `Vora.Domain` only. |
-| `Vora.Worker` (new) | console host: connects, registers, runs jobs, uploads segments; `self-test` mode. References `Vora.Transcoding` only. |
+| `Vora.Worker` (new) | console host (`Microsoft.Extensions.Hosting`: settings from environment variables and `--Key=Value`, console logs): connects, registers, runs jobs, uploads segments; `self-test` mode. References `Vora.Transcoding` only. |
 | `Vora.Infrastructure` | keeps the server side: sessions, seeks, slots, placement, settings, the database. |
 
 - **Why `Vora.Transcoding` references `Vora.Domain`:** it needs the shared enums (`HardwareAccelerationType`, `VideoCodec`, `AudioCodec`, `StreamingState`). `Vora.Domain` brings `Pgvector` (and through it Npgsql), so the worker ships a few MB of database DLLs it never loads. The alternative, moving the enums below `Vora.Domain`, would break the rule that `Vora.Domain` depends on nothing. `Vora.Application` and `Vora.Infrastructure` reference `Vora.Transcoding`.
 - **Moved types keep their namespaces** (`Vora.Infrastructure.Transcoding`, `Vora.Infrastructure.Settings`, `Vora.Application.Settings`, …), so call sites, tests and log categories (`docs/logs.md` level overrides) do not change. New types use `Vora.Transcoding`. Never leave the same full type name in two assemblies.
-- **Images:** `ghcr.io/axufuris/vora-media-server` (unchanged) and `ghcr.io/axufuris/vora-transcode-worker`, built from a `worker` target in `src/Vora.Api/Dockerfile` that reuses the base stage (jellyfin-ffmpeg, GPU drivers, the `/usr/local/bin` symlinks). PR checks build both; `deploy-qa` pushes both on a merge to main; `deploy-prod` pushes both with the release tags (`X.Y.Z`, `X.Y`, `X`, `latest`).
+- **Images:** `ghcr.io/axufuris/vora-media-server` (unchanged) and `ghcr.io/axufuris/vora-transcode-worker`, built from a `worker` target in `src/Vora.Api/Dockerfile` that reuses the base stage (jellyfin-ffmpeg, GPU drivers, the `/usr/local/bin` symlinks). The worker stages sit **before** the server's final stage, so a build without `--target` still makes the server image, untouched. `worker-build` copies only `Directory.Build.props`, `Vora.Domain`, `Vora.Transcoding` and `Vora.Worker` into the SDK image and publishes Release, so it never needs the server's build stage or its Six Labors licence (a fork's PR has none). `worker-entrypoint.sh` sets up the user like `entrypoint.sh` (`PUID` / `PGID`, render-node groups, the warning for a node it can't open), owns the temp folder (`Vora__TempDirectory`, else `/tmp/vora-worker`) and runs `gosu vora dotnet Vora.Worker.dll "$@"`; the default command is `self-test`.
+- **CI:** the PR check's *Transcode worker* job builds the target and runs `self-test` on the runner's CPU (no GPU there); a failure fails the check. `deploy-qa` pushes the worker on a merge to main (`qa`, `qa-<sha>`) and `deploy-prod` with the release tags (`X.Y.Z`, `X.Y`, `X`, `latest`), the same tags the server image gets, each in a job of its own so a worker failure never holds back the server image.
 
 ## Configuration (no UI yet)
 
@@ -48,9 +49,25 @@ Worker:
 | `Vora__WorkerName` | shown in logs and status; defaults to the host name |
 | `Vora__MaxGpuTranscodes`, `Vora__MaxCpuTranscodes` | slots it offers; CPU 0 means GPU work only |
 | `Vora__PathMappings` | server path `=>` worker path, one per line, same format as the webhook path mappings |
-| `Vora__TempDirectory` | where ffmpeg writes before segments are uploaded |
+| `Vora__TempDirectory` | where ffmpeg writes before segments are uploaded, and the self-test's folder; default `<system temp>/vora-worker` (`/tmp/vora-worker` in the image). Built: only this one so far |
 
 A revocable, admin-issued token per worker replaces the shared secret when the admin UI arrives.
+
+## Try the self-test
+
+`self-test` checks a machine before it joins. It prints the worker's version, the first line of `ffmpeg -version`, what `HostEnvironmentDetector` sees (jellyfin-ffmpeg, WSL2, the NVIDIA Vulkan ICD), the GPUs `GpuDeviceDiscovery` finds, and the server's Auto detection through `HardwareResolver`: each candidate's 2-second H.264 test, then its 10-bit HEVC test and, for AMD, the Vulkan tone-map test, with the time and FFmpeg's reason for a failure, and which one Auto picks. It then makes a 10-second 1920x1080 30 fps H.264 + AAC Matroska clip (`testsrc2` and a `sine` tone) and transcodes it through `LocalTranscodeExecutor` the way the server does for a player that needs 1280x720 H.264 and AAC under a 4 Mbps cap (the same `PlaybackDecisionVM` fields, an even 4-second `SegmentPlan`, `PlaybackArguments.Build`), once on the CPU and once on each GPU that passed. Each run reports the segments written, FFmpeg's fps and speed, the time, the first segment as ffprobe reads it, and FFmpeg's last lines when it fails. Everything goes into a `self-test-*` folder under the temp folder, deleted afterwards.
+
+```sh
+docker run --rm ghcr.io/axufuris/vora-transcode-worker self-test
+docker run --rm --device /dev/dri ghcr.io/axufuris/vora-transcode-worker self-test
+docker run --rm --gpus all ghcr.io/axufuris/vora-transcode-worker self-test
+docker run --rm ghcr.io/axufuris/vora-transcode-worker self-test --json
+```
+
+The first uses the CPU only, the second an Intel or AMD GPU, the third NVIDIA (the Container Toolkit, or Docker Desktop on WSL2). `:latest` arrives with the next release; `:qa` is main. To build it yourself: `docker build --target worker -t vora-transcode-worker -f src/Vora.Api/Dockerfile .`
+
+- **Exit code:** 0 when at least the CPU transcode works (a GPU that fails is reported, not fatal), 1 when it doesn't, 2 for an unknown command. `--version` prints the version; `run` says it isn't available yet.
+- **Output:** the report on stdout (`--json` for a script); logs on stderr, warnings and up (`Logging__LogLevel__Default=Information` adds the `Hardware test:` lines).
 
 ## Protocol
 
@@ -77,7 +94,7 @@ Live TV and timeshift (the server feeds ffmpeg through live pipes), DVR conversi
 | Step | Done when |
 | --- | --- |
 | 1. Extract `Vora.Transcoding` | the server uses it with no change in behaviour: every transcoding and hardware test passes with at most a changed `using`, and the server image builds. **Done**, as two PRs: the code moves (#386), then the `ITranscodeExecutor` seam with `LocalTranscodeExecutor` |
-| 2. `Vora.Worker` + image + CI | `docker run --device /dev/dri ghcr.io/axufuris/vora-transcode-worker self-test` lists the GPUs, runs the probes and a test transcode, prints a report; no server change |
+| 2. `Vora.Worker` + image + CI | `docker run --device /dev/dri ghcr.io/axufuris/vora-transcode-worker self-test` lists the GPUs, runs the probes and a test transcode, prints a report; no server change. **Done**: `Vora.Worker` with `self-test`, the `worker` target, the PR check that runs it on the CPU, and the QA and production pushes |
 | 3. Workers connect | with `Workers__Enabled` and a token, a worker registers, heartbeats and shows in `GET /api/admin/workers` and the logs; a disconnect is noticed; with it off nothing is listening |
 | 4. Jobs on workers | with `Workers__Dispatch`, a transcode runs on a worker, seeks work, killing the worker moves the stream, none free means local; off means nothing changes. Proven with two Docker hosts. |
 

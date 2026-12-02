@@ -119,6 +119,37 @@ RUN npm install
 COPY src/Vora.Web/ .
 RUN npm run build
 
+# Transcode worker: `docker build --target worker`. A plain build skips these
+# two stages. The worker builds on its own from the four things it needs, so
+# it never waits on the server's build stage or its ImageSharp licence.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS worker-build
+ARG VORA_VERSION=
+ARG VORA_COMMIT=
+ENV Version=$VORA_VERSION
+ENV SourceRevisionId=$VORA_COMMIT
+WORKDIR /src
+COPY ["Directory.Build.props", "./"]
+COPY ["src/Vora.Domain/Vora.Domain.csproj", "src/Vora.Domain/"]
+COPY ["src/Vora.Transcoding/Vora.Transcoding.csproj", "src/Vora.Transcoding/"]
+COPY ["src/Vora.Worker/Vora.Worker.csproj", "src/Vora.Worker/"]
+RUN dotnet restore "src/Vora.Worker/Vora.Worker.csproj"
+COPY ["src/Vora.Domain/", "src/Vora.Domain/"]
+COPY ["src/Vora.Transcoding/", "src/Vora.Transcoding/"]
+COPY ["src/Vora.Worker/", "src/Vora.Worker/"]
+RUN dotnet publish "src/Vora.Worker/Vora.Worker.csproj" -c Release -o /app/publish --no-restore /p:UseAppHost=false
+
+FROM base AS worker
+WORKDIR /app
+COPY --from=worker-build /app/publish .
+COPY src/Vora.Worker/worker-entrypoint.sh /usr/local/bin/worker-entrypoint.sh
+RUN chmod +x /usr/local/bin/worker-entrypoint.sh
+ENV PUID=99 PGID=100
+ENV NVIDIA_VISIBLE_DEVICES=all
+ENV NVIDIA_DRIVER_CAPABILITIES=all
+USER root
+ENTRYPOINT ["/usr/local/bin/worker-entrypoint.sh"]
+CMD ["self-test"]
+
 # Stage 5: final
 FROM base AS final
 WORKDIR /app

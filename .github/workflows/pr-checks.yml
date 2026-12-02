@@ -109,3 +109,19 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  worker:
+    name: Transcode worker
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      # The worker target needs no Six Labors licence, so this builds the same
+      # way for a pull request from a fork.
+      - name: Build the worker image
+        run: docker build --target worker --tag vora-transcode-worker:pr --file src/Vora.Api/Dockerfile .
+
+      # The runner has no GPU, so this proves the image, FFmpeg and a real
+      # playback transcode on the CPU. A non-zero exit fails the job.
+      - name: Self-test on the CPU
+        run: docker run --rm vora-transcode-worker:pr self-test
