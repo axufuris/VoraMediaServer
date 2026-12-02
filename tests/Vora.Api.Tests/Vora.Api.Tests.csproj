@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\src\Vora.Application\Vora.Application.csproj" />
     <ProjectReference Include="..\..\src\Vora.Domain\Vora.Domain.csproj" />
     <ProjectReference Include="..\..\src\Vora.Infrastructure\Vora.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Vora.Worker\Vora.Worker.csproj" Aliases="worker" />
   </ItemGroup>
 
 </Project>

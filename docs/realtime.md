@@ -5,6 +5,12 @@
 - **`Vora.Api/Hubs/VoraHub.cs`** — the SignalR `Hub`. Mapped at `/hubs/Vora`, with **long polls ended at 45 s** (`VoraHubConnections`, SignalR's default is 90 s): the Roku has no WebSocket and long-polls, and an nginx proxy (Nginx Proxy Manager) gives up on an upstream read after 60 s, so every idle poll ended in a 504 and a reconnect. Keep it under 60 s. WebSocket clients are unaffected. An unknown `/hubs/...` path is a 404, never the web app.
 - **`Vora.Api/Hubs/SignalRClientNotifier.cs`** — implements `Vora.Application.Analysis.IClientNotifier`. Every push notification from the server flows through this class.
 
+## The worker hub
+
+- **`Vora.Api/Hubs/WorkerHub.cs`** — a second hub, for transcode workers only, never for clients. Mapped at `/hubs/workers` (same 45 s long-poll end) **only** when `Workers__Enabled` is true and `Workers__JoinToken` is set; otherwise it isn't registered and the path is a 404 like any unknown hub. See `docs/distributed-transcoding.md`.
+- **Its own sign-in:** the policy `TranscodeWorker` accepts only the join token, through `WorkerJoinTokenHandler` (bearer header or `access_token` query, constant-time compare, 10 wrong tokens per address in 5 minutes then 429). The users' JWT scheme and `/hubs/Vora` are untouched: a user token can't open this hub and the join token opens nothing else.
+- **Methods** (names in `WorkerProtocol`): `Register(WorkerRegistration)` answers a `WorkerRegistrationResult`; `Heartbeat(WorkerHeartbeat)` every 5 s. Both go to `IWorkerRegistry`; a disconnect removes the worker, and `TranscodeWorkerWatchdog` aborts a connection 15 s after its last heartbeat. It sends nothing through `IClientNotifier` and has no groups.
+
 ## Adding a new real-time event
 
 1. Add a method to `IClientNotifier` in `Vora.Application/Analysis/`. Use an `Async` suffix and document the arguments via parameter names (no XML doc).

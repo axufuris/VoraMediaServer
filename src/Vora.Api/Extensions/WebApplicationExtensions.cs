@@ -5,6 +5,8 @@ using Vora.Api.Endpoints;
 using Vora.Api.Hubs;
 using Vora.Api.Middleware;
 using Vora.Application.Settings;
+using Vora.Application.Workers;
+using Vora.Transcoding.Workers;
 
 namespace Vora.Api.Extensions;
 
@@ -169,11 +171,30 @@ public static class WebApplicationExtensions
         app.MapVideoThumbnailEndpoints();
 
         app.MapHub<VoraHub>("/hubs/Vora", VoraHubConnections.Configure).RequireAuthorization();
+        app.MapTranscodeWorkers();
         app.MapHealthChecks("/health").AllowAnonymous();
         app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();
         app.MapFallback("/hubs/{**rest}", () => Results.NotFound()).AllowAnonymous();
         app.MapFallbackToFile("index.html", WebClientFileCaching.Options());
 
+        return app;
+    }
+
+    private static WebApplication MapTranscodeWorkers(this WebApplication app)
+    {
+        var logger = app.Services.GetRequiredService<ILogger<WorkerHub>>();
+        if (app.Services.GetService<IWorkerRegistry>() is null)
+        {
+            if (app.Services.GetRequiredService<IOptions<WorkersOptions>>().Value.Enabled)
+            {
+                logger.LogWarning("Workers__Enabled is true but Workers__JoinToken is empty, so transcode workers stay off. Set a join token to accept workers.");
+            }
+            return app;
+        }
+
+        app.MapWorkerEndpoints();
+        app.MapHub<WorkerHub>(WorkerProtocol.HubPath, VoraHubConnections.Configure).RequireAuthorization(WorkerJoinTokenHandler.PolicyName);
+        logger.LogInformation("Transcode workers can connect at {HubPath} with the join token.", WorkerProtocol.HubPath);
         return app;
     }
 }

@@ -36,9 +36,10 @@ All source lives under `/src`. The solution is `Vora.slnx` at the repo root.
   - **GPU discovery and the hardware tests** (`HardwareResolver`, `GpuDeviceDiscovery`, `HardwareProbe`, `HardwareArguments`)
   - **Segments**: the plan, the keyframe readers, publishing finished segments (`SegmentFiles`), throttling decisions
   - **Readers and helpers**: `TranscodeSummary`, `TranscodeProgress`, `SegmentProbe`, `SourceDuration`, `HostEnvironmentDetector`, `ProcessExtensions`
+  - **The worker protocol** (`Workers/`, namespace `Vora.Transcoding.Workers`): `WorkerProtocol` (version, hub path, method names, the 5 s heartbeat and 15 s timeout) and the plain records both sides send (`WorkerRegistration`, `WorkerRegistrationResult`, `WorkerHeartbeat`, `WorkerGpu`, `WorkerAccelerator`)
   - Moved types keep their old namespaces (`Vora.Infrastructure.Transcoding`, `Vora.Infrastructure.Settings`, `Vora.Application.Settings`, …) and sit in folders named after them (`Infrastructure/Transcoding/`), so call sites and log categories did not change; new types use `Vora.Transcoding`. Never leave the same full type name in two assemblies.
 
-- **`/src/Vora.Worker`** — The transcode worker, a console app on `Microsoft.Extensions.Hosting` (settings from environment variables and `--Key=Value`, console logs on stderr). References only `Vora.Transcoding` (which gives it `InternalsVisibleTo`). Today it has `self-test` (`SelfTest/`: GPUs, the server's hardware tests through `HardwareResolver`, a real playback transcode through `LocalTranscodeExecutor`, a text or `--json` report) and `--version`; `run` is reserved for connecting to a server. It ships as its own image, `vora-transcode-worker`. See `docs/distributed-transcoding.md`.
+- **`/src/Vora.Worker`** — The transcode worker, a console app on `Microsoft.Extensions.Hosting` (settings from environment variables and `--Key=Value`, console logs on stderr). References only `Vora.Transcoding` (which gives it `InternalsVisibleTo`) and the SignalR client. It has `self-test` (`SelfTest/`: GPUs, the server's hardware tests through `HardwareResolver` (`HardwareSurvey`), a real playback transcode through `LocalTranscodeExecutor`, a text or `--json` report), `run` (`Connection/`: `RunSettings`, the same hardware tests, then `ServerConnection` over `SignalRServerLink` to the server's `/hubs/workers`: register, heartbeat, reconnect with backoff, stop cleanly on SIGTERM) and `--version`. It ships as its own image, `vora-transcode-worker`. The server's side of the worker hub is `Vora.Api/Hubs/WorkerHub`, `Vora.Application/Workers` (`WorkersOptions`, `IWorkerRegistry`) and `Vora.Infrastructure/Workers/TranscodeWorkerWatchdog`, all off unless `Workers__Enabled` and a join token are set. See `docs/distributed-transcoding.md`.
 
 ### Plugin system
 
@@ -68,7 +69,7 @@ Two consequences bind the backend. The OpenAPI document is load-bearing for ever
 | --- | --- |
 | `Vora.Domain` | nothing in the solution |
 | `Vora.Transcoding` | `Vora.Domain` only (never Application, Infrastructure, EF Core or ImageSharp) |
-| `Vora.Worker` | `Vora.Transcoding` only |
+| `Vora.Worker` | `Vora.Transcoding` only (plus the SignalR client package) |
 | `Vora.Application` | `Vora.Domain`, `Vora.Plugins`, `Vora.Transcoding` |
 | `Vora.Infrastructure` | `Vora.Application`, `Vora.Domain`, `Vora.Transcoding` |
 | `Vora.Api` | `Vora.Application` (+ `Vora.Infrastructure` for DI wire-up) |

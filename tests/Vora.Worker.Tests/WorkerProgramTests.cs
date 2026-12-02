@@ -29,13 +29,37 @@ public class WorkerProgramTests
     }
 
     [Fact]
-    public async Task Run_says_it_is_not_available_yet_and_fails()
+    public async Task Run_without_a_server_address_or_join_token_says_what_to_set_and_exits_2()
     {
-        var exitCode = await RunAsync("run");
+        var exitCode = await RunAsync("run", "--Vora:ServerUrl=", "--Vora:JoinToken=");
 
-        exitCode.Should().NotBe(0);
-        _errors.ToString().Should().Contain("The run command isn't available yet");
+        exitCode.Should().Be(WorkerProgram.Misused);
+        var errors = _errors.ToString();
+        errors.Should().StartWith("The run command can't start:");
+        errors.Should().Contain("Vora__ServerUrl is not set: the Vora server's address, e.g. http://192.168.1.10:8080.");
+        errors.Should().Contain("Vora__JoinToken is not set: the same value as the server's Workers__JoinToken.");
+        errors.Should().Contain("The server must have Workers__Enabled=true and the same Workers__JoinToken.");
+        errors.Should().Contain("self-test needs neither");
         _output.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Run_with_a_setting_it_cannot_read_names_it_and_exits_2_before_testing_anything()
+    {
+        var exitCode = await RunAsync(
+            "run",
+            "--Vora:ServerUrl=vora:8080",
+            "--Vora:JoinToken=secret",
+            "--Vora:MaxGpuTranscodes=two",
+            "--Vora:PathMappings=/media");
+
+        exitCode.Should().Be(WorkerProgram.Misused);
+        var errors = _errors.ToString();
+        errors.Should().Contain("Vora__ServerUrl must be an http:// or https:// address, e.g. http://192.168.1.10:8080, not 'vora:8080'.");
+        errors.Should().Contain("Vora__MaxGpuTranscodes must be a whole number of 0 or more, not 'two'.");
+        errors.Should().Contain("Vora__PathMappings: '/media' is not 'server path => worker path'.");
+        errors.Should().NotContain("secret");
+        errors.Should().NotContain("Vora__JoinToken is not set");
     }
 
     [Fact]
