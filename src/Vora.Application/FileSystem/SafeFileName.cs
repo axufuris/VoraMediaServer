@@ -27,6 +27,29 @@ public static class SafeFileName
         return Cap(AvoidReservedName(mapped), maxUtf8Bytes);
     }
 
+    public static string Readable(string safeName)
+    {
+        var shown = new StringBuilder(safeName.Length);
+        foreach (var c in safeName)
+        {
+            shown.Append(c switch
+            {
+                '：' => ':',
+                '？' => '?',
+                '＊' => '*',
+                '＂' => '"',
+                '＜' => '<',
+                '＞' => '>',
+                '｜' => '|',
+                '＼' => '\\',
+                '／' => '/',
+                OneDotLeader => '.',
+                _ => c
+            });
+        }
+        return shown.ToString();
+    }
+
     private static string MapCharacters(string name)
     {
         var safe = new StringBuilder(name.Length);

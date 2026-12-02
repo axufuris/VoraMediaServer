@@ -124,7 +124,7 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
 
         var tally = new BackupSkipTally();
         var scheduleIds = await Db.IptvRecordingSchedules.Select(s => s.Id).ToHashSetAsync(ct);
-        var dvrFolder = await DvrFolderAsync(ct);
+        var dvrFolders = await DvrFoldersAsync(ct);
         var restorable = new List<IptvRecordingSession>();
         foreach (var row in rows)
         {
@@ -133,7 +133,7 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
                 tally.Skip(Noun, BackupSkipReason.MissingRecordingSchedule);
                 continue;
             }
-            if (PointIntoDvrFolder(row, dvrFolder) is { } reason)
+            if (PointIntoDvrFolder(row, dvrFolders) is { } reason)
             {
                 tally.Skip(Noun, reason);
                 continue;
@@ -146,19 +146,21 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
         return tally.ToResult(restorable.Count);
     }
 
-    private async Task<string> DvrFolderAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<string>> DvrFoldersAsync(CancellationToken ct)
     {
         var configured = await Db.ServerSettings.AsNoTracking().OrderBy(s => s.Id).Select(s => s.DvrStoragePath).FirstOrDefaultAsync(ct);
-        return StorageRoots.IptvDvr(_storagePaths, configured);
+        return new[] { StorageRoots.DvrRecordingFolder(_storagePaths, configured), StorageRoots.IptvDvr(_storagePaths, configured) }
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 
-    private static BackupSkipReason? PointIntoDvrFolder(IptvRecordingSession row, string dvrFolder)
+    private static BackupSkipReason? PointIntoDvrFolder(IptvRecordingSession row, IReadOnlyList<string> dvrFolders)
     {
         var file = row.OutputFilePath;
         if (string.IsNullOrWhiteSpace(file)) return BackupSkipReason.MissingFile;
-        if (SafePathResolver.ResolveContainedPath(dvrFolder, file) != null) return File.Exists(file) ? null : BackupSkipReason.MissingFile;
+        if (dvrFolders.Any(folder => SafePathResolver.ResolveContainedPath(folder, file) != null)) return File.Exists(file) ? null : BackupSkipReason.MissingFile;
 
-        var sameName = SameNameIn(dvrFolder, file);
+        var sameName = dvrFolders.Select(folder => SameNameIn(folder, file)).FirstOrDefault(found => found != null);
         if (sameName == null) return BackupSkipReason.OutsideDvrFolder;
 
         row.OutputFilePath = sameName;

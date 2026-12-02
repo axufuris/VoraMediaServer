@@ -155,4 +155,17 @@ public class SafeFileNameTests
             Encoding.UTF8.GetByteCount(once).Should().BeLessThanOrEqualTo(SafeFileName.DefaultMaxUtf8Bytes);
         }
     }
+
+    [Theory]
+    [InlineData("NCIS: Los Angeles")]
+    [InlineData("What If...?")]
+    [InlineData("<Tom & Jerry> | \"Cats\" / Mice * 2")]
+    [InlineData("Con.Air")]
+    [InlineData("aux")]
+    public void A_safe_name_reads_back_as_the_text_that_was_typed(string typed)
+    {
+        var safe = SafeFileName.Make(typed);
+
+        SafeFileName.Readable(safe).Should().Be(typed == "aux" ? "aux_" : typed);
+    }
 }

@@ -129,9 +129,7 @@ public class DvrRecordingService : IDvrRecordingService
         var settingsRepo = scope.ServiceProvider.GetRequiredService<Vora.Application.Settings.ISystemSettingsRepository>();
         var settings = await settingsRepo.GetSettingsAsync();
 
-        string dvrBaseDir = !string.IsNullOrWhiteSpace(settings.DvrStoragePath)
-            ? settings.DvrStoragePath
-            : (_storagePaths.IptvDvr ?? "/app/data/iptv/dvr");
+        string dvrBaseDir = Vora.Application.Settings.StorageRoots.DvrRecordingFolder(_storagePaths, settings.DvrStoragePath);
         if (!Directory.Exists(dvrBaseDir)) Directory.CreateDirectory(dvrBaseDir);
 
         string safeTitle = string.Join("_", session.Title.Split(Path.GetInvalidFileNameChars())).Replace(" ", "_");

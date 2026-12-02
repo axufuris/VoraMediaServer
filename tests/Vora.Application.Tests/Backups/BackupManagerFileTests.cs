@@ -57,7 +57,7 @@ public sealed class BackupManagerFileTests : IDisposable
     [Theory]
     [InlineData("my-backup.zip", "vora-backup-20261201-093015-uploaded-my-backup.zip", "my-backup")]
     [InlineData(@"C:\fakepath\Before the move.ZIP", "vora-backup-20261201-093015-uploaded-Before the move.zip", "Before the move")]
-    [InlineData("a..b.zip", "vora-backup-20261201-093015-uploaded-a\u2024.b.zip", "a\u2024.b")]
+    [InlineData("a..b.zip", "vora-backup-20261201-093015-uploaded-a\u2024.b.zip", "a..b")]
     [InlineData("CON.zip", "vora-backup-20261201-093015-uploaded-CON_.zip", "CON_")]
     [InlineData(".zip", "vora-backup-20261201-093015-uploaded.zip", null)]
     [InlineData(" . .zip", "vora-backup-20261201-093015-uploaded.zip", null)]
@@ -92,7 +92,7 @@ public sealed class BackupManagerFileTests : IDisposable
         var uploaded = await manager.UploadBackupAsync(zip, "Sauvegarde été: 日本語 🎬 <final>.zip", ct);
 
         uploaded.FileName.Should().Be("vora-backup-20261201-093015-uploaded-Sauvegarde été\uFF1A 日本語 🎬 \uFF1Cfinal\uFF1E.zip");
-        uploaded.DisplayName.Should().Be("Sauvegarde été\uFF1A 日本語 🎬 \uFF1Cfinal\uFF1E");
+        uploaded.DisplayName.Should().Be("Sauvegarde été: 日本語 🎬 <final>");
         (await manager.ListBackupsAsync(ct)).Select(b => b.DisplayName).Should().Equal(uploaded.DisplayName);
         await using (var download = await manager.OpenBackupStreamAsync(uploaded.FileName, ct))
         {

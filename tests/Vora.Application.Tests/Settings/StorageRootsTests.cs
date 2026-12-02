@@ -154,4 +154,15 @@ public class StorageRootsTests
         StorageRoots.DataFolder(new StoragePathsOptions()).Should().Be(Path.Combine(AppContext.BaseDirectory, "data"));
         StorageRoots.VideoThumbnails(new StoragePathsOptions()).Should().Be(Path.Combine(AppContext.BaseDirectory, "data", "video-thumbnails"));
     }
+
+    [Fact]
+    public void Recordings_go_to_the_folder_the_recorder_has_always_used()
+    {
+        var paths = new StoragePathsOptions { IptvDvr = Path.Combine(Data, "iptv", "dvr") };
+        var chosen = Path.Combine(Root, "chosen-dvr");
+
+        StorageRoots.DvrRecordingFolder(paths, chosen).Should().Be(chosen);
+        StorageRoots.DvrRecordingFolder(paths, " ").Should().Be(paths.IptvDvr);
+        StorageRoots.DvrRecordingFolder(new StoragePathsOptions(), null).Should().Be("/app/data/iptv/dvr");
+    }
 }

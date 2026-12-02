@@ -70,7 +70,7 @@ public sealed partial class BackupManager : IBackupManager
         if (marker < 0) return null;
 
         var shown = fileName[(marker + UploadedMarker.Length + 1)..^Extension.Length];
-        return shown.Length == 0 ? null : shown;
+        return shown.Length == 0 ? null : SafeFileName.Readable(shown);
     }
 
     private static string? UploadedName(string? originalFileName)
