@@ -58,7 +58,7 @@ Good news: the DataProtection keys are not DPAPI-bound, so they move between hos
 - **Webhook fallback.** `MediaWebhookPathResolver.cs:97-105` joins reported segments without the `Inside()` check the mapped branch has; a `C:` or `\\host` segment could replace the root. Reported, not run; reject `:` and re-check.
 - **Folder walks.** `ResilientDirectory.cs` uses the legacy `Directory.GetDirectories/GetFiles` and follows junctions (a cycle guard is in: a folder already on the path from the root is not entered again). On a drive-root library `System Volume Information` throws every pass, and `PollingFolderWatcherProvider.cs:125-130` (**verified**) then calls every pass incomplete. Skip hidden, system and reparse-point folders (`$RECYCLE.BIN` too).
 - **File locking.** Windows will not delete or overwrite a file another process has open, and Linux does. Sites: `ArtworkThumbnailService.cs:164`, `FFmpegVideoThumbnailGeneratorService.cs:151`, `DvrPostProcessingWorker.cs:137` (`File.Delete` of the original; a failure re-converted the recording every minute, fixed: the row moves to the `.mp4` and the `.ts` is left with a warning), `IptvRepository.cs:464`, `DvrManager.cs:256`, `BackupManager.cs:154, 397, 405, 495`, `VideoFrameArtworkService.cs:180`, `IptvManager.cs:815-850` (no retry; `TimeshiftCoordinator` has one). Open readers with `FileShare.ReadWrite | Delete`, and retry deletes.
-- **NFO reading.** `LocalMediaFolders.cs:55` uses `File.OpenRead`, so an NFO Sonarr or Kodi has open is skipped with a warning.
+- **NFO reading.** `LocalMediaFolders.cs:55` used `File.OpenRead`, so an NFO Sonarr or Kodi has open was skipped with a warning (fixed: opened with `FileShare.ReadWrite | Delete`).
 
 ## Checked and safe
 
