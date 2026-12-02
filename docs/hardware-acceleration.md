@@ -79,6 +79,7 @@ NVENC used to get no `-b:v`, and FFmpeg's `h264_nvenc` then aims at its default 
 - **AMD**: `tonemap_vaapi` is an Intel driver feature. AMD maps the frame to Vulkan and tone-maps with `libplacebo`, then maps back to VAAPI. The startup probe checks that this works on the card (`HardwareAccelerator.HasVulkanInterop`); if not, the frame is downloaded, tone-mapped on the CPU and uploaded again, still decoding and encoding on the GPU.
 
 `HdrTonemapQuality` / `HdrTranscodeDownscale` on Auto follow where the tone map runs: on the GPU they mean Quality and no downscale; on the CPU, Fast and a 1080p downscale.
+The CPU tone map has three qualities: **Quality** is the full `zscale` to linear, `tonemap`, then BT.709 chain, accurate but slow on 4K even multi-threaded; **Fast** is one `zscale` colour-space conversion, well under real time at 1080p but brighter, with blown highlights; **Off** only converts the pixel format, so the picture looks wrong but encodes fastest. On the CPU the 1080p downscale happens on the GPU **before** the tone map, so the CPU only tone-maps 1080p frames.
 
 **Keeping HDR instead** (when to is in `docs/streaming.md`) needs a GPU that encodes 10-bit HEVC.
 - **The test:** after the H.264 test passes, a second 2-second probe encodes `format=p010le` with `hevc_nvenc` / `hevc_qsv` / `hevc_vaapi -profile:v main10` (`HardwareProbe.Hdr10Bit`). Its result is `HardwareAccelerator.EncodesHdr`, cached like the others. **Test hardware** says whether it passed. Older GPUs that encode H.264 but not 10-bit HEVC keep tone-mapping.
