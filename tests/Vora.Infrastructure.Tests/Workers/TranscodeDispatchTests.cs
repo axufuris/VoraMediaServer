@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Vora.Application.Streaming;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Infrastructure.Transcoding;
 using Vora.Transcoding;
 using Vora.Transcoding.Workers;
@@ -139,6 +140,76 @@ public sealed class TranscodeDispatchTests
         {
             await harness.Transcoder.StopTranscodeSessionAsync(key);
         }
+    }
+
+    [Fact]
+    public async Task A_player_asking_again_while_the_first_segment_is_still_coming_gets_the_transcode_already_making_it()
+    {
+        using var harness = new TranscodeDispatchHarness(gpu: false);
+        var worker = harness.Connect("node-a", maxGpu: 0, maxCpu: 2);
+        var firstSegmentReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Workers.OnStart = async (connectionId, job) =>
+        {
+            harness.Workers.Report(connectionId, job);
+            await firstSegmentReady.Task;
+            await harness.Workers.UploadAsync(job, job.Launch.StartSegment);
+        };
+        var decision = Decision(startSeconds: 40);
+        var key = decision.MediaItemId;
+
+        try
+        {
+            var asked = harness.Transcoder.StartTranscodeSessionAsync(harness.Source, harness.Output, decision, Ct);
+            var opening = await harness.NextJobAsync(1, on: worker);
+            var askedAgain = harness.Transcoder.StartTranscodeSessionAsync(harness.Source, harness.Output, SameRequest(decision), Ct);
+            await EventuallyAsync(() => harness.Messages.Any(message => message.StartsWith($"{key} was asked for again", StringComparison.Ordinal)), "the second request to join the first");
+            firstSegmentReady.SetResult();
+
+            (await askedAgain).Should().Be(await asked);
+            harness.Workers.Started.Should().ContainSingle().Which.Job.JobId.Should().Be(opening.JobId);
+            harness.Workers.Stopped.Should().BeEmpty();
+            File.Exists(Path.Combine(harness.Output, $"{key}_10.ts")).Should().BeTrue();
+            harness.Messages.Should().Contain($"{key} was asked for again with the same settings from segment 10 while its transcode runs; the player gets that transcode rather than a new one that starts over.");
+        }
+        finally
+        {
+            await harness.Transcoder.StopTranscodeSessionAsync(key);
+        }
+    }
+
+    [Fact]
+    public async Task Asking_for_the_same_title_with_other_settings_still_starts_a_new_transcode()
+    {
+        using var harness = new TranscodeDispatchHarness(gpu: false);
+        var worker = harness.Connect("node-a", maxGpu: 0, maxCpu: 2);
+        harness.Workers.OnStart = UploadsItsFirstSegment(harness);
+        var decision = Decision(startSeconds: 40);
+        var key = decision.MediaItemId;
+
+        try
+        {
+            await harness.Transcoder.StartTranscodeSessionAsync(harness.Source, harness.Output, decision, Ct);
+            var opening = await harness.NextJobAsync(1, on: worker);
+            var otherAudio = SameRequest(decision);
+            otherAudio.SelectedAudioStreamIndex = 2;
+
+            await harness.Transcoder.StartTranscodeSessionAsync(harness.Source, harness.Output, otherAudio, Ct);
+
+            (await harness.NextJobAsync(2, on: worker)).Decision.SelectedAudioStreamIndex.Should().Be(2);
+            harness.Workers.Stopped.Should().Equal((worker, opening.JobId));
+            harness.Messages.Should().NotContain(message => message.Contains("was asked for again", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await harness.Transcoder.StopTranscodeSessionAsync(key);
+        }
+    }
+
+    private static PlaybackDecisionVM SameRequest(PlaybackDecisionVM decision)
+    {
+        var again = Decision(decision.StartPositionSeconds);
+        again.MediaItemId = decision.MediaItemId;
+        return again;
     }
 
     [Fact]
