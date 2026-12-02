@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Vora.Application.Analysis;
 using Vora.Application.Iptv;
@@ -134,12 +135,7 @@ public class DvrPostProcessingWorker : BackgroundService
 
             if (transcodeSuccess && File.Exists(newPath))
             {
-                File.Delete(originalPath);
-
-                string markersJson = await RunComskipAndGetMarkersAsync(session, newPath, repo, notifier);
-
-                await FinalizeSessionInDatabaseAsync(session.Id, newPath, markersJson, repo);
-                _logger.LogInformation($"[DVR Post-Processor] Successfully finished '{session.Title}'.");
+                await FinishConvertedRecordingAsync(session, originalPath, newPath, repo, notifier);
             }
             else
             {
@@ -156,6 +152,24 @@ public class DvrPostProcessingWorker : BackgroundService
         {
             await notifier.NotifyDvrSessionsUpdatedAsync();
         }
+    }
+
+    internal async Task FinishConvertedRecordingAsync(IptvRecordingSession session, string originalPath, string newPath, IIptvRepository repo, IClientNotifier notifier)
+    {
+        try
+        {
+            File.Delete(originalPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "[DVR Post-Processor] '{Title}' was converted to {Converted}, but the original recording {Original} could not be deleted. The recording now plays from the MP4; delete the original by hand.",
+                session.Title, newPath, originalPath);
+        }
+
+        string markersJson = await RunComskipAndGetMarkersAsync(session, newPath, repo, notifier);
+
+        await FinalizeSessionInDatabaseAsync(session.Id, newPath, markersJson, repo);
+        _logger.LogInformation($"[DVR Post-Processor] Successfully finished '{session.Title}'.");
     }
 
     private async Task<bool> TranscodeRecordingAsync(string inputPath, string outputPath, ServerSetting settings, HardwareAccelerator? encoder, DvrEncodes.Encode? encoding)
@@ -248,7 +262,7 @@ public class DvrPostProcessingWorker : BackgroundService
         string txtPath = Path.ChangeExtension(videoPath, ".txt");
         string logPath = Path.ChangeExtension(videoPath, ".log");
         string logoPath = Path.ChangeExtension(videoPath, ".logo.txt");
-        string iniPath = Path.Combine(Path.GetDirectoryName(videoPath) ?? "/app/data/iptv/dvr", "comskip.ini");
+        string iniPath = ComskipIniPath(videoPath);
 
         string markersJson = "[]";
 
@@ -256,37 +270,12 @@ public class DvrPostProcessingWorker : BackgroundService
         {
             await File.WriteAllTextAsync(iniPath, "output_edl=1\noutput_default=0\n");
 
-            var comskipInfo = new ProcessStartInfo
-            {
-                FileName = "comskip",
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                WorkingDirectory = Path.GetDirectoryName(videoPath)
-            };
-            comskipInfo.ArgumentList.Add("--quiet");
-            comskipInfo.ArgumentList.Add($"--ini={iniPath}");
-            comskipInfo.ArgumentList.Add(videoPath);
-
-            using var comskipProc = Process.Start(comskipInfo);
+            using var comskipProc = Process.Start(ComskipStartInfo(videoPath));
             if (comskipProc != null) await comskipProc.WaitForExitWithTimeoutAsync(ComskipTimeout, _logger);
 
             if (File.Exists(edlPath))
             {
-                var markers = new List<object>();
-                var lines = await File.ReadAllLinesAsync(edlPath);
-
-                foreach (var line in lines)
-                {
-                    var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (parts.Length >= 2 &&
-                        double.TryParse(parts[0], out double start) &&
-                        double.TryParse(parts[1], out double end))
-                    {
-                        markers.Add(new { start = start, end = end });
-                    }
-                }
-
-                markersJson = JsonSerializer.Serialize(markers);
+                markersJson = MarkersFromEdl(await File.ReadAllLinesAsync(edlPath));
             }
         }
         catch (Exception ex)
@@ -303,6 +292,41 @@ public class DvrPostProcessingWorker : BackgroundService
         }
 
         return markersJson;
+    }
+
+    internal static string ComskipIniPath(string videoPath) => Path.ChangeExtension(videoPath, ".comskip.ini");
+
+    internal static ProcessStartInfo ComskipStartInfo(string videoPath)
+    {
+        var comskipInfo = new ProcessStartInfo
+        {
+            FileName = "comskip",
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            WorkingDirectory = Path.GetDirectoryName(videoPath)
+        };
+        comskipInfo.ArgumentList.Add("--quiet");
+        comskipInfo.ArgumentList.Add($"--ini={ComskipIniPath(videoPath)}");
+        comskipInfo.ArgumentList.Add(videoPath);
+        return comskipInfo;
+    }
+
+    internal static string MarkersFromEdl(IEnumerable<string> lines)
+    {
+        var markers = new List<object>();
+
+        foreach (var line in lines)
+        {
+            var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2 &&
+                double.TryParse(parts[0], CultureInfo.InvariantCulture, out double start) &&
+                double.TryParse(parts[1], CultureInfo.InvariantCulture, out double end))
+            {
+                markers.Add(new { start = start, end = end });
+            }
+        }
+
+        return JsonSerializer.Serialize(markers);
     }
 
     private async Task FinalizeSessionInDatabaseAsync(Guid sessionId, string newPath, string markersJson, IIptvRepository repo)
