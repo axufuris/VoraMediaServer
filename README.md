@@ -12,7 +12,10 @@ profiles, plugins, and scheduled visual templates.
 - **Real-time:** SignalR (`/hubs/Vora`)
 - **Frontend:** React + TypeScript + Vite + Tailwind (`Vora.Web`)
 - **Container:** Single Docker image bundling the API and React client;
-  FFmpeg + Comskip included for transcoding and DVR commercial detection
+  FFmpeg + Comskip included for transcoding and DVR commercial detection.
+  An optional, smaller **transcode worker** image lets other machines'
+  GPUs take playback transcodes (see
+  [Optional: transcode workers](#optional-transcode-workers))
 
 ## Running Vora
 
@@ -288,6 +291,155 @@ Intel tone-maps HDR on the GPU. AMD does too through Vulkan where the
 card supports it; otherwise it decodes and encodes on the GPU and
 tone-maps on the CPU.
 
+### Optional: transcode workers
+
+Vora can hand playback transcodes to **other machines**: a gaming PC
+with an NVIDIA card, a few mini PCs with Intel graphics, or the GPU
+nodes of a Kubernetes cluster. Each one runs the small transcode worker
+image, `ghcr.io/axufuris/vora-transcode-worker`. The worker connects
+out to your server: nothing connects to the worker, it opens no ports
+and it never touches the database. Clients only ever talk to the
+server; the worker sends each finished piece of video back to it.
+
+The server still makes every decision. When a stream needs a transcode
+and a worker has a free slot, the worker runs it; otherwise the server
+runs it as it always has. If a worker is stopped or drops off mid-stream,
+the stream carries on from the server (or another worker) after a short
+pause. Live TV, DVR, scrub-bar thumbnails and intro/credit detection stay
+on the server. Workers are off unless you turn them on.
+
+Workers arrive in the first release after 1.4.0. Until then they are only
+in the `:qa` builds, and the worker's `:latest` tag doesn't exist yet.
+
+**1. On the server**, add three variables and restart the container:
+
+| Variable | Value |
+| --- | --- |
+| `Workers__Enabled` | `true` lets workers connect. |
+| `Workers__JoinToken` | A long random string, e.g. the output of `openssl rand -hex 32`. Every worker needs the same value. Treat it like a password. |
+| `Workers__Dispatch` | `true` sends transcodes to workers. With `false`, workers connect and show in the log, but every transcode still runs on the server, which is a safe way to check a new worker first. |
+
+The server's log then says `Transcode workers can connect at
+/hubs/workers with the join token.` (and, with dispatch on, `Playback
+transcodes go to a transcode worker with a free slot, else run on this
+server`). Leave **Hardware acceleration** and **Hardware encoding** on
+under **System Settings → Core → Transcoding** (they are on by default),
+even if the server has no GPU of its own: they are what sends a video
+encode to a worker's GPU.
+
+**2. On each worker machine**, run the worker with its GPU passed in.
+With an NVIDIA card (the NVIDIA Container Toolkit on Linux, or Docker
+Desktop on Windows):
+
+```bash
+docker run -d \
+  --name vora-worker \
+  --restart unless-stopped \
+  --gpus all \
+  -e Vora__ServerUrl=http://192.168.1.10:8080 \
+  -e Vora__JoinToken=the-same-string-as-the-server \
+  -e Vora__WorkerName=gaming-pc \
+  -v /mnt/media/movies:/media/movies:ro \
+  -v /mnt/media/shows:/media/shows:ro \
+  ghcr.io/axufuris/vora-transcode-worker:latest
+```
+
+For an Intel or AMD GPU, use `--device /dev/dri` in place of
+`--gpus all`. The same worker in a `docker-compose.yml`:
+
+```yaml
+services:
+  vora-worker:
+    image: ghcr.io/axufuris/vora-transcode-worker:latest
+    container_name: vora-worker
+    restart: unless-stopped
+    environment:
+      Vora__ServerUrl: "http://192.168.1.10:8080"
+      Vora__JoinToken: "the-same-string-as-the-server"
+      Vora__WorkerName: "gaming-pc"
+    volumes:
+      - /mnt/media/movies:/media/movies:ro
+      - /mnt/media/shows:/media/shows:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu, video]
+    # Intel or AMD instead of the deploy block:
+    # devices:
+    #   - /dev/dri:/dev/dri
+```
+
+The worker's variables:
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `Vora__ServerUrl` | yes | The server's address as the worker reaches it: `http://<server-ip>:8080` on your network, or your `https://` address. |
+| `Vora__JoinToken` | yes | The server's `Workers__JoinToken`. |
+| `Vora__WorkerName` | no | The name in the server's log. Defaults to the container's host name. |
+| `Vora__MaxGpuTranscodes` | no | How many transcodes it runs on its GPU at once. Default `2`. |
+| `Vora__MaxCpuTranscodes` | no | How many it runs on its CPU at once. Default `0`: the worker only takes GPU work, and remuxes stay on the server. CPU slots take remuxes, a transcode whose GPU attempt failed, and video encodes when the server's **Hardware encoding** is off. |
+| `Vora__PathMappings` | no | Where the server's media folders are on this worker, when they are mounted at other paths (below). |
+| `PUID` / `PGID` | no | The user the worker runs as, as on the server. Defaults `99` / `100`. |
+| `Vora__TempDirectory` | no | Scratch space for the video before it is sent to the server; each piece is deleted once sent. Default `/tmp/vora-worker`. |
+
+**How the worker reads your media.** Pick whichever is easiest:
+
+- **Mount the media at the same paths as the server** (`/media/movies`,
+  `/media/shows`, …), read-only, as in the examples. The worker reads the
+  files directly. Best for speed.
+- **Mount it at other paths** and tell the worker where, one
+  `server path => worker path` per line, e.g.
+  `Vora__PathMappings: "/media/movies => /mnt/nas/movies"`. In compose,
+  several lines go in a block: `Vora__PathMappings: |` followed by one
+  mapping per indented line.
+- **Mount nothing.** The worker streams each file from the server over
+  the network instead. It works anywhere, at the cost of the file's
+  bitrate on your network for each stream.
+
+**Run the same version as the server.** Use `:latest` on both, or the
+same version number on both, and update them together. A worker of
+another version is refused, and its log names both versions.
+
+**Check it worked.** The worker's log shows its GPU test (`Hardware
+test: NVIDIA (NVENC) … encoded a test clip`) and then `Registered with
+http://192.168.1.10:8080/ as worker …`. The server's log shows
+`Transcode worker gaming-pc (version …) joined`. Play something that
+needs a transcode: the server logs `The transcode of … goes to transcode
+worker gaming-pc on a GPU slot.`, and **Playback info** in the player
+shows the worker's encoder. To try a machine before connecting it, run
+the self-test, which tests its GPUs and a sample transcode and prints a
+report (`--device /dev/dri` for Intel or AMD):
+
+```bash
+docker run --rm --gpus all ghcr.io/axufuris/vora-transcode-worker:latest self-test
+```
+
+If the worker's log says the server **refused the join token**, the two
+tokens differ; if it says the server **doesn't accept transcode
+workers**, the server is missing `Workers__Enabled=true` or the token,
+or is still on an older image.
+
+**Through a reverse proxy.** On your own network, point workers at the
+server's own address and skip the proxy. A worker that has to come in
+through your HTTPS address needs the proxy to pass WebSockets and to
+accept uploads of several megabytes each, one per few seconds of video:
+on Nginx and Nginx Proxy Manager, set `client_max_body_size 100m;`
+(Nginx's default of 1 MB refuses them).
+The worker's join token, your media and the transcoded video all travel
+over that connection, so use HTTPS for anything outside your home
+network.
+
+**Where it runs.** Linux with Docker and any NVIDIA, Intel or AMD GPU.
+Windows with Docker Desktop for an NVIDIA card (Intel and AMD GPUs
+aren't reachable from Docker on Windows). Docker on macOS has no GPU.
+On Kubernetes, run one worker per GPU node as a DaemonSet; see
+[`docs/distributed-transcoding.md`](docs/distributed-transcoding.md).
+Stopping or updating a worker moves its streams to the server or another
+worker; nothing needs to be drained by hand.
+
 ### Unraid
 
 Unraid users typically install both containers from **Apps → Add
@@ -383,6 +535,32 @@ what makes CUDA work here). To pin a specific GPU, you can still add a
 `NVIDIA_VISIBLE_DEVICES` variable set to its UUID from `nvidia-smi`, but
 leave `NVIDIA_DRIVER_CAPABILITIES` alone — narrowing it drops
 `libcuda.so.1` and breaks transcoding.
+
+**Transcode workers on Unraid.** To let other machines take transcodes
+(see [Optional: transcode workers](#optional-transcode-workers)), open
+the Vora container's template, click **Show more settings**, and set
+**Transcode Workers: Enabled** to `true`, **Transcode Workers: Join
+Token** to a long random string and **Transcode Workers: Dispatch** to
+`true`. An older template has no such fields: use **Add another Path,
+Port, Variable, Label or Device** → **Variable** for each of
+`Workers__Enabled`, `Workers__JoinToken` and `Workers__Dispatch`.
+
+To run a worker on another Unraid server, add a container by hand
+(**Docker → Add Container**):
+
+| Field | Value |
+| --- | --- |
+| Name | `vora-worker` |
+| Repository | `ghcr.io/axufuris/vora-transcode-worker:latest` (the same tag as the server) |
+| Network Type | `bridge` (anything that can reach the Vora server) |
+| Extra Parameters | `--runtime=nvidia` for an NVIDIA card (with the **Nvidia-Driver** plugin) |
+| Device | `/dev/dri` for an Intel or AMD GPU |
+| Variable: `Vora__ServerUrl` | `http://<vora-server-ip>:8080` |
+| Variable: `Vora__JoinToken` | the Vora server's join token |
+| Variable: `Vora__WorkerName` | a name for this machine, e.g. `tower-2` |
+| Path: `/media/movies` | the movies share, Access Mode `Read Only` (repeat for each library, at the same container paths as the Vora server) |
+
+The worker needs no appdata and no ports.
 
 ### Behind a reverse proxy
 
@@ -649,6 +827,10 @@ published to GHCR as
 - **QA builds** — every push to `main` publishes `:qa` and `:qa-<short-sha>`.
   Not for production.
 
+The transcode worker, `ghcr.io/axufuris/vora-transcode-worker`, is built
+from the same commit and published with exactly the same tags, so a
+worker on the server's tag always matches it.
+
 From 1.0, breaking changes (schema, endpoints, plugin contracts) only land in a
 major release; minor releases add features and patch releases fix bugs. Read
 the release notes before upgrading.
@@ -700,6 +882,10 @@ Project documentation lives under [`docs/`](docs/). Highlights:
   device tracking
 - [`docs/streaming.md`](docs/streaming.md) — playback decision and HLS
   session output
+- [`docs/hardware-acceleration.md`](docs/hardware-acceleration.md) —
+  NVIDIA, Intel and AMD transcoding and the GPU tests
+- [`docs/distributed-transcoding.md`](docs/distributed-transcoding.md) —
+  transcode workers: how jobs reach them, failover, and Kubernetes
 - [`docs/subtitles.md`](docs/subtitles.md) — how subtitles reach the
   player, the extraction cache, and the Find Subtitles provider plugin
 - [`docs/iptv-and-dvr.md`](docs/iptv-and-dvr.md) — IPTV, EPG, and DVR
