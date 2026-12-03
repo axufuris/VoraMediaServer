@@ -488,7 +488,8 @@ public class IptvManager : IIptvManager
     {
         var sessionId = Path.GetFileName(session.SessionPath);
         var token = _tokenSigner.Sign(TimeshiftTokenScope, $"{session.SessionKey}:{sessionId}", TimeshiftTokenTtl);
-        return $"/api/streaming/hls/timeshift/{token}/{session.SessionKey}/{sessionId}/{PlaylistFileName}";
+        var playlist = File.Exists(Path.Combine(session.SessionPath, LiveMasterPlaylist.FileName)) ? LiveMasterPlaylist.FileName : PlaylistFileName;
+        return $"/api/streaming/hls/timeshift/{token}/{session.SessionKey}/{sessionId}/{playlist}";
     }
 
     private async Task LeaveAsync(Guid viewerKey)
@@ -684,7 +685,37 @@ public class IptvManager : IIptvManager
             throw;
         }
 
+        await DeclareTracksAsync(channel, run, segmentSeconds, label);
         return run;
+    }
+
+    private async Task DeclareTracksAsync(IptvChannel channel, TimeshiftRun run, int segmentSeconds, string label)
+    {
+        var first = Path.Combine(run.SessionPath, FirstSegmentFileName);
+        if (!File.Exists(first)) return;
+
+        var tracks = await _timeshiftVideo.ReadStreamTracksAsync(first);
+        if (tracks is not { HasVideo: true }) return;
+
+        var segmentBytes = new[] { FirstSegmentFileName, SecondSegmentFileName }
+            .Select(name => new FileInfo(Path.Combine(run.SessionPath, name)))
+            .Where(file => file.Exists)
+            .Select(file => file.Length);
+        var master = LiveMasterPlaylist.Build(PlaylistFileName, LiveMasterPlaylist.Bandwidth(segmentBytes, segmentSeconds), tracks.HasClosedCaptions);
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(run.SessionPath, LiveMasterPlaylist.FileName), master);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not write the master playlist of {Channel}; players get its media playlist.", channel.Name);
+            return;
+        }
+
+        if (tracks.HasClosedCaptions)
+        {
+            _logger.LogInformation("{Kind} of {Channel} carries closed captions, declared to players as CC1.", label, channel.Name);
+        }
     }
 
     // An encode takes a GPU or CPU slot. The slot is held from the moment it is chosen until the session

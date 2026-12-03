@@ -228,6 +228,60 @@ public sealed class TimeshiftVideoTests : IDisposable
             .Should().Equal("#EXTINF:4.000000,", "#EXTINF:4.000000,");
     }
 
+    [Fact]
+    public void Frames_carrying_a53_side_data_mean_the_channel_has_broadcast_captions()
+    {
+        const string json = """
+            { "frames": [
+                { "media_type": "video", "side_data_list": [ { "side_data_type": "ATSC A53 Part 4 Closed Captions" } ] },
+                { "media_type": "video", "side_data_list": [ { "side_data_type": "ATSC A53 Part 4 Closed Captions" } ] }
+            ] }
+            """;
+
+        TimeshiftVideo.ParseStreamTracks(json).Should().Be(new LiveStreamTracks(HasVideo: true, HasClosedCaptions: true));
+    }
+
+    [Fact]
+    public void Video_frames_without_caption_side_data_are_a_channel_without_captions()
+    {
+        const string json = """
+            { "frames": [ { "media_type": "video" }, { "media_type": "video", "side_data_list": [ { "side_data_type": "H.26[45] User Data Unregistered SEI message" } ] } ] }
+            """;
+
+        TimeshiftVideo.ParseStreamTracks(json).Should().Be(new LiveStreamTracks(HasVideo: true, HasClosedCaptions: false));
+    }
+
+    [Fact]
+    public void A_segment_with_no_video_frames_is_audio_only()
+    {
+        TimeshiftVideo.ParseStreamTracks("""{ "frames": [] }""").Should().Be(new LiveStreamTracks(HasVideo: false, HasClosedCaptions: false));
+        TimeshiftVideo.ParseStreamTracks("").Should().BeNull();
+        TimeshiftVideo.ParseStreamTracks("""{ "streams": [] }""").Should().BeNull();
+    }
+
+    [Fact]
+    public void The_caption_probe_reads_only_the_first_frames_of_the_first_video_stream()
+    {
+        TimeshiftVideo.TrackProbeArguments("/t/seg_000.ts").Should().Equal(
+            "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#30",
+            "-show_entries", "frame=media_type:frame_side_data=side_data_type", "-of", "json", "/t/seg_000.ts");
+    }
+
+    [Fact]
+    public async Task Ffprobe_finds_the_captions_a_broadcast_carries_and_none_in_a_stream_without_them()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var captioned = await BroadcastCaptionSample.CreateAsync(_folder, seconds: 2, cancellationToken);
+        var plain = await High10Async(seconds: 2, cancellationToken);
+        var audioOnly = Path.Combine(_folder, "radio.ts");
+        await FfmpegTool.RunAsync(cancellationToken, "-f", "lavfi", "-i", "sine=duration=2", "-c:a", "aac", "-f", "mpegts", audioOnly);
+
+        (await Video().ReadStreamTracksAsync(captioned, cancellationToken)).Should().Be(new LiveStreamTracks(true, true));
+        (await Video().ReadStreamTracksAsync(plain, cancellationToken)).Should().Be(new LiveStreamTracks(true, false));
+        (await Video().ReadStreamTracksAsync(audioOnly, cancellationToken)).Should().Be(new LiveStreamTracks(false, false));
+    }
+
     private async Task<string> High10Async(int seconds, CancellationToken cancellationToken)
     {
         var path = Path.Combine(_folder, $"high10-{seconds}.ts");

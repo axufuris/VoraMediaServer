@@ -7,9 +7,12 @@ public sealed record TimeshiftVideoArguments(IReadOnlyList<string> BeforeInput, 
     public bool Encodes => Encoder is not null;
 }
 
+public sealed record LiveStreamTracks(bool HasVideo, bool HasClosedCaptions);
+
 public interface ITimeshiftVideo
 {
     Task<LiveVideoFormat?> ReadFormatAsync(string segmentPath, CancellationToken cancellationToken = default);
+    Task<LiveStreamTracks?> ReadStreamTracksAsync(string segmentPath, CancellationToken cancellationToken = default);
     /// <summary>
     /// How to encode a viewer's video: on the GPU while the server's limit has room, otherwise on the CPU
     /// (<paramref name="onCpu"/> asks for the CPU, as when the GPU just failed). Takes a slot, so call it

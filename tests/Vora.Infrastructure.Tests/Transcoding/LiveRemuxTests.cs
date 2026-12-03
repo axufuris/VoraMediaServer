@@ -58,9 +58,11 @@ public sealed class LiveRemuxTests : IAsyncDisposable
 
         var url = await Manager().StartLiveRemuxAsync(channel, upstream, _viewer, connectionLimit: 1);
 
-        url.Should().StartWith($"/api/streaming/hls/timeshift/").And.EndWith("/index.m3u8");
+        url.Should().StartWith($"/api/streaming/hls/timeshift/").And.EndWith("/master.m3u8");
         var session = SessionFolder(url);
         File.Exists(Path.Combine(session, "index.m3u8")).Should().BeTrue();
+        (await File.ReadAllTextAsync(Path.Combine(session, "master.m3u8"), cancellationToken))
+            .Should().Contain("CLOSED-CAPTIONS=NONE").And.NotContain("TYPE=CLOSED-CAPTIONS").And.EndWith("\nindex.m3u8\n");
         _coordinator.KindOfViewer(_viewer).Should().Be(LiveSessionKind.Remux);
         _tuners.ActiveCount(channel.PlaylistId).Should().Be(1);
         lock (_requests)
@@ -243,6 +245,23 @@ public sealed class LiveRemuxTests : IAsyncDisposable
             "-c:v", "libx264", "-preset", "veryfast", "-g", "50",
             "-c:a", "aac", path);
         return path;
+    }
+
+    [Fact]
+    public async Task A_stream_carrying_broadcast_captions_is_handed_out_as_a_master_playlist_that_declares_cc1()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var channel = Serve(await BroadcastCaptionSample.CreateAsync(_root, seconds: 48, cancellationToken));
+        var upstream = new IptvUpstream(channel.StreamUrl, IptvRequestPolicy.None);
+
+        var url = await Manager().StartLiveRemuxAsync(channel, upstream, _viewer, connectionLimit: 1);
+
+        url.Should().EndWith("/master.m3u8");
+        var master = await File.ReadAllTextAsync(Path.Combine(SessionFolder(url), "master.m3u8"), cancellationToken);
+        master.Should().Contain("#EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\",NAME=\"Closed captions\",INSTREAM-ID=\"CC1\"")
+            .And.Contain("CLOSED-CAPTIONS=\"cc\"")
+            .And.EndWith("\nindex.m3u8\n");
     }
 
     [Fact]
