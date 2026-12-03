@@ -137,7 +137,7 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
         await link.StopAsync(Ct);
 
         await EventuallyAsync(async () => (await ListAsync(admin)).Count == 0, "the worker to leave the list");
-        _logs.From<WorkerRegistry>().Should().Contain(log => log.Level == LogLevel.Information && log.Message == "Transcode worker node-a left: it disconnected.");
+        await EventuallyAsync(() => Task.FromResult(_logs.From<WorkerRegistry>().Any(log => log.Level == LogLevel.Information && log.Message == "Transcode worker node-a left: it disconnected.")), "the worker's leaving to be logged");
     }
 
     [Fact]
@@ -164,8 +164,8 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
         _clock.Advance(TimeSpan.FromSeconds(2));
         await EventuallyAsync(async () => (await ListAsync(admin)).Count == 0, "the silent worker to be dropped");
         await link.Closed.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-        _logs.From<WorkerRegistry>().Should().Contain(log =>
-            log.Message == "Transcode worker node-a left: no heartbeat for 16 s, so the server closed its connection.");
+        await EventuallyAsync(() => Task.FromResult(_logs.From<WorkerRegistry>().Any(log =>
+            log.Message == "Transcode worker node-a left: no heartbeat for 16 s, so the server closed its connection.")), "the dropped worker to be logged");
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
 
         (await run.WaitAsync(TimeSpan.FromSeconds(15), Ct)).Should().Be(0);
         await EventuallyAsync(async () => (await ListAsync(admin)).Count == 0, "the stopped worker to leave");
-        _logs.From<WorkerRegistry>().Should().Contain(log => log.Message == "Transcode worker node-a left: it disconnected.");
+        await EventuallyAsync(() => Task.FromResult(_logs.From<WorkerRegistry>().Any(log => log.Message == "Transcode worker node-a left: it disconnected.")), "the stopped worker's leaving to be logged");
     }
 
     [Fact]
