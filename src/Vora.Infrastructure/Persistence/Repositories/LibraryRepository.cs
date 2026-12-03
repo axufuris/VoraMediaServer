@@ -64,7 +64,8 @@ public class LibraryRepository : ILibraryRepository
 
     public Task ForgetRatingsChecksAsync(Guid libraryId) =>
         _context.MediaItems
-            .Where(m => m.LibraryId == libraryId && m.RatingsCheckedAt != null && (m is Movie || m is TvShow))
+            .Where(MediaCapabilities.HasProviderIdentity)
+            .Where(m => m.LibraryId == libraryId && m.RatingsCheckedAt != null)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.RatingsCheckedAt, (DateTime?)null));
 
     public async Task CleanUpOrphanedMediaAsync(Guid libraryId)
