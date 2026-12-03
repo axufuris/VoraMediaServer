@@ -10,8 +10,8 @@ export interface ProviderPreferences {
 }
 
 export const PROVIDER_PREFERENCES: Record<number, ProviderPreferences> = {
-    1: { metadata: ['tmdb_metadata', 'tvdb_metadata'], rating1: ['omdb_imdb', 'tmdb_rating'], rating2: ['omdb_rotten_tomatoes'], artwork: ['tmdb_artwork', 'fanart_artwork'] },
-    2: { metadata: ['tvdb_metadata', 'tmdb_metadata'], rating1: ['omdb_imdb', 'tmdb_rating'], rating2: ['omdb_rotten_tomatoes'], artwork: ['tvdb_artwork', 'tmdb_artwork', 'fanart_artwork'] },
+    1: { metadata: ['tmdb_metadata', 'tvdb_metadata'], rating1: ['omdb_imdb', 'tmdb_rating'], rating2: ['mdblist_rotten_tomatoes', 'omdb_metacritic'], artwork: ['tmdb_artwork', 'fanart_artwork'] },
+    2: { metadata: ['tvdb_metadata', 'tmdb_metadata'], rating1: ['omdb_imdb', 'tmdb_rating'], rating2: ['mdblist_rotten_tomatoes'], artwork: ['tvdb_artwork', 'tmdb_artwork', 'fanart_artwork'] },
 };
 
 const available = (id: string, options: ProviderOption[]) => options.some(o => o.id === id);

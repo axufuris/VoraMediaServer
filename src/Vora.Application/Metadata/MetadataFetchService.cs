@@ -18,6 +18,7 @@ public interface IMetadataFetchService
     Task<(decimal? Rating1, string? Name1, decimal? Rating2, string? Name2)> GetRatingsAsync(MediaItem item, CancellationToken cancellationToken = default);
     (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetRatingsInMetadata(MediaItem item, MetadataResult? metadata, string metadataProviderId);
     bool CanAskRatingsProviders(MediaLibrary library);
+    IReadOnlyDictionary<string, string> RatingSourceNames { get; }
 }
 
 public class MetadataFetchService : IMetadataFetchService
@@ -365,9 +366,17 @@ public class MetadataFetchService : IMetadataFetchService
 
         return AskAsync();
 
-        async Task<(decimal?, string?)> AskAsync() =>
-            (await provider.FetchRatingAsync(item.ImdbId, item.TmdbId, item.TvdbId, item.GetType().Name, cancellationToken), provider.RatingSourceName);
+        async Task<(decimal?, string?)> AskAsync()
+        {
+            var rating = await provider.FetchRatingAsync(item.ImdbId, item.TmdbId, item.TvdbId, item.GetType().Name, cancellationToken);
+            return rating == null && !provider.IsCurrentlyAvailable ? (null, null) : (rating, provider.RatingSourceName);
+        }
     }
+
+    public IReadOnlyDictionary<string, string> RatingSourceNames =>
+        _ratingsProviders
+            .GroupBy(provider => provider.Id)
+            .ToDictionary(group => group.Key, group => group.First().RatingSourceName);
 
     private static string MetadataProviderIdOf(MediaItem item) => item.Library?.MetadataProviderId ?? TmdbMetadataProviderId;
 

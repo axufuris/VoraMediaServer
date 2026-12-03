@@ -1088,7 +1088,7 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId)
+    public async Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null)
     {
         var providers = await _context.MediaLibraries
             .AsNoTracking()
@@ -1106,15 +1106,21 @@ public partial class MediaRepository : IMediaRepository
         // every night just burns the (small) daily quota. They become eligible again
         // after the recheck window in case a score appears later.
         var recheckCutoff = DateTime.UtcNow.AddDays(-RatingsRecheckDays);
+        var source1 = SourceNameOf(providers.ThirdPartyRating1ProviderId, ratingSourceNames);
+        var source2 = SourceNameOf(providers.ThirdPartyRating2ProviderId, ratingSourceNames);
 
         return await _context.MediaItems
             .Where(MediaCapabilities.HasProviderIdentity)
             .Where(m => m.LibraryId == libraryId
-                && ((wantsRating1 && m.ThirdPartyRating1 == null) || (wantsRating2 && m.ThirdPartyRating2 == null))
+                && ((wantsRating1 && (m.ThirdPartyRating1 == null || (source1 != null && m.ThirdPartyRating1Name != source1)))
+                    || (wantsRating2 && (m.ThirdPartyRating2 == null || (source2 != null && m.ThirdPartyRating2Name != source2))))
                 && (m.RatingsCheckedAt == null || m.RatingsCheckedAt < recheckCutoff))
             .Select(m => m.Id)
             .ToListAsync();
     }
+
+    private static string? SourceNameOf(string? providerId, IReadOnlyDictionary<string, string>? ratingSourceNames) =>
+        providerId != null && ratingSourceNames != null && ratingSourceNames.TryGetValue(providerId, out var name) ? name : null;
 
     private static readonly Expression<Func<Episode, bool>> FoundByAnIdOfItsOwn =
         e => (e.ImdbId != null && e.ImdbId != "") || (e.TvdbId != null && e.TvdbId != "");

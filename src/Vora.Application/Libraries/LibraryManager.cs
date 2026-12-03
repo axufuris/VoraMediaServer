@@ -155,6 +155,9 @@ public class LibraryManager : ILibraryManager
         _ => @"^(?<Title>.+)"
     };
 
+    private static bool SameProvider(string? current, string? requested) =>
+        string.Equals(string.IsNullOrWhiteSpace(current) ? null : current, string.IsNullOrWhiteSpace(requested) ? null : requested, StringComparison.Ordinal);
+
     public async Task UpdateLibraryAsync(Guid id, UpdateLibraryRequest request)
     {
         var library = await _repository.GetForUpdateAsync(id);
@@ -168,6 +171,8 @@ public class LibraryManager : ILibraryManager
         var pathsChanged = addedPaths.Any() || removedPaths.Any();
 
         bool artworkProviderChanged = library.ArtworkProviderId != request.ArtworkProviderId;
+        bool ratingsSourcesChanged = !SameProvider(library.ThirdPartyRating1ProviderId, request.ThirdPartyRating1ProviderId)
+            || !SameProvider(library.ThirdPartyRating2ProviderId, request.ThirdPartyRating2ProviderId);
         var localMetadataMode = request.LocalMetadataMode is int requestedMode
             ? LocalMetadataSettings.Mode(requestedMode, library.Type)
             : library.LocalMetadataMode;
@@ -205,6 +210,12 @@ public class LibraryManager : ILibraryManager
         library.ScannerRegex = ResolveScannerRegex(library.Type, request.ScannerRegex);
 
         await _repository.UpdateLibraryAsync(library);
+
+        if (ratingsSourcesChanged)
+        {
+            await _repository.ForgetRatingsChecksAsync(library.Id);
+            _taskQueueManager.QueueRefreshLibraryRatings(library.Id);
+        }
 
         if (removedPaths.Any())
         {

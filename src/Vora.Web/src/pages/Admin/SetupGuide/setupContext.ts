@@ -35,6 +35,7 @@ export const PLUGIN_FIELDS = {
     fanart: ['api_key'],
     mal: ['client_id'],
     omdb: ['api_key'],
+    mdbList: ['api_key'],
     openSubtitles: ['api_key', 'default_languages'],
     lastFm: ['api_key', 'api_secret'],
     genius: ['access_token'],

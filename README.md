@@ -654,6 +654,9 @@ in addition to the keys shown.
 | `tvdb_metadata` | The TV Database (TVDB) | `api_key`, `subscriber_pin` |
 | `tvdb_artwork` | TVDB Artwork | — |
 | `omdb_imdb` | OMDb — IMDb Ratings | `api_key` |
+| `omdb_metacritic` | OMDb — Metacritic (Critic), movies only | — *(uses the `omdb_imdb` key)* |
+| `mdblist_rotten_tomatoes` | MDbList — Rotten Tomatoes (Critic) | — *(uses the `mdblist_collection_sync` key)* |
+| `mdblist_rotten_tomatoes_audience` | MDbList — Rotten Tomatoes (Audience) | — *(uses the `mdblist_collection_sync` key)* |
 | `fanart_artwork` | Fanart.tv Artwork | `api_key` |
 | `fanart_music_artwork` | Fanart.tv Music Artwork | — |
 | `mediux_artwork` | MediUX Artwork | `api_key` |

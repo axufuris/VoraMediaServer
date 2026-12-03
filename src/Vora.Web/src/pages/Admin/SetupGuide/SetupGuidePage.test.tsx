@@ -153,7 +153,8 @@ describe('SetupGuidePage', () => {
         renderGuide();
 
         expect(await screen.findByRole('heading', { name: 'Ratings' })).toBeInTheDocument();
-        expect(screen.getByText(/1,000 lookups a day/)).toBeInTheDocument();
+        expect(screen.getByText(/Vora stops for the day when they run out/)).toBeInTheDocument();
+        expect(screen.getByText(/one lookup fills both Rotten Tomatoes scores/)).toBeInTheDocument();
     });
 
     it('tells the admin the Requests step can be skipped and where Request Servers are now, without leaving the guide', async () => {

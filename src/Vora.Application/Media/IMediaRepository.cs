@@ -72,7 +72,7 @@ public interface IMediaRepository
     Task<IEnumerable<Guid>> GetMediaIdsMissingArtworkAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetEnrichableMediaIdsAsync(Guid libraryId, DateTime? fullyRefreshedBefore = null, DateTime? ratingsCheckedBefore = null);
     Task MarkFullyRefreshedAsync(Guid mediaItemId);
-    Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId);
+    Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null);
     Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null);
     Task<MediaItem?> GetForRatingsRefreshAsync(Guid id);
     Task<List<Guid>> GetMediaIdsMissingTvdbIdAsync();

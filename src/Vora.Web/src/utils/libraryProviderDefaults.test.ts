@@ -14,7 +14,18 @@ describe('library provider defaults', () => {
     });
 
     it('leaves the second rating empty rather than repeating the first', () => {
-        expect(keepOrPick('omdb_rotten_tomatoes', options('tmdb_rating'), PROVIDER_PREFERENCES[1].rating2, 'tmdb_rating')).toBe('');
+        expect(keepOrPick('mdblist_rotten_tomatoes', options('tmdb_rating'), PROVIDER_PREFERENCES[1].rating2, 'tmdb_rating')).toBe('');
+    });
+
+    it('takes Rotten Tomatoes from MDbList when its key is saved', () => {
+        const ratings = options('omdb_imdb', 'omdb_metacritic', 'mdblist_rotten_tomatoes', 'tmdb_rating');
+        expect(keepOrPick('mdblist_rotten_tomatoes', ratings, PROVIDER_PREFERENCES[1].rating2, 'omdb_imdb')).toBe('mdblist_rotten_tomatoes');
+        expect(keepOrPick('mdblist_rotten_tomatoes', ratings, PROVIDER_PREFERENCES[2].rating2, 'omdb_imdb')).toBe('mdblist_rotten_tomatoes');
+    });
+
+    it('gives movies Metacritic from OMDb without an MDbList key, and shows nothing OMDb cannot fill', () => {
+        expect(keepOrPick('mdblist_rotten_tomatoes', options('omdb_imdb', 'omdb_metacritic', 'tmdb_rating'), PROVIDER_PREFERENCES[1].rating2, 'omdb_imdb')).toBe('omdb_metacritic');
+        expect(keepOrPick('mdblist_rotten_tomatoes', options('omdb_imdb', 'tmdb_rating'), PROVIDER_PREFERENCES[2].rating2, 'omdb_imdb')).toBe('');
     });
 
     it('respects None', () => {

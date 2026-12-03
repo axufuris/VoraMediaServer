@@ -59,7 +59,7 @@ export default function CreateLibrary() {
         excludeFilters: [],
         metadataProviderId: 'tmdb_metadata',
         thirdPartyRating1ProviderId: 'omdb_imdb',
-        thirdPartyRating2ProviderId: 'omdb_rotten_tomatoes',
+        thirdPartyRating2ProviderId: 'mdblist_rotten_tomatoes',
         artworkProviderId: 'tmdb_artwork',
         enableRealTimeWatching: true,
         findExtras: true,
@@ -126,12 +126,12 @@ export default function CreateLibrary() {
         if (newType === 1) {
             updates.metadataProviderId = 'tmdb_metadata';
             updates.thirdPartyRating1ProviderId = 'omdb_imdb';
-            updates.thirdPartyRating2ProviderId = 'omdb_rotten_tomatoes';
+            updates.thirdPartyRating2ProviderId = 'mdblist_rotten_tomatoes';
             updates.artworkProviderId = 'tmdb_artwork';
         } else if (newType === 2) {
             updates.metadataProviderId = 'tvdb_metadata';
             updates.thirdPartyRating1ProviderId = 'omdb_imdb';
-            updates.thirdPartyRating2ProviderId = 'omdb_rotten_tomatoes';
+            updates.thirdPartyRating2ProviderId = 'mdblist_rotten_tomatoes';
             updates.artworkProviderId = 'tvdb_artwork';
         } else if (newType === 3 || newType === 4) {
             updates.metadataProviderId = 'local_metadata';
