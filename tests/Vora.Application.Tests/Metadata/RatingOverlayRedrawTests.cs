@@ -56,13 +56,26 @@ public class RatingOverlayRedrawTests
     }
 
     [Fact]
-    public async Task A_score_the_provider_no_longer_has_is_taken_off_the_overlay()
+    public async Task A_score_its_own_source_answers_nothing_for_stays_on_the_overlay()
     {
         var movie = Movie(rating2: 88m, name2: "Rotten Tomatoes");
 
-        await _service.ApplyRatingsAsync(movie, (7.4m, "TMDB", null, "Rotten Tomatoes"), forceOverride: false);
+        await _service.ApplyRatingsAsync(movie, (7.4m, "TMDB", null, "Rotten Tomatoes"), forceOverride: true);
+
+        movie.ThirdPartyRating2.Should().Be(88m);
+        movie.ThirdPartyRating2Name.Should().Be("Rotten Tomatoes");
+        movie.LastOverlayGeneratedAt.Should().Be(OverlayDrawn);
+    }
+
+    [Fact]
+    public async Task A_score_from_a_source_the_library_no_longer_uses_is_taken_off_the_overlay()
+    {
+        var movie = Movie(rating2: 88m, name2: "Rotten Tomatoes");
+
+        await _service.ApplyRatingsAsync(movie, (7.4m, "TMDB", null, "Metacritic"), forceOverride: false);
 
         movie.ThirdPartyRating2.Should().BeNull();
+        movie.ThirdPartyRating2Name.Should().BeNull();
         movie.LastOverlayGeneratedAt.Should().BeNull();
     }
 

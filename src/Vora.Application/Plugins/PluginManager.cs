@@ -35,12 +35,13 @@ public class PluginManager(
         foreach (var plugin in plugins)
         {
             var isEnabledStr = await settingsRepo.GetPluginSettingAsync(plugin.Id, EnabledSettingKey);
-            var definitions = plugin.GetSettingDefinitions().ToList();
+            var settingsOwner = SettingsOwnerOf(plugin);
+            var definitions = settingsOwner.GetSettingDefinitions().ToList();
 
             var requiresConfiguration = false;
             if (definitions.Count > 0)
             {
-                var saved = await settingsRepo.GetAllPluginSettingsAsync(plugin.Id);
+                var saved = await settingsRepo.GetAllPluginSettingsAsync(settingsOwner.Id);
                 requiresConfiguration = RequiresConfiguration(definitions, saved);
             }
 
@@ -244,15 +245,19 @@ public class PluginManager(
 
     private async Task<bool> HasAllRequiredSettingsAsync(IVoraPlugin plugin)
     {
-        var required = plugin.GetSettingDefinitions().Where(def => def.Required).ToList();
+        var settingsOwner = SettingsOwnerOf(plugin);
+        var required = settingsOwner.GetSettingDefinitions().Where(def => def.Required).ToList();
         if (required.Count == 0)
         {
             return true;
         }
 
-        var savedSettings = await settingsRepo.GetAllPluginSettingsAsync(plugin.Id);
+        var savedSettings = await settingsRepo.GetAllPluginSettingsAsync(settingsOwner.Id);
         return required.All(def => IsSatisfied(def, savedSettings));
     }
+
+    private IVoraPlugin SettingsOwnerOf(IVoraPlugin plugin) =>
+        plugin.SettingsFromPluginId is { } ownerId && plugins.FirstOrDefault(p => p.Id == ownerId) is { } owner ? owner : plugin;
 
     private static string ResolveExternalIdLabel(IVoraPlugin plugin) => plugin switch
     {

@@ -62,6 +62,12 @@ public class LibraryRepository : ILibraryRepository
         await _context.SaveChangesAsync();
     }
 
+    public Task ForgetRatingsChecksAsync(Guid libraryId) =>
+        _context.MediaItems
+            .Where(MediaCapabilities.HasProviderIdentity)
+            .Where(m => m.LibraryId == libraryId && m.RatingsCheckedAt != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.RatingsCheckedAt, (DateTime?)null));
+
     public async Task CleanUpOrphanedMediaAsync(Guid libraryId)
     {
         var library = await _context.MediaLibraries.FindAsync(libraryId);

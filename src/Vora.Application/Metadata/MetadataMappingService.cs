@@ -202,7 +202,7 @@ public class MetadataMappingService : IMetadataMappingService
                 item.ThirdPartyRating1Name = ratingsData.Name1;
                 updated = true;
             }
-            else if (ratingsData.Name1 != null && (item.ThirdPartyRating1 != null || item.ThirdPartyRating1Name != null))
+            else if (ratingsData.Name1 != null && item.ThirdPartyRating1Name != ratingsData.Name1 && (item.ThirdPartyRating1 != null || item.ThirdPartyRating1Name != null))
             {
                 item.ThirdPartyRating1 = null;
                 item.ThirdPartyRating1Name = null;
@@ -217,7 +217,7 @@ public class MetadataMappingService : IMetadataMappingService
                 item.ThirdPartyRating2Name = ratingsData.Name2;
                 updated = true;
             }
-            else if (ratingsData.Name2 != null && (item.ThirdPartyRating2 != null || item.ThirdPartyRating2Name != null))
+            else if (ratingsData.Name2 != null && item.ThirdPartyRating2Name != ratingsData.Name2 && (item.ThirdPartyRating2 != null || item.ThirdPartyRating2Name != null))
             {
                 item.ThirdPartyRating2 = null;
                 item.ThirdPartyRating2Name = null;

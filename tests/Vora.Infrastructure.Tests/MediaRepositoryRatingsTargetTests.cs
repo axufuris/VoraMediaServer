@@ -42,7 +42,7 @@ public class MediaRepositoryRatingsTargetTests
     public async Task Targets_items_missing_the_second_rating_when_a_second_provider_is_configured()
     {
         using var db = NewContext();
-        var libraryId = SeedLibrary(db, "tmdb_rating", "omdb_rotten_tomatoes");
+        var libraryId = SeedLibrary(db, "tmdb_rating", "mdblist_rotten_tomatoes");
         var bothSet = AddMovie(db, libraryId, "Both", 7m, 80m);
         var missingSecond = AddMovie(db, libraryId, "MissingRT", 7m, null);
         var missingFirst = AddMovie(db, libraryId, "MissingTmdb", null, 80m);
@@ -54,6 +54,27 @@ public class MediaRepositoryRatingsTargetTests
         Assert.Contains(missingSecond.Id, ids);
         Assert.Contains(missingFirst.Id, ids);
         Assert.DoesNotContain(bothSet.Id, ids);
+    }
+
+    [Fact]
+    public async Task Targets_items_whose_score_came_from_a_source_the_library_no_longer_uses()
+    {
+        using var db = NewContext();
+        var libraryId = SeedLibrary(db, "tmdb_rating", "mdblist_rotten_tomatoes");
+        var current = AddMovie(db, libraryId, "Current", 7m, 89m);
+        current.ThirdPartyRating1Name = "TMDB";
+        current.ThirdPartyRating2Name = "Rotten Tomatoes";
+        var oldSource = AddMovie(db, libraryId, "OldSource", 7m, 64m);
+        oldSource.ThirdPartyRating1Name = "TMDB";
+        oldSource.ThirdPartyRating2Name = "Metacritic";
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var sources = new Dictionary<string, string> { ["tmdb_rating"] = "TMDB", ["mdblist_rotten_tomatoes"] = "Rotten Tomatoes" };
+
+        var ids = (await repo.GetMediaIdsMissingRatingsAsync(libraryId, sources)).ToHashSet();
+
+        Assert.Contains(oldSource.Id, ids);
+        Assert.DoesNotContain(current.Id, ids);
     }
 
     [Fact]

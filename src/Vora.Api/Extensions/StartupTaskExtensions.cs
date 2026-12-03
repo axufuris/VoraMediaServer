@@ -24,6 +24,7 @@ public static class StartupTaskExtensions
         await EnsureServerSettingsAsync(app);
         await CheckStorageFoldersAsync(app);
         await SeedPluginSettingsFromEnvironmentAsync(app);
+        await MoveLibrariesOffRetiredRatingsProvidersAsync(app);
         await RefreshVoraPosterAddressesAsync(app);
         await PreloadIptvEpgCacheAsync(app);
     }
@@ -39,6 +40,20 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not move collections to the current version of their Vora poster; they keep the address they have.");
+        }
+    }
+
+    private static async Task MoveLibrariesOffRetiredRatingsProvidersAsync(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<Vora.Application.Metadata.IRetiredRatingsProviders>().MoveLibrariesOffAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not move libraries off the retired OMDb Rotten Tomatoes ratings provider; pick a new Third Party Rating in each library's settings.");
         }
     }
 

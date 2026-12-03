@@ -177,7 +177,7 @@ public class MetadataManager : IMetadataManager
         // — instead of re-spending the quota on already-rated items every pass.
         var ids = forceOverride
             ? await _repository.GetEnrichableMediaIdsAsync(libraryId, ratingsCheckedBefore: checkedBefore)
-            : await _repository.GetMediaIdsMissingRatingsAsync(libraryId);
+            : await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames);
 
         var finished = await ProcessLibraryItemsUntilAsync(libraryId, ids, "ratings", id => RefreshRatingsAsync(id, forceOverride), cancellationToken);
         if (!finished)
@@ -291,7 +291,7 @@ public class MetadataManager : IMetadataManager
         var metaIds = (await _repository.GetMediaIdsMissingMetadataAsync(libraryId)).ToList();
         var metaSet = metaIds.ToHashSet();
         var artSet = (await _repository.GetMediaIdsMissingArtworkAsync(libraryId)).ToHashSet();
-        var ratSet = (await _repository.GetMediaIdsMissingRatingsAsync(libraryId)).ToHashSet();
+        var ratSet = (await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames)).ToHashSet();
 
         var ordered = new List<Guid>(metaIds);
         var seen = new HashSet<Guid>(metaIds);

@@ -11,6 +11,7 @@ public interface ILibraryRepository
     Task<Guid> CreateLibraryAsync(MediaLibrary library);
     Task<IEnumerable<MediaLibrary>> GetAllLibrariesAsync();
     Task UpdateLibraryAsync(MediaLibrary library);
+    Task ForgetRatingsChecksAsync(Guid libraryId);
     Task CleanUpOrphanedMediaAsync(Guid libraryId);
     Task DeleteLibraryAsync(Guid id, CancellationToken cancellationToken = default);
 }

@@ -292,6 +292,51 @@ public class LibraryManagerTests
         await thumbnails.DidNotReceive().PurgeLibraryThumbnailsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
+    private Vora.Domain.Entities.Library.MediaLibrary RatedMovies()
+    {
+        var library = new Vora.Domain.Entities.Library.MediaLibrary
+        {
+            Id = Guid.NewGuid(),
+            Name = "Movies",
+            Type = LibraryType.Movie,
+            FolderPaths = new List<string> { "/media/movies" },
+            ThirdPartyRating1ProviderId = "tmdb_rating",
+            ThirdPartyRating2ProviderId = "omdb_metacritic"
+        };
+        _repo.GetForUpdateAsync(library.Id).Returns(library);
+        return library;
+    }
+
+    [Fact]
+    public async Task Choosing_a_new_rating_source_asks_the_librarys_titles_again()
+    {
+        var library = RatedMovies();
+
+        await _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest
+        {
+            Name = "Movies", FolderPaths = new List<string> { "/media/movies" },
+            ThirdPartyRating1ProviderId = "tmdb_rating", ThirdPartyRating2ProviderId = "mdblist_rotten_tomatoes"
+        });
+
+        await _repo.Received(1).ForgetRatingsChecksAsync(library.Id);
+        _queue.Received(1).QueueRefreshLibraryRatings(library.Id, false, null);
+    }
+
+    [Fact]
+    public async Task Saving_a_library_with_the_same_rating_sources_asks_nothing_again()
+    {
+        var library = RatedMovies();
+
+        await _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest
+        {
+            Name = "Movies", FolderPaths = new List<string> { "/media/movies" },
+            ThirdPartyRating1ProviderId = "tmdb_rating", ThirdPartyRating2ProviderId = "omdb_metacritic"
+        });
+
+        await _repo.DidNotReceive().ForgetRatingsChecksAsync(Arg.Any<Guid>());
+        _queue.DidNotReceive().QueueRefreshLibraryRatings(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTime?>());
+    }
+
     [Fact]
     public async Task A_home_video_library_never_looks_for_intros_or_credits()
     {

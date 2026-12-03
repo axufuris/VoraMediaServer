@@ -54,7 +54,7 @@ export function RatingsStep({ plugins, onPluginsChanged, serverId, goTo }: Setup
             <SetupPluginCard
                 pluginId="omdb_imdb"
                 title="OMDb"
-                subtitle="IMDb, Rotten Tomatoes and Metacritic scores, from one key"
+                subtitle="IMDb scores, and Metacritic scores for movies, from one key"
                 recommended="Recommended"
                 fieldKeys={PLUGIN_FIELDS.omdb}
                 plugin={findPlugin(plugins, 'omdb_imdb')}
@@ -62,7 +62,18 @@ export function RatingsStep({ plugins, onPluginsChanged, serverId, goTo }: Setup
                 onChanged={onPluginsChanged}
                 note={<WhyNote>The free key allows 1,000 lookups a day, so a large library takes a few days to get every score. Vora stops for the day when they run out and picks up the rest on later library scans.</WhyNote>}
             />
-            <WhyNote>New libraries show IMDb and Rotten Tomatoes scores by default, which come from OMDb. Without an OMDb key, Vora uses the TMDB score instead.</WhyNote>
+            <SetupPluginCard
+                pluginId="mdblist_collection_sync"
+                title="MDbList"
+                subtitle="Rotten Tomatoes critic and audience scores, for movies and shows"
+                recommended="Recommended"
+                fieldKeys={PLUGIN_FIELDS.mdbList}
+                plugin={findPlugin(plugins, 'mdblist_collection_sync')}
+                serverId={serverId}
+                onChanged={onPluginsChanged}
+                note={<WhyNote>The free key allows 1,000 lookups a day, and one lookup fills both Rotten Tomatoes scores. The same key fills collections from MDbList lists.</WhyNote>}
+            />
+            <WhyNote>New libraries show IMDb and Rotten Tomatoes scores by default: IMDb from OMDb, Rotten Tomatoes from MDbList. Without an MDbList key, movie libraries show Metacritic from OMDb instead. Without an OMDb key, Vora uses the TMDB score.</WhyNote>
         </>
     );
 }

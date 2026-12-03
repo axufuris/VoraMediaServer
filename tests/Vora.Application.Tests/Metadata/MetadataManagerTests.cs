@@ -228,7 +228,7 @@ public class MetadataManagerTests
         var idA = Guid.NewGuid();
         var idB = Guid.NewGuid();
         // Non-force ratings refresh targets only items still missing a rating.
-        _media.GetMediaIdsMissingRatingsAsync(libId).Returns(new[] { idA, idB });
+        _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>()).Returns(new[] { idA, idB });
         // GetForRatingsRefreshAsync returns null for both → RefreshRatingsAsync no-ops
         _media.GetForRatingsRefreshAsync(Arg.Any<Guid>()).Returns((Vora.Domain.Entities.Media.MediaItem?)null);
 

@@ -15,6 +15,7 @@ public interface IVoraPlugin
     string? LatestVersionApiUrl => null;
     string? DocumentationUrl => null;
     string? ExternalConfigurationHint => null;
+    string? SettingsFromPluginId => null;
     bool IsAiPlugin => false;
     int ContractVersion => 1;
 

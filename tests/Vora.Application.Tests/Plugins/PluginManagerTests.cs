@@ -285,6 +285,24 @@ public class PluginManagerTests
     }
 
     [Fact]
+    public async Task GetPluginOptionsAsync_offers_a_plugin_that_borrows_another_plugins_key_only_once_that_key_is_saved()
+    {
+        var owner = MakePlugin("mdblist_collection_sync", type: "Collection_Sync", definitions: new List<PluginSettingDefinitionDto>
+        {
+            new() { Key = "api_key", Required = true }
+        });
+        var borrower = MakePlugin("mdblist_rotten_tomatoes", type: "Ratings");
+        borrower.SettingsFromPluginId.Returns("mdblist_collection_sync");
+        _settings.GetAllPluginSettingsAsync("mdblist_collection_sync").Returns(new Dictionary<string, string>());
+
+        (await Build(owner, borrower).GetPluginOptionsAsync("Ratings")).Should().BeEmpty();
+
+        _settings.GetAllPluginSettingsAsync("mdblist_collection_sync").Returns(new Dictionary<string, string> { ["api_key"] = "key" });
+
+        (await Build(owner, borrower).GetPluginOptionsAsync("Ratings")).Select(o => o.Id).Should().Equal("mdblist_rotten_tomatoes");
+    }
+
+    [Fact]
     public async Task GetPluginOptionsAsync_includes_plugin_with_no_required_settings()
     {
         var plugin = MakePlugin("p1", type: "Metadata", definitions: new List<PluginSettingDefinitionDto>());
