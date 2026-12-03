@@ -15,6 +15,19 @@ No splitting behaviour is set globally. A query that loads two or more collectio
 - Combine `Take`/`Skip` with a split query only after an `OrderBy` on a unique key. Each split query reruns the filter, and without a stable order each one can pick different rows.
 - `PostgresDatabase.NewContext()` turns the warning into an exception, so a database test that runs an unsplit query fails. `PostgresQuerySplittingTests` covers the queries that needed it: the user lists, playlist summaries, titles waiting for an embedding, and the duplicate-show merge.
 
+## Row limits need an order
+
+A `Take` or `Skip` in a query runs after an `OrderBy`. Without one Postgres returns whichever rows it reaches first, and EF logs `RowLimitingOperationWithoutOrderByWarning` on every run. QA logged it on 2026-12-03: Home's Popular row ran one such query on every load, and five more were found in the music recommendations, the genre page and More from this Director. Pick the order the feature means; never order by `Id` alone as a silencer:
+
+- most recently liked first for liked tracks (`MostRecentlyLikedAsync`);
+- most played first for a genre's top songs and its genre page (`GlobalPlays`, unknown counts last);
+- `EF.Functions.Random()` for a sample meant to vary, such as genre radio's pool;
+- newest first for More from this Director.
+
+A query whose rows are already limited by a list of ids, like the Popular row's second read, takes no `Take` at all.
+
+`PostgresDatabase.NewContext()` throws on this warning too, and `PostgresRowLimitOrderTests` covers the queries fixed for it.
+
 ## The detail page in two queries
 
 A split query runs once per collection, so a projection with many lists costs many queries. `GET /api/media/{id}` (`MediaRepository.GetMediaDetailsAsync`) is two:

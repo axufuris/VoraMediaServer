@@ -30,7 +30,7 @@ public sealed class PostgresDatabase : IAsyncLifetime
     public VoraDbContext NewContext(params IInterceptor[] interceptors) =>
         new(new DbContextOptionsBuilder<VoraDbContext>()
             .UseNpgsql(_connectionString, npgsql => npgsql.UseVector())
-            .ConfigureWarnings(w => w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))
+            .ConfigureWarnings(w => w.Throw(RelationalEventId.MultipleCollectionIncludeWarning, CoreEventId.RowLimitingOperationWithoutOrderByWarning))
             .AddInterceptors(interceptors)
             .Options);
 

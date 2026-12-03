@@ -76,10 +76,10 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
             query = context.MediaItems.AsNoTracking().Where(m => popularOrder.Contains(m.Id));
         }
 
-        var items = await query
-            .Select(LibraryItemVM.ProjectionFor(profileId, context.UserMediaStates, context.UserMediaRatings))
-            .Take(maxItems)
-            .ToListAsync();
+        var projected = query.Select(LibraryItemVM.ProjectionFor(profileId, context.UserMediaStates, context.UserMediaRatings));
+        var items = popularOrder is null
+            ? await projected.Take(maxItems).ToListAsync()
+            : await projected.ToListAsync();
 
         if (popularOrder != null)
         {
