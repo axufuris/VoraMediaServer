@@ -3,10 +3,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import OverlayEditor from './OverlayEditor';
 
-const mocks = vi.hoisted(() => ({ getTemplateByMediaType: vi.fn(), saveTemplate: vi.fn(), triggerGlobalSync: vi.fn(), alert: vi.fn(), confirm: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getTemplateByMediaType: vi.fn(), saveTemplate: vi.fn(), triggerGlobalSync: vi.fn(), alert: vi.fn(), confirm: vi.fn(), getLibraries: vi.fn(), getLibraryById: vi.fn() }));
 
 vi.mock('../../../api/Streaming/overlayService', () => ({
     overlayService: { getTemplateByMediaType: mocks.getTemplateByMediaType, saveTemplate: mocks.saveTemplate, deleteTemplate: vi.fn(), triggerGlobalSync: mocks.triggerGlobalSync },
+}));
+vi.mock('../../../api/Media/libraryService', () => ({
+    libraryService: { getLibraries: mocks.getLibraries, getLibraryById: mocks.getLibraryById },
 }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: mocks.alert }) }));
 
@@ -18,6 +21,35 @@ class NoopResizeObserver {
 
 const renderEditor = () => render(<MemoryRouter><OverlayEditor /></MemoryRouter>);
 
+interface TestLibrary {
+    id: string;
+    name: string;
+    type: string;
+    thirdPartyRating1ProviderId?: string;
+    thirdPartyRating2ProviderId?: string;
+}
+
+const serveLibraries = (libraries: TestLibrary[]) => {
+    mocks.getLibraries.mockResolvedValue(libraries.map(({ id, name, type }) => ({ id, name, type, isBeingWatched: false })));
+    mocks.getLibraryById.mockImplementation((id: string) => Promise.resolve(libraries.find(library => library.id === id)));
+};
+
+const measureTheCanvas = () => {
+    // jsdom lays nothing out, and the editor draws badges only once it has measured its canvas.
+    const measured: { mockRestore: () => void }[] = [];
+
+    beforeEach(() => {
+        measured.push(
+            vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300),
+            vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(450),
+        );
+    });
+
+    afterEach(() => {
+        measured.splice(0).forEach(spy => spy.mockRestore());
+    });
+};
+
 describe('the overlay editor', () => {
     beforeEach(() => {
         mocks.getTemplateByMediaType.mockReset();
@@ -26,6 +58,9 @@ describe('the overlay editor', () => {
         mocks.triggerGlobalSync.mockReset().mockResolvedValue(undefined);
         mocks.alert.mockReset().mockResolvedValue(undefined);
         mocks.confirm.mockReset().mockResolvedValue(false);
+        mocks.getLibraries.mockReset();
+        mocks.getLibraryById.mockReset();
+        serveLibraries([]);
         vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     });
 
@@ -89,19 +124,7 @@ describe('the overlay editor', () => {
     });
 
     describe('the Multi-Audio tag', () => {
-        // jsdom lays nothing out, and the editor draws badges only once it has measured its canvas.
-        const measured: { mockRestore: () => void }[] = [];
-
-        beforeEach(() => {
-            measured.push(
-                vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300),
-                vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(450),
-            );
-        });
-
-        afterEach(() => {
-            measured.splice(0).forEach(spy => spy.mockRestore());
-        });
+        measureTheCanvas();
 
         const savedLayouts = () => mocks.saveTemplate.mock.calls.map(([payload]: [{ targetMediaType: string; configurationJson: string }]) => ({
             target: payload.targetMediaType,
@@ -176,6 +199,68 @@ describe('the overlay editor', () => {
                 { target: 'TvShow', types: ['resolution'] },
                 { target: 'Season', types: ['resolution'] },
             ]);
+        });
+    });
+
+    describe('the ratings cluster preview', () => {
+        measureTheCanvas();
+
+        const cluster = JSON.stringify([{ type: 'composite_ratings', xPct: 0.8, yPct: 0.2, widthPct: 0.15, heightPct: 0.35 }]);
+        const ratingBadges = () => Array.from(screen.getByTestId('overlay-canvas').querySelectorAll('img[src^="/Overlays/Rating/"]')).map(img => img.getAttribute('src'));
+        const movies = { id: 'movies', name: 'Movies', type: 'Movie', thirdPartyRating1ProviderId: 'tmdb_rating', thirdPartyRating2ProviderId: 'mdblist_rotten_tomatoes' };
+        const shows = { id: 'shows', name: 'Test Shows', type: 'TvShow', thirdPartyRating1ProviderId: 'omdb_imdb', thirdPartyRating2ProviderId: '' };
+
+        beforeEach(() => {
+            mocks.getTemplateByMediaType.mockImplementation((type: string) =>
+                Promise.resolve({ id: `${type}-template`, targetMediaType: type, configurationJson: cluster }));
+        });
+
+        it('starts on the sources the movie libraries use, and says which they are', async () => {
+            serveLibraries([movies, shows]);
+            renderEditor();
+
+            expect(await screen.findByText('Movies: TMDB, then Rotten Tomatoes')).toBeInTheDocument();
+            expect(screen.queryByText(/Test Shows/)).toBeNull();
+            expect(ratingBadges()).toEqual(['/Overlays/Rating/Vora.png', '/Overlays/Rating/TMDb.png', '/Overlays/Rating/RT-Crit-Fresh.png']);
+            expect(screen.getByLabelText('Top · server rating (preview)')).toHaveDisplayValue('Vora');
+            expect(screen.getByLabelText('Middle · library rating 1 (preview)')).toHaveDisplayValue('TMDb');
+            expect(screen.getByLabelText('Bottom · library rating 2 (preview)')).toHaveDisplayValue('Rotten Tomatoes (Critic)');
+        });
+
+        it('draws no badge for a library rating with no source', async () => {
+            serveLibraries([movies, shows]);
+            renderEditor();
+            await screen.findByText('Movies: TMDB, then Rotten Tomatoes');
+
+            fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value: 'Season' } });
+
+            await waitFor(() => expect(screen.getByText('Test Shows: IMDb, then nothing')).toBeInTheDocument());
+            await waitFor(() => expect(ratingBadges()).toEqual(['/Overlays/Rating/Vora.png', '/Overlays/Rating/IMDb.png']));
+            expect(screen.getByLabelText('Bottom · library rating 2 (preview)')).toHaveDisplayValue('None');
+        });
+
+        it('says when no library of the canvas kind exists', async () => {
+            serveLibraries([movies]);
+            renderEditor();
+            await screen.findByText('Movies: TMDB, then Rotten Tomatoes');
+
+            fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value: 'Episode' } });
+
+            await waitFor(() => expect(screen.getByText(/No TV libraries yet/)).toBeInTheDocument());
+            await waitFor(() => expect(ratingBadges()).toEqual(['/Overlays/Rating/Vora.png']));
+        });
+
+        it('lets the admin try other badges in the preview without saving them', async () => {
+            serveLibraries([movies]);
+            renderEditor();
+            await screen.findByText('Movies: TMDB, then Rotten Tomatoes');
+
+            fireEvent.change(screen.getByLabelText('Middle · library rating 1 (preview)'), { target: { value: '/Overlays/Rating/IMDb.png' } });
+
+            expect(ratingBadges()).toEqual(['/Overlays/Rating/Vora.png', '/Overlays/Rating/IMDb.png', '/Overlays/Rating/RT-Crit-Fresh.png']);
+            fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+            await waitFor(() => expect(mocks.saveTemplate).toHaveBeenCalled());
+            expect(JSON.parse(mocks.saveTemplate.mock.calls[0][0].configurationJson)).toEqual(JSON.parse(cluster));
         });
     });
 

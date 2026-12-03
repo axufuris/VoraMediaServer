@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Rnd } from 'react-rnd';
 import { useParams } from 'react-router-dom';
 import { overlayService } from '../../../api/Streaming/overlayService';
+import { libraryService, type MediaLibrary } from '../../../api/Media/libraryService';
 import { useDialog } from '../../../dialogs';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../../components/Common/Modal';
@@ -196,6 +197,53 @@ const PREVIEW_OPTIONS: Record<BadgeType, { label: string, path: string }[]> = {
     composite_ratings: []
 };
 
+const VORA_RATING_BADGE = '/Overlays/Rating/Vora.png';
+
+const COMPOSITE_SLOTS = ['Top · server rating (preview)', 'Middle · library rating 1 (preview)', 'Bottom · library rating 2 (preview)'];
+
+const RATING_SOURCES: Record<string, { name: string; badge: string }> = {
+    omdb_imdb: { name: 'IMDb', badge: 'IMDb' },
+    tmdb_rating: { name: 'TMDB', badge: 'TMDb' },
+    omdb_metacritic: { name: 'Metacritic', badge: 'Metacritic' },
+    mdblist_rotten_tomatoes: { name: 'Rotten Tomatoes', badge: 'Rotten Tomatoes (Critic)' },
+    mdblist_rotten_tomatoes_audience: { name: 'Rotten Tomatoes Audience', badge: 'Rotten Tomatoes (Audience)' },
+    omdb_rotten_tomatoes: { name: 'Rotten Tomatoes', badge: 'Rotten Tomatoes (Critic)' },
+};
+
+const ratingSourceName = (providerId?: string) => providerId ? RATING_SOURCES[providerId]?.name ?? providerId : undefined;
+
+const ratingBadgePath = (providerId?: string) => {
+    const badge = providerId ? RATING_SOURCES[providerId]?.badge : undefined;
+    return PREVIEW_OPTIONS.critic_rating.find(option => option.label === badge)?.path ?? '';
+};
+
+const describeRatingSources = (library: MediaLibrary) => {
+    const first = ratingSourceName(library.thirdPartyRating1ProviderId);
+    const second = ratingSourceName(library.thirdPartyRating2ProviderId);
+    return first || second ? `${first ?? 'nothing'}, then ${second ?? 'nothing'}` : 'no ratings';
+};
+
+const CANVAS_LIBRARIES: Record<MediaType, { type: string; kind: string }> = {
+    Movie: { type: 'Movie', kind: 'movie' },
+    TvShow: { type: 'TvShow', kind: 'TV' },
+    Season: { type: 'TvShow', kind: 'TV' },
+    Episode: { type: 'TvShow', kind: 'TV' },
+};
+
+const ratingSourcesKey = (library: MediaLibrary) => `${library.thirdPartyRating1ProviderId ?? ''}|${library.thirdPartyRating2ProviderId ?? ''}`;
+
+function commonestRatingSources(libraries: MediaLibrary[]) {
+    const counts = new Map<string, number>();
+    libraries.forEach(library => counts.set(ratingSourcesKey(library), (counts.get(ratingSourcesKey(library)) ?? 0) + 1));
+    return libraries.reduce<MediaLibrary | undefined>((best, library) =>
+        !best || (counts.get(ratingSourcesKey(library)) ?? 0) > (counts.get(ratingSourcesKey(best)) ?? 0) ? library : best, undefined);
+}
+
+function compositeDefaults(libraries: MediaLibrary[]) {
+    const sources = commonestRatingSources(libraries);
+    return [VORA_RATING_BADGE, ratingBadgePath(sources?.thirdPartyRating1ProviderId), ratingBadgePath(sources?.thirdPartyRating2ProviderId)];
+}
+
 const BACKGROUNDS: Record<MediaType, string> = {
     Movie: '/Overlays/Examples/JohnWick.png',
     Season: '/Overlays/Examples/TheMandalorianSeason.png',
@@ -213,6 +261,14 @@ export default function OverlayEditor() {
     const [previewSize, setPreviewSize] = useState<PreviewSize>('large');
     const preview = PREVIEW_SIZES.find(size => size.value === previewSize) ?? PREVIEW_SIZES[0];
     const editable = preview.width === null;
+    const [libraryLoad, setLibraryLoad] = useState<{ serverId?: string; libraries?: MediaLibrary[]; failed?: boolean } | null>(null);
+    const loadedForThisServer = libraryLoad?.serverId === serverId ? libraryLoad : null;
+    const libraries = loadedForThisServer?.libraries ?? null;
+    const librariesFailed = loadedForThisServer?.failed ?? false;
+    const canvasLibraries = CANVAS_LIBRARIES[mediaType];
+    const ratedLibraries = (libraries ?? []).filter(library => library.type === canvasLibraries.type);
+    const defaultCompositeImages = compositeDefaults(ratedLibraries);
+    const compositeImages = (el: OverlayElement) => el.previewImages ?? defaultCompositeImages;
 
     const canvasRef = useRef<HTMLDivElement>(null);
     const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
@@ -247,6 +303,20 @@ export default function OverlayEditor() {
     }, [mediaType]);
 
     useEffect(() => {
+        let cancelled = false;
+        libraryService.getLibraries(serverId)
+            .then(summaries => Promise.all(summaries
+                .filter(summary => Object.values(CANVAS_LIBRARIES).some(canvas => canvas.type === summary.type))
+                .map(summary => libraryService.getLibraryById(summary.id, serverId))))
+            .then(found => { if (!cancelled) setLibraryLoad({ serverId, libraries: found }); })
+            .catch(error => {
+                console.error('Failed to load the libraries\' rating sources:', error);
+                if (!cancelled) setLibraryLoad({ serverId, failed: true });
+            });
+        return () => { cancelled = true; };
+    }, [serverId]);
+
+    useEffect(() => {
         const loadTemplate = async () => {
             try {
                 const template = await overlayService.getTemplateByMediaType(mediaType, serverId);
@@ -265,21 +335,9 @@ export default function OverlayEditor() {
                             heightPct: el.heightPct
                         };
 
-                        if (el.type === 'composite_ratings') {
-                            return {
-                                ...base,
-                                previewImages: [
-                                    '/Overlays/Rating/Vora.png',
-                                    '/Overlays/Rating/RT-Aud-Fresh.png',
-                                    '/Overlays/Rating/RT-Crit-Fresh.png'
-                                ]
-                            };
-                        } else {
-                            return {
-                                ...base,
-                                previewImage: PREVIEW_OPTIONS[el.type as BadgeType][0].path
-                            };
-                        }
+                        return el.type === 'composite_ratings'
+                            ? base
+                            : { ...base, previewImage: PREVIEW_OPTIONS[el.type as BadgeType][0].path };
                     });
 
                     setElements(restoredElements);
@@ -306,11 +364,6 @@ export default function OverlayEditor() {
             setElements([...elements, {
                 id: nextElementId(),
                 type,
-                previewImages: [
-                    '/Overlays/Rating/Vora.png',
-                    '/Overlays/Rating/RT-Aud-Fresh.png',
-                    '/Overlays/Rating/RT-Crit-Fresh.png'
-                ],
                 xPct: 0.80, yPct: 0.20,
                 widthPct: 0.15, heightPct: 0.35
             }]);
@@ -339,11 +392,11 @@ export default function OverlayEditor() {
     };
 
     const updateCompositePreview = (id: string, slotIndex: number, imagePath: string) => {
-        const path = knownPreviewPath('critic_rating', imagePath);
-        if (!path) return;
+        const path = imagePath === '' ? '' : knownPreviewPath('critic_rating', imagePath);
+        if (path === undefined) return;
         setElements(elements.map(el => {
-            if (el.id !== id || !el.previewImages) return el;
-            const newImages = [...el.previewImages];
+            if (el.id !== id) return el;
+            const newImages = [...compositeImages(el)];
             newImages[slotIndex] = path;
             return { ...el, previewImages: newImages };
         }));
@@ -530,23 +583,32 @@ export default function OverlayEditor() {
 
                                         {el.type === 'composite_ratings' ? (
                                             <div className="flex flex-col gap-2 border-t border-[var(--vora-border-subtle)] pt-2">
-                                                <p className="text-xs leading-snug text-[var(--vora-text-muted)]">
-                                                    Posters show the server rating, then each library's Third Party Rating 1 and 2 (Libraries → the library → General). A score appears once its source has one for the title. The choices below only change this preview.
-                                                </p>
-                                                <span className="text-[10px] text-[var(--vora-text-muted)] uppercase">Top · server rating (preview)</span>
-                                                <select value={el.previewImages?.[0] || ''} onChange={(e) => updateCompositePreview(el.id, 0, e.target.value)} className="vora-input !py-1 text-xs">
-                                                    {PREVIEW_OPTIONS['critic_rating'].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
-                                                </select>
-
-                                                <span className="text-[10px] text-[var(--vora-text-muted)] uppercase">Middle · library rating 1 (preview)</span>
-                                                <select value={el.previewImages?.[1] || ''} onChange={(e) => updateCompositePreview(el.id, 1, e.target.value)} className="vora-input !py-1 text-xs">
-                                                    {PREVIEW_OPTIONS['critic_rating'].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
-                                                </select>
-
-                                                <span className="text-[10px] text-[var(--vora-text-muted)] uppercase">Bottom · library rating 2 (preview)</span>
-                                                <select value={el.previewImages?.[2] || ''} onChange={(e) => updateCompositePreview(el.id, 2, e.target.value)} className="vora-input !py-1 text-xs">
-                                                    {PREVIEW_OPTIONS['critic_rating'].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
-                                                </select>
+                                                <div className="flex flex-col gap-1 text-xs leading-snug text-[var(--vora-text-muted)]">
+                                                    {librariesFailed ? (
+                                                        <p className="m-0">Couldn't load the libraries' rating sources. The menus below only change this preview.</p>
+                                                    ) : libraries === null ? (
+                                                        <p className="m-0">Loading the libraries' rating sources…</p>
+                                                    ) : ratedLibraries.length === 0 ? (
+                                                        <p className="m-0">{`No ${canvasLibraries.kind} libraries yet. The menus below only change this preview.`}</p>
+                                                    ) : (
+                                                        <>
+                                                            <p className="m-0">Under the server rating, posters show:</p>
+                                                            <ul className="m-0 list-none p-0 text-[var(--vora-text-secondary)]">
+                                                                {ratedLibraries.map(library => <li key={library.id}>{`${library.name}: ${describeRatingSources(library)}`}</li>)}
+                                                            </ul>
+                                                            <p className="m-0">A badge appears once the title has a score from its source. Change these in Libraries → the library → General. The menus below only change this preview.</p>
+                                                        </>
+                                                    )}
+                                                </div>
+                                                {COMPOSITE_SLOTS.map((slotLabel, slot) => (
+                                                    <label key={slotLabel} className="flex flex-col gap-2">
+                                                        <span className="text-[10px] text-[var(--vora-text-muted)] uppercase">{slotLabel}</span>
+                                                        <select value={compositeImages(el)[slot] ?? ''} onChange={(e) => updateCompositePreview(el.id, slot, e.target.value)} className="vora-input !py-1 text-xs">
+                                                            <option value="">None</option>
+                                                            {PREVIEW_OPTIONS['critic_rating'].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
+                                                        </select>
+                                                    </label>
+                                                ))}
                                             </div>
                                         ) : (
                                             <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} className="vora-input !py-1 text-xs">
@@ -674,8 +736,9 @@ export default function OverlayEditor() {
                                     const font = Math.max(10 * scale, Math.min(rowH * 0.35, innerW * 0.45));
                                     return (
                                         <div className="w-full h-full flex flex-col pointer-events-none" style={{ gap: `${gap}px` }}>
-                                            {el.previewImages?.map((img, i) => {
-                                                const imgLower = (img ?? '').toLowerCase();
+                                            {compositeImages(el).map((img, i) => {
+                                                if (!img) return <div key={i} style={{ height: `${rowH}px` }} />;
+                                                const imgLower = img.toLowerCase();
                                                 const isRottenTomatoes = imgLower.includes('rt-') || imgLower.includes('rotten');
                                                 const isStar = imgLower.endsWith('star.png');
                                                 const dummyLabel = isStar ? "4.0" : isRottenTomatoes ? "82%" : "7.0";
