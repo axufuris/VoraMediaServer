@@ -283,4 +283,41 @@ public class LiveInputResolverTests
     {
         LiveInputResolver.IsHlsAddress(url).Should().Be(looked);
     }
+
+    private const string MasterWithSubtitles = """
+        #EXTM3U
+        #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="subs/en.m3u8?jwt=t1"
+        #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",DEFAULT=YES,URI="audio/en.m3u8?jwt=t1"
+        #EXT-X-STREAM-INF:BANDWIDTH=3321280,AUDIO="audio",SUBTITLES="subs"
+        3321280/playlist.m3u8?jwt=t1
+        """;
+
+    [Fact]
+    public async Task A_joined_channel_keeps_its_subtitle_playlist_so_the_feed_can_carry_it()
+    {
+        var stub = new StubUpstream()
+            .On(Path("/master.m3u8"), MasterWithSubtitles)
+            .On(Path("/3321280/playlist.m3u8"), Variant)
+            .OnBytes(Path("/seg_8.ts"), Segment(0, 30), "video/mp2t");
+
+        var input = await Resolver(stub).ResolveAsync(Upstream("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1"), TestContext.Current.CancellationToken);
+
+        input.Joined.Should().BeTrue();
+        input.Subtitles.Should().Be(new LiveSubtitles("https://stitcher.example.com/channel/abc/subs/en.m3u8?jwt=t1", "English", "en"));
+    }
+
+    [Fact]
+    public async Task A_channel_ffmpeg_reads_itself_gets_no_subtitles_because_nothing_could_time_them()
+    {
+        var stub = new StubUpstream()
+            .On(Path("/master.m3u8"), MasterWithSubtitles)
+            .On(Path("/3321280/playlist.m3u8"), Variant)
+            .OnBytes(Path("/seg_8.ts"), Segment(0, 30, withAudio: false), "video/mp2t");
+
+        var input = await Resolver(stub).ResolveAsync(Upstream("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1"), TestContext.Current.CancellationToken);
+
+        input.Joined.Should().BeFalse();
+        input.Subtitles.Should().BeNull();
+    }
+
 }

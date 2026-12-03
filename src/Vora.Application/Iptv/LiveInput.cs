@@ -2,7 +2,9 @@ using System.Diagnostics;
 
 namespace Vora.Application.Iptv;
 
-public sealed record LiveInput(string Url, string? AudioUrl = null, bool Hls = false, bool Joined = false)
+public sealed record LiveSubtitles(string Url, string Name, string? Language);
+
+public sealed record LiveInput(string Url, string? AudioUrl = null, bool Hls = false, bool Joined = false, LiveSubtitles? Subtitles = null)
 {
     public const int HlsReadTimeoutMicroseconds = 4_000_000;
     public const string StandardInput = "pipe:0";

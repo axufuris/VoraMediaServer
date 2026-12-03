@@ -94,4 +94,41 @@ public class HlsMasterPlaylistTests
 
         input?.AudioUrl.Should().EndWith("audio/audio/English/audio.m3u8?sid=s1&jwt=t1");
     }
+
+    [Fact]
+    public void The_subtitle_playlist_of_the_chosen_variant_comes_with_its_name_and_language()
+    {
+        var choice = HlsMasterPlaylist.Choose(StitchedMaster, Address);
+
+        choice!.Subtitles.Should().Be(new LiveSubtitles("https://cdn.example.com/stitch/hls/channel/abc/subtitle/subs/en/playlist.m3u8?sid=s1&jwt=t1", "English", "en"));
+    }
+
+    [Fact]
+    public void Forced_subtitles_are_passed_over_and_the_default_of_a_group_is_preferred()
+    {
+        const string master = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="Forced",FORCED=YES,DEFAULT=YES,URI="forced.m3u8",LANGUAGE="en"
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="Spanish",URI="es.m3u8",LANGUAGE="es"
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English",DEFAULT=YES,URI="en.m3u8",LANGUAGE="en"
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000,SUBTITLES="s"
+            video.m3u8
+            """;
+
+        HlsMasterPlaylist.Choose(master, Address)!.Subtitles!.Name.Should().Be("English");
+    }
+
+    [Fact]
+    public void A_variant_without_a_subtitle_group_brings_no_subtitles()
+    {
+        const string master = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English",URI="en.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000
+            video.m3u8
+            """;
+
+        HlsMasterPlaylist.Choose(master, Address)!.Subtitles.Should().BeNull();
+    }
+
 }

@@ -231,7 +231,7 @@ public class DvrRecordingService : IDvrRecordingService
             var process = new Process { StartInfo = BuildRecordingProcessInfo(input, upstream.Policy) };
             activeRec.AttachProcess(process);
             process.Start();
-            if (input.Joined) LiveInputFeed.Start(process, (destination, feedToken) => _liveInputs.FeedAsync(input, upstream.Policy, destination, feedToken), _logger);
+            if (input.Joined) LiveInputFeed.Start(process, (destination, feedToken) => _liveInputs.FeedAsync(input, upstream.Policy, destination, cancellationToken: feedToken), _logger);
 
             var stderrTask = DrainStandardErrorAsync(process, token);
 

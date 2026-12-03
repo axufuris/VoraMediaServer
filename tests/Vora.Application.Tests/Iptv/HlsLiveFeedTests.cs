@@ -148,4 +148,52 @@ public class HlsLiveFeedTests
         aes.Key = key;
         return aes.EncryptCbc(plain, iv, PaddingMode.PKCS7);
     }
+
+    private sealed class Captions : ILiveCaptionSink
+    {
+        public long? Start { get; private set; }
+        public List<LiveCaptionCue> Cues { get; } = [];
+
+        public void Started(long joinedVideoStart) => Start ??= joinedVideoStart;
+
+        public void Add(IReadOnlyList<LiveCaptionCue> cues) => Cues.AddRange(cues);
+    }
+
+    [Fact]
+    public async Task Subtitle_segments_are_read_beside_their_video_and_put_on_the_joined_clock()
+    {
+        var start = 400 * TransportStreamJoiner.ClockRate;
+        const string subtitles = "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:4.267,\nsub_0.vtt\n#EXTINF:4.267,\nsub_1.vtt\n#EXT-X-ENDLIST\n";
+        var upstream = new StubUpstream()
+            .On(Path("channel.m3u8"), Playlist(0, 2, ended: true), "application/vnd.apple.mpegurl")
+            .On(Path("subs.m3u8"), subtitles, "application/vnd.apple.mpegurl")
+            .OnBytes(Path("seg_0.ts"), Segment(start, Frames), "video/mp2t")
+            .OnBytes(Path("seg_1.ts"), Segment(start + SegmentTicks, Frames), "video/mp2t")
+            .On(Path("sub_0.vtt"), "WEBVTT\n\n00:06:41.000 --> 00:06:42.000 line:90%\nOn the channel clock\n", "text/vtt")
+            .On(Path("sub_1.vtt"), "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:36000000,LOCAL:00:00:00.000\n\n00:00:05.500 --> 00:00:06.000\nMapped\n", "text/vtt");
+        var captions = new Captions();
+        using var output = new MemoryStream();
+
+        await Feed(upstream).CopyToAsync(Live, null, output, TestContext.Current.CancellationToken, "https://cdn.example.com/live/subs.m3u8", captions);
+
+        var second = TransportStreamJoiner.ClockRate;
+        captions.Start.Should().Be(10 * second + ReorderTicks);
+        captions.Cues.Should().Equal(
+            new LiveCaptionCue(11 * second, 12 * second, "line:90%", "On the channel clock"),
+            new LiveCaptionCue(15 * second + second / 2, 16 * second, string.Empty, "Mapped"));
+    }
+
+    [Fact]
+    public async Task Without_a_caption_sink_the_subtitle_playlist_is_never_asked_for()
+    {
+        var upstream = new StubUpstream()
+            .On(Path("channel.m3u8"), Playlist(0, 1, ended: true), "application/vnd.apple.mpegurl")
+            .OnBytes(Path("seg_0.ts"), Segment(400 * TransportStreamJoiner.ClockRate, Frames), "video/mp2t");
+        using var output = new MemoryStream();
+
+        await Feed(upstream).CopyToAsync(Live, null, output, TestContext.Current.CancellationToken, "https://cdn.example.com/live/subs.m3u8");
+
+        upstream.Requests.Select(request => request.RequestUri?.AbsolutePath).Should().NotContain("/live/subs.m3u8");
+    }
+
 }

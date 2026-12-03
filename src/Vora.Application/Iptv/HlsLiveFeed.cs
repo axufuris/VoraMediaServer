@@ -12,11 +12,13 @@ public sealed class HlsLiveFeed
 
     private const int MaxPlaylistBytes = 4 * 1024 * 1024;
     private const int MaxSegmentBytes = 64 * 1024 * 1024;
+    private const int MaxSubtitleBytes = 1024 * 1024;
     private const int MaxKeyBytes = 1024;
     private const int KeyLength = 16;
     private const int MaxCachedKeys = 32;
     private const int MaxCachedInitializations = 8;
     private const int AudioListingRetries = 3;
+    private const int SubtitleListingRetries = 1;
     private const int CopyBufferBytes = 81_920;
     private const int SegmentProbeBytes = 1024;
 
@@ -40,12 +42,13 @@ public sealed class HlsLiveFeed
         _logger = logger;
     }
 
-    public async Task CopyToAsync(string playlistUrl, string? audioPlaylistUrl, Stream destination, CancellationToken cancellationToken)
+    public async Task CopyToAsync(string playlistUrl, string? audioPlaylistUrl, Stream destination, CancellationToken cancellationToken, string? subtitlePlaylistUrl = null, ILiveCaptionSink? captions = null)
     {
         var joiner = new TransportStreamJoiner();
         long? next = null;
         long? failingSince = null;
         HlsMediaPlaylist? audio = null;
+        HlsMediaPlaylist? subtitles = null;
 
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -76,7 +79,13 @@ public sealed class HlsLiveFeed
                         audio = await AudioListingAsync(audioPlaylistUrl, audio, segment.Sequence, cancellationToken);
                         audioSegment = audio?.Segments.FirstOrDefault(listed => listed.Sequence == segment.Sequence);
                     }
-                    await CopySegmentAsync(segment, audioSegment, audioPlaylistUrl is not null, joiner, destination, cancellationToken);
+                    IReadOnlyList<LiveCaptionCue>? cues = null;
+                    if (subtitlePlaylistUrl is not null && captions is not null)
+                    {
+                        subtitles = await ListingAsync(subtitlePlaylistUrl, subtitles, segment.Sequence, SubtitleListingRetries, cancellationToken);
+                        cues = await CuesAsync(subtitles?.Segments.FirstOrDefault(listed => listed.Sequence == segment.Sequence), cancellationToken);
+                    }
+                    await CopySegmentAsync(segment, audioSegment, audioPlaylistUrl is not null, joiner, destination, cancellationToken, cues, captions);
                     next = segment.Sequence + 1;
                     wait = segment.Duration;
                 }
@@ -181,15 +190,40 @@ public sealed class HlsLiveFeed
 
     private async Task<HlsMediaPlaylist?> AudioListingAsync(string audioPlaylistUrl, HlsMediaPlaylist? known, long sequence, CancellationToken cancellationToken)
     {
-        var listing = known;
-        for (var attempt = 0; attempt <= AudioListingRetries; attempt++)
+        var listing = await ListingAsync(audioPlaylistUrl, known, sequence, AudioListingRetries, cancellationToken);
+        if (!Settled(listing, sequence))
         {
-            if (listing is not null && (listing.Segments.Any(segment => segment.Sequence == sequence) || listing.Segments.Count == 0 || listing.Segments[^1].Sequence > sequence)) return listing;
-            if (attempt > 0) await Task.Delay(PlaylistRetryDelay, cancellationToken);
-            listing = await ReadPlaylistAsync(audioPlaylistUrl, cancellationToken) ?? listing;
+            _logger.LogInformation("The audio of live HLS segment {Sequence} is not listed; that segment plays without sound.", sequence);
         }
-        _logger.LogInformation("The audio of live HLS segment {Sequence} is not listed; that segment plays without sound.", sequence);
         return listing;
+    }
+
+    private async Task<HlsMediaPlaylist?> ListingAsync(string playlistUrl, HlsMediaPlaylist? known, long sequence, int retries, CancellationToken cancellationToken)
+    {
+        var listing = known;
+        for (var attempt = 0; attempt <= retries; attempt++)
+        {
+            if (Settled(listing, sequence)) return listing;
+            if (attempt > 0) await Task.Delay(PlaylistRetryDelay, cancellationToken);
+            listing = await ReadPlaylistAsync(playlistUrl, cancellationToken) ?? listing;
+        }
+        return listing;
+    }
+
+    private static bool Settled(HlsMediaPlaylist? listing, long sequence) =>
+        listing is not null && (listing.Segments.Any(segment => segment.Sequence == sequence) || listing.Segments.Count == 0 || listing.Segments[^1].Sequence > sequence);
+
+    private async Task<IReadOnlyList<LiveCaptionCue>?> CuesAsync(HlsSegment? segment, CancellationToken cancellationToken)
+    {
+        if (segment is null) return null;
+        var data = segment.Key is null
+            ? (await DownloadAsync(segment.Address, MaxSubtitleBytes, ReadTimeout, cancellationToken))?.Data
+            : await ReadSegmentAsync(segment, cancellationToken);
+        if (data is null) return null;
+
+        var cues = WebVttCues.ParseOnStreamClock(Encoding.UTF8.GetString(data));
+        if (cues is null) _logger.LogDebug("Live HLS subtitle segment {Sequence} is not WebVTT; it is left out.", segment.Sequence);
+        return cues;
     }
 
     private async Task<byte[]?> InitializationAsync(HlsSegment segment, CancellationToken cancellationToken)
@@ -203,7 +237,7 @@ public sealed class HlsLiveFeed
         return download.Data;
     }
 
-    private async Task CopySegmentAsync(HlsSegment segment, HlsSegment? audioSegment, bool separateAudio, TransportStreamJoiner joiner, Stream destination, CancellationToken cancellationToken)
+    private async Task CopySegmentAsync(HlsSegment segment, HlsSegment? audioSegment, bool separateAudio, TransportStreamJoiner joiner, Stream destination, CancellationToken cancellationToken, IReadOnlyList<LiveCaptionCue>? cues = null, ILiveCaptionSink? captions = null)
     {
         var remux = separateAudio || segment.Initialization is not null;
         var data = await ReadTransportStreamAsync(segment, audioSegment, remux, cancellationToken);
@@ -219,8 +253,25 @@ public sealed class HlsLiveFeed
             _logger.LogDebug("Live HLS segment {Sequence} starts a new timeline and is placed straight after the previous one.", segment.Sequence);
         }
 
+        if (captions is not null)
+        {
+            if (joiner.VideoStart is { } videoStart) captions.Started(videoStart);
+            if (cues is { Count: > 0 }) captions.Add(OnJoinedClock(cues, joiner));
+        }
+
         await destination.WriteAsync(joined.AsMemory(), cancellationToken);
         await destination.FlushAsync(cancellationToken);
+    }
+
+    private static List<LiveCaptionCue> OnJoinedClock(IReadOnlyList<LiveCaptionCue> cues, TransportStreamJoiner joiner)
+    {
+        var joined = new List<LiveCaptionCue>(cues.Count);
+        foreach (var cue in cues)
+        {
+            if (joiner.OnJoinedClock(cue.Start) is not { } start) continue;
+            joined.Add(cue with { Start = start, End = start + (cue.End - cue.Start) });
+        }
+        return joined;
     }
 
     private async Task<byte[]?> KeyAsync(Uri address, CancellationToken cancellationToken)

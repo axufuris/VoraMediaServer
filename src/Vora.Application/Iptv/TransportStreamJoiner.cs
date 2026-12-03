@@ -33,7 +33,22 @@ public sealed class TransportStreamJoiner
 
     public bool Realigned { get; private set; }
 
+    public long? VideoStart { get; private set; }
+
     public void MarkGap() => _realign = true;
+
+    public static long Nearest(long ticks, long reference) => Unwrap(Wrapped(ticks), reference);
+
+    public static long OnTheWire(long ticks) => Wrapped(ticks);
+
+    public long? OnJoinedClock(long streamTicks) => _offset is { } offset ? Unwrap(Wrapped(streamTicks), _reference) + offset : null;
+
+    public static long? FirstVideoPresentation(byte[] segment)
+    {
+        if (Packets(segment) is not { } packets) return null;
+        var video = new TransportStreamJoiner().Measure(packets, out _).Values.Where(track => track.Timed && track.Kind == TrackKind.Video).ToList();
+        return video.Count == 0 ? null : video.Min(track => track.MinPresentation);
+    }
 
     public static Contents? Probe(byte[] segment)
     {
@@ -80,6 +95,7 @@ public sealed class TransportStreamJoiner
         _offset = offset;
         _realign = false;
         _reference = reference;
+        if (VideoStart is null && timed.Where(track => track.Kind == TrackKind.Video).Select(track => (long?)track.MinPresentation).Min() is { } videoFirst) VideoStart = videoFirst + offset;
         foreach (var track in timed) _end = Math.Max(_end, track.End() + offset);
 
         joined = packets;
@@ -315,6 +331,7 @@ public sealed class TransportStreamJoiner
         public TrackKind Kind { get; } = kind;
         public bool Timed { get; private set; }
         public long First { get; private set; }
+        public long MinPresentation { get; private set; }
         private long LastDecode { get; set; }
         private long LastPresentation { get; set; }
         private long MaxPresentation { get; set; }
@@ -331,6 +348,7 @@ public sealed class TransportStreamJoiner
             {
                 Timed = true;
                 First = decode;
+                MinPresentation = presentation;
                 MaxPresentation = presentation;
             }
             else
@@ -339,6 +357,7 @@ public sealed class TransportStreamJoiner
                 if (decodeStep > 0 && (MinDecodeStep == 0 || decodeStep < MinDecodeStep)) MinDecodeStep = decodeStep;
                 MaxPresentationStep = Math.Max(MaxPresentationStep, presentation - LastPresentation);
                 First = Math.Min(First, decode);
+                MinPresentation = Math.Min(MinPresentation, presentation);
                 MaxPresentation = Math.Max(MaxPresentation, presentation);
             }
             LastDecode = decode;
