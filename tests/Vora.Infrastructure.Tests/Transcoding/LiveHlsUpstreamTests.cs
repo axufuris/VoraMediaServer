@@ -19,6 +19,7 @@ namespace Vora.Infrastructure.Tests.Transcoding;
 public sealed class LiveHlsUpstreamTests : IAsyncDisposable
 {
     private const int SegmentSeconds = 2;
+    private const int PicturesPerSegment = SegmentSeconds * 25;
     private const string UnansweredSegment = "v06.ts";
 
     private static readonly LiveVideoLimits Roku = new(["h264", "hevc"], 42, ["baseline", "main", "high"]);
@@ -130,6 +131,124 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         Steps(video).Max().Should().BeLessThan(0.5, "the picture plays through the break");
         Steps(audio).Max().Should().BeLessThan(2.5, "the lost audio segment is a gap of its own length, no more");
         Math.Abs(video[^1] - audio[^1]).Should().BeLessThan(0.3, "losing the sound of one segment does not leave the rest of the sound behind or ahead of the picture");
+    }
+
+    public static TheoryData<string, LiveVideoLimits> CaptionedPlayers => new()
+    {
+        { "copied", Roku },
+        { "encoded", new LiveVideoLimits(["h264"], 30, ["baseline", "main"]) },
+    };
+
+    [Theory]
+    [MemberData(nameof(CaptionedPlayers))]
+    public async Task Subtitles_in_a_playlist_of_their_own_stay_on_their_pictures_through_a_break_and_a_lost_segment(string mode, LiveVideoLimits limits)
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var media = await StitchedMediaAsync(cancellationToken);
+        var channel = Serve(media, "/captioned.m3u8");
+
+        var url = await Manager().StartTimeshiftSessionAsync(channel.Id, Guid.NewGuid(), _profileId, limits);
+        var playlist = PlaylistOf(url);
+        await WaitForSecondsAsync(playlist, 22, TimeSpan.FromSeconds(90), cancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+        var session = Path.GetDirectoryName(playlist) ?? string.Empty;
+
+        url.Should().EndWith("/master.m3u8");
+        File.ReadAllText(Path.Combine(session, "master.m3u8")).Should().Contain("TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",LANGUAGE=\"en\"").And.Contain("SUBTITLES=\"subs\"");
+        var subtitles = File.ReadAllLines(Path.Combine(session, "subs.m3u8")).Where(line => line.Length > 0 && !line.StartsWith('#')).ToList();
+        subtitles.Count.Should().BeGreaterThanOrEqualTo(SegmentCount(playlist) - 1, "every video segment but the newest has its subtitle segment");
+
+        var pictures = PresentationTimes(playlist);
+        pictures[0].Should().BeApproximately(FirstPicture(Path.Combine(session, "seg_000.ts")), 0.001);
+        var cues = Cues(session, subtitles);
+        cues.Should().NotBeEmpty();
+        var firstIndex = _stitched.FindIndex(segment => segment.Name == cues[0].Text);
+        var checkedCues = 0;
+        foreach (var (start, text) in cues)
+        {
+            var index = _stitched.FindIndex(segment => segment.Name == text);
+            var joinedBefore = _stitched.Skip(firstIndex).Take(index - firstIndex).Count(segment => !segment.Lost);
+            if (joinedBefore * PicturesPerSegment >= pictures.Count) continue;
+            var expected = pictures[joinedBefore * PicturesPerSegment] + 0.5;
+            var clipChanges = Enumerable.Range(firstIndex + 1, Math.Max(0, index - firstIndex))
+                .Count(at => _stitched[at].Discontinuity || _stitched[at - 1].Lost);
+            if (mode == "copied" || clipChanges == 0)
+            {
+                start.Should().BeApproximately(expected, 0.03, $"{mode}: the caption of {text} starts half a second after that segment's first picture");
+            }
+            else
+            {
+                start.Should().BeInRange(expected - 0.03, expected + clipChanges * 0.12 + 0.03,
+                    $"{mode}: constant-rate output repeats a frame or two to fill the short gap at each clip change, so counting frames runs at most that far ahead of {text}'s first picture");
+            }
+            checkedCues++;
+        }
+        checkedCues.Should().BeGreaterThanOrEqualTo(9, "captions from before the break, the advert and after the lost segment are all checked");
+        cues.Select(cue => cue.Text).Should().NotContain(_stitched.Where(segment => segment.Lost).Select(segment => segment.Name), "a segment that never arrived brings no caption");
+        cues.Select(cue => cue.Text).Should().Contain(_stitched.First(segment => segment.Encrypted).Name, "the advert after the break has its caption too");
+    }
+
+    private static List<double> PresentationTimes(string playlist)
+    {
+        var folder = Path.GetDirectoryName(playlist) ?? string.Empty;
+        var times = new List<double>();
+        foreach (var name in File.ReadAllLines(playlist).Where(line => line.Length > 0 && !line.StartsWith('#')))
+        {
+            var stream = File.ReadAllBytes(Path.Combine(folder, name));
+            for (var at = 0; at + 188 <= stream.Length; at += 188)
+            {
+                var control = (stream[at + 3] >> 4) & 3;
+                if ((stream[at + 1] & 0x40) == 0 || (control & 1) == 0) continue;
+                var payload = (control & 2) != 0 ? at + 5 + stream[at + 4] : at + 4;
+                if (payload + 14 > at + 188 || stream[payload] != 0 || stream[payload + 1] != 0 || stream[payload + 2] != 1) continue;
+                if (stream[payload + 3] is < 0xE0 or > 0xEF || (stream[payload + 7] & 0x80) == 0) continue;
+                times.Add(ReadTimestamp(stream, payload + 9) / 90_000.0);
+            }
+        }
+        return times.Order().ToList();
+    }
+
+    private static double FirstPicture(string segment) =>
+        (TransportStreamJoiner.FirstVideoPresentation(File.ReadAllBytes(segment)) ?? throw new InvalidOperationException("no picture")) / 90_000.0;
+
+    private static List<(double Start, string Text)> Cues(string session, IEnumerable<string> subtitles)
+    {
+        var cues = new Dictionary<string, double>();
+        foreach (var name in subtitles)
+        {
+            var lines = File.ReadAllLines(Path.Combine(session, name));
+            var map = lines.First(line => line.StartsWith("X-TIMESTAMP-MAP=", StringComparison.Ordinal));
+            var mpegts = long.Parse(map.Split("MPEGTS:")[1].Split(',')[0], System.Globalization.CultureInfo.InvariantCulture) / 90_000.0;
+            for (var at = 0; at < lines.Length - 1; at++)
+            {
+                if (!lines[at].Contains("-->", StringComparison.Ordinal)) continue;
+                var local = TimeSpan.ParseExact(lines[at].Split(" --> ")[0], @"hh\:mm\:ss\.fff", System.Globalization.CultureInfo.InvariantCulture).TotalSeconds;
+                if (local > 0 || !cues.ContainsKey(lines[at + 1])) cues[lines[at + 1]] = mpegts + local;
+            }
+        }
+        return cues.Select(pair => (pair.Value, pair.Key)).OrderBy(cue => cue.Value).ToList();
+    }
+
+    private string SubtitlePlaylist()
+    {
+        _liveSince ??= DateTime.UtcNow;
+        var available = Math.Min(_stitched.Count, 3 + (int)((DateTime.UtcNow - _liveSince.Value).TotalSeconds / SegmentSeconds));
+        var first = Math.Max(0, available - 6);
+        var playlist = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:{SegmentSeconds}\n#EXT-X-MEDIA-SEQUENCE:{first}\n");
+        for (var index = first; index < available; index++)
+        {
+            if (_stitched[index].Discontinuity) playlist.Append("#EXT-X-DISCONTINUITY\n");
+            playlist.Append($"#EXTINF:{SegmentSeconds}.000000,\nsubs/{_stitched[index].Name}.vtt\n");
+        }
+        if (available == _stitched.Count) playlist.Append("#EXT-X-ENDLIST\n");
+        return playlist.ToString();
+    }
+
+    private static string SubtitleSegment(string media, string name)
+    {
+        var start = (TransportStreamJoiner.FirstVideoPresentation(File.ReadAllBytes(Path.Combine(media, name))) ?? 0) + 45_000;
+        return $"WEBVTT\n\n{WebVttCues.Timestamp(start)} --> {WebVttCues.Timestamp(start + 90_000)} line:85%\n{name}\n";
     }
 
     private static Task SplitClipAsync(string media, string clip, string picture, int tone, int seconds, string[] timing, CancellationToken cancellationToken) =>
@@ -268,6 +387,19 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
                 else if (path == "/key")
                 {
                     await WriteAsync(network, "application/octet-stream", _key, cancellationToken);
+                }
+                else if (path == "/captioned.m3u8")
+                {
+                    const string master = "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",LANGUAGE=\"en\",DEFAULT=NO,URI=\"stitched_subs.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,SUBTITLES=\"subs\"\nstitched.m3u8\n";
+                    await WriteAsync(network, "application/vnd.apple.mpegurl", Encoding.ASCII.GetBytes(master), cancellationToken);
+                }
+                else if (path == "/stitched_subs.m3u8")
+                {
+                    await WriteAsync(network, "application/vnd.apple.mpegurl", Encoding.ASCII.GetBytes(SubtitlePlaylist()), cancellationToken);
+                }
+                else if (path.StartsWith("/subs/", StringComparison.Ordinal) && _stitched.Any(segment => path == $"/subs/{segment.Name}.vtt"))
+                {
+                    await WriteAsync(network, "text/vtt", Encoding.UTF8.GetBytes(SubtitleSegment(media, path["/subs/".Length..^".vtt".Length])), cancellationToken);
                 }
                 else if (path == "/split.m3u8")
                 {

@@ -6,7 +6,7 @@ public interface ILiveInputResolver
 {
     Task<LiveInput> ResolveAsync(IptvUpstream upstream, CancellationToken cancellationToken = default);
 
-    Task FeedAsync(LiveInput input, IptvRequestPolicy policy, Stream destination, CancellationToken cancellationToken = default);
+    Task FeedAsync(LiveInput input, IptvRequestPolicy policy, Stream destination, ILiveCaptionSink? captions = null, CancellationToken cancellationToken = default);
 }
 
 public sealed class LiveInputResolver : ILiveInputResolver
@@ -38,11 +38,13 @@ public sealed class LiveInputResolver : ILiveInputResolver
             if (await feed.ReadPlaylistTextAsync(upstream.Url, timeout.Token) is not { } given) return fallback;
 
             var media = given.Address;
+            LiveSubtitles? subtitles = null;
             HlsMediaPlaylist? playlist;
             if (HlsMasterPlaylist.IsMaster(given.Text))
             {
                 if (HlsMasterPlaylist.Choose(given.Text, given.Address) is not { } choice) return fallback;
                 media = choice.Video;
+                subtitles = choice.Subtitles;
                 if (choice.Audio is { } audio) fallback = new LiveInput(choice.Video.AbsoluteUri, audio.AbsoluteUri, Hls: true);
                 playlist = await feed.ReadPlaylistAsync(media.AbsoluteUri, timeout.Token);
             }
@@ -57,7 +59,7 @@ public sealed class LiveInputResolver : ILiveInputResolver
             if (start.Initialization is null)
             {
                 var contents = await feed.ReadSegmentAsync(start, timeout.Token) is { } segment ? TransportStreamJoiner.Probe(segment) : null;
-                if (contents is not null && (contents.HasAudio || fallback.AudioUrl is null)) return Joined(new LiveInput(media.AbsoluteUri, Hls: true, Joined: true));
+                if (contents is not null && (contents.HasAudio || fallback.AudioUrl is null)) return Joined(new LiveInput(media.AbsoluteUri, Hls: true, Joined: true, Subtitles: subtitles));
             }
 
             HlsSegment? audioStart = null;
@@ -70,7 +72,7 @@ public sealed class LiveInputResolver : ILiveInputResolver
 
             var remuxed = await feed.ReadTransportStreamAsync(start, audioStart, remux: true, timeout.Token) is { } stream ? TransportStreamJoiner.Probe(stream) : null;
             if (remuxed is not { HasVideo: true, HasAudio: true, Aligned: true }) return Unjoined(fallback);
-            return Joined(new LiveInput(media.AbsoluteUri, fallback.AudioUrl, Hls: true, Joined: true));
+            return Joined(new LiveInput(media.AbsoluteUri, fallback.AudioUrl, Hls: true, Joined: true, subtitles));
         }
         catch (Exception ex) when ((ex is HttpRequestException or OperationCanceledException or UriFormatException or InvalidOperationException or IOException) && !cancellationToken.IsCancellationRequested)
         {
@@ -79,8 +81,8 @@ public sealed class LiveInputResolver : ILiveInputResolver
         }
     }
 
-    public Task FeedAsync(LiveInput input, IptvRequestPolicy policy, Stream destination, CancellationToken cancellationToken = default) =>
-        Feed(policy).CopyToAsync(input.Url, input.AudioUrl, destination, cancellationToken);
+    public Task FeedAsync(LiveInput input, IptvRequestPolicy policy, Stream destination, ILiveCaptionSink? captions = null, CancellationToken cancellationToken = default) =>
+        Feed(policy).CopyToAsync(input.Url, input.AudioUrl, destination, cancellationToken, captions is null ? null : input.Subtitles?.Url, captions);
 
     internal static bool IsHlsAddress(string url)
     {
@@ -94,6 +96,10 @@ public sealed class LiveInputResolver : ILiveInputResolver
 
     private LiveInput Joined(LiveInput input)
     {
+        if (input.Subtitles is { } subtitles)
+        {
+            _logger.LogInformation("The channel's HLS stream carries {Name} subtitles in a WebVTT playlist of their own; they are kept as a subtitle track.", subtitles.Name);
+        }
         _logger.LogInformation(input.AudioUrl is null
             ? "The channel's HLS segments are joined into one stream for FFmpeg, with timestamps that carry on across ad breaks and lost segments."
             : "The channel's HLS video and audio segments are paired and joined into one stream for FFmpeg, so the sound stays with the picture across breaks.");

@@ -97,7 +97,7 @@ public static class DvrPlaybackEndpoints
 
         coordinator.Heartbeat(sessionKey);
 
-        var contentType = fileName.EndsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/MP2T";
+        var contentType = fileName.EndsWith(".m3u8") ? "application/vnd.apple.mpegurl" : fileName.EndsWith(".vtt") ? "text/vtt" : "video/MP2T";
 
         if (fileName.EndsWith(".m3u8"))
         {

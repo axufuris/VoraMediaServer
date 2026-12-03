@@ -43,4 +43,26 @@ public sealed class LiveMasterPlaylistTests
         LiveMasterPlaylist.Bandwidth([], 4).Should().Be(0);
         LiveMasterPlaylist.Build("index.m3u8", 0, closedCaptions: false).Should().Contain("BANDWIDTH=64000,");
     }
+
+    [Fact]
+    public void A_channel_with_a_subtitle_playlist_declares_it_beside_the_captions_answer()
+    {
+        var master = LiveMasterPlaylist.Build("index.m3u8", 3_000_000, closedCaptions: false, new LiveSubtitles("https://cdn.example.com/subs.m3u8", "English \"CC\"", "en"), "subs.m3u8");
+
+        master.Should().Be(
+            "#EXTM3U\n" +
+            "#EXT-X-VERSION:3\n" +
+            "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English CC\",LANGUAGE=\"en\",DEFAULT=NO,AUTOSELECT=YES,FORCED=NO,URI=\"subs.m3u8\"\n" +
+            "#EXT-X-STREAM-INF:BANDWIDTH=3000000,CLOSED-CAPTIONS=NONE,SUBTITLES=\"subs\"\n" +
+            "index.m3u8\n");
+    }
+
+    [Fact]
+    public void Subtitles_whose_playlist_is_not_written_yet_are_left_out()
+    {
+        var master = LiveMasterPlaylist.Build("index.m3u8", 3_000_000, closedCaptions: true, new LiveSubtitles("https://cdn.example.com/subs.m3u8", "English", null), subtitlePlaylist: null);
+
+        master.Should().NotContain("SUBTITLES");
+    }
+
 }

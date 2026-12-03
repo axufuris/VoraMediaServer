@@ -28,6 +28,49 @@ public class TransportStreamJoinerTests
     }
 
     [Fact]
+    public void A_caption_time_on_the_channel_clock_moves_with_the_segment_it_came_with()
+    {
+        var joiner = new TransportStreamJoiner();
+        var start = 1_000 * TransportStreamJoiner.ClockRate;
+        joiner.OnJoinedClock(start).Should().BeNull("nothing is joined yet");
+
+        Join(joiner, Segment(start, Frames));
+
+        joiner.OnJoinedClock(start + TransportStreamJoiner.ClockRate).Should().Be(StartTicks + TransportStreamJoiner.ClockRate);
+        joiner.VideoStart.Should().Be(StartTicks + ReorderTicks, "the first picture is shown after its decode time");
+    }
+
+    [Fact]
+    public void After_a_clip_change_captions_follow_the_new_clip_and_the_first_picture_stays_where_the_session_began()
+    {
+        var joiner = new TransportStreamJoiner();
+        var content = Join(joiner, Segment(500 * TransportStreamJoiner.ClockRate, Frames));
+        var advertStart = 7 * TransportStreamJoiner.ClockRate;
+        Join(joiner, Segment(advertStart, Frames), discontinuity: true);
+
+        joiner.OnJoinedClock(advertStart + 900).Should().Be(EndOf(content) + 900);
+        joiner.VideoStart.Should().Be(StartTicks + ReorderTicks);
+    }
+
+    [Fact]
+    public void A_caption_time_written_past_the_33_bit_wrap_lands_beside_the_segment()
+    {
+        var joiner = new TransportStreamJoiner();
+        var start = Wrap - TransportStreamJoiner.ClockRate;
+        Join(joiner, Segment(start, Frames));
+
+        joiner.OnJoinedClock(start + 2 * TransportStreamJoiner.ClockRate).Should().Be(StartTicks + 2 * TransportStreamJoiner.ClockRate);
+        joiner.OnJoinedClock(TransportStreamJoiner.ClockRate).Should().Be(StartTicks + 2 * TransportStreamJoiner.ClockRate, "the same instant after the clock wrapped");
+    }
+
+    [Fact]
+    public void The_first_picture_of_a_written_segment_is_read_from_its_presentation_times()
+    {
+        TransportStreamJoiner.FirstVideoPresentation(Segment(126_000, Frames)).Should().Be(126_000 + ReorderTicks);
+        TransportStreamJoiner.FirstVideoPresentation(Segment(126_000, Frames, withAudio: true)[..(188 * 2)]).Should().BeNull("no picture in the program tables alone");
+    }
+
+    [Fact]
     public void A_continuous_stream_starts_at_ten_seconds_and_keeps_its_spacing()
     {
         var joiner = new TransportStreamJoiner();

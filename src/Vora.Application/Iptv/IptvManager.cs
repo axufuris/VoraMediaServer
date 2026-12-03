@@ -56,6 +56,7 @@ public class IptvManager : IIptvManager
     // after about four seconds of video instead of eight. Timeshift keeps four-second segments.
     public const int LiveRemuxSegmentSeconds = 2;
     public const int LiveRemuxWindowSegments = 10;
+    private static readonly TimeSpan CaptionUpdateInterval = TimeSpan.FromSeconds(1);
     private const int InitializationRetryDelayMs = 500;
     private static readonly TimeSpan InitializationTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan TimeshiftTokenTtl = TimeSpan.FromHours(4);
@@ -598,7 +599,7 @@ public class IptvManager : IIptvManager
         public volatile bool UpstreamBusy;
     }
 
-    private sealed record TimeshiftRun(Process Process, string SessionPath, string PlaylistPath, DateTime ReadyBy, RunDiagnostics Diagnostics, Func<CancellationToken, Task<Process?>> Relaunch);
+    private sealed record TimeshiftRun(Process Process, string SessionPath, string PlaylistPath, DateTime ReadyBy, RunDiagnostics Diagnostics, Func<CancellationToken, Task<Process?>> Relaunch, LiveCaptionTrack? Captions);
 
     // What ffmpeg prints when the upstream answers 503. A tuner answers that when every tuner is in use.
     internal static bool IsUpstreamBusy(string ffmpegLine) =>
@@ -701,7 +702,20 @@ public class IptvManager : IIptvManager
             .Select(name => new FileInfo(Path.Combine(run.SessionPath, name)))
             .Where(file => file.Exists)
             .Select(file => file.Length);
-        var master = LiveMasterPlaylist.Build(PlaylistFileName, LiveMasterPlaylist.Bandwidth(segmentBytes, segmentSeconds), tracks.HasClosedCaptions);
+        string? subtitlePlaylist = null;
+        if (run.Captions is { } captions)
+        {
+            try
+            {
+                await captions.UpdateAsync();
+                if (captions.HasPlaylist) subtitlePlaylist = LiveCaptionTrack.PlaylistFileName;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Could not write the subtitle playlist of {Channel}; it plays without subtitles.", channel.Name);
+            }
+        }
+        var master = LiveMasterPlaylist.Build(PlaylistFileName, LiveMasterPlaylist.Bandwidth(segmentBytes, segmentSeconds), tracks.HasClosedCaptions, run.Captions?.Subtitles, subtitlePlaylist);
         try
         {
             await File.WriteAllTextAsync(Path.Combine(run.SessionPath, LiveMasterPlaylist.FileName), master);
@@ -715,6 +729,10 @@ public class IptvManager : IIptvManager
         if (tracks.HasClosedCaptions)
         {
             _logger.LogInformation("{Kind} of {Channel} carries closed captions, declared to players as CC1.", label, channel.Name);
+        }
+        if (subtitlePlaylist is not null && run.Captions is { } declared)
+        {
+            _logger.LogInformation("{Kind} of {Channel} carries {Name} subtitles, declared to players as a WebVTT track.", label, channel.Name, declared.Subtitles.Name);
         }
     }
 
@@ -745,6 +763,7 @@ public class IptvManager : IIptvManager
         var rollingWindow = kind == LiveSessionKind.Remux;
         var input = await _liveInputs.ResolveAsync(upstream);
         var process = BuildTimeshiftProcess(input, upstream.Policy, outputPath, segmentPath, video, rollingWindow);
+        var captions = input is { Joined: true, Subtitles: { } subtitles } ? new LiveCaptionTrack(sessionPath, PlaylistFileName, subtitles, _logger) : null;
 
         await _timeshiftCoordinator.StopAsync(profileId);
         var share = new LiveSessionShare(channelId, video.Encodes ? encode : null, source);
@@ -757,20 +776,26 @@ public class IptvManager : IIptvManager
         var diagnostics = new RunDiagnostics();
         var liveInputs = _liveInputs;
         var logger = _logger;
-        StartFfmpeg(process, input, upstream.Policy, liveInputs, profileId, secret, diagnostics, logger);
+        StartFfmpeg(process, input, upstream.Policy, liveInputs, profileId, secret, diagnostics, logger, captions?.BeginRun());
+        if (captions is not null)
+        {
+            var coordinator = _timeshiftCoordinator;
+            _ = LiveCaptionTrack.RunAsync(captions, () => coordinator.IsActive(profileId), CaptionUpdateInterval);
+        }
 
         async Task<Process?> RelaunchAsync(CancellationToken cancellationToken)
         {
             var again = await liveInputs.ResolveAsync(upstream, cancellationToken);
             var next = BuildTimeshiftProcess(again, upstream.Policy, outputPath, segmentPath, video, rollingWindow);
-            StartFfmpeg(next, again, upstream.Policy, liveInputs, profileId, secret, diagnostics, logger);
+            var captionRun = captions?.BeginRun();
+            StartFfmpeg(next, again, upstream.Policy, liveInputs, profileId, secret, diagnostics, logger, again is { Joined: true, Subtitles: not null } ? captionRun : null);
             return next;
         }
 
-        return new TimeshiftRun(process, sessionPath, outputPath, DateTime.UtcNow + InitializationTimeout, diagnostics, RelaunchAsync);
+        return new TimeshiftRun(process, sessionPath, outputPath, DateTime.UtcNow + InitializationTimeout, diagnostics, RelaunchAsync, captions);
     }
 
-    private static void StartFfmpeg(Process process, LiveInput input, IptvRequestPolicy policy, ILiveInputResolver liveInputs, Guid sessionKey, string? secret, RunDiagnostics diagnostics, ILogger logger)
+    private static void StartFfmpeg(Process process, LiveInput input, IptvRequestPolicy policy, ILiveInputResolver liveInputs, Guid sessionKey, string? secret, RunDiagnostics diagnostics, ILogger logger, ILiveCaptionSink? captions)
     {
         process.ErrorDataReceived += (_, line) =>
         {
@@ -782,7 +807,7 @@ public class IptvManager : IIptvManager
         };
         process.Start();
         process.BeginErrorReadLine();
-        if (input.Joined) LiveInputFeed.Start(process, (destination, token) => liveInputs.FeedAsync(input, policy, destination, token), logger);
+        if (input.Joined) LiveInputFeed.Start(process, (destination, token) => liveInputs.FeedAsync(input, policy, destination, captions, token), logger);
     }
 
     private async Task<LiveVideoFormat?> LearnVideoFormatAsync(IptvChannel channel, LiveVideoFormat? known, Guid profileId, TimeshiftRun run)
