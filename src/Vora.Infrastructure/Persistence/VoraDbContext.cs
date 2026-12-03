@@ -1287,6 +1287,7 @@ public class VoraDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.ExternalChannelId).IsRequired().HasMaxLength(256);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.ChannelNumber).HasMaxLength(16);
             entity.Property(e => e.StreamUrl).IsRequired().HasMaxLength(1024);
             entity.Property(e => e.UserAgent).HasMaxLength(512);
             entity.Property(e => e.Referer).HasMaxLength(1024);

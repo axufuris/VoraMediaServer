@@ -21,6 +21,7 @@ public interface IIptvEpgService
     Task<Dictionary<string, List<IptvProgramDto>>> GetFilteredGuideAsync(Guid userId, Guid profileId, List<string> requestedChannelIds, DateTime startTime, DateTime endTime);
     IReadOnlyDictionary<Guid, IptvSourceSyncStats> GetAllSyncStats();
     IReadOnlySet<string> GetCoveredChannelIds();
+    string? GuideLogoFor(string externalChannelId);
 }
 
 public class IptvSourceSyncStats
@@ -36,6 +37,7 @@ public class IptvSourceSyncStats
 public class IptvEpgService : IIptvEpgService
 {
     private const string CacheFileName = "epg_cache.json";
+    private const string IconsFileName = "epg_channel_icons.json";
     private const int EpgPastWindowHours = 4;
     private const int EpgFutureWindowDays = 3;
     private const string GzipExtension = ".gz";
@@ -47,12 +49,14 @@ public class IptvEpgService : IIptvEpgService
     private static ConcurrentDictionary<string, List<IptvProgramDto>> _memoryCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<Guid, IptvSourceSyncStats> _syncStats = new();
     private static HashSet<string> _channelsCovered = new(StringComparer.OrdinalIgnoreCase);
+    private static ConcurrentDictionary<string, string> _channelIcons = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<IptvEpgService> _logger;
     private readonly HdHomeRunGuideFeed _deviceGuide;
     private readonly string _cacheFilePath;
+    private readonly string _iconsFilePath;
 
     public IptvEpgService(
         IServiceScopeFactory scopeFactory,
@@ -70,10 +74,12 @@ public class IptvEpgService : IIptvEpgService
         var cacheDirectory = StorageRoots.EpgCache(storagePaths.Value);
         if (!Directory.Exists(cacheDirectory)) Directory.CreateDirectory(cacheDirectory);
         _cacheFilePath = Path.Combine(cacheDirectory, CacheFileName);
+        _iconsFilePath = Path.Combine(cacheDirectory, IconsFileName);
     }
 
     public async Task LoadCacheIntoMemoryAsync()
     {
+        await LoadIconsAsync();
         if (!File.Exists(_cacheFilePath)) return;
 
         try
@@ -159,20 +165,21 @@ public class IptvEpgService : IIptvEpgService
 
             var mergedCache = new Dictionary<string, List<IptvProgramDto>>(StringComparer.OrdinalIgnoreCase);
             var claimedBy = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            var icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var source in sources)
             {
-                await SyncSourceAsync(repository, source, allChannels, tunerPlaylistIds, mergedCache, claimedBy, cutoffTime, maxFutureTime, cancellationToken);
+                await SyncSourceAsync(repository, source, allChannels, tunerPlaylistIds, mergedCache, claimedBy, icons, cutoffTime, maxFutureTime, cancellationToken);
             }
 
             foreach (var playlist in providerGuides)
             {
-                await SyncProviderGuideAsync(resolver, playlist, allChannels, mergedCache, claimedBy, cutoffTime, maxFutureTime, cancellationToken);
+                await SyncProviderGuideAsync(resolver, playlist, allChannels, mergedCache, claimedBy, icons, cutoffTime, maxFutureTime, cancellationToken);
             }
 
             foreach (var playlist in deviceGuides)
             {
-                await SyncDeviceGuideAsync(playlist, allChannels, mergedCache, claimedBy, cutoffTime, maxFutureTime, cancellationToken);
+                await SyncDeviceGuideAsync(playlist, allChannels, mergedCache, claimedBy, icons, cutoffTime, maxFutureTime, cancellationToken);
             }
 
             foreach (var kvp in mergedCache)
@@ -181,7 +188,9 @@ public class IptvEpgService : IIptvEpgService
             }
 
             await PersistCacheAsync(mergedCache, cancellationToken);
-            _memoryCache = new ConcurrentDictionary<string, List<IptvProgramDto>>(mergedCache, StringComparer.OrdinalIgnoreCase);
+            await PersistIconsAsync(icons, cancellationToken);
+            _channelIcons = new ConcurrentDictionary<string, string>(icons, StringComparer.OrdinalIgnoreCase);
+            _memoryCache =new ConcurrentDictionary<string, List<IptvProgramDto>>(mergedCache, StringComparer.OrdinalIgnoreCase);
             _channelsCovered = new HashSet<string>(mergedCache.Keys, StringComparer.OrdinalIgnoreCase);
 
             _logger.LogInformation("Completed EPG sync. {ChannelCount} channels populated from {SourceCount} sources.", mergedCache.Count, sources.Count + providerGuides.Count + deviceGuides.Count);
@@ -195,6 +204,9 @@ public class IptvEpgService : IIptvEpgService
     public IReadOnlyDictionary<Guid, IptvSourceSyncStats> GetAllSyncStats() => _syncStats;
 
     public IReadOnlySet<string> GetCoveredChannelIds() => _channelsCovered;
+
+    public string? GuideLogoFor(string externalChannelId) =>
+        !string.IsNullOrWhiteSpace(externalChannelId) && _channelIcons.TryGetValue(externalChannelId, out var icon) ? icon : null;
 
     public async Task RemoveChannelsFromCacheAsync(List<string> channelIds)
     {
@@ -253,6 +265,7 @@ public class IptvEpgService : IIptvEpgService
         IReadOnlySet<Guid> tunerPlaylistIds,
         Dictionary<string, List<IptvProgramDto>> mergedCache,
         Dictionary<string, Guid> claimedBy,
+        Dictionary<string, string> icons,
         DateTime cutoffTime,
         DateTime maxFutureTime,
         CancellationToken cancellationToken)
@@ -268,7 +281,7 @@ public class IptvEpgService : IIptvEpgService
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             stream = await DecompressIfNeededAsync(stream, IsGzip(source.XmlTvUrl, response), cancellationToken);
 
-            var stats = await XmlTvParser.ParseAsync(stream, allChannels, parsed, cutoffTime, maxFutureTime, cancellationToken, tunerPlaylistIds);
+            var stats = await XmlTvParser.ParseAsync(stream, allChannels, parsed, cutoffTime, maxFutureTime, cancellationToken, tunerPlaylistIds, icons);
 
             _syncStats[source.Id] = new IptvSourceSyncStats
             {
@@ -308,6 +321,7 @@ public class IptvEpgService : IIptvEpgService
         List<IptvChannel> allChannels,
         Dictionary<string, List<IptvProgramDto>> mergedCache,
         Dictionary<string, Guid> claimedBy,
+        Dictionary<string, string> icons,
         DateTime cutoffTime,
         DateTime maxFutureTime,
         CancellationToken cancellationToken)
@@ -330,7 +344,7 @@ public class IptvEpgService : IIptvEpgService
             stream = await DecompressIfNeededAsync(stream, IsGzip(null, response), cancellationToken);
 
             var parsed = new Dictionary<string, List<IptvProgramDto>>(StringComparer.OrdinalIgnoreCase);
-            var stats = await XmlTvParser.ParseAsync(stream, allChannels, parsed, cutoffTime, maxFutureTime, cancellationToken);
+            var stats = await XmlTvParser.ParseAsync(stream, allChannels, parsed, cutoffTime, maxFutureTime, cancellationToken, icons: icons);
 
             _syncStats[playlist.Id] = new IptvSourceSyncStats
             {
@@ -366,6 +380,7 @@ public class IptvEpgService : IIptvEpgService
         List<IptvChannel> allChannels,
         Dictionary<string, List<IptvProgramDto>> mergedCache,
         Dictionary<string, Guid> claimedBy,
+        Dictionary<string, string> icons,
         DateTime cutoffTime,
         DateTime maxFutureTime,
         CancellationToken cancellationToken)
@@ -390,6 +405,7 @@ public class IptvEpgService : IIptvEpgService
         }
 
         ClaimChannelsForSource(playlist.Id, result.Programs, mergedCache, claimedBy);
+        foreach (var (channelId, icon) in result.Icons) icons.TryAdd(channelId, icon);
     }
 
     private static bool IsGzip(string? url, HttpResponseMessage response) =>
@@ -451,6 +467,30 @@ public class IptvEpgService : IIptvEpgService
     {
         await using var fileStream = File.Create(_cacheFilePath);
         await JsonSerializer.SerializeAsync(fileStream, cache, cancellationToken: cancellationToken);
+    }
+
+    private async Task PersistIconsAsync(Dictionary<string, string> icons, CancellationToken cancellationToken)
+    {
+        await using var fileStream = File.Create(_iconsFilePath);
+        await JsonSerializer.SerializeAsync(fileStream, icons, cancellationToken: cancellationToken);
+    }
+
+    private async Task LoadIconsAsync()
+    {
+        if (!File.Exists(_iconsFilePath)) return;
+
+        try
+        {
+            await using var stream = File.OpenRead(_iconsFilePath);
+            if (await JsonSerializer.DeserializeAsync<Dictionary<string, string>>(stream) is { } saved)
+            {
+                _channelIcons = new ConcurrentDictionary<string, string>(saved, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to load the guide's channel logos from disk; they come back with the next guide sync.");
+        }
     }
 
     internal static Dictionary<string, List<IptvProgramDto>> ApplyParentalControls(Dictionary<string, List<IptvProgramDto>> guide, List<string> allowedRatings, bool blockUnratedContent)

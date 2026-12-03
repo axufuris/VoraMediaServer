@@ -71,7 +71,7 @@ public class SmartListSourceResolver(
             Title = f.Channel.Name,
             Subtitle = nowPlaying.TryGetValue(f.Channel.ExternalChannelId, out var program) ? program : f.Channel.GroupTitle,
             ImageUrl = f.Channel.LogoUrl,
-            Channel = IptvPlaylistView.ClientChannel(f.Channel, f.Channel.Playlist)
+            Channel = IptvPlaylistView.ClientChannel(f.Channel, f.Channel.Playlist, epgService.GuideLogoFor)
         }).ToList();
     }
 

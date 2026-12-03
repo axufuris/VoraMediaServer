@@ -15,6 +15,7 @@ import { useGuideVirtualization } from './hooks/useGuideVirtualization';
 import GuideRow, { type CleanedProgram } from './components/GuideRow';
 import { serverTimeMs } from '../../../utils/serverTime';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
+import { compareChannelNumbers } from '../../../utils/channelNumbers';
 
 export interface LiveTvGuideProps {
     isEmbedded?: boolean;
@@ -237,6 +238,9 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
             const bFav = prefs.favoriteChannels.includes(b.externalChannelId);
             if (aFav && !bFav) return -1;
             if (!aFav && bFav) return 1;
+
+            const byNumber = compareChannelNumbers(a.channelNumber, b.channelNumber);
+            if (byNumber !== 0) return byNumber;
 
             const aHasCurrent = hasCurrentProgram(a.externalChannelId);
             const bHasCurrent = hasCurrentProgram(b.externalChannelId);

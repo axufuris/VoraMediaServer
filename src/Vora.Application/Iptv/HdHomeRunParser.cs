@@ -35,6 +35,8 @@ public static class HdHomeRunParser
     private const int MaxNameLength = 256;
     private const int MaxIdLength = 256;
     private const string DrmTag = "drm";
+    private const string HighDefinition = "HD";
+    private const string StandardDefinition = "SD";
     private const string TunerResourcePrefix = "tuner";
 
     public static HdHomeRunDevice ParseDevice(string json)
@@ -121,8 +123,10 @@ public static class HdHomeRunParser
             {
                 PlaylistId = playlistId,
                 ExternalChannelId = Limit(number, MaxIdLength),
+                ChannelNumber = ChannelNumbers.Clean(number),
                 Name = Limit(Text(entry, "GuideName") ?? number, MaxNameLength),
                 StreamUrl = StreamUrl(Text(entry, "URL"), number, device),
+                Resolution = Number(entry, "HD") is 1 ? HighDefinition : StandardDefinition,
                 Kind = IptvChannelKind.Tv,
                 VideoCodec = CodecName(Text(entry, "VideoCodec"))
             });

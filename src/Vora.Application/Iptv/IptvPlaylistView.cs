@@ -26,17 +26,18 @@ public static class IptvPlaylistView
 
     public static string ClientStreamUrl(IptvChannel channel) => ChannelReferenceScheme + channel.Id;
 
-    public static IptvChannelVM ClientChannel(IptvChannel channel, IptvPlaylist? playlist)
+    public static IptvChannelVM ClientChannel(IptvChannel channel, IptvPlaylist? playlist, Func<string, string?>? guideLogo = null)
     {
         var view = IptvChannelVM.FromEntity(channel, playlist?.Name ?? string.Empty);
         view.StreamUrl = ClientStreamUrl(channel);
+        if (string.IsNullOrWhiteSpace(view.LogoUrl)) view.LogoUrl = guideLogo?.Invoke(channel.ExternalChannelId);
         return view;
     }
 
     public static IptvPlaylistVM ForAdmin(IptvPlaylist entity) =>
         Build(entity, entity.Channels?.AsEnumerable() ?? Enumerable.Empty<IptvChannel>(), c => IptvChannelVM.FromEntity(c, entity.Name));
 
-    public static IptvPlaylistVM ForClient(IptvPlaylist entity)
+    public static IptvPlaylistVM ForClient(IptvPlaylist entity, Func<string, string?>? guideLogo = null)
     {
         var channels = entity.Channels?.AsEnumerable() ?? Enumerable.Empty<IptvChannel>();
         if (!string.IsNullOrWhiteSpace(entity.CountryFilter))
@@ -45,7 +46,7 @@ public static class IptvPlaylistView
         }
         channels = channels.Where(c => c.IsHealthy != false);
 
-        var view = Build(entity, channels, c => ClientChannel(c, entity));
+        var view = Build(entity, channels, c => ClientChannel(c, entity, guideLogo));
         view.M3uUrl = ClientM3uUrl(entity);
         view.ServerUrl = null;
         view.Username = null;
@@ -85,6 +86,6 @@ public static class IptvPlaylistView
         DefaultChannelKind = entity.DefaultChannelKind.ToString(),
         CountryFilter = entity.CountryFilter,
         EnableHealthCheck = entity.EnableHealthCheck,
-        Channels = channels.Select(channelView).ToList()
+        Channels = channels.InGuideOrder().Select(channelView).ToList()
     };
 }

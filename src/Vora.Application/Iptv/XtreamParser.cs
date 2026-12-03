@@ -124,7 +124,8 @@ public static class XtreamParser
                 ReadString(element, "stream_icon"),
                 ReadString(element, "epg_channel_id")?.Trim(),
                 ReadString(element, "category_id") ?? FirstOf(element, "category_ids"),
-                string.Equals(ReadString(element, "stream_type"), RadioStreamType, StringComparison.OrdinalIgnoreCase)));
+                string.Equals(ReadString(element, "stream_type"), RadioStreamType, StringComparison.OrdinalIgnoreCase),
+                ChannelNumbers.Clean(ReadString(element, "num"))));
         }
 
         var bareIdOwners = streams
@@ -143,6 +144,7 @@ public static class XtreamParser
             {
                 PlaylistId = playlistId,
                 ExternalChannelId = externalId,
+                ChannelNumber = stream.Number,
                 Name = Truncate(name.Length == 0 ? stream.Name.Trim() : name, MaxNameLength),
                 LogoUrl = IsHttpUrl(stream.Icon) ? Truncate(stream.Icon!, MaxLogoLength) : null,
                 GroupTitle = stream.CategoryId is not null && categories.TryGetValue(stream.CategoryId, out var group) ? Truncate(group, MaxGroupLength) : null,
@@ -156,7 +158,7 @@ public static class XtreamParser
         return channels;
     }
 
-    private sealed record XtreamStream(string StreamId, string Name, string? Icon, string? EpgChannelId, string? CategoryId, bool IsRadio);
+    private sealed record XtreamStream(string StreamId, string Name, string? Icon, string? EpgChannelId, string? CategoryId, bool IsRadio, string? Number);
 
     private sealed class StreamIdComparer : IComparer<string>
     {

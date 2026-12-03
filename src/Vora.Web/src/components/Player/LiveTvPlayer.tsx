@@ -26,6 +26,7 @@ import LiveTvRecordModal from './Panels/LiveTvRecordModal';
 import { useCallback } from 'react';
 import { useDialog } from '../../dialogs';
 import { useLivePermissions } from './useLivePermissions';
+import { useEmbeddedCaptionTracks } from './useEmbeddedCaptionTracks';
 import { parseServerDate, serverTimeMs } from '../../utils/serverTime';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { liveStartRefusal } from '../../utils/liveStartError';
@@ -45,6 +46,7 @@ export default function LiveTvPlayer() {
     const [isVideoLoading, setIsVideoLoading] = useState(true);
     const [ccAvailable, setCcAvailable] = useState(false);
     const [ccEnabled, setCcEnabled] = useState(false);
+    const [pictureSize, setPictureSize] = useState<{ width: number; height: number } | null>(null);
     const ccEnabledRef = useRef(ccEnabled);
     const [channels, setChannels] = useState<IptvChannelVM[]>([]);
     const [guideData, setGuideData] = useState<Record<string, IptvProgramDto[]>>({});
@@ -310,6 +312,8 @@ export default function LiveTvPlayer() {
         });
     };
 
+    const embeddedCaptions = useEmbeddedCaptionTracks(videoRef);
+
     useEffect(() => {
         const video = videoRef.current;
         if (!video) return;
@@ -441,7 +445,8 @@ export default function LiveTvPlayer() {
                 autoPlay playsInline
                 onClick={() => { if (isMinimized) setMinimized(false); }}
                 onWaiting={() => setIsVideoLoading(true)}
-                onPlaying={() => setIsVideoLoading(false)}
+                onLoadedMetadata={e => setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight })}
+                onPlaying={e => { setIsVideoLoading(false); setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight }); }}
                 onCanPlay={() => setIsVideoLoading(false)}
                 className={`bg-[var(--vora-bg-canvas)] transition-all duration-500 ease-in-out
                     ${isMinimized ? 'absolute bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md object-cover shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3'
@@ -545,7 +550,12 @@ export default function LiveTvPlayer() {
                         </button>
 
                         <div className="flex flex-col items-center text-center">
-                            <h1 className="m-0 text-2xl font-semibold drop-shadow-[0_4px_4px_color-mix(in_srgb,var(--vora-bg-canvas)_70%,transparent)] max-md:text-lg" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{currentMedia.title}</h1>
+                            <h1 className="m-0 text-2xl font-semibold drop-shadow-[0_4px_4px_color-mix(in_srgb,var(--vora-bg-canvas)_70%,transparent)] max-md:text-lg" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>
+                                {currentChannel?.channelNumber && (
+                                    <span className="mr-2 font-medium tabular-nums" style={{ color: 'color-mix(in srgb, var(--vora-text-primary) 70%, transparent)' }}>{currentChannel.channelNumber}</span>
+                                )}
+                                {currentMedia.title}
+                            </h1>
                             <p className="m-0 mt-1 text-lg drop-shadow-[0_3px_3px_color-mix(in_srgb,var(--vora-bg-canvas)_60%,transparent)] max-md:text-base" style={{ color: 'color-mix(in srgb, var(--vora-text-primary) 82%, transparent)' }}>{activeProgram?.title || currentMedia.subtitle}</p>
                             <div className="mt-2 inline-flex items-center gap-2">
                                 <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: 'var(--vora-danger-500)' }} />
@@ -632,7 +642,7 @@ export default function LiveTvPlayer() {
                                     </button>
                                 ) : null}
 
-                                {ccAvailable && (
+                                {(ccAvailable || embeddedCaptions) && (
                                     <button
                                         type="button"
                                         onClick={toggleCc}
@@ -697,7 +707,13 @@ export default function LiveTvPlayer() {
             {!isMinimized && !showOverlayGuide && <PlayerKeyIndicator indicator={keyIndicator} />}
 
             {showInfo && !isMinimized && (
-                <LiveTvInfoPanel activeProgram={activeProgram} providerName={currentChannel?.playlistName} formatTime={formatTime} />
+                <LiveTvInfoPanel
+                    activeProgram={activeProgram}
+                    channel={currentChannel}
+                    providerName={currentChannel?.playlistName}
+                    pictureSize={pictureSize}
+                    formatTime={formatTime}
+                />
             )}
 
             {showOverlayGuide && !isMinimized && (
@@ -727,7 +743,12 @@ export default function LiveTvPlayer() {
                                     {displayChannel?.logoUrl && <img src={secureImageUrl(displayChannel.logoUrl)} alt="" className="max-h-[80%] max-w-[80%] object-contain" />}
                                 </div>
                                 <div>
-                                    <h2 className="m-0 text-2xl font-semibold [@media(max-height:500px)]:text-base" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{displayChannel?.name || currentMedia.title}</h2>
+                                    <h2 className="m-0 text-2xl font-semibold [@media(max-height:500px)]:text-base" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>
+                                        {displayChannel?.channelNumber && (
+                                            <span className="mr-2 font-medium tabular-nums" style={{ color: 'var(--vora-text-muted)' }}>{displayChannel.channelNumber}</span>
+                                        )}
+                                        {displayChannel?.name || currentMedia.title}
+                                    </h2>
                                     {displayChannel?.groupTitle && (
                                         <span className="text-[10px] font-semibold uppercase tracking-widest [@media(max-height:500px)]:text-[9px]" style={{ color: 'var(--vora-accent-text)' }}>
                                             {displayChannel.groupTitle.replace(/;/g, ' • ')}
