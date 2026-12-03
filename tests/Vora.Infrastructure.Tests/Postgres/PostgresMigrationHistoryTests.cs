@@ -1893,7 +1893,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             migrated.DolbyVisionProfiles.Should().BeNull();
             migrated.Nickname.Should().Be("Living room");
             migrated.SupportedHdrFormats.Should().Equal("HDR10", "DolbyVision");
-            await after.Database.ExecuteSqlRawAsync("UPDATE \"ClientDevices\" SET \"DolbyVisionProfiles\" = '{5,8}'", cancellationToken);
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ClientDevices\" SET \"DolbyVisionProfiles\" = ARRAY[5,8]", cancellationToken);
             await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
         }
 
