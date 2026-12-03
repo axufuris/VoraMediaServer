@@ -46,7 +46,7 @@ public static class MatrixRunner
         {
             DeviceType = client.DeviceType,
             SupportedVideoCodecs = client.Video.ToList(), SupportedAudioCodecs = client.Audio.ToList(), SupportedContainers = client.Containers.ToList(),
-            SupportedHdrFormats = client.Hdr?.ToList(), MaxVideoBitDepth = client.BitDepth,
+            SupportedHdrFormats = client.Hdr?.ToList(), DolbyVisionProfiles = client.DvProfiles?.ToList(), MaxVideoBitDepth = client.BitDepth,
             MaxAudioChannels = client.OlderSingleValue(scenario.ChannelPick)
         };
         var audioOutput = client.OldApp ? null : new AudioOutputRequest(client.Speakers, scenario.ChannelPick, client.IsBrowser, client.SwitchesTracks);
@@ -83,7 +83,7 @@ public static class MatrixRunner
     private static MediaPartStreamInfoDto PartFor(MatrixVersion version, MatrixSituation situation) => new()
     {
         Id = Guid.NewGuid(), Container = version.Container, Resolution = version.Height >= 2160 ? "2160p" : $"{version.Height}p", OverallBitrate = version.Kbps * 1000L,
-        VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), Codec = version.VideoCodec, IsDefault = true, HdrType = version.Hdr, BitDepth = version.BitDepth }],
+        VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), Codec = version.VideoCodec, IsDefault = true, HdrType = version.Hdr, DolbyVisionProfile = version.DvProfile, BitDepth = version.BitDepth }],
         AudioTracks = [],
         SubtitleTracks =
         [

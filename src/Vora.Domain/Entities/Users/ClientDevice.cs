@@ -21,6 +21,7 @@ public class ClientDevice
     public List<string> SupportedContainers { get; set; } = new();
 
     public List<string>? SupportedHdrFormats { get; set; }
+    public List<int>? DolbyVisionProfiles { get; set; }
     public int MaxVideoBitDepth { get; set; }
     public bool? RendersImageSubtitles { get; set; }
 

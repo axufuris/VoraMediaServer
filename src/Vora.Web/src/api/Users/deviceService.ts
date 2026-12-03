@@ -22,6 +22,7 @@ export interface DeviceCapabilitiesDto {
     containers: string[];
     maxAudioChannels: number;
     supportedHdrFormats: string[];
+    dolbyVisionProfiles?: number[];
     maxVideoBitDepth: number;
 }
 

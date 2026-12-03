@@ -3,6 +3,7 @@ import type { DeviceCapabilities } from './hardwareScanner';
 interface VideoTrackLike {
     codec?: string;
     hdrType?: string;
+    dolbyVisionProfile?: number | null;
     bitDepth?: number;
     width?: number;
     height?: number;
@@ -68,9 +69,28 @@ export function renderableHdrFormats(raw?: string | null): string[] {
     return formats;
 }
 
-function hdrRenderable(sourceHdr: string | undefined, clientFormats: string[] | null | undefined): boolean {
-    const renderable = renderableHdrFormats(sourceHdr);
-    if (renderable.length === 0 || clientFormats == null) return true;
+// A client that reports no Dolby Vision profiles is taken to decode 5 and 8,
+// as the server does. A profile the decoder does not play leaves the picture
+// underneath, if the file has one.
+const ASSUMED_DOLBY_VISION_PROFILES = [5, 8];
+
+export function dolbyVisionProfileOf(hdrType?: string | null, profile?: number | null): number | null {
+    if (!renderableHdrFormats(hdrType).includes('DOLBYVISION')) return null;
+    if (profile != null) return profile;
+    return hdrType?.trim().toUpperCase() === 'DOVI' ? 5 : 8;
+}
+
+export function decodesDolbyVision(hdrType: string | null | undefined, profile: number | null | undefined, decoderProfiles: number[] | null | undefined): boolean {
+    const known = dolbyVisionProfileOf(hdrType, profile);
+    if (known === null) return false;
+    return (decoderProfiles && decoderProfiles.length > 0 ? decoderProfiles : ASSUMED_DOLBY_VISION_PROFILES).includes(known);
+}
+
+function hdrRenderable(track: VideoTrackLike, caps: DeviceCapabilities): boolean {
+    const clientFormats = caps.supportedHdrFormats;
+    const renderable = renderableHdrFormats(track.hdrType)
+        .filter(format => format !== 'DOLBYVISION' || decodesDolbyVision(track.hdrType, track.dolbyVisionProfile, caps.dolbyVisionProfiles));
+    if (renderableHdrFormats(track.hdrType).length === 0 || clientFormats == null) return true;
     const supported = new Set(clientFormats.map(normalizeHdr).filter((x): x is string => x !== null));
     return renderable.some(format => supported.has(format));
 }
@@ -79,7 +99,7 @@ export function isVideoDirectPlayable(track: VideoTrackLike, part: PartLike, cap
     const codec = track.codec?.toLowerCase() || '';
     if (codec && !caps.videoCodecs.includes(codec)) return false;
     if (caps.maxVideoBitDepth > 0 && (track.bitDepth ?? 0) > caps.maxVideoBitDepth) return false;
-    if (!hdrRenderable(track.hdrType, caps.supportedHdrFormats)) return false;
+    if (!hdrRenderable(track, caps)) return false;
     if (exceedsScreen(track, part, caps)) return false;
     if (caps.requestedClientBitrateKbps > 0 && (part.bitrateKbps ?? 0) > caps.requestedClientBitrateKbps) return false;
     return true;

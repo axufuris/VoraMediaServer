@@ -13,7 +13,7 @@ using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Streaming;
 
-public record DeviceCapsDto(string[] VideoCodecs, string[] AudioCodecs, string[] Containers, int MaxAudioChannels, int ClientBandwidthKbps, int RequestedClientBitrateKbps, int RequestedMaxResolution = 0, string[]? SupportedHdrFormats = null, int MaxVideoBitDepth = 0, int DetectedAudioChannels = 0, int PickedAudioChannels = 0, bool PlaysAnyAudioLayout = false, bool CanSwitchAudioTracks = false, string[]? HlsVideoCodecs = null, int RequestedMaxWidth = 0, int DisplayWidth = 0, int DisplayHeight = 0, int MeasuredBandwidthKbps = 0, bool? RendersImageSubtitles = null)
+public record DeviceCapsDto(string[] VideoCodecs, string[] AudioCodecs, string[] Containers, int MaxAudioChannels, int ClientBandwidthKbps, int RequestedClientBitrateKbps, int RequestedMaxResolution = 0, string[]? SupportedHdrFormats = null, int MaxVideoBitDepth = 0, int DetectedAudioChannels = 0, int PickedAudioChannels = 0, bool PlaysAnyAudioLayout = false, bool CanSwitchAudioTracks = false, string[]? HlsVideoCodecs = null, int RequestedMaxWidth = 0, int DisplayWidth = 0, int DisplayHeight = 0, int MeasuredBandwidthKbps = 0, bool? RendersImageSubtitles = null, int[]? DolbyVisionProfiles = null)
 {
     public AudioOutputRequest AudioOutput => new(DetectedAudioChannels, PickedAudioChannels, PlaysAnyAudioLayout, CanSwitchAudioTracks);
 
@@ -161,6 +161,7 @@ public class StreamManager : IStreamManager
             client.SupportedContainers = capabilities.Containers?.ToList() ?? new List<string>();
             client.MaxAudioChannels = capabilities.MaxAudioChannels;
             client.SupportedHdrFormats = capabilities.SupportedHdrFormats?.ToList();
+            client.DolbyVisionProfiles = capabilities.DolbyVisionProfiles?.ToList();
             client.MaxVideoBitDepth = capabilities.MaxVideoBitDepth;
             client.RendersImageSubtitles = capabilities.RendersImageSubtitles;
         }
@@ -271,6 +272,7 @@ public class StreamManager : IStreamManager
             client.SupportedContainers = capabilities.Containers?.ToList() ?? new List<string>();
             client.MaxAudioChannels = capabilities.MaxAudioChannels;
             client.SupportedHdrFormats = capabilities.SupportedHdrFormats?.ToList();
+            client.DolbyVisionProfiles = capabilities.DolbyVisionProfiles?.ToList();
             client.MaxVideoBitDepth = capabilities.MaxVideoBitDepth;
             client.RendersImageSubtitles = capabilities.RendersImageSubtitles;
         }

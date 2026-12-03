@@ -79,7 +79,8 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                     .SetProperty(t => t.Width, track.Width)
                     .SetProperty(t => t.Height, track.Height)
                     .SetProperty(t => t.FrameRate, track.FrameRate)
-                    .SetProperty(t => t.HdrType, track.HdrType));
+                    .SetProperty(t => t.HdrType, track.HdrType)
+                    .SetProperty(t => t.DolbyVisionProfile, track.DolbyVisionProfile));
         }
     }
 
@@ -105,6 +106,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                         Codec = vt.Codec,
                         IsDefault = vt.IsDefault,
                         HdrType = vt.HdrType,
+                        DolbyVisionProfile = vt.DolbyVisionProfile,
                         BitDepth = vt.BitDepth,
                         Bitrate = vt.Bitrate,
                         Width = vt.Width,
@@ -292,6 +294,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                         Codec = vt.Codec,
                         IsDefault = vt.IsDefault,
                         HdrType = vt.HdrType,
+                        DolbyVisionProfile = vt.DolbyVisionProfile,
                         BitDepth = vt.BitDepth,
                         Bitrate = vt.Bitrate,
                         Width = vt.Width,

@@ -67,6 +67,7 @@ public class DeviceRepository(VoraDbContext context) : IDeviceRepository
         target.SupportedContainers = source.SupportedContainers;
         target.MaxAudioChannels = source.MaxAudioChannels;
         target.SupportedHdrFormats = source.SupportedHdrFormats;
+        target.DolbyVisionProfiles = source.DolbyVisionProfiles;
         target.MaxVideoBitDepth = source.MaxVideoBitDepth;
         target.RendersImageSubtitles = source.RendersImageSubtitles;
         target.LastConnectedAt = source.LastConnectedAt;

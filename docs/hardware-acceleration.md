@@ -97,6 +97,8 @@ The CPU tone map has three qualities: **Quality** is the full `zscale` to linear
 | Tagged SDR (`bt709`, `smpte170m`, …) with a Dolby Vision base layer | none: the picture is SDR, nothing to tone-map |
 | Dolby Vision profile 5 (compatibility 0), or untagged | `DoVi` |
 
+The profile number itself is stored apart from the label (`MediaVideoTracks.DolbyVisionProfile`), and decides which players are shown Dolby Vision (`docs/dolby-vision.md`).
+
 The SDR row is issue #145. A YTS re-encode kept the Dolby Vision record but not the Dolby Vision data, and its picture is tagged `bt709`. Labelled `DoVi`, it was sent to `tonemap_cuda`, which refused it ("No DOVI metadata and unsupported input transfer characteristic: bt709"), and no frame came out. Because a file is only re-read when it changes, a source still labelled plain `DoVi` is probed again (`HdrClassifier.ProbeAsync`) when a transcode starts, and that run uses what the probe finds. A `DoVi/HLG` file used to be labelled `DoVi`, so screens that show HLG but not Dolby Vision transcoded it for nothing.
 
 **Burned-in subtitles** keep decode and encode on the GPU but draw on the CPU: the decoder hands frames to system memory, a `-filter_complex` graph scales, tone-maps and overlays the subtitle (`docs/subtitles.md`), and VAAPI gets `format=nv12,hwupload` back while QSV takes the CPU frames directly.

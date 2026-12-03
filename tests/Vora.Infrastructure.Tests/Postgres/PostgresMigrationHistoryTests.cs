@@ -1858,4 +1858,48 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.ClientDevices.AsNoTracking().SingleAsync(d => d.Id == device.Id, cancellationToken)).Nickname.Should().Be("Living room");
     }
+
+    [Fact]
+    public async Task A_database_on_the_device_nickname_migration_gains_dolby_vision_profiles_that_start_unknown_and_survive_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var device = new ClientDevice
+        {
+            DeviceId = "living-room", ClientName = "Vora", DeviceName = "Shield", DeviceType = "AndroidTV", Nickname = "Living room",
+            SupportedHdrFormats = ["HDR10", "DolbyVision"], MaxVideoBitDepth = 10,
+        };
+        await legacy.BuildDolbyVisionProfilesStateAsync(async db =>
+        {
+            db.ClientDevices.Add(device);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ClientDevices", cancellationToken)).Should().NotContain("DolbyVisionProfiles");
+            (await ColumnsAsync(before, "MediaVideoTracks", cancellationToken)).Should().NotContain("DolbyVisionProfile");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            (await ColumnsAsync(after, "MediaVideoTracks", cancellationToken)).Should().Contain("DolbyVisionProfile");
+            var migrated = await after.ClientDevices.AsNoTracking().SingleAsync(d => d.Id == device.Id, cancellationToken);
+            migrated.DolbyVisionProfiles.Should().BeNull();
+            migrated.Nickname.Should().Be("Living room");
+            migrated.SupportedHdrFormats.Should().Equal("HDR10", "DolbyVision");
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ClientDevices\" SET \"DolbyVisionProfiles\" = ARRAY[5,8]", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.ClientDevices.AsNoTracking().SingleAsync(d => d.Id == device.Id, cancellationToken)).DolbyVisionProfiles.Should().Equal(5, 8);
+    }
 }

@@ -24,6 +24,9 @@ export interface DeviceCapabilities {
     // not measured). Client Preference and Bitrate keep a stream within it.
     measuredBandwidthKbps: number;
     supportedHdrFormats: string[];
+    // The Dolby Vision profiles the decoder plays, apart from what the screen
+    // shows. Empty when unknown: the server then takes 5 and 8.
+    dolbyVisionProfiles: number[];
     maxVideoBitDepth: number;
     rendersImageSubtitles?: boolean;
 }
@@ -72,6 +75,15 @@ const HEVC_MAIN10 = 'video/mp4; codecs="hev1.2.4.L153.B0"';
 const DOLBY_VISION = 'video/mp4; codecs="dvh1.05.06"';
 
 const supportsDolbyVision = (): boolean => mseSupports(DOLBY_VISION);
+
+const DOLBY_VISION_PROFILES: ReadonlyArray<readonly [number, string]> = [
+    [5, DOLBY_VISION],
+    [7, 'video/mp4; codecs="dvhe.07.06"'],
+    [8, 'video/mp4; codecs="dvh1.08.06"'],
+];
+
+export const detectDolbyVisionProfiles = (): number[] =>
+    DOLBY_VISION_PROFILES.filter(([, mimeType]) => mseSupports(mimeType)).map(([profile]) => profile);
 
 // The server's HLS is MPEG-TS. hls.js plays it whenever Media Source can take
 // H.264, and repackages each segment for Media Source, so HEVC copied into a
@@ -238,6 +250,7 @@ export const scanDeviceCapabilitiesSync = (ids?: ProfileDeviceIds): DeviceCapabi
     }
 
     const supportedHdrFormats = detectHdrFormatsSync();
+    const dolbyVisionProfiles = detectDolbyVisionProfiles();
 
     // 10-bit decode capability (independent of whether the display is HDR):
     // HEVC Main10, VP9 Profile 2, or AV1 Main 10-bit.
@@ -256,7 +269,7 @@ export const scanDeviceCapabilitiesSync = (ids?: ProfileDeviceIds): DeviceCapabi
         console.warn("Could not read the screen size.", error);
     }
 
-    return { videoCodecs, audioCodecs, containers, maxAudioChannels, detectedAudioChannels: maxAudioChannels, pickedAudioChannels: 0, playsAnyAudioLayout: true, canSwitchAudioTracks: false, hlsVideoCodecs: detectHlsVideoCodecs(), clientBandwidthKbps, requestedClientBitrateKbps, requestedMaxResolution, requestedMaxWidth, displayWidth, displayHeight, measuredBandwidthKbps: 0, supportedHdrFormats, maxVideoBitDepth };
+    return { videoCodecs, audioCodecs, containers, maxAudioChannels, detectedAudioChannels: maxAudioChannels, pickedAudioChannels: 0, playsAnyAudioLayout: true, canSwitchAudioTracks: false, hlsVideoCodecs: detectHlsVideoCodecs(), clientBandwidthKbps, requestedClientBitrateKbps, requestedMaxResolution, requestedMaxWidth, displayWidth, displayHeight, measuredBandwidthKbps: 0, supportedHdrFormats, dolbyVisionProfiles, maxVideoBitDepth };
 };
 
 export interface PlaybackPrefs {

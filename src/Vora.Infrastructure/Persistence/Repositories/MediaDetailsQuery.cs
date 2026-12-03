@@ -102,7 +102,7 @@ internal static class MediaDetailsQuery
                     'filePath', p."FilePath",
                     'videoTracks', coalesce((
                         SELECT json_agg(json_build_object(
-                            'id', v."Id", 'codec', v."Codec", 'profile', v."Profile", 'hdrType', v."HdrType",
+                            'id', v."Id", 'codec', v."Codec", 'profile', v."Profile", 'hdrType', v."HdrType", 'dolbyVisionProfile', v."DolbyVisionProfile",
                             'bitDepth', v."BitDepth", 'bitrateKbps', CAST(v."Bitrate" / 1000 AS integer),
                             'width', v."Width", 'height', v."Height", 'isDefault', v."IsDefault")
                             ORDER BY v."StreamIndex", v."Id")

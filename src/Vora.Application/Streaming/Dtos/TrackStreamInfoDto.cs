@@ -10,6 +10,7 @@ public class TrackStreamInfoDto
     public int? Channels { get; set; }
     public int? StreamIndex { get; set; }
     public string? HdrType { get; set; }
+    public int? DolbyVisionProfile { get; set; }
     public int? BitDepth { get; set; }
     public long? Bitrate { get; set; }
     public int? Width { get; set; }

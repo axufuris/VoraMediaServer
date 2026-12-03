@@ -48,6 +48,7 @@ public class VideoTrackInfo
     public string? Codec { get; set; }
     public string? Profile { get; set; }
     public string? HdrType { get; set; }
+    public int? DolbyVisionProfile { get; set; }
     public int? BitDepth { get; set; }
     public long? Bitrate { get; set; }
     public int? Width { get; set; }
@@ -56,7 +57,7 @@ public class VideoTrackInfo
     public bool IsDefault { get; set; }
 }
 
-public sealed record VideoStreamFacts(int StreamIndex, int? Width, int? Height, double? FrameRate, string? HdrType);
+public sealed record VideoStreamFacts(int StreamIndex, int? Width, int? Height, double? FrameRate, string? HdrType, int? DolbyVisionProfile = null);
 
 public sealed record MediaStreamFacts(int StreamIndex, string Kind, string? Codec, string? Profile, int? Level, int? SampleRate, string? ChannelLayout, long? BitRate);
 

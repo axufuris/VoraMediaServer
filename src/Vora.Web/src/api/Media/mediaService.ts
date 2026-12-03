@@ -21,6 +21,7 @@ export interface VideoTrack {
     codec?: string;
     profile?: string;
     hdrType?: string;
+    dolbyVisionProfile?: number | null;
     bitDepth?: number;
     bitrateKbps?: number;
     width?: number;
