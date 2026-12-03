@@ -13,6 +13,7 @@ public class IptvChannel
     public string? UserAgent { get; set; }
     public string? Referer { get; set; }
 
+    public string? ChannelNumber { get; set; }
     public string? LogoUrl { get; set; }
     public string? GroupTitle { get; set; }
     public string? Resolution { get; set; }

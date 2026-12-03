@@ -1902,4 +1902,43 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.ClientDevices.AsNoTracking().SingleAsync(d => d.Id == device.Id, cancellationToken)).DolbyVisionProfiles.Should().Equal(5, 8);
     }
+
+    [Fact]
+    public async Task A_database_on_the_dolby_vision_migration_gains_channel_numbers_that_start_unknown_and_survive_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var playlist = new IptvPlaylist { Name = "Antenna", SourceType = IptvSourceType.HdHomeRun, ServerUrl = "http://192.168.1.20" };
+        var channel = new IptvChannel { ExternalChannelId = "2.1", Name = "FOX", StreamUrl = "http://192.168.1.20:5004/auto/v2.1", PlaylistId = playlist.Id };
+        playlist.Channels.Add(channel);
+        await legacy.BuildChannelNumbersStateAsync(async db =>
+        {
+            db.Add(playlist);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "IptvChannels", cancellationToken)).Should().NotContain("ChannelNumber");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var migrated = await after.IptvChannels.AsNoTracking().SingleAsync(c => c.Id == channel.Id, cancellationToken);
+            migrated.ChannelNumber.Should().BeNull();
+            migrated.Name.Should().Be("FOX");
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"IptvChannels\" SET \"ChannelNumber\" = '2.1'", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.IptvChannels.AsNoTracking().SingleAsync(c => c.Id == channel.Id, cancellationToken)).ChannelNumber.Should().Be("2.1");
+    }
 }

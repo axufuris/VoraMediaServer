@@ -384,7 +384,7 @@ public class IptvManager : IIptvManager
 
         return allPlaylists
             .Where(p => IptvPlaylistAccess.Allows(user, profile, p.Id))
-            .Select(IptvPlaylistView.ForClient)
+            .Select(p => IptvPlaylistView.ForClient(p, _epgService.GuideLogoFor))
             .ToList();
     }
 

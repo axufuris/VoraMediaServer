@@ -9,6 +9,7 @@ public class IptvChannelVM
     public Guid PlaylistId { get; set; }
     public string PlaylistName { get; set; } = string.Empty;
     public string ExternalChannelId { get; set; } = string.Empty;
+    public string? ChannelNumber { get; set; }
     public string Name { get; set; } = string.Empty;
     [RemoteImage]
     public string? LogoUrl { get; set; }
@@ -27,6 +28,7 @@ public class IptvChannelVM
         PlaylistId = channel.PlaylistId,
         PlaylistName = playlistName,
         ExternalChannelId = channel.ExternalChannelId,
+        ChannelNumber = channel.ChannelNumber,
         Name = channel.Name,
         LogoUrl = channel.LogoUrl,
         GroupTitle = channel.GroupTitle,

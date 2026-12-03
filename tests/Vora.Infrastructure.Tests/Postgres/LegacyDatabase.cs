@@ -448,9 +448,9 @@ public sealed class LegacyDatabase : IAsyncDisposable
     public async Task SeedAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
         await using var db = NewContext();
-        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns, cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles, cancellationToken);
     }
 
     public async Task BuildRememberedChoicesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
@@ -757,8 +757,27 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, DolbyVisionProfilesMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string ChannelNumbersMigration = "20261203011402_ChangesSinceInitial";
+
+    private const string ChannelNumberColumns = """
+        ALTER TABLE "IptvChannels" ADD COLUMN IF NOT EXISTS "ChannelNumber" character varying(16);
+        """;
+
+    private const string ColumnsSinceDolbyVisionProfiles = """
+        ALTER TABLE "IptvChannels" DROP COLUMN IF EXISTS "ChannelNumber";
+        """;
+
+    public async Task BuildChannelNumbersStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDolbyVisionProfiles, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, ChannelNumbersMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

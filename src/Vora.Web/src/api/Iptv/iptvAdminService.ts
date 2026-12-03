@@ -9,6 +9,7 @@ export interface IptvChannelVM {
     playlistId: string;
     playlistName?: string;
     externalChannelId: string;
+    channelNumber?: string | null;
     name: string;
     logoUrl?: string;
     groupTitle?: string;

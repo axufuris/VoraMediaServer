@@ -5,7 +5,7 @@ using Vora.Domain.Entities.Iptv;
 
 namespace Vora.Application.Iptv;
 
-internal sealed record HdHomeRunGuideResult(Dictionary<string, List<IptvProgramDto>> Programs, IptvSourceSyncStats Stats);
+internal sealed record HdHomeRunGuideResult(Dictionary<string, List<IptvProgramDto>> Programs, IptvSourceSyncStats Stats, IReadOnlyDictionary<string, string> Icons);
 
 internal sealed class HdHomeRunGuideFeed
 {
@@ -40,7 +40,7 @@ internal sealed class HdHomeRunGuideFeed
 
         if (held is not null && now < held.DueAt)
         {
-            return new HdHomeRunGuideResult(Current(held.Programs, cutoffTime), held.Stats);
+            return new HdHomeRunGuideResult(Current(held.Programs, cutoffTime), held.Stats, held.Icons);
         }
 
         string? deviceAuth = null;
@@ -51,7 +51,8 @@ internal sealed class HdHomeRunGuideFeed
 
             var parsed = new Dictionary<string, List<IptvProgramDto>>(StringComparer.OrdinalIgnoreCase);
             var tuners = new HashSet<Guid> { playlist.Id };
-            var parseStats = await XmlTvParser.ParseAsync(Decompressed(feed), channels, parsed, cutoffTime, maxFutureTime, cancellationToken, tuners);
+            var icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var parseStats = await XmlTvParser.ParseAsync(Decompressed(feed), channels, parsed, cutoffTime, maxFutureTime, cancellationToken, tuners, icons);
 
             var stats = new IptvSourceSyncStats
             {
@@ -62,8 +63,8 @@ internal sealed class HdHomeRunGuideFeed
                 SyncedAt = now
             };
             var dueAt = now + MinimumInterval + TimeSpan.FromTicks((long)(Random.Shared.NextDouble() * IntervalSpread.Ticks));
-            Held[playlist.Id] = new Snapshot(address, dueAt, parsed, stats);
-            return new HdHomeRunGuideResult(parsed, stats);
+            Held[playlist.Id] = new Snapshot(address, dueAt, parsed, stats, icons);
+            return new HdHomeRunGuideResult(parsed, stats, icons);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -73,7 +74,7 @@ internal sealed class HdHomeRunGuideFeed
         {
             var failure = new IptvSourceSyncStats { SyncedAt = now, Error = IptvUrlRedactor.Redact(ex.Message, deviceAuth) };
             var kept = held is null ? new Dictionary<string, List<IptvProgramDto>>(StringComparer.OrdinalIgnoreCase) : Current(held.Programs, cutoffTime);
-            return new HdHomeRunGuideResult(kept, failure);
+            return new HdHomeRunGuideResult(kept, failure, held?.Icons ?? new Dictionary<string, string>());
         }
     }
 
@@ -109,5 +110,5 @@ internal sealed class HdHomeRunGuideFeed
             entry => entry.Value.Where(p => p.EndTime >= cutoffTime).ToList(),
             StringComparer.OrdinalIgnoreCase);
 
-    private sealed record Snapshot(string? Address, DateTime DueAt, Dictionary<string, List<IptvProgramDto>> Programs, IptvSourceSyncStats Stats);
+    private sealed record Snapshot(string? Address, DateTime DueAt, Dictionary<string, List<IptvProgramDto>> Programs, IptvSourceSyncStats Stats, IReadOnlyDictionary<string, string> Icons);
 }

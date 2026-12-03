@@ -19,6 +19,7 @@ internal static class M3uChannelParser
     private static readonly Regex TvgIdRegex = new(@"tvg-id=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex ChannelIdRegex = new(@"channel-id=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex TvgLogoRegex = new(@"tvg-logo=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex TvgChannelNumberRegex = new(@"tvg-chno=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex GroupTitleRegex = new(@"group-title=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex TvgCountryRegex = new(@"tvg-country=""([a-zA-Z]{2})""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex IdCountryRegex = new(@"\.(US|UK|GB|CA|AU|NZ|IE|FR|DE|ES|IT|MX|BR|AR|GR|IN|RU|JP|KR|CN|NL|BE|PT|PL|SE|NO|DK|FI|CH|AT|ZA)(?:@|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -68,11 +69,13 @@ internal static class M3uChannelParser
         var logoMatch = TvgLogoRegex.Match(line);
         var groupMatch = GroupTitleRegex.Match(line);
         var groupTitle = groupMatch.Success ? groupMatch.Groups[1].Value : null;
+        var numberMatch = TvgChannelNumberRegex.Match(line);
 
         return new IptvChannel
         {
             PlaylistId = playlistId,
             ExternalChannelId = Truncate(extId, 256),
+            ChannelNumber = ChannelNumbers.Clean(numberMatch.Success ? numberMatch.Groups[1].Value : null),
             Name = Truncate(cleanedName, 256),
             LogoUrl = TruncateOrNull(logoMatch.Success ? logoMatch.Groups[1].Value : null, 1024),
             GroupTitle = TruncateOrNull(groupTitle, 128),

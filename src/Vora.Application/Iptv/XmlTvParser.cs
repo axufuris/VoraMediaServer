@@ -22,12 +22,13 @@ internal static class XmlTvParser
     private const string UnknownProgramTitle = "Unknown Program";
     private const string UnratedRating = "NR";
     private const string XmltvNsSystem = "xmltv_ns";
+    private const int MaxIconLength = 1024;
 
     private static readonly Regex SeasonEpisodeRegex = new(@"[Ss](\d+)\s*[Ee](\d+)", RegexOptions.Compiled);
 
     /// <param name="tunerPlaylistIds">Playlists whose channels have no guide ids of their own (HDHomeRun tuners). Their channels are
     /// also found by the number and call sign in the feed's display names; every other channel matches by id only.</param>
-    public static async Task<XmlTvParseStats> ParseAsync(Stream stream, List<IptvChannel> knownChannels, Dictionary<string, List<IptvProgramDto>> updatedCache, DateTime cutoffTime, DateTime maxFutureTime, CancellationToken cancellationToken, IReadOnlySet<Guid>? tunerPlaylistIds = null)
+    public static async Task<XmlTvParseStats> ParseAsync(Stream stream, List<IptvChannel> knownChannels, Dictionary<string, List<IptvProgramDto>> updatedCache, DateTime cutoffTime, DateTime maxFutureTime, CancellationToken cancellationToken, IReadOnlySet<Guid>? tunerPlaylistIds = null, Dictionary<string, string>? icons = null)
     {
         var idMap = BuildKnownIdMap(knownChannels);
         var stats = new XmlTvParseStats();
@@ -35,6 +36,7 @@ internal static class XmlTvParser
         var aliases = tuners.Count > 0 ? new TunerGuideAliases(tuners) : null;
         var aliased = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var pendingChannels = new List<(string Id, List<string> Names)>();
+        var channelIcons = new List<(string Id, string Icon)>();
 
         var xmlSettings = new XmlReaderSettings
         {
@@ -50,9 +52,13 @@ internal static class XmlTvParser
             if (cancellationToken.IsCancellationRequested) break;
             if (reader.NodeType != XmlNodeType.Element) continue;
 
-            if (reader.Name == "channel" && aliases is not null)
+            if (reader.Name == "channel" && (aliases is not null || icons is not null))
             {
-                if (await ReadChannelAsync(reader, cancellationToken) is { } channel) pendingChannels.Add(channel);
+                if (await ReadChannelAsync(reader, cancellationToken) is { } channel)
+                {
+                    if (aliases is not null) pendingChannels.Add((channel.Id, channel.Names));
+                    if (channel.Icon is { } icon) channelIcons.Add((channel.Id, icon));
+                }
             }
             else if (reader.Name == "programme")
             {
@@ -65,10 +71,13 @@ internal static class XmlTvParser
             }
         }
 
+        if (aliases is not null && pendingChannels.Count > 0) ResolveAliases(pendingChannels, idMap, aliases, aliased);
+        if (icons is not null) AddIcons(channelIcons, idMap, aliased, icons);
+
         return stats;
     }
 
-    private static async Task<(string Id, List<string> Names)?> ReadChannelAsync(XmlReader reader, CancellationToken cancellationToken)
+    private static async Task<(string Id, List<string> Names, string? Icon)?> ReadChannelAsync(XmlReader reader, CancellationToken cancellationToken)
     {
         var id = reader.GetAttribute("id")?.Trim();
         using var subtree = reader.ReadSubtree();
@@ -76,7 +85,28 @@ internal static class XmlTvParser
         if (string.IsNullOrEmpty(id)) return null;
 
         var names = element.Elements("display-name").Select(e => e.Value.Trim()).Where(n => n.Length > 0).ToList();
-        return (id, names);
+        var icon = element.Elements("icon").Select(e => e.Attribute("src")?.Value.Trim()).FirstOrDefault(IsUsableIcon);
+        return (id, names, icon);
+    }
+
+    private static bool IsUsableIcon(string? address) =>
+        address is { Length: > 0 and <= MaxIconLength }
+        && Uri.TryCreate(address, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    private static void AddIcons(List<(string Id, string Icon)> channelIcons, Dictionary<string, List<string>> idMap, Dictionary<string, List<string>> aliased, Dictionary<string, string> icons)
+    {
+        foreach (var (xmlChannelId, icon) in channelIcons)
+        {
+            if (!idMap.TryGetValue(xmlChannelId, out var canonicalIds)
+                && !idMap.TryGetValue(NormalizeId(xmlChannelId), out canonicalIds)
+                && !aliased.TryGetValue(xmlChannelId, out canonicalIds))
+            {
+                continue;
+            }
+
+            foreach (var canonicalId in canonicalIds) icons.TryAdd(canonicalId, icon);
+        }
     }
 
     // An XMLTV channel whose id matches nothing is looked for by its display names. The feed lists its channels

@@ -163,6 +163,7 @@ public class IptvRepository : IIptvRepository
                 }
 
                 existing.Name = newChan.Name;
+                existing.ChannelNumber = newChan.ChannelNumber;
                 existing.LogoUrl = newChan.LogoUrl;
                 existing.GroupTitle = newChan.GroupTitle;
                 existing.StreamUrl = newChan.StreamUrl;
