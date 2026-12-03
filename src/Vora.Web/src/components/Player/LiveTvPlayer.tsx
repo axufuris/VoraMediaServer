@@ -19,6 +19,7 @@ import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { useAutoHideControls } from './Controls/useAutoHideControls';
 import { useFullscreen } from './Controls/useFullscreen';
 import { usePlayerKeyboard } from './Controls/usePlayerKeyboard';
+import { useEscapeToClose } from './Controls/useEscapeToClose';
 import PlayerKeyIndicator from './Controls/PlayerKeyIndicator';
 import { PlayPauseButton, SkipButton, VolumeControl, FullscreenButton, MaximizeButton, CloseButton } from './Controls/PlayerButtons';
 import LiveTvInfoPanel from './Panels/LiveTvInfoPanel';
@@ -356,6 +357,13 @@ export default function LiveTvPlayer() {
         serverId: currentMedia?.serverId,
     });
 
+    const closeOverlayGuide = useCallback(() => {
+        setShowOverlayGuide(false);
+        setHoveredGuideItem(null);
+    }, []);
+
+    useEscapeToClose(showOverlayGuide && !isMinimized, closeOverlayGuide);
+
     const toggleCc = () => {
         setCcEnabled(prev => !prev);
     };
@@ -443,14 +451,15 @@ export default function LiveTvPlayer() {
                 key={currentMedia.sessionId || currentMedia.id}
                 ref={videoRef}
                 autoPlay playsInline
-                onClick={() => { if (isMinimized) setMinimized(false); }}
+                onClick={() => { if (isMinimized) setMinimized(false); else if (showOverlayGuide) closeOverlayGuide(); }}
+                title={showOverlayGuide && !isMinimized ? 'Back to the player' : undefined}
                 onWaiting={() => setIsVideoLoading(true)}
                 onLoadedMetadata={e => setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight })}
                 onPlaying={e => { setIsVideoLoading(false); setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight }); }}
                 onCanPlay={() => setIsVideoLoading(false)}
                 className={`bg-[var(--vora-bg-canvas)] transition-all duration-500 ease-in-out
                     ${isMinimized ? 'absolute bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md object-cover shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3'
-                        : showOverlayGuide ? 'absolute left-0 top-0 z-[9001] h-[40vh] w-1/2 object-contain shadow-[var(--vora-shadow-overlay)] lg:w-[40%]'
+                        : showOverlayGuide ? 'absolute left-0 top-0 z-[9001] h-[40vh] w-1/2 cursor-pointer object-contain shadow-[var(--vora-shadow-overlay)] lg:w-[40%]'
                             : 'absolute left-0 top-0 z-0 h-[100vh] w-full object-contain'}`}
             />
 
@@ -729,7 +738,7 @@ export default function LiveTvPlayer() {
                         <div className="relative flex-1 overflow-y-auto p-8 [@media(max-height:500px)]:p-3" style={{ background: 'var(--vora-bg-surface)' }}>
                             <button
                                 type="button"
-                                onClick={() => { setShowOverlayGuide(false); setHoveredGuideItem(null); }}
+                                onClick={closeOverlayGuide}
                                 className="vora-pill absolute right-6 top-6 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold [@media(max-height:500px)]:right-2 [@media(max-height:500px)]:top-2"
                             >
                                 Close
@@ -771,7 +780,7 @@ export default function LiveTvPlayer() {
                                     id: channel.id, title: channel.name, subtitle: program ? program.title : 'Live TV',
                                     posterUrl: secureImageUrl(channel.logoUrl), streamUrl: channel.streamUrl, serverId: currentMedia.serverId, container: 'hls', playbackContextType: 'LiveTv',
                                 });
-                                setShowOverlayGuide(false);
+                                closeOverlayGuide();
                             }}
                         />
                     </div>
