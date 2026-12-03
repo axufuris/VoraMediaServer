@@ -1208,7 +1208,12 @@ public class MusicRepository : IMusicRepository
             .Where(t => t.Album != null && t.Album.Genre != null && EF.Functions.ILike(t.Album.Genre, genre));
         trackQuery = ApplyLibraryFilter(trackQuery, access);
         trackQuery = trackQuery.ApplyMusicRatings(access);
-        var tracks = await trackQuery.Take(50).ToListAsync();
+        var tracks = await trackQuery
+            .OrderByDescending(t => t.GlobalPlays.HasValue)
+            .ThenByDescending(t => t.GlobalPlays)
+            .ThenBy(t => t.Id)
+            .Take(50)
+            .ToListAsync();
 
         return new GenreContent
         {

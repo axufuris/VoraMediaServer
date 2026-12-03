@@ -185,6 +185,9 @@ public class UserMediaStateRepository : IUserMediaStateRepository
                 var directorMovies = await _context.MediaCastMembers
                     .AsNoTracking()
                     .Where(c => c.ActorId == currentMedia.DirectorId && (c.Roles & MediaCastRole.Director) != 0 && c.MediaItemId != mediaId && c.MediaItem is Movie)
+                    .OrderByDescending(c => c.MediaItem.ReleaseDate.HasValue)
+                    .ThenByDescending(c => c.MediaItem.ReleaseDate)
+                    .ThenBy(c => c.MediaItemId)
                     .Select(c => new UpNextItemVM
                     {
                         Id = c.MediaItem.Id,

@@ -275,16 +275,11 @@ public class MusicRecommendationRepository : IMusicRecommendationRepository
         var ids = artistIds.ToList();
         if (ids.Count == 0) return new List<Track>();
 
-        var query = _context.TrackLikes
-            .AsNoTracking()
-            .Where(l => l.ProfileId == profileId)
-            .Join(_context.Tracks, l => l.TrackId, t => t.Id, (l, t) => t)
-            .Include(MusicIncludePaths.TrackAlbumArtist)
-            .Where(t => t.AlbumId != null && ids.Contains(t.Album!.ArtistId));
+        var tracks = _context.Tracks
+            .Where(t => t.AlbumId != null && ids.Contains(t.Album!.ArtistId))
+            .ApplyMusicAccess(access);
 
-        query = query.ApplyMusicAccess(access);
-
-        return await query.Take(limit).ToListAsync();
+        return await MostRecentlyLikedAsync(tracks, profileId, limit);
     }
 
     public async Task<List<Track>> GetLikedTracksByGenreAsync(Guid profileId, IEnumerable<string> genres, MusicAccessFilter access, int limit)
@@ -292,17 +287,24 @@ public class MusicRecommendationRepository : IMusicRecommendationRepository
         var genreList = genres.Where(g => !string.IsNullOrWhiteSpace(g)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (genreList.Count == 0) return new List<Track>();
 
-        var query = _context.TrackLikes
+        var tracks = _context.Tracks
+            .Where(t => t.Album != null && t.Album.Genre != null && genreList.Contains(t.Album.Genre))
+            .ApplyMusicAccess(access);
+
+        return await MostRecentlyLikedAsync(tracks, profileId, limit);
+    }
+
+    private Task<List<Track>> MostRecentlyLikedAsync(IQueryable<Track> tracks, Guid profileId, int limit) =>
+        _context.TrackLikes
             .AsNoTracking()
             .Where(l => l.ProfileId == profileId)
-            .Join(_context.Tracks, l => l.TrackId, t => t.Id, (l, t) => t)
+            .Join(tracks, l => l.TrackId, t => t.Id, (l, t) => new { l.LikedAt, Track = t })
+            .OrderByDescending(x => x.LikedAt)
+            .ThenBy(x => x.Track.Id)
+            .Select(x => x.Track)
             .Include(MusicIncludePaths.TrackAlbumArtist)
-            .Where(t => t.Album != null && t.Album.Genre != null && genreList.Contains(t.Album.Genre));
-
-        query = query.ApplyMusicAccess(access);
-
-        return await query.Take(limit).ToListAsync();
-    }
+            .Take(limit)
+            .ToListAsync();
 
     public async Task<List<Track>> GetRecentTopPlayedTracksAsync(Guid profileId, MusicAccessFilter access, int withinDays, int limit)
     {
@@ -344,7 +346,12 @@ public class MusicRecommendationRepository : IMusicRecommendationRepository
 
         query = query.ApplyMusicAccess(access);
 
-        var fetched = await query.Take(limit * 3).ToListAsync();
+        var fetched = await query
+            .OrderByDescending(t => t.GlobalPlays.HasValue)
+            .ThenByDescending(t => t.GlobalPlays)
+            .ThenBy(t => t.Id)
+            .Take(limit * 3)
+            .ToListAsync();
         return fetched
             .Where(t => !excludeSet.Contains(t.Id))
             .OrderBy(_ => Guid.NewGuid())
@@ -364,7 +371,7 @@ public class MusicRecommendationRepository : IMusicRecommendationRepository
 
         query = query.ApplyMusicAccess(access);
 
-        var fetched = await query.Take(limit * 3).ToListAsync();
+        var fetched = await query.OrderBy(t => EF.Functions.Random()).Take(limit * 3).ToListAsync();
         return fetched
             .Where(t => !excludeSet.Contains(t.Id))
             .OrderBy(_ => Guid.NewGuid())
