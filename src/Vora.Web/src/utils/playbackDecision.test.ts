@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isVideoDirectPlayable, renderableHdrFormats } from './playbackDecision';
+import { decodesDolbyVision, isVideoDirectPlayable, renderableHdrFormats } from './playbackDecision';
 import type { DeviceCapabilities } from './hardwareScanner';
 
-const caps = (supportedHdrFormats: string[]): DeviceCapabilities => ({
+const caps = (supportedHdrFormats: string[], dolbyVisionProfiles: number[] = []): DeviceCapabilities => ({
     videoCodecs: ['hevc', 'h264'],
     audioCodecs: ['aac'],
     containers: ['mkv', 'mp4'],
@@ -17,6 +17,7 @@ const caps = (supportedHdrFormats: string[]): DeviceCapabilities => ({
     requestedMaxResolution: 0,
     requestedMaxWidth: 0,
     supportedHdrFormats,
+    dolbyVisionProfiles,
     maxVideoBitDepth: 0,
 });
 
@@ -38,6 +39,20 @@ describe('renderableHdrFormats', () => {
     });
 });
 
+describe('decodesDolbyVision', () => {
+    it('takes a decoder that reports no profiles to play 5 and 8, as the server does', () => {
+        expect(decodesDolbyVision('DoVi', null, [])).toBe(true);
+        expect(decodesDolbyVision('DoVi/HDR10', 8, undefined)).toBe(true);
+        expect(decodesDolbyVision('DoVi/HDR10', 7, [])).toBe(false);
+    });
+
+    it('reads an unknown profile from the label', () => {
+        expect(decodesDolbyVision('DoVi', null, [5])).toBe(true);
+        expect(decodesDolbyVision('DoVi/HDR10', null, [8])).toBe(true);
+        expect(decodesDolbyVision('HDR10', null, [5, 7, 8])).toBe(false);
+    });
+});
+
 describe('isVideoDirectPlayable', () => {
     it('plays a profile 8 Dolby Vision file on an HDR10 screen through its HDR10 picture', () => {
         expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi/HDR10' }, part, caps(['HDR10']))).toBe(true);
@@ -50,6 +65,17 @@ describe('isVideoDirectPlayable', () => {
     it('needs Dolby Vision for a file that has no other picture', () => {
         expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi' }, part, caps(['HDR10']))).toBe(false);
         expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi' }, part, caps(['DolbyVision']))).toBe(true);
+    });
+
+    it('shows the HDR10 picture of a profile 7 file on a Dolby Vision screen whose decoder does not play profile 7', () => {
+        expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi/HDR10', dolbyVisionProfile: 7 }, part, caps(['DolbyVision', 'HDR10'], [5, 8]))).toBe(true);
+        expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi/HDR10', dolbyVisionProfile: 7 }, part, caps(['DolbyVision'], [5, 8]))).toBe(false);
+        expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi/HDR10', dolbyVisionProfile: 7 }, part, caps(['DolbyVision'], [5, 7, 8]))).toBe(true);
+    });
+
+    it('needs a decoder that plays profile 5 for a file with no other picture', () => {
+        expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi', dolbyVisionProfile: 5 }, part, caps(['DolbyVision'], [8]))).toBe(false);
+        expect(isVideoDirectPlayable({ codec: 'hevc', hdrType: 'DoVi', dolbyVisionProfile: 5 }, part, caps(['DolbyVision'], []))).toBe(true);
     });
 
     it('needs some HDR on the screen for an HDR file', () => {

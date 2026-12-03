@@ -2,7 +2,7 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Tests.Streaming.Matrix;
 
-public sealed record MatrixClient(string Name, string DeviceType, string[] Video, string[] Audio, string[] Containers, int Speakers, int MaxHeight, string[]? Hdr, int BitDepth, bool SwitchesTracks = false, bool OldApp = false, string[]? HlsVideo = null, int Display = 0)
+public sealed record MatrixClient(string Name, string DeviceType, string[] Video, string[] Audio, string[] Containers, int Speakers, int MaxHeight, string[]? Hdr, int BitDepth, bool SwitchesTracks = false, bool OldApp = false, string[]? HlsVideo = null, int Display = 0, int[]? DvProfiles = null)
 {
     public bool IsBrowser => DeviceType == "Browser";
 
@@ -11,15 +11,21 @@ public sealed record MatrixClient(string Name, string DeviceType, string[] Video
     public int OlderSingleValue(int pick) => pick > 0 ? Math.Min(pick, Speakers) : Speakers;
 
     public bool ShowsHdr(string format) => Hdr?.Contains(format) == true;
+
+    public bool DecodesDolbyVision(int profile) => (DvProfiles ?? [5, 8]).Contains(profile);
 }
 
 public sealed record MatrixTrack(string Label, string Codec, int Channels, bool IsDefault = false, string Language = "eng", bool Commentary = false);
 
-public sealed record MatrixVersion(string Label, string VideoCodec, int Height, string Container, int Kbps, MatrixTrack[] Tracks, string? Hdr = null, int BitDepth = 8)
+public sealed record MatrixVersion(string Label, string VideoCodec, int Height, string Container, int Kbps, MatrixTrack[] Tracks, string? Hdr = null, int BitDepth = 8, int? DvProfile = null)
 {
     public MatrixTrack Default => Tracks.FirstOrDefault(track => track.IsDefault) ?? Tracks[0];
 
     public MatrixTrack First => Tracks[0];
+
+    public bool IsDolbyVision => Hdr?.StartsWith("DoVi", StringComparison.Ordinal) == true;
+
+    public int DolbyVisionProfile => DvProfile ?? (Hdr == "DoVi" ? 5 : 8);
 
     public bool EveryPlayerStartsOnDefault => Default == First;
 

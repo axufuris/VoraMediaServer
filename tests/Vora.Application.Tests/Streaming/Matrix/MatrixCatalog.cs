@@ -37,7 +37,8 @@ public static class MatrixCatalog
         new("Fire TV 1080p on TV speakers", "AndroidTV", ["h264", "hevc", "vp9"], TvAudio, TvContainers, 2, 1080, NoHdr, 8, SwitchesTracks: true),
         new("Android phone", "Android", AllVideo, ChromeAudio, TvContainers, 2, 1080, Hdr10, 10, SwitchesTracks: true),
         new("Roku with a 5.1 receiver", "Roku", ["h264", "hevc", "vp9"], ["aac", "ac3", "eac3", "dts", "flac", "mp3"], ["mp4", "mkv", "hls"], 6, 2160, Hdr10, 10, SwitchesTracks: true),
-        new("Roku on TV speakers", "Roku", ["h264", "hevc", "vp9"], ["aac", "ac3", "eac3", "mp3"], ["mp4", "mkv", "hls"], 2, 2160, DolbyVision, 10, SwitchesTracks: true),
+        new("Roku on TV speakers", "Roku", ["h264", "hevc", "vp9"], ["aac", "ac3", "eac3", "mp3"], ["mp4", "mkv", "hls"], 2, 2160, DolbyVision, 10, SwitchesTracks: true, DvProfiles: [5, 8]),
+        new("Android TV on a Dolby Vision TV whose decoder plays profile 7", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, DolbyVision, 10, SwitchesTracks: true, DvProfiles: [5, 7, 8]),
         new("Older Android TV app with a 5.1 soundbar", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, Hdr10, 10, OldApp: true),
     ];
 
@@ -115,6 +116,9 @@ public static class MatrixCatalog
             yield return new($"4K HEVC MKV with {label}", [new("4K", "hevc", 2160, "mkv", 50000, tracks)]);
             yield return new($"4K HEVC HDR10 MKV with {label}", [new("4K", "hevc", 2160, "mkv", 60000, tracks, "HDR10", 10)]);
             yield return new($"4K HEVC Dolby Vision MKV with {label}", [new("4K", "hevc", 2160, "mkv", 60000, tracks, "DoVi", 10)]);
+            yield return new($"4K HEVC Dolby Vision profile 5 MKV with {label}", [new("4K", "hevc", 2160, "mkv", 50000, tracks, "DoVi", 10, DvProfile: 5)]);
+            yield return new($"4K HEVC Dolby Vision profile 7 MKV with {label}", [new("4K", "hevc", 2160, "mkv", 70000, tracks, "DoVi/HDR10", 10, DvProfile: 7)]);
+            yield return new($"4K HEVC Dolby Vision profile 8 MKV with {label}", [new("4K", "hevc", 2160, "mkv", 60000, tracks, "DoVi/HDR10", 10, DvProfile: 8)]);
             yield return new($"4K HEVC and 1080p H.264 versions with {label}", [new("4K", "hevc", 2160, "mkv", 50000, tracks), new("1080p", "h264", 1080, "mkv", 8000, tracks)]);
             yield return new($"4K HDR10 and 1080p SDR H.264 versions with {label}", [new("4K", "hevc", 2160, "mkv", 60000, tracks, "HDR10", 10), new("1080p", "h264", 1080, "mkv", 8000, tracks)]);
         }

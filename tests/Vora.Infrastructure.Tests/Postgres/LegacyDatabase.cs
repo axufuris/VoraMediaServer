@@ -448,9 +448,9 @@ public sealed class LegacyDatabase : IAsyncDisposable
     public async Task SeedAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
         await using var db = NewContext();
-        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns, cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames, cancellationToken);
     }
 
     public async Task BuildRememberedChoicesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
@@ -738,6 +738,27 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await seed(db);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"ClientDevices\" DROP COLUMN \"Nickname\";", cancellationToken);
         await ReplaceCombinedMigrationAsync(db, DeviceNicknameMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string DolbyVisionProfilesMigration = "20261124072427_ChangesSinceInitial";
+
+    private const string DolbyVisionProfileColumns = """
+        ALTER TABLE "MediaVideoTracks" ADD COLUMN IF NOT EXISTS "DolbyVisionProfile" integer;
+        ALTER TABLE "ClientDevices" ADD COLUMN IF NOT EXISTS "DolbyVisionProfiles" integer[];
+        """;
+
+    private const string ColumnsSinceDeviceNicknames = """
+        ALTER TABLE "MediaVideoTracks" DROP COLUMN IF EXISTS "DolbyVisionProfile";
+        ALTER TABLE "ClientDevices" DROP COLUMN IF EXISTS "DolbyVisionProfiles";
+        """;
+
+    public async Task BuildDolbyVisionProfilesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, DolbyVisionProfilesMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

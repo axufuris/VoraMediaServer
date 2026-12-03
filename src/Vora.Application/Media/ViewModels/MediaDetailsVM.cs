@@ -123,6 +123,7 @@ public class MediaDetailsPartVideoTrackVM
     public string? Codec { get; set; }
     public string? Profile { get; set; }
     public string? HdrType { get; set; }
+    public int? DolbyVisionProfile { get; set; }
     public int? BitDepth { get; set; }
     public int? BitrateKbps { get; set; }
     public int? Width { get; set; }

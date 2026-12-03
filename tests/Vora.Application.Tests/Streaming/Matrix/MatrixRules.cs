@@ -88,13 +88,21 @@ public static class MatrixRules
         Rule("Video is converted only when it cannot play as it is, or the stream has to be HLS and the client's HLS player cannot take the codec",
             (s, o) => o.VideoConverted && VideoPlaysAsIs(o.Version, s) && !ReencodesVideo(o.Version, o.Selected, s)),
         Rule("Never copies video into HLS that the client's HLS player cannot take",
-            (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && !s.Client.HlsCarries(o.Version.VideoCodec)),
+            (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && (!s.Client.HlsCarries(o.Version.VideoCodec) || NeedsTheFile(o.Version, s))),
         Rule("Never re-encodes the video for the sake of the stream when another track avoids it",
             (s, o) => o.VideoConverted && VideoPlaysAsIs(o.Version, s) && Eligible(o.Version, s).Any(track => !ReencodesVideo(o.Version, track, s))),
         Rule("A conversion is never larger than the screen",
             (s, o) => o.VideoConverted && s.Client.Display > 0 && o.OutputHeight > s.Client.Display),
         Rule("Never sends HDR to a client that cannot show it, converted or not",
-            (s, o) => o.OutputHdr != "SDR" && !(s.Client.ShowsHdr(o.OutputHdr) || (o.OutputHdr == "DoVi" && s.Client.ShowsHdr("DolbyVision")))),
+            (s, o) => o.OutputHdr != "SDR" && !(o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) ? s.Client.ShowsHdr("DolbyVision") : s.Client.ShowsHdr(o.OutputHdr))),
+        Rule("Dolby Vision reaches the screen only from the file itself, on a screen that shows it, through a decoder that plays the file's profile",
+            (s, o) => o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) && !(o.Strategy == StreamStrategy.DirectPlay && ShowsDolbyVision(o.Version, s.Client))),
+        Rule("A file played as it is says Dolby Vision when the screen and the decoder show it",
+            (s, o) => o.Strategy == StreamStrategy.DirectPlay && ShowsDolbyVision(o.Version, s.Client) && !o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal)),
+        Rule("Dolby Vision that cannot be shown plays the HDR10 picture underneath when the video is not converted",
+            (s, o) => !o.VideoConverted && o.Version.Hdr == "DoVi/HDR10" && !(o.Strategy == StreamStrategy.DirectPlay && ShowsDolbyVision(o.Version, s.Client)) && o.OutputHdr != "HDR10"),
+        Rule("Dolby Vision with no HDR10 picture underneath is never copied into an HLS stream, where it would play in the wrong colours",
+            (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && o.Version.Hdr == "DoVi"),
         Rule("A conversion keeps HDR10 when the server's GPU encodes it, the player shows it and takes HEVC, and nothing is burned in",
             (s, o) => s.Situation.GpuKeepsHdr && o.VideoConverted && o.Version.Hdr == "HDR10" && !s.Situation.BurnsSubtitleIn
                 && s.Client.ShowsHdr("HDR10") && s.Client.Video.Contains("hevc") && s.Client.HlsCarries("hevc") && s.Client.BitDepth >= 10
@@ -175,10 +183,16 @@ public static class MatrixRules
         return version.Hdr switch
         {
             "HDR10" => client.Hdr.Contains("HDR10"),
-            "DoVi" => client.Hdr.Contains("DolbyVision"),
+            "DoVi" => ShowsDolbyVision(version, client),
+            "DoVi/HDR10" => client.Hdr.Contains("HDR10") || ShowsDolbyVision(version, client),
             _ => true
         };
     }
+
+    private static bool ShowsDolbyVision(MatrixVersion version, MatrixClient client) =>
+        version.IsDolbyVision && client.ShowsHdr("DolbyVision") && client.DecodesDolbyVision(version.DolbyVisionProfile);
+
+    private static bool NeedsTheFile(MatrixVersion version, MatrixScenario s) => version.Hdr == "DoVi" && s.Client.Hdr != null;
 
     private static bool BitDepthShows(MatrixVersion version, MatrixClient client) =>
         client.BitDepth == 0 || version.BitDepth <= client.BitDepth;
@@ -202,7 +216,7 @@ public static class MatrixRules
         || ((!VideoPlaysAsIs(version, s) || NeedsServerStream(version, track, s)) && !CanCopyToHls(track.Codec));
 
     private static bool ReencodesVideo(MatrixVersion version, MatrixTrack track, MatrixScenario s) =>
-        VideoPlaysAsIs(version, s) && !s.Client.HlsCarries(version.VideoCodec)
+        VideoPlaysAsIs(version, s) && (!s.Client.HlsCarries(version.VideoCodec) || NeedsTheFile(version, s))
         && (!AudioPlaysAsIs(track, s) || NeedsServerStream(version, track, s));
 
     private static bool PlaysWithoutConversion(MatrixVersion version, MatrixTrack track, MatrixScenario s) =>

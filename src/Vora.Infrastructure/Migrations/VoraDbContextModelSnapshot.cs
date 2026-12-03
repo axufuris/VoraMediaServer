@@ -2274,6 +2274,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<int?>("DolbyVisionProfile")
+                        .HasColumnType("integer");
+
                     b.Property<double?>("FrameRate")
                         .HasColumnType("double precision");
 
@@ -4199,6 +4202,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.PrimitiveCollection<List<int>>("DolbyVisionProfiles")
+                        .HasColumnType("integer[]");
 
                     b.Property<bool>("IsBlocked")
                         .HasColumnType("boolean");

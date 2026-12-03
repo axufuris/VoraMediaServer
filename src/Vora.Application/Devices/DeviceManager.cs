@@ -95,6 +95,7 @@ public class DeviceManager : IDeviceManager
             SupportedContainers = dto.Containers,
             MaxAudioChannels = dto.MaxAudioChannels,
             SupportedHdrFormats = dto.SupportedHdrFormats,
+            DolbyVisionProfiles = dto.DolbyVisionProfiles,
             MaxVideoBitDepth = dto.MaxVideoBitDepth,
             RendersImageSubtitles = dto.RendersImageSubtitles
         };

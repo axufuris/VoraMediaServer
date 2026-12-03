@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261124072427_ChangesSinceInitial")]
+    [Migration("20261203011402_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -2277,6 +2277,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<int?>("DolbyVisionProfile")
+                        .HasColumnType("integer");
+
                     b.Property<double?>("FrameRate")
                         .HasColumnType("double precision");
 
@@ -4202,6 +4205,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.PrimitiveCollection<List<int>>("DolbyVisionProfiles")
+                        .HasColumnType("integer[]");
 
                     b.Property<bool>("IsBlocked")
                         .HasColumnType("boolean");

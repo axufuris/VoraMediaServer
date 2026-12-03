@@ -13,6 +13,8 @@ import {
 
 export const DESKTOP_HDR_FORMATS = ['HDR10', 'HLG', 'HDR10+', 'DolbyVision'];
 
+export const DESKTOP_DOLBY_VISION_PROFILES = [5, 8];
+
 export const DESKTOP_HLS_VIDEO_CODECS = ['h264', 'hevc', 'mpeg2video'];
 
 export function desktopProfile(desktop: DesktopCapabilities, ids?: ProfileDeviceIds): DeviceCapabilities {
@@ -35,6 +37,7 @@ export function desktopProfile(desktop: DesktopCapabilities, ids?: ProfileDevice
         displayHeight: desktop.displayHeight,
         measuredBandwidthKbps: 0,
         supportedHdrFormats: DESKTOP_HDR_FORMATS,
+        dolbyVisionProfiles: DESKTOP_DOLBY_VISION_PROFILES,
         maxVideoBitDepth: 12,
     };
 }

@@ -47,6 +47,28 @@ public class VideoTrackGeometryFillTests
     }
 
     [Fact]
+    public void A_dolby_vision_track_scanned_before_profiles_were_stored_is_read_again()
+    {
+        var part = Part("DoVi/HDR10", width: 3840);
+
+        VideoTrackGeometryFill.IsMissing(part).Should().BeTrue();
+        part.VideoTracks[0].DolbyVisionProfile = 7;
+        VideoTrackGeometryFill.IsMissing(part).Should().BeFalse();
+        VideoTrackGeometryFill.IsMissing(Part("HDR10", width: 3840)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Stores_the_dolby_vision_profile_the_probe_found()
+    {
+        var part = Part("DoVi/HDR10", width: 3840);
+
+        var updates = VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, 3840, 2160, 23.976, "DoVi/HDR10", 7)]);
+
+        updates.Single().DolbyVisionProfile.Should().Be(7);
+        part.VideoTracks[0].DolbyVisionProfile.Should().Be(7);
+    }
+
+    [Fact]
     public void Leaves_a_track_the_probe_said_nothing_about()
     {
         var part = Part("HDR10");

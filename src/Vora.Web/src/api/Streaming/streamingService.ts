@@ -32,6 +32,7 @@ export interface PlaybackVideoStats {
     level?: string | null;
     bitDepth?: number | null;
     hdrType?: string | null;
+    dolbyVisionProfile?: number | null;
     width?: number | null;
     height?: number | null;
     frameRate?: number | null;

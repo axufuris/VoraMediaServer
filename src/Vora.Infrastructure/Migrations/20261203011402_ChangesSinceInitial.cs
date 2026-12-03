@@ -74,7 +74,9 @@ ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultVolumeSte
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSoundOnClick"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSoundOnNavOpen"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSoundOnMove"" boolean NOT NULL DEFAULT TRUE;
-ALTER TABLE ""ClientDevices"" ADD COLUMN IF NOT EXISTS ""Nickname"" character varying(64) NOT NULL DEFAULT '';");
+ALTER TABLE ""ClientDevices"" ADD COLUMN IF NOT EXISTS ""Nickname"" character varying(64) NOT NULL DEFAULT '';
+ALTER TABLE ""MediaVideoTracks"" ADD COLUMN IF NOT EXISTS ""DolbyVisionProfile"" integer;
+ALTER TABLE ""ClientDevices"" ADD COLUMN IF NOT EXISTS ""DolbyVisionProfiles"" integer[];");
 
             migrationBuilder.Sql(@"
 UPDATE ""UserMediaStates"" SET ""ResumePositionSeconds"" = 0
@@ -604,6 +606,14 @@ CREATE INDEX IF NOT EXISTS ""IX_MusicResumePoints_ProfileId_UpdatedAt"" ON ""Mus
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropColumn(
+                name: "DolbyVisionProfiles",
+                table: "ClientDevices");
+
+            migrationBuilder.DropColumn(
+                name: "DolbyVisionProfile",
+                table: "MediaVideoTracks");
+
             migrationBuilder.DropColumn(
                 name: "Nickname",
                 table: "ClientDevices");

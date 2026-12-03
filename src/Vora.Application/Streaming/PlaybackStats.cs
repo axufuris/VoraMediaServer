@@ -35,6 +35,7 @@ public static class PlaybackStats
                 Level = Level(video?.Codec ?? videoFacts?.Codec, videoFacts?.Level),
                 BitDepth = video?.BitDepth,
                 HdrType = video?.HdrType,
+                DolbyVisionProfile = video?.DolbyVisionProfile,
                 Width = video?.Width,
                 Height = video?.Height,
                 FrameRate = video?.FrameRate,

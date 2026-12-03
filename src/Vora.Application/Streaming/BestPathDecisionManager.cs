@@ -122,18 +122,27 @@ public class BestPathDecisionManager : IBestPathDecisionManager
             int sourceVideoKbps = videoTrack.Bitrate is > 0 ? (int)(videoTrack.Bitrate.Value / 1000) : bitrateKbps;
             bool exceedsBandwidth = maxAllowedBandwidthKbps > 0 && bitrateKbps > maxAllowedBandwidthKbps;
 
-            var renderable = RenderableHdrFormats(videoTrack.HdrType);
+            var sourceFormats = RenderableHdrFormats(videoTrack.HdrType);
+            var renderable = new HashSet<string>(sourceFormats);
+            if (!DolbyVisionDelivery.Decodes(client, videoTrack.HdrType, videoTrack.DolbyVisionProfile)) renderable.Remove(DolbyVisionDelivery.Format);
+            var renderableInHls = renderable.Where(format => format != DolbyVisionDelivery.Format).ToHashSet();
             bool hdrNotRenderable = false;
-            if (renderable.Count > 0 && client.SupportedHdrFormats != null)
+            bool onlyDolbyVisionRenders = false;
+            bool showsDolbyVision = false;
+            if (sourceFormats.Count > 0 && client.SupportedHdrFormats != null)
             {
                 var clientHdr = client.SupportedHdrFormats
                     .Select(NormalizeHdr)
                     .Where(h => h != null)
                     .Select(h => h!)
                     .ToHashSet();
-                // Renderable if the client supports the source's format OR any
-                // cross-compatible base layer it carries (Profile 8 DoVi, HDR10+).
                 hdrNotRenderable = !renderable.Overlaps(clientHdr);
+                showsDolbyVision = renderable.Contains(DolbyVisionDelivery.Format) && clientHdr.Contains(DolbyVisionDelivery.Format);
+                onlyDolbyVisionRenders = !hdrNotRenderable && !renderableInHls.Overlaps(clientHdr);
+            }
+            else if (sourceFormats.Contains(DolbyVisionDelivery.Format))
+            {
+                showsDolbyVision = true;
             }
 
             bool bitDepthTooHigh = client.MaxVideoBitDepth > 0 && (videoTrack.BitDepth ?? 8) > client.MaxVideoBitDepth;
@@ -188,8 +197,11 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     && (needsAudioTranscode || needsRemux)
                     && !string.IsNullOrEmpty(videoCodec)
                     && !hlsVideo.Contains(videoCodec);
-                needsVideoTranscode |= videoReencodedForHls;
-                bool videoConvertsForItself = codecUnsupported || exceedsBandwidth || hdrNotRenderable || bitDepthTooHigh || exceedsClientSize || videoReencodedForHls;
+                bool dolbyVisionLostInHls = !needsVideoTranscode && !videoReencodedForHls
+                    && (needsAudioTranscode || needsRemux)
+                    && onlyDolbyVisionRenders;
+                needsVideoTranscode |= videoReencodedForHls || dolbyVisionLostInHls;
+                bool videoConvertsForItself = codecUnsupported || exceedsBandwidth || hdrNotRenderable || bitDepthTooHigh || exceedsClientSize || videoReencodedForHls || dolbyVisionLostInHls;
 
                 var conversion = audioLimits.ConversionOf(trackChannels, clientPlaysDolbyDigital);
                 int heardChannels = needsAudioTranscode ? conversion.Channels : trackChannels;
@@ -239,6 +251,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                         if (requiresBurnIn) reasons.Add($"Video Transcode: Subtitle burn-in required ({subCodec}).");
                         else if (exceedsBandwidth) reasons.Add($"Video Transcode: Bitrate ({(bitrateKbps / 1000.0):F1} Mbps) exceeds {bandwidthLimitSource} ({(maxAllowedBandwidthKbps / 1000.0):F1} Mbps).");
                         else if (videoReencodedForHls) reasons.Add($"Video Transcode: This client's HLS player cannot take '{videoCodec}', and the stream has to be HLS.");
+                        else if (dolbyVisionLostInHls) reasons.Add("Video Transcode: Dolby Vision with no HDR10 or HLG picture underneath only plays from the original file, and the stream has to be HLS.");
                         else if (exceedsClientSize) { }
                         else if (codecUnsupported) reasons.Add($"Video Transcode: '{videoCodec}' unsupported.");
 
@@ -337,7 +350,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                 if (audioTrack.IsDefault) currentScore -= 2;
 
                 currentScore += audioLimits.FitPenalty(trackChannels, heardChannels, heardCodec, needsAudioTranscode);
-                if (videoReencodedForHls) currentScore += HlsVideoCarriage.ReencodePenalty;
+                if (videoReencodedForHls || dolbyVisionLostInHls) currentScore += HlsVideoCarriage.ReencodePenalty;
 
                 if (PlaybackWish.IsCommentary(audioTrack))
                 {
@@ -384,7 +397,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                 else
                 {
                     option.Decision.OutputResolution = part.Resolution ?? string.Empty;
-                    option.Decision.OutputHdrType = string.IsNullOrWhiteSpace(videoTrack.HdrType) ? "SDR" : videoTrack.HdrType;
+                    option.Decision.OutputHdrType = DolbyVisionDelivery.Delivered(videoTrack.HdrType, showsDolbyVision && option.Decision.Strategy == StreamStrategy.DirectPlay);
                 }
 
                 option.PenaltyScore = currentScore;
@@ -522,6 +535,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
 
     private static string? WhyHdrIsNotKept(ClientDevice client, IReadOnlySet<string> hlsVideo, HashSet<string> renderable, bool burnsSubtitleIn, bool gpuEncodesHdr, ServerSetting settings, string sourceCodec)
     {
+        if (renderable.Contains(DolbyVisionDelivery.Format) && !renderable.Contains("HDR10") && !renderable.Contains("HLG")) return "Dolby Vision with no HDR10 or HLG picture underneath cannot be kept in a conversion";
         if (!settings.PreserveHdrInTranscodes) return "keeping HDR in a transcode is turned off on the server";
         if (settings.EnableHevcEncoding <= 0) return "HEVC encoding is set to Never on the server";
         if (settings.EnableHevcEncoding == 1 && sourceCodec is not ("hevc" or "h265")) return "HEVC encoding is set to HEVC sources only on the server";
@@ -542,12 +556,6 @@ public class BestPathDecisionManager : IBestPathDecisionManager
         return null;
     }
 
-    // The set of client HDR formats that can natively render a given source. A
-    // Dolby Vision Profile 8 source ("DoVi/HDR10" = 8.1, "DoVi/HLG" = 8.4) carries a
-    // cross-compatible base layer, so an HDR10- or HLG-capable client can display it
-    // even without Dolby Vision support — we return DolbyVision PLUS the base format.
-    // A bare "DoVi" (Profile 5, no base) needs true Dolby Vision. HDR10+ is
-    // backward-compatible with HDR10 (HDR10 clients ignore the dynamic metadata).
     private static HashSet<string> RenderableHdrFormats(string? raw)
     {
         var set = new HashSet<string>();

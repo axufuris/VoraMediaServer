@@ -28,14 +28,15 @@ public static class StreamDecisionLog
             $"containers={List(client.SupportedContainers)}",
             $"bitDepth={(client.MaxVideoBitDepth > 0 ? client.MaxVideoBitDepth : "-")}",
             $"channels={client.MaxAudioChannels}",
-            $"hdr={List(client.SupportedHdrFormats)}");
+            $"hdr={List(client.SupportedHdrFormats)}",
+            $"dolbyVision={(client.DolbyVisionProfiles is { Count: > 0 } profiles ? string.Join(',', profiles) : "-")}");
 
         var source = string.Join(' ',
             $"container={Text(part?.Container)}",
             $"video={Text(video?.Codec)}",
             $"{(video?.Width is { } w && video.Height is { } h ? $"{w}x{h}" : "-")}",
             $"bitDepth={(video?.BitDepth is { } depth ? depth : "-")}",
-            $"hdr={Text(video?.HdrType)}",
+            $"hdr={Text(video?.HdrType)}{(video?.DolbyVisionProfile is { } profile ? $" profile {profile}" : "")}",
             $"audio={Text(audio?.Codec)}",
             $"channels={(audio?.Channels is { } channels ? channels : "-")}");
 

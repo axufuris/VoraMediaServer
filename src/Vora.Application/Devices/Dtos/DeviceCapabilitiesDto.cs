@@ -19,6 +19,9 @@ public class DeviceCapabilitiesDto
     [JsonPropertyName("supportedHdrFormats")]
     public List<string>? SupportedHdrFormats { get; set; }
 
+    [JsonPropertyName("dolbyVisionProfiles")]
+    public List<int>? DolbyVisionProfiles { get; set; }
+
     [JsonPropertyName("maxVideoBitDepth")]
     public int MaxVideoBitDepth { get; set; }
 

@@ -7,7 +7,7 @@ using Vora.Infrastructure.Processes;
 
 namespace Vora.Infrastructure.Analysis;
 
-public sealed record DolbyVisionRecord(int? BaseLayerCompatibility);
+public sealed record DolbyVisionRecord(int? BaseLayerCompatibility, int? Profile = null);
 
 public sealed record HdrProbeResult(string? HdrType);
 
@@ -26,6 +26,9 @@ public static class HdrClassifier
         var transfer = stream.TryGetProperty("color_transfer", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         return Classify(transfer, ReadDolbyVision(stream));
     }
+
+    public static int? DolbyVisionProfile(JsonElement stream) =>
+        DynamicRange.IsDolbyVision(Classify(stream)) ? ReadDolbyVision(stream)?.Profile : null;
 
     public static string? Classify(string? colorTransfer, DolbyVisionRecord? dolbyVision)
     {
@@ -109,9 +112,13 @@ public static class HdrClassifier
         {
             if (!sideData.TryGetProperty("side_data_type", out var type) || type.GetString() != DolbyVisionRecordType) continue;
             return new DolbyVisionRecord(
-                sideData.TryGetProperty("dv_bl_signal_compatibility_id", out var compatibility) && compatibility.TryGetInt32(out var id) ? id : null);
+                Number(sideData, "dv_bl_signal_compatibility_id"),
+                Number(sideData, "dv_profile"));
         }
 
         return null;
     }
+
+    private static int? Number(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
 }

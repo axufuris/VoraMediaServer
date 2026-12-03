@@ -100,6 +100,27 @@ public class HdrClassifierTests
         HdrClassifier.HasNoKnownBaseLayer(hdrType).Should().Be(recheck);
     }
 
+    [Theory]
+    [InlineData("smpte2084", 6, 7, 7)]
+    [InlineData("smpte2084", 1, 8, 8)]
+    [InlineData("arib-std-b67", 4, 8, 8)]
+    [InlineData(null, 0, 5, 5)]
+    [InlineData("bt709", 2, 8, null)]
+    public void Reads_the_dolby_vision_profile_of_a_picture_labelled_dolby_vision(string? transfer, int compatibility, int profile, int? expected)
+    {
+        using var document = JsonDocument.Parse(Stream(transfer, compatibility, profile));
+
+        HdrClassifier.DolbyVisionProfile(document.RootElement).Should().Be(expected);
+    }
+
+    [Fact]
+    public void A_picture_without_dolby_vision_has_no_profile()
+    {
+        using var document = JsonDocument.Parse(Stream("smpte2084", dolbyVisionCompatibility: null));
+
+        HdrClassifier.DolbyVisionProfile(document.RootElement).Should().BeNull();
+    }
+
     [Fact]
     public void Reads_the_first_stream_of_a_probe()
     {
