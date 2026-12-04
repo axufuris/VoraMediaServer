@@ -132,7 +132,11 @@ Apple's players decode HEVC from HLS only inside fragmented MP4 (HLS Authoring S
 
 The transcoder still writes `.ts` segments; nothing about segmenting, seeking, throttling or the workers changed. When the stream is fMP4, `PlaybackDecisionVM.FragmentedMp4` makes the playlist version 7 with `#EXT-X-MAP:URI="<id>_init.mp4"` and `<id>_<n>.m4s` entries. `FragmentedMp4Segments` cuts each `.m4s` from the finished `.ts` on request, with an ffmpeg stream copy (`-copyts`, `-tag:v hvc1`, `movflags=+frag_discont+skip_sidx`, `aac_adtstoasc` for AAC), and caches it beside the `.ts`. `frag_discont` keeps each segment's original timestamps so segments line up. The init segment comes from the first finished segment; it is the same for the whole stream. Both are deleted with the stream (`StopProcessAndCleanFilesAsync`).
 
-Copying is lossless, so HEVC (including HDR10 under a Dolby Vision profile 8 layer) is direct streamed untouched.
+Copying is lossless, so HEVC (including HDR10 under a Dolby Vision profile 8 layer) is direct streamed untouched. Dolby Vision decisions (`DolbyVisionDelivery`) are unchanged: a profile 5 file, with no HDR10 or HLG picture underneath, is still converted rather than carried in HLS, and a profile 8 copy plays as its HDR10 base.
+
+Live TV is MPEG-TS only (rolling timeshift, remux and passthrough windows), so `HlsSegmentFormat.LiveLimits` leaves HEVC out of what an Apple player is offered there: an HEVC channel is encoded to H.264 and shows a picture, instead of being copied into a stream the player draws nothing from.
+
+The packager reads the segment's audio codec with ffprobe (`FirstLine`: some versions print it twice with a blank line between) to decide whether AAC needs `aac_adtstoasc`; ffmpeg refuses AAC without it.
 
 ## Throttling
 

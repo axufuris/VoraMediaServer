@@ -50,7 +50,7 @@ public static class TimeshiftEndpoints
             return Results.Forbid();
         }
 
-        var limits = new LiveVideoLimits(request.VideoCodecs, request.MaxH264Level, request.H264Profiles, request.MaxHeight);
+        var limits = HlsSegmentFormat.LiveLimits(new LiveVideoLimits(request.VideoCodecs, request.MaxH264Level, request.H264Profiles, request.MaxHeight), context.Request.ReadDeviceIdentity().DeviceType);
         string? url;
         try
         {

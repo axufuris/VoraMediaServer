@@ -102,6 +102,10 @@ public static class FragmentedMp4Segments
         }
     }
 
+    // Some ffprobe versions print the codec more than once, with blank lines between.
+    internal static string? FirstLine(string output) =>
+        output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+
     private static async Task<string?> AudioCodecAsync(string transportStreamPath, ILogger logger, CancellationToken cancellationToken)
     {
         var info = new ProcessStartInfo { FileName = "ffprobe", RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
@@ -116,7 +120,7 @@ public static class FragmentedMp4Segments
             if (process is null) return null;
             var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
             await process.WaitForExitAsync(cancellationToken);
-            return output.Trim();
+            return FirstLine(output);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

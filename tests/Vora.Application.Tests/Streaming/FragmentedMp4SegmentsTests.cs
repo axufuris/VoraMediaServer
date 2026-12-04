@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Streaming;
 using Xunit;
@@ -25,9 +26,10 @@ public class FragmentedMp4SegmentsTests : IDisposable
         var transportStream = Path.Combine(_directory, $"{id}_2.ts");
         Assert.SkipUnless(await EncodeHevcTransportStreamAsync(transportStream), "ffmpeg with libx265 is not available.");
 
-        var packaged = await FragmentedMp4Segments.EnsureAsync(_directory, id, 2, NullLogger.Instance, CancellationToken.None);
+        var log = new CollectingLogger();
+        var packaged = await FragmentedMp4Segments.EnsureAsync(_directory, id, 2, log, CancellationToken.None);
 
-        packaged.Should().BeTrue();
+        packaged.Should().BeTrue(string.Join(" | ", log.Messages));
         File.Exists(Path.Combine(_directory, FragmentedMp4Segments.InitFileName(id))).Should().BeTrue();
         File.Exists(Path.Combine(_directory, FragmentedMp4Segments.SegmentFileName(id, 2))).Should().BeTrue();
         Directory.EnumerateDirectories(_directory).Should().BeEmpty("the work folder is removed");
@@ -51,6 +53,14 @@ public class FragmentedMp4SegmentsTests : IDisposable
         var packaged = await FragmentedMp4Segments.EnsureAsync(_directory, Guid.NewGuid(), 0, NullLogger.Instance, CancellationToken.None);
 
         packaged.Should().BeFalse();
+    }
+
+    private sealed class CollectingLogger : ILogger
+    {
+        public List<string> Messages { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
     }
 
     private static async Task<bool> EncodeHevcTransportStreamAsync(string path)
