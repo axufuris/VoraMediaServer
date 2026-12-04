@@ -107,7 +107,7 @@ public class FFmpegTranscodeService : ITranscodeService
 
             await StopProcessAndCleanFilesAsync(decision.MediaItemId, targetDir);
 
-            WriteVodPlaylist(outputPath, decision.MediaItemId, plan, startSegment);
+            WriteVodPlaylist(outputPath, decision.MediaItemId, plan, startSegment, decision.FragmentedMp4);
 
             var hardware = accelerator is null || !encodesVideo || onWorker is not null ? null : new TranscodeHardware(accelerator, Encode: slot.OnGpu);
             bool keepsHdr = onWorker is null ? PlaybackArguments.KeepsHdr(decision, hardware) : onWorker.OnGpu && PlaybackArguments.WantsHdr(decision);
@@ -615,6 +615,7 @@ public class FFmpegTranscodeService : ITranscodeService
             {
                 try { File.Delete(f); } catch { /* keep going */ }
             }
+            try { File.Delete(Path.Combine(targetDir, FragmentedMp4Segments.InitFileName(mediaItemId))); } catch { /* keep going */ }
             SegmentFiles.DeleteUnfinishedSegments(mediaItemId, targetDir);
             SegmentFiles.DeleteQuietly(SegmentFiles.SegmentListPath(targetDir, mediaItemId));
         }
@@ -644,14 +645,15 @@ public class FFmpegTranscodeService : ITranscodeService
         return Task.CompletedTask;
     }
 
-    private static void WriteVodPlaylist(string outputPath, Guid mediaItemId, SegmentPlan plan, int startSegment) =>
-        File.WriteAllText(outputPath, VodPlaylist(mediaItemId, plan, startSegment));
+    private static void WriteVodPlaylist(string outputPath, Guid mediaItemId, SegmentPlan plan, int startSegment, bool fragmentedMp4) =>
+        File.WriteAllText(outputPath, VodPlaylist(mediaItemId, plan, startSegment, fragmentedMp4));
 
-    internal static string VodPlaylist(Guid mediaItemId, SegmentPlan plan, int startSegment)
+    internal static string VodPlaylist(Guid mediaItemId, SegmentPlan plan, int startSegment, bool fragmentedMp4 = false)
     {
         var sb = new StringBuilder();
         sb.AppendLine("#EXTM3U");
-        sb.AppendLine("#EXT-X-VERSION:6");
+        // Fragmented MP4 needs version 7 for EXT-X-MAP.
+        sb.AppendLine(fragmentedMp4 ? "#EXT-X-VERSION:7" : "#EXT-X-VERSION:6");
         sb.AppendLine($"#EXT-X-TARGETDURATION:{plan.TargetDuration}");
         sb.AppendLine("#EXT-X-PLAYLIST-TYPE:VOD");
         sb.AppendLine("#EXT-X-MEDIA-SEQUENCE:0");
@@ -670,10 +672,11 @@ public class FFmpegTranscodeService : ITranscodeService
         {
             sb.AppendLine($"#EXT-X-START:TIME-OFFSET={plan.StartOf(startSegment).ToString("0.000", CultureInfo.InvariantCulture)},PRECISE=YES");
         }
+        if (fragmentedMp4) sb.AppendLine($"#EXT-X-MAP:URI=\"{FragmentedMp4Segments.InitFileName(mediaItemId)}\"");
         for (int i = 0; i < plan.Count; i++)
         {
             sb.AppendLine($"#EXTINF:{plan.DurationOf(i).ToString("0.000", CultureInfo.InvariantCulture)},");
-            sb.AppendLine($"{mediaItemId}_{i}.ts");
+            sb.AppendLine(fragmentedMp4 ? FragmentedMp4Segments.SegmentFileName(mediaItemId, i) : $"{mediaItemId}_{i}.ts");
         }
         sb.AppendLine("#EXT-X-ENDLIST");
         return sb.ToString();

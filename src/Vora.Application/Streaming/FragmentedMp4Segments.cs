@@ -1,0 +1,162 @@
+using System.Diagnostics;
+using System.Globalization;
+using Microsoft.Extensions.Logging;
+
+namespace Vora.Application.Streaming;
+
+/// <summary>
+/// Turns the MPEG-TS segments the transcoder writes into the fragmented-MP4 segments an Apple player takes HEVC
+/// in: one ffmpeg stream copy per segment, nothing re-encoded. The first video sample keeps its original
+/// timestamp (<c>frag_discont</c>) so the segments line up on one timeline, and the video is tagged
+/// <c>hvc1</c>, the sample entry Apple's decoders expect. Results are cached beside the .ts files.
+/// </summary>
+public static class FragmentedMp4Segments
+{
+    private static readonly TimeSpan RunLimit = TimeSpan.FromSeconds(30);
+
+    public static string InitFileName(Guid mediaItemId) => $"{mediaItemId}_init.mp4";
+
+    public static string SegmentFileName(Guid mediaItemId, int segmentIndex) => $"{mediaItemId}_{segmentIndex.ToString(CultureInfo.InvariantCulture)}.m4s";
+
+    public static bool IsInitFileName(string fileName, out Guid mediaItemId)
+    {
+        mediaItemId = Guid.Empty;
+        const string suffix = "_init.mp4";
+        return fileName.EndsWith(suffix, StringComparison.Ordinal)
+            && Guid.TryParse(fileName.AsSpan(0, fileName.Length - suffix.Length), out mediaItemId);
+    }
+
+    /// <summary>ffmpeg arguments that package one finished .ts segment as a single init segment and a single media segment.</summary>
+    public static IReadOnlyList<string> Arguments(string transportStreamPath, string workDirectory, bool audioIsAac)
+    {
+        var arguments = new List<string>
+        {
+            "-hide_banner", "-nostats", "-loglevel", "error", "-y", "-copyts",
+            "-i", transportStreamPath,
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-c", "copy",
+        };
+        // AAC arrives from MPEG-TS as ADTS frames; MP4 wants the raw frames plus a config record.
+        if (audioIsAac) arguments.AddRange(["-bsf:a", "aac_adtstoasc"]);
+        arguments.AddRange(
+        [
+            "-tag:v", "hvc1",
+            "-f", "hls", "-hls_time", "3600", "-hls_playlist_type", "vod", "-hls_list_size", "0",
+            "-hls_segment_type", "fmp4",
+            "-hls_segment_options", "movflags=+frag_discont+skip_sidx",
+            "-hls_fmp4_init_filename", "init.mp4",
+            "-hls_segment_filename", Path.Combine(workDirectory, "segment%d.m4s"),
+            Path.Combine(workDirectory, "index.m3u8"),
+        ]);
+        return arguments;
+    }
+
+    /// <summary>Makes sure the init segment and this segment exist beside the .ts file; false when ffmpeg could not produce them.</summary>
+    public static async Task<bool> EnsureAsync(string directory, Guid mediaItemId, int segmentIndex, ILogger logger, CancellationToken cancellationToken)
+    {
+        var segmentPath = Path.Combine(directory, SegmentFileName(mediaItemId, segmentIndex));
+        var initPath = Path.Combine(directory, InitFileName(mediaItemId));
+        if (File.Exists(segmentPath) && File.Exists(initPath)) return true;
+
+        var transportStream = Path.Combine(directory, $"{mediaItemId}_{segmentIndex.ToString(CultureInfo.InvariantCulture)}.ts");
+        if (!File.Exists(transportStream)) return false;
+
+        var workDirectory = Path.Combine(directory, $"_fmp4_{mediaItemId}_{segmentIndex.ToString(CultureInfo.InvariantCulture)}_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workDirectory);
+        try
+        {
+            var audioIsAac = string.Equals(await AudioCodecAsync(transportStream, logger, cancellationToken), "aac", StringComparison.OrdinalIgnoreCase);
+            if (!await RunAsync("ffmpeg", Arguments(transportStream, workDirectory, audioIsAac), logger, cancellationToken)) return false;
+
+            var producedSegment = Path.Combine(workDirectory, "segment0.m4s");
+            var producedInit = Path.Combine(workDirectory, "init.mp4");
+            if (!File.Exists(producedSegment) || !File.Exists(producedInit)) return false;
+
+            // The init segment is the same for every segment of a stream, so the first one written stays.
+            if (!File.Exists(initPath)) Publish(producedInit, initPath);
+            Publish(producedSegment, segmentPath);
+            return true;
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(workDirectory, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.LogDebug("Could not remove the fragmented MP4 work folder {Folder}.", workDirectory);
+            }
+        }
+    }
+
+    private static void Publish(string produced, string destination)
+    {
+        try
+        {
+            File.Move(produced, destination, overwrite: true);
+        }
+        catch (IOException) when (File.Exists(destination))
+        {
+            // A parallel request for the same segment finished first.
+        }
+    }
+
+    private static async Task<string?> AudioCodecAsync(string transportStreamPath, ILogger logger, CancellationToken cancellationToken)
+    {
+        var info = new ProcessStartInfo { FileName = "ffprobe", RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+        foreach (var argument in new[] { "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", transportStreamPath })
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        try
+        {
+            using var process = Process.Start(info);
+            if (process is null) return null;
+            var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            return output.Trim();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "Could not read the audio codec of {Segment}.", Path.GetFileName(transportStreamPath));
+            return null;
+        }
+    }
+
+    private static async Task<bool> RunAsync(string fileName, IReadOnlyList<string> arguments, ILogger logger, CancellationToken cancellationToken)
+    {
+        var info = new ProcessStartInfo { FileName = fileName, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
+
+        try
+        {
+            using var process = Process.Start(info);
+            if (process is null) return false;
+            var error = process.StandardError.ReadToEndAsync(cancellationToken);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(RunLimit);
+            try
+            {
+                await process.WaitForExitAsync(limit.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                cancellationToken.ThrowIfCancellationRequested();
+                logger.LogWarning("Packaging a segment as fragmented MP4 took longer than {Seconds}s.", RunLimit.TotalSeconds);
+                return false;
+            }
+
+            if (process.ExitCode == 0) return true;
+            logger.LogWarning("Packaging a segment as fragmented MP4 failed (exit {Code}): {Error}", process.ExitCode, (await error).Trim());
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not run ffmpeg to package a segment as fragmented MP4.");
+            return false;
+        }
+    }
+}

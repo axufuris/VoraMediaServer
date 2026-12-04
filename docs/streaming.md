@@ -124,6 +124,16 @@ The seek-restart rules count **seconds, not segments**, because copied segments 
 
 Tests: `SegmentPlanTests`, `KeyframeReaderTests` (built EBML and MP4 boxes), `KeyframeSegmentArgumentTests` (pinned FFmpeg arguments), `SegmentPublishingTests`, and `KeyframeSegmentFileTests`, which runs real FFmpeg on H.264 and HEVC in MKV and MP4 with uneven keyframes: the index must match ffprobe, every segment must start on its planned keyframe, and two restarts must write the same segments as a whole run. It is skipped without ffmpeg and ffprobe on PATH.
 
+## HEVC to Apple players is fragmented MP4
+
+Apple's players decode HEVC from HLS only inside fragmented MP4 (HLS Authoring Specification, rule 1.5). Given HEVC in MPEG-TS, AVPlayer reports ready, plays the audio and draws no picture, so "audio but no video" on an iPhone, iPad, Mac or Apple TV is this. Measured with AVPlayer on a Main10 1918x816 clip: HEVC in TS gave 0 frames, the same HEVC in fMP4 played at full size.
+
+`HlsSegmentFormat.UsesFragmentedMp4` picks the container from the session's device type (`iPhone`, `iPad`, `Mac`, `Apple TV`) and the output video codec (copied or transcoded HEVC). Everything else, including H.264 to Apple players and all web/Android/Roku/Fire TV streams, stays MPEG-TS.
+
+The transcoder still writes `.ts` segments; nothing about segmenting, seeking, throttling or the workers changed. When the stream is fMP4, `PlaybackDecisionVM.FragmentedMp4` makes the playlist version 7 with `#EXT-X-MAP:URI="<id>_init.mp4"` and `<id>_<n>.m4s` entries. `FragmentedMp4Segments` cuts each `.m4s` from the finished `.ts` on request, with an ffmpeg stream copy (`-copyts`, `-tag:v hvc1`, `movflags=+frag_discont+skip_sidx`, `aac_adtstoasc` for AAC), and caches it beside the `.ts`. `frag_discont` keeps each segment's original timestamps so segments line up. The init segment comes from the first finished segment; it is the same for the whole stream. Both are deleted with the stream (`StopProcessAndCleanFilesAsync`).
+
+Copying is lossless, so HEVC (including HDR10 under a Dolby Vision profile 8 layer) is direct streamed untouched.
+
 ## Throttling
 
 A transcode stops working ahead of the viewer once it has a buffer written. `TranscodeThrottleWorker` calls `ITranscodeService.ThrottleAsync` every 5 seconds. For each encoding session it measures how far the last finished segment runs past the one the player last fetched (`LastServedSegment`, set by `NotifySegmentServed`), and `TranscodeThrottle.Decide` says what to do:
