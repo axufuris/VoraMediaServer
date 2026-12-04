@@ -210,7 +210,7 @@ public class LiveInputResolverTests
     }
 
     [Fact]
-    public async Task An_audio_playlist_numbered_unlike_the_video_keeps_two_inputs()
+    public async Task An_undated_audio_playlist_numbered_unlike_the_video_keeps_two_inputs()
     {
         var remuxer = new PairingRemuxer(Segment(0, 30));
 
@@ -320,4 +320,41 @@ public class LiveInputResolverTests
         input.Subtitles.Should().BeNull();
     }
 
+    private static string Dated(string date, long firstSequence, string prefix) => $"""
+        #EXTM3U
+        #EXT-X-TARGETDURATION:5
+        #EXT-X-MEDIA-SEQUENCE:{firstSequence}
+        #EXT-X-PROGRAM-DATE-TIME:{date}
+        #EXTINF:5,
+        {prefix}{firstSequence}.ts
+        #EXTINF:5,
+        {prefix}{firstSequence + 1}.ts
+        #EXTINF:5,
+        {prefix}{firstSequence + 2}.ts
+        #EXTINF:5,
+        {prefix}{firstSequence + 3}.ts
+        """;
+
+    [Fact]
+    public async Task Video_segments_without_audio_are_paired_with_the_audio_segment_of_their_date_however_it_is_numbered()
+    {
+        var remuxer = new PairingRemuxer(Segment(0, 30));
+        var stub = new StubUpstream()
+            .On(Path("/master.m3u8"), MasterWithSubtitles)
+            .On(Path("/3321280/playlist.m3u8"), Dated("2026-12-04T00:09:38.899Z", 7, "seg_"))
+            .On(Path("/audio/en.m3u8"), Dated("2026-12-04T00:09:38.891Z", 8, "a_"))
+            .OnBytes(Path("/seg_8.ts"), Segment(0, 30, withAudio: false), "video/mp2t")
+            .OnBytes(Path("/audio/a_8.ts"), [8], "video/mp2t")
+            .OnBytes(Path("/audio/a_9.ts"), [9], "video/mp2t");
+
+        var input = await Resolver(stub, remuxer).ResolveAsync(Upstream("https://stitcher.example.com/channel/abc/master.m3u8?jwt=t1"), TestContext.Current.CancellationToken);
+
+        input.Should().Be(new LiveInput(
+            "https://stitcher.example.com/channel/abc/3321280/playlist.m3u8?jwt=t1",
+            "https://stitcher.example.com/channel/abc/audio/en.m3u8?jwt=t1",
+            Hls: true,
+            Joined: true,
+            new LiveSubtitles("https://stitcher.example.com/channel/abc/subs/en.m3u8?jwt=t1", "English", "en")));
+        remuxer.Calls.Single().Audio?.Data.Should().Equal((byte)9);
+    }
 }

@@ -4,7 +4,7 @@ namespace Vora.Application.Iptv;
 
 public sealed record HlsSegmentKey(Uri Address, byte[]? InitializationVector);
 
-public sealed record HlsSegment(long Sequence, Uri Address, double Duration, bool Discontinuity, HlsSegmentKey? Key, Uri? Initialization = null);
+public sealed record HlsSegment(long Sequence, Uri Address, double Duration, bool Discontinuity, HlsSegmentKey? Key, Uri? Initialization = null, DateTimeOffset? ProgramDateTime = null);
 
 public sealed class HlsMediaPlaylist
 {
@@ -26,6 +26,8 @@ public sealed class HlsMediaPlaylist
         double duration = 0;
         HlsSegmentKey? key = null;
         Uri? initialization = null;
+        DateTimeOffset? dated = null;
+        DateTimeOffset? carried = null;
 
         foreach (var raw in text.Split('\n'))
         {
@@ -45,6 +47,10 @@ public sealed class HlsMediaPlaylist
                 else if (line == "#EXT-X-DISCONTINUITY")
                 {
                     discontinuity = true;
+                }
+                else if (TagValue(line, "#EXT-X-PROGRAM-DATE-TIME:") is { } date && DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at))
+                {
+                    dated = at;
                 }
                 else if (TagValue(line, "#EXTINF:") is { } info)
                 {
@@ -71,10 +77,14 @@ public sealed class HlsMediaPlaylist
                 continue;
             }
 
+            var segmentLength = duration > 0 ? duration : targetDuration;
+            var startsAt = dated ?? (discontinuity ? null : carried);
             if (Uri.TryCreate(address, line, out var segmentAddress))
             {
-                segments.Add(new HlsSegment(sequence, segmentAddress, duration > 0 ? duration : targetDuration, discontinuity, key, initialization));
+                segments.Add(new HlsSegment(sequence, segmentAddress, segmentLength, discontinuity, key, initialization, startsAt));
             }
+            carried = startsAt?.AddSeconds(segmentLength);
+            dated = null;
             sequence++;
             discontinuity = false;
             duration = 0;
@@ -90,6 +100,34 @@ public sealed class HlsMediaPlaylist
     }
 
     public int LiveStartIndex(int segmentsBehindLive) => Ended ? 0 : Math.Max(0, Segments.Count - segmentsBehindLive);
+
+    public HlsSegment? Beside(HlsSegment segment)
+    {
+        if (!PairsByDate(segment, out var at)) return Segments.FirstOrDefault(listed => listed.Sequence == segment.Sequence);
+
+        HlsSegment? nearest = null;
+        var distance = double.MaxValue;
+        foreach (var listed in Segments)
+        {
+            if (listed.ProgramDateTime is not { } listedAt) continue;
+            var apart = Math.Abs((listedAt - at).TotalSeconds);
+            if (apart >= distance) continue;
+            nearest = listed;
+            distance = apart;
+        }
+        return nearest is not null && distance < Math.Min(segment.Duration, nearest.Duration) / 2 ? nearest : null;
+    }
+
+    public bool ListsBeyond(HlsSegment segment) =>
+        PairsByDate(segment, out var at)
+            ? Segments.Any(listed => listed.ProgramDateTime > at)
+            : Segments.Count > 0 && Segments[^1].Sequence > segment.Sequence;
+
+    private bool PairsByDate(HlsSegment segment, out DateTimeOffset at)
+    {
+        at = segment.ProgramDateTime ?? default;
+        return segment.ProgramDateTime is not null && Segments.Any(listed => listed.ProgramDateTime is not null);
+    }
 
     private static Uri? ReadInitialization(Dictionary<string, string> attributes, Uri address, ref bool joinable)
     {

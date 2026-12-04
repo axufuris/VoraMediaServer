@@ -67,7 +67,7 @@ public sealed class LiveCaptionTrackTests : IDisposable
         Read("subs.m3u8").Should().Be("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:4.000000,\nsub_000.vtt\n#EXTINF:4.000000,\nsub_001.vtt\n#EXTINF:4.000000,\nsub_002.vtt\n");
         var firstPicture = OutputStart + ReorderTicks;
         Read("sub_000.vtt").Should().Be($"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{firstPicture},LOCAL:00:00:00.000\n\n00:00:01.000 --> 00:00:02.000 align:start\nFirst line\n");
-        Read("sub_001.vtt").Should().Be($"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{firstPicture + SegmentTicks},LOCAL:00:00:00.000\n\n00:00:01.000 --> 00:00:02.500 align:start\nSecond line\n\n00:00:03.500 --> 00:00:04.500 align:start\nAcross the cut\n");
+        Read("sub_001.vtt").Should().Be($"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{firstPicture + SegmentTicks},LOCAL:00:00:00.000\n\n00:00:01.000 --> 00:00:02.500 align:start\nSecond line\n\n00:00:03.500 --> 00:00:04.000 align:start\nAcross the cut\n", "a caption across a cut is split there, so no player shows it twice");
         Read("sub_002.vtt").Should().Be($"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{firstPicture + 2 * SegmentTicks},LOCAL:00:00:00.000\n\n00:00:00.000 --> 00:00:00.500 align:start\nAcross the cut\n");
     }
 

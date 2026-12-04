@@ -105,7 +105,7 @@ public class HlsLiveFeedTests
     }
 
     [Fact]
-    public async Task Each_video_segment_is_remuxed_with_the_audio_segment_of_the_same_number()
+    public async Task Undated_video_segments_are_remuxed_with_the_audio_segment_of_the_same_number()
     {
         var upstream = new StubUpstream()
             .On(Path("channel.m3u8"), "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MAP:URI=\"v.mp4\"\n#EXTINF:4,\nv_7.m4s\n#EXTINF:4,\nv_8.m4s\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl")
@@ -196,4 +196,34 @@ public class HlsLiveFeedTests
         upstream.Requests.Select(request => request.RequestUri?.AbsolutePath).Should().NotContain("/live/subs.m3u8");
     }
 
+    private static string Dated(long firstSequence, string prefix, string extension) =>
+        $"#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXT-X-MEDIA-SEQUENCE:{firstSequence}\n#EXT-X-PROGRAM-DATE-TIME:2026-12-04T00:09:38.899Z\n#EXTINF:5,\n{prefix}{firstSequence}.{extension}\n#EXTINF:5,\n{prefix}{firstSequence + 1}.{extension}\n#EXT-X-ENDLIST\n";
+
+    [Fact]
+    public async Task Audio_and_subtitle_segments_numbered_apart_from_the_video_are_paired_with_it_by_date()
+    {
+        var upstream = new StubUpstream()
+            .On(Path("channel.m3u8"), Dated(7, "v_", "ts"), "application/vnd.apple.mpegurl")
+            .On(Path("audio.m3u8"), Dated(8, "a_", "ts"), "application/vnd.apple.mpegurl")
+            .On(Path("subs.m3u8"), Dated(6, "s_", "vtt"), "application/vnd.apple.mpegurl")
+            .OnBytes(Path("v_7.ts"), [17], "video/mp2t")
+            .OnBytes(Path("v_8.ts"), [18], "video/mp2t")
+            .OnBytes(Path("a_8.ts"), [27], "video/mp2t")
+            .OnBytes(Path("a_9.ts"), [28], "video/mp2t")
+            .On(Path("s_6.vtt"), "WEBVTT\n\n00:00:01.500 --> 00:00:02.000\nFirst\n", "text/vtt")
+            .On(Path("s_7.vtt"), "WEBVTT\n\n00:00:07.000 --> 00:00:07.500\nSecond\n", "text/vtt");
+        var remuxer = new Pairing();
+        var captions = new Captions();
+        using var output = new MemoryStream();
+
+        await new HlsLiveFeed(upstream, IptvRequestPolicy.None, remuxer, NullLogger.Instance)
+            .CopyToAsync(Live, "https://cdn.example.com/live/audio.m3u8", output, TestContext.Current.CancellationToken, "https://cdn.example.com/live/subs.m3u8", captions);
+
+        remuxer.Calls.Select(call => call.Video).Should().BeEquivalentTo(new[] { new byte[] { 17 }, new byte[] { 18 } }, options => options.WithStrictOrdering());
+        remuxer.Calls.Select(call => call.Audio).Should().BeEquivalentTo(new[] { new byte[] { 27 }, new byte[] { 28 } }, options => options.WithStrictOrdering());
+        var second = TransportStreamJoiner.ClockRate;
+        captions.Cues.Should().Equal(
+            new LiveCaptionCue(10 * second + second / 2, 11 * second, string.Empty, "First"),
+            new LiveCaptionCue(16 * second, 16 * second + second / 2, string.Empty, "Second"));
+    }
 }
