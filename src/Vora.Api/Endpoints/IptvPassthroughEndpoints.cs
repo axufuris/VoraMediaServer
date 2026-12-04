@@ -54,7 +54,7 @@ public static class IptvPassthroughEndpoints
 
         try
         {
-            var limits = new LiveVideoLimits(request.VideoCodecs, request.MaxH264Level, request.H264Profiles, request.MaxHeight);
+            var limits = HlsSegmentFormat.LiveLimits(new LiveVideoLimits(request.VideoCodecs, request.MaxH264Level, request.H264Profiles, request.MaxHeight), context.Request.ReadDeviceIdentity().DeviceType);
             var result = await service.StartPassthroughAsync(request.ChannelId, accountId.Value, user.GetProfileId(), limits, context.Request.ReadDeviceId());
             return Results.Ok(new PassthroughStartVM { Url = result.Url, StreamType = result.StreamType, AudioFormat = result.AudioFormat });
         }

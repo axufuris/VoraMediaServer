@@ -188,6 +188,27 @@ public class SegmentPlanTests
     }
 
     [Fact]
+    public void A_fragmented_MP4_playlist_names_the_init_segment_and_lists_m4s_segments()
+    {
+        var plan = SegmentPlan.FromKeyframes([0, 10, 22.5], 30)!;
+
+        var playlist = FFmpegTranscodeService.VodPlaylist(MediaItem, plan, startSegment: 0, fragmentedMp4: true);
+
+        playlist.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Should().Equal(
+            "#EXTM3U",
+            "#EXT-X-VERSION:7",
+            "#EXT-X-TARGETDURATION:13",
+            "#EXT-X-PLAYLIST-TYPE:VOD",
+            "#EXT-X-MEDIA-SEQUENCE:0",
+            "#EXT-X-INDEPENDENT-SEGMENTS",
+            $"#EXT-X-MAP:URI=\"{MediaItem}_init.mp4\"",
+            "#EXTINF:10.000,", $"{MediaItem}_0.m4s",
+            "#EXTINF:12.500,", $"{MediaItem}_1.m4s",
+            "#EXTINF:7.500,", $"{MediaItem}_2.m4s",
+            "#EXT-X-ENDLIST");
+    }
+
+    [Fact]
     public void An_even_playlist_is_written_exactly_as_before()
     {
         var playlist = FFmpegTranscodeService.VodPlaylist(MediaItem, SegmentPlan.Uniform(9), startSegment: 0);

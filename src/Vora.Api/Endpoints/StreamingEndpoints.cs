@@ -478,6 +478,7 @@ public static class StreamingEndpoints
         decision.SourceAudioCodec = pickedAudio?.Codec;
         decision.SourceDurationSeconds = part?.Duration?.TotalSeconds ?? 0.0;
         decision.StartPositionSeconds = session.StartPosition;
+        decision.FragmentedMp4 = HlsSegmentFormat.UsesFragmentedMp4(await streamRepo.GetSessionDeviceTypeAsync(sessionId), decision.TargetVideoCodec);
         var settings = await settingsRepo.GetSettingsAsync();
         var tempDir = ResolveTempDirectory(settings);
 
@@ -576,7 +577,7 @@ public static class StreamingEndpoints
         //       stutters on a truncated segment.
         Guid? servedMediaItemId = null;
         int servedSegmentIndex = -1;
-        if (ext == ".ts")
+        if (ext is ".ts" or ".m4s")
         {
             if (TryParseSegmentRequest(fileName, out var mediaItemId, out var segmentIndex))
             {
@@ -593,6 +594,20 @@ public static class StreamingEndpoints
                 }
                 servedMediaItemId = mediaItemId;
                 servedSegmentIndex = segmentIndex;
+
+                if (ext == ".m4s" && !await FragmentedMp4Segments.EnsureAsync(Path.GetDirectoryName(path) ?? tempDir, mediaItemId, segmentIndex, log, ct))
+                {
+                    log.LogWarning("HlsChunk 404 (could not package fragmented MP4) fileName={FileName}", fileName);
+                    return Results.NotFound();
+                }
+            }
+        }
+        else if (FragmentedMp4Segments.IsInitFileName(fileName, out var initMediaItemId) && !File.Exists(path))
+        {
+            if (!await FragmentedMp4Segments.EnsureInitAsync(Path.GetDirectoryName(path) ?? tempDir, initMediaItemId, transcodeService, log, ct))
+            {
+                log.LogWarning("HlsChunk 404 (could not build the init segment) fileName={FileName}", fileName);
+                return Results.NotFound();
             }
         }
 

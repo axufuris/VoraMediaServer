@@ -208,6 +208,12 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
     public Task<StreamSession?> GetSessionAsync(Guid sessionId) =>
         context.StreamSessions.FindAsync(sessionId).AsTask();
 
+    public Task<string?> GetSessionDeviceTypeAsync(Guid sessionId) =>
+        context.StreamSessions
+            .Where(s => s.Id == sessionId)
+            .Select(s => (string?)s.ClientDevice.DeviceType)
+            .FirstOrDefaultAsync();
+
     public Task EndActiveSessionsForDeviceAsync(Guid clientDeviceId) =>
         context.StreamSessions
             .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null)
