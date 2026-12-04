@@ -4,15 +4,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Vora.Application.Streaming;
 
-/// <summary>
-/// Turns the MPEG-TS segments the transcoder writes into the fragmented-MP4 segments an Apple player takes HEVC
-/// in: one ffmpeg stream copy per segment, nothing re-encoded. The first video sample keeps its original
-/// timestamp (<c>frag_discont</c>) so the segments line up on one timeline, and the video is tagged
-/// <c>hvc1</c>, the sample entry Apple's decoders expect. Results are cached beside the .ts files.
-/// </summary>
 public static class FragmentedMp4Segments
 {
     private static readonly TimeSpan RunLimit = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan InitPoll = TimeSpan.FromMilliseconds(250);
+    private const int InitPolls = 40;
 
     public static string InitFileName(Guid mediaItemId) => $"{mediaItemId}_init.mp4";
 
@@ -26,7 +22,6 @@ public static class FragmentedMp4Segments
             && Guid.TryParse(fileName.AsSpan(0, fileName.Length - suffix.Length), out mediaItemId);
     }
 
-    /// <summary>ffmpeg arguments that package one finished .ts segment as a single init segment and a single media segment.</summary>
     public static IReadOnlyList<string> Arguments(string transportStreamPath, string workDirectory, bool audioIsAac)
     {
         var arguments = new List<string>
@@ -36,14 +31,13 @@ public static class FragmentedMp4Segments
             "-map", "0:v:0", "-map", "0:a:0?",
             "-c", "copy",
         };
-        // AAC arrives from MPEG-TS as ADTS frames; MP4 wants the raw frames plus a config record.
         if (audioIsAac) arguments.AddRange(["-bsf:a", "aac_adtstoasc"]);
         arguments.AddRange(
         [
             "-tag:v", "hvc1",
             "-f", "hls", "-hls_time", "3600", "-hls_playlist_type", "vod", "-hls_list_size", "0",
             "-hls_segment_type", "fmp4",
-            "-hls_segment_options", "movflags=+frag_discont+skip_sidx",
+            "-hls_segment_options", "movflags=+frag_discont+skip_sidx:use_editlist=0:avoid_negative_ts=disabled",
             "-hls_fmp4_init_filename", "init.mp4",
             "-hls_segment_filename", Path.Combine(workDirectory, "segment%d.m4s"),
             Path.Combine(workDirectory, "index.m3u8"),
@@ -51,7 +45,22 @@ public static class FragmentedMp4Segments
         return arguments;
     }
 
-    /// <summary>Makes sure the init segment and this segment exist beside the .ts file; false when ffmpeg could not produce them.</summary>
+    public static async Task<bool> EnsureInitAsync(string directory, Guid mediaItemId, ITranscodeService transcodeService, ILogger logger, CancellationToken cancellationToken)
+    {
+        var initPath = Path.Combine(directory, InitFileName(mediaItemId));
+        for (var poll = 0; poll < InitPolls; poll++)
+        {
+            if (File.Exists(initPath)) return true;
+            if (FirstWrittenSegment(directory, mediaItemId) is { } first
+                && await transcodeService.EnsureSegmentAvailableAsync(mediaItemId, first, cancellationToken) == SegmentAvailability.Ready)
+            {
+                return await EnsureAsync(directory, mediaItemId, first, logger, cancellationToken) && File.Exists(initPath);
+            }
+            await Task.Delay(InitPoll, cancellationToken);
+        }
+        return false;
+    }
+
     public static async Task<bool> EnsureAsync(string directory, Guid mediaItemId, int segmentIndex, ILogger logger, CancellationToken cancellationToken)
     {
         var segmentPath = Path.Combine(directory, SegmentFileName(mediaItemId, segmentIndex));
@@ -72,7 +81,6 @@ public static class FragmentedMp4Segments
             var producedInit = Path.Combine(workDirectory, "init.mp4");
             if (!File.Exists(producedSegment) || !File.Exists(producedInit)) return false;
 
-            // The init segment is the same for every segment of a stream, so the first one written stays.
             if (!File.Exists(initPath)) Publish(producedInit, initPath);
             Publish(producedSegment, segmentPath);
             return true;
@@ -90,6 +98,12 @@ public static class FragmentedMp4Segments
         }
     }
 
+    internal static int? FirstWrittenSegment(string directory, Guid mediaItemId) =>
+        Directory.EnumerateFiles(directory, $"{mediaItemId}_*.ts")
+            .Select(Path.GetFileNameWithoutExtension)
+            .Select(name => name is not null && int.TryParse(name.AsSpan(name.LastIndexOf('_') + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var index) ? index : (int?)null)
+            .Min();
+
     private static void Publish(string produced, string destination)
     {
         try
@@ -98,11 +112,9 @@ public static class FragmentedMp4Segments
         }
         catch (IOException) when (File.Exists(destination))
         {
-            // A parallel request for the same segment finished first.
         }
     }
 
-    // Some ffprobe versions print the codec more than once, with blank lines between.
     internal static string? FirstLine(string output) =>
         output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 

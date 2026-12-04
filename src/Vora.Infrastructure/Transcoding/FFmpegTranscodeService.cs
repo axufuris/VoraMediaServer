@@ -616,6 +616,10 @@ public class FFmpegTranscodeService : ITranscodeService
                 try { File.Delete(f); } catch { /* keep going */ }
             }
             try { File.Delete(Path.Combine(targetDir, FragmentedMp4Segments.InitFileName(mediaItemId))); } catch { /* keep going */ }
+            foreach (var d in Directory.EnumerateDirectories(targetDir, $"_fmp4_{mediaItemId}_*"))
+            {
+                try { Directory.Delete(d, recursive: true); } catch { /* keep going */ }
+            }
             SegmentFiles.DeleteUnfinishedSegments(mediaItemId, targetDir);
             SegmentFiles.DeleteQuietly(SegmentFiles.SegmentListPath(targetDir, mediaItemId));
         }
@@ -652,7 +656,6 @@ public class FFmpegTranscodeService : ITranscodeService
     {
         var sb = new StringBuilder();
         sb.AppendLine("#EXTM3U");
-        // Fragmented MP4 needs version 7 for EXT-X-MAP.
         sb.AppendLine(fragmentedMp4 ? "#EXT-X-VERSION:7" : "#EXT-X-VERSION:6");
         sb.AppendLine($"#EXT-X-TARGETDURATION:{plan.TargetDuration}");
         sb.AppendLine("#EXT-X-PLAYLIST-TYPE:VOD");

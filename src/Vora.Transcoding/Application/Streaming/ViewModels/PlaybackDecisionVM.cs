@@ -10,7 +10,6 @@ public class PlaybackDecisionVM
     public AudioCodec TargetAudioCodec { get; set; }
     public string TargetContainer { get; set; } = string.Empty;
     public bool RequiresSubtitleBurnIn { get; set; }
-    // The HLS playlist hands the player fragmented-MP4 segments (an init segment plus .m4s) instead of MPEG-TS.
     public bool FragmentedMp4 { get; set; }
     public string TranscodeReason { get; set; } = string.Empty;
     public string VideoStrategy { get; set; } = string.Empty;

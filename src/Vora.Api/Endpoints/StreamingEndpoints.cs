@@ -595,8 +595,7 @@ public static class StreamingEndpoints
                 servedMediaItemId = mediaItemId;
                 servedSegmentIndex = segmentIndex;
 
-                // Fragmented MP4 is cut from the finished .ts segment on request.
-                if (ext == ".m4s" && !await FragmentedMp4Segments.EnsureAsync(Path.GetDirectoryName(path)!, mediaItemId, segmentIndex, log, ct))
+                if (ext == ".m4s" && !await FragmentedMp4Segments.EnsureAsync(Path.GetDirectoryName(path) ?? tempDir, mediaItemId, segmentIndex, log, ct))
                 {
                     log.LogWarning("HlsChunk 404 (could not package fragmented MP4) fileName={FileName}", fileName);
                     return Results.NotFound();
@@ -605,8 +604,7 @@ public static class StreamingEndpoints
         }
         else if (FragmentedMp4Segments.IsInitFileName(fileName, out var initMediaItemId) && !File.Exists(path))
         {
-            // The player asks for the init segment before any media segment: build it from the first one the encoder has finished.
-            if (!await EnsureInitSegmentAsync(path, initMediaItemId, transcodeService, log, ct))
+            if (!await FragmentedMp4Segments.EnsureInitAsync(Path.GetDirectoryName(path) ?? tempDir, initMediaItemId, transcodeService, log, ct))
             {
                 log.LogWarning("HlsChunk 404 (could not build the init segment) fileName={FileName}", fileName);
                 return Results.NotFound();
@@ -661,27 +659,6 @@ public static class StreamingEndpoints
     {
         var dot = playlistFileName.LastIndexOf('.');
         return dot > 0 ? playlistFileName[..dot] : playlistFileName;
-    }
-
-    // The init segment is identical for every segment of a stream, so it is made from whichever finished .ts segment the encoder wrote first.
-    private static async Task<bool> EnsureInitSegmentAsync(string initPath, Guid mediaItemId, ITranscodeService transcodeService, ILogger log, CancellationToken ct)
-    {
-        var directory = Path.GetDirectoryName(initPath)!;
-        for (var attempt = 0; attempt < 40 && !ct.IsCancellationRequested; attempt++)
-        {
-            var finished = Directory.EnumerateFiles(directory, $"{mediaItemId}_*.ts")
-                .Select(f => (Path: f, Name: Path.GetFileNameWithoutExtension(f)))
-                .Select(f => int.TryParse(f.Name[(f.Name.LastIndexOf('_') + 1)..], out var index) ? (int?)index : null)
-                .OfType<int>()
-                .OrderBy(index => index)
-                .FirstOrDefault(-1);
-            if (finished >= 0 && await transcodeService.EnsureSegmentAvailableAsync(mediaItemId, finished, ct) == SegmentAvailability.Ready)
-            {
-                return await FragmentedMp4Segments.EnsureAsync(directory, mediaItemId, finished, log, ct) && File.Exists(initPath);
-            }
-            await Task.Delay(250, ct);
-        }
-        return false;
     }
 
     private static bool TryParseSegmentRequest(string fileName, out Guid mediaItemId, out int segmentIndex)

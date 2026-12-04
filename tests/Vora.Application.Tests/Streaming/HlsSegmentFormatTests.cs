@@ -57,7 +57,7 @@ public class HlsSegmentFormatTests
         arguments.Should().ContainInOrder("-tag:v", "hvc1");
         arguments.Should().Contain("-copyts");
         arguments.Should().ContainInOrder("-hls_segment_type", "fmp4");
-        arguments.Should().Contain("movflags=+frag_discont+skip_sidx");
+        arguments.Should().Contain("movflags=+frag_discont+skip_sidx:use_editlist=0:avoid_negative_ts=disabled");
         arguments.Should().NotContain("aac_adtstoasc");
     }
 

@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Vora.Application.Streaming;
 using Xunit;
 
@@ -34,17 +36,66 @@ public class FragmentedMp4SegmentsTests : IDisposable
         File.Exists(Path.Combine(_directory, FragmentedMp4Segments.SegmentFileName(id, 2))).Should().BeTrue();
         Directory.EnumerateDirectories(_directory).Should().BeEmpty("the work folder is removed");
 
-        var joined = Path.Combine(_directory, "joined.mp4");
-        await using (var output = File.Create(joined))
-        {
-            foreach (var part in new[] { FragmentedMp4Segments.InitFileName(id), FragmentedMp4Segments.SegmentFileName(id, 2) })
-            {
-                await using var input = File.OpenRead(Path.Combine(_directory, part));
-                await input.CopyToAsync(output);
-            }
-        }
+        var joined = await JoinedWithInitAsync(id, 2);
         var tags = await RunAsync("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_tag_string", "-of", "csv=p=0", joined);
         tags.Should().Contain("hevc,hvc1").And.Contain("aac,mp4a");
+    }
+
+    [Fact]
+    public async Task Every_segment_keeps_the_times_of_its_ts_whichever_segment_the_init_segment_was_cut_from()
+    {
+        var id = Guid.NewGuid();
+        var source = Path.Combine(_directory, "open-gop.mkv");
+        Assert.SkipUnless(await EncodeHevcAsync(source, "matroska", seconds: 6, "keyint=48:min-keyint=48:bframes=4:open-gop=1:log-level=none"), "ffmpeg with libx265 is not available.");
+        await RunAsync("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", source, "-map", "0:v:0", "-map", "0:a:0", "-c", "copy",
+            "-f", "segment", "-segment_format", "mpegts", "-segment_times", "2,4", "-segment_start_number", "0", "-reset_timestamps", "0",
+            Path.Combine(_directory, $"{id}_%d.ts"));
+
+        foreach (var segment in new[] { 1, 0, 2 })
+        {
+            (await FragmentedMp4Segments.EnsureAsync(_directory, id, segment, NullLogger.Instance, CancellationToken.None)).Should().BeTrue();
+        }
+
+        foreach (var segment in new[] { 0, 1, 2 })
+        {
+            var joined = await JoinedWithInitAsync(id, segment);
+            var transportStream = Path.Combine(_directory, $"{id}_{segment}.ts");
+            foreach (var stream in new[] { "v:0", "a:0" })
+            {
+                (await PresentationTimesAsync(joined, stream)).Should().Equal(await PresentationTimesAsync(transportStream, stream), (packaged, original) => Math.Abs(packaged - original) < 0.001,
+                    $"segment {segment} ({stream}) plays at the times of its .ts, though the init segment came from segment 1, which starts on an open-GOP keyframe with leading pictures");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task The_init_segment_is_cut_from_the_first_segment_the_encoder_has_written()
+    {
+        var id = Guid.NewGuid();
+        Assert.SkipUnless(await EncodeHevcTransportStreamAsync(Path.Combine(_directory, $"{id}_5.ts")), "ffmpeg with libx265 is not available.");
+        File.Copy(Path.Combine(_directory, $"{id}_5.ts"), Path.Combine(_directory, $"{id}_7.ts"));
+        var transcoder = Substitute.For<ITranscodeService>();
+        transcoder.EnsureSegmentAvailableAsync(id, 5, Arg.Any<CancellationToken>()).Returns(SegmentAvailability.Ready);
+
+        var built = await FragmentedMp4Segments.EnsureInitAsync(_directory, id, transcoder, NullLogger.Instance, CancellationToken.None);
+
+        built.Should().BeTrue();
+        File.Exists(Path.Combine(_directory, FragmentedMp4Segments.InitFileName(id))).Should().BeTrue();
+        File.Exists(Path.Combine(_directory, FragmentedMp4Segments.SegmentFileName(id, 5))).Should().BeTrue();
+        await transcoder.DidNotReceive().EnsureSegmentAvailableAsync(id, 7, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void The_first_written_segment_is_the_lowest_numbered_ts_file_of_the_stream()
+    {
+        var id = Guid.NewGuid();
+        foreach (var name in new[] { $"{id}_12.ts", $"{id}_3.ts", $"{id}_1.ts.tmp", $"{id}_0.m4s", $"{id}_init.mp4", $"{Guid.NewGuid()}_0.ts" })
+        {
+            File.WriteAllBytes(Path.Combine(_directory, name), []);
+        }
+
+        FragmentedMp4Segments.FirstWrittenSegment(_directory, id).Should().Be(3);
+        FragmentedMp4Segments.FirstWrittenSegment(_directory, Guid.NewGuid()).Should().BeNull();
     }
 
     [Fact]
@@ -63,15 +114,39 @@ public class FragmentedMp4SegmentsTests : IDisposable
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
     }
 
-    private static async Task<bool> EncodeHevcTransportStreamAsync(string path)
+    private async Task<string> JoinedWithInitAsync(Guid id, int segment)
+    {
+        var joined = Path.Combine(_directory, $"joined_{segment}.mp4");
+        await using var output = File.Create(joined);
+        foreach (var part in new[] { FragmentedMp4Segments.InitFileName(id), FragmentedMp4Segments.SegmentFileName(id, segment) })
+        {
+            await using var input = File.OpenRead(Path.Combine(_directory, part));
+            await input.CopyToAsync(output);
+        }
+        return joined;
+    }
+
+    private static async Task<List<double>> PresentationTimesAsync(string path, string stream)
+    {
+        var output = await RunAsync("ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "csv=p=0", path);
+        return output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => double.Parse(line.TrimEnd(','), CultureInfo.InvariantCulture))
+            .Order()
+            .ToList();
+    }
+
+    private static Task<bool> EncodeHevcTransportStreamAsync(string path) =>
+        EncodeHevcAsync(path, "mpegts", seconds: 2, "keyint=24:log-level=none");
+
+    private static async Task<bool> EncodeHevcAsync(string path, string format, int seconds, string x265Parameters)
     {
         try
         {
             var output = await RunAsync("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24:duration=2",
-                "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
-                "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-x265-params", "keyint=24:log-level=none",
-                "-c:a", "aac", "-f", "mpegts", path);
+                "-f", "lavfi", "-i", $"testsrc=size=320x180:rate=24:duration={seconds}",
+                "-f", "lavfi", "-i", $"sine=frequency=440:duration={seconds}",
+                "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-x265-params", x265Parameters,
+                "-c:a", "aac", "-f", format, path);
             return File.Exists(path) && new FileInfo(path).Length > 0 && !output.Contains("Unknown encoder");
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -84,7 +159,7 @@ public class FragmentedMp4SegmentsTests : IDisposable
     {
         var info = new ProcessStartInfo { FileName = fileName, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var argument in arguments) info.ArgumentList.Add(argument);
-        using var process = Process.Start(info)!;
+        using var process = Process.Start(info) ?? throw new InvalidOperationException($"{fileName} did not start.");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
