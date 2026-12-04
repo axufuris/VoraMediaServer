@@ -147,13 +147,13 @@ public sealed partial class LiveCaptionTrack
         var shift = run is null ? null : await ShiftOfAsync(run, cancellationToken);
         var cues = run is not null && shift is { } offset ? run.Overlapping(start - offset, end - offset).Select(cue => cue with { Start = cue.Start + offset, End = cue.End + offset }).ToList() : [];
 
-        await WriteAtomicallyAsync(SegmentName(number), Document(start, cues), cancellationToken);
+        await WriteAtomicallyAsync(SegmentName(number), Document(start, end, cues), cancellationToken);
         _written.Add(number);
         if (run is not null && shift is { } done) run.Forget(start - done - KeptBehind);
         return true;
     }
 
-    private static string Document(long segmentStart, IReadOnlyList<LiveCaptionCue> cues)
+    private static string Document(long segmentStart, long segmentEnd, IReadOnlyList<LiveCaptionCue> cues)
     {
         var text = new StringBuilder();
         text.Append("WEBVTT\n");
@@ -161,7 +161,7 @@ public sealed partial class LiveCaptionTrack
         foreach (var cue in cues)
         {
             var from = Math.Max(0, cue.Start - segmentStart);
-            var to = cue.End - segmentStart;
+            var to = (segmentEnd > segmentStart ? Math.Min(cue.End, segmentEnd) : cue.End) - segmentStart;
             if (to <= from) continue;
             text.Append('\n').Append(WebVttCues.Timestamp(from)).Append(" --> ").Append(WebVttCues.Timestamp(to));
             if (cue.Settings.Length > 0) text.Append(' ').Append(cue.Settings);

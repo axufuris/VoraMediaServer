@@ -204,6 +204,33 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         checkedCues.Should().BeGreaterThanOrEqualTo(9, "captions from before the break, the advert and after the lost segment are all checked");
         cues.Select(cue => cue.Text).Should().NotContain(_stitched.Where(segment => segment.Lost).Select(segment => segment.Name), "a segment that never arrived brings no caption");
         cues.Select(cue => cue.Text).Should().Contain(_stitched.First(segment => segment.Encrypted).Name, "the advert after the break has its caption too");
+        var pieces = Pieces(session, subtitles);
+        pieces.GroupBy(piece => piece.Text).Count(group => group.Count() > 1).Should().BeGreaterThanOrEqualTo(5, "each caption runs half a second into the next segment, so most are split at a cut");
+        foreach (var group in pieces.GroupBy(piece => piece.Text))
+        {
+            var ordered = group.OrderBy(piece => piece.Start).ToList();
+            ordered.Zip(ordered.Skip(1)).Should().NotContain(pair => pair.Second.Start < pair.First.End - 0.001, $"{mode}: the pieces of {group.Key} on either side of a cut never show at once");
+        }
+    }
+
+    private static List<(double Start, double End, string Text)> Pieces(string session, IEnumerable<string> subtitles)
+    {
+        var pieces = new List<(double Start, double End, string Text)>();
+        foreach (var name in subtitles)
+        {
+            var lines = File.ReadAllLines(Path.Combine(session, name));
+            var map = lines.First(line => line.StartsWith("X-TIMESTAMP-MAP=", StringComparison.Ordinal));
+            var mpegts = long.Parse(map.Split("MPEGTS:")[1].Split(',')[0], System.Globalization.CultureInfo.InvariantCulture) / 90_000.0;
+            for (var at = 0; at < lines.Length - 1; at++)
+            {
+                if (!lines[at].Contains("-->", StringComparison.Ordinal)) continue;
+                var times = lines[at].Split(" --> ");
+                var from = TimeSpan.ParseExact(times[0], @"hh\:mm\:ss\.fff", System.Globalization.CultureInfo.InvariantCulture).TotalSeconds;
+                var to = TimeSpan.ParseExact(times[1].Split(' ')[0], @"hh\:mm\:ss\.fff", System.Globalization.CultureInfo.InvariantCulture).TotalSeconds;
+                pieces.Add((mpegts + from, mpegts + to, lines[at + 1]));
+            }
+        }
+        return pieces;
     }
 
     private static List<double> PresentationTimes(string playlist)
@@ -266,7 +293,7 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
     private static string SubtitleSegment(string media, string name)
     {
         var start = (TransportStreamJoiner.FirstVideoPresentation(File.ReadAllBytes(Path.Combine(media, name))) ?? 0) + 45_000;
-        return $"WEBVTT\n\n{WebVttCues.Timestamp(start)} --> {WebVttCues.Timestamp(start + 90_000)} line:85%\n{name}\n";
+        return $"WEBVTT\n\n{WebVttCues.Timestamp(start)} --> {WebVttCues.Timestamp(start + 180_000)} line:85%\n{name}\n";
     }
 
     private static Task SplitClipAsync(string media, string clip, string picture, int tone, int seconds, string[] timing, CancellationToken cancellationToken) =>
