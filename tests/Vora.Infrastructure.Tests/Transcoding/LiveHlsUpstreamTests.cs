@@ -32,9 +32,14 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
     private readonly CancellationTokenSource _serving = new();
     private readonly List<StitchedSegment> _stitched = [];
     private readonly byte[] _key = RandomNumberGenerator.GetBytes(16);
+    private static readonly DateTimeOffset LiveDate = new(2026, 12, 4, 0, 0, 0, TimeSpan.Zero);
+
     private TcpListener? _listener;
     private int _unansweredRequests;
+    private int _requestsFromFfmpeg;
     private DateTime? _liveSince;
+    private bool _dated;
+    private int _renditionNumberedAhead;
 
     private sealed record StitchedSegment(string Name, bool Discontinuity, bool Encrypted, bool Lost);
 
@@ -108,11 +113,20 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         Math.Abs(video[^1] - audio[^1]).Should().BeLessThan(0.3, "the picture and the sound end together");
     }
 
-    [Fact]
-    public async Task A_stream_with_its_sound_in_a_playlist_of_its_own_keeps_it_with_the_picture_through_a_break_and_a_lost_audio_segment()
+    public static TheoryData<string, int, bool> AudioNumberings => new()
+    {
+        { "numbered alike", 0, false },
+        { "audio numbered one ahead, every playlist dated", 1, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(AudioNumberings))]
+    public async Task A_stream_with_its_sound_in_a_playlist_of_its_own_keeps_it_with_the_picture_through_a_break_and_a_lost_audio_segment(string numbering, int audioNumberedAhead, bool dated)
     {
         Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
+        _renditionNumberedAhead = audioNumberedAhead;
+        _dated = dated;
         var media = Path.Combine(_root, "split");
         await SplitClipAsync(media, "c", "testsrc2", 440, 20, ["-output_ts_offset", "500"], cancellationToken);
         await SplitClipAsync(media, "a", "smptebars", 880, 6, [], cancellationToken);
@@ -128,9 +142,10 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
 
         video.Should().NotBeEmpty();
         audio.Should().NotBeEmpty();
-        Steps(video).Max().Should().BeLessThan(0.5, "the picture plays through the break");
-        Steps(audio).Max().Should().BeLessThan(2.5, "the lost audio segment is a gap of its own length, no more");
-        Math.Abs(video[^1] - audio[^1]).Should().BeLessThan(0.3, "losing the sound of one segment does not leave the rest of the sound behind or ahead of the picture");
+        Steps(video).Max().Should().BeLessThan(0.5, $"{numbering}: the picture plays through the break");
+        Steps(audio).Max().Should().BeLessThan(2.5, $"{numbering}: the lost audio segment is a gap of its own length, no more");
+        Math.Abs(video[^1] - audio[^1]).Should().BeLessThan(0.3, $"{numbering}: losing the sound of one segment does not leave the rest of the sound behind or ahead of the picture");
+        _requestsFromFfmpeg.Should().Be(0, $"{numbering}: the server pairs each picture with its sound itself rather than leaving both playlists to FFmpeg");
     }
 
     public static TheoryData<string, LiveVideoLimits> CaptionedPlayers => new()
@@ -141,10 +156,12 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
 
     [Theory]
     [MemberData(nameof(CaptionedPlayers))]
-    public async Task Subtitles_in_a_playlist_of_their_own_stay_on_their_pictures_through_a_break_and_a_lost_segment(string mode, LiveVideoLimits limits)
+    public async Task Subtitles_in_a_dated_playlist_of_their_own_numbered_apart_from_the_video_stay_on_their_pictures_through_a_break_and_a_lost_segment(string mode, LiveVideoLimits limits)
     {
         Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
+        _dated = true;
+        _renditionNumberedAhead = 1;
         var media = await StitchedMediaAsync(cancellationToken);
         var channel = Serve(media, "/captioned.m3u8");
 
@@ -235,10 +252,11 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         _liveSince ??= DateTime.UtcNow;
         var available = Math.Min(_stitched.Count, 3 + (int)((DateTime.UtcNow - _liveSince.Value).TotalSeconds / SegmentSeconds));
         var first = Math.Max(0, available - 6);
-        var playlist = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:{SegmentSeconds}\n#EXT-X-MEDIA-SEQUENCE:{first}\n");
+        var playlist = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:{SegmentSeconds}\n#EXT-X-MEDIA-SEQUENCE:{first + _renditionNumberedAhead}\n");
         for (var index = first; index < available; index++)
         {
             if (_stitched[index].Discontinuity) playlist.Append("#EXT-X-DISCONTINUITY\n");
+            if (_dated && (index == first || _stitched[index].Discontinuity)) playlist.Append(DateOf(index));
             playlist.Append($"#EXTINF:{SegmentSeconds}.000000,\nsubs/{_stitched[index].Name}.vtt\n");
         }
         if (available == _stitched.Count) playlist.Append("#EXT-X-ENDLIST\n");
@@ -271,11 +289,13 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         _liveSince ??= DateTime.UtcNow;
         var available = Math.Min(_split.Count, 3 + (int)((DateTime.UtcNow - _liveSince.Value).TotalSeconds / SegmentSeconds));
         var first = Math.Max(0, available - 6);
-        var playlist = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:{SegmentSeconds}\n#EXT-X-MEDIA-SEQUENCE:{first}\n");
+        var numberedAhead = stream == 1 ? _renditionNumberedAhead : 0;
+        var playlist = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:{SegmentSeconds}\n#EXT-X-MEDIA-SEQUENCE:{first + numberedAhead}\n");
         for (var index = first; index < available; index++)
         {
             var segment = _split[index];
             if (segment.Discontinuity) playlist.Append("#EXT-X-DISCONTINUITY\n");
+            if (_dated && (index == first || segment.Discontinuity)) playlist.Append(DateOf(index));
             if (index == first || segment.Clip != _split[index - 1].Clip) playlist.Append($"#EXT-X-MAP:URI=\"{segment.Clip}/stream_{stream}/init_{stream}.mp4\"\n");
             playlist.Append($"#EXTINF:{SegmentSeconds}.000000,\n{segment.Clip}/stream_{stream}/seg_{segment.Index}.m4s\n");
         }
@@ -467,12 +487,16 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
         {
             var segment = _stitched[index];
             if (segment.Discontinuity) playlist.Append("#EXT-X-DISCONTINUITY\n");
+            if (_dated && (index == first || segment.Discontinuity)) playlist.Append(DateOf(index));
             playlist.Append(segment.Encrypted ? "#EXT-X-KEY:METHOD=AES-128,URI=\"/key\"\n" : "#EXT-X-KEY:METHOD=NONE\n");
             playlist.Append($"#EXTINF:{SegmentSeconds}.000000,\n{segment.Name}\n");
         }
         if (available == _stitched.Count) playlist.Append("#EXT-X-ENDLIST\n");
         return playlist.ToString();
     }
+
+    private static string DateOf(int index) =>
+        $"#EXT-X-PROGRAM-DATE-TIME:{LiveDate.AddSeconds(index * SegmentSeconds).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture)}\n";
 
     private byte[] Encrypt(byte[] segment, long sequence)
     {
@@ -545,7 +569,7 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
 
     private static IEnumerable<double> Steps(List<double> times) => times.Zip(times.Skip(1)).Select(pair => pair.Second - pair.First);
 
-    private static async Task<string?> RequestPathAsync(NetworkStream network, CancellationToken cancellationToken)
+    private async Task<string?> RequestPathAsync(NetworkStream network, CancellationToken cancellationToken)
     {
         var request = new byte[8192];
         var received = 0;
@@ -555,7 +579,9 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
             if (read == 0) return null;
             received += read;
             var text = Encoding.ASCII.GetString(request, 0, received);
-            if (text.Contains("\r\n\r\n", StringComparison.Ordinal)) return text.Split(' ')[1].Split('?')[0];
+            if (!text.Contains("\r\n\r\n", StringComparison.Ordinal)) continue;
+            if (text.Contains("\r\nUser-Agent: Lavf", StringComparison.OrdinalIgnoreCase)) Interlocked.Increment(ref _requestsFromFfmpeg);
+            return text.Split(' ')[1].Split('?')[0];
         }
         return null;
     }

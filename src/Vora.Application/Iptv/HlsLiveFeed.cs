@@ -76,14 +76,14 @@ public sealed class HlsLiveFeed
                     HlsSegment? audioSegment = null;
                     if (audioPlaylistUrl is not null)
                     {
-                        audio = await AudioListingAsync(audioPlaylistUrl, audio, segment.Sequence, cancellationToken);
-                        audioSegment = audio?.Segments.FirstOrDefault(listed => listed.Sequence == segment.Sequence);
+                        audio = await AudioListingAsync(audioPlaylistUrl, audio, segment, cancellationToken);
+                        audioSegment = audio?.Beside(segment);
                     }
                     IReadOnlyList<LiveCaptionCue>? cues = null;
                     if (subtitlePlaylistUrl is not null && captions is not null)
                     {
-                        subtitles = await ListingAsync(subtitlePlaylistUrl, subtitles, segment.Sequence, SubtitleListingRetries, cancellationToken);
-                        cues = await CuesAsync(subtitles?.Segments.FirstOrDefault(listed => listed.Sequence == segment.Sequence), cancellationToken);
+                        subtitles = await ListingAsync(subtitlePlaylistUrl, subtitles, segment, SubtitleListingRetries, cancellationToken);
+                        cues = await CuesAsync(subtitles?.Beside(segment), cancellationToken);
                     }
                     await CopySegmentAsync(segment, audioSegment, audioPlaylistUrl is not null, joiner, destination, cancellationToken, cues, captions);
                     next = segment.Sequence + 1;
@@ -188,30 +188,30 @@ public sealed class HlsLiveFeed
         return expected;
     }
 
-    private async Task<HlsMediaPlaylist?> AudioListingAsync(string audioPlaylistUrl, HlsMediaPlaylist? known, long sequence, CancellationToken cancellationToken)
+    private async Task<HlsMediaPlaylist?> AudioListingAsync(string audioPlaylistUrl, HlsMediaPlaylist? known, HlsSegment segment, CancellationToken cancellationToken)
     {
-        var listing = await ListingAsync(audioPlaylistUrl, known, sequence, AudioListingRetries, cancellationToken);
-        if (!Settled(listing, sequence))
+        var listing = await ListingAsync(audioPlaylistUrl, known, segment, AudioListingRetries, cancellationToken);
+        if (!Settled(listing, segment))
         {
-            _logger.LogInformation("The audio of live HLS segment {Sequence} is not listed; that segment plays without sound.", sequence);
+            _logger.LogInformation("The audio of live HLS segment {Sequence} is not listed; that segment plays without sound.", segment.Sequence);
         }
         return listing;
     }
 
-    private async Task<HlsMediaPlaylist?> ListingAsync(string playlistUrl, HlsMediaPlaylist? known, long sequence, int retries, CancellationToken cancellationToken)
+    private async Task<HlsMediaPlaylist?> ListingAsync(string playlistUrl, HlsMediaPlaylist? known, HlsSegment segment, int retries, CancellationToken cancellationToken)
     {
         var listing = known;
         for (var attempt = 0; attempt <= retries; attempt++)
         {
-            if (Settled(listing, sequence)) return listing;
+            if (Settled(listing, segment)) return listing;
             if (attempt > 0) await Task.Delay(PlaylistRetryDelay, cancellationToken);
             listing = await ReadPlaylistAsync(playlistUrl, cancellationToken) ?? listing;
         }
         return listing;
     }
 
-    private static bool Settled(HlsMediaPlaylist? listing, long sequence) =>
-        listing is not null && (listing.Segments.Any(segment => segment.Sequence == sequence) || listing.Segments.Count == 0 || listing.Segments[^1].Sequence > sequence);
+    private static bool Settled(HlsMediaPlaylist? listing, HlsSegment segment) =>
+        listing is not null && (listing.Segments.Count == 0 || listing.Beside(segment) is not null || listing.ListsBeyond(segment));
 
     private async Task<IReadOnlyList<LiveCaptionCue>?> CuesAsync(HlsSegment? segment, CancellationToken cancellationToken)
     {

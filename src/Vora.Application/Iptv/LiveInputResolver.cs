@@ -66,7 +66,7 @@ public sealed class LiveInputResolver : ILiveInputResolver
             if (fallback.AudioUrl is { } audioUrl)
             {
                 var audioPlaylist = await feed.ReadPlaylistAsync(audioUrl, timeout.Token);
-                audioStart = audioPlaylist is { Joinable: true } ? audioPlaylist.Segments.FirstOrDefault(segment => segment.Sequence == start.Sequence) : null;
+                audioStart = audioPlaylist is { Joinable: true } ? audioPlaylist.Beside(start) : null;
                 if (audioStart is null) return Unjoined(fallback);
             }
 
