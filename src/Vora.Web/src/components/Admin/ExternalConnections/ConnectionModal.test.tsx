@@ -640,8 +640,27 @@ describe('ConnectionModal', () => {
     });
 
     describe('setup instructions', () => {
-        it('are a numbered list, open for a new connection', () => {
+        it('wait for a new connection to be saved, since they point to its address and secret', () => {
             renderModal();
+
+            expect(screen.queryByRole('button', { name: 'Setup instructions' })).not.toBeInTheDocument();
+            expect(screen.queryByRole('list')).not.toBeInTheDocument();
+            expect(screen.getByText('The address and secret for Radarr are made when you save. Vora then shows them with the steps to set up Radarr.')).toBeInTheDocument();
+        });
+
+        it('name the chosen template before a new connection is saved', () => {
+            renderModal();
+
+            chooseTemplate('sonarr_webhook');
+
+            expect(screen.getByText('The address and secret for Sonarr are made when you save. Vora then shows them with the steps to set up Sonarr.')).toBeInTheDocument();
+        });
+
+        it('are a numbered list, open with the new connection\'s address and secret once it is saved', async () => {
+            mocks.createConnection.mockResolvedValue(withSecret(makeConnection({ id: 'new', receivePath: '/api/webhooks/new' })));
+            renderModal();
+            fireEvent.click(save());
+            await screen.findByRole('heading', { name: 'Connection created' });
 
             const toggle = screen.getByRole('button', { name: 'Setup instructions' });
             expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -651,16 +670,6 @@ describe('ConnectionModal', () => {
                 'In Radarr, go to Settings, Connect, and add a Webhook.',
                 'Paste the address into the URL field.',
                 'Set Password to the secret.'
-            ]);
-        });
-
-        it('follow the chosen template', () => {
-            renderModal();
-
-            chooseTemplate('sonarr_webhook');
-
-            expect(within(screen.getByRole('list')).getAllByRole('listitem').map(item => item.textContent)).toEqual([
-                'In Sonarr, go to Settings, Connect, and add a Webhook.'
             ]);
         });
 

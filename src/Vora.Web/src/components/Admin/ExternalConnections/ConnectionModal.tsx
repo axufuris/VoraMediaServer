@@ -306,7 +306,13 @@ export default function ConnectionModal({ connection, templates, serverId, onCha
                         onChange={setSetting}
                     />
 
-                    <SetupInstructions steps={setupSteps(template?.setupInstructions ?? '')} defaultOpen={!editing} />
+                    {editing ? (
+                        <SetupInstructions steps={setupSteps(template?.setupInstructions ?? '')} defaultOpen={false} />
+                    ) : (
+                        <p className="text-sm text-[var(--vora-text-secondary)]">
+                            The address and secret for {providerName} are made when you save. Vora then shows them with the steps to set up {providerName}.
+                        </p>
+                    )}
 
                     {template && <SamplePayload providerId={template.id} settings={settings} pathMappings={pathMappings} serverId={serverId} />}
 
