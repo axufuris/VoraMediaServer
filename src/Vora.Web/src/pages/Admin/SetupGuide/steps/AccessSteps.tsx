@@ -14,6 +14,8 @@ import { normalizePublicUrl } from '../publicUrl';
 import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
 import { getDesktopBridge } from '../../../../desktop/desktopPlayback';
 import { signInProvidersAdminService } from '../../../../api/Auth/signInProvidersAdminService';
+import { errorDetail } from '../../../../utils/apiError';
+import { homeAddressBeside, isTailscaleAddress, proxyCheckAdvice, tailscaleCheckAdvice } from '../../../../components/Admin/Settings/remoteAccessSummary';
 import { CardHeading, CheckRow, ChoiceCard, FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading, SwitchRow, WhyNote } from '../SetupParts';
 
 type RemoteChoice = 'home' | 'proxy' | 'port';
@@ -27,6 +29,22 @@ const REMOTE_CHOICES: { value: RemoteChoice; title: string; description: string;
     { value: 'proxy', title: 'Reverse proxy or tunnel', description: 'You already reach this server at a web address, through Nginx Proxy Manager, Caddy, Traefik, a Cloudflare Tunnel, Tailscale Funnel or similar.', recommended: true },
     { value: 'port', title: 'Open a port on my router', description: "Vora asks your router to forward a port (UPnP), or you forward it yourself. People connect to your home's internet address." },
 ];
+
+function UnreachableNote({ status }: { status: RemoteAccessStatus }) {
+    const url = status.externalUrl ?? status.accessUrl;
+    const advice = isTailscaleAddress(url)
+        ? tailscaleCheckAdvice(url, homeAddressBeside(url, window.location.origin))
+        : proxyCheckAdvice(url);
+    const reason = status.reachabilityProblem?.trim();
+    return (
+        <StatusMessage tone="info">
+            <span>
+                Saved. {advice}
+                {reason && <span className="block mt-1 text-[var(--vora-text-muted)]">What the server saw: {reason}</span>}
+            </span>
+        </StatusMessage>
+    );
+}
 
 export function RemoteAccessStep({ serverId }: SetupStepProps) {
     const [status, setStatus] = useState<RemoteAccessStatus | null>(null);
@@ -93,7 +111,7 @@ export function RemoteAccessStep({ serverId }: SetupStepProps) {
             setChecked(saved);
             setDirty(false);
         } catch (err) {
-            setCheckError(err instanceof StepValidationError ? err.message : "Couldn't save the address. Try again in a moment.");
+            setCheckError(err instanceof StepValidationError ? err.message : errorDetail(err, "Couldn't save the address"));
         } finally {
             setChecking(false);
         }
@@ -123,14 +141,14 @@ export function RemoteAccessStep({ serverId }: SetupStepProps) {
                             <div>
                                 <FieldLabel htmlFor="setup-remote-url">Public address</FieldLabel>
                                 <input id="setup-remote-url" type="url" value={url} onChange={e => change(() => setUrl(e.target.value))} placeholder="https://vora.example.com" className="vora-input max-w-md" autoComplete="off" />
-                                <Hint>The address people type to reach Vora from outside, including https://. Point your proxy or tunnel at the address you open Vora on at home. Vora skips router port forwarding when this is set.</Hint>
+                                <Hint>The address people type to reach Vora from outside, including https://. Point your proxy or tunnel at the address you open Vora on at home. Vora skips router port forwarding when this is set. With Tailscale, use your Funnel address, such as https://your-server.your-tailnet.ts.net.</Hint>
                             </div>
                             <div className="flex flex-wrap items-center gap-3">
                                 <button type="button" onClick={checkNow} disabled={checking} className="vora-button-secondary !px-3 !py-1.5 text-xs">{checking ? 'Checking…' : 'Save and check'}</button>
                                 {checkError && <StatusMessage tone="error">{checkError}</StatusMessage>}
                                 {checked && (checked.reachable
                                     ? <StatusMessage tone="ok">Vora answered at {checked.externalUrl ?? checked.accessUrl}.</StatusMessage>
-                                    : <StatusMessage tone="info">Vora couldn't reach that address from the server. That can still be fine, because many routers don't loop traffic back inside the network. Try it on your phone with Wi-Fi off.</StatusMessage>)}
+                                    : <UnreachableNote status={checked} />)}
                             </div>
                         </SetupCard>
                     )}

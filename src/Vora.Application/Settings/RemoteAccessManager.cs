@@ -18,6 +18,7 @@ public class RemoteAccessManager(
     ISystemSettingsRepository settingsRepo,
     IConfiguration config,
     IHttpClientFactory httpClientFactory,
+    ReachabilityProbe reachabilityProbe,
     ILogger<RemoteAccessManager> logger) : IRemoteAccessManager
 {
     private const int DefaultPublicPort = 32080;
@@ -26,7 +27,6 @@ public class RemoteAccessManager(
     private const int UpnpDiscoveryTimeoutMs = 5000;
     private const int UpnpCleanupTimeoutMs = 3000;
     private const int PublicIpFallbackTimeoutSeconds = 3;
-    private const int ProbeTimeoutSeconds = 5;
 
     public async Task<RemoteAccessStatusVM> GetStatusAsync()
     {
@@ -94,14 +94,11 @@ public class RemoteAccessManager(
             return status;
         }
 
-        // Reverse proxy / tunnel mode: an external URL means the user exposes Vora
-        // themselves, so UPnP is irrelevant. Decide the status purely by whether that
-        // URL actually answers over the internet.
         if (!string.IsNullOrWhiteSpace(normalizedUrl))
         {
             status.PublicIp = await GetPublicIpFallbackAsync();
             status.AccessUrl = normalizedUrl;
-            status.Reachable = await ProbeReachableAsync(normalizedUrl);
+            await ProbeAsync(status, applied: forceUpdate);
             return status;
         }
 
@@ -131,35 +128,24 @@ public class RemoteAccessManager(
             status.PublicIp = await GetPublicIpFallbackAsync();
         }
 
-        // Whichever way the port was opened (UPnP or a manual forward), confirm it's
-        // actually reachable rather than assuming success from the mapping alone.
         if (!string.IsNullOrWhiteSpace(status.PublicIp))
         {
             status.AccessUrl = $"http://{status.PublicIp}:{status.PublicPort}";
-            status.Reachable = await ProbeReachableAsync(status.AccessUrl);
+            await ProbeAsync(status, applied: forceUpdate);
         }
 
         return status;
     }
 
-    private async Task<bool> ProbeReachableAsync(string url)
+    private async Task ProbeAsync(RemoteAccessStatusVM status, bool applied)
     {
-        try
-        {
-            var client = httpClientFactory.CreateClient("RemoteAccessProbe");
-            client.Timeout = TimeSpan.FromSeconds(ProbeTimeoutSeconds);
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-            // Any HTTP response — even a 4xx/5xx — means the endpoint answered over
-            // the network. That's the reachability signal; the status code doesn't
-            // matter (Vora's own root requires auth, so a 401 still proves the path).
-            return true;
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "Remote-access reachability probe to {Url} failed.", url);
-            return false;
-        }
+        var result = await reachabilityProbe.CheckAsync(status.AccessUrl);
+        status.Reachable = result.Reachable;
+        status.ReachabilityProblem = result.Problem;
+        if (result.Reachable) return;
+
+        var level = applied ? LogLevel.Warning : LogLevel.Debug;
+        logger.Log(level, "Vora couldn't reach its public address {Url} from inside the server: {Problem} People outside may still reach it; this only tests the server's own view.", status.AccessUrl, result.Problem);
     }
 
     private static string? NormalizeExternalUrl(string? url)
