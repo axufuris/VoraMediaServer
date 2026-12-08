@@ -536,6 +536,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IRecommendationManager, RecommendationManager>();
         services.AddSingleton<IForYouRebuildQueue, ForYouRebuildQueue>();
         services.AddScoped<IRemoteAccessManager, RemoteAccessManager>();
+        services.AddSingleton<ReachabilityProbe>();
         services.AddScoped<IRequestManager, RequestManager>();
         services.AddScoped<ISearchManager, SearchManager>();
         services.AddScoped<ISmartListManager, SmartListManager>();
@@ -671,7 +672,7 @@ public static class ServiceRegistrationExtensions
         // endpoint. We only care that the connection completes, not that the TLS
         // certificate validates (a reverse proxy may present any cert), so accept
         // any server certificate for this client only.
-        services.AddHttpClient("RemoteAccessProbe")
+        services.AddHttpClient(ReachabilityProbe.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
             {
                 ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator

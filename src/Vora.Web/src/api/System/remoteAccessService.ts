@@ -10,6 +10,7 @@ export interface RemoteAccessStatus {
     manuallySpecifyPort: boolean;
     externalUrl?: string | null;
     reachable: boolean;
+    reachabilityProblem?: string | null;
     accessUrl: string;
     errorMessage: string;
 }

@@ -2,6 +2,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { systemSettingsAdminService, type ServerSettings } from '../../../api/System/systemSettingsAdminService';
 import { remoteAccessService, type RemoteAccessStatus } from '../../../api/System/remoteAccessService';
 import HealthBadge from '../Primitives/HealthBadge';
+import { errorDetail } from '../../../utils/apiError';
+import { homeAddressBeside, isTailscaleAddress, summarizeRemoteAccess } from './remoteAccessSummary';
 
 interface RemoteAccessTabProps {
     serverId?: string;
@@ -19,6 +21,7 @@ function FieldHint({ children }: { children: React.ReactNode }) {
 export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTabProps) {
     const [serverSettings, setServerSettings] = useState<ServerSettings | null>(null);
     const [remoteStatus, setRemoteStatus] = useState<RemoteAccessStatus | null>(null);
+    const [applied, setApplied] = useState<RemoteAccessStatus | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isCheckingRemote, setIsCheckingRemote] = useState(false);
 
@@ -31,8 +34,9 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
             ]);
             setServerSettings(settings);
             setRemoteStatus(status);
-        } catch {
-            showModal('Error', 'Failed to load remote access settings.', true);
+            setApplied(status);
+        } catch (err) {
+            showModal('Error', errorDetail(err, 'Failed to load remote access settings'), true);
         } finally {
             setIsCheckingRemote(false);
         }
@@ -56,9 +60,10 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                 externalUrl: remoteStatus.externalUrl,
             }, serverId);
             setRemoteStatus(updatedStatus);
+            setApplied(updatedStatus);
             showModal('Success', 'Remote access settings applied successfully.');
-        } catch {
-            showModal('Error', 'Failed to apply remote access settings.', true);
+        } catch (err) {
+            showModal('Error', errorDetail(err, 'Failed to apply remote access settings'), true);
         } finally {
             setIsSaving(false);
             setIsCheckingRemote(false);
@@ -78,39 +83,22 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                 externalUrl: remoteStatus.externalUrl,
             }, serverId);
             setRemoteStatus(updatedStatus);
-        } catch {
-            showModal('Error', 'Failed to toggle remote access.', true);
+            setApplied(updatedStatus);
+        } catch (err) {
+            showModal('Error', errorDetail(err, 'Failed to toggle remote access'), true);
         } finally {
             setIsSaving(false);
             setIsCheckingRemote(false);
         }
     };
 
-    if (!serverSettings || !remoteStatus) return <div className="vora-skeleton h-32 mt-6" />;
+    if (!serverSettings || !remoteStatus || !applied) return <div className="vora-skeleton h-32 mt-6" />;
 
-    let statusTone: 'ok' | 'warn' | 'error' | 'neutral' = 'neutral';
-    let statusTitle = 'Remote access is disabled';
-    let statusSubtitle: string | null = null;
-
-    if (remoteStatus.isEnabled) {
-        if (remoteStatus.reachable) {
-            statusTone = 'ok';
-            statusTitle = 'Fully accessible outside your network';
-            statusSubtitle = remoteStatus.accessUrl ? `Reachable at ${remoteStatus.accessUrl}` : null;
-        } else if (remoteStatus.externalUrl) {
-            statusTone = 'warn';
-            statusTitle = "Couldn't reach your external URL";
-            statusSubtitle = `Vora couldn't reach ${remoteStatus.externalUrl} from the server. It may still work from outside — a self-test from inside your network can fail if your router doesn't loop traffic back. Check the address and that your proxy is running.`;
-        } else if (remoteStatus.upnpSupported || remoteStatus.manuallySpecifyPort) {
-            statusTone = 'warn';
-            statusTitle = 'Port is set up, but not verified';
-            statusSubtitle = "Vora couldn't confirm the port is reachable from the internet. It may still work — a self-test from inside can fail if your router doesn't loop traffic back.";
-        } else {
-            statusTone = 'error';
-            statusTitle = 'Not accessible outside your network';
-            statusSubtitle = remoteStatus.errorMessage || null;
-        }
-    }
+    const summary = summarizeRemoteAccess(applied, homeAddressBeside(applied.externalUrl, window.location.origin));
+    const statusTone = summary.tone;
+    const appliedUrl = applied.isEnabled ? applied.externalUrl : null;
+    const editingUrl = (remoteStatus.externalUrl ?? '').trim().length > 0;
+    const routeArrowColor = statusTone === 'ok' ? 'text-[var(--vora-success-500)]' : statusTone === 'info' || statusTone === 'neutral' ? 'text-[var(--vora-text-muted)]' : 'text-[var(--vora-danger-500)]';
 
     return (
         <form onSubmit={handleSaveRemote} className="space-y-6 pt-2">
@@ -126,31 +114,52 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                     <div className={`p-3 rounded-full shrink-0 ${
                         statusTone === 'ok' ? 'bg-[var(--vora-success-soft)] text-[var(--vora-success-text)]' :
                         statusTone === 'error' ? 'bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)]' :
+                        statusTone === 'info' ? 'bg-[var(--vora-info-soft)] text-[var(--vora-info-text)]' :
                         'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-muted)]'
                     }`}>
                         <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>
                     </div>
                     <div className="flex-1 min-w-0">
                         <h3 className="text-base font-semibold text-[var(--vora-text-primary)] flex items-center gap-2">
-                            {statusTitle}
-                            <HealthBadge tone={statusTone}>{remoteStatus.isEnabled ? 'On' : 'Off'}</HealthBadge>
+                            {summary.title}
+                            <HealthBadge tone={statusTone}>{applied.isEnabled ? 'On' : 'Off'}</HealthBadge>
                         </h3>
-                        {statusSubtitle && (
-                            <p className={`text-sm mt-1 max-w-xl ${statusTone === 'error' ? 'text-[var(--vora-danger-text)]' : statusTone === 'warn' ? 'text-[var(--vora-warning-text)]' : 'text-[var(--vora-text-muted)]'}`}>{statusSubtitle}</p>
+                        {summary.detail && (
+                            <p className={`text-sm mt-1 max-w-xl ${statusTone === 'error' ? 'text-[var(--vora-danger-text)]' : statusTone === 'warn' ? 'text-[var(--vora-warning-text)]' : 'text-[var(--vora-text-muted)]'}`}>{summary.detail}</p>
+                        )}
+                        {summary.reason && (
+                            <p className="text-xs mt-2 max-w-xl text-[var(--vora-text-muted)]">What the server saw: {summary.reason}</p>
                         )}
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                    <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">Private</span>
-                    <span className="font-mono text-[var(--vora-text-primary)]">{remoteStatus.localIp}:{remoteStatus.localPort}</span>
-                    <svg className="w-4 h-4 text-[var(--vora-success-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-                    <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">Public</span>
-                    <span className="font-mono text-[var(--vora-text-primary)]">{remoteStatus.publicIp}:{remoteStatus.publicPort}</span>
-                    <svg className={`w-4 h-4 ${statusTone === 'ok' ? 'text-[var(--vora-success-500)]' : 'text-[var(--vora-danger-500)]'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-                    <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">Internet</span>
-                </div>
+                {appliedUrl ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                        <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">This server</span>
+                        <span className="font-mono text-[var(--vora-text-primary)]">port {applied.localPort}</span>
+                        <svg className="w-4 h-4 text-[var(--vora-success-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                        <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">{isTailscaleAddress(appliedUrl) ? 'Tailscale' : 'Your proxy or tunnel'}</span>
+                        <svg className={`w-4 h-4 ${routeArrowColor}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                        <span className="font-mono text-[var(--vora-text-primary)] break-all">{appliedUrl}</span>
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                        <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">Private</span>
+                        <span className="font-mono text-[var(--vora-text-primary)]">{applied.localIp}:{applied.localPort}</span>
+                        <svg className="w-4 h-4 text-[var(--vora-success-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                        <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">Public</span>
+                        <span className="font-mono text-[var(--vora-text-primary)]">{applied.publicIp}:{applied.publicPort}</span>
+                        <svg className={`w-4 h-4 ${routeArrowColor}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                        <span className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-text-muted)]">Internet</span>
+                    </div>
+                )}
 
+                {editingUrl ? (
+                    <FieldHint>
+                        Router port forwarding isn't used while a public address is set below: your proxy or tunnel carries the traffic, and Vora leaves your router alone.
+                    </FieldHint>
+                ) : (
+                <>
                 <div className="mt-6 flex items-center gap-4 pt-6 border-t border-[var(--vora-border-subtle)]">
                     <label className="flex items-center gap-3 cursor-pointer group select-none">
                         <input
@@ -172,6 +181,8 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                 <FieldHint>
                     Vora attempts to automatically map the port via UPnP. If your router requires manual port forwarding, check the box above and configure your router to forward traffic to the private IP and port shown.
                 </FieldHint>
+                </>
+                )}
 
                 <div className="mt-6 pt-6 border-t border-[var(--vora-border-subtle)]">
                     <FieldLabel>External URL (reverse proxy / tunnel)</FieldLabel>
@@ -184,6 +195,9 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                     />
                     <FieldHint>
                         If you reach Vora through a reverse proxy, tunnel, or custom domain, enter its public address here. Vora will verify that URL is reachable and skip UPnP — you don't need port forwarding.
+                    </FieldHint>
+                    <FieldHint>
+                        Tailscale: enter your Funnel address (https://your-server.your-tailnet.ts.net) for people outside your tailnet, or the Serve address if everyone uses the Tailscale app. Vora often can't test a Tailscale address from inside its container, so check it on a phone instead.
                     </FieldHint>
                 </div>
             </section>

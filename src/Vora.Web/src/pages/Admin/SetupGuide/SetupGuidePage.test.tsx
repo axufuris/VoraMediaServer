@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { AxiosError, type AxiosResponse } from 'axios';
 import SetupGuidePage from './SetupGuidePage';
 import type { SetupGuideVM } from '../../../api/System/setupGuideService';
 import type { ServerSettings, PluginSettingField } from '../../../api/System/systemSettingsAdminService';
@@ -267,6 +268,36 @@ describe('SetupGuidePage', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('Enter the full web address');
         expect(mocks.updateRemote).not.toHaveBeenCalled();
         expect(screen.getByRole('heading', { name: 'Remote access' })).toBeInTheDocument();
+    });
+
+    it("explains a Tailscale address the server can't test from inside its container", async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'remote' }));
+        mocks.updateRemote.mockImplementation((request: UpdateRemoteAccessRequest) => Promise.resolve({
+            ...remote, ...request, reachable: false,
+            reachabilityProblem: 'mediaserver.tail5af919.ts.net resolves to 100.101.102.103 inside the server.',
+        }));
+        renderGuide();
+
+        fireEvent.click(await screen.findByRole('radio', { name: /Reverse proxy or tunnel/ }));
+        fireEvent.change(screen.getByLabelText('Public address'), { target: { value: 'mediaserver.tail5af919.ts.net' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
+
+        const note = await screen.findByRole('status');
+        expect(note).toHaveTextContent("Saved. Vora can't open https://mediaserver.tail5af919.ts.net from inside its own Docker container");
+        expect(note).toHaveTextContent('Tailscale Funnel');
+        expect(note).toHaveTextContent('What the server saw: mediaserver.tail5af919.ts.net resolves to 100.101.102.103 inside the server.');
+    });
+
+    it("shows the server's reason when the address can't be saved", async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'remote' }));
+        mocks.updateRemote.mockRejectedValue(new AxiosError('Request failed', '500', undefined, undefined, { status: 500, data: { title: 'Server error', detail: 'The database is not available.' } } as AxiosResponse));
+        renderGuide();
+
+        fireEvent.click(await screen.findByRole('radio', { name: /Reverse proxy or tunnel/ }));
+        fireEvent.change(screen.getByLabelText('Public address'), { target: { value: 'vora.example.com' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the address: The database is not available.");
     });
 
     it('adds the email step for invitations and saves the sign-up mode', async () => {
