@@ -31,6 +31,18 @@ describe('Modal', () => {
         expect(dialog).toHaveAttribute('aria-modal', 'true');
     });
 
+    it('lets a dialog taller than the window scroll, whatever card class it passes', () => {
+        const { container } = render(
+            <Modal isOpen={true} onClose={() => { }} cardClassName="p-6">
+                <p>Tall form</p>
+            </Modal>
+        );
+        const overlay = container.firstChild as HTMLElement;
+        expect(overlay.className).toContain('overflow-y-auto');
+        expect(overlay.className).not.toContain('items-center');
+        expect(screen.getByRole('dialog').className).toContain('my-auto');
+    });
+
     it('fires onClose when backdrop is clicked and closeOnBackdropClick is true', () => {
         const onClose = vi.fn();
         const { container } = render(
