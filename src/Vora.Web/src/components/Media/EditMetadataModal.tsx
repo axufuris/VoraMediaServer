@@ -7,6 +7,7 @@ import { Modal } from '../Common/Modal';
 import ArtworkPicker from '../Common/ArtworkPicker';
 import { useDialog } from '../../dialogs';
 import { errorDetail } from '../../utils/apiError';
+import { ratingChoices, ratingScaleFor } from '../../utils/contentRatings';
 
 interface EditMetadataModalProps {
     isOpen: boolean;
@@ -279,7 +280,10 @@ export default function EditMetadataModal({
                                             <LockIcon locked={formData.lockedFields.includes('ContentRating')} />
                                         </button>
                                     </div>
-                                    <input type="text" value={formData.contentRating || ''} onChange={e => handleChange('contentRating', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors" />
+                                    <select value={formData.contentRating || ''} onChange={e => handleChange('contentRating', e.target.value)} className="w-full cursor-pointer p-2.5 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors">
+                                        <option value="">Not rated</option>
+                                        {ratingChoices(type === 'season' ? 'tv' : ratingScaleFor(libraryType), formData.contentRating).map(rating => <option key={rating} value={rating}>{rating}</option>)}
+                                    </select>
                                 </div>
                             </div>
                         </form>
