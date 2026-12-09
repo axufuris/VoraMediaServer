@@ -653,6 +653,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService<HardwareDetectionWorker>();
         services.AddHostedService<PodcastFeedRefreshWorker>();
         services.AddHostedService<RecommendationRefreshWorker>();
+        services.AddHostedService<RequestReconcileWorker>();
         services.AddHostedService<ScheduledJobWorker>();
         services.AddHostedService<StartupWatcherService>();
         services.AddSingleton<TaskJournal>();

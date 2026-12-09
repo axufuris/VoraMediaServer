@@ -331,9 +331,24 @@ public class RequestManagerTests
     [Theory]
     [InlineData(RequestStatus.Pending)]
     [InlineData(RequestStatus.Approved)]
+    [InlineData(RequestStatus.Processing)]
+    public async Task ResolveRequestAsync_makes_any_open_request_available_and_tells_its_requesters(RequestStatus startingStatus)
+    {
+        var request = new MediaRequest { ExternalId = "603", Type = "Movie", Status = startingStatus };
+        _requests.GetRequestAsync("603", "Movie").Returns(request);
+
+        await _manager.ResolveRequestAsync("603", "Movie");
+
+        request.Status.Should().Be(RequestStatus.Available);
+        await _requests.Received(1).UpdateRequestAsync(request);
+        await _notifier.Received(1).NotifyRequestAvailableAsync(request, null, Arg.Any<CancellationToken>());
+        await _clients.Received(1).NotifyRequestQueueChangedAsync();
+    }
+
+    [Theory]
     [InlineData(RequestStatus.Denied)]
     [InlineData(RequestStatus.Available)]
-    public async Task ResolveRequestAsync_only_transitions_from_Processing(RequestStatus startingStatus)
+    public async Task ResolveRequestAsync_leaves_a_closed_request_alone(RequestStatus startingStatus)
     {
         var request = new MediaRequest { ExternalId = "603", Type = "Movie", Status = startingStatus };
         _requests.GetRequestAsync("603", "Movie").Returns(request);
@@ -358,6 +373,104 @@ public class RequestManagerTests
         request.UpdatedAt.Should().NotBeNull();
         await _requests.Received(1).UpdateRequestAsync(request);
         await _notifier.Received(1).NotifyRequestAvailableAsync(request, mediaItemId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ApproveRequestAsync_marks_a_title_already_in_the_library_available_without_sending_it()
+    {
+        var (provider, request) = GivenAPendingMovieRequestAndARadarr(radarrAccepts: true);
+        _media.MediaExistsByExternalIdAsync("603", "Movie").Returns(true);
+
+        (await _manager.ApproveRequestAsync(request.Id, cancellationToken: TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        request.Status.Should().Be(RequestStatus.Available);
+        await provider.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
+        await _notifier.Received(1).NotifyRequestAvailableAsync(request, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_new_request_for_a_title_radarr_already_has_is_marked_as_sent()
+    {
+        var userId = Guid.NewGuid();
+        var profile = NewProfile(userId);
+        var server = NewServer("Movie");
+        var (provider, _) = GivenAPendingMovieRequestAndARadarr(radarrAccepts: true);
+        provider.HasTitleAsync("603", server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey, Arg.Any<CancellationToken>()).Returns(true);
+        _users.GetProfileByIdAsync(profile.Id).Returns(profile);
+        _users.GetUserByIdAsync(userId).Returns(NewUser());
+        _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { server });
+        _requests.GetRequestAsync("603", "Movie").Returns((MediaRequest?)null);
+        MediaRequest? added = null;
+        await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
+
+        await _manager.ProcessWatchlistAdditionAsync("603", "tmdb", "Matrix", "Movie", "p", profile.Id, null);
+
+        added.Should().NotBeNull();
+        (added?.Status).Should().Be(RequestStatus.Processing);
+        (added?.AssignedServerId).Should().Be(server.Id);
+        await provider.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task A_new_request_radarr_does_not_have_waits_for_approval()
+    {
+        var userId = Guid.NewGuid();
+        var profile = NewProfile(userId);
+        GivenAPendingMovieRequestAndARadarr(radarrAccepts: true);
+        _users.GetProfileByIdAsync(profile.Id).Returns(profile);
+        _users.GetUserByIdAsync(userId).Returns(NewUser());
+        _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { NewServer("Movie") });
+        _requests.GetRequestAsync("603", "Movie").Returns((MediaRequest?)null);
+        MediaRequest? added = null;
+        await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
+
+        await _manager.ProcessWatchlistAdditionAsync("603", "tmdb", "Matrix", "Movie", "p", profile.Id, null);
+
+        (added?.Status).Should().Be(RequestStatus.Pending);
+        await _requests.DidNotReceive().UpdateRequestAsync(Arg.Any<MediaRequest>());
+    }
+
+    [Fact]
+    public async Task Reconciling_marks_requests_already_in_the_library_available_and_sends_no_email()
+    {
+        var inLibrary = new MediaRequest { ExternalId = "238", Type = "Movie", Title = "The Godfather", Status = RequestStatus.Processing };
+        var waiting = new MediaRequest { ExternalId = "999", Type = "Movie", Title = "Not here", Status = RequestStatus.Processing };
+        _requests.GetOpenRequestsAsync().Returns(new List<MediaRequest> { inLibrary, waiting });
+        _media.MediaExistsByExternalIdAsync("238", "Movie").Returns(true);
+
+        (await _manager.ReconcileOpenRequestsAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+
+        inLibrary.Status.Should().Be(RequestStatus.Available);
+        waiting.Status.Should().Be(RequestStatus.Processing);
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyRequestAvailableAsync(default!, default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Reconciling_marks_a_pending_request_radarr_already_has_as_sent()
+    {
+        var server = NewServer("Movie");
+        var (provider, request) = GivenAPendingMovieRequestAndARadarr(radarrAccepts: true);
+        provider.HasTitleAsync("603", server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey, Arg.Any<CancellationToken>()).Returns(true);
+        _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { server });
+        _requests.GetOpenRequestsAsync().Returns(new List<MediaRequest> { request });
+
+        (await _manager.ReconcileOpenRequestsAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+
+        request.Status.Should().Be(RequestStatus.Processing);
+        request.AssignedServerId.Should().Be(server.Id);
+    }
+
+    [Fact]
+    public async Task Reconciling_carries_on_when_a_request_server_cannot_be_reached()
+    {
+        var (provider, request) = GivenAPendingMovieRequestAndARadarr(radarrAccepts: true);
+        provider.HasTitleAsync(default!, default!, default, default, default!, default!, default).ReturnsForAnyArgs<bool>(_ => throw new HttpRequestException("down"));
+        _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { NewServer("Movie") });
+        _requests.GetOpenRequestsAsync().Returns(new List<MediaRequest> { request });
+
+        (await _manager.ReconcileOpenRequestsAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+
+        request.Status.Should().Be(RequestStatus.Pending);
     }
 
     [Fact]

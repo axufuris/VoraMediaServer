@@ -29,6 +29,7 @@ public interface IRequestManager
     Task<IEnumerable<ProviderOptionDto>> GetProviderOptionsAsync(string providerId, string optionType, string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default);
     Task DeleteRequestAsync(Guid id);
     Task ResolveRequestAsync(string externalId, string type, Guid? mediaItemId = null);
+    Task<int> ReconcileOpenRequestsAsync(CancellationToken cancellationToken = default);
     Task<RequestStatus?> GetRequestStatusAsync(string externalId, string type);
 }
 
@@ -124,12 +125,22 @@ public class RequestManager : IRequestManager
         {
             await ApproveRequestAsync(newRequest.Id);
         }
+        else
+        {
+            await MarkSentIfAServerHasItAsync(newRequest, CancellationToken.None);
+        }
     }
 
     public async Task<bool> ApproveRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default)
     {
         var request = await _requestRepo.GetRequestByIdAsync(requestId);
         if (request == null || request.Status == RequestStatus.Available) return false;
+
+        if (await _mediaRepo.MediaExistsByExternalIdAsync(request.ExternalId, request.Type))
+        {
+            await MarkAvailableAsync(request, null, notifyRequesters: true);
+            return true;
+        }
 
         var serverToUse = await _requestRepo.GetServerAsync(specificServerId, request.Type);
         if (serverToUse == null || !serverToUse.IsEnabled) return false;
@@ -265,15 +276,81 @@ public class RequestManager : IRequestManager
         if (string.IsNullOrWhiteSpace(externalId)) return;
 
         var request = await _requestRepo.GetRequestAsync(externalId, type);
+        if (request == null || !IsOpen(request.Status)) return;
 
-        if (request != null && request.Status == RequestStatus.Processing)
+        await MarkAvailableAsync(request, mediaItemId, notifyRequesters: true);
+    }
+
+    public async Task<int> ReconcileOpenRequestsAsync(CancellationToken cancellationToken = default)
+    {
+        var changed = 0;
+        foreach (var request in await _requestRepo.GetOpenRequestsAsync())
         {
-            request.Status = RequestStatus.Available;
-            request.UpdatedAt = DateTime.UtcNow;
-            await _requestRepo.UpdateRequestAsync(request);
+            cancellationToken.ThrowIfCancellationRequested();
 
+            if (await _mediaRepo.MediaExistsByExternalIdAsync(request.ExternalId, request.Type))
+            {
+                await MarkAvailableAsync(request, null, notifyRequesters: false);
+                changed++;
+            }
+            else if (request.Status == RequestStatus.Pending && await MarkSentIfAServerHasItAsync(request, cancellationToken))
+            {
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    private static bool IsOpen(RequestStatus status) =>
+        status is RequestStatus.Pending or RequestStatus.Approved or RequestStatus.Processing;
+
+    private async Task MarkAvailableAsync(MediaRequest request, Guid? mediaItemId, bool notifyRequesters)
+    {
+        request.Status = RequestStatus.Available;
+        request.UpdatedAt = DateTime.UtcNow;
+        await _requestRepo.UpdateRequestAsync(request);
+        await NotifyQueueChangedAsync();
+
+        if (notifyRequesters)
+        {
             await _notificationService.NotifyRequestAvailableAsync(request, mediaItemId);
         }
+    }
+
+    private async Task<bool> MarkSentIfAServerHasItAsync(MediaRequest request, CancellationToken cancellationToken)
+    {
+        var plugins = (_serviceProvider.GetService<IEnumerable<IVoraPlugin>>() ?? []).OfType<IRequestProvider>().ToList();
+        var servers = (await _requestRepo.GetAllServersAsync())
+            .Where(s => s.IsEnabled && s.MediaType.Equals(request.Type, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(s => s.IsDefault);
+
+        foreach (var server in servers)
+        {
+            var plugin = plugins.FirstOrDefault(p => p.Id == server.ProviderId);
+            if (plugin == null || !plugin.SupportedMediaTypes.Contains(request.Type)) continue;
+
+            bool hasTitle;
+            try
+            {
+                hasTitle = await plugin.HasTitleAsync(request.ExternalId, server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Couldn't ask {Server} whether it already has \"{Title}\".", server.Name, request.Title);
+                continue;
+            }
+
+            if (!hasTitle) continue;
+
+            request.Status = RequestStatus.Processing;
+            request.AssignedServerId = server.Id;
+            request.UpdatedAt = DateTime.UtcNow;
+            await _requestRepo.UpdateRequestAsync(request);
+            await NotifyQueueChangedAsync();
+            _logger.LogInformation("{Server} already has \"{Title}\"; the request is marked as sent.", server.Name, request.Title);
+            return true;
+        }
+        return false;
     }
 
     public async Task<RequestStatus?> GetRequestStatusAsync(string externalId, string type)
