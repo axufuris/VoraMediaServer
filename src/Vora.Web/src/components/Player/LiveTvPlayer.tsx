@@ -447,24 +447,27 @@ export default function LiveTvPlayer() {
                 : { background: 'var(--vora-bg-canvas)' }}
         >
 
-            <video
-                key={currentMedia.sessionId || currentMedia.id}
-                ref={videoRef}
-                autoPlay playsInline
-                onClick={() => { if (isMinimized) setMinimized(false); else if (showOverlayGuide) closeOverlayGuide(); }}
-                title={showOverlayGuide && !isMinimized ? 'Back to the player' : undefined}
-                onWaiting={() => setIsVideoLoading(true)}
-                onLoadedMetadata={e => setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight })}
-                onPlaying={e => { setIsVideoLoading(false); setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight }); }}
-                onCanPlay={() => setIsVideoLoading(false)}
-                className={`bg-[var(--vora-bg-canvas)] transition-all duration-500 ease-in-out
-                    ${isMinimized ? 'absolute bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md object-cover shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3'
-                        : showOverlayGuide ? 'absolute left-0 top-0 z-[9001] h-[40vh] w-1/2 cursor-pointer object-contain shadow-[var(--vora-shadow-overlay)] lg:w-[40%]'
-                            : 'absolute left-0 top-0 z-0 h-[100vh] w-full object-contain'}`}
-            />
+            <div
+                onClick={() => { if (isMinimized) setMinimized(false); }}
+                className={`isolate overflow-hidden bg-[var(--vora-bg-canvas)] transition-all duration-500 ease-in-out [contain:layout_paint]
+                    ${isMinimized ? 'absolute bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3'
+                        : showOverlayGuide ? 'absolute left-0 top-0 z-[9001] h-[40vh] w-1/2 lg:w-[40%]'
+                            : 'absolute left-0 top-0 z-0 h-[100vh] w-full'}`}
+            >
+                <video
+                    key={currentMedia.sessionId || currentMedia.id}
+                    ref={videoRef}
+                    autoPlay playsInline
+                    onWaiting={() => setIsVideoLoading(true)}
+                    onLoadedMetadata={e => setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight })}
+                    onPlaying={e => { setIsVideoLoading(false); setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight }); }}
+                    onCanPlay={() => setIsVideoLoading(false)}
+                    className={`h-full w-full ${isMinimized ? 'object-cover' : 'object-contain'}`}
+                />
+            </div>
 
             {isVideoLoading && !isMinimized && (
-                <div className={`pointer-events-none absolute z-[9002] flex items-center justify-center transition-all duration-500 ease-in-out
+                <div className={`pointer-events-none absolute z-[9003] flex items-center justify-center transition-all duration-500 ease-in-out
                     ${showOverlayGuide ? 'left-0 top-0 h-[40vh] w-1/2 lg:w-[40%]' : 'inset-0'}`}
                     style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 60%, transparent)' }}>
                     <svg className="h-12 w-12 animate-spin drop-shadow-[0_4px_4px_color-mix(in_srgb,var(--vora-bg-canvas)_70%,transparent)]" style={{ color: 'var(--vora-accent-500)' }} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -727,11 +730,16 @@ export default function LiveTvPlayer() {
 
             {showOverlayGuide && !isMinimized && (
                 <div
-                    className="animate-in fade-in absolute inset-0 z-[9000] flex flex-col duration-300"
-                    style={{ background: 'var(--vora-bg-canvas)' }}
+                    className="animate-in fade-in absolute inset-0 z-[9002] flex flex-col duration-300"
                 >
                     <div className="flex h-[40vh] shrink-0" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>
-                        <div className="relative w-1/2 bg-[var(--vora-bg-canvas)] lg:w-[40%]" />
+                        <button
+                            type="button"
+                            onClick={closeOverlayGuide}
+                            title="Back to the player"
+                            aria-label="Back to the player"
+                            className="relative w-1/2 cursor-pointer bg-transparent shadow-[var(--vora-shadow-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vora-accent-500)] lg:w-[40%]"
+                        />
                         {/* Compact under 500px tall (a phone on its side): the full sizes
                             filled the panel's 40% of the height and pushed the
                             description out of sight. */}
@@ -769,7 +777,7 @@ export default function LiveTvPlayer() {
                             <p className="m-0 max-w-3xl text-sm leading-relaxed [@media(max-height:500px)]:text-xs [@media(max-height:500px)]:leading-snug" style={{ color: 'var(--vora-text-muted)' }}>{displayProgram?.description}</p>
                         </div>
                     </div>
-                    <div className="h-[60vh] w-full flex-1">
+                    <div className="h-[60vh] w-full flex-1" style={{ background: 'var(--vora-bg-canvas)' }}>
                         <LiveTvGuide
                             isEmbedded={true}
                             currentPlayingChannelId={currentMedia.id}
