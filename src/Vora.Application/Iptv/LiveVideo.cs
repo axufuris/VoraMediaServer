@@ -37,7 +37,7 @@ public static class LiveVideoDecision
     public const int HighFrameRateLevel = 42;
     public const int MaxEncodedHeight = 1080;
     public static readonly int[] EncodedHeights = [480, 720, MaxEncodedHeight];
-    public const int TimeshiftSegmentSeconds = 4;
+    public const int TimeshiftSegmentSeconds = 2;
 
     private const double StandardLevelMaxFrameRate = 30.5;
 

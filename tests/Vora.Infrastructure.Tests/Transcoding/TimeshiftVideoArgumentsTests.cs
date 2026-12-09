@@ -8,7 +8,7 @@ namespace Vora.Infrastructure.Tests.Transcoding;
 public class TimeshiftVideoArgumentsTests
 {
     private const string RenderNode = "/dev/dri/renderD128";
-    private const string Keyframes = "expr:gte(t,n_forced*4)";
+    private const string Keyframes = "expr:gte(t,n_forced*2)";
 
     private static readonly LiveVideoEncode Level41 = new(41, null, false);
 

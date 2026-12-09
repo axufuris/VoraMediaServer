@@ -218,14 +218,14 @@ public sealed class TimeshiftVideoTests : IDisposable
             "-i", source,
             .. video.Video,
             "-c:a", "aac", "-b:a", "128k",
-            "-f", "hls", "-hls_time", "4", "-hls_list_size", "0",
+            "-f", "hls", "-hls_time", encode.SegmentSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "-hls_list_size", "0",
             "-hls_segment_filename", Path.Combine(_folder, "seg_%03d.ts"),
             playlist,
         ]);
 
         (await Video().ReadFormatAsync(Path.Combine(_folder, "seg_000.ts"), cancellationToken)).Should().Be(new LiveVideoFormat("h264", "High", 41, 1080, 25, false));
         (await File.ReadAllLinesAsync(playlist, cancellationToken)).Where(line => line.StartsWith("#EXTINF:", StringComparison.Ordinal)).Take(2)
-            .Should().Equal("#EXTINF:4.000000,", "#EXTINF:4.000000,");
+            .Should().Equal("#EXTINF:2.000000,", "#EXTINF:2.000000,");
     }
 
     [Fact]
