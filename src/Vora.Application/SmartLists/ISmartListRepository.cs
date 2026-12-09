@@ -10,7 +10,7 @@ public interface ISmartListRepository
 {
     Task<List<LibraryItemVM>> GetSmartListItemsAsync(
         Guid? profileId,
-        Guid? libraryId,
+        IReadOnlyCollection<Guid> libraryIds,
         SmartListRulesDto? rules,
         SmartListSortBy sortBy,
         int maxItems,

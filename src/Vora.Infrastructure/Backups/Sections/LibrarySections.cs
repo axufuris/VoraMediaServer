@@ -176,19 +176,24 @@ public sealed class SmartListsBackupSection : EntityTableBackupSection<SmartList
 
     protected override async Task<List<SmartList>> PrepareRowsAsync(IBackupReader reader, List<SmartList> rows, BackupSkipTally tally, CancellationToken ct)
     {
+        await ReadSingleLibraryOfOlderBackupsAsync(reader, rows, ct);
         var resolver = await _references.ReadResolverAsync(reader, Key, References(rows), ct);
         var restorable = new List<SmartList>();
         foreach (var row in rows)
         {
-            if (row.LibraryId.HasValue)
+            if (row.LibraryIds.Count > 0)
             {
-                var libraryId = resolver.Resolve(BackupItemKind.Library, row.LibraryId.Value);
-                if (libraryId == null)
+                var libraryIds = row.LibraryIds
+                    .Select(id => resolver.Resolve(BackupItemKind.Library, id))
+                    .OfType<Guid>()
+                    .Distinct()
+                    .ToList();
+                if (libraryIds.Count == 0)
                 {
                     tally.Skip(Noun, BackupSkipReason.MissingLibrary);
                     continue;
                 }
-                row.LibraryId = libraryId;
+                row.LibraryIds = libraryIds;
             }
 
             if (row.CollectionId.HasValue)
@@ -210,8 +215,26 @@ public sealed class SmartListsBackupSection : EntityTableBackupSection<SmartList
 
     private static BackupItemReferences References(List<SmartList> rows) =>
         new BackupItemReferences()
-            .AddRange(BackupItemKind.Library, rows.Select(r => r.LibraryId).OfType<Guid>())
+            .AddRange(BackupItemKind.Library, rows.SelectMany(r => r.LibraryIds))
             .AddRange(BackupItemKind.Collection, rows.Select(r => r.CollectionId).OfType<Guid>());
+
+    private async Task ReadSingleLibraryOfOlderBackupsAsync(IBackupReader reader, List<SmartList> rows, CancellationToken ct)
+    {
+        var older = await reader.ReadJsonAsync<List<SingleLibraryRow>>($"{Key}/rows.json", ct);
+        if (older == null) return;
+
+        var libraryOf = older.Where(o => o.LibraryId.HasValue).ToDictionary(o => o.Id, o => o.LibraryId.GetValueOrDefault());
+        foreach (var row in rows.Where(r => r.LibraryIds.Count == 0))
+        {
+            if (libraryOf.TryGetValue(row.Id, out var libraryId)) row.LibraryIds = [libraryId];
+        }
+    }
+
+    private sealed class SingleLibraryRow
+    {
+        public Guid Id { get; set; }
+        public Guid? LibraryId { get; set; }
+    }
 }
 
 public sealed class DedupeRulesBackupSection : IBackupSection

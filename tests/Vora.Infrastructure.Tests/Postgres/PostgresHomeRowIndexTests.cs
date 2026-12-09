@@ -57,7 +57,7 @@ public class PostgresHomeRowIndexTests(PostgresDatabase database) : IClassFixtur
         var commands = new Commands();
         await using var db = database.NewContext(commands);
         var rules = new SmartListRulesDto { MediaTypes = mediaTypes.Split(',').ToList() };
-        await new SmartListRepository(db).GetSmartListItemsAsync(Guid.NewGuid(), null, rules, sortBy, 20, excludedLibs: leavesOutALibrary ? [Guid.NewGuid()] : null);
+        await new SmartListRepository(db).GetSmartListItemsAsync(Guid.NewGuid(), [], rules, sortBy, 20, excludedLibs: leavesOutALibrary ? [Guid.NewGuid()] : null);
 
         // The last command is the one that reads the tiles. With sequential
         // scans and sorts priced out, Postgres reads it from an index only if

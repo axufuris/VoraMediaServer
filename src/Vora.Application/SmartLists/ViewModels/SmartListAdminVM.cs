@@ -10,7 +10,7 @@ public class SmartListAdminVM
     public string Title { get; set; } = string.Empty;
     public SmartListSource Source { get; set; }
     public string? DefaultKey { get; set; }
-    public Guid? LibraryId { get; set; }
+    public List<Guid> LibraryIds { get; set; } = [];
     public string FilterRulesJson { get; set; } = string.Empty;
     public SmartListSortBy SortBy { get; set; }
     public int MaxItems { get; set; }
@@ -29,7 +29,7 @@ public class SmartListAdminVM
         Title = list.Title,
         Source = list.Source,
         DefaultKey = list.DefaultKey,
-        LibraryId = list.LibraryId,
+        LibraryIds = list.LibraryIds,
         FilterRulesJson = list.FilterRulesJson,
         SortBy = list.SortBy,
         MaxItems = list.MaxItems,

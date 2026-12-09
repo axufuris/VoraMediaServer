@@ -213,7 +213,7 @@ public class SmartListManager(
     {
         return repository.GetSmartListItemsAsync(
             viewer.ProfileId,
-            list.LibraryId,
+            list.LibraryIds,
             ParseRules(list.FilterRulesJson),
             list.SortBy,
             list.MaxItems,
@@ -244,7 +244,7 @@ public class SmartListManager(
         list.ActiveEndMonth = hasWindow ? request.ActiveEndMonth : null;
         list.ActiveEndDay = hasWindow ? request.ActiveEndDay : null;
         list.CollectionId = isLibrary ? request.CollectionId : null;
-        list.LibraryId = isLibrary || request.Source == SmartListSource.RecentlyAddedMusic ? request.LibraryId : null;
+        list.LibraryIds = isLibrary || request.Source == SmartListSource.RecentlyAddedMusic ? request.LibraryIds.Distinct().ToList() : [];
     }
 
     private static bool IsCalendarDay(int? month, int? day) =>

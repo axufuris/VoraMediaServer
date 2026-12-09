@@ -1215,11 +1215,9 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.FilterRulesJson).IsRequired().HasDefaultValue("{}");
             entity.Property(e => e.DefaultKey).HasMaxLength(64);
             entity.HasIndex(e => e.DefaultKey).IsUnique();
-
-            entity.HasOne<MediaLibrary>()
-                  .WithMany()
-                  .HasForeignKey(e => e.LibraryId)
-                  .OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.LibraryIds)
+                  .HasDefaultValueSql("'{}'::uuid[]")
+                  .Metadata.SetValueComparer(new ListValueConverters().GuidListComparer);
 
             entity.HasOne(s => s.Collection)
                   .WithMany()

@@ -55,7 +55,7 @@ public class PostgresPopularRowTests(PostgresDatabase database) : IClassFixture<
 
         await using var db = database.NewContext();
         var items = await new SmartListRepository(db).GetSmartListItemsAsync(
-            Guid.NewGuid(), library.Id, new SmartListRulesDto { MediaTypes = ["Movie", "TvShow"] }, SmartListSortBy.Popular, 10);
+            Guid.NewGuid(), [library.Id], new SmartListRulesDto { MediaTypes = ["Movie", "TvShow"] }, SmartListSortBy.Popular, 10);
 
         items.Select(i => i.Title).Should().Equal(show.Title, twice.Title, once.Title, loved.Title, unrated.Title);
     }

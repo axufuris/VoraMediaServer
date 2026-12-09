@@ -34,7 +34,7 @@ public class SmartListPopularOrderTests
     private static async Task<List<string>> TitlesAsync(VoraDbContext db, Guid? viewer = null, params string[] mediaTypes)
     {
         var items = await new SmartListRepository(db).GetSmartListItemsAsync(
-            viewer, null, new SmartListRulesDto { MediaTypes = mediaTypes.Length == 0 ? ["Movie", "TvShow"] : mediaTypes.ToList() }, SmartListSortBy.Popular, 10);
+            viewer, [], new SmartListRulesDto { MediaTypes = mediaTypes.Length == 0 ? ["Movie", "TvShow"] : mediaTypes.ToList() }, SmartListSortBy.Popular, 10);
         return items.Select(i => i.Title).ToList();
     }
 

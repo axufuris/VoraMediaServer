@@ -10,6 +10,7 @@ import {
     MIN_ITEMS,
     SOURCE_OPTIONS,
     sortOptionsFor,
+    toggleLibrary,
     withSource,
     type SmartListForm,
 } from './smartListForm';
@@ -48,6 +49,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
     const libraryChoices = form.source === 'RecentlyAddedMusic'
         ? libraries.filter(l => l.type === 'Music')
         : libraries.filter(l => l.type !== 'Music' && l.type !== 'LiveTv');
+    const selectedLibraryIds = form.libraryIds.filter(id => libraryChoices.some(l => l.id === id));
 
     const toggleMediaType = (type: string) =>
         update({ mediaTypes: form.mediaTypes.includes(type) ? form.mediaTypes.filter(t => t !== type) : [...form.mediaTypes, type] });
@@ -130,13 +132,18 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                     )}
 
                     {(usesRules || form.source === 'RecentlyAddedMusic') && (
-                        <div>
-                            <FieldLabel htmlFor="smartlist-library">Library</FieldLabel>
-                            <select id="smartlist-library" value={form.libraryId} onChange={e => update({ libraryId: e.target.value })} className="vora-input cursor-pointer">
-                                <option value="">{form.source === 'RecentlyAddedMusic' ? 'All music libraries' : 'All libraries'}</option>
-                                {libraryChoices.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                            </select>
-                        </div>
+                        <fieldset>
+                            <legend className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Libraries</legend>
+                            <div className="flex flex-wrap gap-x-4 gap-y-2">
+                                <Check id="smartlist-library-all" checked={selectedLibraryIds.length === 0} onChange={() => update({ libraryIds: [] })}>
+                                    {form.source === 'RecentlyAddedMusic' ? 'All music libraries' : 'All libraries'}
+                                </Check>
+                                {libraryChoices.map(l => (
+                                    <Check key={l.id} id={"smartlist-library-" + l.id} checked={selectedLibraryIds.includes(l.id)} onChange={() => update({ libraryIds: toggleLibrary(selectedLibraryIds, l.id) })}>{l.name}</Check>
+                                ))}
+                            </div>
+                            <p className="mt-1.5 text-[13px] text-[var(--vora-text-muted)]">Pick one or more, or leave it on all of them.</p>
+                        </fieldset>
                     )}
 
                     {form.source === 'NewPodcastEpisodes' && (

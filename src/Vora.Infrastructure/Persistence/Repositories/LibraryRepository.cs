@@ -257,6 +257,7 @@ public class LibraryRepository : ILibraryRepository
             .ExecuteDeleteAsync(cancellationToken);
 
         await AccessLists.RemoveLibraryAsync(_context, id, cancellationToken);
+        await AccessLists.RemoveLibraryFromSmartListsAsync(_context, id, cancellationToken);
 
         _context.MediaLibraries.Remove(library);
         await _context.SaveChangesAsync(cancellationToken);

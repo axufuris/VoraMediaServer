@@ -3509,8 +3509,11 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("{}");
 
-                    b.Property<Guid?>("LibraryId")
-                        .HasColumnType("uuid");
+                    b.PrimitiveCollection<List<Guid>>("LibraryIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("'{}'::uuid[]");
 
                     b.Property<int>("MaxItems")
                         .HasColumnType("integer");
@@ -3539,8 +3542,6 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("DefaultKey")
                         .IsUnique();
 
-                    b.HasIndex("LibraryId");
-
                     b.ToTable("SmartLists");
 
                     b.HasData(
@@ -3550,6 +3551,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "continue-listening",
                             DisplayOrder = 0,
                             FilterRulesJson = "{}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 10,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3563,6 +3565,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recently-released-movies-episodes",
                             DisplayOrder = 1,
                             FilterRulesJson = "{\"mediaTypes\":[\"Movie\",\"Episode\"]}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3576,6 +3579,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recently-added-movies-shows",
                             DisplayOrder = 2,
                             FilterRulesJson = "{\"mediaTypes\":[\"Movie\",\"TvShow\",\"Season\",\"Episode\"]}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3589,6 +3593,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "popular-movies-shows",
                             DisplayOrder = 3,
                             FilterRulesJson = "{\"mediaTypes\":[\"Movie\",\"TvShow\"]}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3602,6 +3607,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recently-released-movies",
                             DisplayOrder = 4,
                             FilterRulesJson = "{\"mediaTypes\":[\"Movie\"]}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3615,6 +3621,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recently-added-movies",
                             DisplayOrder = 5,
                             FilterRulesJson = "{\"mediaTypes\":[\"Movie\"]}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3628,6 +3635,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recently-released-episodes",
                             DisplayOrder = 6,
                             FilterRulesJson = "{\"mediaTypes\":[\"Episode\"]}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3641,6 +3649,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recently-added-shows",
                             DisplayOrder = 7,
                             FilterRulesJson = "{\"mediaTypes\":[\"TvShow\"]}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3654,6 +3663,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "favorite-channels",
                             DisplayOrder = 8,
                             FilterRulesJson = "{}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 30,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3667,6 +3677,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recent-recordings",
                             DisplayOrder = 9,
                             FilterRulesJson = "{}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3680,6 +3691,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "recently-added-music",
                             DisplayOrder = 10,
                             FilterRulesJson = "{}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3693,6 +3705,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "new-podcast-episodes",
                             DisplayOrder = 11,
                             FilterRulesJson = "{\"unwatchedOnly\":true,\"days\":14}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 20,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -3706,6 +3719,7 @@ namespace Vora.Infrastructure.Migrations
                             DefaultKey = "favorite-stations",
                             DisplayOrder = 12,
                             FilterRulesJson = "{}",
+                            LibraryIds = new List<Guid>(),
                             MaxItems = 30,
                             ShowOnHomepage = true,
                             ShowToFriends = true,
@@ -5856,11 +5870,6 @@ namespace Vora.Infrastructure.Migrations
                     b.HasOne("Vora.Domain.Entities.Library.Collection", "Collection")
                         .WithMany()
                         .HasForeignKey("CollectionId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.HasOne("Vora.Domain.Entities.Library.MediaLibrary", null)
-                        .WithMany()
-                        .HasForeignKey("LibraryId")
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Collection");

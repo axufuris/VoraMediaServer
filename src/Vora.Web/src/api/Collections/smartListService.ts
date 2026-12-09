@@ -61,7 +61,7 @@ export interface SmartListAdminDto {
     title: string;
     source: SmartListSource;
     defaultKey?: string | null;
-    libraryId?: string | null;
+    libraryIds: string[];
     filterRulesJson: string;
     sortBy: SmartListSortBy;
     maxItems: number;

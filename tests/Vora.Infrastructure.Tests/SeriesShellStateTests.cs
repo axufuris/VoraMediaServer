@@ -333,7 +333,7 @@ public class SeriesShellStateTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var items = await new SmartListRepository(db).GetSmartListItemsAsync(
-            null, lib.Row.Id, new SmartListRulesDto { MediaTypes = ["TvShow"] }, SmartListSortBy.DateAddedDesc, 10);
+            null, [lib.Row.Id], new SmartListRulesDto { MediaTypes = ["TvShow"] }, SmartListSortBy.DateAddedDesc, 10);
 
         items.Select(i => i.Title).Should().Equal("The Walking Dead: Dead City", "Lanterns");
         items[0].LastContentAddedAt.Should().Be(Today);
@@ -350,7 +350,7 @@ public class SeriesShellStateTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var items = await new SmartListRepository(db).GetSmartListItemsAsync(
-            null, lib.Row.Id, new SmartListRulesDto { MediaTypes = ["TvShow"] }, SmartListSortBy.DateAddedDesc, 10);
+            null, [lib.Row.Id], new SmartListRulesDto { MediaTypes = ["TvShow"] }, SmartListSortBy.DateAddedDesc, 10);
 
         items.Select(i => i.Title).Should().Equal("Lanterns");
     }

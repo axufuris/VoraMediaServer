@@ -24,7 +24,7 @@ public class EpisodeTilePosterTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var items = await new SmartListRepository(db).GetSmartListItemsAsync(
-            null, _library, new SmartListRulesDto { MediaTypes = ["Episode"] }, SmartListSortBy.ReleaseDateDesc, 10);
+            null, [_library], new SmartListRulesDto { MediaTypes = ["Episode"] }, SmartListSortBy.ReleaseDateDesc, 10);
         return items.Single().PosterUrl;
     }
 

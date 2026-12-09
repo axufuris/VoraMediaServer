@@ -16,6 +16,6 @@ public class SmartListSaveRequest
     public int? ActiveStartDay { get; set; }
     public int? ActiveEndMonth { get; set; }
     public int? ActiveEndDay { get; set; }
-    public Guid? LibraryId { get; set; }
+    public List<Guid> LibraryIds { get; set; } = [];
     public Guid? CollectionId { get; set; }
 }

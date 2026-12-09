@@ -72,15 +72,33 @@ public class ConfigurationRestoreTests
     }
 
     [Fact]
-    public async Task Smart_lists_follow_their_library_by_name_and_are_skipped_when_their_collection_is_gone()
+    public async Task A_smart_list_from_an_older_backup_keeps_its_one_library()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        source.Db.SmartLists.Add(new SmartList { Title = "New movies", LibraryIds = [source.MoviesLibrary] });
+        await source.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await BackupTestWorld.CopyAsync(
+            new SmartListsBackupSection(source.Db, source.References),
+            new SmartListsBackupSection(target.Db, target.References),
+            archive => archive.Rewrite("library.smart-lists/rows.json", rows => rows.Replace(
+                $"\"LibraryIds\":[\"{source.MoviesLibrary}\"]", $"\"LibraryId\":\"{source.MoviesLibrary}\"")));
+
+        var list = await target.Db.SmartLists.AsNoTracking().SingleAsync(l => l.Title == "New movies", TestContext.Current.CancellationToken);
+        list.LibraryIds.Should().Equal(target.MoviesLibrary);
+    }
+
+    [Fact]
+    public async Task Smart_lists_follow_their_libraries_by_name_and_are_skipped_when_their_collection_is_gone()
     {
         using var source = BackupTestWorld.Source();
         using var target = BackupTestWorld.RebuiltTarget();
         var collection = new Collection { Title = "Only here", SystemGenerated = true };
         source.Db.Collections.Add(collection);
         source.Db.SmartLists.AddRange(
-            new SmartList { Title = "New movies", LibraryId = source.MoviesLibrary },
-            new SmartList { Title = "From a collection", LibraryId = source.MoviesLibrary, CollectionId = collection.Id });
+            new SmartList { Title = "New movies", LibraryIds = [source.MoviesLibrary, source.ShowsLibrary] },
+            new SmartList { Title = "From a collection", LibraryIds = [source.MoviesLibrary], CollectionId = collection.Id });
         await source.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var (_, result) = await BackupTestWorld.CopyAsync(
@@ -88,7 +106,7 @@ public class ConfigurationRestoreTests
             new SmartListsBackupSection(target.Db, target.References));
 
         var lists = await target.Db.SmartLists.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
-        lists.Should().ContainSingle(l => l.Title == "New movies").Which.LibraryId.Should().Be(target.MoviesLibrary);
+        lists.Should().ContainSingle(l => l.Title == "New movies").Which.LibraryIds.Should().Equal(target.MoviesLibrary, target.ShowsLibrary);
         lists.Should().NotContain(l => l.Title == "From a collection");
         result.Warnings.Should().ContainSingle(w => w.StartsWith("1 smart list was skipped because its collection"));
     }

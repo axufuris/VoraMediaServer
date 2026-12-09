@@ -18,6 +18,14 @@ internal sealed class MemoryBackupArchive : IBackupWriter, IBackupReader
 
     public void Remove(string path) => _files.Remove(path);
 
+    public void Rewrite(string path, Func<string, string> change)
+    {
+        var before = System.Text.Encoding.UTF8.GetString(_files[path]);
+        var after = change(before);
+        if (after == before) throw new InvalidOperationException("The rewrite of " + path + " changed nothing.");
+        _files[path] = System.Text.Encoding.UTF8.GetBytes(after);
+    }
+
     public Task WriteJsonAsync<T>(string path, T payload, CancellationToken ct)
     {
         _files[path] = JsonSerializer.SerializeToUtf8Bytes(payload, BackupJson.Options);
