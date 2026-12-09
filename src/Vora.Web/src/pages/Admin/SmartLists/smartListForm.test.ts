@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import type { SmartListAdminDto } from '../../../api/Collections/smartListService';
-import { describeList, emptyForm, formFromList, requestFromForm, sortOptionsFor, withSource } from './smartListForm';
+import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, sortOptionsFor, toggleLibrary, withSource } from './smartListForm';
 
 const list = (overrides: Partial<SmartListAdminDto> = {}): SmartListAdminDto => ({
     id: 'l1',
     title: 'Holiday Movies',
     source: 'Library',
     defaultKey: null,
-    libraryId: 'lib-1',
+    libraryIds: ['lib-1', 'lib-2'],
     filterRulesJson: JSON.stringify({ mediaTypes: ['Movie'], decade: 2000, genreIds: [10751], contentRating: 'PG', unwatchedOnly: true }),
     sortBy: 'ReleaseDateAsc',
     maxItems: 30,
@@ -29,7 +29,7 @@ describe('smart list form', () => {
         expect(saved).toMatchObject({
             title: 'Holiday Films',
             source: 'Library',
-            libraryId: 'lib-1',
+            libraryIds: ['lib-1', 'lib-2'],
             sortBy: 'ReleaseDateAsc',
             maxItems: 30,
             showToFriends: false,
@@ -63,15 +63,15 @@ describe('smart list form', () => {
         const saved = requestFromForm({ ...formFromList(list()), mode: 'collection', collectionId: 'c1' }, 0);
 
         expect(saved.collectionId).toBe('c1');
-        expect(saved.libraryId).toBeNull();
+        expect(saved.libraryIds).toEqual([]);
         expect(saved.filterRulesJson).toBe('{}');
     });
 
     it('switching to a source that cannot use the sort picks its first one', () => {
-        const form = withSource({ ...emptyForm(), sortBy: 'MostWatched', libraryId: 'lib-1' }, 'FavoriteChannels');
+        const form = withSource({ ...emptyForm(), sortBy: 'MostWatched', libraryIds: ['lib-1'] }, 'FavoriteChannels');
 
         expect(form.sortBy).toBe('TitleAsc');
-        expect(form.libraryId).toBe('');
+        expect(form.libraryIds).toEqual([]);
     });
 
     it('offers Popular for movie and show rows and saves it', () => {
@@ -96,11 +96,38 @@ describe('smart list form', () => {
     });
 
     it('describes each kind of row', () => {
-        const names = { collection: () => 'Christmas', library: () => 'Movies' };
+        const names = { collection: () => 'Christmas' };
 
-        expect(describeList(list(), names.collection, names.library)).toBe('Movies · 2000s · 1 genre · Rated PG · Unwatched only · Movies · Dec 1 – Jan 6');
-        expect(describeList(list({ source: 'NewPodcastEpisodes', libraryId: null, activeStartMonth: null, filterRulesJson: '{"unwatchedOnly":true,"days":14}' }), names.collection, names.library))
+        expect(describeList(list(), names.collection)).toBe('Movies · 2000s · 1 genre · Rated PG · Unwatched only · Dec 1 – Jan 6');
+        expect(describeList(list({ source: 'NewPodcastEpisodes', libraryIds: [], activeStartMonth: null, filterRulesJson: '{"unwatchedOnly":true,"days":14}' }), names.collection))
             .toBe('New podcast episodes · Unplayed only · Last 14 days');
-        expect(describeList(list({ collectionId: 'c1', libraryId: null, activeStartMonth: null }), names.collection, names.library)).toBe('Collection: Christmas');
+        expect(describeList(list({ collectionId: 'c1', libraryIds: [], activeStartMonth: null }), names.collection)).toBe('Collection: Christmas');
+    });
+
+    it('names the libraries each row reads from', () => {
+        const names: Record<string, string> = { 'lib-1': 'Movies', 'lib-2': 'Family' };
+        const libraryName = (id: string) => names[id];
+
+        expect(describeLibraries(list(), libraryName)).toBe('Movies, Family');
+        expect(describeLibraries(list({ libraryIds: [] }), libraryName)).toBe('All libraries');
+        expect(describeLibraries(list({ source: 'RecentlyAddedMusic', libraryIds: [] }), libraryName)).toBe('All music libraries');
+        expect(describeLibraries(list({ libraryIds: ['gone'] }), libraryName)).toBe('Removed library');
+        expect(describeLibraries(list({ collectionId: 'c1' }), libraryName)).toBeNull();
+        expect(describeLibraries(list({ source: 'FavoriteChannels', libraryIds: [] }), libraryName)).toBeNull();
+    });
+
+    it('picks libraries one at a time, and none picked means all of them', () => {
+        const picked = toggleLibrary(toggleLibrary([], 'lib-1'), 'lib-2');
+
+        expect(picked).toEqual(['lib-1', 'lib-2']);
+        expect(toggleLibrary(picked, 'lib-1')).toEqual(['lib-2']);
+        expect(toggleLibrary(['lib-2'], 'lib-2')).toEqual([]);
+        expect(requestFromForm({ ...emptyForm(), title: 'x', libraryIds: picked }, 0).libraryIds).toEqual(['lib-1', 'lib-2']);
+        expect(requestFromForm({ ...emptyForm(), title: 'x' }, 0).libraryIds).toEqual([]);
+    });
+
+    it('a new source starts on all of its libraries', () => {
+        expect(withSource({ ...emptyForm(), libraryIds: ['movies'] }, 'RecentlyAddedMusic').libraryIds).toEqual([]);
+        expect(withSource({ ...emptyForm(), libraryIds: ['movies'] }, 'Library').libraryIds).toEqual(['movies']);
     });
 });

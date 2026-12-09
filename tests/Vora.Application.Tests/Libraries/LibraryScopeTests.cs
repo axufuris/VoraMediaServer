@@ -13,7 +13,8 @@ namespace Vora.Application.Tests.Libraries;
 public class LibraryScopeTests
 {
     private static PropertyInfo? LibraryIdOf(Type type) =>
-        type.GetProperty("LibraryId", BindingFlags.Public | BindingFlags.Instance);
+        type.GetProperty("LibraryId", BindingFlags.Public | BindingFlags.Instance)
+        ?? type.GetProperty("LibraryIds", BindingFlags.Public | BindingFlags.Instance);
 
     private static IEnumerable<Type> DomainTypesWithLibraryId() =>
         typeof(MediaItem).Assembly

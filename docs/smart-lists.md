@@ -22,7 +22,7 @@ A row whose feature is off is dropped from `GET /api/smartlists/active` for ever
 
 All sources share `Title`, `SortBy`, `MaxItems` (clamped 1–100 by `SmartListManager`), `ShowOnHomepage`, `ShowToFriends` (off = admins only) and the optional yearly window `ActiveStart/EndMonth/Day` (December → January wraps; an impossible date drops the window on save rather than breaking `/active`). A row built from a collection also follows the collection's Seasonal Visibility: it shows while both windows are open, on today's date in the server's time zone (`CollectionSeason`, `docs/theme-collections.md`). The rest of the options reuse `FilterRulesJson` (`SmartListRulesDto`):
 
-- **Library**: `mediaTypes`, `decade`, `genreIds`, `contentRating`, `unwatchedOnly`, plus `LibraryId` to read from one library. Every `SmartListSortBy` applies; `TitleAsc` sorts by sort title.
+- **Library**: `mediaTypes`, `decade`, `genreIds`, `contentRating`, `unwatchedOnly`, plus `LibraryIds` to read from some of the libraries (empty means every library the viewer can see). Every `SmartListSortBy` applies; `TitleAsc` sorts by sort title.
   - **Most watched** (`MostWatched`) is the viewer's own: only titles this profile has played, the most-played first. A profile that has played nothing gets an empty row.
   - **Popular** (`Popular`) is the server's: titles ordered by how many different profiles have played them, then by rating (`ThirdPartyRating1`, highest first, unrated last), then by id so the order doesn't shift between requests.
     - A show counts the profiles that played any of its episodes, and one profile playing a title again and again counts once. Trailers and extras (`StreamSession.ExtraId`) and plays with no profile don't count.
@@ -39,10 +39,12 @@ All sources share `Title`, `SortBy`, `MaxItems` (clamped 1–100 by `SmartListMa
     The repository reads the newest TV rows in pools (`max(maxItems × 10, 100)` rows) and keeps reading, leaving out the shows it has already seen, until it has `maxItems` tiles or runs out of rows. TV rows that were not chosen are left out of the list entirely. A single pool was not enough: a whole show added at once (a show, 31 seasons and 203 episodes) overflowed a 200-row pool, and the rows past it appeared as separate tiles.
 - **Favorites**: sort `TitleAsc` (name), `DateAddedDesc` (recently favorited) or `Random`. The same channel in two playlists shows once.
 - **Podcasts**: `unwatchedOnly` (only episodes the profile hasn't finished) and `days` (published within). Always newest first.
-- **Music**: `LibraryId` (one music library) and sort `DateAddedDesc` → recently added, `ReleaseDateDesc` → newest year, `TopRated` → most popular (Last.fm), `TitleAsc` → artist A–Z.
+- **Music**: `LibraryIds` (some music libraries, empty for all of them; `SmartListSourceResolver.WithinLibraries` narrows the viewer's `MusicAccessFilter` to the ones both allow) and sort `DateAddedDesc` → recently added, `ReleaseDateDesc` → newest year, `TopRated` → most popular (Last.fm), `TitleAsc` → artist A–Z.
 - **Recordings**: `days` (recorded within). Only `Completed` sessions with an output file.
 
-`SmartListManager.Apply` clears `CollectionId` on anything that isn't a library row and `LibraryId` on anything that isn't library or music, so switching a row's source can't leave a stale filter behind.
+`SmartListManager.Apply` clears `CollectionId` on anything that isn't a library row and `LibraryIds` on anything that isn't library or music, so switching a row's source can't leave a stale filter behind.
+
+`SmartLists.LibraryIds` is a `uuid[]` with no foreign key. Deleting a library (`LibraryRepository.DeleteLibraryAsync` → `AccessLists.RemoveLibraryFromSmartListsAsync`) deletes the rows that read only from it, as the old single-library foreign key's cascade did, and takes it out of the rest, so a row never widens to every library. A backup keeps the ids and restore maps each one (a row whose libraries are all gone is skipped as `MissingLibrary`); a backup from before the change has a single `LibraryId`, which restore reads into the list. The admin page's editor picks libraries with **All libraries** plus a box per library, and its table has a **Libraries** column (`describeLibraries`): the names, "All libraries", or a dash for rows that don't read from libraries (collection rows and the other sources).
 
 ## Endpoints
 

@@ -23,6 +23,18 @@ internal static class AccessLists
             """, cancellationToken);
     }
 
+    public static async Task RemoveLibraryFromSmartListsAsync(VoraDbContext context, Guid libraryId, CancellationToken cancellationToken = default)
+    {
+        await context.SmartLists
+            .Where(l => l.LibraryIds.Count == 1 && l.LibraryIds.Contains(libraryId))
+            .ExecuteDeleteAsync(cancellationToken);
+
+        await context.Database.ExecuteSqlAsync($"""
+            UPDATE "SmartLists" SET "LibraryIds" = array_remove("LibraryIds", {libraryId})
+            WHERE {libraryId} = ANY("LibraryIds")
+            """, cancellationToken);
+    }
+
     public static async Task RemoveIptvPlaylistAsync(VoraDbContext context, Guid playlistId, CancellationToken cancellationToken = default)
     {
         await context.Database.ExecuteSqlAsync($"""

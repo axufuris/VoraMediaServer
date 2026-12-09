@@ -41,7 +41,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
     }
 
     private static async Task<List<(Guid Id, int Order, string? Key)>> SmartListOrderAsync(VoraDbContext db, CancellationToken cancellationToken) =>
-        (await db.Set<SmartList>().AsNoTracking().ToListAsync(cancellationToken))
+        (await db.Set<SmartList>().AsNoTracking().Select(l => new { l.Id, l.DisplayOrder, l.DefaultKey }).ToListAsync(cancellationToken))
             .Select(l => (l.Id, l.DisplayOrder, l.DefaultKey)).OrderBy(l => l.Id).ToList();
 
     [Fact]
@@ -1940,5 +1940,44 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using var again = legacy.NewContext();
         (await again.IptvChannels.AsNoTracking().SingleAsync(c => c.Id == channel.Id, cancellationToken)).ChannelNumber.Should().Be("2.1");
+    }
+
+    [Fact]
+    public async Task A_database_on_the_live_tv_captions_migration_keeps_each_smart_list_on_its_library_and_survives_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var movies = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = new List<string> { "/media/movies" } };
+        var oneLibrary = new SmartList { Title = "New movies", LibraryIds = [movies.Id] };
+        var allLibraries = new SmartList { Title = "New everywhere" };
+        await legacy.BuildLiveTvCaptionsStateAsync(async db =>
+        {
+            db.AddRange(movies, oneLibrary, allLibraries);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "SmartLists", cancellationToken)).Should().Contain("LibraryId").And.NotContain("LibraryIds");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            (await ColumnsAsync(after, "SmartLists", cancellationToken)).Should().Contain("LibraryIds").And.NotContain("LibraryId");
+            (await after.SmartLists.AsNoTracking().SingleAsync(l => l.Id == oneLibrary.Id, cancellationToken)).LibraryIds.Should().Equal(movies.Id);
+            (await after.SmartLists.AsNoTracking().SingleAsync(l => l.Id == allLibraries.Id, cancellationToken)).LibraryIds.Should().BeEmpty();
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.SmartLists.AsNoTracking().SingleAsync(l => l.Id == oneLibrary.Id, cancellationToken)).LibraryIds.Should().Equal(movies.Id);
+        (await again.SmartLists.CountAsync(cancellationToken)).Should().BeGreaterThan(2);
     }
 }

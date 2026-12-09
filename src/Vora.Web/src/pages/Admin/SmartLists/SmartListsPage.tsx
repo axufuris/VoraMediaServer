@@ -8,7 +8,7 @@ import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import SmartListEditorModal from './SmartListEditorModal';
-import { describeList, emptyForm, formFromList, requestFromForm, type SmartListForm } from './smartListForm';
+import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, type SmartListForm } from './smartListForm';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../../hooks/useTouchReorder';
 
 export default function SmartListsPage() {
@@ -175,6 +175,7 @@ export default function SmartListsPage() {
                                     <th className="w-10" />
                                     <th className="px-4 py-3 font-semibold">Row title</th>
                                     <th className="px-4 py-3 font-semibold">Shows</th>
+                                    <th className="px-4 py-3 font-semibold">Libraries</th>
                                     <th className="px-4 py-3 font-semibold">Visibility</th>
                                     <th className="px-4 py-3 text-right font-semibold">Actions</th>
                                 </tr>
@@ -203,7 +204,8 @@ export default function SmartListsPage() {
                                                 {list.defaultKey && <HealthBadge tone="neutral" showDot={false}>Default</HealthBadge>}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-[var(--vora-text-secondary)]">{describeList(list, collectionTitle, libraryName)}</td>
+                                        <td className="px-4 py-3 text-sm text-[var(--vora-text-secondary)]">{describeList(list, collectionTitle)}</td>
+                                        <td className="px-4 py-3 text-sm text-[var(--vora-text-secondary)]">{describeLibraries(list, libraryName) ?? <span className="text-[var(--vora-text-disabled)]">—</span>}</td>
                                         <td className="px-4 py-3">
                                             <div className="flex flex-col gap-1 text-xs">
                                                 <span className={list.showOnHomepage ? 'text-[var(--vora-success-text)]' : 'text-[var(--vora-text-disabled)]'}>

@@ -166,6 +166,19 @@ public class SmartListSourceResolver(
             .ToList();
     }
 
+    public static MusicAccessFilter WithinLibraries(MusicAccessFilter access, List<Guid> libraryIds)
+    {
+        if (libraryIds.Count == 0) return access;
+
+        return new MusicAccessFilter
+        {
+            HasAllLibraryAccess = false,
+            AllowedLibraryIds = access.HasAllLibraryAccess ? libraryIds.ToList() : libraryIds.Intersect(access.AllowedLibraryIds).ToList(),
+            AllowedRatings = access.AllowedRatings,
+            BlockUnratedContent = access.BlockUnratedContent
+        };
+    }
+
     private async Task<List<SmartListEntryVM>> ResolveAlbumsAsync(SmartList list, SmartListViewer viewer)
     {
         var sort = list.SortBy switch
@@ -176,7 +189,7 @@ public class SmartListSourceResolver(
             _ => AlbumSortOrder.RecentlyAdded
         };
 
-        var page = await musicManager.GetAlbumsAsync(list.LibraryId, viewer.MusicAccess, sort, 0, list.MaxItems);
+        var page = await musicManager.GetAlbumsAsync(null, WithinLibraries(viewer.MusicAccess, list.LibraryIds), sort, 0, list.MaxItems);
         return page.Items.Select(a => new SmartListEntryVM
         {
             Kind = SmartListEntryKind.Album,

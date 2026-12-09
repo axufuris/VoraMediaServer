@@ -448,9 +448,9 @@ public sealed class LegacyDatabase : IAsyncDisposable
     public async Task SeedAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
         await using var db = NewContext();
-        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns + SmartListLibraryColumns, cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions, cancellationToken);
     }
 
     public async Task BuildRememberedChoicesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
@@ -757,7 +757,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, DolbyVisionProfilesMigration, "10.0.9", cancellationToken);
     }
 
@@ -776,8 +776,36 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDolbyVisionProfiles, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ChannelNumbersMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string LiveTvCaptionsMigration = "20261203060924_ChangesSinceInitial";
+
+    private const string SmartListLibraryColumns = """
+        ALTER TABLE "SmartLists" ADD COLUMN IF NOT EXISTS "LibraryIds" uuid[] NOT NULL DEFAULT ARRAY[]::uuid[];
+        """;
+
+    private const string ColumnsSinceLiveTvCaptions = """
+        ALTER TABLE "SmartLists" ADD COLUMN IF NOT EXISTS "LibraryId" uuid;
+        UPDATE "SmartLists" SET "LibraryId" = "LibraryIds"[1] WHERE cardinality("LibraryIds") > 0;
+        ALTER TABLE "SmartLists" DROP COLUMN IF EXISTS "LibraryIds";
+        CREATE INDEX IF NOT EXISTS "IX_SmartLists_LibraryId" ON "SmartLists" ("LibraryId");
+        DO $$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'FK_SmartLists_MediaLibraries_LibraryId') THEN
+                ALTER TABLE "SmartLists" ADD CONSTRAINT "FK_SmartLists_MediaLibraries_LibraryId" FOREIGN KEY ("LibraryId") REFERENCES "MediaLibraries" ("Id") ON DELETE CASCADE;
+            END IF;
+        END $$;
+        """;
+
+    public async Task BuildLiveTvCaptionsStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceLiveTvCaptions, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, LiveTvCaptionsMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

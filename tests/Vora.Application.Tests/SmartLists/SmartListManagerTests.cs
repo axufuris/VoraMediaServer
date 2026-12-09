@@ -29,7 +29,7 @@ public class SmartListManagerTests
     {
         _settingsRepository.GetSettingsAsync().Returns(_settings);
         _repository.GetSmartListItemsAsync(
-                Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
+                Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
                 Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>(), Arg.Any<List<string>?>(), Arg.Any<List<string>?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>())
             .Returns(new List<LibraryItemVM>());
         _resolver.ResolveAsync(Arg.Any<SmartList>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListViewer>()).Returns(new List<SmartListEntryVM>());
@@ -77,15 +77,16 @@ public class SmartListManagerTests
     }
 
     [Fact]
-    public async Task A_library_list_reads_from_the_library_it_is_set_to()
+    public async Task A_library_list_reads_from_the_libraries_it_is_set_to()
     {
         var libraryId = Guid.NewGuid();
-        var list = Stored(SmartListSource.Library, l => l.LibraryId = libraryId);
+        var secondLibraryId = Guid.NewGuid();
+        var list = Stored(SmartListSource.Library, l => l.LibraryIds = [libraryId, secondLibraryId]);
 
         await _manager.GetSmartListEntriesAsync(list.Id, Viewer);
 
         await _repository.Received(1).GetSmartListItemsAsync(
-            Viewer.ProfileId, libraryId, Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
+            Viewer.ProfileId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { libraryId, secondLibraryId })), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
             Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>(), Arg.Any<List<string>?>(), Arg.Any<List<string>?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>());
     }
 
@@ -95,7 +96,7 @@ public class SmartListManagerTests
         var list = Stored(SmartListSource.Library);
         var track = new LibraryItemVM { Id = Guid.NewGuid(), Title = "Hey Ya!", Type = "Track", Artist = "OutKast", PosterUrl = "/art.jpg" };
         _repository.GetSmartListItemsAsync(
-                Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
+                Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
                 Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>(), Arg.Any<List<string>?>(), Arg.Any<List<string>?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>())
             .Returns(new List<LibraryItemVM> { track });
 
@@ -116,7 +117,7 @@ public class SmartListManagerTests
         await _manager.GetSmartListEntriesAsync(list.Id, Viewer);
 
         await _repository.Received(1).GetSmartListItemsAsync(
-            Viewer.ProfileId, Arg.Any<Guid?>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
+            Viewer.ProfileId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
             Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>(), Arg.Any<List<string>?>(), Arg.Any<List<string>?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>());
     }
 
@@ -129,7 +130,7 @@ public class SmartListManagerTests
         await _manager.GetSmartListEntriesAsync(list.Id, Viewer with { ExcludedLibraryIds = unpinned });
 
         await _repository.Received(1).GetSmartListItemsAsync(
-            Viewer.ProfileId, Arg.Any<Guid?>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
+            Viewer.ProfileId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
             Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>(), Arg.Any<List<string>?>(), Arg.Any<List<string>?>(), Arg.Any<bool>(),
             Arg.Is<List<Guid>?>(ids => ids != null && ids.SequenceEqual(unpinned)));
     }
@@ -142,7 +143,7 @@ public class SmartListManagerTests
         await _manager.GetSmartListEntriesAsync(list.Id, Viewer);
 
         await _repository.Received(1).GetSmartListItemsAsync(
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
+            Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SmartListRulesDto?>(), Arg.Any<SmartListSortBy>(), Arg.Any<int>(),
             Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>(), Arg.Any<List<string>?>(), Arg.Any<List<string>?>(), Arg.Any<bool>(),
             Arg.Is<List<Guid>?>(ids => ids != null && ids.Count == 0));
     }
@@ -186,7 +187,7 @@ public class SmartListManagerTests
             Title = "  Holiday  ",
             MaxItems = 500,
             ActiveStartMonth = 12, ActiveStartDay = 1, ActiveEndMonth = 1, ActiveEndDay = 6,
-            LibraryId = Guid.NewGuid()
+            LibraryIds = [Guid.NewGuid(), Guid.NewGuid()]
         });
 
         var saved = created.Single();
@@ -194,7 +195,7 @@ public class SmartListManagerTests
         saved.MaxItems.Should().Be(SmartListManager.MaxListItems);
         saved.ActiveStartMonth.Should().Be(12);
         saved.ActiveEndDay.Should().Be(6);
-        saved.LibraryId.Should().NotBeNull();
+        saved.LibraryIds.Should().HaveCount(2);
     }
 
     [Fact]
@@ -213,18 +214,18 @@ public class SmartListManagerTests
     [Fact]
     public async Task Collections_and_libraries_only_stay_on_the_sources_that_use_them()
     {
-        var list = Stored(SmartListSource.Library, l => { l.CollectionId = Guid.NewGuid(); l.LibraryId = Guid.NewGuid(); });
+        var list = Stored(SmartListSource.Library, l => { l.CollectionId = Guid.NewGuid(); l.LibraryIds = [Guid.NewGuid()]; });
 
         await _manager.UpdateListAsync(list.Id, new SmartListSaveRequest
         {
             Title = "Favorites",
             Source = SmartListSource.FavoriteChannels,
             CollectionId = list.CollectionId,
-            LibraryId = list.LibraryId
+            LibraryIds = list.LibraryIds
         });
 
         list.CollectionId.Should().BeNull();
-        list.LibraryId.Should().BeNull();
+        list.LibraryIds.Should().BeEmpty();
         list.Source.Should().Be(SmartListSource.FavoriteChannels);
     }
 

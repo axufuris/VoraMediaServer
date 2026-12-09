@@ -61,7 +61,7 @@ public sealed class UnpinnedLibrariesWorld
     }
 
     public Task<List<LibraryItemVM>> RowAsync(VoraDbContext db, SmartListRulesDto? rules, int maxItems, List<Guid>? excluded = null) =>
-        new SmartListRepository(db).GetSmartListItemsAsync(null, null, rules, SmartListSortBy.DateAddedDesc, maxItems, excludedLibs: excluded);
+        new SmartListRepository(db).GetSmartListItemsAsync(null, [], rules, SmartListSortBy.DateAddedDesc, maxItems, excludedLibs: excluded);
 }
 
 public class UnpinnedLibrarySmartListTests

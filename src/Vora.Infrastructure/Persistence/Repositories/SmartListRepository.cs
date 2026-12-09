@@ -18,7 +18,7 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
 {
     public async Task<List<LibraryItemVM>> GetSmartListItemsAsync(
         Guid? profileId,
-        Guid? libraryId,
+        IReadOnlyCollection<Guid> libraryIds,
         SmartListRulesDto? rules,
         SmartListSortBy sortBy,
         int maxItems,
@@ -43,9 +43,10 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
             query = query.Where(m => !excludedLibs.Contains(m.LibraryId));
         }
 
-        if (libraryId.HasValue)
+        if (libraryIds.Count > 0)
         {
-            query = query.Where(m => m.LibraryId == libraryId.Value);
+            var listLibs = libraryIds.ToList();
+            query = query.Where(m => listLibs.Contains(m.LibraryId));
         }
 
         query = ApplyContentFilter(query, rules, collectionId, profileId);

@@ -76,7 +76,7 @@ public sealed class RecentlyAddedShowsWorld
     }
 
     public Task<List<LibraryItemVM>> RecentlyAddedAsync(VoraDbContext db, SmartListRulesDto rules) =>
-        new SmartListRepository(db).GetSmartListItemsAsync(null, LibraryId, rules, SmartListSortBy.DateAddedDesc, 20);
+        new SmartListRepository(db).GetSmartListItemsAsync(null, [LibraryId], rules, SmartListSortBy.DateAddedDesc, 20);
 }
 
 public class RecentlyAddedSmartListTests

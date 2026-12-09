@@ -238,12 +238,28 @@ public class SmartListSourceResolverTests
         _music.GetAlbumsAsync(Arg.Any<Guid?>(), Arg.Any<MusicAccessFilter>(), Arg.Any<AlbumSortOrder>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<string?>())
             .Returns(new AlbumPageVM { Items = new List<AlbumVM> { new() { Id = Guid.NewGuid(), Title = "Elephunk", ArtistName = "The Black Eyed Peas" } } });
         var list = List(SmartListSource.RecentlyAddedMusic, SmartListSortBy.TopRated, 12);
-        list.LibraryId = libraryId;
+        list.LibraryIds = [libraryId];
 
         var entries = await _resolver.ResolveAsync(list, null, Viewer);
 
         entries.Single().Subtitle.Should().Be("The Black Eyed Peas");
-        await _music.Received(1).GetAlbumsAsync(libraryId, Arg.Any<MusicAccessFilter>(), AlbumSortOrder.Popular, 0, 12, Arg.Any<string?>(), Arg.Any<string?>());
+        await _music.Received(1).GetAlbumsAsync(null, Arg.Is<MusicAccessFilter>(a => !a.HasAllLibraryAccess && a.AllowedLibraryIds.SequenceEqual(new[] { libraryId })), AlbumSortOrder.Popular, 0, 12, Arg.Any<string?>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public void Album_rows_keep_to_the_libraries_both_the_list_and_the_viewer_allow()
+    {
+        var mine = Guid.NewGuid();
+        var notMine = Guid.NewGuid();
+        var restricted = new MusicAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = { mine }, AllowedRatings = { "Clean" } };
+
+        var narrowed = SmartListSourceResolver.WithinLibraries(restricted, [mine, notMine]);
+
+        narrowed.HasAllLibraryAccess.Should().BeFalse();
+        narrowed.AllowedLibraryIds.Should().Equal(mine);
+        narrowed.AllowedRatings.Should().Equal("Clean");
+        SmartListSourceResolver.WithinLibraries(restricted, []).Should().BeSameAs(restricted);
+        SmartListSourceResolver.WithinLibraries(restricted, [notMine]).AllowedLibraryIds.Should().BeEmpty();
     }
 
     [Fact]

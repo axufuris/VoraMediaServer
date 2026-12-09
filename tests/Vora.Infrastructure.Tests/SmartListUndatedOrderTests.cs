@@ -30,7 +30,7 @@ public class SmartListUndatedOrderTests
     {
         await using var db = NewContext();
         var items = await new SmartListRepository(db).GetSmartListItemsAsync(
-            null, _library, new SmartListRulesDto { MediaTypes = ["Movie"] }, sort, 10);
+            null, [_library], new SmartListRulesDto { MediaTypes = ["Movie"] }, sort, 10);
         return items.Select(i => i.Title).ToList();
     }
 

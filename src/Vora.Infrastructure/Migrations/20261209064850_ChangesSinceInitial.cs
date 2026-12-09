@@ -146,16 +146,16 @@ BEGIN
         UPDATE ""SmartLists"" SET ""DefaultKey"" = 'recently-released-movies', ""Source"" = 0
         WHERE ""Id"" = 'ebbefd92-4232-4cae-9c5d-2134943b8bf8';
 
-        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""LibraryId"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
-        VALUES ('1cca6bf0-87a6-4186-82a0-1d1efce4e6b8', NULL, NULL, NULL, NULL, NULL, 'recent-recordings', 7, '{}', NULL, 20, TRUE, TRUE, 0, 5, 'Recent Recordings');
-        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""LibraryId"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
-        VALUES ('2133070b-8810-4b2e-9514-619a682b04b1', NULL, NULL, NULL, NULL, NULL, 'new-podcast-episodes', 9, '{""unwatchedOnly"":true,""days"":14}', NULL, 20, TRUE, TRUE, 0, 3, 'New Podcast Episodes');
-        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""LibraryId"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
-        VALUES ('666c043f-f0f7-47f8-810b-8b0d5afcaeb9', NULL, NULL, NULL, NULL, NULL, 'recently-added-music', 8, '{}', NULL, 20, TRUE, TRUE, 0, 4, 'Recently Added Music');
-        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""LibraryId"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
-        VALUES ('80d62ff0-9b1a-4381-a03a-2595af4b1d9d', NULL, NULL, NULL, NULL, NULL, 'favorite-channels', 6, '{}', NULL, 30, TRUE, TRUE, 6, 1, 'Favorite Channels');
-        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""LibraryId"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
-        VALUES ('ee067d88-cd48-4382-8b05-1f75b39020eb', NULL, NULL, NULL, NULL, NULL, 'favorite-stations', 10, '{}', NULL, 30, TRUE, TRUE, 6, 2, 'Favorite Radio Stations');
+        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
+        VALUES ('1cca6bf0-87a6-4186-82a0-1d1efce4e6b8', NULL, NULL, NULL, NULL, NULL, 'recent-recordings', 7, '{}', 20, TRUE, TRUE, 0, 5, 'Recent Recordings');
+        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
+        VALUES ('2133070b-8810-4b2e-9514-619a682b04b1', NULL, NULL, NULL, NULL, NULL, 'new-podcast-episodes', 9, '{""unwatchedOnly"":true,""days"":14}', 20, TRUE, TRUE, 0, 3, 'New Podcast Episodes');
+        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
+        VALUES ('666c043f-f0f7-47f8-810b-8b0d5afcaeb9', NULL, NULL, NULL, NULL, NULL, 'recently-added-music', 8, '{}', 20, TRUE, TRUE, 0, 4, 'Recently Added Music');
+        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
+        VALUES ('80d62ff0-9b1a-4381-a03a-2595af4b1d9d', NULL, NULL, NULL, NULL, NULL, 'favorite-channels', 6, '{}', 30, TRUE, TRUE, 6, 1, 'Favorite Channels');
+        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
+        VALUES ('ee067d88-cd48-4382-8b05-1f75b39020eb', NULL, NULL, NULL, NULL, NULL, 'favorite-stations', 10, '{}', 30, TRUE, TRUE, 6, 2, 'Favorite Radio Stations');
 
         CREATE UNIQUE INDEX ""IX_SmartLists_DefaultKey"" ON ""SmartLists"" (""DefaultKey"");
 
@@ -554,8 +554,8 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM ""SmartLists"" WHERE ""DefaultKey"" = 'popular-movies-shows') THEN
         UPDATE ""SmartLists"" SET ""DisplayOrder"" = ""DisplayOrder"" + 1 WHERE ""DisplayOrder"" >= 2;
 
-        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""LibraryId"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
-        VALUES ('ae950037-af38-4747-a566-bc9e25cb03ef', NULL, NULL, NULL, NULL, NULL, 'popular-movies-shows', 2, '{""mediaTypes"":[""Movie"",""TvShow""]}', NULL, 20, TRUE, TRUE, 7, 0, 'Popular Movies & Shows');
+        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
+        VALUES ('ae950037-af38-4747-a566-bc9e25cb03ef', NULL, NULL, NULL, NULL, NULL, 'popular-movies-shows', 2, '{""mediaTypes"":[""Movie"",""TvShow""]}', 20, TRUE, TRUE, 7, 0, 'Popular Movies & Shows');
     END IF;
 END $popular$;");
 
@@ -582,8 +582,8 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM ""SmartLists"" WHERE ""DefaultKey"" = 'continue-listening') THEN
         UPDATE ""SmartLists"" SET ""DisplayOrder"" = ""DisplayOrder"" + 1 WHERE ""DisplayOrder"" >= 0;
 
-        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""LibraryId"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
-        VALUES ('b6d59416-23e5-40eb-9fff-925561301eff', NULL, NULL, NULL, NULL, NULL, 'continue-listening', 0, '{}', NULL, 10, TRUE, TRUE, 0, 6, 'Continue Listening');
+        INSERT INTO ""SmartLists"" (""Id"", ""ActiveEndDay"", ""ActiveEndMonth"", ""ActiveStartDay"", ""ActiveStartMonth"", ""CollectionId"", ""DefaultKey"", ""DisplayOrder"", ""FilterRulesJson"", ""MaxItems"", ""ShowOnHomepage"", ""ShowToFriends"", ""SortBy"", ""Source"", ""Title"")
+        VALUES ('b6d59416-23e5-40eb-9fff-925561301eff', NULL, NULL, NULL, NULL, NULL, 'continue-listening', 0, '{}', 10, TRUE, TRUE, 0, 6, 'Continue Listening');
     END IF;
 END $continuelistening$;");
 
@@ -602,11 +602,31 @@ CREATE TABLE IF NOT EXISTS ""MusicResumePoints"" (
 
 CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MusicResumePoints_ProfileId_Source_SourceId"" ON ""MusicResumePoints"" (""ProfileId"", ""Source"", ""SourceId"");
 CREATE INDEX IF NOT EXISTS ""IX_MusicResumePoints_ProfileId_UpdatedAt"" ON ""MusicResumePoints"" (""ProfileId"", ""UpdatedAt"");");
+            migrationBuilder.Sql(@"
+ALTER TABLE ""SmartLists"" ADD COLUMN IF NOT EXISTS ""LibraryIds"" uuid[] NOT NULL DEFAULT '{}';
+
+DO $smartlistlibraries$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'SmartLists' AND column_name = 'LibraryId') THEN
+        UPDATE ""SmartLists"" SET ""LibraryIds"" = ARRAY[""LibraryId""]
+        WHERE ""LibraryId"" IS NOT NULL AND cardinality(""LibraryIds"") = 0;
+        ALTER TABLE ""SmartLists"" DROP CONSTRAINT IF EXISTS ""FK_SmartLists_MediaLibraries_LibraryId"";
+        DROP INDEX IF EXISTS ""IX_SmartLists_LibraryId"";
+        ALTER TABLE ""SmartLists"" DROP COLUMN ""LibraryId"";
+    END IF;
+END $smartlistlibraries$;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""SmartLists"" ADD COLUMN IF NOT EXISTS ""LibraryId"" uuid;
+UPDATE ""SmartLists"" SET ""LibraryId"" = ""LibraryIds""[1] WHERE cardinality(""LibraryIds"") > 0;
+ALTER TABLE ""SmartLists"" DROP COLUMN IF EXISTS ""LibraryIds"";
+CREATE INDEX IF NOT EXISTS ""IX_SmartLists_LibraryId"" ON ""SmartLists"" (""LibraryId"");
+ALTER TABLE ""SmartLists"" ADD CONSTRAINT ""FK_SmartLists_MediaLibraries_LibraryId"" FOREIGN KEY (""LibraryId"") REFERENCES ""MediaLibraries"" (""Id"") ON DELETE CASCADE;");
+
             migrationBuilder.DropColumn(
                 name: "ChannelNumber",
                 table: "IptvChannels");

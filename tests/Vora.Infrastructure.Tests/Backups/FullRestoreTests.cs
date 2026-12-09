@@ -134,7 +134,7 @@ public sealed class FullRestoreTests
         (await check.UserArtistRatings.Select(r => r.ArtistId).ToListAsync(ct)).Should().Equal(target.Radiohead);
         (await check.PlaylistItems.Select(i => i.MediaItemId).ToListAsync(ct)).Should().Equal(target.Pilot);
         (await check.CollectionItems.Select(i => i.MediaItemId).ToListAsync(ct)).Should().Equal(target.Matrix);
-        (await check.SmartLists.Where(l => l.Title == "New movies").Select(l => l.LibraryId).SingleAsync(ct)).Should().Be(target.MoviesLibrary);
+        (await check.SmartLists.Where(l => l.Title == "New movies").Select(l => l.LibraryIds).SingleAsync(ct)).Should().Equal(target.MoviesLibrary);
         (await check.MediaDedupeIgnoredGroups.Select(g => g.MediaItemId).ToListAsync(ct)).Should().Equal(target.Matrix);
         (await check.MediaRequests.Select(r => r.Title).ToListAsync(ct)).Should().Equal("Dune");
         (await check.MediaRequests.Select(r => r.AssignedServerId).SingleAsync(ct)).Should().NotBeNull();
@@ -195,7 +195,7 @@ public sealed class FullRestoreTests
         db.CollectionArtwork.Add(new CollectionArtwork { CollectionId = collection.Id, Url = "/api/artwork/custom/coll_favourites_poster.jpg", IsUserUploaded = true, ProviderId = "upload" });
         db.GeneratedMixes.Add(new GeneratedMix { ProfileId = Profile, Name = "Rainy day", Kind = GeneratedMixKind.Requested, Slot = 1, Prompt = "rainy day songs", TrackOrder = new List<Guid> { source.ParanoidAndroid } });
         db.CollectionItems.Add(new CollectionItem { CollectionId = collection.Id, MediaItemId = source.Matrix, ManuallyAdded = true });
-        db.SmartLists.Add(new SmartList { Title = "New movies", LibraryId = source.MoviesLibrary });
+        db.SmartLists.Add(new SmartList { Title = "New movies", LibraryIds = [source.MoviesLibrary] });
         db.MediaDedupeSettings.Add(new MediaDedupeSettings { LibraryId = source.MoviesLibrary });
         db.MediaDedupeIgnoredGroups.Add(new MediaDedupeIgnoredGroup { MediaItemId = source.Matrix, Resolution = "1080p" });
 

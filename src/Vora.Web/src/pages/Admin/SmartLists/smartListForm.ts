@@ -12,7 +12,7 @@ export interface SmartListForm {
     source: SmartListSource;
     mode: 'rules' | 'collection';
     collectionId: string;
-    libraryId: string;
+    libraryIds: string[];
     mediaTypes: string[];
     decade: string;
     unwatchedOnly: boolean;
@@ -104,7 +104,7 @@ export function sortOptionsFor(source: SmartListSource): Option<SmartListSortBy>
 export function withSource(form: SmartListForm, source: SmartListSource): SmartListForm {
     const options = sortOptionsFor(source);
     const sortBy = options.some(o => o.value === form.sortBy) ? form.sortBy : options[0].value;
-    return { ...form, source, sortBy, libraryId: source === 'Library' || source === 'RecentlyAddedMusic' ? form.libraryId : '' };
+    return { ...form, source, sortBy, libraryIds: source === form.source ? form.libraryIds : [] };
 }
 
 export function emptyForm(): SmartListForm {
@@ -113,7 +113,7 @@ export function emptyForm(): SmartListForm {
         source: 'Library',
         mode: 'rules',
         collectionId: '',
-        libraryId: '',
+        libraryIds: [],
         mediaTypes: [],
         decade: '',
         unwatchedOnly: false,
@@ -155,7 +155,7 @@ export function formFromList(list: SmartListAdminDto): SmartListForm {
         source: list.source,
         mode: list.collectionId ? 'collection' : 'rules',
         collectionId: list.collectionId ?? '',
-        libraryId: list.libraryId ?? '',
+        libraryIds: list.libraryIds ?? [],
         mediaTypes: rules.mediaTypes ?? [],
         decade: rules.decade ? String(rules.decade) : '',
         unwatchedOnly: rules.unwatchedOnly === true,
@@ -205,7 +205,7 @@ export function requestFromForm(form: SmartListForm, displayOrder: number): Crea
         source: form.source,
         filterRulesJson: Object.keys(rules).length > 0 ? JSON.stringify(rules) : '{}',
         collectionId: isLibrary && form.mode === 'collection' && form.collectionId ? form.collectionId : null,
-        libraryId: takesLibrary && form.libraryId && !(isLibrary && form.mode === 'collection') ? form.libraryId : null,
+        libraryIds: takesLibrary && !(isLibrary && form.mode === 'collection') ? form.libraryIds : [],
         sortBy: form.sortBy,
         maxItems: clampItems(form.maxItems),
         displayOrder,
@@ -220,10 +220,21 @@ export function requestFromForm(form: SmartListForm, displayOrder: number): Crea
 
 const shortDate = (month: number, day: number) => `${MONTHS[month - 1].slice(0, 3)} ${day}`;
 
+export function toggleLibrary(libraryIds: string[], libraryId: string): string[] {
+    return libraryIds.includes(libraryId) ? libraryIds.filter(id => id !== libraryId) : [...libraryIds, libraryId];
+}
+
+export function describeLibraries(list: SmartListAdminDto, libraryName: (id: string) => string | undefined): string | null {
+    const usesLibraries = list.source === 'RecentlyAddedMusic' || (list.source === 'Library' && !list.collectionId);
+    if (!usesLibraries) return null;
+    const ids = list.libraryIds ?? [];
+    if (ids.length === 0) return list.source === 'RecentlyAddedMusic' ? 'All music libraries' : 'All libraries';
+    return ids.map(id => libraryName(id) ?? 'Removed library').join(', ');
+}
+
 export function describeList(
     list: SmartListAdminDto,
     collectionTitle: (id: string) => string | undefined,
-    libraryName: (id: string) => string | undefined,
 ): string {
     const rules = parseRules(list.filterRulesJson);
     const parts: string[] = [];
@@ -245,7 +256,6 @@ export function describeList(
         if (rules.days) parts.push(`Last ${rules.days} days`);
     }
 
-    if (list.libraryId) parts.push(libraryName(list.libraryId) ?? 'One library');
     if (list.activeStartMonth && list.activeStartDay && list.activeEndMonth && list.activeEndDay) {
         parts.push(`${shortDate(list.activeStartMonth, list.activeStartDay)} – ${shortDate(list.activeEndMonth, list.activeEndDay)}`);
     }

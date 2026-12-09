@@ -5,6 +5,7 @@ using Vora.Application.Posters;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Entities.SmartLists;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Backups;
@@ -80,6 +81,33 @@ public class PostgresAccessListTests(PostgresDatabase database) : IClassFixture<
         (await after.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == profile.Id, cancellationToken)).AllowedLibraryIds.Should().Equal(docs.Id);
         (await StoredLibraryListAsync(after, profile.Id, cancellationToken)).Should().Be(JsonSerializer.Serialize(new List<Guid> { docs.Id }));
         (await StoredLibraryListAsync(after, other.Id, cancellationToken)).Should().Be(otherBefore);
+    }
+
+    [Fact]
+    public async Task Deleting_a_library_removes_the_smart_lists_it_alone_fed_and_drops_it_from_the_rest()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var movies = Library("Movies");
+        var kids = Library("Kids");
+        var onlyKids = new SmartList { Title = "New for kids", LibraryIds = [kids.Id] };
+        var both = new SmartList { Title = "New films", LibraryIds = [movies.Id, kids.Id] };
+        var everywhere = new SmartList { Title = "New everywhere" };
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(movies, kids, onlyKids, both, everywhere);
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var db = database.NewContext())
+        {
+            await Libraries(db).DeleteLibraryAsync(kids.Id, cancellationToken);
+        }
+
+        await using var after = database.NewContext();
+        (await after.SmartLists.AnyAsync(l => l.Id == onlyKids.Id, cancellationToken)).Should().BeFalse();
+        (await after.SmartLists.AsNoTracking().SingleAsync(l => l.Id == both.Id, cancellationToken)).LibraryIds.Should().Equal(movies.Id);
+        (await after.SmartLists.AsNoTracking().SingleAsync(l => l.Id == everywhere.Id, cancellationToken)).LibraryIds.Should().BeEmpty();
     }
 
     [Fact]
