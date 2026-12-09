@@ -118,7 +118,7 @@ export default function GuideRow({
                 </div>
             </div>
 
-            <div className="flex-1 relative overflow-hidden" style={{ width: `${HOURS_TO_SHOW * 60 * PX_PER_MINUTE}px` }}>
+            <div className="relative isolate flex-1 overflow-hidden" style={{ width: `${HOURS_TO_SHOW * 60 * PX_PER_MINUTE}px` }}>
                 {cleanPrograms.map(program => {
                     const start = new Date(program._safeStart);
                     const end = new Date(program._safeEnd);
