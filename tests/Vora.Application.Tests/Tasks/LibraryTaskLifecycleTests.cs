@@ -297,6 +297,19 @@ public class LibraryTaskLifecycleTests
         _queue.GetAllTasks().Select(t => t.Name).Should().Equal("Remove Video Thumbnails: Movies");
     }
 
+    [Fact]
+    public async Task Removing_markers_stops_a_running_analysis_first()
+    {
+        _queue.QueueAnalyzeLibraryMediaContent(_movies, "Movies", forceOverride: true);
+        var running = IdOf("Analyze Library: Movies");
+        await Task.Run(() => _queue.MarkTaskAsRunning(running), TestContext.Current.CancellationToken);
+
+        _queue.QueueRemoveLibraryMarkers(_movies, "Movies");
+
+        _queue.GetAllTasks().Single(t => t.Id == running).Status.Should().Be("Cancelling");
+        _queue.GetAllTasks().Select(t => t.Name).Should().Contain("Remove Markers: Movies");
+    }
+
     private async Task<List<Vora.Application.Tasks.Dtos.QueuedTaskDto>> Dequeued(int count)
     {
         var tasks = new List<Vora.Application.Tasks.Dtos.QueuedTaskDto>();

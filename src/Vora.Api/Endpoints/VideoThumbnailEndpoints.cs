@@ -47,6 +47,9 @@ public static class VideoThumbnailEndpoints
         libraryAdminGroup.MapPost("/{id:guid}/thumbnails/regenerate", QueueRegenerateLibraryAsync)
             .Produces(StatusCodes.Status202Accepted);
 
+        libraryAdminGroup.MapPost("/{id:guid}/thumbnails/remove", QueueRemoveLibraryAsync)
+            .Produces(StatusCodes.Status202Accepted);
+
         libraryAdminGroup.MapGet("/{id:guid}/thumbnails/coverage", GetLibraryCoverageAsync)
             .Produces<ThumbnailCoverageDto>(StatusCodes.Status200OK);
 
@@ -94,6 +97,14 @@ public static class VideoThumbnailEndpoints
         // continued instead of redoing everything. "Regenerate all" (force=true)
         // redoes every item regardless, for when the thumbnails themselves are wrong.
         taskQueue.QueueGenerateLibraryVideoThumbnails(id, name, forceOverride: force);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> QueueRemoveLibraryAsync(Guid id, ITaskQueueManager taskQueue, ILibraryRepository libraryRepository)
+    {
+        var name = await libraryRepository.GetProjectedByIdAsync(id, l => l.Name);
+        if (name == null) return Results.NotFound();
+        taskQueue.QueueRemoveLibraryVideoThumbnails(id, name);
         return Results.Accepted();
     }
 

@@ -79,6 +79,7 @@ public interface ITaskQueueManager
     void QueueLibraryThumbnails(Guid libraryId, string? libraryName, LibraryThumbnailReason reason, DateTime? since = null);
     Task WaitForLibraryTasksToStopAsync(Guid libraryId, IReadOnlyCollection<Guid>? mediaItemIds = null, CancellationToken cancellationToken = default);
     void QueueRemoveLibraryVideoThumbnails(Guid libraryId, string? libraryName = null);
+    void QueueRemoveLibraryMarkers(Guid libraryId, string? libraryName = null);
     void QueueGenerateMediaItemVideoThumbnails(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false);
     void QueuePreExtractMediaItemSubtitles(Guid mediaItemId, string? mediaItemName = null, Guid? libraryId = null);
     void QueuePreExtractLibrarySubtitles(Guid libraryId, string? libraryName = null);
@@ -1077,11 +1078,32 @@ public class TaskQueueManager : ITaskQueueManager
         {
             var manager = sp.GetRequiredService<Vora.Application.Thumbnails.IVideoThumbnailManager>();
             await manager.PurgeLibraryThumbnailsAsync(libraryId, ct);
+            await sp.GetRequiredService<IClientNotifier>().NotifyLibraryUpdatedAsync(libraryId);
         },
         libraryName == null ? LibraryLabel(libraryId, "Remove Video Thumbnails: {0}") : null,
         resourceKey: LibraryMaintenanceKey(libraryId),
         dedupeKey: $"library-thumbnails-remove:{libraryId}",
         libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveLibraryVideoThumbnails), new { libraryId, libraryName }));
+    }
+
+    public void QueueRemoveLibraryMarkers(Guid libraryId, string? libraryName = null)
+    {
+        var analyzing = _taskStates.Values
+            .Where(t => t.DedupeKey == LibraryAnalyzeKey(libraryId) && t.Status != CancellingStatus)
+            .Select(t => t.Id)
+            .ToList();
+        foreach (var id in analyzing) CancelTask(id);
+
+        Enqueue($"Remove Markers: {ResolveDisplayName(libraryId, libraryName)}", async (ct, sp) =>
+        {
+            var removed = await sp.GetRequiredService<IMediaRepository>().RemoveLibraryMarkersAsync(libraryId, ct);
+            sp.GetService<ILogger<TaskQueueManager>>()?.LogInformation("Removed {Count} markers from library {LibraryId}; items with locked markers kept theirs.", removed, libraryId);
+            await sp.GetRequiredService<IClientNotifier>().NotifyLibraryUpdatedAsync(libraryId);
+        },
+        libraryName == null ? LibraryLabel(libraryId, "Remove Markers: {0}") : null,
+        resourceKey: LibraryMaintenanceKey(libraryId),
+        dedupeKey: $"library-markers-remove:{libraryId}",
+        libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveLibraryMarkers), new { libraryId, libraryName }));
     }
 
     public void QueueGenerateMediaItemVideoThumbnails(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false)

@@ -237,6 +237,14 @@ export const libraryAdminService = {
         return response.data;
     },
 
+    removeLibraryMarkers: async (libraryId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/libraries/${libraryId}/markers/remove`, null, { serverId });
+    },
+
+    removeLibraryThumbnails: async (libraryId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/libraries/${libraryId}/thumbnails/remove`, null, { serverId });
+    },
+
     regenerateLibraryThumbnails: async (libraryId: string, force = false, serverId?: string): Promise<void> => {
         await apiClient.post(`/libraries/${libraryId}/thumbnails/regenerate${force ? '?force=true' : ''}`, null, { serverId });
     },

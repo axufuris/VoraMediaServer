@@ -80,6 +80,7 @@ public interface IMediaRepository
     Task SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles);
     Task SyncExternalSubtitleTracksAsync(Guid mediaPartId, List<MediaSubtitleTrack> incomingExternal);
     Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers);
+    Task<int> RemoveLibraryMarkersAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<List<MediaItemMarker>> GetMarkersForSeasonAsync(Guid seasonId);
     Task<List<MediaItemMarker>> GetMarkersAsync(Guid mediaItemId);
     Task<(bool MidStinger, bool PostStinger)> GetStingerFlagsAsync(Guid mediaItemId);

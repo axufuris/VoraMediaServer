@@ -121,6 +121,9 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueRemoveLibraryVideoThumbnails):
                 queue.QueueRemoveLibraryVideoThumbnails(r.Guid("libraryId"), r.Text("libraryName"));
                 return true;
+            case nameof(ITaskQueueManager.QueueRemoveLibraryMarkers):
+                queue.QueueRemoveLibraryMarkers(r.Guid("libraryId"), r.Text("libraryName"));
+                return true;
             case nameof(ITaskQueueManager.QueueGenerateMediaItemVideoThumbnails):
                 queue.QueueGenerateMediaItemVideoThumbnails(r.Guid("mediaItemId"), r.Text("mediaItemName"), r.Flag("forceOverride"));
                 return true;
