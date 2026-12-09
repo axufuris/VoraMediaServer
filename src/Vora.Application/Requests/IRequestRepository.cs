@@ -13,6 +13,7 @@ public interface IRequestRepository
     Task DeleteRequestAsync(Guid id);
     Task<List<MediaRequestVM>> GetAllRequestsAsync();
     Task<int> GetPendingCountAsync();
+    Task<List<MediaRequest>> GetOpenRequestsAsync();
     Task SaveChangesAsync();
 
     Task<RequestServerVM?> GetServerAsync(Guid? serverId, string mediaType);

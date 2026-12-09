@@ -5,6 +5,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Media;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Metadata.Local;
+using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
@@ -428,6 +429,7 @@ public class MetadataManager : IMetadataManager
             await _mappingService.ApplyTextMetadataAsync(item, textFetch.Metadata, forceOverride, textFetch.ProviderId, textFetch.ProviderName);
             await TryResolveMovieTvdbIdAsync(item, forceOverride);
             await _repository.UpdateMediaItemAsync(item);
+            await ResolveRequestForAsync(item);
         }
         else if (item is Season season)
         {
@@ -454,6 +456,22 @@ public class MetadataManager : IMetadataManager
         }
 
         if (notify) await NotifyItemAndParentsAsync(item);
+    }
+
+    private async Task ResolveRequestForAsync(MediaItem item)
+    {
+        var type = item switch { Movie => "Movie", TvShow => "TvShow", _ => null };
+        if (type == null || string.IsNullOrWhiteSpace(item.TmdbId)) return;
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IRequestManager>().ResolveRequestAsync(item.TmdbId, type, item.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't mark the request for \"{Title}\" as available.", item.Title);
+        }
     }
 
     private async Task RefreshArtworkAsync(Guid mediaItemId, bool forceOverride = false)

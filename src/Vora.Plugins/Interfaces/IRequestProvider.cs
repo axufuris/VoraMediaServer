@@ -25,4 +25,13 @@ public interface IRequestProvider : IVoraPlugin
         string apiKey,
         string providerSettingsJson,
         CancellationToken cancellationToken = default);
+
+    Task<bool> HasTitleAsync(
+        string tmdbId,
+        string host,
+        int port,
+        bool useSsl,
+        string urlBase,
+        string apiKey,
+        CancellationToken cancellationToken = default) => Task.FromResult(false);
 }

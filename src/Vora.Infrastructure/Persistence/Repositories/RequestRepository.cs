@@ -60,6 +60,13 @@ public class RequestRepository(VoraDbContext context) : IRequestRepository
             .Select(MediaRequestVM.Projection)
             .ToListAsync();
 
+    public Task<List<MediaRequest>> GetOpenRequestsAsync() =>
+        context.MediaRequests
+            .Include(r => r.Requesters)
+            .Where(r => r.Status == RequestStatus.Pending || r.Status == RequestStatus.Approved || r.Status == RequestStatus.Processing)
+            .OrderBy(r => r.CreatedAt)
+            .ToListAsync();
+
     public Task<int> GetPendingCountAsync() =>
         context.MediaRequests.CountAsync(r => r.Status == RequestStatus.Pending);
 

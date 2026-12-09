@@ -46,6 +46,8 @@ When adding a **new** provider interface:
 
 `Vora.Api/Extensions/PluginSettingsAdapter.cs` adapts the application-layer `ISystemSettingsRepository` to the plugin-facing `IPluginSettingsProvider`, so plugins can read/write their own settings without knowing about EF Core.
 
+**Request providers** (`IRequestProvider`: Radarr, Sonarr) send a request with `SubmitRequestAsync` and answer `HasTitleAsync` (default `false`), whether the server already tracks a TMDB id: Radarr by `GET api/v3/movie?tmdbId=`, Sonarr by a `series/lookup` match with an `id` above 0. A title already there counts as sent, so a new request for it goes straight to `Processing` with that server assigned, and so does a `Pending` one when `RequestReconcileWorker` runs (two minutes after start-up, then hourly). A submit the server refuses because the title already exists (`MovieExistsValidator`, `SeriesExistsValidator`) also counts as sent.
+
 `Vora.Application/Requests/RequestServerLookupAdapter.cs` implements `IRequestServerLookup` (declared in `Vora.Plugins.Interfaces`). Plugins that need to consume credentials owned by a different aggregate — most prominently the Radarr/Sonarr calendar providers — resolve `IRequestServerLookup` and ask for "calendar servers" by request-provider id (e.g. `radarr_requester`). This is how the calendar plugins share credentials with the Request Servers tab of External Connections (`/admin/external-connections/request-servers`); see the section on the `ProvidesReleaseCalendar` flag in `docs/database.md`.
 
 ## Seeding plugin settings from environment variables

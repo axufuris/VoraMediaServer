@@ -78,6 +78,16 @@ public class RadarrRequestProvider : IRequestProvider
         });
     }
 
+    public async Task<bool> HasTitleAsync(string tmdbId, string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default)
+    {
+        using var client = CreateClient(host, port, useSsl, urlBase, apiKey);
+        var response = await client.GetAsync($"api/v3/movie?tmdbId={Uri.EscapeDataString(tmdbId)}", cancellationToken);
+        if (!response.IsSuccessStatusCode) return false;
+
+        var movies = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(cancellationToken));
+        return movies.ValueKind == JsonValueKind.Array && movies.GetArrayLength() > 0;
+    }
+
     public async Task<bool> SubmitRequestAsync(string tmdbId, string title, string host, int port, bool useSsl, string urlBase, string apiKey, string providerSettingsJson, CancellationToken cancellationToken = default)
     {
         try

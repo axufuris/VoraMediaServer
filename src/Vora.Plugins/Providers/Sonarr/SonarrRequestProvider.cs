@@ -74,6 +74,19 @@ public class SonarrRequestProvider : IRequestProvider
         });
     }
 
+    public async Task<bool> HasTitleAsync(string tmdbId, string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default)
+    {
+        var client = CreateClient(host, port, useSsl, urlBase, apiKey);
+        var response = await client.GetAsync($"api/v3/series/lookup?term=tmdb:{Uri.EscapeDataString(tmdbId)}", cancellationToken);
+        if (!response.IsSuccessStatusCode) return false;
+
+        var matches = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(cancellationToken));
+        return matches.ValueKind == JsonValueKind.Array && matches.GetArrayLength() > 0 && IsInSonarr(matches[0]);
+    }
+
+    private static bool IsInSonarr(JsonElement series) =>
+        series.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.GetInt32() > 0;
+
     public async Task<bool> SubmitRequestAsync(string tmdbId, string title, string host, int port, bool useSsl, string urlBase, string apiKey, string providerSettingsJson, CancellationToken cancellationToken = default)
     {
         try
@@ -97,6 +110,7 @@ public class SonarrRequestProvider : IRequestProvider
             if (lookupResult.ValueKind != JsonValueKind.Array || lookupResult.GetArrayLength() == 0) return false;
 
             var seriesMatch = lookupResult[0];
+            if (IsInSonarr(seriesMatch)) return true;
             int tvdbId = seriesMatch.GetProperty("tvdbId").GetInt32();
 
             var payload = new
@@ -119,8 +133,10 @@ public class SonarrRequestProvider : IRequestProvider
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
             var response = await client.PostAsync("api/v3/series", content, cancellationToken);
+            if (response.IsSuccessStatusCode) return true;
 
-            return response.IsSuccessStatusCode;
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            return response.StatusCode == System.Net.HttpStatusCode.BadRequest && body.Contains("SeriesExistsValidator", StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
