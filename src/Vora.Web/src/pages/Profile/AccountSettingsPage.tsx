@@ -18,6 +18,7 @@ import PlexImportPanel from '../../components/LibraryMigration/PlexImportPanel';
 import LinkedSignIns from '../../components/Account/LinkedSignIns';
 import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
 import { errorDetail } from '../../utils/apiError';
+import { MOVIE_RATINGS, TV_RATINGS } from '../../utils/contentRatings';
 export default function AccountSettingsPage() {
     const { serverId } = useParams<{ serverId?: string }>();
     const [user, setUser] = useState<UserVM | null>(null);
@@ -494,7 +495,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                     <div>
                                         <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">Movies</label>
                                         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
-                                            {['G', 'PG', 'PG-13', 'R', 'NC-17'].map(rating => (
+                                            {MOVIE_RATINGS.map(rating => (
                                                 <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedMovieRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
                                                     <input type="checkbox" className="hidden" checked={editAllowedMovieRatings.includes(rating)} onChange={(e) => setEditAllowedMovieRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
                                                     {rating}
@@ -506,7 +507,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                     <div>
                                         <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">TV Shows</label>
                                         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
-                                            {['TV-Y', 'TV-Y7', 'TV-G', 'TV-PG', 'TV-14', 'TV-MA'].map(rating => (
+                                            {TV_RATINGS.map(rating => (
                                                 <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedTvRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
                                                     <input type="checkbox" className="hidden" checked={editAllowedTvRatings.includes(rating)} onChange={(e) => setEditAllowedTvRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
                                                     {rating}
