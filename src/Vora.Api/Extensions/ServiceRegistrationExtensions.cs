@@ -127,6 +127,7 @@ public static class ServiceRegistrationExtensions
                 "text/json",
                 "text/plain",
                 "text/vtt",
+                "application/vnd.apple.mpegurl",
                 "image/svg+xml",
                 "application/xml",
                 "application/rss+xml"

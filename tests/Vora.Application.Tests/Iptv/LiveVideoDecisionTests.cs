@@ -63,12 +63,12 @@ public class LiveVideoDecisionTests
     }
 
     [Fact]
-    public void An_encode_for_a_live_remux_carries_its_shorter_segment_length()
+    public void A_live_encode_cuts_two_second_segments_so_a_channel_starts_after_four_seconds_of_video()
     {
         var format = new LiveVideoFormat("mpeg2video", "Main", 8, 1080, 29.97, true);
 
-        LiveVideoDecision.EncodeFor(format, LiveVideoLimits.Default).SegmentSeconds.Should().Be(4);
-        LiveVideoDecision.EncodeFor(format, LiveVideoLimits.Default, segmentSeconds: 2).SegmentSeconds.Should().Be(2);
+        LiveVideoDecision.TimeshiftSegmentSeconds.Should().Be(IptvManager.LiveRemuxSegmentSeconds);
+        LiveVideoDecision.EncodeFor(format, LiveVideoLimits.Default).SegmentSeconds.Should().Be(2);
         LiveVideoDecision.EncodeFor(format, LiveVideoLimits.Default).Deinterlace.Should().BeTrue();
     }
 
