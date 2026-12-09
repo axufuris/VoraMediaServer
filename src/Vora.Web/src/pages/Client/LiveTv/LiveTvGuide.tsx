@@ -696,7 +696,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     <div style={{ height: `${totalHeight}px`, position: 'relative' }}>
                         <div style={{ transform: `translateY(${offsetY}px)`, position: 'absolute', top: 0, left: 0, right: 0 }}>
                             <div
-                                className="pointer-events-none absolute bottom-0 top-0 z-30 w-0.5"
+                                className="pointer-events-none absolute bottom-0 top-0 z-10 w-0.5"
                                 style={{
                                     left: `${channelColumnWidth + currentTimelineX}px`,
                                     height: `${visibleCount * ROW_HEIGHT}px`,
