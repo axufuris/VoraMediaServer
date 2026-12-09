@@ -52,6 +52,9 @@ public static class LibraryEndpoints
         group.MapPost("/{id:guid}/analyze", QueueAnalyzeAsync)
             .Produces(StatusCodes.Status202Accepted);
 
+        group.MapPost("/{id:guid}/markers/remove", QueueRemoveMarkersAsync)
+            .Produces(StatusCodes.Status202Accepted);
+
         group.MapGet("/{id:guid}/marker-coverage", GetMarkerCoverageAsync)
             .Produces<MarkerCoverageVM>(StatusCodes.Status200OK);
 
@@ -114,6 +117,14 @@ public static class LibraryEndpoints
     {
         var library = await manager.GetLibraryByIdAsync(id);
         taskQueue.QueueRefreshLibraryMetadata(id, library?.Name, forceOverride: force);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> QueueRemoveMarkersAsync(Guid id, ITaskQueueManager taskQueue, ILibraryManager manager)
+    {
+        var library = await manager.GetLibraryByIdAsync(id);
+        if (library == null) return Results.NotFound();
+        taskQueue.QueueRemoveLibraryMarkers(id, library.Name);
         return Results.Accepted();
     }
 

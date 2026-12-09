@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { libraryService, type MediaLibrary } from '../../../api/Media/libraryService';
 import { libraryAdminService, type MarkerCoverageVM, type ThumbnailCoverageVM } from '../../../api/Media/libraryAdminService';
@@ -11,6 +11,7 @@ import MinimumCollectionSizeField from '../../../components/Admin/Libraries/Mini
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
 import { errorDetail } from '../../../utils/apiError';
+import { useSignalREvent } from '../../../hooks/useSignalREvent';
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
     return <h2 className="text-base font-semibold text-[var(--vora-text-primary)] pb-2 border-b border-[var(--vora-border-subtle)]">{children}</h2>;
@@ -90,6 +91,26 @@ function MarkerCoverageCard({ libraryId, libraryType, serverId }: { libraryId: s
         void loadRef.current();
     }, [libraryId, serverId, isVideoType]);
 
+    useSignalREvent<string>('LibraryUpdated', useCallback((updatedId: string) => {
+        if (updatedId === libraryId) void loadRef.current();
+    }, [libraryId]));
+
+    const removeMarkers = async () => {
+        const ok = await dialog.confirm({
+            title: 'Delete markers?',
+            message: 'This deletes every intro, recap, preview and credits marker in this library, so players stop offering Skip Intro and Skip Credits here. Markers you edited by hand (locked) are kept. Analyze library finds them again while detection is turned on.',
+            confirmText: 'Delete markers',
+        });
+        if (!ok) return;
+        try {
+            await libraryAdminService.removeLibraryMarkers(libraryId, serverId);
+            void dialog.alert({ title: 'Deleting markers', message: 'The markers are being deleted in the background. The counts update when it finishes.' });
+        } catch (err) {
+            console.error(err);
+            void dialog.alert({ title: 'Error', message: 'Failed to start deleting the markers.' });
+        }
+    };
+
     if (!isVideoType) return null;
     if (!coverage && !loading) return null;
 
@@ -112,6 +133,7 @@ function MarkerCoverageCard({ libraryId, libraryType, serverId }: { libraryId: s
                     </button>
                     <button type="button" onClick={() => analyze(false)} className="vora-button-secondary text-xs">Analyze library</button>
                     <button type="button" onClick={() => analyze(true)} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-warning-soft)] text-[var(--vora-warning-text)] hover:bg-[var(--vora-warning-500)] hover:text-[var(--vora-bg-canvas)]">Re-analyze all</button>
+                    <button type="button" onClick={removeMarkers} disabled={!coverage || coverage.itemsWithAnyMarker === 0} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed">Delete markers</button>
                 </div>
             </div>
             {coverage && coverage.totalItems === 0 ? (
@@ -131,7 +153,7 @@ function MarkerCoverageCard({ libraryId, libraryType, serverId }: { libraryId: s
                 <div className="vora-skeleton h-24" />
             )}
             <p className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>
-                Counts are over movies + episodes only. Items with locked markers are skipped by automatic re-analysis and keep whatever markers were last saved.
+                Counts are over movies + episodes only. Items with locked markers are skipped by automatic re-analysis and keep whatever markers were last saved. Turning detection off keeps the markers already found; "Delete markers" removes them (locked ones stay).
             </p>
         </div>
     );
@@ -166,6 +188,28 @@ function ThumbnailCoverageCard({ libraryId, libraryType, enabled, serverId }: { 
     useEffect(() => {
         void loadRef.current();
     }, [libraryId, serverId, isVideoType]);
+
+    useSignalREvent<string>('LibraryUpdated', useCallback((updatedId: string) => {
+        if (updatedId === libraryId) void loadRef.current();
+    }, [libraryId]));
+
+    const removeThumbnails = async () => {
+        const ok = await dialog.confirm({
+            title: 'Delete thumbnails?',
+            message: enabled
+                ? 'This deletes every preview thumbnail in this library, so the scrub bar shows no previews here. Thumbnails are still turned on for this library, so the next daily pass makes them again; turn the setting off first to keep them gone.'
+                : 'This deletes every preview thumbnail in this library, so the scrub bar shows no previews here.',
+            confirmText: 'Delete thumbnails',
+        });
+        if (!ok) return;
+        try {
+            await libraryAdminService.removeLibraryThumbnails(libraryId, serverId);
+            void dialog.alert({ title: 'Deleting thumbnails', message: 'The thumbnails are being deleted in the background. The counts update when it finishes.' });
+        } catch (err) {
+            console.error(err);
+            void dialog.alert({ title: 'Error', message: 'Failed to start deleting the thumbnails.' });
+        }
+    };
 
     const regenerate = async (force: boolean) => {
         if (force) {
@@ -204,6 +248,7 @@ function ThumbnailCoverageCard({ libraryId, libraryType, enabled, serverId }: { 
                     <button type="button" onClick={() => regenerate(true)} disabled={regenerating || !enabled} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-warning-soft)] text-[var(--vora-warning-text)] hover:bg-[var(--vora-warning-500)] hover:text-[var(--vora-bg-canvas)] disabled:opacity-50" title={enabled ? 'Redo every item, including ones that already have thumbnails' : 'Enable the checkbox in library settings first'}>
                         {regenerating ? 'Queued…' : 'Regenerate all'}
                     </button>
+                    <button type="button" onClick={removeThumbnails} disabled={!coverage || coverage.withThumbnails === 0} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed">Delete thumbnails</button>
                 </div>
             </div>
             {!enabled && (
@@ -223,7 +268,7 @@ function ThumbnailCoverageCard({ libraryId, libraryType, enabled, serverId }: { 
                 <div className="vora-skeleton h-20" />
             )}
             <p className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>
-                Generation runs daily at the time set in System Settings → Video Preview Thumbnails. Items with locked thumbnails are skipped. "Regenerate missing" fills the gaps; "Regenerate all" redoes every item. Both carry on where they stopped if the server restarts.
+                Generation runs daily at the time set in System Settings → Video Preview Thumbnails. Items with locked thumbnails are skipped. "Regenerate missing" fills the gaps; "Regenerate all" redoes every item. Both carry on where they stopped if the server restarts. Turning thumbnails off for this library deletes them; "Delete thumbnails" does the same without changing the setting.
             </p>
         </div>
     );

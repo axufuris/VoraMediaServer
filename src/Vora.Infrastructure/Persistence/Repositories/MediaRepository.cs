@@ -1218,6 +1218,37 @@ public partial class MediaRepository : IMediaRepository
         }
     }
 
+    public async Task<int> RemoveLibraryMarkersAsync(Guid libraryId, CancellationToken cancellationToken = default)
+    {
+        var items = await _context.MediaItems
+            .AsNoTracking()
+            .Where(m =>
+                (m is Movie && m.LibraryId == libraryId) ||
+                (m is Episode && ((Episode)m).Season.TvShow.LibraryId == libraryId))
+            .Select(m => new { m.Id, m.LockedFields })
+            .ToListAsync(cancellationToken);
+
+        var unlocked = items
+            .Where(i => !i.LockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase))
+            .Select(i => i.Id)
+            .ToList();
+
+        var removed = 0;
+        foreach (var chunk in unlocked.Chunk(1000))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var tx = await _context.Database.BeginTransactionAsync(cancellationToken);
+            removed += await _context.Set<MediaItemMarker>()
+                .Where(m => chunk.Contains(m.MediaItemId))
+                .ExecuteDeleteAsync(cancellationToken);
+            await _context.MediaItems
+                .Where(m => chunk.Contains(m.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null), cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        }
+        return removed;
+    }
+
     public async Task<List<MediaItemMarker>> GetMarkersForSeasonAsync(Guid seasonId)
     {
         return await _context.Set<MediaItemMarker>()

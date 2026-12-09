@@ -66,6 +66,7 @@ public class TaskRecipeRoundTripTests
             q => q.QueueLibraryThumbnails(Library, "Movies", LibraryThumbnailReason.Addition)),
         new(nameof(ITaskQueueManager.QueueLibraryThumbnails), q => q.QueueLibraryThumbnails(Library, "Movies", LibraryThumbnailReason.Force, Since)),
         new(nameof(ITaskQueueManager.QueueRemoveLibraryVideoThumbnails), q => q.QueueRemoveLibraryVideoThumbnails(Library, "Movies")),
+        new(nameof(ITaskQueueManager.QueueRemoveLibraryMarkers), q => q.QueueRemoveLibraryMarkers(Library, "Movies")),
         new(nameof(ITaskQueueManager.QueueGenerateMediaItemVideoThumbnails), q => q.QueueGenerateMediaItemVideoThumbnails(Item, "Heat", true)),
         new(nameof(ITaskQueueManager.QueuePreExtractMediaItemSubtitles), q => q.QueuePreExtractMediaItemSubtitles(Item, "Heat", Library)),
         new(nameof(ITaskQueueManager.QueuePreExtractLibrarySubtitles), q => q.QueuePreExtractLibrarySubtitles(Library, "Movies")),
