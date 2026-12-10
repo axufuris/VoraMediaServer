@@ -111,6 +111,7 @@ public class LibraryMigrationRepository : ILibraryMigrationRepository
         {
             if (byItem.TryGetValue(entry.MediaItemId, out var state))
             {
+                if (WatchedInVoraSince(state, entry)) continue;
                 state.IsPlayed = entry.IsPlayed;
                 state.ResumePositionSeconds = entry.ResumePositionSeconds;
                 if (entry.LastPlayedAt.HasValue)
@@ -126,12 +127,33 @@ public class LibraryMigrationRepository : ILibraryMigrationRepository
                     MediaItemId = entry.MediaItemId,
                     IsPlayed = entry.IsPlayed,
                     ResumePositionSeconds = entry.ResumePositionSeconds,
-                    LastPlayedAt = entry.LastPlayedAt ?? DateTime.UtcNow
+                    LastPlayedAt = entry.LastPlayedAt ?? ImportedWatchStates.Stamp(DateTime.UtcNow)
                 });
             }
         }
 
         await _context.SaveChangesAsync();
+    }
+
+    private static bool WatchedInVoraSince(UserMediaState state, WatchStateUpsert entry) =>
+        !ImportedWatchStates.CameFromAnImport(state.LastPlayedAt)
+        && (entry.LastPlayedAt is not DateTime plexAt || state.LastPlayedAt > plexAt);
+
+    public async Task<int> ClearImportedWatchStatesAsync(Guid profileId, IReadOnlyCollection<Guid> mediaItemIds)
+    {
+        if (mediaItemIds.Count == 0) return 0;
+
+        var cleared = 0;
+        foreach (var chunk in mediaItemIds.Distinct().Chunk(1000))
+        {
+            var ids = chunk.ToArray();
+            cleared += await _context.Database.ExecuteSqlAsync($"""
+                DELETE FROM "UserMediaStates"
+                WHERE "ProfileId" = {profileId} AND "MediaItemId" = ANY({ids})
+                  AND "LastPlayedAt" = date_trunc('second', "LastPlayedAt")
+                """);
+        }
+        return cleared;
     }
 
     public async Task<IReadOnlyCollection<Guid>> BulkSetAdminRatingsAsync(IReadOnlyCollection<RatingUpsert> entries)

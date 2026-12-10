@@ -77,6 +77,7 @@ export interface LibraryMigrationUserStatusVM {
     watchStatesFetched: number;
     watchStatesImported: number;
     watchStatesMerged: number;
+    watchStatesCleared?: number;
     ratingsFetched: number;
     ratingsImported: number;
     ratingsMerged: number;

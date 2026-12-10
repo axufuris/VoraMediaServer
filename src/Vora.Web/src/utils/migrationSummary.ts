@@ -1,7 +1,7 @@
 import type { LibraryMigrationUserStatusVM } from '../api/LibraryMigration/libraryImportService';
 
 type ImportCounts = Pick<LibraryMigrationUserStatusVM,
-    'watchStatesFetched' | 'watchStatesImported' | 'watchStatesMerged' | 'ratingsFetched' | 'ratingsImported' | 'ratingsMerged'>;
+    'watchStatesFetched' | 'watchStatesImported' | 'watchStatesMerged' | 'watchStatesCleared' | 'ratingsFetched' | 'ratingsImported' | 'ratingsMerged'>;
 
 const number = (value: number) => value.toLocaleString('en-US');
 
@@ -21,6 +21,7 @@ function kindSummary(label: string, fetched: number, imported: number, merged: n
 export function migrationSummary(counts: ImportCounts, watchLabel = 'Watch states'): string {
     return [
         kindSummary(watchLabel, counts.watchStatesFetched, counts.watchStatesImported, counts.watchStatesMerged),
+        (counts.watchStatesCleared ?? 0) > 0 ? `${number(counts.watchStatesCleared ?? 0)} marked unwatched again to match Plex` : null,
         kindSummary('Ratings', counts.ratingsFetched, counts.ratingsImported, counts.ratingsMerged),
     ].filter(Boolean).join(' · ');
 }
