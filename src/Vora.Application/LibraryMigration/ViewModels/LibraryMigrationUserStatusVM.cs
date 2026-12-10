@@ -19,6 +19,7 @@ public class LibraryMigrationUserStatusVM
     public int WatchStatesFetched { get; set; }
     public int WatchStatesImported { get; set; }
     public int WatchStatesMerged { get; set; }
+    public int WatchStatesCleared { get; set; }
     public int RatingsFetched { get; set; }
     public int RatingsImported { get; set; }
     public int RatingsMerged { get; set; }

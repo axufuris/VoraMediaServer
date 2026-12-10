@@ -40,6 +40,7 @@ public interface ILibraryMigrationRepository
     Task<List<EpisodeMatchRow>> FindEpisodeMatchesAsync(IReadOnlyCollection<string> showTmdbIds, IReadOnlyCollection<string> showImdbIds, IReadOnlyCollection<string> showTvdbIds);
     Task<List<MediaItemMatchRow>> FindEpisodeMatchesByOwnIdsAsync(IReadOnlyCollection<string> tmdbIds, IReadOnlyCollection<string> imdbIds, IReadOnlyCollection<string> tvdbIds);
     Task BulkUpsertWatchStatesAsync(Guid profileId, IReadOnlyCollection<WatchStateUpsert> entries);
+    Task<int> ClearImportedWatchStatesAsync(Guid profileId, IReadOnlyCollection<Guid> mediaItemIds);
     Task BulkUpsertRatingsAsync(Guid profileId, IReadOnlyCollection<RatingUpsert> entries);
     Task<IReadOnlyCollection<Guid>> BulkSetAdminRatingsAsync(IReadOnlyCollection<RatingUpsert> entries);
 }

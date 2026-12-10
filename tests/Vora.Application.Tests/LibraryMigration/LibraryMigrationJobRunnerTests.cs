@@ -115,6 +115,36 @@ public class LibraryMigrationJobRunnerTests
     }
 
     [Fact]
+    public async Task A_title_Plex_has_unwatched_now_is_cleared_unless_another_Plex_entry_for_it_is_watched()
+    {
+        var showIds = new RemoteExternalIdsDto { TmdbId = "126027" };
+        var nextEpisodeId = Guid.NewGuid();
+        _repository.FindEpisodeMatchesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>())
+            .Returns(new List<EpisodeMatchRow>
+            {
+                new() { Id = _doubleEpisodeId, ShowTmdbId = "126027", SeasonNumber = 5, EpisodeNumber = 9, EndEpisodeNumber = 10 },
+                new() { Id = nextEpisodeId, ShowTmdbId = "126027", SeasonNumber = 5, EpisodeNumber = 11 },
+            });
+        _plex.FetchUserDataAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<RemoteSyncScopeDto>(), Arg.Any<CancellationToken>())
+            .Returns(new RemoteUserDataDto
+            {
+                WatchStates = [new RemoteWatchStateDto { Kind = RemoteMediaKind.Episode, ExternalIds = showIds, SeasonNumber = 5, EpisodeNumber = 10, IsPlayed = true }],
+                Unwatched =
+                [
+                    new RemoteWatchStateDto { Kind = RemoteMediaKind.Episode, ExternalIds = showIds, SeasonNumber = 5, EpisodeNumber = 9 },
+                    new RemoteWatchStateDto { Kind = RemoteMediaKind.Episode, ExternalIds = showIds, SeasonNumber = 5, EpisodeNumber = 11 },
+                ],
+                Ratings = [],
+            });
+        _repository.ClearImportedWatchStatesAsync(_profileId, Arg.Any<IReadOnlyCollection<Guid>>()).Returns(1);
+
+        var user = (await RunAsync(setAdminRatings: false)).Users.Single();
+
+        await _repository.Received(1).ClearImportedWatchStatesAsync(_profileId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { nextEpisodeId })));
+        user.WatchStatesCleared.Should().Be(1);
+    }
+
+    [Fact]
     public async Task A_Plex_server_Vora_cannot_reach_fails_the_job_with_the_reason()
     {
         _plex.FindReachableConnectionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

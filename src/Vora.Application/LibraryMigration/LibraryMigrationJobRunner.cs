@@ -296,6 +296,7 @@ public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
         var watchSkipped = 0;
         var ratingsSkipped = 0;
         var watchMerged = 0;
+        var watchCleared = 0;
         var ratingsMerged = 0;
         var skippedSamples = new List<string>();
         var watchUpserts = new List<WatchStateUpsert>();
@@ -315,6 +316,18 @@ public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
                 .Select(g => MergeWatchStates(g.Key, g.Select(x => x.State))));
             watchMerged = matchedWatch.Count - watchUpserts.Count;
             await repository.BulkUpsertWatchStatesAsync(mapping.ProfileId, watchUpserts);
+
+            var watchedOnPlex = watchUpserts.Select(w => w.MediaItemId).ToHashSet();
+            var unwatchedOnPlex = userData.Unwatched
+                .Select(u => MatchEntry(u.Kind, u.ExternalIds, u.EpisodeIds, u.SeasonNumber, u.EpisodeNumber))
+                .OfType<Guid>()
+                .Where(id => !watchedOnPlex.Contains(id))
+                .ToList();
+            watchCleared = await repository.ClearImportedWatchStatesAsync(mapping.ProfileId, unwatchedOnPlex);
+            if (watchCleared > 0)
+            {
+                _logger.LogInformation("Library import job {JobId}: {Count} title(s) an earlier import marked watched are unwatched on Plex now and were cleared.", jobId, watchCleared);
+            }
         }
 
         if (input.IncludeRatings)
@@ -354,6 +367,7 @@ public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
             u.State = LibraryMigrationUserState.Completed;
             u.WatchStatesImported = watchUpserts.Count;
             u.WatchStatesMerged = watchMerged;
+            u.WatchStatesCleared = watchCleared;
             u.RatingsImported = ratingUpserts.Count;
             u.RatingsMerged = ratingsMerged;
             u.Skipped = watchSkipped + ratingsSkipped;
@@ -565,6 +579,7 @@ public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
                 WatchStatesFetched = u.WatchStatesFetched,
                 WatchStatesImported = u.WatchStatesImported,
                 WatchStatesMerged = u.WatchStatesMerged,
+                WatchStatesCleared = u.WatchStatesCleared,
                 RatingsFetched = u.RatingsFetched,
                 RatingsImported = u.RatingsImported,
                 RatingsMerged = u.RatingsMerged,

@@ -470,28 +470,30 @@ public class PlexLibrarySyncProvider : ILibrarySyncProvider
         var sections = allSections.Where(s => selectedKeys.Contains(s.Key)).ToList();
 
         var watchStates = new List<RemoteWatchStateDto>();
+        var unwatched = new List<RemoteWatchStateDto>();
         var ratings = new List<RemoteRatingDto>();
 
         foreach (var section in sections)
         {
             if (section.Type == "movie")
             {
-                await WalkSectionAsync(client, baseUri, userAccessToken, clientIdentifier, section.Key, type: null, RemoteMediaKind.Movie, scope, showExternalIds: null, watchStates, ratings, cancellationToken);
+                await WalkSectionAsync(client, baseUri, userAccessToken, clientIdentifier, section.Key, type: null, RemoteMediaKind.Movie, scope, showExternalIds: null, watchStates, unwatched, ratings, cancellationToken);
             }
             else if (section.Type == "show")
             {
                 var showExternalIds = await FetchShowExternalIdsAsync(client, baseUri, userAccessToken, clientIdentifier, section.Key, cancellationToken);
-                await WalkSectionAsync(client, baseUri, userAccessToken, clientIdentifier, section.Key, type: 4, RemoteMediaKind.Episode, scope, showExternalIds, watchStates, ratings, cancellationToken);
+                await WalkSectionAsync(client, baseUri, userAccessToken, clientIdentifier, section.Key, type: 4, RemoteMediaKind.Episode, scope, showExternalIds, watchStates, unwatched, ratings, cancellationToken);
             }
         }
 
         _logger.LogInformation(
-            "Plex fetch: {SelectedSections}/{AllSections} sections matched; collected {WatchCount} watch states and {RatingCount} ratings.",
-            sections.Count, allSections.Count, watchStates.Count, ratings.Count);
+            "Plex fetch: {SelectedSections}/{AllSections} sections matched; collected {WatchCount} watch states, {UnwatchedCount} unwatched titles and {RatingCount} ratings.",
+            sections.Count, allSections.Count, watchStates.Count, unwatched.Count, ratings.Count);
 
         return new RemoteUserDataDto
         {
             WatchStates = watchStates,
+            Unwatched = unwatched,
             Ratings = ratings
         };
     }
@@ -550,6 +552,7 @@ public class PlexLibrarySyncProvider : ILibrarySyncProvider
         RemoteSyncScopeDto scope,
         IReadOnlyDictionary<string, RemoteExternalIdsDto>? showExternalIds,
         List<RemoteWatchStateDto> watchStates,
+        List<RemoteWatchStateDto> unwatched,
         List<RemoteRatingDto> ratings,
         CancellationToken cancellationToken)
     {
@@ -604,7 +607,7 @@ public class PlexLibrarySyncProvider : ILibrarySyncProvider
             foreach (var item in metadata.EnumerateArray())
             {
                 pageCount++;
-                ProjectMetadataItem(item, kind, scope, showExternalIds, watchStates, ratings);
+                ProjectMetadataItem(item, kind, scope, showExternalIds, watchStates, unwatched, ratings);
             }
 
             start += pageCount;
@@ -615,7 +618,7 @@ public class PlexLibrarySyncProvider : ILibrarySyncProvider
         }
     }
 
-    private static void ProjectMetadataItem(JsonElement item, RemoteMediaKind kind, RemoteSyncScopeDto scope, IReadOnlyDictionary<string, RemoteExternalIdsDto>? showExternalIds, List<RemoteWatchStateDto> watchStates, List<RemoteRatingDto> ratings)
+    private static void ProjectMetadataItem(JsonElement item, RemoteMediaKind kind, RemoteSyncScopeDto scope, IReadOnlyDictionary<string, RemoteExternalIdsDto>? showExternalIds, List<RemoteWatchStateDto> watchStates, List<RemoteWatchStateDto> unwatched, List<RemoteRatingDto> ratings)
     {
         RemoteExternalIdsDto externalIds;
         RemoteExternalIdsDto? episodeIds = null;
@@ -657,7 +660,18 @@ public class PlexLibrarySyncProvider : ILibrarySyncProvider
                 ? lvProp.GetInt64()
                 : 0;
 
-            if (viewCount > 0 || viewOffsetMs > 0 || lastViewedUnix > 0)
+            if (viewCount == 0 && viewOffsetMs == 0 && lastViewedUnix == 0)
+            {
+                unwatched.Add(new RemoteWatchStateDto
+                {
+                    ExternalIds = externalIds,
+                    EpisodeIds = episodeIds,
+                    Kind = kind,
+                    SeasonNumber = seasonNumber,
+                    EpisodeNumber = episodeNumber
+                });
+            }
+            else
             {
                 watchStates.Add(new RemoteWatchStateDto
                 {
