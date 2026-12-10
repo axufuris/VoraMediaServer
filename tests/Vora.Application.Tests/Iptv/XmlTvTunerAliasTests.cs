@@ -71,6 +71,32 @@ public class XmlTvTunerAliasTests
     }
 
     [Fact]
+    public async Task A_tuner_channel_7_1_and_a_guide_channel_71_from_another_source_are_different_channels()
+    {
+        var xml = Feed(
+            "<channel id=\"71\"><display-name>Fast 71</display-name></channel><channel id=\"7-1\"><display-name>WABC</display-name></channel>",
+            ("71", "Fast channel show"), ("7-1", "Local News"));
+
+        var parsed = await ParseAsync(xml, [Tuner("7.1", "WABC-HD"), Provider("71", "Fast 71")]);
+
+        parsed["7.1"].Select(p => p.Title).Should().Equal("Local News");
+        parsed["71"].Select(p => p.Title).Should().Equal("Fast channel show");
+    }
+
+    [Theory]
+    [InlineData("7.1", "7.1")]
+    [InlineData("7-1", "7.1")]
+    [InlineData("7_1", "7.1")]
+    [InlineData("71", "71")]
+    [InlineData("CNN.us", "CNNus")]
+    [InlineData("ESPN2.us", "ESPN2us")]
+    [InlineData("bbc-one.uk", "bbconeuk")]
+    public void Ids_lose_their_punctuation_but_a_channel_number_keeps_the_dot_between_its_digits(string id, string expected)
+    {
+        XmlTvParser.NormalizeId(id).Should().Be(expected);
+    }
+
+    [Fact]
     public async Task Ordinary_playlist_channels_are_never_matched_by_display_name()
     {
         var xml = Feed("<channel id=\"abc-nyc\"><display-name>WABC-DT</display-name><display-name>7.1</display-name></channel>", ("abc-nyc", "Local News"));

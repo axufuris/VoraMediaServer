@@ -165,10 +165,18 @@ internal static class XmlTvParser
         }
     }
 
-    private static string NormalizeId(string id)
+    internal static string NormalizeId(string id)
     {
         if (string.IsNullOrWhiteSpace(id)) return string.Empty;
-        return new string(id.Where(char.IsLetterOrDigit).ToArray());
+
+        var normalized = new System.Text.StringBuilder(id.Length);
+        for (var i = 0; i < id.Length; i++)
+        {
+            var c = id[i];
+            if (char.IsLetterOrDigit(c)) normalized.Append(c);
+            else if (normalized.Length > 0 && char.IsDigit(normalized[^1]) && i + 1 < id.Length && char.IsDigit(id[i + 1])) normalized.Append('.');
+        }
+        return normalized.ToString();
     }
 
     private static string StripQualitySuffix(string id)
