@@ -117,6 +117,8 @@ The marker scan, thumbnails and DVR post-processing already retried a failed har
 
 ## The container
 
+**arm64.** Release images are also built for `linux/arm64` (`deploy-prod.yml`; QA stays amd64). The Dockerfile's .NET and React stages run on the build machine's own platform (`--platform=$BUILDPLATFORM`) and produce portable output, so only the final stage's package installs run under QEMU, a few minutes. None of the accelerators above exist on ARM, so Auto finds nothing and Vora transcodes with `libx264` (checked on an emulated arm64 build: a 10-bit HEVC file played in Edge as a CPU H.264 transcode). The arm64 jellyfin-ffmpeg already carries Rockchip's `rkmpp` decoders and `h264_rkmpp` / `hevc_rkmpp` encoders, the RGA filters (`scale_rkrga`, `overlay_rkrga`) and `tonemap_opencl`, which is what a Rockchip accelerator would build on.
+
 jellyfin-ffmpeg ships the Intel (`iHD`, `i965`) and AMD (`radeonsi`) VA-API drivers, Intel's oneVPL runtime, and Mesa's Vulkan drivers, so the image needs nothing extra. The host passes the render nodes in (`--device=/dev/dri`). `entrypoint.sh` adds `vora` to the group that owns each render node (creating `vora-gpu-<gid>` when the GID has no name), runs the app with `gosu vora` so those supplementary groups apply (`gosu vora:vora` drops them), and warns at startup about a node `vora` still can't open, such as one owned by root's group.
 
 ## Admin UI

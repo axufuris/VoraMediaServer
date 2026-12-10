@@ -102,15 +102,12 @@ jobs:
             VORA_COMMIT=${{ github.sha }}
           secrets: |
             sixlabors_license=${{ secrets.SIXLABORS_LICENSE_KEY }}
-          # amd64-only. Our deploy targets (Unraid, generic Linux, Windows via
-          # Docker) are all x86-64. Building linux/arm64 here runs under QEMU
-          # emulation on the amd64 runner and dominates build time (5-10x
-          # slower, since the Dockerfile compiles .NET + the React app from
-          # source). To also publish an arm64 image (e.g. Raspberry Pi), append
-          # ",linux/arm64" below — the QEMU step above is left in place so this
-          # is a one-line change. For frequent arm64 builds, prefer a native
-          # ubuntu-24.04-arm runner matrix over emulation.
-          platforms: linux/amd64
+          # One tag, two images: Docker pulls the one for the host. The .NET and
+          # React stages build on the runner's own platform ($BUILDPLATFORM in the
+          # Dockerfile) and produce portable output, so only the final stage's
+          # apt installs run under QEMU for arm64. arm64 transcodes on the CPU:
+          # the NVIDIA, Quick Sync and VAAPI paths are x86 hardware.
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -166,6 +163,9 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name }}
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -202,7 +202,7 @@ jobs:
           build-args: |
             VORA_VERSION=${{ steps.version.outputs.value }}
             VORA_COMMIT=${{ github.sha }}
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
