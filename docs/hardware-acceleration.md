@@ -4,7 +4,7 @@ Which GPU decodes and encodes video, how Vora finds it, and what happens when it
 
 ## The setting
 
-`ServerSetting.HardwareAccelerationType` (`Auto`, `Nvidia`, `QuickSync`, `Vaapi`, `Off`; stored as an integer, sent as a string) picks the kind of GPU. `HardwareTranscodingDevice` picks which one: `Auto`, a CUDA index (`"0"`) for NVIDIA, or a render node (`/dev/dri/renderD128`) for Intel and AMD. The older switches still apply on top:
+`ServerSetting.HardwareAccelerationType` (`Auto`, `Nvidia`, `QuickSync`, `Vaapi`, `Rockchip`, `Off`; stored as an integer, sent as a string) picks the kind of GPU. `HardwareTranscodingDevice` picks which one: `Auto`, a CUDA index (`"0"`) for NVIDIA, or a render node (`/dev/dri/renderD128`) for Intel and AMD. The older switches still apply on top:
 
 | Switch | Gates |
 |---|---|
@@ -46,9 +46,10 @@ Each place that encodes keeps its own record of what it is running and reports i
 | NVIDIA | `-c:v h264_nvenc [-gpu N]` |
 | Quick Sync | VAAPI device, `qsv=qs@va`, `format=nv12,hwupload,hwmap=derive_device=qsv,format=qsv`, `h264_qsv` |
 | VAAPI | VAAPI device, `format=nv12,hwupload`, `h264_vaapi` |
+| Rockchip | `-init_hw_device rkmpp=rk`, `format=nv12,hwupload,scale_rkrga=w=640:h=360:format=nv12`, `h264_rkmpp` (so the encoder and the RGA scaler are both proven) |
 | Vulkan tone mapping (AMD only) | the transcode's `libplacebo` chain on an uploaded P010 frame |
 
-**Auto** tries NVIDIA (only when an NVIDIA GPU was found), then Quick Sync on each Intel node, then VAAPI on each node, and keeps the first that passes. A pinned device narrows it: a CUDA index tries only NVIDIA, a render node only that node. Results are cached per probe and per device; `HardwareDetectionWorker` resolves the saved setting at startup so the first stream doesn't wait, and logs the outcome. **Test hardware** (`POST /api/settings/hardware/test`) re-runs the probe fresh and replaces the cached result, so fixing permissions and pressing Test is enough.
+**Auto** tries NVIDIA (only when an NVIDIA GPU was found), then Rockchip (only when `/dev/mpp_service` exists), then Quick Sync on each Intel node, then VAAPI on each node, and keeps the first that passes. A pinned device narrows it: a CUDA index tries only NVIDIA, a render node only that node. Results are cached per probe and per device; `HardwareDetectionWorker` resolves the saved setting at startup so the first stream doesn't wait, and logs the outcome. **Test hardware** (`POST /api/settings/hardware/test`) re-runs the probe fresh and replaces the cached result, so fixing permissions and pressing Test is enough.
 
 ## Transcode pipelines
 
@@ -105,6 +106,16 @@ The SDR row is issue #145. A YTS re-encode kept the Dolby Vision record but not 
 
 A **remux** (`-c:v copy`) never touches the GPU.
 
+## Rockchip
+
+The RK35xx video processor, through jellyfin-ffmpeg's `rkmpp` and RGA (`GpuDeviceDiscovery.FindRockchip`: `/dev/mpp_service`, one `GpuDevice` of vendor `Rockchip`; the board's `/dev/dri` nodes, whose vendor isn't a PCI one, are then left out of the list). The kernel must be Rockchip's vendor one. **Not run on hardware yet**: built from jellyfin-ffmpeg's own options and Jellyfin's pipeline, with the argument lists pinned by `RockchipArgumentTests`. A failure ends in the CPU retry below.
+
+- **Playback:** `-hwaccel rkmpp -hwaccel_output_format drm_prime`, `scale_rkrga` (to `nv12`), `h264_rkmpp` / `hevc_rkmpp`; `-rc_mode VBR` with a bitrate cap, `-rc_mode CQP -qp_init 23` without.
+- **HDR:** the encoder is 8-bit, so a transcode never keeps HDR (`EncodesHdr` is false and no 10-bit probe runs). RGA scales to `p010` (downscaled to 1080p by the usual HDR rule), then `hwdownload` and the CPU `zscale` tone map.
+- **Burn-in and decode-only:** the chip only encodes; decode and filters run on the CPU, since 10-bit frames brought back from the chip arrive in a packed format the CPU filters can't read.
+- **Live TV** `-rc_mode CQP -qp_init 28`, **DVR** the same after deinterlacing, **marker scan** `scale_rkrga` then `hwdownload`, **thumbnails** `-hwaccel rkmpp`.
+- **Container:** `/dev/mpp_service`, `/dev/rga`, `/dev/dri`, `/dev/dma_heap`; both entrypoints add `vora` to each node's group.
+
 ## When the GPU fails
 
 A GPU transcode that exits with an error now restarts on the CPU instead of leaving the session waiting for a segment that never comes. In `OnFFmpegExited`, a non-zero exit of the session's current launch (not one Vora killed for a seek or a stop) clears `TranscodeContext.Hardware` and sets `RetryingOnCpu` before the process leaves `_activeTranscodes`, so segment waiters keep waiting. `RetryOnCpuAsync` then relaunches on the CPU from the first segment not yet on disk. The session stays on the CPU for later seeks. A CPU failure is not retried.
@@ -117,7 +128,7 @@ The marker scan, thumbnails and DVR post-processing already retried a failed har
 
 ## The container
 
-**arm64.** Release images are also built for `linux/arm64` (`deploy-prod.yml`; QA stays amd64). The Dockerfile's .NET and React stages run on the build machine's own platform (`--platform=$BUILDPLATFORM`) and produce portable output, so only the final stage's package installs run under QEMU, a few minutes. None of the accelerators above exist on ARM, so Auto finds nothing and Vora transcodes with `libx264` (checked on an emulated arm64 build: a 10-bit HEVC file played in Edge as a CPU H.264 transcode). The arm64 jellyfin-ffmpeg already carries Rockchip's `rkmpp` decoders and `h264_rkmpp` / `hevc_rkmpp` encoders, the RGA filters (`scale_rkrga`, `overlay_rkrga`) and `tonemap_opencl`, which is what a Rockchip accelerator would build on.
+**arm64.** Release and QA images are also built for `linux/arm64` (`deploy-prod.yml`, `deploy-qa.yml`). The Dockerfile's .NET and React stages run on the build machine's own platform (`--platform=$BUILDPLATFORM`) and produce portable output, so only the final stage's package installs run under QEMU, a few minutes. NVIDIA, Quick Sync and VAAPI don't exist on ARM; without a Rockchip chip Auto finds nothing and Vora transcodes with `libx264` (checked on an emulated arm64 build: a 10-bit HEVC file played in Edge as a CPU H.264 transcode). The arm64 jellyfin-ffmpeg carries Rockchip's `rkmpp` decoders and encoders and the RGA filters, used as in *Rockchip* below.
 
 jellyfin-ffmpeg ships the Intel (`iHD`, `i965`) and AMD (`radeonsi`) VA-API drivers, Intel's oneVPL runtime, and Mesa's Vulkan drivers, so the image needs nothing extra. The host passes the render nodes in (`--device=/dev/dri`). `entrypoint.sh` adds `vora` to the group that owns each render node (creating `vora-gpu-<gid>` when the GID has no name), runs the app with `gosu vora` so those supplementary groups apply (`gosu vora:vora` drops them), and warns at startup about a node `vora` still can't open, such as one owned by root's group.
 

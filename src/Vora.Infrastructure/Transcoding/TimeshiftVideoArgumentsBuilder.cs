@@ -15,7 +15,7 @@ internal static class TimeshiftVideoArgumentsBuilder
 
     public static TimeshiftVideoArguments Build(LiveVideoEncode encode, HardwareAccelerator? encoder, int x264Preset = X264Presets.Default)
     {
-        var gpu = encoder is { Type: HardwareAccelerationType.Nvidia or HardwareAccelerationType.QuickSync or HardwareAccelerationType.Vaapi }
+        var gpu = encoder is { Type: HardwareAccelerationType.Nvidia or HardwareAccelerationType.QuickSync or HardwareAccelerationType.Vaapi or HardwareAccelerationType.Rockchip }
             ? encoder
             : null;
 
@@ -42,13 +42,14 @@ internal static class TimeshiftVideoArgumentsBuilder
         HardwareAccelerationType.Nvidia => ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "28", "-forced-idr", "1"],
         HardwareAccelerationType.QuickSync => ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", "28", "-forced_idr", "1"],
         HardwareAccelerationType.Vaapi => ["-c:v", "h264_vaapi", "-qp", "28"],
+        HardwareAccelerationType.Rockchip => ["-c:v", "h264_rkmpp", "-rc_mode", "CQP", "-qp_init", "28"],
         _ => ["-c:v", CpuEncoder, "-preset", X264Presets.Name(x264Preset), "-crf", "23"],
     };
 
     private static List<string> UploadFilters(HardwareAccelerator? gpu) => gpu?.Type switch
     {
         HardwareAccelerationType.Vaapi => ["format=nv12", "hwupload"],
-        HardwareAccelerationType.QuickSync => ["format=nv12"],
+        HardwareAccelerationType.QuickSync or HardwareAccelerationType.Rockchip => ["format=nv12"],
         _ => [],
     };
 }

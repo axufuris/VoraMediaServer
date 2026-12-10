@@ -7,7 +7,7 @@ namespace Vora.Infrastructure.Settings;
 
 internal sealed record GpuDevice(string Id, string Name, GpuVendor Vendor)
 {
-    public bool IsRenderNode => Id.StartsWith("/dev/", StringComparison.Ordinal);
+    public bool IsRenderNode => Id.StartsWith("/dev/dri/", StringComparison.Ordinal);
 }
 
 internal static partial class GpuDeviceDiscovery
@@ -19,8 +19,19 @@ internal static partial class GpuDeviceDiscovery
         "/usr/lib/wsl/lib/libcuda.so.1",
     ];
 
-    public static IReadOnlyList<GpuDevice> Discover() =>
-        [.. Safely(() => FindNvidiaGpus("/dev", RunNvidiaSmi(), CudaDriverPaths.Any(File.Exists))), .. Safely(() => FindRenderNodes("/dev/dri", "/sys/class/drm"))];
+    public const string RockchipDevice = "/dev/mpp_service";
+
+    public static IReadOnlyList<GpuDevice> Discover()
+    {
+        var rockchip = Safely(() => FindRockchip(RockchipDevice));
+        var renderNodes = Safely(() => FindRenderNodes("/dev/dri", "/sys/class/drm"));
+        if (rockchip.Count > 0) renderNodes = renderNodes.Where(node => node.Vendor != GpuVendor.Unknown).ToList();
+
+        return [.. Safely(() => FindNvidiaGpus("/dev", RunNvidiaSmi(), CudaDriverPaths.Any(File.Exists))), .. rockchip, .. renderNodes];
+    }
+
+    public static IReadOnlyList<GpuDevice> FindRockchip(string mppService) =>
+        File.Exists(mppService) ? [new GpuDevice(mppService, "Rockchip video processor", GpuVendor.Rockchip)] : [];
 
     private static IReadOnlyList<GpuDevice> Safely(Func<IReadOnlyList<GpuDevice>> find)
     {
@@ -108,6 +119,7 @@ internal static partial class GpuDeviceDiscovery
         GpuVendor.Intel => "Intel",
         GpuVendor.Amd => "AMD",
         GpuVendor.Nvidia => "NVIDIA",
+        GpuVendor.Rockchip => "Rockchip",
         _ => "Unknown"
     };
 

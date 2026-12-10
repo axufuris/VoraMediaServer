@@ -34,6 +34,7 @@ internal static class PlaybackArguments
         var decoder = encodingVideo ? hardware?.Accelerator : null;
         var encoder = encodingVideo && hardware is { Encode: true } ? hardware.Accelerator : null;
         var gpuPipeline = burnIn ? null : encoder;
+        if (decoder is { Type: HardwareAccelerationType.Rockchip } && gpuPipeline is null) decoder = null;
 
         bool wantsHdr = encodingVideo && isHdrSource && KeepsDynamicRange(decision.OutputHdrType);
         bool keepsHdr = KeepsHdr(decision, hardware);
@@ -227,6 +228,10 @@ internal static class PlaybackArguments
                 var qsv = new List<string> { "-c:v", encodeHevc ? "hevc_qsv" : "h264_qsv", "-preset", qsvPreset, "-forced_idr", "1" };
                 if (decision.BandwidthKbps <= 0) qsv.AddRange(["-global_quality", "23"]);
                 return qsv;
+            case HardwareAccelerationType.Rockchip:
+                var rkmpp = new List<string> { "-c:v", encodeHevc ? "hevc_rkmpp" : "h264_rkmpp" };
+                if (decision.BandwidthKbps <= 0) rkmpp.AddRange(["-rc_mode", "CQP", "-qp_init", "23"]);
+                return rkmpp;
             default:
                 return ["-c:v", encodeHevc ? "hevc_vaapi" : "h264_vaapi"];
         }
@@ -242,7 +247,7 @@ internal static class PlaybackArguments
             case HardwareAccelerationType.QuickSync:
                 if (!encodeHevc) target = Math.Max(target, QuickSyncMinimumH264Kbps);
                 return ["-b:v", Kbps(target), "-maxrate", Kbps(Math.Max(maxKbps, target + 1)), "-rc_init_occupancy", Kbps(target * 2), "-bufsize", Kbps(target * 4)];
-            case HardwareAccelerationType.Vaapi:
+            case HardwareAccelerationType.Vaapi or HardwareAccelerationType.Rockchip:
                 return ["-rc_mode", "VBR", "-b:v", Kbps(target), "-maxrate", Kbps(maxKbps), "-bufsize", Kbps(maxKbps * 2)];
             default:
                 return ["-b:v", Kbps(target), "-maxrate", Kbps(maxKbps), "-bufsize", Kbps(maxKbps * 2)];
@@ -267,6 +272,20 @@ internal static class PlaybackArguments
         string tonemapQuality)
     {
         var chain = new List<string>();
+        if (gpu.Type == HardwareAccelerationType.Rockchip)
+        {
+            var sizing = scale is { } rga ? $"{rga.Sized}:" : string.Empty;
+            if (needsTonemap)
+            {
+                chain.AddRange([$"scale_rkrga={sizing}format=p010", "hwdownload", "format=p010le", BuildHdrTonemapCpuChain(tonemapQuality, options.TonemappingAlgorithm), "format=nv12"]);
+            }
+            else
+            {
+                chain.Add($"scale_rkrga={sizing}format=nv12");
+            }
+            return chain;
+        }
+
         if (gpu.Type == HardwareAccelerationType.Nvidia)
         {
             if (needsTonemap && scale is { } tonemapScale) chain.Add($"scale_cuda={tonemapScale.Cuda}:format=p010le");
@@ -328,7 +347,7 @@ internal static class PlaybackArguments
     private static List<string> UploadFilters(HardwareAccelerator? encoder) => encoder?.Type switch
     {
         HardwareAccelerationType.Vaapi => ["format=nv12", "hwupload"],
-        HardwareAccelerationType.QuickSync => ["format=nv12"],
+        HardwareAccelerationType.QuickSync or HardwareAccelerationType.Rockchip => ["format=nv12"],
         _ => []
     };
 

@@ -11,6 +11,7 @@ namespace Vora.Infrastructure.Settings;
 public sealed class HardwareCapabilityService : IHardwareCapabilityService
 {
     private const string RenderNodeHint = " Check that /dev/dri is passed into the container.";
+    private const string RockchipHint = " Check that /dev/mpp_service, /dev/rga, /dev/dri and /dev/dma_heap are passed into the container.";
 
     private readonly HardwareResolver _resolver;
 
@@ -64,13 +65,13 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
         var target = _resolver.Target(type, device);
         if (target is null)
         {
-            return new HardwareTestResultVM { Type = type, Message = $"No {VendorFor(type)} GPU is visible inside the container.{RenderNodeHint}" };
+            return new HardwareTestResultVM { Type = type, Message = $"No {VendorFor(type)} GPU is visible inside the container.{HintFor(type)}" };
         }
 
         var outcome = await _resolver.ProbeAsync(new HardwareProbe(target.Type, target.Device), fresh: true).WaitAsync(cancellationToken);
         if (!outcome.Success)
         {
-            var hint = target.Type == HardwareAccelerationType.Nvidia ? string.Empty : RenderNodeHint;
+            var hint = HintFor(target.Type);
             return new HardwareTestResultVM
             {
                 Type = target.Type,
@@ -103,8 +104,16 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
         };
     }
 
+    private static string HintFor(HardwareAccelerationType type) => type switch
+    {
+        HardwareAccelerationType.Nvidia => string.Empty,
+        HardwareAccelerationType.Rockchip => RockchipHint,
+        _ => RenderNodeHint
+    };
+
     private static string VendorFor(HardwareAccelerationType type) => type switch
     {
+        HardwareAccelerationType.Rockchip => "Rockchip",
         HardwareAccelerationType.Nvidia => "NVIDIA",
         HardwareAccelerationType.QuickSync => "Intel",
         _ => "Intel or AMD"
