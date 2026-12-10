@@ -19,6 +19,7 @@ internal sealed partial record TranscodeSummary(
         _ when VideoEncoder.EndsWith("_nvenc", StringComparison.Ordinal) => "NVIDIA NVENC",
         _ when VideoEncoder.EndsWith("_qsv", StringComparison.Ordinal) => "Intel Quick Sync",
         _ when VideoEncoder.EndsWith("_vaapi", StringComparison.Ordinal) => "VAAPI",
+        _ when VideoEncoder.EndsWith("_rkmpp", StringComparison.Ordinal) => "Rockchip",
         _ when VideoEncoder.EndsWith("_amf", StringComparison.Ordinal) => "AMD AMF",
         _ => "CPU"
     };
@@ -29,6 +30,7 @@ internal sealed partial record TranscodeSummary(
         "cuda" => "NVIDIA NVDEC",
         "qsv" => "Intel Quick Sync",
         "vaapi" => "VAAPI",
+        "rkmpp" => "Rockchip",
         _ => HardwareDecode
     };
 

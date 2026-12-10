@@ -22,6 +22,7 @@ internal sealed record HardwareProbe(HardwareAccelerationType Type, string? Devi
             HardwareAccelerationType.Nvidia when Device is { } gpu => ["-c:v", "h264_nvenc", "-gpu", gpu],
             HardwareAccelerationType.Nvidia => ["-c:v", "h264_nvenc"],
             HardwareAccelerationType.QuickSync => ["-vf", "format=nv12,hwupload,hwmap=derive_device=qsv,format=qsv", "-c:v", "h264_qsv"],
+            HardwareAccelerationType.Rockchip => ["-vf", "format=nv12,hwupload,scale_rkrga=w=640:h=360:format=nv12", "-c:v", "h264_rkmpp"],
             _ when VulkanTonemap => ["-vf", $"format=p010le,hwupload,{HardwareArguments.VulkanTonemap("hable")}", "-c:v", "h264_vaapi"],
             _ => ["-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi"]
         });

@@ -33,11 +33,13 @@ internal sealed record HardwareSurvey(IReadOnlyList<GpuDevice> Gpus, IReadOnlyLi
         var h264 = await ProbeAsync(new HardwareProbe(candidate.Type, candidate.Device));
         if (!h264.Success) return new HardwareTestReport(candidate, ProbeReport.From(h264), null, null);
 
-        var hevc = await ProbeAsync(new HardwareProbe(candidate.Type, candidate.Device, Hdr10Bit: true));
+        var hevc = candidate.Type == HardwareAccelerationType.Rockchip
+            ? null
+            : await ProbeAsync(new HardwareProbe(candidate.Type, candidate.Device, Hdr10Bit: true));
         var vulkan = candidate is { Type: HardwareAccelerationType.Vaapi, Vendor: GpuVendor.Amd }
             ? await ProbeAsync(new HardwareProbe(candidate.Type, candidate.Device, VulkanTonemap: true))
             : null;
         var hardware = await resolver.WithExtrasAsync(candidate, fresh: false).WaitAsync(cancellationToken);
-        return new HardwareTestReport(hardware, ProbeReport.From(h264), ProbeReport.From(hevc), vulkan is null ? null : ProbeReport.From(vulkan));
+        return new HardwareTestReport(hardware, ProbeReport.From(h264), hevc is null ? null : ProbeReport.From(hevc), vulkan is null ? null : ProbeReport.From(vulkan));
     }
 }

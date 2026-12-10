@@ -59,6 +59,7 @@ internal sealed class HardwareResolver
     public IReadOnlyList<HardwareAccelerator> DetectionCandidates(string device)
     {
         if (IsCudaIndex(device)) return [new HardwareAccelerator(HardwareAccelerationType.Nvidia, device, GpuVendor.Nvidia)];
+        if (IsRockchip(device)) return Devices.Where(d => d.Vendor == GpuVendor.Rockchip).Select(Rockchip).ToList();
         if (IsRenderNode(device)) return NodeCandidates(Node(device));
 
         var candidates = new List<HardwareAccelerator>();
@@ -66,6 +67,7 @@ internal sealed class HardwareResolver
         {
             candidates.Add(new HardwareAccelerator(HardwareAccelerationType.Nvidia, null, GpuVendor.Nvidia));
         }
+        candidates.AddRange(Devices.Where(d => d.Vendor == GpuVendor.Rockchip).Select(Rockchip));
         candidates.AddRange(Devices.Where(d => d.IsRenderNode && d.Vendor == GpuVendor.Intel)
             .Select(node => new HardwareAccelerator(HardwareAccelerationType.QuickSync, node.Id, node.Vendor)));
         candidates.AddRange(Devices.Where(d => d.IsRenderNode)
@@ -84,8 +86,13 @@ internal sealed class HardwareResolver
         return candidates;
     }
 
+    private static HardwareAccelerator Rockchip(GpuDevice device) => new(HardwareAccelerationType.Rockchip, device.Id, GpuVendor.Rockchip);
+
     public HardwareAccelerator? Target(HardwareAccelerationType type, string device) => type switch
     {
+        HardwareAccelerationType.Rockchip => Devices.FirstOrDefault(d => d.Vendor == GpuVendor.Rockchip) is { } rockchip
+            ? Rockchip(rockchip)
+            : null,
         HardwareAccelerationType.Nvidia => new HardwareAccelerator(HardwareAccelerationType.Nvidia, IsCudaIndex(device) ? device : null, GpuVendor.Nvidia),
         HardwareAccelerationType.QuickSync => PickRenderNode(device, GpuVendor.Intel) is { } intel
             ? new HardwareAccelerator(HardwareAccelerationType.QuickSync, intel.Id, intel.Vendor)
@@ -108,6 +115,8 @@ internal sealed class HardwareResolver
 
     public async Task<HardwareAccelerator> WithExtrasAsync(HardwareAccelerator hardware, bool fresh)
     {
+        if (hardware.Type == HardwareAccelerationType.Rockchip) return hardware;
+
         var hdr = await ProbeAsync(new HardwareProbe(hardware.Type, hardware.Device, Hdr10Bit: true), fresh);
         hardware = hardware with { EncodesHdr = hdr.Success };
         if (hardware is not { Type: HardwareAccelerationType.Vaapi, Vendor: GpuVendor.Amd }) return hardware;
@@ -156,7 +165,9 @@ internal sealed class HardwareResolver
 
     private static bool IsCudaIndex(string device) => device.Length > 0 && device.All(char.IsAsciiDigit);
 
-    private static bool IsRenderNode(string device) => device.StartsWith("/dev/", StringComparison.Ordinal);
+    private static bool IsRockchip(string device) => string.Equals(device, GpuDeviceDiscovery.RockchipDevice, StringComparison.Ordinal);
+
+    private static bool IsRenderNode(string device) => device.StartsWith("/dev/dri/", StringComparison.Ordinal);
 
     public static string DeviceText(string? device) => device ?? "the default GPU";
 }

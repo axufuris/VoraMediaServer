@@ -5,6 +5,7 @@ export const HARDWARE_ACCELERATION_TYPES: { value: HardwareAccelerationType; lab
     { value: 'Nvidia', label: 'NVIDIA (NVENC)' },
     { value: 'QuickSync', label: 'Intel Quick Sync' },
     { value: 'Vaapi', label: 'VAAPI (Intel or AMD)' },
+    { value: 'Rockchip', label: 'Rockchip (RKMPP)' },
     { value: 'Off', label: 'Off' },
 ];
 
@@ -13,14 +14,16 @@ const DETECTED: Record<HardwareAccelerationType, string> = {
     Nvidia: 'NVIDIA',
     QuickSync: 'Intel Quick Sync',
     Vaapi: 'VAAPI',
+    Rockchip: 'Rockchip',
     Off: 'Off',
 };
 
 const VENDORS_FOR: Record<HardwareAccelerationType, GpuVendor[]> = {
-    Auto: ['Nvidia', 'Intel', 'Amd', 'Unknown'],
+    Auto: ['Nvidia', 'Intel', 'Amd', 'Rockchip', 'Unknown'],
     Nvidia: ['Nvidia'],
     QuickSync: ['Intel', 'Unknown'],
     Vaapi: ['Intel', 'Amd', 'Unknown'],
+    Rockchip: ['Rockchip'],
     Off: [],
 };
 

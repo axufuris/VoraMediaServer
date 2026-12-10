@@ -209,13 +209,20 @@ public class DvrPostProcessingWorker : BackgroundService
 
         var args = new List<string>();
         if (encoder is not null) args.AddRange(HardwareArguments.InitDevices(encoder));
-        args.AddRange(["-i", inputPath, "-vf", encoder?.Type == HardwareAccelerationType.Vaapi ? $"{DeinterlaceFilter},format=nv12,hwupload" : DeinterlaceFilter]);
+        var videoFilter = encoder?.Type switch
+        {
+            HardwareAccelerationType.Vaapi => $"{DeinterlaceFilter},format=nv12,hwupload",
+            HardwareAccelerationType.Rockchip => $"{DeinterlaceFilter},format=nv12",
+            _ => DeinterlaceFilter
+        };
+        args.AddRange(["-i", inputPath, "-vf", videoFilter]);
         args.AddRange(encoder?.Type switch
         {
             HardwareAccelerationType.Nvidia when encoder.Device is { } gpu => ["-c:v", useHevc ? "hevc_nvenc" : "h264_nvenc", "-gpu", gpu, "-preset", "p4", "-cq", "28"],
             HardwareAccelerationType.Nvidia => ["-c:v", useHevc ? "hevc_nvenc" : "h264_nvenc", "-preset", "p4", "-cq", "28"],
             HardwareAccelerationType.QuickSync => ["-c:v", useHevc ? "hevc_qsv" : "h264_qsv", "-preset", qsvPreset, "-global_quality", "28"],
             HardwareAccelerationType.Vaapi => ["-c:v", useHevc ? "hevc_vaapi" : "h264_vaapi", "-qp", "28"],
+            HardwareAccelerationType.Rockchip => ["-c:v", useHevc ? "hevc_rkmpp" : "h264_rkmpp", "-rc_mode", "CQP", "-qp_init", "28"],
             _ => ["-c:v", useHevc ? "libx265" : "libx264", "-preset", preset, "-crf", "23"]
         });
         // Stereo, as timeshift: a 5.1(side) source would otherwise be written

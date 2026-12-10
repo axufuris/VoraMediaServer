@@ -240,11 +240,11 @@ Postgres container to start, apply migrations, and then begin serving.
 
 ### Optional: GPU transcoding
 
-Vora can transcode on an NVIDIA, Intel or AMD GPU (on x86-64; the arm64
-image transcodes on the CPU). Under **System
+Vora can transcode on an NVIDIA, Intel or AMD GPU (x86-64), or on the video
+processor of a Rockchip board such as the RK3588 (arm64). Under **System
 Settings → Core → Transcoding**, **Hardware acceleration** starts on
 **Auto**: at startup Vora test-encodes a 2-second clip on each GPU it can
-see (NVIDIA first, then Intel Quick Sync, then VAAPI) and uses the first
+see (NVIDIA first, then Rockchip, Intel Quick Sync, then VAAPI) and uses the first
 that works. **Test hardware** runs the same check on demand. If a GPU
 can't start a stream, Vora retries that stream on the CPU.
 
@@ -291,6 +291,29 @@ still can't open the device, the container log says so at startup.
 Intel tone-maps HDR on the GPU. AMD does too through Vulkan where the
 card supports it; otherwise it decodes and encodes on the GPU and
 tone-maps on the CPU.
+
+#### Rockchip (new, being tested)
+
+The host needs a kernel with Rockchip's media drivers (the vendor "BSP"
+kernel, as in Armbian's `vendor` images or Joshua Riek's Ubuntu for
+RK3588), so that `/dev/mpp_service` exists. A mainline kernel has no
+`/dev/mpp_service` and Vora transcodes on the CPU there. Pass the devices
+into the `vora` service:
+
+```yaml
+    devices:
+      - /dev/mpp_service:/dev/mpp_service
+      - /dev/rga:/dev/rga
+      - /dev/dri:/dev/dri
+      - /dev/dma_heap:/dev/dma_heap
+```
+
+The container adds Vora's user to the groups that own those devices and says
+in its log at startup when it still can't open one. The chip decodes, scales
+and encodes; HDR is tone-mapped on the CPU (its encoder is 8-bit, so a
+transcode never keeps HDR), and burned-in subtitles are drawn on the CPU.
+If something looks or fails wrong, turn the **Hardware acceleration** setting
+to **Off** and tell us what you saw, with the server log.
 
 ### Optional: transcode workers
 
@@ -830,12 +853,12 @@ published to GHCR as
   points at the newest stable build. Pin the exact tag to run a beta.
 - **Architectures** — release tags hold an `amd64` (x86-64) and an `arm64` image
   (Raspberry Pi 4/5, Rockchip boards, Apple-silicon Macs running Docker), and
-  Docker pulls the one for the machine. On arm64 Vora transcodes on the CPU:
-  the NVIDIA, Intel and AMD paths in *Optional: GPU transcoding* are x86
-  hardware. Direct play needs no transcoding, so it is the same everywhere. The
+  Docker pulls the one for the machine. On arm64 Vora uses a Rockchip board's
+  video processor when it can, otherwise the CPU; the NVIDIA, Intel and AMD
+  paths in *Optional: GPU transcoding* are x86 hardware. Direct play needs no transcoding, so it is the same everywhere. The
   transcode worker image is published for both too.
-- **QA builds** — every push to `main` publishes `:qa` and `:qa-<short-sha>`
-  (`amd64` only).
+- **QA builds** — every push to `main` publishes `:qa` and `:qa-<short-sha>`,
+  for both architectures.
   Not for production.
 
 The transcode worker, `ghcr.io/axufuris/vora-transcode-worker`, is built

@@ -20,7 +20,7 @@ else
     useradd -o -u "$PUID" -g "$PGID" -M -s /usr/sbin/nologin vora
 fi
 
-for node in /dev/dri/renderD*; do
+for node in /dev/dri/renderD* /dev/mpp_service /dev/rga /dev/dma_heap/*; do
     [ -e "$node" ] || continue
     gid="$(stat -c %g "$node")"
     [ "$gid" = "0" ] && continue
@@ -35,7 +35,7 @@ done
 mkdir -p "$TEMP_DIR"
 chown -R "$PUID":"$PGID" "$TEMP_DIR"
 
-for node in /dev/dri/renderD*; do
+for node in /dev/dri/renderD* /dev/mpp_service /dev/rga /dev/dma_heap/*; do
     [ -e "$node" ] || continue
     if ! gosu vora sh -c "[ -r '$node' ] && [ -w '$node' ]"; then
         echo "Vora can't open $node, so it can't use that GPU for transcoding. Give the container's user read and write access to it." >&2

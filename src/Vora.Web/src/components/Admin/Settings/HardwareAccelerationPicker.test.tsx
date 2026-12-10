@@ -43,8 +43,18 @@ describe('HardwareAccelerationPicker', () => {
     it('says what Auto found and lists every gpu with its maker', () => {
         render(<Harness />);
 
-        expect(optionLabels(screen.getByLabelText('Hardware acceleration'))).toEqual(['Auto (detected: Intel Quick Sync)', 'NVIDIA (NVENC)', 'Intel Quick Sync', 'VAAPI (Intel or AMD)', 'Off']);
+        expect(optionLabels(screen.getByLabelText('Hardware acceleration'))).toEqual(['Auto (detected: Intel Quick Sync)', 'NVIDIA (NVENC)', 'Intel Quick Sync', 'VAAPI (Intel or AMD)', 'Rockchip (RKMPP)', 'Off']);
         expect(optionLabels(screen.getByLabelText('Device'))).toEqual(['Auto', 'NVIDIA GeForce RTX 3060 · GPU 0', 'Intel GPU · /dev/dri/renderD128', 'AMD GPU · /dev/dri/renderD129']);
+    });
+
+    it('offers a Rockchip board only to the Rockchip choice and Auto', () => {
+        render(<Harness caps={{ devices: [{ id: '/dev/mpp_service', name: 'Rockchip video processor', vendor: 'Rockchip' }], detected: 'Rockchip', detectedDevice: '/dev/mpp_service' }} />);
+
+        expect(screen.getByRole('option', { name: 'Auto (detected: Rockchip)' })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Hardware acceleration'), { target: { value: 'Rockchip' } });
+        expect(optionLabels(screen.getByLabelText('Device'))).toEqual(['Auto', 'Rockchip video processor · /dev/mpp_service']);
+        fireEvent.change(screen.getByLabelText('Hardware acceleration'), { target: { value: 'Vaapi' } });
+        expect(optionLabels(screen.getByLabelText('Device'))).toEqual(['Auto']);
     });
 
     it('says Auto uses the cpu when no gpu passed the test', () => {
