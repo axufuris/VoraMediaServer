@@ -240,7 +240,8 @@ Postgres container to start, apply migrations, and then begin serving.
 
 ### Optional: GPU transcoding
 
-Vora can transcode on an NVIDIA, Intel or AMD GPU. Under **System
+Vora can transcode on an NVIDIA, Intel or AMD GPU (on x86-64; the arm64
+image transcodes on the CPU). Under **System
 Settings → Core → Transcoding**, **Hardware acceleration** starts on
 **Auto**: at startup Vora test-encodes a 2-second clip on each GPU it can
 see (NVIDIA first, then Intel Quick Sync, then VAAPI) and uses the first
@@ -827,7 +828,14 @@ published to GHCR as
 - **Pre-releases** — `1.1.0-beta.1` and friends. A GitHub release marked as a
   pre-release never moves `latest` or the rolling tags, so `latest` always
   points at the newest stable build. Pin the exact tag to run a beta.
-- **QA builds** — every push to `main` publishes `:qa` and `:qa-<short-sha>`.
+- **Architectures** — release tags hold an `amd64` (x86-64) and an `arm64` image
+  (Raspberry Pi 4/5, Rockchip boards, Apple-silicon Macs running Docker), and
+  Docker pulls the one for the machine. On arm64 Vora transcodes on the CPU:
+  the NVIDIA, Intel and AMD paths in *Optional: GPU transcoding* are x86
+  hardware. Direct play needs no transcoding, so it is the same everywhere. The
+  transcode worker image is published for both too.
+- **QA builds** — every push to `main` publishes `:qa` and `:qa-<short-sha>`
+  (`amd64` only).
   Not for production.
 
 The transcode worker, `ghcr.io/axufuris/vora-transcode-worker`, is built

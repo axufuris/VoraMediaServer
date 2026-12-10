@@ -78,7 +78,7 @@ RUN mkdir -p /etc/OpenCL/vendors /etc/vulkan/icd.d /usr/share/vulkan/icd.d && \
         '}' > /usr/share/vulkan/icd.d/nvidia_icd.json
 
 # Stage 2: build (Compiles the C# code)
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 # The release tag and commit the image was built from. Defaulted in
 # Directory.Build.props so a local `docker build` still works; the deploy
 # workflows pass the real values so the running server can report them.
@@ -112,7 +112,7 @@ FROM build AS publish
 RUN --mount=type=secret,id=sixlabors_license,target=/src/sixlabors.lic     dotnet publish "Vora.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
 # Stage 4: ui-build (React)
-FROM node:20 AS ui-build
+FROM --platform=$BUILDPLATFORM node:20 AS ui-build
 WORKDIR /ui-src
 COPY ["src/Vora.Web/package.json", "src/Vora.Web/package-lock.json*", "./"]
 RUN npm install
@@ -122,7 +122,7 @@ RUN npm run build
 # Transcode worker: `docker build --target worker`. A plain build skips these
 # two stages. The worker builds on its own from the four things it needs, so
 # it never waits on the server's build stage or its ImageSharp licence.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS worker-build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS worker-build
 ARG VORA_VERSION=
 ARG VORA_COMMIT=
 ENV Version=$VORA_VERSION
