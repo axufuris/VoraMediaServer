@@ -68,6 +68,7 @@ export default function EpisodeRail({ episodes, seasonNumber, serverId, selected
                                     type: 'Episode', title: episode.title, seasonNumber, episodeNumber: episode.episodeNumber,
                                     endEpisodeNumber: episode.endEpisodeNumber, releaseDate: episode.releaseDate, withinSeason: true,
                                 }}
+                                navId={episode.id}
                                 imageUrl={episode.posterUrl}
                                 shape="still"
                                 isPlayed={episode.isPlayed}

@@ -273,12 +273,13 @@ A switch row fills on focus instead of taking the ring. Edit Collection's **Hide
 
 Hover fills in the client are the accent, not a neutral tint. Don't hover a row to `--vora-bg-sunken` (near-black in every dark template, so the row darkens into the page), to `hover:bg-white/5` (invisible on the light theme), or to any fixed colour that a template can't change.
 
-## Scroll position
+## Scroll position and the card you came from
 
-The client scrolls inside `MainLayout`'s `<main>`, not the window, so the browser never restored a position: Back from a title to a long library landed at the top. `useScrollRestoration` (its callback ref is on `<main>`) remembers where each history entry was left, keyed on `location.key`:
+The client scrolls inside `MainLayout`'s `<main>`, not the window, so the browser never restored a position: Back from a title to a long library landed at the top. `useScrollRestoration` (its callback ref is on `<main>`) remembers where each history entry was left, keyed on `location.key`: the page's scroll, every row's sideways scroll and the tile last focused or clicked. Back from the 3rd title in the 4th row of Home lands on that title, in that row, with the row and the page scrolled as they were, and the same all the way back to Home.
 
-- **Back and Forward** put it back once the page is tall enough to reach it, so a library that reloads its items behind a skeleton still returns to the same row. A wheel, touch, click or key press first leaves the page where the viewer put it; after 8 seconds it goes as far as the page reaches.
-- **A new page** starts at the top. The one `<main>` outlives every page, so a title opened from far down a library used to open part-way down.
+- **What it reads:** every focusable `MediaCard` carries `data-nav-id` (its `navId` prop, else the id its title menu acts on, else its title and first caption line), `PersonCard` and `EpisodeRail` tiles carry one too, and every `MediaRow` scroller carries `data-nav-row` (its `rowKey` prop, else its title when that is plain text). A hand-built tile or row that should be returned to needs the same attributes.
+- **Back and Forward** put the page's scroll back once the page is tall enough to reach it, each row's once it is wide enough, and then focus the tile once it is drawn, so a page that reloads behind a skeleton still returns to the same card. The tile is looked for in its own row first (a title can sit in Continue Watching and Recently Added at once); when it has left that row (finished, so no longer in Continue Watching), the card now at its place in the row is focused instead. A wheel, touch, click or key press first leaves the page where the viewer put it; after 8 seconds it goes as far as the page reaches.
+- **A new page** starts at the top. The one `<main>` outlives every page, so a title opened from far down a library used to open part-way down. Music's artist, album and other views push history state on the one `/music` path; a push that carries state counts as a new page too.
 - **Only the query string changing** (a tab or filter in the URL) keeps the position.
 
 Positions live in memory, so a reload forgets them. Sort and filter come back on their own: the sort as described under Library sort, the filter per library (`vora_library_filter_*`).

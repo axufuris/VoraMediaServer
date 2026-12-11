@@ -12,6 +12,9 @@ interface MediaRowProps {
     variant?: MediaRowVariant;
     children: ReactNode;
     className?: string;
+    // Names the row so Back can put its sideways scroll back. A plain-text
+    // title names it by default.
+    rowKey?: string;
 }
 
 // The single horizontal rail used by every scrolling row in the client: home
@@ -21,7 +24,7 @@ interface MediaRowProps {
 // header instead.
 export default function MediaRow({
     title, subtitle, moreHref, onMore, actions,
-    variant = 'page', children, className,
+    variant = 'page', children, className, rowKey,
 }: MediaRowProps) {
     const scrollerRef = useRef<HTMLDivElement | null>(null);
 
@@ -82,6 +85,7 @@ export default function MediaRow({
                 stay put and the outline is drawn whole. */}
             <div
                 ref={scrollerRef}
+                data-nav-row={rowKey ?? (typeof title === 'string' ? title : undefined)}
                 className="-mx-1 -mt-1 flex overflow-x-auto px-1 pt-1 pb-2"
                 style={{ gap: 'var(--vora-card-gap)', scrollSnapType: 'x mandatory', scrollPaddingInline: '0.25rem', scrollbarWidth: 'none' }}
             >
