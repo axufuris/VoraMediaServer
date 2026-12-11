@@ -59,6 +59,9 @@ export interface MediaCardProps {
     onPlay?: () => void;
     playLabel?: string;
     onFocus?: () => void;
+    // What Back returns focus to. Defaults to the title the menu acts on,
+    // else the card's title and first caption line.
+    navId?: string;
     className?: string;
 }
 
@@ -92,7 +95,7 @@ export default function MediaCard({
     item, title, captionLines, captionExtra, imageUrl, imageFit = 'cover', uncachedImage, mosaicUrls,
     shape = 'poster', size = 'md', fill, onClick,
     isPlayed, unplayedCount, progressPercent, inWatchlist,
-    badge, hoverBadge, topLeftBadge, bottomLeftBadge, placeholderIcon, onRemove, onDelete, menu, onMenu, selected, onPlay, playLabel, onFocus, className,
+    badge, hoverBadge, topLeftBadge, bottomLeftBadge, placeholderIcon, onRemove, onDelete, menu, onMenu, selected, onPlay, playLabel, onFocus, navId, className,
 }: MediaCardProps) {
     const menuTrigger = useMenuTrigger(useMediaMenuOpener(menu) ?? onMenu);
     const caption = item ? posterCaption(item) : { title: title ?? '', lines: captionLines ?? [] };
@@ -138,6 +141,7 @@ export default function MediaCard({
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
             aria-current={selected ? 'true' : undefined}
+            data-nav-id={onClick ? (navId ?? menu?.id ?? `${displayTitle}|${lines[0] ?? ''}`) : undefined}
             onClick={onClick}
             onKeyDown={handleKeyDown}
             onFocus={onFocus ? (e: React.FocusEvent<HTMLDivElement>) => { if (e.target === e.currentTarget) onFocus(); } : undefined}

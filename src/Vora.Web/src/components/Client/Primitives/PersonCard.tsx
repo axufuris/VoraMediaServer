@@ -30,6 +30,7 @@ export default function PersonCard({ name, role, characterName, imageUrl, onClic
         <div
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
+            data-nav-id={onClick ? `person|${name}|${characterName ?? role ?? ''}` : undefined}
             onClick={onClick}
             onKeyDown={handleKeyDown}
             className={`group flex flex-col items-center text-center ${onClick ? 'cursor-pointer' : ''}`}
