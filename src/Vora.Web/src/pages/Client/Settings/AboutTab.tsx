@@ -1,6 +1,13 @@
 import { StorageKeys } from '../../../utils/storageKeys';
 import { useDesktopPlayback } from '../../../desktop/useDesktopPlayback';
 
+const COMMUNITY_LINKS = [
+    { label: 'Discord', url: 'https://discord.gg/X8UsBptTGB' },
+    { label: 'Reddit', url: 'https://www.reddit.com/r/VoraMediaServer' },
+    { label: 'Report an issue', url: 'https://github.com/axufuris/VoraMediaServer/issues' },
+    { label: 'getvora.net', url: 'https://getvora.net' },
+];
+
 export default function AboutTab() {
     const { bridge } = useDesktopPlayback();
     return (
@@ -23,6 +30,17 @@ export default function AboutTab() {
                             <div className="mt-1 text-sm" style={{ color: 'var(--vora-text-primary)' }}>Vora Desktop {bridge.shellVersion} ({bridge.channel})</div>
                         </div>
                     )}
+                </div>
+            </section>
+            <section className="vora-card p-6">
+                <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Community &amp; help</h2>
+                <p className="m-0 mb-4 text-sm" style={{ color: 'var(--vora-text-muted)' }}>Get help, report bugs, suggest features and see what's coming next.</p>
+                <div className="flex flex-wrap gap-2">
+                    {COMMUNITY_LINKS.map(link => (
+                        <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="vora-pill rounded-full px-4 py-1.5 text-sm font-medium no-underline">
+                            {link.label}
+                        </a>
+                    ))}
                 </div>
             </section>
         </div>

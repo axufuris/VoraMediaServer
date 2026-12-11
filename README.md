@@ -5,6 +5,14 @@ indexes your media library and surfaces it through a modern UI with
 support for movies, TV, music, IPTV with DVR, multi-server clients,
 profiles, plugins, and scheduled visual templates.
 
+## Community
+
+- **Discord:** [discord.gg/X8UsBptTGB](https://discord.gg/X8UsBptTGB) —
+  help, bug reports, feature requests, QA builds and release news
+- **Reddit:** [r/VoraMediaServer](https://www.reddit.com/r/VoraMediaServer)
+- **Website:** [getvora.net](https://getvora.net)
+- **Issues:** [GitHub Issues](https://github.com/axufuris/VoraMediaServer/issues)
+
 ## Tech stack
 
 - **Backend:** .NET 10, C#, minimal APIs (`Vora.Api`)
