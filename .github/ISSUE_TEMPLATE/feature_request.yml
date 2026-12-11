@@ -31,7 +31,7 @@ body:
         - Podcasts & radio
         - Collections & playlists
         - Admin & server
-        - Clients (Android, Fire TV, Roku)
+        - Clients (Android, Fire TV, Roku, Apple TV, iPhone, iPad, Desktop)
         - Other
     validations:
       required: true

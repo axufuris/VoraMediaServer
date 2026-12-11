@@ -53,6 +53,9 @@ body:
         - Android TV / Google TV
         - Amazon Fire TV
         - Roku
+        - Apple TV
+        - iPhone or iPad
+        - Vora Desktop (Windows or Linux)
         - Server only (admin, scans, tasks)
     validations:
       required: true
