@@ -8,7 +8,7 @@ namespace Vora.Infrastructure.Tests.Postgres;
 
 public class PostgresEpisodeRatingTargetsTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
 {
-    private static readonly DateTime Started = new(2026, 11, 14, 9, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Started = DateTime.UtcNow.AddDays(-1);
 
     [Fact]
     public async Task Episodes_to_rate_come_show_by_show_in_episode_order_and_load_light_for_the_ratings_pass()

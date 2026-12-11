@@ -105,7 +105,7 @@ public class MediaRepositoryRatingsTargetTests
         Assert.Empty(await repo.GetMediaIdsMissingRatingsAsync(libraryId));
     }
 
-    private static readonly DateTime Started = new(2026, 11, 14, 9, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Started = DateTime.UtcNow.AddDays(-1);
 
     private sealed class EpisodeLibrary
     {
