@@ -59,7 +59,7 @@ Lives in `Vora.Application/Media/MusicRecommendationManager.cs` + `IMusicRecomme
 **`GeneratedMix` entity** with `GeneratedMixKind`:
 
 - `DailyMix` (slots 1–6) — per-profile, refreshed daily. Top-artist clusters by genre overlap with drift (~20% replacement per refresh).
-- `DiscoverMix` — weekly. Similar artists not in your library (via Last.fm), filtered down to artists *in* your library, plus their top tracks.
+- `DiscoverMix` — weekly. Similar artists (ListenBrainz, see `docs/music-data-sources.md`), filtered down to artists *in* your library, plus their top tracks.
 - `MoodMix` — weekly. Hardcoded mood definitions (`Focus`, `Energetic`, `Chill`, `Late Night`) matched against artist tags + album genres. Separate from **Browse by Mood**, which reads each song's own moods.
 - `ReleaseRadar` — weekly. Top artists from last 60 days × tracks added to library in last 30 days.
 
@@ -81,18 +81,15 @@ Surfaced through `/api/music/recommendations/mixes`, rendered in the Music tab "
 
 ## Artist similarity
 
-`ArtistTag` rows are the artist's Last.fm top tags, saved by `MusicPopularityRefresher` from the `artist.getInfo` answer it already fetches (no extra calls; refreshed with popularity every 30 days, most used first; on a music library's Manage page **Refresh popularity** — the same `POST /api/libraries/{id}/ratings` that refreshes ratings elsewhere — refreshes every artist in that library now, `RefreshLibraryArtistsAsync`, instead of walking its songs for movie/TV ratings that don't apply). They feed Mood Mixes, AI playlist song descriptions and the artist page (`ArtistDetailVM.Tags`); nothing else fetches them. The same answer fills `Artist.Biography` (Last.fm's text, without its "Read more" link, licence line or markup) when the artist has none and the field isn't locked; the artist page shows it under **About** with a "From Last.fm" credit (CC BY-SA). **Quality and feel**: `AudioQuality.For` words a song's codec/sample rate/bitrate once for every client (`Hi-Res · FLAC 96 kHz` above 48 kHz lossless, `Lossless · FLAC 44.1 kHz`, `MP3 · 320 kbps`); `AlbumDetailVM.Quality` is the album's most common format at its best rate and `AlbumDetailVM.Moods` its tracks' four most common moods; `GET /api/music/tracks/{id}/info` (`TrackInfoVM`, access-filtered) gives one song's quality, moods, energy, themes, good-for and instrumental flag for Now Playing — fetched per song like lyrics, so track lists carry none of it. `ArtistSimilarity` caches Last.fm responses with a TTL. `MusicRecommendationManager.GetSimilarArtistsAsync` is cache-or-fetch: it returns cached entries if fresh, otherwise calls the Last.fm provider, then resolves remote names back to in-library artists via `GetArtistsByNamesAsync`. Out-of-library similar artists are dropped (intentional — Vora only surfaces what the user can actually play).
+`ArtistTag` rows are the artist's MusicBrainz genres and tags (Last.fm's top tags where only Last.fm knows the artist), saved by `MusicPopularityRefresher` (refreshed with popularity every 30 days, most used first; on a music library's Manage page **Refresh popularity** — the same `POST /api/libraries/{id}/ratings` that refreshes ratings elsewhere — refreshes every artist in that library now, `RefreshLibraryArtistsAsync`, instead of walking its songs for movie/TV ratings that don't apply). They feed Mood Mixes, AI playlist song descriptions and the artist page (`ArtistDetailVM.Tags`); nothing else fetches them. The same refresh fills `Artist.Biography` from Wikipedia (or Last.fm's text, without its "Read more" link, licence line or markup) when the artist has none and the field isn't locked; the artist page shows it under **About** credited to `Artist.BiographySource` (CC BY-SA). Sources, matching and pacing: `docs/music-data-sources.md`. **Quality and feel**: `AudioQuality.For` words a song's codec/sample rate/bitrate once for every client (`Hi-Res · FLAC 96 kHz` above 48 kHz lossless, `Lossless · FLAC 44.1 kHz`, `MP3 · 320 kbps`); `AlbumDetailVM.Quality` is the album's most common format at its best rate and `AlbumDetailVM.Moods` its tracks' four most common moods; `GET /api/music/tracks/{id}/info` (`TrackInfoVM`, access-filtered) gives one song's quality, moods, energy, themes, good-for and instrumental flag for Now Playing — fetched per song like lyrics, so track lists carry none of it. `ArtistSimilarity` caches Last.fm responses with a TTL. `MusicRecommendationManager.GetSimilarArtistsAsync` is cache-or-fetch: it returns cached entries if fresh, otherwise calls the Last.fm provider, then resolves remote names back to in-library artists via `GetArtistsByNamesAsync`. Out-of-library similar artists are dropped (intentional — Vora only surfaces what the user can actually play).
 
 ## Lyrics
 
-`ILyricsProvider` is a Vora plugin. Implementations: `LrcLibLyricsProvider` (primary, free), `GeniusLyricsProvider` (fallback). `MusicManager.GetTrackLyricsAsync` tries embedded → external `.lrc` file → providers in registration order. Returns `LyricsResult` with `PlainLyrics`, `SyncedLyrics`, `IsSynced`. Surfaced in `NowPlayingFullscreen`. The For You song rows (Because you played, Recently Played) show each song's Last.fm listeners under it, as Recently Added shows album plays; `MusicManager.MapArtistTracksWithLikesAsync` and `MusicRecommendationManager.MapArtistTrack` carry `GlobalListeners` / `GlobalPlays`.
+`ILyricsProvider` is a Vora plugin. Implementations: `LrcLibLyricsProvider` (primary, free), `GeniusLyricsProvider` (fallback). `MusicManager.GetTrackLyricsAsync` tries embedded → external `.lrc` file → providers in registration order. Returns `LyricsResult` with `PlainLyrics`, `SyncedLyrics`, `IsSynced`. Surfaced in `NowPlayingFullscreen`. The For You song rows (Because you played, Recently Played) show each song's listeners (ListenBrainz or Last.fm, with that service's mark) under it, as Recently Added shows album plays; `MusicManager.MapArtistTracksWithLikesAsync` and `MusicRecommendationManager.MapArtistTrack` carry `GlobalListeners` / `GlobalPlays` / `PopularitySource`.
 
-## Last.fm
+## Listening data and scrobbling
 
-`ILastFmClient` plugin handles two flows:
-
-- **Per-profile auth** (token + session) — used for **scrobbling**. `PlayerContext` records on threshold; the manager dispatches to Last.fm when the profile is connected.
-- **No-session reads** — `GetSimilarArtistsAsync`, `GetArtistTopTagsAsync`. Used by recommendation manager regardless of whether any profile is connected.
+ListenBrainz (popularity, similar artists, scrobbling) and MusicBrainz (ids, genres, Wikipedia biographies) are the defaults and need no key; Last.fm is optional and needs Last.fm Pro for anything but scrobbling. A profile links ListenBrainz with its user token under Account → Connections. Everything about them is in `docs/music-data-sources.md`.
 
 ## Server playback tracker
 
@@ -229,7 +226,7 @@ Podcasts (`/podcasts`) and Radio (`/radio`) are separate pages. **The Radio page
 
 - `MusicBrainzArtworkProvider`, `FanartTvMusicArtworkProvider`, `TheAudioDbMusicArtworkProvider` — implement `IMusicArtworkProvider`. Surface in the metadata edit modal's image picker.
 - `LrcLibLyricsProvider`, `GeniusLyricsProvider` — implement `ILyricsProvider`.
-- `LastFmClientPlugin` — implements `ILastFmClient` and `IListeningDataProvider`.
+- `ListenBrainzListeningDataProvider`, `MusicBrainzMetadataProvider`, `LastFmListeningDataProvider` — listening data and scrobbling, see `docs/music-data-sources.md`.
 - `DeezerContentRatingProvider` — implements `IMusicContentRatingProvider` (Clean / Explicit for untagged files).
 - `ItunesPodcastDiscoveryProvider` — implements `IPodcastDiscoveryProvider`.
 
