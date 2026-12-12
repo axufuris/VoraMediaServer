@@ -52,7 +52,7 @@ describe('BackdropTrailer', () => {
         stop.mockClear();
     });
 
-    it('waits a moment over the image, then starts the trailer muted and hidden', async () => {
+    it('waits a moment over the image, then starts the trailer with its sound down and hidden', async () => {
         render(<BackdropTrailer extraId="extra-1" serverId="server-1" active />);
         expect(start).not.toHaveBeenCalled();
 
@@ -61,7 +61,8 @@ describe('BackdropTrailer', () => {
         expect(start).toHaveBeenCalledWith('extra-1', 'server-1');
         const video = videoElement();
         expect(video.src).toContain('/api/streaming/play/trailer-session');
-        expect(video.muted).toBe(true);
+        expect(video.muted).toBe(false);
+        expect(video.volume).toBe(0);
         expect(video.loop).toBe(false);
         expect(video.style.opacity).toBe('0');
     });
@@ -76,9 +77,44 @@ describe('BackdropTrailer', () => {
         act(() => { video.dispatchEvent(new Event('timeupdate')); });
         expect(video.style.opacity).toBe('1');
 
-        setTimes(video, 88, 90);
+        setTimes(video, 85.5, 90);
+        act(() => { video.dispatchEvent(new Event('timeupdate')); });
+        expect(video.style.opacity).toBe('1');
+
+        setTimes(video, 86, 90);
         act(() => { video.dispatchEvent(new Event('timeupdate')); });
         expect(video.style.opacity).toBe('0');
+    });
+
+    it('raises the sound with the fade in and lowers it with the fade out', async () => {
+        render(<BackdropTrailer extraId="extra-1" active />);
+        await startPlaying();
+        const video = videoElement();
+
+        act(() => { vi.advanceTimersByTime(1500); });
+        expect(video.volume).toBeGreaterThan(0.4);
+        expect(video.volume).toBeLessThan(0.6);
+        act(() => { vi.advanceTimersByTime(1500); });
+        expect(video.volume).toBe(1);
+
+        setTimes(video, 86, 90);
+        act(() => { video.dispatchEvent(new Event('timeupdate')); });
+        act(() => { vi.advanceTimersByTime(2000); });
+        expect(video.volume).toBeCloseTo(0.5, 1);
+        act(() => { vi.advanceTimersByTime(2000); });
+        expect(video.volume).toBe(0);
+    });
+
+    it('plays muted when the browser refuses to start it with sound', async () => {
+        const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
+            .mockRejectedValueOnce(new DOMException('needs a gesture', 'NotAllowedError'))
+            .mockResolvedValue(undefined);
+        render(<BackdropTrailer extraId="extra-1" active />);
+        await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+
+        expect(play).toHaveBeenCalledTimes(2);
+        expect(videoElement().muted).toBe(true);
+        expect(stop).not.toHaveBeenCalled();
     });
 
     it('ends its session when the trailer ends and never plays it again', async () => {
