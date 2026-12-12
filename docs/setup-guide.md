@@ -34,9 +34,9 @@ Re-running a finished or skipped guide keeps its status: every step is open from
 | Basics | Welcome, Your server, Playback, What you'll add | `PUT /settings/server` (name, `metadataLanguage`, `scheduleTimeZone`, `streamingProfile`, hardware acceleration + encoding, device); content answers go to the guide and switch Live TV / radio / podcasts on or off in `PUT /settings/features` |
 | Access | Remote access, Sign-ups, Sign-in, Email | `PUT /remote-access` (`isEnabled`, `externalUrl`, manual port); `PUT /settings/registration-mode`; `PUT /email/settings` |
 | Movies & TV | Metadata, Artwork, Ratings, Skip intro & credits, Preview thumbnails, Requests, Subtitles, Discover | plugin settings; `runDetections`, `detectionScheduleTime`, `analyzeUseHardwareDecode`, `videoThumbnail*`, `preExtractSubtitlesOnScan`; request servers; `PUT /discovery/config` + the Discover flag |
-| Live TV & radio | Live TV, Internet radio | feature flags, `POST /iptv/admin/playlists` (kind Tv / Radio), `POST /iptv/admin/epg-sources`, the DVR flag |
+| Live TV & radio | Live TV, Internet radio | feature flags, `POST /iptv/admin/playlists` (kind Tv / Radio; M3U, Xtream Codes, or an HDHomeRun tuner for Tv, through the shared `IptvSourceFields`), `POST /iptv/admin/epg-sources`, the DVR flag |
 | Podcasts | Podcasts | feature flag, `GET /podcasts/search`, `POST /podcasts/admin/catalog` |
-| Music | Music info (ListenBrainz and MusicBrainz, no key; Last.fm optional, needs Pro), Lyrics | plugin settings |
+| Music | Music info (ListenBrainz and MusicBrainz, no key; the optional ListenBrainz `read_token` for song and album popularity; Last.fm optional, needs Pro), Lyrics | plugin settings |
 | AI | AI features | the AI connection (`SetupAiCard`: provider, address, key, models, monthly limit), `enableAiMusicPlaylists` |
 | Backups | Backups, then Done | `PUT /admin/backups/settings` (`autoBackupEnabled`, cadence, time, how many to keep) |
 
@@ -44,6 +44,9 @@ Re-running a finished or skipped guide keeps its status: every step is open from
 - **Sign-ups** saves through `PUT /settings/registration-mode`, because the full settings PUT leaves `RegistrationMode` alone. Picking **Email invitation** (mode 3, `EMAIL_INVITATION_MODE`) adds the Email step; any other mode offers **Set up email too**, which starts on when email is already enabled.
 - **Sign-in** lists the sign-in providers that are turned on (`GET /api/admin/auth-providers`) and opens **Sign-in Providers** in a new tab, so the guide keeps its place. It saves nothing and is skippable; `docs/sso.md`.
 - **Email** reuses System Settings' `EmailProviderGuide` and `SmtpConnectionFields` (see `docs/email.md`). It turns email on by default when no server is saved, prefills **Public base URL** from the remote access address when that is blank, and refuses to continue while email is on without an SMTP server or From address. **Save and send test** saves before sending.
+- **Music info** shows ListenBrainz and MusicBrainz as built in, and a card for the ListenBrainz plugin's `read_token`: since late 2026 ListenBrainz answers an artist's top songs and albums only to a signed-in user, so without that token, or a profile that linked ListenBrainz, artists keep their listener counts but songs and albums get no figures (`docs/music-data-sources.md`). Last.fm is the last card, to be left empty without a Pro key.
+- **Live TV** says a tuner or an Xtream account brings its own guide (Silicondust's, the provider's), so the XMLTV guide card is optional for them.
+- **Done** lists what was set up (Lyrics counts as set up when LRCLIB is on or Genius has a token) and points at **Client Defaults** for what new profiles and devices start with.
 - **Backups** exists because scheduled backups are off by default. It shows where backups are written so the admin can check that folder is on a mounted volume.
 - **Discover** appears only when `GET /discovery/config` returns rows, i.e. once a Discover provider has a key: TMDB (`tmdb_discovery`, using the TMDB key) or MyAnimeList (`mal_discovery`, using the `mal_artwork` client id, offered on the Artwork step). Rows are re-read after any plugin save.
 - Intro detection and thumbnails sit under Movies & TV because they only apply to video. Both steps say the first run on a large library takes a while.

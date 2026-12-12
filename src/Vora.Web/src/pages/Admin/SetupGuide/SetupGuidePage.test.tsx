@@ -245,6 +245,35 @@ describe('SetupGuidePage', () => {
         expect(mocks.saveGuide).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Completed', step: 'done' }), undefined);
     });
 
+    it('offers the ListenBrainz token for song and album popularity and saves it on the way on, leaving Last.fm alone', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'lastfm' }));
+        mocks.getPlugins.mockResolvedValue([plugin('listenbrainz_listening', false), plugin('musicbrainz_metadata', false), plugin('lastfm_listening')]);
+        mocks.getPluginSettings.mockImplementation((id: string) => Promise.resolve(
+            id === 'listenbrainz_listening' ? [field('read_token', 'ListenBrainz user token (optional)')] : [field('api_key', `${id} key`), field('api_secret', `${id} secret`)]
+        ));
+        renderGuide();
+
+        expect(await screen.findByRole('heading', { name: 'Music info' })).toBeInTheDocument();
+        expect(screen.getByText(/needs a ListenBrainz token/)).toBeInTheDocument();
+        fireEvent.change(await screen.findByLabelText('ListenBrainz user token (optional)'), { target: { value: 'lb-token' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
+
+        await waitFor(() => expect(mocks.updatePluginSettings).toHaveBeenCalledWith('listenbrainz_listening', { read_token: 'lb-token', is_enabled: 'true' }, undefined));
+        expect(mocks.updatePluginSettings).not.toHaveBeenCalledWith('lastfm_listening', expect.anything(), undefined);
+        expect(await screen.findByRole('heading', { name: 'Lyrics' })).toBeInTheDocument();
+    });
+
+    it('shows lyrics as off when no lyrics source is on, and points at Client Defaults', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'done' }));
+        mocks.getPlugins.mockResolvedValue([plugin('listenbrainz_listening', false), { ...plugin('lrclib_lyrics', false), isEnabled: false }]);
+        renderGuide();
+
+        expect(await screen.findByRole('heading', { name: 'The groundwork is set' })).toBeInTheDocument();
+        expect(screen.getByText('Lyrics', { selector: 'li > b' }).closest('li')).toHaveTextContent('Off');
+        expect(screen.getByText('Music info', { selector: 'li > b' }).closest('li')).toHaveTextContent('Set up');
+        expect(screen.getByRole('link', { name: 'Client Defaults' })).toHaveAttribute('href', '/admin/client-defaults');
+    });
+
     it('saves the address of a reverse proxy as the remote access URL', async () => {
         mocks.getGuide.mockResolvedValue(guide({ step: 'remote' }));
         renderGuide();
