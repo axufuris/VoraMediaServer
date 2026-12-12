@@ -62,7 +62,9 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
         public bool IsEmpty => Popularity.Count == 0 && ArtistInfo.Count == 0;
     }
 
-    private sealed record PopularityAnswer(ArtistPopularity Result, MusicPopularitySource? Source);
+    // Result is the first provider that knows the artist (its totals, tags and
+    // biography) with each top list taken from the first provider that had one.
+    private sealed record PopularityAnswer(ArtistPopularity Result, MusicPopularitySource? Source, MusicPopularitySource? TrackSource, MusicPopularitySource? AlbumSource);
 
     public async Task<int> RefreshDueArtistsAsync(CancellationToken cancellationToken)
     {
@@ -131,7 +133,7 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
                 break;
             }
 
-            Apply(artist, popularity?.Result, popularity?.Source, info, DateTime.UtcNow);
+            Apply(artist, popularity?.Result, popularity?.Source, info, DateTime.UtcNow, popularity?.TrackSource, popularity?.AlbumSource);
 
             var tags = TagsFrom(info, popularity?.Result);
             if (tags != null)
@@ -163,17 +165,44 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
         IReadOnlyList<IArtistPopularityProvider> providers, ArtistQuery query, HashSet<string> outForRun, CancellationToken cancellationToken)
     {
         PopularityAnswer? notFound = null;
+        ArtistPopularity? found = null;
+        MusicPopularitySource? source = null;
+        IReadOnlyList<NamedPopularity> tracks = Array.Empty<NamedPopularity>();
+        IReadOnlyList<NamedPopularity> albums = Array.Empty<NamedPopularity>();
+        MusicPopularitySource? trackSource = null;
+        MusicPopularitySource? albumSource = null;
+
         foreach (var provider in providers)
         {
+            // The first provider that knows the artist gives its totals. A later one
+            // is asked only for a top list that answer left empty, such as
+            // ListenBrainz without a user token beside a Last.fm Pro key.
+            if (found != null && tracks.Count > 0 && albums.Count > 0) break;
             if (outForRun.Contains(provider.Id)) continue;
 
             var result = await provider.GetArtistPopularityAsync(query, TopTracksPerArtist, TopAlbumsPerArtist, cancellationToken);
             switch (result.Outcome)
             {
                 case PopularityLookupOutcome.Found:
-                    return new PopularityAnswer(result, SourceOf(provider.PopularitySource));
+                    var from = SourceOf(provider.PopularitySource);
+                    if (found == null)
+                    {
+                        found = result;
+                        source = from;
+                    }
+                    if (tracks.Count == 0 && result.TopTracks.Count > 0)
+                    {
+                        tracks = result.TopTracks;
+                        trackSource = from;
+                    }
+                    if (albums.Count == 0 && result.TopAlbums.Count > 0)
+                    {
+                        albums = result.TopAlbums;
+                        albumSource = from;
+                    }
+                    break;
                 case PopularityLookupOutcome.NotFound:
-                    notFound ??= new PopularityAnswer(result, null);
+                    if (found == null) notFound ??= new PopularityAnswer(result, null, null, null);
                     break;
                 default:
                     outForRun.Add(provider.Id);
@@ -181,7 +210,19 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
                     break;
             }
         }
-        return notFound;
+
+        if (found == null) return notFound;
+        var merged = new ArtistPopularity
+        {
+            Outcome = PopularityLookupOutcome.Found,
+            Listeners = found.Listeners,
+            Plays = found.Plays,
+            TopTracks = tracks,
+            TopAlbums = albums,
+            Tags = found.Tags,
+            Biography = found.Biography,
+        };
+        return new PopularityAnswer(merged, source, trackSource ?? source, albumSource ?? source);
     }
 
     private async Task<ArtistInfo?> AskArtistInfoAsync(
@@ -215,8 +256,12 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
     internal static MusicPopularitySource? SourceOf(string? name) =>
         Enum.TryParse<MusicPopularitySource>(name, ignoreCase: true, out var source) ? source : null;
 
-    internal static void Apply(Artist artist, ArtistPopularity? popularity, MusicPopularitySource? source, ArtistInfo? info, DateTime refreshedAt)
+    internal static void Apply(
+        Artist artist, ArtistPopularity? popularity, MusicPopularitySource? source, ArtistInfo? info, DateTime refreshedAt,
+        MusicPopularitySource? trackSource = null, MusicPopularitySource? albumSource = null)
     {
+        trackSource ??= source;
+        albumSource ??= source;
         artist.PopularityRefreshedAt = refreshedAt;
         ApplyBiography(artist, popularity, info);
 
@@ -239,14 +284,14 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
         {
             var a = albums.Find(album.MusicBrainzId, album.Title);
             album.GlobalPlays = a?.Plays;
-            album.PopularitySource = album.GlobalPlays == null ? null : source;
+            album.PopularitySource = album.GlobalPlays == null ? null : albumSource;
 
             foreach (var track in album.Tracks)
             {
                 var t = tracks.Find(track.MusicBrainzRecordingId, track.Title);
                 track.GlobalListeners = t?.Listeners;
                 track.GlobalPlays = t?.Plays;
-                track.PopularitySource = track.GlobalListeners == null && track.GlobalPlays == null ? null : source;
+                track.PopularitySource = track.GlobalListeners == null && track.GlobalPlays == null ? null : trackSource;
             }
         }
     }
