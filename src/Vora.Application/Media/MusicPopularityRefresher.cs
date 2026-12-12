@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
 using Vora.Plugins.Interfaces;
+using Vora.Plugins.Providers.MusicBrainz;
 
 namespace Vora.Application.Media;
 
@@ -96,7 +97,9 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
         if (due.Count == 0) return 0;
 
         var outForRun = new HashSet<string>(StringComparer.Ordinal);
+        var musicBrainzOut = false;
         var refreshed = 0;
+        var leftForNextRun = 0;
         for (var i = 0; i < due.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -106,14 +109,22 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
             var artist = await _repository.GetArtistCatalogForUpdateAsync(target.ArtistId);
             if (artist == null) continue;
 
-            var resolution = await WhileBusyAsync(
-                () => _musicBrainzIds.ResolveAsync(artist.Name, artist.MusicBrainzId, cancellationToken),
-                r => r.Outcome == ArtistIdLookup.Unavailable, "MusicBrainz", artist.Name, cancellationToken);
-            if (resolution.Outcome == ArtistIdLookup.Unavailable)
+            // MusicBrainz not answering takes only MusicBrainz out of the run, the way
+            // a provider out of API calls is: an artist with a stored id still goes to
+            // ListenBrainz, and one without goes to Last.fm by name.
+            var resolution = musicBrainzOut
+                ? StoredId(artist)
+                : await WhileBusyAsync(
+                    () => _musicBrainzIds.ResolveAsync(artist.Name, artist.MusicBrainzId, cancellationToken),
+                    r => r.Outcome == ArtistIdLookup.Unavailable, "MusicBrainz", artist.Name, cancellationToken);
+            if (resolution.Outcome == ArtistIdLookup.Unavailable && !musicBrainzOut)
             {
-                StopWarning(refreshed, due.Count, "MusicBrainz");
-                break;
+                musicBrainzOut = true;
+                outForRun.Add(MusicBrainzMetadataProvider.PluginId);
+                _logger.LogWarning(
+                    "MusicBrainz is not answering; the rest of this music popularity refresh goes without it. Artists without a stored MusicBrainz id are asked of the other sources by name, and are asked again on the next run.");
             }
+            var idUnknown = resolution.Outcome == ArtistIdLookup.Unavailable;
             if (resolution.MusicBrainzId != null && string.IsNullOrWhiteSpace(artist.MusicBrainzId) && !artist.IsLocked(nameof(Artist.MusicBrainzId)))
             {
                 artist.MusicBrainzId = resolution.MusicBrainzId;
@@ -126,6 +137,13 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
                 StopWarning(refreshed, due.Count, string.Join(" and ", sources.Popularity.Select(p => p.ProviderName)));
                 break;
             }
+            if (idUnknown && popularity?.Result.Outcome != PopularityLookupOutcome.Found)
+            {
+                // Without its id the artist is unknown to ListenBrainz, which is not the
+                // same as having no listeners: keep its figures and ask again next run.
+                leftForNextRun++;
+                continue;
+            }
 
             var needsBiography = string.IsNullOrWhiteSpace(artist.Biography) && !artist.IsLocked(nameof(Artist.Biography));
             var info = await AskArtistInfoAsync(sources.ArtistInfo, query, needsBiography, outForRun, cancellationToken);
@@ -135,7 +153,14 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
                 break;
             }
 
+            var stamped = artist.PopularityRefreshedAt;
             Apply(artist, popularity?.Result, popularity?.Source, info, DateTime.UtcNow, popularity?.TrackSource, popularity?.AlbumSource);
+            if (idUnknown)
+            {
+                // Figures by name for now; the artist stays due so the next run, with
+                // MusicBrainz back, gives it its id and ListenBrainz's figures.
+                artist.PopularityRefreshedAt = stamped;
+            }
 
             var tags = TagsFrom(info, popularity?.Result);
             if (tags != null)
@@ -154,9 +179,19 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
         {
             _logger.LogInformation("Refreshed music popularity for {Refreshed} artist(s).", refreshed);
         }
+        if (leftForNextRun > 0)
+        {
+            _logger.LogInformation(
+                "{Left} artist(s) without a stored MusicBrainz id were left for the next run because MusicBrainz was not answering.", leftForNextRun);
+        }
 
         return refreshed;
     }
+
+    private static ArtistIdResolution StoredId(Artist artist) =>
+        !string.IsNullOrWhiteSpace(artist.MusicBrainzId) && Guid.TryParse(artist.MusicBrainzId, out _)
+            ? ArtistIdResolution.Of(artist.MusicBrainzId.Trim())
+            : ArtistIdResolution.Unavailable;
 
     internal static ArtistQuery QueryFor(Artist artist, string? musicBrainzId)
     {
