@@ -23,6 +23,39 @@ interface UpNextOverlayProps {
     onCancelAutoPlay?: () => void;
 }
 
+// The next item's artwork is drawn the size of the Currently playing video
+// beside it (w-96, 16:9); a poster takes that height. The artwork is the one
+// thing to focus or click, ringed like any tile, and the text sits beside it on
+// the overlay with no card around them.
+function NextItem({ item, onPlay }: { item: UpNextItemVM; onPlay: (item: UpNextItemVM) => Promise<void> }) {
+    const isEpisode = item.type === 'Episode';
+    return (
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-4 max-md:flex-col">
+            <div data-testid="up-next-art" className={`shrink-0 ${isEpisode ? 'w-96 max-md:w-full' : 'w-36 max-md:w-32'}`}>
+                <MediaCard
+                    title={item.title}
+                    imageUrl={item.posterUrl}
+                    shape={isEpisode ? 'still' : 'poster'}
+                    fill
+                    hideCaption
+                    playBadge
+                    navId={item.id}
+                    onClick={() => { void onPlay(item); }}
+                />
+            </div>
+            <div className="min-w-64 flex-1 max-md:min-w-0">
+                {isEpisode && (
+                    <p className="m-0 mb-2 text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--vora-accent-text)' }}>
+                        {item.tvShowTitle} · S{item.seasonNumber} E{item.episodeNumber}
+                    </p>
+                )}
+                <h3 className="m-0 mb-3 line-clamp-2 text-3xl font-semibold max-md:text-xl" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{item.title}</h3>
+                {item.overview && <p className="m-0 line-clamp-5 leading-relaxed" style={{ color: 'var(--vora-text-secondary)' }}>{item.overview}</p>}
+            </div>
+        </div>
+    );
+}
+
 export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, onClose, autoPlay = false, finished = false, secondsLeft = 0, onCancelAutoPlay }: UpNextOverlayProps) {
     const nextItem = upNextData?.nextItem;
     const countingDown = autoPlay && !!nextItem;
@@ -67,42 +100,7 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
                                 </div>
                             )}
                         </div>
-                        <div
-                            className="group flex cursor-pointer overflow-hidden rounded-2xl transition-all max-md:flex-col"
-                            onClick={() => upNextData.nextItem && onPlayNext(upNextData.nextItem)}
-                            style={{
-                                background: 'var(--vora-bg-surface)',
-                                border: '1px solid var(--vora-border-subtle)',
-                                boxShadow: 'var(--vora-shadow-lg)',
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--vora-accent-500)'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--vora-border-subtle)'; }}
-                        >
-                            <div className={`relative shrink-0 ${upNextData.nextItem.type === 'Episode' ? 'aspect-video w-72 max-md:w-full' : 'aspect-[2/3] w-48 max-md:w-32'}`}>
-                                {upNextData.nextItem.posterUrl ? (
-                                    <img src={upNextData.nextItem.posterUrl} className="h-full w-full object-cover" alt="" />
-                                ) : (
-                                    <div className="flex h-full w-full items-center justify-center" style={{ background: 'var(--vora-bg-sunken)', color: 'var(--vora-text-disabled)' }}>No image</div>
-                                )}
-                                <div className="absolute inset-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--vora-bg-canvas)_40%,transparent)] opacity-0 transition-opacity group-hover:opacity-100">
-                                    <div
-                                        className="flex h-16 w-16 items-center justify-center rounded-full shadow-[var(--vora-shadow-overlay)]"
-                                        style={{ background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)', paddingLeft: 4 }}
-                                    >
-                                        <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex flex-1 flex-col justify-center p-8 max-md:p-4">
-                                {upNextData.nextItem.type === 'Episode' && (
-                                    <p className="m-0 mb-2 text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--vora-accent-text)' }}>
-                                        {upNextData.nextItem.tvShowTitle} · S{upNextData.nextItem.seasonNumber} E{upNextData.nextItem.episodeNumber}
-                                    </p>
-                                )}
-                                <h3 className="m-0 mb-3 line-clamp-2 text-3xl font-semibold max-md:text-xl" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{upNextData.nextItem.title}</h3>
-                                <p className="m-0 line-clamp-3 leading-relaxed" style={{ color: 'var(--vora-text-secondary)' }}>{upNextData.nextItem.overview}</p>
-                            </div>
-                        </div>
+                        <NextItem item={upNextData.nextItem} onPlay={onPlayNext} />
                     </div>
                 )}
 

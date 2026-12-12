@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import UpNextOverlay from './UpNextOverlay';
 import type { UpNextItemVM, UpNextResultVM } from '../../../api/Media/mediaService';
@@ -134,5 +134,50 @@ describe('UpNextOverlay autoplay', () => {
 
         expect(screen.queryByRole('status')).toBeNull();
         expect(onPlayNext).not.toHaveBeenCalled();
+    });
+});
+
+describe('UpNextOverlay next item', () => {
+    const withOverview: UpNextResultVM = {
+        nextItem: { id: 'ep-2', title: 'The Second One', type: 'Episode', tvShowTitle: 'A Show', seasonNumber: 1, episodeNumber: 2, posterUrl: '/still.jpg', overview: 'Things happen.' },
+        relatedLists: [],
+    };
+
+    it('draws an episode still the size of the Currently playing video, with the text beside it and no card around them', () => {
+        renderOverlay({ upNextData: withOverview });
+
+        const art = screen.getByTestId('up-next-art');
+        expect(art.className.split(/\s+/)).toContain('w-96');
+        const tile = screen.getByRole('button', { name: 'The Second One' });
+        expect(art).toContainElement(tile);
+        expect(tile.querySelector('.vora-media-card-art')).toHaveStyle({ aspectRatio: '16 / 9' });
+        expect(within(tile).getByTestId('media-card-play-badge')).toBeInTheDocument();
+
+        const heading = screen.getByRole('heading', { name: 'The Second One' });
+        expect(tile).not.toContainElement(heading);
+        expect(screen.getByText('A Show · S1 E2')).toBeInTheDocument();
+        expect(screen.getByText('Things happen.')).toBeInTheDocument();
+        expect(art.parentElement?.getAttribute('style')).toBeNull();
+        expect(art.parentElement?.className).not.toMatch(/rounded|border|bg-/);
+    });
+
+    it('draws a poster at the same height, a third narrower', () => {
+        renderOverlay({ upNextData: { nextItem: { id: 'm9', title: 'A Film', type: 'Movie', posterUrl: '/film.jpg' }, relatedLists: [] } });
+
+        expect(screen.getByTestId('up-next-art').className.split(/\s+/)).toContain('w-36');
+        expect(screen.getByRole('button', { name: 'A Film' }).querySelector('.vora-media-card-art')).toHaveStyle({ aspectRatio: '2 / 3' });
+    });
+
+    it('plays the next item from the artwork, by click or by Enter', () => {
+        const { onPlayNext } = renderOverlay({ upNextData: withOverview });
+        const tile = screen.getByRole('button', { name: 'The Second One' });
+
+        fireEvent.click(tile);
+        tile.focus();
+        fireEvent.keyDown(tile, { key: 'Enter' });
+
+        expect(tile).toHaveAttribute('tabindex', '0');
+        expect(onPlayNext).toHaveBeenCalledTimes(2);
+        expect(onPlayNext).toHaveBeenCalledWith(expect.objectContaining({ id: 'ep-2' }));
     });
 });
