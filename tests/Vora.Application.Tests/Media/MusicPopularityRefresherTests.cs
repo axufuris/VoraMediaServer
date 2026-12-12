@@ -323,19 +323,55 @@ public class MusicPopularityRefresherTests
     }
 
     [Fact]
-    public async Task MusicBrainz_still_not_answering_the_id_lookup_after_the_waits_stops_the_batch()
+    public async Task MusicBrainz_still_not_answering_after_the_waits_is_left_out_and_the_run_goes_on()
     {
+        _musicBrainz.Id.Returns(Vora.Plugins.Providers.MusicBrainz.MusicBrainzMetadataProvider.PluginId);
+        Using(new[] { _listenBrainz, _lastFm }, new[] { _musicBrainz });
         var first = GivenDue("First");
-        Due(first, GivenDue("Second"));
+        var stored = GivenDue("Stored");
+        stored.MusicBrainzId = LuckyMbid;
+        var byName = GivenDue("By Name");
+        Due(first, stored, byName);
+        _ids.ResolveAsync("First", Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(ArtistIdResolution.Unavailable);
+        Answers(_listenBrainz, "Stored", new ArtistPopularity { Outcome = PopularityLookupOutcome.Found, Listeners = 10 });
+        Answers(_lastFm, "By Name", new ArtistPopularity { Outcome = PopularityLookupOutcome.Found, Listeners = 20 });
+
+        var refreshed = await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        await _ids.Received(1 + MusicPopularityRefresher.BusyRetryWaits.Length).ResolveAsync("First", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        BusyWaits.Should().Equal(MusicPopularityRefresher.BusyRetryWaits);
+        await _ids.DidNotReceive().ResolveAsync("Stored", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _ids.DidNotReceive().ResolveAsync("By Name", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _musicBrainz.DidNotReceive().GetArtistInfoAsync(Arg.Any<ArtistQuery>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+
+        refreshed.Should().Be(2);
+        stored.GlobalListeners.Should().Be(10);
+        stored.PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
+        stored.PopularityRefreshedAt.Should().NotBeNull();
+        await _lastFm.Received(1).GetArtistPopularityAsync(new ArtistQuery("By Name", null), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        byName.GlobalListeners.Should().Be(20);
+        byName.PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+        byName.PopularityRefreshedAt.Should().BeNull("it stays due so the next run gives it its MusicBrainz id");
+    }
+
+    [Fact]
+    public async Task An_artist_no_source_knows_without_its_id_keeps_its_figures_while_musicbrainz_is_out()
+    {
+        var first = GivenDue("First", ("Album", new[] { "Song" }));
+        first.GlobalListeners = 1_000;
+        first.PopularitySource = MusicPopularitySource.ListenBrainz;
+        first.Albums.Single().Tracks.Single().GlobalListeners = 50;
+        Due(first);
         _ids.ResolveAsync("First", Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(ArtistIdResolution.Unavailable);
 
         var refreshed = await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
 
         refreshed.Should().Be(0);
+        first.GlobalListeners.Should().Be(1_000);
+        first.PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
+        first.Albums.Single().Tracks.Single().GlobalListeners.Should().Be(50);
         first.PopularityRefreshedAt.Should().BeNull();
-        await _ids.Received(1 + MusicPopularityRefresher.BusyRetryWaits.Length).ResolveAsync("First", Arg.Any<string?>(), Arg.Any<CancellationToken>());
-        BusyWaits.Should().Equal(MusicPopularityRefresher.BusyRetryWaits);
-        await _ids.DidNotReceive().ResolveAsync("Second", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().SaveMusicChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
