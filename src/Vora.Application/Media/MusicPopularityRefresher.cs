@@ -106,7 +106,9 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
             var artist = await _repository.GetArtistCatalogForUpdateAsync(target.ArtistId);
             if (artist == null) continue;
 
-            var resolution = await _musicBrainzIds.ResolveAsync(artist.Name, artist.MusicBrainzId, cancellationToken);
+            var resolution = await WhileBusyAsync(
+                () => _musicBrainzIds.ResolveAsync(artist.Name, artist.MusicBrainzId, cancellationToken),
+                r => r.Outcome == ArtistIdLookup.Unavailable, "MusicBrainz", artist.Name, cancellationToken);
             if (resolution.Outcome == ArtistIdLookup.Unavailable)
             {
                 StopWarning(refreshed, due.Count, "MusicBrainz");
@@ -116,7 +118,7 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
             {
                 artist.MusicBrainzId = resolution.MusicBrainzId;
             }
-            var query = new ArtistQuery(artist.Name, resolution.MusicBrainzId);
+            var query = QueryFor(artist, resolution.MusicBrainzId);
 
             var popularity = await AskPopularityAsync(sources.Popularity, query, outForRun, cancellationToken);
             if (sources.Popularity.Count > 0 && popularity == null)
@@ -154,6 +156,41 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
         }
 
         return refreshed;
+    }
+
+    internal static ArtistQuery QueryFor(Artist artist, string? musicBrainzId)
+    {
+        var recordings = Ids(artist.Albums.SelectMany(a => a.Tracks).Select(t => t.MusicBrainzRecordingId));
+        var releaseGroups = Ids(artist.Albums.Select(a => a.MusicBrainzId));
+        return new ArtistQuery(artist.Name, musicBrainzId) { RecordingMusicBrainzIds = recordings, ReleaseGroupMusicBrainzIds = releaseGroups };
+    }
+
+    private static IReadOnlyList<string> Ids(IEnumerable<string?> values)
+    {
+        var ids = values
+            .Where(v => !string.IsNullOrWhiteSpace(v) && Guid.TryParse(v, out _))
+            .Select(v => v!.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToList();
+        return ids.Count == 0 ? Array.Empty<string>() : ids;
+    }
+
+    // MusicBrainz answers "busy" (503) now and then even at one request a second.
+    // One such answer used to end the whole run; it is asked again after a wait,
+    // and the run stops only when it is still not answering.
+    internal static readonly TimeSpan[] BusyRetryWaits = { TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60) };
+
+    private async Task<T> WhileBusyAsync<T>(Func<Task<T>> ask, Func<T, bool> busy, string service, string artistName, CancellationToken cancellationToken)
+    {
+        var answer = await ask();
+        foreach (var wait in BusyRetryWaits)
+        {
+            if (!busy(answer)) break;
+            _logger.LogDebug("{Service} did not answer for {Artist}; asking again in {Seconds} s.", service, artistName, (int)wait.TotalSeconds);
+            await _pause(wait, cancellationToken);
+            answer = await ask();
+        }
+        return answer;
     }
 
     private void StopWarning(int refreshed, int due, string service) =>
@@ -233,7 +270,9 @@ public class MusicPopularityRefresher : IMusicPopularityRefresher
         {
             if (outForRun.Contains(provider.Id)) continue;
 
-            var info = await provider.GetArtistInfoAsync(query, includeBiography, cancellationToken);
+            var info = await WhileBusyAsync(
+                () => provider.GetArtistInfoAsync(query, includeBiography, cancellationToken),
+                i => i.Outcome == PopularityLookupOutcome.Unavailable, provider.ProviderName, query.Name, cancellationToken);
             if (info.Outcome == PopularityLookupOutcome.Found) return info;
             if (info.Outcome == PopularityLookupOutcome.NotFound)
             {

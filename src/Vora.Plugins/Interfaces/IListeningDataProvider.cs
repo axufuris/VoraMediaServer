@@ -40,7 +40,15 @@ public interface ISimilarArtistProvider : IListeningDataProvider
     Task<IReadOnlyList<SimilarArtistResult>> GetSimilarArtistsAsync(ArtistQuery artist, int limit, CancellationToken cancellationToken);
 }
 
-public sealed record ArtistQuery(string Name, string? MusicBrainzId);
+public sealed record ArtistQuery(string Name, string? MusicBrainzId)
+{
+    // The MusicBrainz recording and release-group ids of the artist's songs and
+    // albums in the library, so a provider that can look them up one by one
+    // (ListenBrainz) gives every tagged song and album a figure, not only the
+    // ones in the artist's top lists.
+    public IReadOnlyList<string> RecordingMusicBrainzIds { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> ReleaseGroupMusicBrainzIds { get; init; } = Array.Empty<string>();
+}
 
 public enum PopularityLookupOutcome
 {
