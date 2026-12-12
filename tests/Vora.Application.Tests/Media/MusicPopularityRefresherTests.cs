@@ -49,7 +49,15 @@ public class MusicPopularityRefresherTests
         _ids,
         _progress,
         NullLogger<MusicPopularityRefresher>.Instance,
-        (_, _) => Task.CompletedTask);
+        (wait, _) =>
+        {
+            _waits.Add(wait);
+            return Task.CompletedTask;
+        });
+
+    private readonly List<TimeSpan> _waits = new();
+
+    private IEnumerable<TimeSpan> BusyWaits => _waits.Where(w => w >= TimeSpan.FromSeconds(1));
 
     private Artist GivenDue(string name, params (string Album, string[] Tracks)[] catalogue)
     {
@@ -315,7 +323,7 @@ public class MusicPopularityRefresherTests
     }
 
     [Fact]
-    public async Task MusicBrainz_not_answering_the_id_lookup_stops_the_batch()
+    public async Task MusicBrainz_still_not_answering_the_id_lookup_after_the_waits_stops_the_batch()
     {
         var first = GivenDue("First");
         Due(first, GivenDue("Second"));
@@ -325,7 +333,75 @@ public class MusicPopularityRefresherTests
 
         refreshed.Should().Be(0);
         first.PopularityRefreshedAt.Should().BeNull();
+        await _ids.Received(1 + MusicPopularityRefresher.BusyRetryWaits.Length).ResolveAsync("First", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        BusyWaits.Should().Equal(MusicPopularityRefresher.BusyRetryWaits);
         await _ids.DidNotReceive().ResolveAsync("Second", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_busy_musicbrainz_id_lookup_is_asked_again_and_the_run_goes_on()
+    {
+        var first = GivenDue("First");
+        var second = GivenDue("Second");
+        Due(first, second);
+        _ids.ResolveAsync("First", Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(ArtistIdResolution.Unavailable, ArtistIdResolution.Of(LuckyMbid));
+
+        var refreshed = await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        refreshed.Should().Be(2);
+        first.MusicBrainzId.Should().Be(LuckyMbid);
+        BusyWaits.Should().Equal(MusicPopularityRefresher.BusyRetryWaits[0]);
+        second.PopularityRefreshedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Busy_musicbrainz_artist_info_is_asked_again_before_the_run_goes_without_it()
+    {
+        var first = GivenDue("First");
+        var second = GivenDue("Second");
+        Due(first, second);
+        Resolves("First", LuckyMbid);
+        _musicBrainz.GetArtistInfoAsync(Arg.Is<ArtistQuery>(q => q.Name == "First"), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ArtistInfo.Unavailable, new ArtistInfo { Outcome = PopularityLookupOutcome.Found, Tags = new[] { "rock" } });
+
+        await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        await _repository.Received(1).StageArtistTagsAsync(first.Id, Arg.Is<IReadOnlyList<string>>(t => t.SequenceEqual(new[] { "rock" })), MusicPopularityRefresher.MusicBrainzTagSource);
+        await _musicBrainz.Received(1).GetArtistInfoAsync(Arg.Is<ArtistQuery>(q => q.Name == "Second"), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_librarys_recording_and_release_group_ids_are_sent_with_the_artist()
+    {
+        var recording = "9F9CF187-D6F9-437F-9D98-D59CDBD52757";
+        var releaseGroup = "b1392450-e666-3926-a536-22c65f834433";
+        var artist = GivenDue("Radiohead", ("OK Computer", new[] { "Paranoid Android", "Untagged" }), ("OK Computer (Live)", new[] { "Paranoid Android (Live)" }));
+        var albums = artist.Albums.ToList();
+        albums[0].MusicBrainzId = releaseGroup;
+        albums[0].Tracks.First().MusicBrainzRecordingId = recording;
+        albums[1].Tracks.Single().MusicBrainzRecordingId = recording.ToLowerInvariant();
+        albums[1].MusicBrainzId = "not-an-id";
+        Due(artist);
+        Resolves("Radiohead", LuckyMbid);
+        Answers(_listenBrainz, "Radiohead", new ArtistPopularity
+        {
+            Outcome = PopularityLookupOutcome.Found,
+            TopTracks = new[] { new NamedPopularity { Name = string.Empty, MusicBrainzId = recording.ToLowerInvariant(), Listeners = 260_301 } },
+            TopAlbums = new[] { new NamedPopularity { Name = string.Empty, MusicBrainzId = releaseGroup, Plays = 1_781_830 } },
+        });
+
+        await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        await _listenBrainz.Received(1).GetArtistPopularityAsync(
+            Arg.Is<ArtistQuery>(q => q.RecordingMusicBrainzIds.SequenceEqual(new[] { recording.ToLowerInvariant() })
+                && q.ReleaseGroupMusicBrainzIds.SequenceEqual(new[] { releaseGroup })),
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        albums[0].GlobalPlays.Should().Be(1_781_830);
+        albums[0].Tracks.First().GlobalListeners.Should().Be(260_301);
+        albums[0].Tracks.Last().GlobalListeners.Should().BeNull();
+        albums[1].Tracks.Single().GlobalListeners.Should().Be(260_301);
+        albums[1].Tracks.Single().PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
     }
 
     [Fact]

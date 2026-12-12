@@ -28,14 +28,14 @@ export function LastFmStep({ plugins, onPluginsChanged, serverId }: SetupStepPro
             <StepHeading eyebrow="Music" title="Music info" lead="Vora asks ListenBrainz and MusicBrainz, two free and open music databases, about every artist in your music library." />
             <WhyNote>
                 <b className="font-semibold text-[var(--vora-text-primary)]">What it gives you:</b> listener counts for artists ("1.2M listeners"), artist genres and biographies (from Wikipedia), similar artists, and better mixes and recommendations. None of that needs an account or key.{' '}
-                <b className="font-semibold text-[var(--vora-text-primary)]">Song and album popularity</b> needs a ListenBrainz token: paste yours below, or Vora uses the token of anyone on this server who links their ListenBrainz account.{' '}
+                <b className="font-semibold text-[var(--vora-text-primary)]">Song and album popularity</b> needs no key for songs and albums whose tags carry MusicBrainz ids (files tagged with MusicBrainz Picard do). A ListenBrainz token adds the artist's top songs and albums, which also covers files without those tags: paste yours below, or Vora uses the token of anyone on this server who links their ListenBrainz account.{' '}
                 <b className="font-semibold text-[var(--vora-text-primary)]">Scrobbling</b> is optional: each user can link their own ListenBrainz account under Account → Connections so the songs they play are logged there.
             </WhyNote>
             <BuiltInSource plugin={findPlugin(plugins, 'listenbrainz_listening')} title="ListenBrainz" subtitle="Listener counts, similar artists and scrobbling" />
             <SetupPluginCard
                 pluginId="listenbrainz_listening"
                 title="ListenBrainz token"
-                subtitle="Optional: popularity for songs and albums"
+                subtitle="Optional: popularity for songs and albums without MusicBrainz tags"
                 fieldKeys={PLUGIN_FIELDS.listenBrainz}
                 plugin={findPlugin(plugins, 'listenbrainz_listening')}
                 serverId={serverId}

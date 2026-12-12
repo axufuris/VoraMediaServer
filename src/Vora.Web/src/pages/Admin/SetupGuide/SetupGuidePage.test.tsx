@@ -254,7 +254,7 @@ describe('SetupGuidePage', () => {
         renderGuide();
 
         expect(await screen.findByRole('heading', { name: 'Music info' })).toBeInTheDocument();
-        expect(screen.getByText(/needs a ListenBrainz token/)).toBeInTheDocument();
+        expect(screen.getByText(/A ListenBrainz token adds the artist's top songs and albums/)).toBeInTheDocument();
         fireEvent.change(await screen.findByLabelText('ListenBrainz user token (optional)'), { target: { value: 'lb-token' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
 

@@ -36,7 +36,7 @@ Re-running a finished or skipped guide keeps its status: every step is open from
 | Movies & TV | Metadata, Artwork, Ratings, Skip intro & credits, Preview thumbnails, Requests, Subtitles, Discover | plugin settings; `runDetections`, `detectionScheduleTime`, `analyzeUseHardwareDecode`, `videoThumbnail*`, `preExtractSubtitlesOnScan`; request servers; `PUT /discovery/config` + the Discover flag |
 | Live TV & radio | Live TV, Internet radio | feature flags, `POST /iptv/admin/playlists` (kind Tv / Radio; M3U, Xtream Codes, or an HDHomeRun tuner for Tv, through the shared `IptvSourceFields`), `POST /iptv/admin/epg-sources`, the DVR flag |
 | Podcasts | Podcasts | feature flag, `GET /podcasts/search`, `POST /podcasts/admin/catalog` |
-| Music | Music info (ListenBrainz and MusicBrainz, no key; the optional ListenBrainz `read_token` for song and album popularity; Last.fm optional, needs Pro), Lyrics | plugin settings |
+| Music | Music info (ListenBrainz and MusicBrainz, no key; the optional ListenBrainz `read_token`, which adds song and album popularity for files without MusicBrainz ids; Last.fm optional, needs Pro), Lyrics | plugin settings |
 | AI | AI features | the AI connection (`SetupAiCard`: provider, address, key, models, monthly limit), `enableAiMusicPlaylists` |
 | Backups | Backups, then Done | `PUT /admin/backups/settings` (`autoBackupEnabled`, cadence, time, how many to keep) |
 

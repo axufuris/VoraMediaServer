@@ -702,7 +702,7 @@ in addition to the keys shown.
 | `musicbrainz_artwork` | MusicBrainz Artwork | — |
 | `mal_artwork` | MyAnimeList Artwork | `client_id` |
 | `mal_discovery` | MyAnimeList Discovery Engine | — |
-| `listenbrainz_listening` | ListenBrainz (popularity, similar artists, scrobbling) | `read_token` *(optional: a ListenBrainz user token, needed for song and album popularity; blank uses a linked profile's token)* |
+| `listenbrainz_listening` | ListenBrainz (popularity, similar artists, scrobbling) | `read_token` *(optional: a ListenBrainz user token; adds the artist's top songs and albums, which covers files without MusicBrainz ids in their tags; blank uses a linked profile's token)* |
 | `musicbrainz_metadata` | MusicBrainz Artist Info (genres, Wikipedia biographies) | — |
 | `lastfm_listening` | Last.fm (optional; reads need Last.fm Pro) | `api_key`, `api_secret` |
 | `genius_lyrics` | Genius Lyrics | `access_token` |
@@ -783,8 +783,9 @@ provider keys:
       Vora__PluginSettings__tmdb_discovery__discovery_region: "US"
       Vora__PluginSettings__tmdb_discovery__discovery_language: "en-US"
 
-      # Music info. ListenBrainz and MusicBrainz need no key; a ListenBrainz
-      # user token adds song and album popularity (blank uses a linked profile's).
+      # Music info. ListenBrainz and MusicBrainz need no key, and songs and albums
+      # with MusicBrainz ids in their tags get popularity without one. A ListenBrainz
+      # user token adds the rest by name (blank uses a linked profile's).
       # Last.fm is optional: a free key only scrobbles, the rest needs Last.fm Pro.
       Vora__PluginSettings__listenbrainz_listening__read_token: "YOUR_LISTENBRAINZ_TOKEN"
       Vora__PluginSettings__lastfm_listening__api_key: "YOUR_LASTFM_KEY"
