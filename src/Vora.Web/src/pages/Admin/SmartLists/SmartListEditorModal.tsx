@@ -191,6 +191,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
 
                     <div className="space-y-2 border-t border-[var(--vora-border-subtle)] pt-4">
                         <Check id="smartlist-home" checked={form.showOnHomepage} onChange={showOnHomepage => update({ showOnHomepage })}>Show on the home screen</Check>
+                        <p className="pl-7 text-xs text-[var(--vora-text-muted)]">Untick to turn the list off: it leaves every home screen but is kept, so you can turn it back on later.</p>
                         <Check id="smartlist-friends" checked={form.showToFriends} onChange={showToFriends => update({ showToFriends })}>Show to users who aren't admins</Check>
                     </div>
                 </div>

@@ -8,7 +8,7 @@ import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import SmartListEditorModal from './SmartListEditorModal';
-import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, type SmartListForm } from './smartListForm';
+import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, requestTurningOn, type SmartListForm } from './smartListForm';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../../hooks/useTouchReorder';
 
 export default function SmartListsPage() {
@@ -96,6 +96,17 @@ export default function SmartListsPage() {
         refreshLists();
     };
 
+    // Off: the list leaves every home screen but is kept (not deleted) to turn back on later.
+    const handleTurnOn = async (list: SmartListAdminDto, on: boolean) => {
+        setLists(prev => prev.map(l => (l.id === list.id ? { ...l, showOnHomepage: on } : l)));
+        try {
+            await smartListService.updateList(list.id, requestTurningOn(list, on), serverId);
+        } catch {
+            await dialog.alert({ title: on ? 'Could not turn on' : 'Could not turn off', message: 'The smart list was not changed. Please try again.', tone: 'danger' });
+        }
+        refreshLists();
+    };
+
     const handleRestoreDefaults = async () => {
         const ok = await dialog.confirm({
             title: 'Restore default lists?',
@@ -141,7 +152,7 @@ export default function SmartListsPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Smart Lists"
-                description="The rows on everyone's home screen. Reorder them by dragging. A row with nothing to show for a profile is hidden for that profile."
+                description="The rows on everyone's home screen. Reorder them by dragging. Turn a list off to take it off every home screen without deleting it. A row with nothing to show for a profile is hidden for that profile."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {missingDefaults.length > 0 && (
@@ -200,7 +211,7 @@ export default function SmartListsPage() {
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="font-semibold text-[var(--vora-text-primary)]">{list.title}</span>
+                                                <span className={`font-semibold ${list.showOnHomepage ? 'text-[var(--vora-text-primary)]' : 'text-[var(--vora-text-disabled)]'}`}>{list.title}</span>
                                                 {list.defaultKey && <HealthBadge tone="neutral" showDot={false}>Default</HealthBadge>}
                                             </div>
                                         </td>
@@ -219,6 +230,7 @@ export default function SmartListsPage() {
                                         <td className="px-4 py-3 text-right">
                                             <div className="flex justify-end gap-3 text-xs font-semibold">
                                                 <button type="button" onClick={() => setEditor({ id: list.id, form: formFromList(list) })} className="cursor-pointer text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)]">Edit</button>
+                                                <button type="button" onClick={() => handleTurnOn(list, !list.showOnHomepage)} aria-label={`${list.showOnHomepage ? 'Turn off' : 'Turn on'} ${list.title}`} className="cursor-pointer whitespace-nowrap text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)]">{list.showOnHomepage ? 'Turn off' : 'Turn on'}</button>
                                                 <button type="button" onClick={() => handleDelete(list)} className="cursor-pointer text-[var(--vora-danger-text)] hover:text-[var(--vora-danger-500)]">Delete</button>
                                             </div>
                                         </td>

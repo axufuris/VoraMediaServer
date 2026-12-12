@@ -218,6 +218,14 @@ export function requestFromForm(form: SmartListForm, displayOrder: number): Crea
     };
 }
 
+/**
+ * The save that turns a list off (off every home screen, kept for later) or back
+ * on: the list exactly as it is, with only "Show on the home screen" changed.
+ */
+export function requestTurningOn(list: SmartListAdminDto, on: boolean): CreateSmartListRequest {
+    return requestFromForm({ ...formFromList(list), showOnHomepage: on }, list.displayOrder);
+}
+
 const shortDate = (month: number, day: number) => `${MONTHS[month - 1].slice(0, 3)} ${day}`;
 
 export function toggleLibrary(libraryIds: string[], libraryId: string): string[] {

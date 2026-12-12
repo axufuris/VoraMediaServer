@@ -17,7 +17,7 @@ vi.mock('./useSignalREvent', () => ({
     useSignalREvent: (_name: string, callback: (profileId: string | undefined) => void) => { mocks.event.current = callback; },
 }));
 
-const settings = { bitrate: 10, maxResolution: 720, maxAudioChannels: 2, seekStepSeconds: 15, volumeStepPercent: 10, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true };
+const settings = { bitrate: 10, maxResolution: 720, maxAudioChannels: 2, seekStepSeconds: 15, volumeStepPercent: 10, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true };
 const stored = '{"bitrate":10,"maxResolution":720,"maxAudioChannels":2,"seekStepSeconds":15,"volumeStepPercent":10}';
 
 beforeEach(() => {

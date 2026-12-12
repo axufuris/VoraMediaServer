@@ -3117,6 +3117,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<int>("DeviceDefaultBitrate")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("DeviceDefaultConfirmExit")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("DeviceDefaultMaxResolution")
                         .HasColumnType("integer");
 

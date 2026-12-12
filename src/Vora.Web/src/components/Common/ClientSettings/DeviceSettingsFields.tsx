@@ -33,7 +33,7 @@ export default function DeviceSettingsFields({ settings, onChange }: DeviceSetti
         </div>
     );
 
-    const sound = (key: 'soundOnClick' | 'soundOnNavOpen' | 'soundOnMove', label: string) => (
+    const toggle = (key: 'soundOnClick' | 'soundOnNavOpen' | 'soundOnMove' | 'confirmExit', label: string) => (
         <label className="flex cursor-pointer items-center gap-3">
             <input type="checkbox" checked={settings[key]} onChange={event => onChange({ [key]: event.target.checked })} className="h-4 w-4 cursor-pointer" />
             <span className="text-sm" style={{ color: 'var(--vora-text-primary)' }}>{label}</span>
@@ -49,9 +49,10 @@ export default function DeviceSettingsFields({ settings, onChange }: DeviceSetti
                 {select('volumeStepPercent', 'Up and Down change volume by', volumeChoices)}
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-3">
-                {sound('soundOnClick', 'Sound on select')}
-                {sound('soundOnNavOpen', 'Sound on opening a menu')}
-                {sound('soundOnMove', 'Sound on moving')}
+                {toggle('soundOnClick', 'Sound on select')}
+                {toggle('soundOnNavOpen', 'Sound on opening a menu')}
+                {toggle('soundOnMove', 'Sound on moving')}
+                {toggle('confirmExit', 'Ask before Back closes the app')}
             </div>
         </div>
     );

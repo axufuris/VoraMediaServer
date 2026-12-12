@@ -98,6 +98,10 @@ public class ClientPlaybackSettingsDto
     public bool SoundOnClick { get; set; } = true;
     public bool SoundOnNavOpen { get; set; } = true;
     public bool SoundOnMove { get; set; } = true;
+
+    // Ask before Back on the home screen closes the app. Defaults to true for
+    // the same reason as the sounds: a blob from before the field reads as on.
+    public bool ConfirmExit { get; set; } = true;
 }
 
 public class UpdateNavPrefsDto
@@ -537,7 +541,8 @@ public static class ProfileEndpoints
             VolumeStepPercent = playback.Settings.VolumeStepPercent,
             SoundOnClick = playback.Settings.SoundOnClick,
             SoundOnNavOpen = playback.Settings.SoundOnNavOpen,
-            SoundOnMove = playback.Settings.SoundOnMove
+            SoundOnMove = playback.Settings.SoundOnMove,
+            ConfirmExit = playback.Settings.ConfirmExit
         });
     }
 

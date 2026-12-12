@@ -11,7 +11,7 @@ describe('playback prefs kept on this device', () => {
     });
 
     it('leave out whatever else the server sends beside them', () => {
-        const withSounds = { ...prefs, soundOnClick: false, soundOnMove: false };
+        const withSounds = { ...prefs, soundOnClick: false, soundOnMove: false, confirmExit: false };
 
         expect(serializePlaybackPrefs(withSounds)).toBe(serializePlaybackPrefs(prefs));
     });

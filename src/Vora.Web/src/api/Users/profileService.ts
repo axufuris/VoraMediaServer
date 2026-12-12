@@ -118,6 +118,7 @@ export interface DeviceSettingsVM {
     soundOnClick: boolean;
     soundOnNavOpen: boolean;
     soundOnMove: boolean;
+    confirmExit: boolean;
 }
 
 export interface ProfileDeviceVM {

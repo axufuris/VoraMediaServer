@@ -28,7 +28,7 @@ profiles, plugins, and scheduled visual templates.
 ## Running Vora
 
 Vora is distributed as a Docker image at
-`ghcr.io/<owner>/vora-media-server`. The container serves both the API
+`ghcr.io/axufuris/vora-media-server`. The container serves both the API
 and the bundled React client on port `8080`. It expects a PostgreSQL
 database with the `vector` extension enabled.
 
@@ -133,7 +133,13 @@ docker run -d \
 ```
 
 Vora is now reachable at `http://<host>:8080`. The first account you
-create through the setup flow becomes the server admin.
+create through the setup flow becomes the server admin, and signing in
+opens the **Setup Guide**: your server's name, language and time zone,
+playback and the GPU, remote access, sign-ups and email, the metadata,
+artwork and ratings services, Live TV, radio, podcasts, music, AI and
+backups. Each step saves as you go, every step after the basics can
+be skipped, and you can run it again any time from **System Settings →
+Setup guide**. Then add your libraries.
 
 Key environment variables:
 
@@ -696,7 +702,7 @@ in addition to the keys shown.
 | `musicbrainz_artwork` | MusicBrainz Artwork | — |
 | `mal_artwork` | MyAnimeList Artwork | `client_id` |
 | `mal_discovery` | MyAnimeList Discovery Engine | — |
-| `listenbrainz_listening` | ListenBrainz (popularity, similar artists, scrobbling) | — *(optional `read_token`)* |
+| `listenbrainz_listening` | ListenBrainz (popularity, similar artists, scrobbling) | `read_token` *(optional: a ListenBrainz user token; adds the artist's top songs and albums, which covers files without MusicBrainz ids in their tags; blank uses a linked profile's token)* |
 | `musicbrainz_metadata` | MusicBrainz Artist Info (genres, Wikipedia biographies) | — |
 | `lastfm_listening` | Last.fm (optional; reads need Last.fm Pro) | `api_key`, `api_secret` |
 | `genius_lyrics` | Genius Lyrics | `access_token` |
@@ -777,8 +783,11 @@ provider keys:
       Vora__PluginSettings__tmdb_discovery__discovery_region: "US"
       Vora__PluginSettings__tmdb_discovery__discovery_language: "en-US"
 
-      # Lyrics, and Last.fm scrobbling (optional: ListenBrainz and MusicBrainz need no key;
-      # Last.fm popularity, tags and similar artists need a Last.fm Pro key)
+      # Music info. ListenBrainz and MusicBrainz need no key, and songs and albums
+      # with MusicBrainz ids in their tags get popularity without one. A ListenBrainz
+      # user token adds the rest by name (blank uses a linked profile's).
+      # Last.fm is optional: a free key only scrobbles, the rest needs Last.fm Pro.
+      Vora__PluginSettings__listenbrainz_listening__read_token: "YOUR_LISTENBRAINZ_TOKEN"
       Vora__PluginSettings__lastfm_listening__api_key: "YOUR_LASTFM_KEY"
       Vora__PluginSettings__lastfm_listening__api_secret: "YOUR_LASTFM_SECRET"
       Vora__PluginSettings__genius_lyrics__access_token: "YOUR_GENIUS_TOKEN"
