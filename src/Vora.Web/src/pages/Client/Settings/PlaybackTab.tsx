@@ -10,6 +10,7 @@ import { announcePlaybackPrefsChanged, onPlaybackPrefsChanged } from '../../../u
 import { serializePlaybackPrefs, storePlaybackPrefs } from '../../../utils/playbackPrefs';
 import { errorDetail } from '../../../utils/apiError';
 import DesktopPlayerSection from './DesktopPlayerSection';
+import TrailerSection from './TrailerSection';
 
 export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { activeProfileId: string, serverId?: string, onSaved: () => void }) {
     const dialog = useDialog();
@@ -85,6 +86,8 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
             <AudioSubtitleSection serverId={serverId} />
 
             <DesktopPlayerSection />
+
+            <TrailerSection />
 
             <section className="vora-card p-6">
                 <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Bandwidth &amp; quality</h2>

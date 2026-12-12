@@ -14,6 +14,7 @@ export const StorageKeys = {
     sidebarPinned: 'sidebar_pinned',
     desktopMpvNoticeDismissed: 'desktop_mpv_notice_dismissed',
     musicSubTab: 'music_sub_tab',
+    autoPlayTrailers: 'auto_play_trailers',
     nowPlayingLyrics: 'now_playing_lyrics',
     nowPlayingSynth: 'now_playing_synth',
     nowPlayingSynthStyle: 'now_playing_synth_style',

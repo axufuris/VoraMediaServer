@@ -1,5 +1,5 @@
 import { apiClient } from '../client';
-import type { DeviceCapabilities } from '../../utils/hardwareScanner';
+import { scanDeviceCapabilities, type DeviceCapabilities } from '../../utils/hardwareScanner';
 import { playbackCapabilities } from '../../utils/desktopCapabilities';
 import { knownConnectionKbps, measureConnection, type SampleTiming } from '../../utils/connectionSpeed';
 
@@ -199,6 +199,19 @@ export const streamingService = {
         const response = await apiClient.post('/streaming/start-extra', {
             extraId,
             startPosition,
+            capabilities
+        }, { serverId });
+
+        return response.data as StartSessionResponse;
+    },
+    // A trailer played inside the page, behind a details page's hero, is
+    // played by the browser even in Vora Desktop, whose own player is mpv.
+    startInPageExtraSession: async (extraId: string, serverId?: string) => {
+        const capabilities = { ...await scanDeviceCapabilities(serverId), measuredBandwidthKbps: knownConnectionKbps(serverId) };
+
+        const response = await apiClient.post('/streaming/start-extra', {
+            extraId,
+            startPosition: 0,
             capabilities
         }, { serverId });
 

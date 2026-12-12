@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { thumbUrl } from '../../../utils/thumbnails';
 
 export type BackdropIntensity = 'hero' | 'detail' | 'ambient';
@@ -18,6 +18,9 @@ interface CinematicBackdropProps {
     fill?: boolean;
     transitionKey?: string | number;
     className?: string;
+    // Drawn over the artwork, inside the same masks: a trailer playing in
+    // place of the image.
+    children?: ReactNode;
 }
 
 const HORIZONTAL_FADE = 'linear-gradient(to right, transparent 0%, color-mix(in srgb, var(--vora-bg-canvas) 15%, transparent) 14%, color-mix(in srgb, var(--vora-bg-canvas) 60%, transparent) 32%, var(--vora-bg-canvas) 58%)';
@@ -29,7 +32,7 @@ const HEIGHT_BY_INTENSITY: Record<BackdropIntensity, string> = {
     ambient: '30vh',
 };
 
-export default function CinematicBackdrop({ src, intensity = 'detail', mask = 'scrim', parallax, fill, transitionKey, className }: CinematicBackdropProps) {
+export default function CinematicBackdrop({ src, intensity = 'detail', mask = 'scrim', parallax, fill, transitionKey, className, children }: CinematicBackdropProps) {
     const [currentSrc, setCurrentSrc] = useState<string | null>(src ?? null);
     const [opacity, setOpacity] = useState<number>(src ? 1 : 0);
     const lastKeyRef = useRef<string | number | undefined>(transitionKey);
@@ -76,7 +79,9 @@ export default function CinematicBackdrop({ src, intensity = 'detail', mask = 's
                 backgroundPosition: 'center 20%',
                 backgroundColor: mask === 'edge' ? 'transparent' : 'var(--vora-bg-sunken)',
             }}
-        />
+        >
+            {children}
+        </div>
     );
 
     if (mask === 'edge') {
