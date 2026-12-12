@@ -76,7 +76,7 @@ beforeEach(() => {
     serverVault.setActiveServerId('home');
     mocks.getNavPrefs.mockResolvedValue(null);
     mocks.saveNavPrefs.mockResolvedValue(undefined);
-    mocks.getPlaybackSettings.mockResolvedValue({ bitrate: 8, maxResolution: 1080, maxAudioChannels: 6, seekStepSeconds: 30, volumeStepPercent: 2, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true });
+    mocks.getPlaybackSettings.mockResolvedValue({ bitrate: 8, maxResolution: 1080, maxAudioChannels: 6, seekStepSeconds: 30, volumeStepPercent: 2, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true });
     mocks.playbackCapabilities.mockResolvedValue({});
 });
 

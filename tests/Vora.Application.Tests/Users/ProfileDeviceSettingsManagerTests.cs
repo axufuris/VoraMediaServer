@@ -8,7 +8,7 @@ namespace Vora.Application.Tests.Users;
 
 public class ProfileDeviceSettingsManagerTests
 {
-    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 10, true, false, true);
+    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 10, true, false, true, true);
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IClientDefaultsManager _defaults = Substitute.For<IClientDefaultsManager>();
@@ -36,7 +36,7 @@ public class ProfileDeviceSettingsManagerTests
     private static SaveProfileDeviceSettingsRequest Request(params string[] deviceIds) => new()
     {
         DeviceIds = deviceIds.Length == 0 ? null : deviceIds.ToList(),
-        Settings = new DeviceSettings(40, 2160, 5, 2, false, false, false).ToViewModel()
+        Settings = new DeviceSettings(40, 2160, 5, 2, false, false, false, false).ToViewModel()
     };
 
     [Fact]
@@ -46,8 +46,19 @@ public class ProfileDeviceSettingsManagerTests
 
         var playback = await _manager.GetPlaybackAsync(_profileId, "tv");
 
-        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 10, false, false, true));
+        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 10, false, false, true, true));
         playback.MaxAudioChannels.Should().Be(6);
+    }
+
+    [Fact]
+    public async Task A_device_that_turned_confirm_exit_off_keeps_it_off_over_a_default_that_is_on()
+    {
+        _users.GetProfileDevicePlaybackPrefsAsync(_profileId, "tv").Returns("""{"bitrate":4,"soundOnMove":true,"confirmExit":false}""");
+
+        var playback = await _manager.GetPlaybackAsync(_profileId, "tv");
+
+        playback.Settings.ConfirmExit.Should().BeFalse();
+        playback.Settings.Bitrate.Should().Be(4);
     }
 
     [Fact]
@@ -83,6 +94,7 @@ public class ProfileDeviceSettingsManagerTests
         var blob = JsonNode.Parse(_written["tv"])!.AsObject();
         blob["bitrate"]!.GetValue<int>().Should().Be(40);
         blob["maxAudioChannels"]!.GetValue<int>().Should().Be(6);
+        blob["confirmExit"]!.GetValue<bool>().Should().BeFalse();
         await _notifier.Received(1).NotifyClientSettingsChangedAsync(_profileId);
     }
 

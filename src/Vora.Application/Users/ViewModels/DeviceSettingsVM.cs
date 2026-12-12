@@ -9,4 +9,8 @@ public class DeviceSettingsVM
     public bool SoundOnClick { get; set; }
     public bool SoundOnNavOpen { get; set; }
     public bool SoundOnMove { get; set; }
+
+    // On unless a request says otherwise, so a save from a form that predates
+    // the field leaves the device asking before Back closes the app.
+    public bool ConfirmExit { get; set; } = true;
 }

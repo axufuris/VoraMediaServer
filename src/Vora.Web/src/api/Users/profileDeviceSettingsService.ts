@@ -9,6 +9,7 @@ export interface ClientPlaybackSettings {
     soundOnClick: boolean;
     soundOnNavOpen: boolean;
     soundOnMove: boolean;
+    confirmExit: boolean;
 }
 
 export interface ClientSettingsBlobs {

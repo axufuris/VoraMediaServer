@@ -6,7 +6,7 @@ namespace Vora.Application.Tests.Users;
 
 public class DevicePlaybackTests
 {
-    private static readonly DeviceSettings Defaults = new(20, 1080, 15, 10, false, false, true);
+    private static readonly DeviceSettings Defaults = new(20, 1080, 15, 10, false, false, true, false);
 
     private static DeviceSettingsVM Valid() => DeviceSettings.Shipped.ToViewModel();
 
@@ -43,6 +43,7 @@ public class DevicePlaybackTests
         effective.Settings.VolumeStepPercent.Should().Be(10);
         effective.Settings.SoundOnNavOpen.Should().BeFalse();
         effective.Settings.SoundOnMove.Should().BeTrue();
+        effective.Settings.ConfirmExit.Should().BeFalse();
     }
 
     [Fact]
@@ -57,16 +58,16 @@ public class DevicePlaybackTests
     [Fact]
     public void A_value_of_the_wrong_kind_is_the_same_as_none()
     {
-        var effective = DevicePlaybackBlob.Parse("""{"bitrate":"fast","seekStepSeconds":10.5,"soundOnMove":"yes","volumeStepPercent":null}""").Effective(Defaults);
+        var effective = DevicePlaybackBlob.Parse("""{"bitrate":"fast","seekStepSeconds":10.5,"soundOnMove":"yes","confirmExit":1,"volumeStepPercent":null}""").Effective(Defaults);
 
         effective.Settings.Should().Be(Defaults);
     }
 
     [Fact]
-    public void An_admin_write_sets_the_seven_settings_and_keeps_the_audio_layout_pick_and_any_other_key()
+    public void An_admin_write_sets_the_eight_settings_and_keeps_the_audio_layout_pick_and_any_other_key()
     {
         var written = DevicePlaybackBlob.Parse("""{"bitrate":4,"maxAudioChannels":6,"somethingElse":"kept"}""")
-            .With(new DeviceSettings(40, 2160, 5, 2, false, true, false));
+            .With(new DeviceSettings(40, 2160, 5, 2, false, true, false, false));
 
         var json = JsonNode.Parse(written.ToJson())!.AsObject();
         json["bitrate"]!.GetValue<int>().Should().Be(40);
@@ -76,6 +77,7 @@ public class DevicePlaybackTests
         json["soundOnClick"]!.GetValue<bool>().Should().BeFalse();
         json["soundOnNavOpen"]!.GetValue<bool>().Should().BeTrue();
         json["soundOnMove"]!.GetValue<bool>().Should().BeFalse();
+        json["confirmExit"]!.GetValue<bool>().Should().BeFalse();
         json["maxAudioChannels"]!.GetValue<int>().Should().Be(6);
         json["somethingElse"]!.GetValue<string>().Should().Be("kept");
     }
@@ -105,7 +107,7 @@ public class DevicePlaybackTests
     [Fact]
     public void A_valid_set_of_settings_round_trips_through_its_view_model()
     {
-        var settings = new DeviceSettings(40, 2160, 30, 2, false, true, false);
+        var settings = new DeviceSettings(40, 2160, 30, 2, false, true, false, false);
 
         DeviceSettings.From(settings.ToViewModel()).Should().Be(settings);
     }
@@ -148,7 +150,29 @@ public class DevicePlaybackTests
     [Fact]
     public void The_shipped_settings_are_what_a_device_with_nothing_saved_always_got()
     {
-        DeviceSettings.Shipped.Should().Be(new DeviceSettings(0, 0, 10, 5, true, true, true));
+        DeviceSettings.Shipped.Should().Be(new DeviceSettings(0, 0, 10, 5, true, true, true, true));
         DevicePlaybackBlob.Parse(null).Effective(DeviceSettings.Shipped).Settings.Should().Be(DeviceSettings.Shipped);
+    }
+
+    [Fact]
+    public void Confirm_exit_is_on_for_a_blob_from_before_it_and_a_saved_off_survives_a_write_of_another_setting()
+    {
+        var old = DevicePlaybackBlob.Parse("""{"bitrate":4,"seekStepSeconds":30,"soundOnClick":false,"soundOnNavOpen":true,"soundOnMove":true}""");
+        old.Effective(DeviceSettings.Shipped).Settings.ConfirmExit.Should().BeTrue();
+
+        var off = DevicePlaybackBlob.Parse(old.With(old.Effective(DeviceSettings.Shipped).Settings with { ConfirmExit = false }).ToJson());
+        off.Effective(DeviceSettings.Shipped).Settings.ConfirmExit.Should().BeFalse();
+
+        var rewritten = DevicePlaybackBlob.Parse(off.With(off.Effective(DeviceSettings.Shipped).Settings with { Bitrate = 40 }).ToJson());
+        rewritten.Effective(DeviceSettings.Shipped).Settings.Should().Match<DeviceSettings>(settings =>
+            settings.Bitrate == 40 && !settings.ConfirmExit && settings.SeekStepSeconds == 30 && !settings.SoundOnClick);
+    }
+
+    [Fact]
+    public void A_view_model_that_never_set_confirm_exit_asks_before_closing()
+    {
+        var settings = new DeviceSettingsVM { SeekStepSeconds = 10, VolumeStepPercent = 5 };
+
+        DeviceSettings.From(settings).ConfirmExit.Should().BeTrue();
     }
 }

@@ -14,7 +14,7 @@ vi.mock('../../../api/Users/profileService', () => ({
     profileService: { adminGetDeviceSettings: mocks.adminGetDeviceSettings, adminSaveDeviceSettings: mocks.adminSaveDeviceSettings },
 }));
 
-const shipped: DeviceSettingsVM = { bitrate: 0, maxResolution: 0, seekStepSeconds: 10, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true };
+const shipped: DeviceSettingsVM = { bitrate: 0, maxResolution: 0, seekStepSeconds: 10, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true };
 
 const tv: ProfileDeviceVM = { deviceId: 'tv', name: 'Living room', nickname: 'Big screen', clientName: 'Vora Android', deviceType: 'TV', operatingSystem: 'Android', lastConnectedAt: '2026-11-24T10:00:00Z', settings: { ...shipped, bitrate: 20, seekStepSeconds: 30 } };
 const phone: ProfileDeviceVM = { deviceId: 'phone', name: 'Sam phone', nickname: '', clientName: 'Vora Android', deviceType: 'Phone', operatingSystem: 'Android', lastConnectedAt: '2026-11-23T10:00:00Z', settings: shipped };
@@ -60,11 +60,28 @@ describe('ProfileDevicesPanel', () => {
 
         await waitFor(() => expect(mocks.adminSaveDeviceSettings).toHaveBeenCalledWith('p-sam', {
             deviceIds: ['tv'],
-            settings: { bitrate: 20, maxResolution: 720, seekStepSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true },
+            settings: { bitrate: 20, maxResolution: 720, seekStepSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true },
         }, 's1'));
         expect(await screen.findByRole('status')).toHaveTextContent('Saved the settings for Big screen.');
         expect(screen.getByText('20 Mbps · HD (720p) · skip 30 s · volume 5%')).toBeInTheDocument();
         expect(screen.queryByText('Settings for Big screen')).toBeNull();
+    });
+
+    it('saves a device that should close on Back without asking', async () => {
+        mocks.adminSaveDeviceSettings.mockResolvedValue([{ ...tv, settings: { ...tv.settings, confirmExit: false } }, phone]);
+        renderPanel();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Edit Big screen' }));
+        const confirmExit = screen.getByRole('checkbox', { name: 'Ask before Back closes the app' });
+        expect(confirmExit).toBeChecked();
+        fireEvent.click(confirmExit);
+        expect(confirmExit).not.toBeChecked();
+        fireEvent.click(screen.getByRole('button', { name: 'Save device' }));
+
+        await waitFor(() => expect(mocks.adminSaveDeviceSettings).toHaveBeenCalledWith('p-sam', {
+            deviceIds: ['tv'],
+            settings: { bitrate: 20, maxResolution: 0, seekStepSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: false },
+        }, 's1'));
     });
 
     it('opens the editor for the device it was sent to', async () => {

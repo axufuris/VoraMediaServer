@@ -13,8 +13,8 @@ namespace Vora.Api.Tests;
 
 public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactory>, IAsyncLifetime
 {
-    private const string ShippedDeviceDefaults = """{"device":{"bitrate":0,"maxResolution":0,"seekStepSeconds":10,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true}}""";
-    private const string TwentyMbpsAndSkip30 = """{"device":{"bitrate":20,"maxResolution":1080,"seekStepSeconds":30,"volumeStepPercent":2,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":false}}""";
+    private const string ShippedDeviceDefaults = """{"device":{"bitrate":0,"maxResolution":0,"seekStepSeconds":10,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"confirmExit":true}}""";
+    private const string TwentyMbpsAndSkip30 = """{"device":{"bitrate":20,"maxResolution":1080,"seekStepSeconds":30,"volumeStepPercent":2,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":false,"confirmExit":false}}""";
 
     private readonly VoraApiTestFactory _factory;
 
@@ -80,6 +80,7 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         before.GetProperty("bitrate").GetInt32().Should().Be(0);
         before.GetProperty("seekStepSeconds").GetInt32().Should().Be(10);
         before.GetProperty("soundOnMove").GetBoolean().Should().BeTrue();
+        before.GetProperty("confirmExit").GetBoolean().Should().BeTrue();
 
         (await PutAsync(admin, "/api/settings/client-defaults", TwentyMbpsAndSkip30)).EnsureSuccessStatusCode();
 
@@ -89,6 +90,7 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         after.GetProperty("seekStepSeconds").GetInt32().Should().Be(30);
         after.GetProperty("volumeStepPercent").GetInt32().Should().Be(2);
         after.GetProperty("soundOnMove").GetBoolean().Should().BeFalse();
+        after.GetProperty("confirmExit").GetBoolean().Should().BeFalse();
         after.GetProperty("maxAudioChannels").GetInt32().Should().Be(0);
     }
 
@@ -153,14 +155,40 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         using var owner = Client(seeded.AccountId);
 
         var saved = await ReadAsync(await PutAsync(admin, $"/api/users/profiles/{seeded.ProfileId}/device-settings",
-            $$$"""{"deviceIds":["{{{seeded.Tv}}}"],"settings":{"bitrate":10,"maxResolution":720,"seekStepSeconds":5,"volumeStepPercent":10,"soundOnClick":false,"soundOnNavOpen":false,"soundOnMove":false}}"""));
+            $$$"""{"deviceIds":["{{{seeded.Tv}}}"],"settings":{"bitrate":10,"maxResolution":720,"seekStepSeconds":5,"volumeStepPercent":10,"soundOnClick":false,"soundOnNavOpen":false,"soundOnMove":false,"confirmExit":false}}"""));
 
         saved.EnumerateArray().Single(device => device.GetProperty("deviceId").GetString() == seeded.Tv).GetProperty("settings").GetProperty("bitrate").GetInt32().Should().Be(10);
         var tv = await PlaybackAsync(owner, seeded, seeded.Tv);
         tv.GetProperty("bitrate").GetInt32().Should().Be(10);
         tv.GetProperty("maxResolution").GetInt32().Should().Be(720);
         tv.GetProperty("soundOnClick").GetBoolean().Should().BeFalse();
-        (await PlaybackAsync(owner, seeded, seeded.Phone)).GetProperty("bitrate").GetInt32().Should().Be(0);
+        tv.GetProperty("confirmExit").GetBoolean().Should().BeFalse();
+        var phone = await PlaybackAsync(owner, seeded, seeded.Phone);
+        phone.GetProperty("bitrate").GetInt32().Should().Be(0);
+        phone.GetProperty("confirmExit").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Confirm_exit_is_on_for_a_blob_from_before_it_and_a_device_that_turns_it_off_keeps_it_off()
+    {
+        var seeded = await SeedAsync("""{"bitrate":4,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":false}""");
+        using var admin = Client(Guid.NewGuid(), isAdmin: true);
+        using var owner = Client(seeded.AccountId);
+
+        var before = await PlaybackAsync(owner, seeded, seeded.Tv);
+        before.GetProperty("confirmExit").GetBoolean().Should().BeTrue();
+        before.GetProperty("soundOnMove").GetBoolean().Should().BeFalse();
+
+        using var saved = await PutAsync(owner, $"/api/users/profiles/{seeded.ProfileId}/devices/{seeded.Tv}/settings", """{"playbackPrefs":"{\"bitrate\":4,\"soundOnMove\":false,\"confirmExit\":false}"}""");
+        saved.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await PutAsync(admin, "/api/settings/client-defaults", ShippedDeviceDefaults)).EnsureSuccessStatusCode();
+
+        var after = await PlaybackAsync(owner, seeded, seeded.Tv);
+        after.GetProperty("confirmExit").GetBoolean().Should().BeFalse();
+        after.GetProperty("bitrate").GetInt32().Should().Be(4);
+        var devices = await ReadAsync(await admin.GetAsync($"/api/users/profiles/{seeded.ProfileId}/device-settings", TestContext.Current.CancellationToken));
+        devices.EnumerateArray().Single(device => device.GetProperty("deviceId").GetString() == seeded.Tv)
+            .GetProperty("settings").GetProperty("confirmExit").GetBoolean().Should().BeFalse();
     }
 
     [Fact]
