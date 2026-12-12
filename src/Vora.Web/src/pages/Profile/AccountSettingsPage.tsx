@@ -11,12 +11,13 @@ import { profileService, type ProfileScheduleVM, type UserProfileVM } from '../.
 import { userImageService } from '../../api/Users/userImageService';
 import { type UserVM, userService } from '../../api/Users/userService';
 import { authService } from '../../api/Auth/authService';
-import { musicService } from '../../api/Music/musicService';
+import { musicService, type ScrobblingStatusVM } from '../../api/Music/musicService';
 import ProviderAccessList from '../../components/Common/ProviderAccessList';
 import Spinner from '../../components/Common/Spinner';
 import PlexImportPanel from '../../components/LibraryMigration/PlexImportPanel';
 import LinkedSignIns from '../../components/Account/LinkedSignIns';
 import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
+import ListenBrainzConnectionPanel from '../../components/Account/ListenBrainzConnectionPanel';
 import { errorDetail } from '../../utils/apiError';
 import { MOVIE_RATINGS, TV_RATINGS } from '../../utils/contentRatings';
 export default function AccountSettingsPage() {
@@ -629,13 +630,11 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
             )}
 
             {activeTab === 'connections' && isOwnProfile && (
-                <div className="space-y-6">
-                    <LastFmConnectionPanel
-                        serverId={serverId}
-                        lastFmUsername={profile.lastFmUsername}
-                        onChanged={onRefresh}
-                    />
-                </div>
+                <ScrobblingConnections
+                    serverId={serverId}
+                    lastFmUsername={profile.lastFmUsername}
+                    onChanged={onRefresh}
+                />
             )}
 
             {activeTab === 'schedule' && showParentalTabs && (
@@ -672,6 +671,58 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                 )}
             </div>
         </form>
+    );
+}
+
+interface ScrobblingConnectionsProps {
+    serverId?: string;
+    lastFmUsername?: string;
+    onChanged: () => void;
+}
+
+function ScrobblingConnections({ serverId, lastFmUsername, onChanged }: ScrobblingConnectionsProps) {
+    const [status, setStatus] = useState<ScrobblingStatusVM | null>(null);
+    const [statusFailed, setStatusFailed] = useState(false);
+    const [reload, setReload] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+        musicService.getScrobblingStatus(serverId)
+            .then(loaded => { if (!cancelled) { setStatus(loaded); setStatusFailed(false); } })
+            .catch(() => { if (!cancelled) setStatusFailed(true); });
+        return () => { cancelled = true; };
+    }, [serverId, reload]);
+
+    const changed = () => {
+        setReload(n => n + 1);
+        onChanged();
+    };
+
+    if (!status && !statusFailed) return <Spinner />;
+
+    const showListenBrainz = !!status && (status.listenBrainz.available || status.listenBrainz.linked);
+    const showLastFm = statusFailed || (!!status && (status.lastFm.available || status.lastFm.linked));
+
+    return (
+        <div className="space-y-6">
+            {showListenBrainz && status && (
+                <ListenBrainzConnectionPanel
+                    serverId={serverId}
+                    linkedAs={status.listenBrainz.linked ? status.listenBrainz.username : null}
+                    onChanged={changed}
+                />
+            )}
+            {showLastFm && (
+                <LastFmConnectionPanel
+                    serverId={serverId}
+                    lastFmUsername={status?.lastFm.username ?? lastFmUsername}
+                    onChanged={changed}
+                />
+            )}
+            {!showListenBrainz && !showLastFm && (
+                <p className="text-sm text-[var(--vora-text-muted)]">Scrobbling is turned off on this server.</p>
+            )}
+        </div>
     );
 }
 
@@ -810,7 +861,7 @@ function LastFmConnectionPanel({ serverId, lastFmUsername, onChanged }: LastFmCo
                 </div>
             </div>
             <p className="text-xs text-[var(--vora-text-disabled)]">
-                Need a key? The server admin sets the Last.fm API key + secret once in the plugin settings page; each profile authorizes their own Last.fm account here.
+                Last.fm scrobbling needs a Last.fm API key and secret, which the server admin sets once on the Plugins page; each profile then authorizes its own Last.fm account here.
             </p>
         </div>
     );

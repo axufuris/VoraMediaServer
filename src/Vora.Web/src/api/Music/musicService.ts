@@ -1,5 +1,21 @@
 import { apiClient, getResponseStatus } from '../client';
 
+// Where an artist, album or song's listener and play figures came from, so the badge beside them names the right service.
+export type PopularitySource = 'ListenBrainz' | 'LastFm';
+
+export type BiographySource = 'LastFm' | 'Wikipedia';
+
+export interface ScrobbleServiceStatusVM {
+    available: boolean;
+    linked: boolean;
+    username?: string | null;
+}
+
+export interface ScrobblingStatusVM {
+    listenBrainz: ScrobbleServiceStatusVM;
+    lastFm: ScrobbleServiceStatusVM;
+}
+
 export interface MusicStreamUrlResponse {
     url: string;
     quality?: AudioQualityVM | null;
@@ -15,6 +31,7 @@ export interface ArtistVM {
     name: string;
     sortName?: string;
     biography?: string;
+    biographySource?: BiographySource | null;
     artworkUrl?: string;
     backgroundUrl?: string;
     bannerUrl?: string;
@@ -23,6 +40,7 @@ export interface ArtistVM {
     serverAdminRating?: number;
     globalListeners?: number | null;
     globalPlays?: number | null;
+    popularitySource?: PopularitySource | null;
     myRating?: number;
     lockedFields: string[];
 }
@@ -43,6 +61,7 @@ export interface AlbumVM {
     artistArtworkUrl?: string | null;
     serverAdminRating?: number;
     globalPlays?: number | null;
+    popularitySource?: PopularitySource | null;
     myRating?: number;
     lockedFields: string[];
 }
@@ -87,6 +106,7 @@ export interface TrackVM {
     serverAdminRating?: number;
     globalListeners?: number | null;
     globalPlays?: number | null;
+    popularitySource?: PopularitySource | null;
     myRating?: number;
     lockedFields: string[];
 }
@@ -162,6 +182,7 @@ export interface ArtistTrackVM {
     myRating?: number;
     globalListeners?: number | null;
     globalPlays?: number | null;
+    popularitySource?: PopularitySource | null;
 }
 
 export interface LikedTracksVM {
@@ -396,8 +417,8 @@ export interface UpdateTrackRequest {
 export interface ArtistDetail {
     artist: ArtistVM;
     albums: AlbumVM[];
-    // Last.fm's top tags for the artist, most used first. Empty until the
-    // popularity refresh has reached the artist, or when Last.fm is off.
+    // The artist's genres and tags (MusicBrainz, or Last.fm where it is set up), most used first.
+    // Empty until the popularity refresh has reached the artist.
     tags?: string[];
 }
 
@@ -830,6 +851,20 @@ export const musicService = {
         }
     },
 
+    getScrobblingStatus: async (serverId?: string): Promise<ScrobblingStatusVM> => {
+        const response = await apiClient.get<ScrobblingStatusVM>(`/music/scrobbling`, { serverId });
+        return response.data;
+    },
+
+    linkListenBrainz: async (token: string, serverId?: string): Promise<{ username: string }> => {
+        const response = await apiClient.put<{ username: string }>(`/music/listenbrainz/link`, { token }, { serverId });
+        return response.data;
+    },
+
+    unlinkListenBrainz: async (serverId?: string): Promise<void> => {
+        await apiClient.delete(`/music/listenbrainz/link`, { serverId });
+    },
+
     startLastFmAuth: async (serverId?: string): Promise<{ token: string; authUrl: string }> => {
         const response = await apiClient.post<{ token: string; authUrl: string }>(`/music/lastfm/auth/start`, undefined, { serverId });
         return response.data;
@@ -917,7 +952,7 @@ export const musicService = {
     },
 
     // What this server plays alongside the artist, across every profile. Distinct
-    // from getSimilarArtists, which is Last.fm's global view of what sounds alike.
+    // from getSimilarArtists, which is ListenBrainz's (or Last.fm's) global view of what sounds alike.
     getCoPlayedArtists: async (artistId: string, serverId?: string): Promise<ArtistVM[]> => {
         const response = await apiClient.get<ArtistVM[]>(`/music/artists/${artistId}/also-played`, { serverId });
         return response.data;

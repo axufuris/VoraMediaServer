@@ -1,4 +1,5 @@
 using Vora.Application.Media;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Media.ViewModels;
 
@@ -33,6 +34,8 @@ public class ArtistVM
     public decimal? ServerAdminRating { get; set; }
     public long? GlobalListeners { get; set; }
     public long? GlobalPlays { get; set; }
+    public MusicPopularitySource? PopularitySource { get; set; }
+    public ArtistBiographySource? BiographySource { get; set; }
     public decimal? MyRating { get; set; }
     public List<string> LockedFields { get; set; } = new();
 }
@@ -54,6 +57,7 @@ public class AlbumVM
     public string? ArtistArtworkUrl { get; set; }
     public decimal? ServerAdminRating { get; set; }
     public long? GlobalPlays { get; set; }
+    public MusicPopularitySource? PopularitySource { get; set; }
     public decimal? MyRating { get; set; }
     public List<string> LockedFields { get; set; } = new();
 }
@@ -83,6 +87,7 @@ public class TrackVM
     public decimal? ServerAdminRating { get; set; }
     public long? GlobalListeners { get; set; }
     public long? GlobalPlays { get; set; }
+    public MusicPopularitySource? PopularitySource { get; set; }
     public decimal? MyRating { get; set; }
     public List<string> LockedFields { get; set; } = new();
 }
@@ -179,5 +184,6 @@ public class ArtistTrackVM
     public decimal? ServerAdminRating { get; set; }
     public long? GlobalListeners { get; set; }
     public long? GlobalPlays { get; set; }
+    public MusicPopularitySource? PopularitySource { get; set; }
     public decimal? MyRating { get; set; }
 }

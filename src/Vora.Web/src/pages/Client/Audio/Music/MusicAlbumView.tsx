@@ -1,6 +1,7 @@
 import { type AlbumVM, type TrackVM, type RadioSeed, type AudioQualityVM } from '../../../../api/Music/musicService';
 import AddToPlaylistButton from '../../../../components/Collections/AddToPlaylistButton';
-import LastFmMark from '../../../../components/Media/LastFmMark';
+import PopularitySourceMark from '../../../../components/Media/PopularitySourceMark';
+import { popularitySourceName } from '../../../../components/Media/popularitySource';
 import TrackListeners from '../../../../components/Media/TrackListeners';
 import ContentRatingBadge from '../../../../components/Media/ContentRatingBadge';
 import { hasExplicitTrack } from '../../../../utils/musicContentRating';
@@ -106,14 +107,14 @@ export default function MusicAlbumView({
                             )}
                             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 justify-center sm:justify-start">
                                 {/* The world's figure, labelled with its source so it is not
-                                    read as this household's plays. Last.fm gives albums a play
-                                    count and no listener count. */}
+                                    read as this household's plays. Albums carry a play count
+                                    and no listener count. */}
                                 {formatCompactCount(currentAlbum.globalPlays) && (
                                     <span
                                         className="inline-flex items-center gap-1.5 text-xs"
-                                        title={`${(currentAlbum.globalPlays ?? 0).toLocaleString()} plays on Last.fm`}
+                                        title={`${(currentAlbum.globalPlays ?? 0).toLocaleString()} plays on ${popularitySourceName(currentAlbum.popularitySource)}`}
                                     >
-                                        <LastFmMark />
+                                        <PopularitySourceMark source={currentAlbum.popularitySource} />
                                         <span className="font-semibold text-[var(--vora-text-primary)]">{formatCompactCount(currentAlbum.globalPlays)}</span>
                                         <span className="sr-only">plays</span>
                                     </span>
@@ -232,7 +233,7 @@ export default function MusicAlbumView({
                                                 ? <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
                                                 : <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>}
                                         </button>
-                                        <TrackListeners listeners={track.globalListeners} />
+                                        <TrackListeners listeners={track.globalListeners} source={track.popularitySource} />
                                         <AddToPlaylistButton mediaId={track.id} title={track.title} />
                                         <div className="text-xs text-[var(--vora-text-muted)] shrink-0 tabular-nums">{formatDuration(track.durationSeconds)}</div>
                                         {isServerAdmin && (

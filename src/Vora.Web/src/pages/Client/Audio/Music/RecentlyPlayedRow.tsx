@@ -1,7 +1,7 @@
 import type { ArtistTrackVM, RecentlyPlayedItemVM } from '../../../../api/Music/musicService';
 import MediaCard from '../../../../components/Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../../../../components/Client/Primitives/MediaRow';
-import LastFmCount from '../../../../components/Media/LastFmCount';
+import PopularityCount from '../../../../components/Media/PopularityCount';
 import { trackCaption } from './musicCaptions';
 
 export type RecentlyPlayedSource = Exclude<RecentlyPlayedItemVM['kind'], 'Track'>;
@@ -32,7 +32,7 @@ export default function RecentlyPlayedRow({ items, onOpen, onPlaySongs }: Recent
                         <MediaRowItem key={`Track-${item.id}`}>
                             <MediaCard
                                 item={trackCaption(track)}
-                                captionExtra={<LastFmCount value={track.globalListeners} unit="listeners" />}
+                                captionExtra={<PopularityCount value={track.globalListeners} source={track.popularitySource} unit="listeners" />}
                                 imageUrl={track.albumArtworkUrl}
                                 shape="square"
                                 size="xs"

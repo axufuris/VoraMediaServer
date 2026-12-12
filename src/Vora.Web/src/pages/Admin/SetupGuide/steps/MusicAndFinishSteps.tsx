@@ -3,21 +3,43 @@ import { aiSettingsService } from '../../../../api/System/aiSettingsService';
 import { remoteAccessService } from '../../../../api/System/remoteAccessService';
 import { emailAdminService } from '../../../../api/System/emailAdminService';
 import { backupsService } from '../../../../api/System/backupsService';
+import type { PluginVM } from '../../../../api/System/pluginAdminService';
 import HealthBadge from '../../../../components/Admin/Primitives/HealthBadge';
 import { PLUGIN_FIELDS, findPlugin, hasKeySaved, type SetupStepProps } from '../setupContext';
 import SetupPluginCard from '../SetupPluginCard';
 import SetupAiCard from '../SetupAiCard';
 import { CardHeading, Hint, SetupCard, StepHeading, SwitchRow, WhyNote } from '../SetupParts';
 
+function BuiltInSource({ plugin, title, subtitle }: { plugin?: PluginVM; title: string; subtitle: string }) {
+    if (!plugin) return null;
+    return (
+        <SetupCard>
+            <CardHeading title={title} subtitle={subtitle} badges={plugin.isEnabled ? <HealthBadge tone="ok">On</HealthBadge> : <HealthBadge tone="neutral" showDot={false}>Off</HealthBadge>} />
+            <p className="text-[13px] text-[var(--vora-text-secondary)]">{plugin.isEnabled ? 'Already working, no key needed.' : 'Turned off in Plugins. Turn it back on there to use it.'}</p>
+        </SetupCard>
+    );
+}
+
 export function LastFmStep({ plugins, onPluginsChanged, serverId }: SetupStepProps) {
     return (
         <>
-            <StepHeading eyebrow="Music" title="Last.fm" lead="Last.fm is a free music service that knows how popular every song and artist is." />
+            <StepHeading eyebrow="Music" title="Music info" lead="Vora asks ListenBrainz and MusicBrainz, two free and open music databases, how popular every song and artist is." />
             <WhyNote>
-                <b className="font-semibold text-[var(--vora-text-primary)]">What it gives you:</b> popularity on songs and albums ("1.2M listeners"), artist biographies and tags, and better mixes and recommendations.{' '}
-                <b className="font-semibold text-[var(--vora-text-primary)]">Scrobbling</b> is optional: each user can link their own Last.fm account so the songs they play are logged on their Last.fm profile.
+                <b className="font-semibold text-[var(--vora-text-primary)]">What it gives you:</b> popularity on songs and albums ("1.2M listeners"), artist genres and biographies (from Wikipedia), similar artists, and better mixes and recommendations. No account or key is needed.{' '}
+                <b className="font-semibold text-[var(--vora-text-primary)]">Scrobbling</b> is optional: each user can link their own ListenBrainz account in their profile settings so the songs they play are logged there.
             </WhyNote>
-            <SetupPluginCard pluginId="lastfm_listening" title="Last.fm" subtitle="Popularity, artist bios and scrobbling" recommended="Recommended" fieldKeys={PLUGIN_FIELDS.lastFm} plugin={findPlugin(plugins, 'lastfm_listening')} serverId={serverId} onChanged={onPluginsChanged} />
+            <BuiltInSource plugin={findPlugin(plugins, 'listenbrainz_listening')} title="ListenBrainz" subtitle="Popularity, similar artists and scrobbling" />
+            <BuiltInSource plugin={findPlugin(plugins, 'musicbrainz_metadata')} title="MusicBrainz" subtitle="Genres, tags and Wikipedia biographies" />
+            <SetupPluginCard
+                pluginId="lastfm_listening"
+                title="Last.fm"
+                subtitle="Optional: Last.fm scrobbling, and Last.fm figures where ListenBrainz has none"
+                note={<Hint>Last.fm now needs a paid Last.fm Pro subscription for an API key to read popularity, tags or similar artists. A free key can still scrobble. Leave this empty unless you have one.</Hint>}
+                fieldKeys={PLUGIN_FIELDS.lastFm}
+                plugin={findPlugin(plugins, 'lastfm_listening')}
+                serverId={serverId}
+                onChanged={onPluginsChanged}
+            />
         </>
     );
 }
@@ -124,7 +146,7 @@ export function DoneStep({ plugins, settings, features, content, discoverRows, s
     if (content.liveTv) rows.push({ title: 'Live TV', state: on(features.liveTvEnabled) });
     if (content.internetRadio) rows.push({ title: 'Internet radio', state: on(features.internetRadioEnabled) });
     if (content.podcasts) rows.push({ title: 'Podcasts', state: on(features.podcasts) });
-    if (content.music) rows.push({ title: 'Last.fm', state: key('lastfm_listening') }, { title: 'Lyrics', state: 'set' });
+    if (content.music) rows.push({ title: 'Music info', state: on(findPlugin(plugins, 'listenbrainz_listening')?.isEnabled ?? false) }, { title: 'Lyrics', state: 'set' });
     rows.push({ title: 'AI features', state: aiReady ? 'set' : 'skipped' }, { title: 'Backups', state: on(access.backups) });
 
     const badge = (row: DoneRow) => row.state === 'set'

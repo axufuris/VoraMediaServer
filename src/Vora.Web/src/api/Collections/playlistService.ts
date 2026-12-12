@@ -1,5 +1,6 @@
 import { apiClient } from '../client';
 import type { PlaylistMediaType, SmartPlaylistSummaryVM } from '../Music/smartPlaylistService';
+import type { PopularitySource } from '../Music/musicService';
 
 export interface PlaylistSummaryVM {
     id: string;
@@ -45,6 +46,7 @@ export interface PlaylistItemVM {
     trackNumber?: number;
     durationSeconds?: number;
     globalListeners?: number | null;
+    popularitySource?: PopularitySource | null;
 }
 
 export interface PlaylistDetailsVM extends PlaylistSummaryVM {

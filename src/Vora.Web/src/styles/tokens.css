@@ -59,6 +59,8 @@
 
     /* A third party's mark keeps its owner's colour in every template. */
     --vora-lastfm-red: #d51007;
+    --vora-listenbrainz-orange: #eb743b;
+    --vora-listenbrainz-purple: #353070;
     --vora-imdb-yellow: #f5c518;
     --vora-imdb-ink: #000000;
     --vora-tmdb-green: #90cea1;

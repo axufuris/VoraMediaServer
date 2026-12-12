@@ -142,7 +142,7 @@ export default function MusicPlaylistView({
                                     {[track.artistName, track.albumTitle].filter(Boolean).join(' — ')}
                                 </div>
                             </div>
-                            <TrackListeners listeners={track.globalListeners} />
+                            <TrackListeners listeners={track.globalListeners} source={track.popularitySource} />
                             <AddToPlaylistButton mediaId={track.mediaItemId} title={track.title} />
                             <div className="relative shrink-0" onClick={e => e.stopPropagation()}>
                                 <button

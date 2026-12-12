@@ -30,7 +30,14 @@ vi.mock('../../api/Users/userImageService', () => ({
     userImageService: { uploadImage: () => Promise.resolve('') },
 }));
 vi.mock('../../api/Music/musicService', () => ({
-    musicService: { startLastFmAuth: () => Promise.resolve({ authUrl: '', token: '' }), completeLastFmAuth: () => Promise.resolve(), disconnectLastFm: () => Promise.resolve() },
+    musicService: {
+        startLastFmAuth: () => Promise.resolve({ authUrl: '', token: '' }),
+        completeLastFmAuth: () => Promise.resolve(),
+        disconnectLastFm: () => Promise.resolve(),
+        getScrobblingStatus: () => Promise.resolve({ listenBrainz: { available: true, linked: false }, lastFm: { available: false, linked: false } }),
+        linkListenBrainz: () => Promise.resolve({ username: '' }),
+        unlinkListenBrainz: () => Promise.resolve(),
+    },
 }));
 const getPlaylists = vi.fn<(userId: string, profileId?: string, serverId?: string) => Promise<never[]>>(() => Promise.resolve([]));
 vi.mock('../../api/Iptv/iptvClientService', () => ({

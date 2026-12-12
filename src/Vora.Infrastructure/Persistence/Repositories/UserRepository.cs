@@ -88,6 +88,14 @@ public class UserRepository(VoraDbContext context) : IUserRepository
             .Select(p => p.SecurityStamp)
             .FirstOrDefaultAsync();
 
+    public Task<string?> GetAnyListenBrainzTokenAsync(CancellationToken cancellationToken) =>
+        context.UserProfiles
+            .AsNoTracking()
+            .Where(p => p.ListenBrainzToken != null && p.ListenBrainzToken != "")
+            .OrderBy(p => p.Id)
+            .Select(p => p.ListenBrainzToken)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task AddUserAsync(User user)
     {
         await context.Users.AddAsync(user);

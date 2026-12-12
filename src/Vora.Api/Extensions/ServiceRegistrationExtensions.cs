@@ -65,6 +65,7 @@ using Vora.Plugins.Providers.FanartTv;
 using Vora.Plugins.Providers.Genius;
 using Vora.Plugins.Providers.Itunes;
 using Vora.Plugins.Providers.LastFm;
+using Vora.Plugins.Providers.ListenBrainz;
 using Vora.Plugins.Providers.LrcLib;
 using Vora.Plugins.Providers.MusicBrainz;
 using Vora.Plugins.Providers.Plex;
@@ -516,6 +517,11 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IRecentlyPlayedManager, RecentlyPlayedManager>();
         services.AddScoped<IMusicResumeManager, MusicResumeManager>();
         services.AddScoped<IMusicPopularityRefresher, MusicPopularityRefresher>();
+        services.AddScoped<IMusicDataSources, MusicDataSources>();
+        services.AddScoped<IArtistMusicBrainzIds, ArtistMusicBrainzIds>();
+        services.AddScoped<IListeningTokenSource, ListeningTokenSource>();
+        services.AddSingleton<LastFmProGate>();
+        services.AddTransient<IMusicBrainzArtistSearch, MusicBrainzMetadataProvider>();
         services.AddScoped<Vora.Application.Media.Ai.IMusicEmbeddingService, Vora.Application.Media.Ai.MusicEmbeddingService>();
         services.AddScoped<Vora.Application.Media.Ai.ITrackProfileService, Vora.Application.Media.Ai.TrackProfileService>();
         services.AddScoped<Vora.Application.Media.Ai.IAiPlaylistService, Vora.Application.Media.Ai.AiPlaylistService>();
@@ -711,18 +717,33 @@ public static class ServiceRegistrationExtensions
         })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddSingleton<IPodcastStreamResolver, PodcastStreamResolver>();
-        // Singleton, not per-client-instance: the gap has to hold across every
-        // request the process makes to MusicBrainz, and a handler created per
-        // client would each keep their own idea of when the last one went out.
-        services.AddSingleton<MusicBrainzRateLimitHandler>();
+        services.AddSingleton<HostRequestPacer>();
+        services.AddTransient<HostPacingHandler>();
+        var musicDataUserAgent = $"Vora/{ServerVersion.Read(typeof(WorkerHub).Assembly).Version} ( https://github.com/axufuris/VoraMediaServer )";
         services.AddHttpClient(MusicBrainzArtworkProvider.HttpClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
-            client.DefaultRequestHeaders.Add("User-Agent", "Vora-MusicMetadata/1.0 (https://github.com/zenith/vora)");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", musicDataUserAgent);
             client.DefaultRequestHeaders.Add("Accept", "application/json");
         })
         .AddVoraResilience(totalTimeoutSeconds: 30)
-        .AddHttpMessageHandler<MusicBrainzRateLimitHandler>();
+        .AddHttpMessageHandler<HostPacingHandler>();
+        services.AddHttpClient(ListenBrainzListeningDataProvider.HttpClientName, client =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", musicDataUserAgent);
+            client.DefaultRequestHeaders.Add("Accept", "application/json");
+        })
+        .AddVoraResilience(totalTimeoutSeconds: 30)
+        .AddHttpMessageHandler<HostPacingHandler>();
+        services.AddHttpClient(MusicBrainzMetadataProvider.WikimediaHttpClientName, client =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", musicDataUserAgent);
+            client.DefaultRequestHeaders.Add("Accept", "application/json");
+        })
+        .AddVoraResilience(totalTimeoutSeconds: 30)
+        .AddHttpMessageHandler<HostPacingHandler>();
         services.AddHttpClient(FanartTvMusicArtworkProvider.HttpClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;

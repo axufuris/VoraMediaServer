@@ -19,7 +19,7 @@ export interface MediaCardProps {
     item?: PosterCaptionItem;
     title?: string;
     captionLines?: string[];
-    // One more caption line that isn't plain text, e.g. a Last.fm figure.
+    // One more caption line that isn't plain text, e.g. a listener figure.
     captionExtra?: ReactNode;
     imageUrl?: string | null;
     // 'contain' draws the whole image inset on the card's surface, for channel

@@ -1131,7 +1131,8 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
                     ArtworkBytes = artworkBytes,
                     ArtworkMimeType = artworkMime,
                     ContentRating = contentRating,
-                    Isrc = tag.ISRC
+                    Isrc = tag.ISRC,
+                    MusicBrainzRecordingId = tag.MusicBrainzTrackId
                 });
             }
             catch (Exception ex)
@@ -1332,7 +1333,8 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
                                     track.Bitrate,
                                     track.ContentRating,
                                     trackArtist: track.TrackArtist,
-                                    isrc: track.Isrc);
+                                    isrc: track.Isrc,
+                                    musicBrainzRecordingId: track.MusicBrainzRecordingId);
 
                                 await _ingestionService.AddMediaPartAsync(trackId, track.FilePath, resolution: null, syncEdition: false);
                                 lastTrackId = trackId.Value;
@@ -1485,6 +1487,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         public string? ArtworkMimeType { get; init; }
         public string? ContentRating { get; init; }
         public string? Isrc { get; init; }
+        public string? MusicBrainzRecordingId { get; init; }
     }
 
     private static bool IsCompilationTag(TagLib.File tagFile, TagLib.Tag tag)

@@ -454,7 +454,7 @@ export default function ManageLibrary() {
                                 try {
                                     await libraryAdminService.refreshRatings(library.id, true, serverId);
                                     showAlert('Refresh started', isMusic
-                                        ? 'Fetching Last.fm listeners, plays, tags and biographies for every artist in this library.'
+                                        ? 'Fetching listeners, plays, tags and biographies (ListenBrainz and MusicBrainz) for every artist in this library.'
                                         : 'Ratings refresh triggered.');
                                 } catch (err) {
                                     console.error(err);
@@ -462,7 +462,7 @@ export default function ManageLibrary() {
                                 }
                             }}
                             title={isMusic
-                                ? 'Fetch Last.fm listeners, plays, tags and biographies for every artist now, without waiting for the monthly refresh'
+                                ? 'Fetch listeners, plays, tags and biographies from ListenBrainz and MusicBrainz for every artist now, without waiting for the monthly refresh'
                                 : `Re-fetch ratings for every ${isTvShow ? 'show, then for episodes' : 'item'}; if a provider runs out of daily requests, the rest waits for a later pass`}
                             className="vora-button-secondary text-xs"
                         >

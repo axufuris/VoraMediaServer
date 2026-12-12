@@ -1980,4 +1980,64 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         (await again.SmartLists.AsNoTracking().SingleAsync(l => l.Id == oneLibrary.Id, cancellationToken)).LibraryIds.Should().Equal(movies.Id);
         (await again.SmartLists.CountAsync(cancellationToken)).Should().BeGreaterThan(2);
     }
+
+    [Fact]
+    public async Task A_database_on_the_smart_list_libraries_migration_credits_its_figures_to_last_fm_and_survives_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var music = new MediaLibrary { Name = "Music", Type = LibraryType.Music, FolderPaths = new List<string> { "/media/music" } };
+        var refreshed = new Artist { Name = "Luke Bryan", LibraryId = music.Id, GlobalListeners = 2_140_000, GlobalPlays = 98_000_000, Biography = "From Last.fm.", PopularityRefreshedAt = DateTime.UtcNow.AddDays(-3) };
+        var written = new Artist { Name = "Local Band", LibraryId = music.Id, Biography = "Written by the admin." };
+        var album = new Album { Title = "Crash My Party", ArtistId = refreshed.Id, LibraryId = music.Id, GlobalPlays = 4_100_000 };
+        var hit = new Track { Title = "Play It Again", AlbumId = album.Id, LibraryId = music.Id, GlobalListeners = 700_000 };
+        var deepCut = new Track { Title = "Drink a Beer", AlbumId = album.Id, LibraryId = music.Id };
+        var user = new User { Email = "listener@example.com", DisplayName = "Listener" };
+        var profile = new UserProfile { Name = "Listener", UserId = user.Id };
+        await legacy.BuildSmartListLibrariesStateAsync(async db =>
+        {
+            db.AddRange(music, refreshed, written, album, hit, deepCut, user, profile);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "Artists", cancellationToken)).Should().NotContain("PopularitySource").And.NotContain("BiographySource");
+            (await ColumnsAsync(before, "UserProfiles", cancellationToken)).Should().NotContain("ListenBrainzToken");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var luke = await after.Artists.AsNoTracking().SingleAsync(a => a.Id == refreshed.Id, cancellationToken);
+            luke.GlobalListeners.Should().Be(2_140_000);
+            luke.PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+            luke.BiographySource.Should().Be(ArtistBiographySource.LastFm);
+            luke.PopularityRefreshedAt.Should().BeNull();
+            var local = await after.Artists.AsNoTracking().SingleAsync(a => a.Id == written.Id, cancellationToken);
+            local.PopularitySource.Should().BeNull();
+            local.BiographySource.Should().BeNull();
+            (await after.Albums.AsNoTracking().SingleAsync(a => a.Id == album.Id, cancellationToken)).PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+            (await after.Set<Track>().AsNoTracking().SingleAsync(t => t.Id == hit.Id, cancellationToken)).PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+            (await after.Set<Track>().AsNoTracking().SingleAsync(t => t.Id == deepCut.Id, cancellationToken)).PopularitySource.Should().BeNull();
+            var listener = await after.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == profile.Id, cancellationToken);
+            listener.ListenBrainzToken.Should().BeNull();
+            listener.ListenBrainzUsername.Should().BeNull();
+
+            await after.Database.ExecuteSqlAsync($"UPDATE \"Artists\" SET \"PopularitySource\" = 'ListenBrainz', \"BiographySource\" = 'Wikipedia', \"PopularityRefreshedAt\" = now() WHERE \"Id\" = {refreshed.Id}", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        var unchanged = await again.Artists.AsNoTracking().SingleAsync(a => a.Id == refreshed.Id, cancellationToken);
+        unchanged.PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
+        unchanged.BiographySource.Should().Be(ArtistBiographySource.Wikipedia);
+        unchanged.PopularityRefreshedAt.Should().NotBeNull();
+    }
 }

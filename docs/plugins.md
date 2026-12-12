@@ -83,7 +83,7 @@ A plugin declares its settings by returning `PluginSettingDefinitionDto`s from `
 
 Two plugin-level flags surface on `PluginVM` and drive admin UX:
 
-- **`RequiresConfiguration`** (computed, not authored) — true when any definition has an empty `DefaultValue` **and** no saved value yet (`PluginManager.RequiresConfiguration`). The admin list uses it to badge plugins that are installed but not yet usable.
+- **`RequiresConfiguration`** (computed, not authored) — true when any `Required` definition has an empty `DefaultValue` **and** no saved value yet (`PluginManager.RequiresConfiguration`). The admin list uses it to badge plugins that are installed but not yet usable.
 - **`ExternalConfigurationHint`** (`IVoraPlugin.ExternalConfigurationHint`, default `null`) — a short string for plugins whose credentials live elsewhere, so the settings form shows a pointer instead of empty fields. The Radarr/Sonarr **calendar** providers set this because their credentials come from Request Servers via `IRequestServerLookup` (see the `ProvidesReleaseCalendar` note in `docs/database.md`); they return no setting definitions of their own.
 
 **Connection test.** A plugin that can verify its credentials implements `IPluginConnectionTest.TestConnectionAsync(settings, ct)` and returns `PluginConnectionTestResult.Ok(msg)` / `.Fail(msg)` (exceptions are caught and reported as a failure, 15s timeout). `PluginManager` sets `SupportsConnectionTest = plugin is IPluginConnectionTest`; when true, the admin form renders a **Test connection** button that POSTs the current (unsaved) field values to `POST /api/settings/plugins/{pluginId}/test` (AdminOnly) and shows the ✓/✕ message inline. Test against a cheap, auth-only upstream endpoint — the built-in providers (TMDB, TVDB, OMDb, Fanart, MDbList, Last.fm, Genius, SerpApi) each probe a lightweight authenticated call.
@@ -105,7 +105,7 @@ Each plugin category has a canonical home:
 | `OverlayEngine` | Poster Overlays (TBD) |
 | `Request` | Request Queue (TBD) |
 | `MediaWebhook` | External Connections → Webhooks (`/admin/external-connections/webhooks`) |
-| `Lyrics`, `ListeningData` | Music (TBD) |
+| `Lyrics`, `ListeningData`, `MusicMetadata` | Music (TBD) |
 
 Categories marked TBD don't have a dedicated admin page yet, so their plugin settings are still reachable via the System Settings → Plugins sub-sidebar. That sub-sidebar filters out the homed categories automatically — when every category has a home, the section disappears entirely.
 

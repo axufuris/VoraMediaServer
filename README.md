@@ -696,7 +696,9 @@ in addition to the keys shown.
 | `musicbrainz_artwork` | MusicBrainz Artwork | — |
 | `mal_artwork` | MyAnimeList Artwork | `client_id` |
 | `mal_discovery` | MyAnimeList Discovery Engine | — |
-| `lastfm_listening` | Last.fm Scrobbling | `api_key`, `api_secret` |
+| `listenbrainz_listening` | ListenBrainz (popularity, similar artists, scrobbling) | — *(optional `read_token`)* |
+| `musicbrainz_metadata` | MusicBrainz Artist Info (genres, Wikipedia biographies) | — |
+| `lastfm_listening` | Last.fm (optional; reads need Last.fm Pro) | `api_key`, `api_secret` |
 | `genius_lyrics` | Genius Lyrics | `access_token` |
 | `lrclib_lyrics` | LRClib Lyrics | — |
 | `serpapi_theater` | SerpApi Google Showtimes | `api_key`, `default_location`, `max_theaters`, `auto_showtimes` |
@@ -775,7 +777,8 @@ provider keys:
       Vora__PluginSettings__tmdb_discovery__discovery_region: "US"
       Vora__PluginSettings__tmdb_discovery__discovery_language: "en-US"
 
-      # Lyrics + scrobbling
+      # Lyrics, and Last.fm scrobbling (optional: ListenBrainz and MusicBrainz need no key;
+      # Last.fm popularity, tags and similar artists need a Last.fm Pro key)
       Vora__PluginSettings__lastfm_listening__api_key: "YOUR_LASTFM_KEY"
       Vora__PluginSettings__lastfm_listening__api_secret: "YOUR_LASTFM_SECRET"
       Vora__PluginSettings__genius_lyrics__access_token: "YOUR_GENIUS_TOKEN"
@@ -933,6 +936,8 @@ Project documentation lives under [`docs/`](docs/). Highlights:
 - [`docs/iptv-and-dvr.md`](docs/iptv-and-dvr.md) — IPTV, EPG, and DVR
   architecture
 - [`docs/music-and-audio.md`](docs/music-and-audio.md) — music subsystem
+- [`docs/music-data-sources.md`](docs/music-data-sources.md) — ListenBrainz,
+  MusicBrainz and the optional Last.fm
 - [`docs/ai-playlists.md`](docs/ai-playlists.md) — AI music playlists
   built from the library's own songs, and what they cost
 - [`docs/playlists.md`](docs/playlists.md) — manual and smart playlists

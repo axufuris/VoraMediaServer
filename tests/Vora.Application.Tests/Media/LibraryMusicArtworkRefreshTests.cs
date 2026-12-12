@@ -32,7 +32,7 @@ public class LibraryMusicArtworkRefreshTests : IDisposable
             Substitute.For<IUserRepository>(),
             new[] { _provider },
             Array.Empty<ILyricsProvider>(),
-            Array.Empty<IListeningDataProvider>(),
+            MusicDataSourcesFixture.None(),
             Substitute.For<IClientNotifier>(),
             Options.Create(new StoragePathsOptions { CustomArtwork = _artworkDir }),
             new NullTaskProgressReporter(),

@@ -88,7 +88,7 @@ public class PostgresSongProfileTests(PostgresDatabase database) : IClassFixture
         await using var db = database.NewContext();
         var (artist, _, _) = await AlbumAsync(db, "Fall Out Boy");
         var repository = new MusicRepository(db);
-        await repository.StageArtistTagsAsync(artist.Id, new[] { "pop punk", "rock", "emo", "alternative" });
+        await repository.StageArtistTagsAsync(artist.Id, new[] { "pop punk", "rock", "emo", "alternative" }, "musicbrainz");
         await repository.SaveMusicChangesAsync(TestContext.Current.CancellationToken);
 
         var tags = await new MusicRepository(database.NewContext()).GetAllArtistTagNamesAsync(2);

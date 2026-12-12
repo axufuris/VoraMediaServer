@@ -36,7 +36,7 @@ public class PostgresMusicPageTests(PostgresDatabase database) : IClassFixture<P
         Substitute.For<IUserRepository>(),
         Array.Empty<IMusicArtworkProvider>(),
         Array.Empty<ILyricsProvider>(),
-        Array.Empty<IListeningDataProvider>(),
+        new MusicDataSources(Array.Empty<IListeningDataProvider>(), Array.Empty<IArtistInfoProvider>(), Substitute.For<ISystemSettingsRepository>()),
         Substitute.For<IClientNotifier>(),
         Options.Create(new StoragePathsOptions()),
         new NullTaskProgressReporter(),

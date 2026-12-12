@@ -20,9 +20,9 @@ public class PostgresArtistTagTests(PostgresDatabase database) : IClassFixture<P
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var repository = new MusicRepository(db);
 
-        await repository.StageArtistTagsAsync(artist.Id, new[] { "rock", "emo" });
+        await repository.StageArtistTagsAsync(artist.Id, new[] { "rock", "emo" }, "musicbrainz");
         await repository.SaveMusicChangesAsync(TestContext.Current.CancellationToken);
-        await repository.StageArtistTagsAsync(artist.Id, new[] { "pop punk", "rock", "alternative" });
+        await repository.StageArtistTagsAsync(artist.Id, new[] { "pop punk", "rock", "alternative" }, "musicbrainz");
         await repository.SaveMusicChangesAsync(TestContext.Current.CancellationToken);
 
         (await new MusicRepository(database.NewContext()).GetArtistPageAsync(artist.Id, null, MusicAccessFilter.Unrestricted))!
