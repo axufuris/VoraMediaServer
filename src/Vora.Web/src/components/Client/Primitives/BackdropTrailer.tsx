@@ -4,9 +4,31 @@ import { streamingService } from '../../../api/Streaming/streamingService';
 import { loadHls } from '../../../utils/loadHls';
 import { safeMediaUrl } from '../../../utils/safeUrl';
 
-export const BACKDROP_TRAILER_FADE_MS = 2400;
+export const BACKDROP_TRAILER_FADE_IN_MS = 3000;
+export const BACKDROP_TRAILER_FADE_OUT_MS = 4000;
 const START_DELAY_MS = 2000;
 const PING_INTERVAL_MS = 10000;
+const VOLUME_STEP_MS = 50;
+
+type Fade = 'hidden' | 'in' | 'out';
+
+// Moves the volume to `target` in small steps over `ms`, so the sound rises
+// and falls with the picture rather than cutting in. Returns a stop.
+function rampVolume(video: HTMLVideoElement, target: number, ms: number): () => void {
+    const from = video.volume;
+    const steps = Math.max(1, Math.round(ms / VOLUME_STEP_MS));
+    let step = 0;
+    const timer = window.setInterval(() => {
+        step += 1;
+        video.volume = Math.min(1, Math.max(0, from + (target - from) * (step / steps)));
+        if (step >= steps) window.clearInterval(timer);
+    }, VOLUME_STEP_MS);
+    return () => window.clearInterval(timer);
+}
+
+function isAutoplayRefusal(error: unknown): boolean {
+    return error instanceof DOMException && error.name === 'NotAllowedError';
+}
 
 interface BackdropTrailerProps {
     extraId: string;
@@ -22,12 +44,14 @@ const prefersReducedMotion = () =>
 // A title's own trailer file, played once in place of the hero's backdrop
 // image. It sits inside the backdrop's masks, so it dissolves into the page at
 // the same edges the image does. It fades in slowly over the image once it is
-// actually playing, and fades back out to the image before its last frame.
-// Muted, because a browser only starts a video by itself without sound.
+// actually playing, its sound rising with it, and a few seconds before its end
+// fades back out to the image, its sound falling with it. It starts with
+// sound; a browser that refuses a video starting by itself with sound gets it
+// muted instead.
 export default function BackdropTrailer({ extraId, serverId, active }: BackdropTrailerProps) {
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const spentRef = useRef(false);
-    const [visible, setVisible] = useState(false);
+    const [fade, setFade] = useState<Fade>('hidden');
 
     useEffect(() => {
         const video = videoRef.current;
@@ -37,8 +61,15 @@ export default function BackdropTrailer({ extraId, serverId, active }: BackdropT
         let hls: Hls | null = null;
         let sessionId: string | null = null;
         let pingTimer: number | undefined;
+        let stopRamp: () => void = () => undefined;
         const listeners = new AbortController();
-        video.muted = true;
+        video.muted = false;
+        video.volume = 0;
+
+        const rampTo = (target: number, ms: number) => {
+            stopRamp();
+            stopRamp = rampVolume(video, target, ms);
+        };
 
         const endSession = () => {
             window.clearInterval(pingTimer);
@@ -51,22 +82,39 @@ export default function BackdropTrailer({ extraId, serverId, active }: BackdropT
         const finish = () => {
             if (cancelled) return;
             spentRef.current = true;
-            setVisible(false);
+            stopRamp();
+            setFade('hidden');
             endSession();
         };
 
+        let fadingOut = false;
         const fadeOutBeforeEnd = () => {
             const left = video.duration - video.currentTime;
-            if (Number.isFinite(left) && left <= BACKDROP_TRAILER_FADE_MS / 1000) setVisible(false);
+            if (fadingOut || !Number.isFinite(left) || left > BACKDROP_TRAILER_FADE_OUT_MS / 1000) return;
+            fadingOut = true;
+            setFade('out');
+            rampTo(0, Math.max(0, left * 1000));
         };
 
+        let shown = false;
         video.addEventListener('playing', () => {
             spentRef.current = true;
-            setVisible(true);
+            if (shown) return;
+            shown = true;
+            setFade('in');
+            rampTo(1, BACKDROP_TRAILER_FADE_IN_MS);
         }, { signal: listeners.signal });
         video.addEventListener('timeupdate', fadeOutBeforeEnd, { signal: listeners.signal });
         video.addEventListener('ended', finish, { signal: listeners.signal });
         video.addEventListener('error', finish, { signal: listeners.signal });
+
+        const play = () => {
+            video.play().catch((error: unknown) => {
+                if (cancelled || !isAutoplayRefusal(error) || video.muted) { finish(); return; }
+                video.muted = true;
+                video.play().catch(finish);
+            });
+        };
 
         const begin = async () => {
             const session = await streamingService.startInPageExtraSession(extraId, serverId);
@@ -86,7 +134,7 @@ export default function BackdropTrailer({ extraId, serverId, active }: BackdropT
             const isHls = session.container === 'hls' || session.strategy === 'Transcode' || url.includes('.m3u8');
             if (!isHls) {
                 video.src = url;
-                video.play().catch(finish);
+                play();
                 return;
             }
 
@@ -102,13 +150,13 @@ export default function BackdropTrailer({ extraId, serverId, active }: BackdropT
                     }
                 });
                 instance.on(HlsClass.Events.MANIFEST_PARSED, () => {
-                    video.play().catch(finish);
+                    play();
                 });
                 instance.loadSource(url);
                 instance.attachMedia(video);
             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                 video.src = url;
-                video.play().catch(finish);
+                play();
             } else {
                 finish();
             }
@@ -120,6 +168,7 @@ export default function BackdropTrailer({ extraId, serverId, active }: BackdropT
 
         return () => {
             cancelled = true;
+            stopRamp();
             window.clearTimeout(startTimer);
             listeners.abort();
             endSession();
@@ -134,7 +183,6 @@ export default function BackdropTrailer({ extraId, serverId, active }: BackdropT
         <video
             ref={videoRef}
             data-testid="backdrop-trailer"
-            muted
             playsInline
             preload="none"
             disablePictureInPicture
@@ -143,8 +191,8 @@ export default function BackdropTrailer({ extraId, serverId, active }: BackdropT
             className="absolute inset-0 h-full w-full object-cover"
             style={{
                 objectPosition: 'center 20%',
-                opacity: visible && active ? 1 : 0,
-                transition: `opacity ${BACKDROP_TRAILER_FADE_MS}ms ease-in-out`,
+                opacity: fade === 'in' && active ? 1 : 0,
+                transition: `opacity ${fade === 'out' ? BACKDROP_TRAILER_FADE_OUT_MS : BACKDROP_TRAILER_FADE_IN_MS}ms ease-in-out`,
             }}
         />
     );
