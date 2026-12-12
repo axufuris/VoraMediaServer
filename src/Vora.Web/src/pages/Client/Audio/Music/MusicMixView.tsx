@@ -189,7 +189,7 @@ export default function MusicMixView({
                                 </div>
                                 {t.artist && <div className="text-xs text-[var(--vora-text-muted)] truncate">{t.artist}</div>}
                             </div>
-                            <TrackListeners listeners={t.globalListeners} />
+                            <TrackListeners listeners={t.globalListeners} source={t.popularitySource} />
                             <AddToPlaylistButton mediaId={t.id} title={t.title} />
                             <div className="text-xs text-[var(--vora-text-muted)] shrink-0 tabular-nums">{formatDuration(t.durationSeconds)}</div>
                         </div>

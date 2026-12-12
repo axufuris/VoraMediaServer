@@ -3,7 +3,7 @@ import { musicService, type AlbumSortOrder, type AlbumVM } from '../../../../api
 import EmptyState from '../../../../components/Client/Primitives/EmptyState';
 import { thumbUrl } from '../../../../utils/thumbnails';
 import { albumCover } from '../../../../utils/albumCover';
-import LastFmCount from '../../../../components/Media/LastFmCount';
+import PopularityCount from '../../../../components/Media/PopularityCount';
 
 const ALBUM_PAGE_SIZE = 60;
 
@@ -242,7 +242,7 @@ function AlbumRow({ album, onOpen }: { album: AlbumVM; onOpen: (album: AlbumVM) 
             </div>
 
             <span className="hidden w-20 shrink-0 justify-end text-xs sm:flex" style={{ color: 'var(--vora-text-disabled)' }}>
-                <LastFmCount value={album.globalPlays} unit="plays" />
+                <PopularityCount value={album.globalPlays} source={album.popularitySource} unit="plays" />
             </span>
             <span
                 className="w-10 shrink-0 text-right text-sm"

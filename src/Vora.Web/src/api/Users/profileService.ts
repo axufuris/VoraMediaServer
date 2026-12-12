@@ -24,6 +24,7 @@ export interface UserProfileVM {
     canRecordLiveTv: boolean;
     canAddCustomPodcastFeeds: boolean;
     lastFmUsername?: string;
+    listenBrainzUsername?: string | null;
     showtimesLocation?: string | null;
     // The profile's own opt-out from AI playlists; true unless switched off.
     aiMusicPlaylistsEnabled?: boolean;

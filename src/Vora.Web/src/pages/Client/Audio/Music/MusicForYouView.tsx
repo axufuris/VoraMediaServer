@@ -24,7 +24,7 @@ import EmptyState from '../../../../components/Client/Primitives/EmptyState';
 import { type MusicNavState } from './musicNavState';
 import { albumCaption, trackCaption } from './musicCaptions';
 import { albumCover } from '../../../../utils/albumCover';
-import LastFmCount from '../../../../components/Media/LastFmCount';
+import PopularityCount from '../../../../components/Media/PopularityCount';
 
 type DialogApi = ReturnType<typeof useDialog>;
 
@@ -246,7 +246,7 @@ export default function MusicForYouView({
                         <MediaRowItem key={t.id}>
                             <MediaCard
                                 item={trackCaption(t)}
-                                captionExtra={<LastFmCount value={t.globalListeners} unit="listeners" />}
+                                captionExtra={<PopularityCount value={t.globalListeners} source={t.popularitySource} unit="listeners" />}
                                 imageUrl={t.albumArtworkUrl}
                                 shape="square"
                                 size="xs"
@@ -262,7 +262,7 @@ export default function MusicForYouView({
                     <MediaRowItem key={album.id}>
                         <MediaCard
                             item={albumCaption(album)}
-                            captionExtra={<LastFmCount value={album.globalPlays} unit="plays" />}
+                            captionExtra={<PopularityCount value={album.globalPlays} source={album.popularitySource} unit="plays" />}
                             imageUrl={albumCover(album)}
                             shape="square"
                             size="xs"

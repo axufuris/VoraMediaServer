@@ -176,11 +176,11 @@ describe('SetupGuidePage', () => {
         renderGuide();
 
         fireEvent.click(await screen.findByRole('button', { name: /^Live TV/ }));
-        fireEvent.click(screen.getByRole('button', { name: /^Music/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Music/, pressed: true }));
 
         const rail = screen.getByRole('complementary', { name: 'Setup steps' });
         expect(rail).toHaveTextContent('Live TV');
-        expect(rail).not.toHaveTextContent('Last.fm');
+        expect(rail).not.toHaveTextContent('Music info');
 
         fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
         await waitFor(() => expect(mocks.updateFeatureFlags).toHaveBeenCalledWith(expect.objectContaining<Partial<FeatureFlagsVM>>({ liveTvEnabled: true }), undefined));

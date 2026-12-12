@@ -59,7 +59,7 @@ export function buildSetupSteps(content: SetupContent, options: SetupStepOptions
     if (content.podcasts) steps.push({ id: 'podcasts', group: 'Podcasts', title: 'Podcasts' });
     if (content.music) {
         steps.push(
-            { id: 'lastfm', group: 'Music', title: 'Last.fm' },
+            { id: 'lastfm', group: 'Music', title: 'Music info' },
             { id: 'lyrics', group: 'Music', title: 'Lyrics' },
         );
     }

@@ -1,5 +1,6 @@
 import { type ArtistVM, type AlbumVM, type ArtistTrackVM, type RadioSeed } from '../../../../api/Music/musicService';
-import LastFmMark from '../../../../components/Media/LastFmMark';
+import PopularitySourceMark from '../../../../components/Media/PopularitySourceMark';
+import { popularitySourceName } from '../../../../components/Media/popularitySource';
 import MusicTrackRow from './MusicTrackRow';
 import { formatCompactCount } from '../../../../utils/compactCount';
 import StarRating from '../../../../components/Client/Primitives/StarRating';
@@ -10,7 +11,7 @@ import { albumCover } from '../../../../utils/albumCover';
 import { ShuffleIcon } from '../../../../components/Client/Primitives/ActionIcons';
 import MediaGrid from '../../../../components/Client/Primitives/MediaGrid';
 import MediaCard from '../../../../components/Client/Primitives/MediaCard';
-import LastFmCount from '../../../../components/Media/LastFmCount';
+import PopularityCount from '../../../../components/Media/PopularityCount';
 import { albumCaption } from './musicCaptions';
 import ArtistBiography from './ArtistBiography';
 
@@ -130,9 +131,9 @@ export default function MusicArtistView({
                                     {formatCompactCount(currentArtist.globalListeners) && (
                                         <span
                                             className="inline-flex items-center gap-1.5 text-xs"
-                                            title={`${(currentArtist.globalListeners ?? 0).toLocaleString()} listeners on Last.fm`}
+                                            title={`${(currentArtist.globalListeners ?? 0).toLocaleString()} listeners on ${popularitySourceName(currentArtist.popularitySource)}`}
                                         >
-                                            <LastFmMark />
+                                            <PopularitySourceMark source={currentArtist.popularitySource} />
                                             <span className="font-semibold text-[var(--vora-text-primary)]">{formatCompactCount(currentArtist.globalListeners)}</span>
                                             <span className="sr-only">listeners</span>
                                         </span>
@@ -247,7 +248,7 @@ export default function MusicArtistView({
                                 <MediaCard
                                     key={album.id}
                                     item={albumCaption(album)}
-                                    captionExtra={<LastFmCount value={album.globalPlays} unit="plays" />}
+                                    captionExtra={<PopularityCount value={album.globalPlays} source={album.popularitySource} unit="plays" />}
                                     imageUrl={albumCover(album)}
                                     shape="square"
                                     size="xs"
@@ -275,7 +276,7 @@ export default function MusicArtistView({
                             );
                         })}
                     </MediaGrid>
-                    {currentArtist?.biography && <ArtistBiography text={currentArtist.biography} />}
+                    {currentArtist?.biography && <ArtistBiography text={currentArtist.biography} source={currentArtist.biographySource} />}
                     {similarArtists.length > 0 && (
                         <div className="mt-10">
                             <h3 className="text-lg font-bold text-[var(--vora-text-primary)] mb-3">Fans Also Listen To</h3>

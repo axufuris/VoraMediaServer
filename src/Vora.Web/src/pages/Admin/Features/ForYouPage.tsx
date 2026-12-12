@@ -195,7 +195,7 @@ export default function ForYouPage() {
                                         Weekly Mixes
                                     </h3>
                                     <p className="text-sm text-[var(--vora-text-muted)] pl-6">
-                                        Generates a Discover Mix and four mood mixes (Focus / Energetic / Chill / Late Night) once a week. Discovery quality improves significantly when Last.fm is connected per-profile.
+                                        Generates a Discover Mix and four mood mixes (Focus / Energetic / Chill / Late Night) once a week. Discover Mix draws on ListenBrainz similar artists, so it improves as the library gains artists ListenBrainz knows.
                                     </p>
                                     {serverSettings.weeklyMixLastRefreshedAt && (
                                         <span className="text-xs text-[var(--vora-text-muted)] pl-6 block mt-2">

@@ -1,10 +1,14 @@
 import { useState } from 'react';
+import type { BiographySource } from '../../../../api/Music/musicService';
+
+const SOURCE_NAMES: Record<BiographySource, string> = { LastFm: 'Last.fm', Wikipedia: 'Wikipedia' };
 
 interface ArtistBiographyProps {
     text: string;
+    source?: BiographySource | null;
 }
 
-export default function ArtistBiography({ text }: ArtistBiographyProps) {
+export default function ArtistBiography({ text, source }: ArtistBiographyProps) {
     const [expanded, setExpanded] = useState(false);
     const long = text.length > 400;
 
@@ -25,7 +29,7 @@ export default function ArtistBiography({ text }: ArtistBiographyProps) {
                         {expanded ? 'Show less' : 'Read more'}
                     </button>
                 )}
-                <span className="text-[var(--vora-text-muted)]">From Last.fm</span>
+                {source && <span className="text-[var(--vora-text-muted)]">From {SOURCE_NAMES[source]}</span>}
             </div>
         </section>
     );
