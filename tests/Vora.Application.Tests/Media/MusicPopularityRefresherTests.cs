@@ -154,21 +154,118 @@ public class MusicPopularityRefresherTests
     }
 
     [Fact]
-    public async Task Last_fm_is_asked_only_when_listenbrainz_does_not_know_the_artist()
+    public async Task Last_fm_gives_the_totals_of_an_artist_listenbrainz_does_not_know()
     {
         Using(new[] { _listenBrainz, _lastFm }, Array.Empty<IArtistInfoProvider>());
-        var known = GivenDue("Known");
         var unknown = GivenDue("Unknown");
-        Due(known, unknown);
-        Answers(_listenBrainz, "Known", new ArtistPopularity { Outcome = PopularityLookupOutcome.Found, Listeners = 10 });
+        Due(unknown);
         Answers(_lastFm, "Unknown", new ArtistPopularity { Outcome = PopularityLookupOutcome.Found, Listeners = 20 });
 
         await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
 
-        await _lastFm.DidNotReceive().GetArtistPopularityAsync(Arg.Is<ArtistQuery>(q => q.Name == "Known"), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        known.PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
         unknown.GlobalListeners.Should().Be(20);
         unknown.PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+    }
+
+    [Fact]
+    public async Task Last_fm_is_not_asked_when_listenbrainz_gives_the_totals_and_both_top_lists()
+    {
+        Using(new[] { _listenBrainz, _lastFm }, Array.Empty<IArtistInfoProvider>());
+        var known = GivenDue("Known", ("Album", new[] { "Song" }));
+        Due(known);
+        Answers(_listenBrainz, "Known", new ArtistPopularity
+        {
+            Outcome = PopularityLookupOutcome.Found,
+            Listeners = 10,
+            TopTracks = new[] { new NamedPopularity { Name = "Song", Listeners = 5 } },
+            TopAlbums = new[] { new NamedPopularity { Name = "Album", Plays = 7 } },
+        });
+
+        await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        await _lastFm.DidNotReceive().GetArtistPopularityAsync(Arg.Any<ArtistQuery>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        known.PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
+    }
+
+    // ListenBrainz without a user token knows the artist's totals but sends no
+    // top songs or albums. Last.fm fills those lists, the totals stay
+    // ListenBrainz's, and each figure says where it came from.
+    [Fact]
+    public async Task Songs_and_albums_listenbrainz_left_empty_come_from_last_fm_with_their_source()
+    {
+        Using(new[] { _listenBrainz, _lastFm }, Array.Empty<IArtistInfoProvider>());
+        var artist = GivenDue("Luke Bryan", ("Crash My Party", new[] { "Play It Again" }));
+        Due(artist);
+        Answers(_listenBrainz, "Luke Bryan", new ArtistPopularity { Outcome = PopularityLookupOutcome.Found, Listeners = 2_140_000, Plays = 98_000_000 });
+        Answers(_lastFm, "Luke Bryan", new ArtistPopularity
+        {
+            Outcome = PopularityLookupOutcome.Found,
+            Listeners = 1_000,
+            Plays = 2_000,
+            TopTracks = new[] { new NamedPopularity { Name = "Play It Again", Listeners = 700_000, Plays = 9_000_000 } },
+            TopAlbums = new[] { new NamedPopularity { Name = "Crash My Party", Plays = 4_100_000 } },
+            Tags = new[] { "country" },
+        });
+
+        await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        artist.GlobalListeners.Should().Be(2_140_000);
+        artist.GlobalPlays.Should().Be(98_000_000);
+        artist.PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
+        var album = artist.Albums.Single();
+        album.GlobalPlays.Should().Be(4_100_000);
+        album.PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+        var track = album.Tracks.Single();
+        track.GlobalListeners.Should().Be(700_000);
+        track.PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+        await _repository.DidNotReceive().StageArtistTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task Only_the_empty_list_is_taken_from_the_next_source()
+    {
+        Using(new[] { _listenBrainz, _lastFm }, Array.Empty<IArtistInfoProvider>());
+        var artist = GivenDue("Band", ("Album", new[] { "Song" }));
+        Due(artist);
+        Answers(_listenBrainz, "Band", new ArtistPopularity
+        {
+            Outcome = PopularityLookupOutcome.Found,
+            Listeners = 10,
+            TopTracks = new[] { new NamedPopularity { Name = "Song", Listeners = 5 } },
+        });
+        Answers(_lastFm, "Band", new ArtistPopularity
+        {
+            Outcome = PopularityLookupOutcome.Found,
+            TopTracks = new[] { new NamedPopularity { Name = "Song", Listeners = 999 } },
+            TopAlbums = new[] { new NamedPopularity { Name = "Album", Plays = 7 } },
+        });
+
+        await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        var album = artist.Albums.Single();
+        album.Tracks.Single().GlobalListeners.Should().Be(5);
+        album.Tracks.Single().PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
+        album.GlobalPlays.Should().Be(7);
+        album.PopularitySource.Should().Be(MusicPopularitySource.LastFm);
+    }
+
+    [Fact]
+    public async Task A_fallback_that_stops_answering_keeps_the_first_answer_and_the_run_going()
+    {
+        Using(new[] { _listenBrainz, _lastFm }, Array.Empty<IArtistInfoProvider>());
+        var first = GivenDue("First");
+        var second = GivenDue("Second");
+        Due(first, second);
+        Answers(_listenBrainz, "First", new ArtistPopularity { Outcome = PopularityLookupOutcome.Found, Listeners = 1 });
+        Answers(_listenBrainz, "Second", new ArtistPopularity { Outcome = PopularityLookupOutcome.Found, Listeners = 2 });
+        Answers(_lastFm, "First", ArtistPopularity.UnavailableBecause("Last.fm Pro is required"));
+
+        var refreshed = await Refresher().RefreshDueArtistsAsync(TestContext.Current.CancellationToken);
+
+        refreshed.Should().Be(2);
+        first.GlobalListeners.Should().Be(1);
+        second.GlobalListeners.Should().Be(2);
+        await _lastFm.Received(1).GetArtistPopularityAsync(Arg.Any<ArtistQuery>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
