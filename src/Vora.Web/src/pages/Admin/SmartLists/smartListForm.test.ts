@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SmartListAdminDto } from '../../../api/Collections/smartListService';
-import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, sortOptionsFor, toggleLibrary, withSource } from './smartListForm';
+import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, requestTurningOn, sortOptionsFor, toggleLibrary, withSource } from './smartListForm';
 
 const list = (overrides: Partial<SmartListAdminDto> = {}): SmartListAdminDto => ({
     id: 'l1',
@@ -39,6 +39,15 @@ describe('smart list form', () => {
             activeEndDay: 6,
         });
         expect(JSON.parse(saved.filterRulesJson)).toEqual({ mediaTypes: ['Movie'], decade: 2000, genreIds: [10751], contentRating: 'PG', unwatchedOnly: true });
+    });
+
+    it('turns a list off and on again without changing anything else about it', () => {
+        const off = requestTurningOn(list(), false);
+        expect(off).toEqual({ ...requestFromForm(formFromList(list()), 4), showOnHomepage: false });
+        expect(off).toMatchObject({ title: 'Holiday Movies', displayOrder: 4, showToFriends: false, libraryIds: ['lib-1', 'lib-2'], activeStartMonth: 12 });
+
+        const collectionList = list({ collectionId: 'c1', libraryIds: [], filterRulesJson: '{}', showOnHomepage: false });
+        expect(requestTurningOn(collectionList, true)).toMatchObject({ collectionId: 'c1', showOnHomepage: true, displayOrder: 4 });
     });
 
     it('drops the season window when it is switched off', () => {
