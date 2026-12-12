@@ -7,7 +7,7 @@ import { useFullscreen } from './Controls/useFullscreen';
 import { usePlayerKeyboard } from './Controls/usePlayerKeyboard';
 import PlayerKeyIndicator from './Controls/PlayerKeyIndicator';
 import VideoSeekBar from './Controls/VideoSeekBar';
-import { PlayPauseButton, SkipButton, VolumeControl, FullscreenButton, MaximizeButton, CloseButton, EpisodeNavButton, SubtitlesButton } from './Controls/PlayerButtons';
+import { PlayPauseButton, SkipButton, SkipPromptButton, VolumeControl, FullscreenButton, MaximizeButton, CloseButton, EpisodeNavButton, SubtitlesButton } from './Controls/PlayerButtons';
 import PlayerSettingsPanel from './Panels/PlayerSettingsPanel';
 import SubtitleTracksPanel from './Panels/SubtitleTracksPanel';
 import MediaInfoDialog from '../Media/MediaInfoDialog';
@@ -21,6 +21,7 @@ import { usePlaybackController } from './usePlaybackController';
 import { useStreamRecovery } from './useStreamRecovery';
 import { useMsSinceShown } from './useMsSinceShown';
 import { SKIP_PROMPT_SHOWN_MS, skipPromptKey, skipPromptVisible } from './playerPromptTiming';
+import { useSkipPromptFocus } from './useSkipPromptFocus';
 
 const chipStyle: React.CSSProperties = {
     background: 'color-mix(in srgb, var(--vora-bg-canvas) 72%, transparent)',
@@ -99,11 +100,16 @@ export default function GlobalVideoPlayer() {
         keepVisibleWhen: controller.isEnding || showSettings || showInfo || showSubtitles,
     });
 
-    const skipShownMs = useMsSinceShown(
-        skipPromptKey(controller.activeSkipPrompt, controller.showSkipCommercial ? controller.activeCommercialId : null),
-        SKIP_PROMPT_SHOWN_MS,
-    );
+    const skipKey = skipPromptKey(controller.activeSkipPrompt, controller.showSkipCommercial ? controller.activeCommercialId : null);
+    const skipShownMs = useMsSinceShown(skipKey, SKIP_PROMPT_SHOWN_MS);
     const skipVisible = !isMinimized && !controller.isEnding && skipPromptVisible(skipShownMs, showControls);
+    const skipButtonRef = useRef<HTMLButtonElement>(null);
+    useSkipPromptFocus({
+        shownKey: skipVisible ? skipKey : null,
+        held: showSettings || showSubtitles || showInfo,
+        button: skipButtonRef,
+        home: playerContainerRef,
+    });
 
     const toggleFullScreen = useFullscreen(playerContainerRef);
 
@@ -153,7 +159,8 @@ export default function GlobalVideoPlayer() {
     return (
         <div
             ref={playerContainerRef}
-            className={`transition-all duration-300 ease-in-out ${isMinimized
+            tabIndex={-1}
+            className={`focus-visible:outline-none! transition-all duration-300 ease-in-out ${isMinimized
                 ? 'fixed bottom-0 left-0 right-0 z-[99999] flex h-24 flex-col vora-glass'
                 : 'fixed inset-0 z-[99999] bg-[var(--vora-bg-canvas)]'
                 }`}
@@ -256,35 +263,13 @@ export default function GlobalVideoPlayer() {
 
             {controller.showSkipCommercial && skipVisible && (
                 <div className="absolute bottom-32 right-12 z-[200] animate-fade-in-up">
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            controller.skipCommercial();
-                        }}
-                        className="pointer-events-auto flex transform cursor-pointer items-center gap-3 rounded-md px-6 py-3 text-lg font-semibold shadow-[var(--vora-shadow-overlay)] backdrop-blur-md transition-all hover:scale-105"
-                        style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 85%, transparent)', border: '1px solid color-mix(in srgb, var(--vora-text-primary) 22%, transparent)', color: 'var(--vora-text-primary)' }}
-                    >
-                        Skip commercial
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" /></svg>
-                    </button>
+                    <SkipPromptButton ref={skipButtonRef} label="Skip commercial" tone="neutral" onClick={controller.skipCommercial} />
                 </div>
             )}
 
             {controller.activeSkipPrompt && !controller.showSkipCommercial && skipVisible && (
                 <div className="absolute bottom-32 right-12 z-[200] animate-fade-in-up">
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            controller.skipToMarker();
-                        }}
-                        className="pointer-events-auto flex transform cursor-pointer items-center gap-3 rounded-md px-6 py-3 text-lg font-semibold shadow-[var(--vora-shadow-overlay)] backdrop-blur-md transition-all hover:scale-105"
-                        style={{ background: 'var(--vora-accent-500)', border: '1px solid var(--vora-accent-500)', color: 'var(--vora-accent-contrast)' }}
-                    >
-                        {controller.activeSkipPrompt.label}
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" /></svg>
-                    </button>
+                    <SkipPromptButton ref={skipButtonRef} label={controller.activeSkipPrompt.label} tone="accent" onClick={controller.skipToMarker} />
                 </div>
             )}
 

@@ -79,9 +79,11 @@ const SpaceActivatedSelector = [
 // Space presses the focused button, ticks the focused box and types a space in
 // a field, and those keep it: after a click on the play button, Space presses
 // it again rather than toggling twice. Anywhere else (the picture, a slider,
-// the page) it belongs to the player.
+// the page) it belongs to the player. A control marked data-player-space (the
+// skip prompt, which takes focus by itself) leaves Space to the player too.
 export function spaceBelongsToTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
+    if (target.closest('[data-player-space]')) return false;
     if (target instanceof HTMLInputElement) return target.type !== 'range';
     return target.closest(SpaceActivatedSelector) !== null;
 }
