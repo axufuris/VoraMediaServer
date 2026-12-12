@@ -278,6 +278,8 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ExternalLyricsPath).HasMaxLength(1024);
             entity.Property(e => e.Artist).HasMaxLength(500);
             entity.Property(e => e.Isrc).HasMaxLength(12);
+            entity.Property(e => e.MusicBrainzRecordingId).HasMaxLength(36);
+            entity.Property(e => e.PopularitySource).HasConversion<string>().HasMaxLength(16);
             entity.Property(e => e.ContentRatingProvider).HasMaxLength(64);
 
             entity.HasOne(e => e.Album)
@@ -292,6 +294,8 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(500);
             entity.Property(e => e.SortName).HasMaxLength(500);
             entity.Property(e => e.Biography).HasMaxLength(8000);
+            entity.Property(e => e.BiographySource).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.PopularitySource).HasConversion<string>().HasMaxLength(16);
             entity.Property(e => e.ArtworkUrl).HasMaxLength(2048);
             entity.Property(e => e.BackgroundUrl).HasMaxLength(2048);
             entity.Property(e => e.BannerUrl).HasMaxLength(2048);
@@ -341,6 +345,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.BackgroundUrl).HasMaxLength(2048);
             entity.Property(e => e.DiscArtUrl).HasMaxLength(2048);
             entity.Property(e => e.AlbumArtist).HasMaxLength(500);
+            entity.Property(e => e.PopularitySource).HasConversion<string>().HasMaxLength(16);
 
             entity.HasOne(e => e.Artist)
                   .WithMany(a => a.Albums)
@@ -414,6 +419,7 @@ public class VoraDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.SimilarArtistName).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.SimilarArtistMusicBrainzId).HasMaxLength(36);
             entity.Property(e => e.Source).HasMaxLength(32);
             entity.HasIndex(e => e.ArtistId);
         });
@@ -897,6 +903,8 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(32);
             entity.Property(e => e.LastFmSessionKey).HasMaxLength(128);
             entity.Property(e => e.LastFmUsername).HasMaxLength(128);
+            entity.Property(e => e.ListenBrainzToken).HasMaxLength(128);
+            entity.Property(e => e.ListenBrainzUsername).HasMaxLength(128);
             entity.Property(e => e.PreferredAudioLanguage).HasMaxLength(16);
             entity.Property(e => e.PreferredSubtitleLanguage).HasMaxLength(16);
 

@@ -1,5 +1,6 @@
 using Vora.Domain.Entities.Common;
 using Vora.Domain.Entities.Library;
+using Vora.Domain.Enums;
 
 namespace Vora.Domain.Entities.Media;
 
@@ -24,13 +25,12 @@ public class Album : LockableEntity
 
     public decimal? ServerAdminRating { get; set; }
 
-    // How popular this is in the WORLD, from Last.fm's aggregate over its own
-    // users. Named Global so it cannot be mistaken for this server's plays, which
-    // live in TrackPlayHistory and drive the Popular section - two different
-    // questions that are easy to conflate and wrong to mix.
-    // Plays only: Last.fm's artist.getTopAlbums returns a playcount per album and
-    // no listener count, so a listeners column here would never be filled.
+    // How popular this is in the WORLD, from ListenBrainz's (or Last.fm's) count
+    // of its own users. Named Global so it cannot be mistaken for this server's
+    // plays, which live in TrackPlayHistory and drive the Popular section - two
+    // different questions that are easy to conflate and wrong to mix.
     public long? GlobalPlays { get; set; }
+    public MusicPopularitySource? PopularitySource { get; set; }
 
     // When the artwork providers were last asked about this, whether or not they
     // had anything. Some artwork is missing for good - no provider has album

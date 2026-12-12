@@ -35,7 +35,7 @@ public class ForYouTrackPopularityTests
             Substitute.For<IUserRepository>(),
             Array.Empty<IMusicArtworkProvider>(),
             Array.Empty<ILyricsProvider>(),
-            Array.Empty<IListeningDataProvider>(),
+            MusicDataSourcesFixture.None(),
             Substitute.For<IClientNotifier>(),
             Options.Create(new StoragePathsOptions()),
             new NullTaskProgressReporter(),
@@ -62,7 +62,9 @@ public class ForYouTrackPopularityTests
             Substitute.For<IUserRepository>(),
             Substitute.For<ISystemSettingsRepository>(),
             Substitute.For<IClientNotifier>(),
-            Array.Empty<IListeningDataProvider>(),
+            MusicDataSourcesFixture.None(),
+            Substitute.For<IArtistMusicBrainzIds>(),
+            Substitute.For<IMusicBrainzIdCache>(),
             NullLogger<MusicRecommendationManager>.Instance);
 
         var rows = await manager.GetBecauseYouPlayedRowsAsync(_profileId, MusicAccessFilter.Unrestricted);

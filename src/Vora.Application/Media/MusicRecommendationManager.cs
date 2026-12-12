@@ -129,7 +129,9 @@ public class MusicRecommendationManager : IMusicRecommendationManager
     private readonly IUserRepository _userRepo;
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IClientNotifier _notifier;
-    private readonly IEnumerable<IListeningDataProvider> _listeningProviders;
+    private readonly IMusicDataSources _sources;
+    private readonly IArtistMusicBrainzIds _musicBrainzIds;
+    private readonly IMusicBrainzIdCache _musicBrainzIdCache;
     private readonly ILogger<MusicRecommendationManager> _logger;
 
     public MusicRecommendationManager(
@@ -138,7 +140,9 @@ public class MusicRecommendationManager : IMusicRecommendationManager
         IUserRepository userRepo,
         ISystemSettingsRepository settingsRepo,
         IClientNotifier notifier,
-        IEnumerable<IListeningDataProvider> listeningProviders,
+        IMusicDataSources sources,
+        IArtistMusicBrainzIds musicBrainzIds,
+        IMusicBrainzIdCache musicBrainzIdCache,
         ILogger<MusicRecommendationManager> logger)
     {
         _repo = repo;
@@ -146,7 +150,9 @@ public class MusicRecommendationManager : IMusicRecommendationManager
         _userRepo = userRepo;
         _settingsRepo = settingsRepo;
         _notifier = notifier;
-        _listeningProviders = listeningProviders;
+        _sources = sources;
+        _musicBrainzIds = musicBrainzIds;
+        _musicBrainzIdCache = musicBrainzIdCache;
         _logger = logger;
     }
 
@@ -181,6 +187,7 @@ public class MusicRecommendationManager : IMusicRecommendationManager
             AlbumArtworkUrl = AlbumCoverArt.For(t.Album),
             IsLiked = likedIds.Contains(t.Id),
             GlobalListeners = t.GlobalListeners,
+            PopularitySource = t.PopularitySource,
             GlobalPlays = t.GlobalPlays,
             LockedFields = t.LockedFields ?? new List<string>()
         }).ToList();
@@ -526,6 +533,7 @@ public class MusicRecommendationManager : IMusicRecommendationManager
         AlbumArtworkUrl = AlbumCoverArt.For(t.Album),
         IsLiked = false,
         GlobalListeners = t.GlobalListeners,
+        PopularitySource = t.PopularitySource,
         GlobalPlays = t.GlobalPlays
     };
 
@@ -880,6 +888,7 @@ public class MusicRecommendationManager : IMusicRecommendationManager
         Name = a.Name,
         SortName = a.SortName,
         Biography = a.Biography,
+        BiographySource = a.BiographySource,
         ArtworkUrl = a.ArtworkUrl,
         BackgroundUrl = a.BackgroundUrl,
         BannerUrl = a.BannerUrl,
@@ -892,7 +901,7 @@ public class MusicRecommendationManager : IMusicRecommendationManager
     private const int CoPlayedArtistLimit = 12;
 
     // Kept separate from GetSimilarArtistsAsync rather than blended into it. That
-    // one is Last.fm's global opinion of what sounds alike; this is what this
+    // one is ListenBrainz's (or Last.fm's) global opinion of what sounds alike; this is what this
     // server actually plays alongside the artist. Merging them would put two
     // different claims under one heading, and a server with little history would
     // silently shift the meaning of the row rather than simply not showing this
@@ -913,48 +922,78 @@ public class MusicRecommendationManager : IMusicRecommendationManager
 
         if (!fresh)
         {
-            var provider = _listeningProviders.FirstOrDefault(p => p.Id == "lastfm_listening");
-            if (provider != null)
+            var musicBrainzId = await ArtistMusicBrainzIdAsync(artist.Name, artist.MusicBrainzId, cancellationToken);
+            var (fetched, source) = await FetchSimilarArtistsAsync(new ArtistQuery(artist.Name, musicBrainzId), 30, cancellationToken);
+            if (fetched.Count > 0)
             {
-                try
+                var fetchedAt = DateTime.UtcNow;
+                var entries = fetched.Select(f => new ArtistSimilarity
                 {
-                    var fetched = await provider.GetSimilarArtistsAsync(artist.Name, 30, cancellationToken);
-                    if (fetched.Count > 0)
-                    {
-                        var entries = fetched.Select(f => new ArtistSimilarity
-                        {
-                            ArtistId = artistId,
-                            SimilarArtistName = f.Name,
-                            Score = f.Score,
-                            Source = "lastfm",
-                            FetchedAt = DateTime.UtcNow
-                        }).ToList();
-                        await _repo.ReplaceSimilaritiesAsync(artistId, entries);
-                        cached = entries;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogDebug(ex, "Last.fm similar lookup failed for {Artist}", artist.Name);
-                }
+                    ArtistId = artistId,
+                    SimilarArtistName = f.Name,
+                    SimilarArtistMusicBrainzId = f.MusicBrainzId,
+                    Score = f.Score,
+                    Source = source,
+                    FetchedAt = fetchedAt
+                }).ToList();
+                await _repo.ReplaceSimilaritiesAsync(artistId, entries);
+                cached = entries;
             }
         }
 
         if (cached.Count == 0) return new List<ArtistVM>();
 
-        var names = cached.OrderByDescending(c => c.Score).Select(c => c.SimilarArtistName).ToList();
-        var inLibrary = await _repo.GetArtistsByNamesAsync(names, access);
-
+        var ranked = cached.OrderByDescending(c => c.Score).Select(c => (c.SimilarArtistName, c.SimilarArtistMusicBrainzId)).ToList();
         var ordered = new List<ArtistVM>();
-        foreach (var name in names)
+        var seen = new HashSet<Guid> { artistId };
+        foreach (var match in await MatchLocalArtistsAsync(ranked, access))
         {
-            if (inLibrary.TryGetValue(name, out var artistEntity))
-            {
-                ordered.Add(MapArtistVm(artistEntity));
-                if (ordered.Count >= 12) break;
-            }
+            if (!seen.Add(match.Id)) continue;
+            ordered.Add(MapArtistVm(match));
+            if (ordered.Count >= 12) break;
         }
         return ordered;
+    }
+
+    private async Task<List<Artist>> MatchLocalArtistsAsync(IReadOnlyList<(string Name, string? MusicBrainzId)> ranked, MusicAccessFilter access)
+    {
+        var byId = await _repo.GetArtistsByMusicBrainzIdsAsync(ranked.Select(r => r.MusicBrainzId).OfType<string>(), access);
+        var byName = await _repo.GetArtistsByNamesAsync(ranked.Select(r => r.Name), access);
+        var matches = new List<Artist>();
+        foreach (var (name, musicBrainzId) in ranked)
+        {
+            if (musicBrainzId != null && byId.TryGetValue(musicBrainzId, out var byMusicBrainzId)) matches.Add(byMusicBrainzId);
+            else if (byName.TryGetValue(name, out var byArtistName)) matches.Add(byArtistName);
+        }
+        return matches;
+    }
+
+    private async Task<(IReadOnlyList<SimilarArtistResult> Results, string Source)> FetchSimilarArtistsAsync(ArtistQuery query, int limit, CancellationToken cancellationToken)
+    {
+        foreach (var provider in await _sources.SimilarityAsync(cancellationToken))
+        {
+            try
+            {
+                var results = await provider.GetSimilarArtistsAsync(query, limit, cancellationToken);
+                if (results.Count > 0) return (results, provider.SimilaritySource);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogDebug(ex, "{Provider} similar-artist lookup failed for {Artist}", provider.Name, query.Name);
+            }
+        }
+        return (Array.Empty<SimilarArtistResult>(), string.Empty);
+    }
+
+    private async Task<string?> ArtistMusicBrainzIdAsync(string artistName, string? knownId, CancellationToken cancellationToken)
+    {
+        var stored = string.IsNullOrWhiteSpace(knownId) ? await _musicBrainzIdCache.GetArtistIdAsync(artistName, cancellationToken) : knownId;
+        var resolution = await _musicBrainzIds.ResolveAsync(artistName, stored, cancellationToken);
+        if (resolution.MusicBrainzId != null && string.IsNullOrWhiteSpace(stored))
+        {
+            await _musicBrainzIdCache.SetArtistIdAsync(artistName, resolution.MusicBrainzId, cancellationToken);
+        }
+        return resolution.MusicBrainzId;
     }
 
     private static readonly Dictionary<string, (string[] Tags, string[] GenreKeywords)> MoodDefinitions = new()
@@ -1040,31 +1079,23 @@ public class MusicRecommendationManager : IMusicRecommendationManager
         var seenTrackIds = new HashSet<Guid>(playedTrackIds);
         var seenArtistIds = topArtists.Select(a => a.ArtistId).ToHashSet();
 
-        var provider = _listeningProviders.FirstOrDefault(p => p.Id == "lastfm_listening");
-        if (provider != null)
+        if ((await _sources.SimilarityAsync(cancellationToken)).Count > 0)
         {
             foreach (var seed in topArtists.Take(15))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                try
+                var musicBrainzId = await ArtistMusicBrainzIdAsync(seed.ArtistName, null, cancellationToken);
+                var (similar, _) = await FetchSimilarArtistsAsync(new ArtistQuery(seed.ArtistName, musicBrainzId), 10, cancellationToken);
+                var matches = await MatchLocalArtistsAsync(similar.Select(r => (r.Name, r.MusicBrainzId)).ToList(), access);
+                foreach (var artistEntity in matches)
                 {
-                    var similar = await provider.GetSimilarArtistsAsync(seed.ArtistName, 10, cancellationToken);
-                    var inLib = await _repo.GetArtistsByNamesAsync(similar.Select(s => s.Name), access);
-                    foreach (var sa in similar)
+                    if (!seenArtistIds.Add(artistEntity.Id)) continue;
+                    var tracks = await _repo.GetTopTracksByArtistAsync(artistEntity.Id, access, profileId, 3, 2);
+                    foreach (var t in tracks)
                     {
-                        if (!inLib.TryGetValue(sa.Name, out var artistEntity)) continue;
-                        if (!seenArtistIds.Add(artistEntity.Id)) continue;
-                        var tracks = await _repo.GetTopTracksByArtistAsync(artistEntity.Id, access, profileId, 3, 2);
-                        foreach (var t in tracks)
-                        {
-                            if (seenTrackIds.Add(t.Id)) candidates.Add(t);
-                        }
-                        if (candidates.Count >= settings.DailyMixSize * 2) break;
+                        if (seenTrackIds.Add(t.Id)) candidates.Add(t);
                     }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogDebug(ex, "Discover Mix Last.fm lookup failed for {Artist}", seed.ArtistName);
+                    if (candidates.Count >= settings.DailyMixSize * 2) break;
                 }
                 if (candidates.Count >= settings.DailyMixSize * 2) break;
             }

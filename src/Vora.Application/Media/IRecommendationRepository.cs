@@ -43,6 +43,7 @@ public interface IMusicRecommendationRepository
     Task<List<ArtistTag>> GetArtistTagsAsync(Guid artistId);
 
     Task<Dictionary<string, Domain.Entities.Media.Artist>> GetArtistsByNamesAsync(IEnumerable<string> names, MusicAccessFilter access);
+    Task<Dictionary<string, Domain.Entities.Media.Artist>> GetArtistsByMusicBrainzIdsAsync(IEnumerable<string> musicBrainzIds, MusicAccessFilter access);
 
     Task<List<Guid>> GetActiveArtistIdsForProfileAsync(Guid profileId, int withinDays);
     Task<List<Track>> GetRecentlyAddedTracksByArtistsAsync(IEnumerable<Guid> artistIds, MusicAccessFilter access, int withinDays, int limit);

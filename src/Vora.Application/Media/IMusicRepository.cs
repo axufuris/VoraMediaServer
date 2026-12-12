@@ -61,7 +61,7 @@ public interface IMusicRepository
     Task<List<PopularityRefreshTarget>> GetArtistsDueForPopularityRefreshAsync(DateTime staleBefore, int limit);
     Task<List<PopularityRefreshTarget>> GetLibraryArtistsForPopularityRefreshAsync(Guid libraryId, DateTime refreshedBefore);
     Task<Artist?> GetArtistCatalogForUpdateAsync(Guid artistId);
-    Task StageArtistTagsAsync(Guid artistId, IReadOnlyList<string> tags);
+    Task StageArtistTagsAsync(Guid artistId, IReadOnlyList<string> tags, string source);
     Task SaveMusicChangesAsync(CancellationToken cancellationToken);
     Task<List<ContentRatingTarget>> GetAlbumsDueForContentRatingAsync(DateTime recheckBefore, int limit);
     Task<List<TrackForProfile>> GetTracksNeedingProfilesAsync();

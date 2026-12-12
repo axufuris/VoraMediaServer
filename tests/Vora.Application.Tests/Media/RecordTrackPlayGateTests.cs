@@ -32,7 +32,7 @@ public class RecordTrackPlayGateTests
             Substitute.For<IUserRepository>(),
             Array.Empty<IMusicArtworkProvider>(),
             Array.Empty<ILyricsProvider>(),
-            Array.Empty<IListeningDataProvider>(),
+            MusicDataSourcesFixture.None(),
             _notifier,
             Options.Create(new StoragePathsOptions()),
             new NullTaskProgressReporter(),

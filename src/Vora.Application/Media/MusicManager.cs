@@ -12,6 +12,8 @@ using Vora.Application.Users;
 using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
+using Vora.Plugins.Providers.LastFm;
+using Vora.Plugins.Providers.ListenBrainz;
 
 namespace Vora.Application.Media;
 
@@ -76,6 +78,10 @@ public interface IMusicManager
     Task<LastFmAuthStart?> StartLastFmAuthAsync(CancellationToken cancellationToken);
     Task<string?> CompleteLastFmAuthAsync(Guid profileId, string token, CancellationToken cancellationToken);
     Task DisconnectLastFmAsync(Guid profileId);
+
+    Task<ScrobblingStatusVM?> GetScrobblingStatusAsync(Guid profileId, CancellationToken cancellationToken);
+    Task<ListenBrainzLinkResult> LinkListenBrainzAsync(Guid profileId, string token, CancellationToken cancellationToken);
+    Task UnlinkListenBrainzAsync(Guid profileId);
 }
 
 public sealed class LastFmAuthStart
@@ -103,20 +109,20 @@ public class MusicManager : IMusicManager
     private readonly IUserRepository _userRepository;
     private readonly IEnumerable<IMusicArtworkProvider> _artworkProviders;
     private readonly IEnumerable<ILyricsProvider> _lyricsProviders;
-    private readonly IEnumerable<IListeningDataProvider> _listeningProviders;
+    private readonly IMusicDataSources _sources;
     private readonly IClientNotifier _notifier;
     private readonly Vora.Plugins.Interfaces.ITaskProgressReporter _progress;
     private readonly ILogger<MusicManager> _logger;
     private readonly string _artworkBasePath;
 
-    public MusicManager(IMusicRepository repository, IUserRepository userRepository, IEnumerable<IMusicArtworkProvider> artworkProviders, IEnumerable<ILyricsProvider> lyricsProviders, IEnumerable<IListeningDataProvider> listeningProviders, IClientNotifier notifier, IOptions<StoragePathsOptions> storagePaths, Vora.Plugins.Interfaces.ITaskProgressReporter progress, ILogger<MusicManager> logger)
+    public MusicManager(IMusicRepository repository, IUserRepository userRepository, IEnumerable<IMusicArtworkProvider> artworkProviders, IEnumerable<ILyricsProvider> lyricsProviders, IMusicDataSources sources, IClientNotifier notifier, IOptions<StoragePathsOptions> storagePaths, Vora.Plugins.Interfaces.ITaskProgressReporter progress, ILogger<MusicManager> logger)
     {
         _progress = progress;
         _repository = repository;
         _userRepository = userRepository;
         _artworkProviders = artworkProviders;
         _lyricsProviders = lyricsProviders;
-        _listeningProviders = listeningProviders;
+        _sources = sources;
         _notifier = notifier;
         _logger = logger;
 
@@ -282,6 +288,7 @@ public class MusicManager : IMusicManager
             IsLiked = viewed.IsLiked,
             ServerAdminRating = t.ServerAdminRating,
             GlobalListeners = t.GlobalListeners,
+            PopularitySource = t.PopularitySource,
             GlobalPlays = t.GlobalPlays,
             MyRating = viewed.MyRating
         };
@@ -303,7 +310,11 @@ public class MusicManager : IMusicManager
 
         if (!artist.IsLocked(nameof(artist.Name)) && !string.IsNullOrWhiteSpace(request.Name)) artist.Name = request.Name;
         if (!artist.IsLocked(nameof(artist.SortName))) artist.SortName = request.SortName;
-        if (!artist.IsLocked(nameof(artist.Biography))) artist.Biography = request.Biography;
+        if (!artist.IsLocked(nameof(artist.Biography)) && artist.Biography != request.Biography)
+        {
+            artist.Biography = request.Biography;
+            artist.BiographySource = null;
+        }
         if (!artist.IsLocked(nameof(artist.ArtworkUrl))) artist.ArtworkUrl = request.ArtworkUrl;
         if (!artist.IsLocked(nameof(artist.BackgroundUrl))) artist.BackgroundUrl = request.BackgroundUrl;
         if (!artist.IsLocked(nameof(artist.BannerUrl))) artist.BannerUrl = request.BannerUrl;
@@ -771,21 +782,20 @@ public class MusicManager : IMusicManager
 
     private async Task ScrobbleAsync(Guid profileId, Guid trackId)
     {
-        if (!_listeningProviders.Any()) return;
-
         try
         {
-            var profile = await _userRepository.GetProfileByIdAsync(profileId);
-            if (profile == null || string.IsNullOrWhiteSpace(profile.LastFmSessionKey)) return;
+            var accounts = await ScrobbleAccountsForAsync(profileId, CancellationToken.None);
+            if (accounts.Count == 0) return;
 
-            var info = await ResolveTrackScrobbleInfoAsync(trackId);
-            if (info == null) return;
+            var track = await ResolveScrobbleTrackAsync(trackId);
+            if (track == null) return;
 
-            foreach (var provider in _listeningProviders)
+            var playedAt = DateTime.UtcNow;
+            foreach (var (provider, credential) in accounts)
             {
                 try
                 {
-                    await provider.ScrobbleAsync(profile.LastFmSessionKey, info.Value.Artist, info.Value.Track, info.Value.Album, DateTime.UtcNow, info.Value.Duration, CancellationToken.None);
+                    await provider.ScrobbleAsync(credential, track, playedAt, CancellationToken.None);
                 }
                 catch (Exception ex)
                 {
@@ -801,34 +811,47 @@ public class MusicManager : IMusicManager
 
     public async Task UpdateNowPlayingAsync(Guid profileId, Guid trackId, CancellationToken cancellationToken)
     {
-        if (!_listeningProviders.Any()) return;
         try
         {
-            var profile = await _userRepository.GetProfileByIdAsync(profileId);
-            if (profile == null || string.IsNullOrWhiteSpace(profile.LastFmSessionKey)) return;
+            var accounts = await ScrobbleAccountsForAsync(profileId, cancellationToken);
+            if (accounts.Count == 0) return;
 
-            var info = await ResolveTrackScrobbleInfoAsync(trackId);
-            if (info == null) return;
+            var track = await ResolveScrobbleTrackAsync(trackId);
+            if (track == null) return;
 
-            foreach (var provider in _listeningProviders)
+            foreach (var (provider, credential) in accounts)
             {
                 try
                 {
-                    await provider.UpdateNowPlayingAsync(profile.LastFmSessionKey, info.Value.Artist, info.Value.Track, info.Value.Album, info.Value.Duration, cancellationToken);
+                    await provider.UpdateNowPlayingAsync(credential, track, cancellationToken);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     _logger.LogWarning(ex, "Now-playing via {Provider} failed for track {Track}", provider.ProviderName, trackId);
                 }
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Now-playing pipeline failed for track {Track}", trackId);
         }
     }
 
-    private async Task<(string Artist, string Track, string? Album, int? Duration)?> ResolveTrackScrobbleInfoAsync(Guid trackId)
+    private async Task<List<(IScrobblingProvider Provider, string Credential)>> ScrobbleAccountsForAsync(Guid profileId, CancellationToken cancellationToken)
+    {
+        var accounts = new List<(IScrobblingProvider, string)>();
+        var profile = await _userRepository.GetProfileByIdAsync(profileId);
+        if (profile == null || !ScrobbleAccounts.HasAny(profile)) return accounts;
+
+        foreach (var provider in await _sources.ScrobblersAsync(cancellationToken))
+        {
+            var credential = ScrobbleAccounts.CredentialFor(profile, provider.Id);
+            if (!string.IsNullOrWhiteSpace(credential)) accounts.Add((provider, credential));
+        }
+        return accounts;
+    }
+
+    private async Task<ScrobbleTrack?> ResolveScrobbleTrackAsync(Guid trackId)
     {
         var track = await _repository.GetTrackByIdAsync(trackId, MusicAccessFilter.Unrestricted);
         if (track == null) return null;
@@ -839,17 +862,26 @@ public class MusicManager : IMusicManager
             album = await _repository.GetAlbumByIdAsync(track.AlbumId.Value, MusicAccessFilter.Unrestricted);
         }
 
-        var artistName = !string.IsNullOrWhiteSpace(track.Artist)
-            ? track.Artist!
-            : (album?.AlbumArtist ?? album?.Artist?.Name ?? string.Empty);
-
+        var albumArtist = album?.AlbumArtist ?? album?.Artist?.Name;
+        var artistName = !string.IsNullOrWhiteSpace(track.Artist) ? track.Artist : albumArtist;
         if (string.IsNullOrWhiteSpace(artistName) || string.IsNullOrWhiteSpace(track.Title)) return null;
-        return (artistName, track.Title, album?.Title, track.DurationSeconds);
+
+        var sameArtist = album?.Artist != null && MusicNameKey.Normalize(album.Artist.Name) == MusicNameKey.Normalize(artistName);
+        return new ScrobbleTrack
+        {
+            Artist = artistName,
+            Title = track.Title,
+            Album = album?.Title,
+            DurationSeconds = track.DurationSeconds,
+            RecordingMusicBrainzId = track.MusicBrainzRecordingId,
+            ReleaseGroupMusicBrainzId = album?.MusicBrainzId,
+            ArtistMusicBrainzId = sameArtist ? album?.Artist?.MusicBrainzId : null,
+        };
     }
 
     public async Task<LastFmAuthStart?> StartLastFmAuthAsync(CancellationToken cancellationToken)
     {
-        var provider = _listeningProviders.FirstOrDefault(p => p.Id == "lastfm_listening");
+        var provider = await _sources.FindAsync<IWebAuthScrobblingProvider>(LastFmListeningDataProvider.PluginId, cancellationToken);
         if (provider == null) return null;
         var token = await provider.GetAuthTokenAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(token)) return null;
@@ -860,7 +892,7 @@ public class MusicManager : IMusicManager
 
     public async Task<string?> CompleteLastFmAuthAsync(Guid profileId, string token, CancellationToken cancellationToken)
     {
-        var provider = _listeningProviders.FirstOrDefault(p => p.Id == "lastfm_listening");
+        var provider = await _sources.FindAsync<IWebAuthScrobblingProvider>(LastFmListeningDataProvider.PluginId, cancellationToken);
         if (provider == null) return null;
         var session = await provider.ExchangeTokenForSessionAsync(token, cancellationToken);
         if (session == null) return null;
@@ -879,6 +911,55 @@ public class MusicManager : IMusicManager
         if (profile == null) return;
         profile.LastFmSessionKey = null;
         profile.LastFmUsername = null;
+        await _userRepository.UpdateProfileAsync(profile);
+    }
+
+    public async Task<ScrobblingStatusVM?> GetScrobblingStatusAsync(Guid profileId, CancellationToken cancellationToken)
+    {
+        var profile = await _userRepository.GetProfileByIdAsync(profileId);
+        if (profile == null) return null;
+
+        var listenBrainz = await _sources.FindAsync<IUserTokenScrobblingProvider>(ListenBrainzListeningDataProvider.PluginId, cancellationToken);
+        var lastFm = await _sources.FindAsync<IWebAuthScrobblingProvider>(LastFmListeningDataProvider.PluginId, cancellationToken);
+        return new ScrobblingStatusVM
+        {
+            ListenBrainz = ScrobbleServiceStatusVM.For(listenBrainz != null, profile.ListenBrainzToken, profile.ListenBrainzUsername),
+            LastFm = ScrobbleServiceStatusVM.For(lastFm != null, profile.LastFmSessionKey, profile.LastFmUsername),
+        };
+    }
+
+    public async Task<ListenBrainzLinkResult> LinkListenBrainzAsync(Guid profileId, string token, CancellationToken cancellationToken)
+    {
+        var trimmed = token.Trim();
+        if (trimmed.Length == 0 || trimmed.Length > ScrobbleAccounts.MaxTokenLength) return ListenBrainzLinkResult.Rejected;
+
+        var provider = await _sources.FindAsync<IUserTokenScrobblingProvider>(ListenBrainzListeningDataProvider.PluginId, cancellationToken);
+        if (provider == null) return ListenBrainzLinkResult.ServiceOff;
+
+        var profile = await _userRepository.GetProfileByIdAsync(profileId);
+        if (profile == null) return ListenBrainzLinkResult.NoProfile;
+
+        var check = await provider.ValidateTokenAsync(trimmed, cancellationToken);
+        switch (check.Outcome)
+        {
+            case UserTokenOutcome.Valid when !string.IsNullOrWhiteSpace(check.UserName):
+                profile.ListenBrainzToken = trimmed;
+                profile.ListenBrainzUsername = check.UserName.Length > ScrobbleAccounts.MaxUserNameLength ? check.UserName[..ScrobbleAccounts.MaxUserNameLength] : check.UserName;
+                await _userRepository.UpdateProfileAsync(profile);
+                return ListenBrainzLinkResult.Linked(profile.ListenBrainzUsername);
+            case UserTokenOutcome.Unavailable:
+                return ListenBrainzLinkResult.Unreachable;
+            default:
+                return ListenBrainzLinkResult.Rejected;
+        }
+    }
+
+    public async Task UnlinkListenBrainzAsync(Guid profileId)
+    {
+        var profile = await _userRepository.GetProfileByIdAsync(profileId);
+        if (profile == null) return;
+        profile.ListenBrainzToken = null;
+        profile.ListenBrainzUsername = null;
         await _userRepository.UpdateProfileAsync(profile);
     }
 
@@ -1086,6 +1167,7 @@ public class MusicManager : IMusicManager
         AlbumArtworkUrl = AlbumCoverArt.For(t.Album),
         IsLiked = isLiked,
         GlobalListeners = t.GlobalListeners,
+        PopularitySource = t.PopularitySource,
         GlobalPlays = t.GlobalPlays
     };
 
@@ -1172,6 +1254,7 @@ public class MusicManager : IMusicManager
         Name = a.Name,
         SortName = a.SortName,
         Biography = a.Biography,
+        BiographySource = a.BiographySource,
         ArtworkUrl = a.ArtworkUrl,
         BackgroundUrl = a.BackgroundUrl,
         BannerUrl = a.BannerUrl,
@@ -1179,6 +1262,7 @@ public class MusicManager : IMusicManager
         LibraryId = a.LibraryId,
         ServerAdminRating = a.ServerAdminRating,
         GlobalListeners = a.GlobalListeners,
+        PopularitySource = a.PopularitySource,
         GlobalPlays = a.GlobalPlays,
         LockedFields = a.LockedFields ?? new List<string>()
     };
@@ -1200,6 +1284,7 @@ public class MusicManager : IMusicManager
         ArtistArtworkUrl = artistArtworkUrl,
         ServerAdminRating = a.ServerAdminRating,
         GlobalPlays = a.GlobalPlays,
+        PopularitySource = a.PopularitySource,
         LockedFields = a.LockedFields ?? new List<string>()
     };
 
@@ -1217,6 +1302,7 @@ public class MusicManager : IMusicManager
         AlbumId = t.AlbumId,
         ServerAdminRating = t.ServerAdminRating,
         GlobalListeners = t.GlobalListeners,
+        PopularitySource = t.PopularitySource,
         GlobalPlays = t.GlobalPlays,
         LockedFields = t.LockedFields ?? new List<string>()
     };

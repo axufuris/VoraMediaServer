@@ -30,7 +30,9 @@ public class MixDetailTests
             Substitute.For<IUserRepository>(),
             Substitute.For<ISystemSettingsRepository>(),
             Substitute.For<IClientNotifier>(),
-            Array.Empty<IListeningDataProvider>(),
+            MusicDataSourcesFixture.None(),
+            Substitute.For<IArtistMusicBrainzIds>(),
+            Substitute.For<IMusicBrainzIdCache>(),
             NullLogger<MusicRecommendationManager>.Instance);
 
         var detail = await manager.GetMixDetailAsync(mix.Id, _profileId, MusicAccessFilter.Unrestricted);

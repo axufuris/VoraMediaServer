@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261209064850_ChangesSinceInitial")]
+    [Migration("20261212012312_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -1159,6 +1159,10 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("character varying(36)");
 
+                    b.Property<string>("PopularitySource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<decimal?>("ServerAdminRating")
                         .HasColumnType("numeric");
 
@@ -1211,6 +1215,10 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(8000)
                         .HasColumnType("character varying(8000)");
 
+                    b.Property<string>("BiographySource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("ClearLogoUrl")
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
@@ -1239,6 +1247,10 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<DateTime?>("PopularityRefreshedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PopularitySource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<decimal?>("ServerAdminRating")
                         .HasColumnType("numeric");
@@ -1269,6 +1281,10 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<double>("Score")
                         .HasColumnType("double precision");
+
+                    b.Property<string>("SimilarArtistMusicBrainzId")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("SimilarArtistName")
                         .IsRequired()
@@ -4954,6 +4970,14 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("LibrarySortDescending")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("ListenBrainzToken")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ListenBrainzUsername")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<int>("MinimumCreditsSceneSeconds")
                         .HasColumnType("integer");
 
@@ -5222,6 +5246,14 @@ namespace Vora.Infrastructure.Migrations
 
                     b.PrimitiveCollection<List<string>>("Moods")
                         .HasColumnType("text[]");
+
+                    b.Property<string>("MusicBrainzRecordingId")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
+
+                    b.Property<string>("PopularitySource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<DateTime?>("ProfiledAt")
                         .HasColumnType("timestamp with time zone");

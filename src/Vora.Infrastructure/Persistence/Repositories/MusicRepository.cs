@@ -683,7 +683,7 @@ public class MusicRepository : IMusicRepository
     public Task SaveMusicChangesAsync(CancellationToken cancellationToken) =>
         _context.SaveChangesAsync(cancellationToken);
 
-    public async Task StageArtistTagsAsync(Guid artistId, IReadOnlyList<string> tags)
+    public async Task StageArtistTagsAsync(Guid artistId, IReadOnlyList<string> tags, string source)
     {
         var existing = await _context.ArtistTags.Where(t => t.ArtistId == artistId).ToListAsync();
         _context.ArtistTags.RemoveRange(existing);
@@ -694,7 +694,7 @@ public class MusicRepository : IMusicRepository
             ArtistId = artistId,
             Tag = tag,
             Weight = tags.Count - rank,
-            Source = "lastfm",
+            Source = source,
             FetchedAt = fetchedAt
         }));
     }

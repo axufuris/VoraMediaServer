@@ -615,11 +615,47 @@ BEGIN
         ALTER TABLE ""SmartLists"" DROP COLUMN ""LibraryId"";
     END IF;
 END $smartlistlibraries$;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""UserProfiles"" ADD COLUMN IF NOT EXISTS ""ListenBrainzToken"" character varying(128);
+ALTER TABLE ""UserProfiles"" ADD COLUMN IF NOT EXISTS ""ListenBrainzUsername"" character varying(128);
+ALTER TABLE ""MediaItems"" ADD COLUMN IF NOT EXISTS ""MusicBrainzRecordingId"" character varying(36);
+ALTER TABLE ""ArtistSimilarities"" ADD COLUMN IF NOT EXISTS ""SimilarArtistMusicBrainzId"" character varying(36);
+
+DO $musicsources$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'Artists' AND column_name = 'PopularitySource') THEN
+        ALTER TABLE ""Artists"" ADD COLUMN ""PopularitySource"" character varying(16);
+        ALTER TABLE ""Artists"" ADD COLUMN ""BiographySource"" character varying(16);
+        ALTER TABLE ""Albums"" ADD COLUMN IF NOT EXISTS ""PopularitySource"" character varying(16);
+        ALTER TABLE ""MediaItems"" ADD COLUMN IF NOT EXISTS ""PopularitySource"" character varying(16);
+
+        UPDATE ""Artists"" SET ""PopularitySource"" = 'LastFm'
+        WHERE ""GlobalListeners"" IS NOT NULL OR ""GlobalPlays"" IS NOT NULL;
+        UPDATE ""Artists"" SET ""BiographySource"" = 'LastFm'
+        WHERE ""Biography"" IS NOT NULL AND ""PopularityRefreshedAt"" IS NOT NULL;
+        UPDATE ""Albums"" SET ""PopularitySource"" = 'LastFm'
+        WHERE ""GlobalPlays"" IS NOT NULL;
+        UPDATE ""MediaItems"" SET ""PopularitySource"" = 'LastFm'
+        WHERE ""MediaType"" = 'Track' AND (""GlobalListeners"" IS NOT NULL OR ""GlobalPlays"" IS NOT NULL);
+        UPDATE ""Artists"" SET ""PopularityRefreshedAt"" = NULL;
+    END IF;
+END $musicsources$;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""UserProfiles"" DROP COLUMN IF EXISTS ""ListenBrainzToken"";
+ALTER TABLE ""UserProfiles"" DROP COLUMN IF EXISTS ""ListenBrainzUsername"";
+ALTER TABLE ""MediaItems"" DROP COLUMN IF EXISTS ""MusicBrainzRecordingId"";
+ALTER TABLE ""MediaItems"" DROP COLUMN IF EXISTS ""PopularitySource"";
+ALTER TABLE ""ArtistSimilarities"" DROP COLUMN IF EXISTS ""SimilarArtistMusicBrainzId"";
+ALTER TABLE ""Artists"" DROP COLUMN IF EXISTS ""BiographySource"";
+ALTER TABLE ""Artists"" DROP COLUMN IF EXISTS ""PopularitySource"";
+ALTER TABLE ""Albums"" DROP COLUMN IF EXISTS ""PopularitySource"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""SmartLists"" ADD COLUMN IF NOT EXISTS ""LibraryId"" uuid;
 UPDATE ""SmartLists"" SET ""LibraryId"" = ""LibraryIds""[1] WHERE cardinality(""LibraryIds"") > 0;

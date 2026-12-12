@@ -189,6 +189,14 @@ public static class MusicEndpoints
             .WithName("ListAlbums")
             .Produces<AlbumPageVM>(StatusCodes.Status200OK);
 
+        group.MapGet("/scrobbling", GetScrobblingStatusAsync).RequireAuthorization()
+            .WithName("GetScrobblingStatus")
+            .Produces<ScrobblingStatusVM>(StatusCodes.Status200OK);
+        group.MapPut("/listenbrainz/link", LinkListenBrainzAsync).RequireAuthorization()
+            .WithName("LinkListenBrainz")
+            .Produces<ListenBrainzLinkVM>(StatusCodes.Status200OK);
+        group.MapDelete("/listenbrainz/link", UnlinkListenBrainzAsync).RequireAuthorization()
+            .WithName("UnlinkListenBrainz");
         group.MapPost("/lastfm/auth/start", StartLastFmAuthAsync).RequireAuthorization()
             .Produces<LastFmAuthStartVM>(StatusCodes.Status200OK);
         group.MapPost("/lastfm/auth/complete", CompleteLastFmAuthAsync).RequireAuthorization()
@@ -612,6 +620,38 @@ public static class MusicEndpoints
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
         await manager.UpdateNowPlayingAsync(profileId.Value, trackId, cancellationToken);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetScrobblingStatusAsync(ClaimsPrincipal user, IMusicManager manager, CancellationToken cancellationToken)
+    {
+        var profileId = user.GetProfileId();
+        if (profileId == null) return Results.Forbid();
+        var status = await manager.GetScrobblingStatusAsync(profileId.Value, cancellationToken);
+        return status == null ? Results.NotFound() : Results.Ok(status);
+    }
+
+    private static async Task<IResult> LinkListenBrainzAsync([FromBody] LinkListenBrainzRequest request, ClaimsPrincipal user, IMusicManager manager, CancellationToken cancellationToken)
+    {
+        var profileId = user.GetProfileId();
+        if (profileId == null) return Results.Forbid();
+        if (string.IsNullOrWhiteSpace(request.Token)) return Results.BadRequest(new { error = "Paste your ListenBrainz user token." });
+        var result = await manager.LinkListenBrainzAsync(profileId.Value, request.Token, cancellationToken);
+        return result.Outcome switch
+        {
+            ListenBrainzLinkOutcome.Linked => Results.Ok(new ListenBrainzLinkVM { Username = result.UserName ?? string.Empty }),
+            ListenBrainzLinkOutcome.Rejected => Results.BadRequest(new { error = "ListenBrainz did not accept that token. Copy it again from your ListenBrainz settings page." }),
+            ListenBrainzLinkOutcome.Unreachable => Results.Json(new { error = "Could not reach ListenBrainz. Try again in a minute." }, statusCode: StatusCodes.Status502BadGateway),
+            ListenBrainzLinkOutcome.ServiceOff => Results.BadRequest(new { error = "ListenBrainz is turned off on this server." }),
+            _ => Results.NotFound()
+        };
+    }
+
+    private static async Task<IResult> UnlinkListenBrainzAsync(ClaimsPrincipal user, IMusicManager manager)
+    {
+        var profileId = user.GetProfileId();
+        if (profileId == null) return Results.Forbid();
+        await manager.UnlinkListenBrainzAsync(profileId.Value);
         return Results.NoContent();
     }
 

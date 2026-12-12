@@ -448,12 +448,13 @@ public class MediaIngestionService : IMediaIngestionService
         return sameTitle.FirstOrDefault(a => !stillOnDisk.Contains(a.Id));
     }
 
-    public async Task<MediaItemHandle> EnsureTrackAsync(LibraryHandle library, AlbumHandle album, string title, int trackNumber, int? discNumber, int? durationSeconds, string? audioCodec, int? sampleRate, int? bitrate, string? contentRating, string? trackArtist = null, string? isrc = null)
+    public async Task<MediaItemHandle> EnsureTrackAsync(LibraryHandle library, AlbumHandle album, string title, int trackNumber, int? discNumber, int? durationSeconds, string? audioCodec, int? sampleRate, int? bitrate, string? contentRating, string? trackArtist = null, string? isrc = null, string? musicBrainzRecordingId = null)
     {
         var libraryId = library.Value;
         var albumId = album.Value;
         var sameNumber = await _musicRepository.GetTracksByAlbumAndNumberAsync(albumId, trackNumber, discNumber);
         var fileIsrc = NormalizeIsrc(isrc);
+        var recordingId = NormalizeMusicBrainzId(musicBrainzRecordingId);
         var existing = sameNumber.FirstOrDefault(t => TrackTitles.Same(t.Title, title) || TrackTitles.Same(t.OriginalTitle, title))
             ?? (fileIsrc == null ? null : sameNumber.FirstOrDefault(t => t.Isrc == fileIsrc));
         if (existing != null)
@@ -471,6 +472,11 @@ public class MediaIngestionService : IMediaIngestionService
             }
             if (fileIsrc != null && ApplyIsrc(existing, fileIsrc))
             {
+                changed = true;
+            }
+            if (recordingId != null && existing.MusicBrainzRecordingId != recordingId)
+            {
+                existing.MusicBrainzRecordingId = recordingId;
                 changed = true;
             }
             if (string.IsNullOrEmpty(existing.Artist) && !string.IsNullOrWhiteSpace(trackArtist) && !existing.IsLocked(nameof(existing.Artist)))
@@ -500,7 +506,8 @@ public class MediaIngestionService : IMediaIngestionService
             SampleRate = sampleRate,
             Bitrate = bitrate,
             ContentRating = contentRating,
-            Isrc = NormalizeIsrc(isrc)
+            Isrc = NormalizeIsrc(isrc),
+            MusicBrainzRecordingId = recordingId
         };
         await _repository.AddMediaItemAsync(track);
         return new MediaItemHandle(track.Id);
@@ -534,6 +541,9 @@ public class MediaIngestionService : IMediaIngestionService
     // Twelve letters and digits. Taggers write it with hyphens or spaces, in
     // either case; anything else in the field is not an ISRC and is dropped
     // rather than stored and sent to a provider.
+    internal static string? NormalizeMusicBrainzId(string? id) =>
+        Guid.TryParse(id?.Trim(), out var parsed) ? parsed.ToString("D") : null;
+
     internal static string? NormalizeIsrc(string? isrc)
     {
         if (string.IsNullOrWhiteSpace(isrc)) return null;

@@ -448,9 +448,9 @@ public sealed class LegacyDatabase : IAsyncDisposable
     public async Task SeedAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
         await using var db = NewContext();
-        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns + SmartListLibraryColumns, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns + SmartListLibraryColumns + MusicSourceColumns, cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries, cancellationToken);
     }
 
     public async Task BuildRememberedChoicesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
@@ -757,7 +757,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, DolbyVisionProfilesMigration, "10.0.9", cancellationToken);
     }
 
@@ -776,7 +776,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ChannelNumbersMigration, "10.0.9", cancellationToken);
     }
 
@@ -804,8 +804,41 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceLiveTvCaptions, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, LiveTvCaptionsMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string SmartListLibrariesMigration = "20261209064850_ChangesSinceInitial";
+
+    private const string MusicSourceColumns = """
+        ALTER TABLE "UserProfiles" ADD COLUMN IF NOT EXISTS "ListenBrainzToken" character varying(128);
+        ALTER TABLE "UserProfiles" ADD COLUMN IF NOT EXISTS "ListenBrainzUsername" character varying(128);
+        ALTER TABLE "MediaItems" ADD COLUMN IF NOT EXISTS "MusicBrainzRecordingId" character varying(36);
+        ALTER TABLE "MediaItems" ADD COLUMN IF NOT EXISTS "PopularitySource" character varying(16);
+        ALTER TABLE "ArtistSimilarities" ADD COLUMN IF NOT EXISTS "SimilarArtistMusicBrainzId" character varying(36);
+        ALTER TABLE "Artists" ADD COLUMN IF NOT EXISTS "PopularitySource" character varying(16);
+        ALTER TABLE "Artists" ADD COLUMN IF NOT EXISTS "BiographySource" character varying(16);
+        ALTER TABLE "Albums" ADD COLUMN IF NOT EXISTS "PopularitySource" character varying(16);
+        """;
+
+    private const string ColumnsSinceSmartListLibraries = """
+        ALTER TABLE "UserProfiles" DROP COLUMN IF EXISTS "ListenBrainzToken";
+        ALTER TABLE "UserProfiles" DROP COLUMN IF EXISTS "ListenBrainzUsername";
+        ALTER TABLE "MediaItems" DROP COLUMN IF EXISTS "MusicBrainzRecordingId";
+        ALTER TABLE "MediaItems" DROP COLUMN IF EXISTS "PopularitySource";
+        ALTER TABLE "ArtistSimilarities" DROP COLUMN IF EXISTS "SimilarArtistMusicBrainzId";
+        ALTER TABLE "Artists" DROP COLUMN IF EXISTS "PopularitySource";
+        ALTER TABLE "Artists" DROP COLUMN IF EXISTS "BiographySource";
+        ALTER TABLE "Albums" DROP COLUMN IF EXISTS "PopularitySource";
+        """;
+
+    public async Task BuildSmartListLibrariesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceSmartListLibraries, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, SmartListLibrariesMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

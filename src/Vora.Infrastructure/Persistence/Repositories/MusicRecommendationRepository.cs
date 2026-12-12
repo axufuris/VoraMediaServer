@@ -511,6 +511,27 @@ public class MusicRecommendationRepository : IMusicRecommendationRepository
         return rows.ToDictionary(a => a.Name, a => a, StringComparer.OrdinalIgnoreCase);
     }
 
+    public async Task<Dictionary<string, Domain.Entities.Media.Artist>> GetArtistsByMusicBrainzIdsAsync(IEnumerable<string> musicBrainzIds, MusicAccessFilter access)
+    {
+        var ids = musicBrainzIds.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim().ToLowerInvariant()).Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<string, Domain.Entities.Media.Artist>(StringComparer.OrdinalIgnoreCase);
+
+        var query = _context.Artists.AsNoTracking().Where(a => a.MusicBrainzId != null && ids.Contains(a.MusicBrainzId.ToLower()));
+        if (!access.HasAllLibraryAccess)
+        {
+            var allowed = access.AllowedLibraryIds;
+            query = query.Where(a => allowed.Contains(a.LibraryId));
+        }
+
+        var rows = await query.OrderBy(a => a.Id).ToListAsync();
+        var byId = new Dictionary<string, Domain.Entities.Media.Artist>(StringComparer.OrdinalIgnoreCase);
+        foreach (var artist in rows)
+        {
+            if (artist.MusicBrainzId != null) byId.TryAdd(artist.MusicBrainzId.Trim(), artist);
+        }
+        return byId;
+    }
+
     public async Task<List<Guid>> GetActiveArtistIdsForProfileAsync(Guid profileId, int withinDays)
     {
         var cutoff = DateTime.UtcNow.AddDays(-withinDays);

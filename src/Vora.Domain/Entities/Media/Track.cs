@@ -17,14 +17,15 @@ public class Track : MediaItem
     public int? Bitrate { get; set; }
     public int? DurationSeconds { get; set; }
 
-    // How popular this is in the WORLD, from Last.fm's aggregate over its own
+    // How popular this is in the WORLD, from ListenBrainz's or Last.fm's count of its
     // users. Named Global so it cannot be mistaken for this server's plays, which
     // live in TrackPlayHistory and drive the Popular section - two different
     // questions that are easy to conflate and wrong to mix.
-    // Filled only for tracks among an artist's top tracks on Last.fm. The rest
+    // Filled only for tracks among an artist's top tracks. The rest
     // stay null and sort last, which is an honest answer rather than a gap.
     public long? GlobalListeners { get; set; }
     public long? GlobalPlays { get; set; }
+    public MusicPopularitySource? PopularitySource { get; set; }
 
     // The recording's International Standard Recording Code, read from the file.
     // It identifies one recording exactly, so the explicit and the clean edit of
@@ -32,6 +33,7 @@ public class Track : MediaItem
     // be matched to this file rather than to whichever edition a title search
     // happens to return.
     public string? Isrc { get; set; }
+    public string? MusicBrainzRecordingId { get; set; }
 
     // Where ContentRating came from: null when it was read from the file's own
     // tags, otherwise the id of the provider plugin that supplied it. A file tag

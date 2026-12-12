@@ -34,7 +34,7 @@ public class AlbumSearchParameterTests
             Substitute.For<IUserRepository>(),
             Array.Empty<IMusicArtworkProvider>(),
             Array.Empty<ILyricsProvider>(),
-            Array.Empty<IListeningDataProvider>(),
+            MusicDataSourcesFixture.None(),
             Substitute.For<IClientNotifier>(),
             Options.Create(new StoragePathsOptions()),
             new NullTaskProgressReporter(),

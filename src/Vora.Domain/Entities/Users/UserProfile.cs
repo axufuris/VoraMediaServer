@@ -28,6 +28,8 @@ public class UserProfile
 
     public string? LastFmSessionKey { get; set; }
     public string? LastFmUsername { get; set; }
+    public string? ListenBrainzToken { get; set; }
+    public string? ListenBrainzUsername { get; set; }
 
     public string? ShowtimesLocation { get; set; }
 

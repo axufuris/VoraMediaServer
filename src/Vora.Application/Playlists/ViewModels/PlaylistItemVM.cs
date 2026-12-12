@@ -30,4 +30,5 @@ public class PlaylistItemVM
     public int? TrackNumber { get; set; }
     public int? DurationSeconds { get; set; }
     public long? GlobalListeners { get; set; }
+    public Vora.Domain.Enums.MusicPopularitySource? PopularitySource { get; set; }
 }

@@ -196,7 +196,7 @@ public class PlaylistRepository : IPlaylistRepository
         var trackIds = rawItems.Where(i => i.MediaItem is Vora.Domain.Entities.Media.Track).Select(i => i.MediaItem.Id).ToList();
 
         var tvMetadata = new Dictionary<Guid, (string ShowTitle, int? SeasonNum, int? EpNum, string ContentRating)>();
-        var trackMetadata = new Dictionary<Guid, (string? ArtistName, string? AlbumTitle, Guid? AlbumId, string? AlbumArtworkUrl, int TrackNumber, int? DurationSeconds, long? GlobalListeners)>();
+        var trackMetadata = new Dictionary<Guid, (string? ArtistName, string? AlbumTitle, Guid? AlbumId, string? AlbumArtworkUrl, int TrackNumber, int? DurationSeconds, long? GlobalListeners, Vora.Domain.Enums.MusicPopularitySource? PopularitySource)>();
 
         if (episodeIds.Any())
         {
@@ -238,7 +238,8 @@ public class PlaylistRepository : IPlaylistRepository
                     AlbumCoverArt.For(t.Album),
                     t.TrackNumber,
                     t.DurationSeconds,
-                    t.GlobalListeners
+                    t.GlobalListeners,
+                    t.PopularitySource
                 );
             }
         }
@@ -282,7 +283,8 @@ public class PlaylistRepository : IPlaylistRepository
                 AlbumArtworkUrl = hasTrackMeta ? trackInfo.AlbumArtworkUrl : null,
                 TrackNumber = hasTrackMeta ? trackInfo.TrackNumber : (int?)null,
                 DurationSeconds = hasTrackMeta ? trackInfo.DurationSeconds : null,
-                GlobalListeners = hasTrackMeta ? trackInfo.GlobalListeners : null
+                GlobalListeners = hasTrackMeta ? trackInfo.GlobalListeners : null,
+                PopularitySource = hasTrackMeta ? trackInfo.PopularitySource : null
             };
         }).ToList();
 
