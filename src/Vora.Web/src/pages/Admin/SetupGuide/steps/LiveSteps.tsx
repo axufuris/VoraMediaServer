@@ -14,7 +14,7 @@ export function LiveTvStep({ features, onFeatures, serverId }: SetupStepProps) {
     useEffect(() => { loadPlaylists(); loadSources(); }, [loadPlaylists, loadSources]);
     return (
         <>
-            <StepHeading eyebrow="Live TV & radio" title="Live TV" lead="Watch live channels from an M3U playlist. Add a TV guide (EPG) so the apps can show what's on." />
+            <StepHeading eyebrow="Live TV & radio" title="Live TV" lead="Watch live channels from an M3U playlist, an Xtream Codes account or an HDHomeRun tuner. A tuner or an Xtream account brings its own TV guide; add an XMLTV guide (EPG) for an M3U playlist, or to fill in channels theirs misses." />
             <SetupCard>
                 <SwitchRow id="setup-livetv-on" label="Turn on Live TV" description="Live TV appears in the apps once a playlist with channels is added." checked={features.liveTvEnabled} onChange={on => onFeatures({ liveTvEnabled: on })} />
             </SetupCard>

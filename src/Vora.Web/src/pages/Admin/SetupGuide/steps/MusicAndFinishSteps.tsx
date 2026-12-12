@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
 import { aiSettingsService } from '../../../../api/System/aiSettingsService';
 import { remoteAccessService } from '../../../../api/System/remoteAccessService';
 import { emailAdminService } from '../../../../api/System/emailAdminService';
@@ -23,12 +25,22 @@ function BuiltInSource({ plugin, title, subtitle }: { plugin?: PluginVM; title: 
 export function LastFmStep({ plugins, onPluginsChanged, serverId }: SetupStepProps) {
     return (
         <>
-            <StepHeading eyebrow="Music" title="Music info" lead="Vora asks ListenBrainz and MusicBrainz, two free and open music databases, how popular every song and artist is." />
+            <StepHeading eyebrow="Music" title="Music info" lead="Vora asks ListenBrainz and MusicBrainz, two free and open music databases, about every artist in your music library." />
             <WhyNote>
-                <b className="font-semibold text-[var(--vora-text-primary)]">What it gives you:</b> popularity on songs and albums ("1.2M listeners"), artist genres and biographies (from Wikipedia), similar artists, and better mixes and recommendations. No account or key is needed.{' '}
-                <b className="font-semibold text-[var(--vora-text-primary)]">Scrobbling</b> is optional: each user can link their own ListenBrainz account in their profile settings so the songs they play are logged there.
+                <b className="font-semibold text-[var(--vora-text-primary)]">What it gives you:</b> listener counts for artists ("1.2M listeners"), artist genres and biographies (from Wikipedia), similar artists, and better mixes and recommendations. None of that needs an account or key.{' '}
+                <b className="font-semibold text-[var(--vora-text-primary)]">Song and album popularity</b> needs a ListenBrainz token: paste yours below, or Vora uses the token of anyone on this server who links their ListenBrainz account.{' '}
+                <b className="font-semibold text-[var(--vora-text-primary)]">Scrobbling</b> is optional: each user can link their own ListenBrainz account under Account → Connections so the songs they play are logged there.
             </WhyNote>
-            <BuiltInSource plugin={findPlugin(plugins, 'listenbrainz_listening')} title="ListenBrainz" subtitle="Popularity, similar artists and scrobbling" />
+            <BuiltInSource plugin={findPlugin(plugins, 'listenbrainz_listening')} title="ListenBrainz" subtitle="Listener counts, similar artists and scrobbling" />
+            <SetupPluginCard
+                pluginId="listenbrainz_listening"
+                title="ListenBrainz token"
+                subtitle="Optional: popularity for songs and albums"
+                fieldKeys={PLUGIN_FIELDS.listenBrainz}
+                plugin={findPlugin(plugins, 'listenbrainz_listening')}
+                serverId={serverId}
+                onChanged={onPluginsChanged}
+            />
             <BuiltInSource plugin={findPlugin(plugins, 'musicbrainz_metadata')} title="MusicBrainz" subtitle="Genres, tags and Wikipedia biographies" />
             <SetupPluginCard
                 pluginId="lastfm_listening"
@@ -146,7 +158,12 @@ export function DoneStep({ plugins, settings, features, content, discoverRows, s
     if (content.liveTv) rows.push({ title: 'Live TV', state: on(features.liveTvEnabled) });
     if (content.internetRadio) rows.push({ title: 'Internet radio', state: on(features.internetRadioEnabled) });
     if (content.podcasts) rows.push({ title: 'Podcasts', state: on(features.podcasts) });
-    if (content.music) rows.push({ title: 'Music info', state: on(findPlugin(plugins, 'listenbrainz_listening')?.isEnabled ?? false) }, { title: 'Lyrics', state: 'set' });
+    if (content.music) {
+        rows.push(
+            { title: 'Music info', state: on(findPlugin(plugins, 'listenbrainz_listening')?.isEnabled ?? false) },
+            { title: 'Lyrics', state: on((findPlugin(plugins, 'lrclib_lyrics')?.isEnabled ?? false) || hasKeySaved(plugins, 'genius_lyrics')) },
+        );
+    }
     rows.push({ title: 'AI features', state: aiReady ? 'set' : 'skipped' }, { title: 'Backups', state: on(access.backups) });
 
     const badge = (row: DoneRow) => row.state === 'set'
@@ -164,7 +181,11 @@ export function DoneStep({ plugins, settings, features, content, discoverRows, s
                     </li>
                 ))}
             </ul>
-            <Hint>Anything skipped can be set up later in Plugins or System Settings, or by running this guide again from System Settings.</Hint>
+            <Hint>
+                Anything skipped can be set up later in Plugins or System Settings, or by running this guide again from System Settings.
+                What new profiles and devices start with (audio and subtitle languages, auto-skip, autoplay, asking before Back closes an app) is under{' '}
+                <Link to={resolveAdminPath('/admin/client-defaults', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Client Defaults</Link>.
+            </Hint>
         </>
     );
 }

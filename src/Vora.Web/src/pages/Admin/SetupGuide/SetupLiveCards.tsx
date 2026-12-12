@@ -102,7 +102,9 @@ export function SetupPlaylistCard({ kind, playlists, serverId, onChanged }: { ki
 
     return (
         <SetupCard>
-            <CardHeading title={isTv ? 'Add a channel playlist' : 'Add a station list'} subtitle={`An M3U playlist or an Xtream Codes account supplies the ${unit}. Adding one reads it straight away.`} />
+            <CardHeading title={isTv ? 'Add a channel playlist' : 'Add a station list'} subtitle={isTv
+                ? 'An M3U playlist, an Xtream Codes account or an HDHomeRun tuner supplies the channels. Adding one reads it straight away.'
+                : `An M3U playlist or an Xtream Codes account supplies the ${unit}. Adding one reads it straight away.`} />
             <div>
                 <FieldLabel htmlFor={`${prefix}-preset`}>Start from a free list</FieldLabel>
                 <select id={`${prefix}-preset`} className="vora-input cursor-pointer" value={preset} onChange={e => choosePreset(e.target.value)}>
@@ -203,7 +205,7 @@ export function SetupGuideSourceCard({ sources, serverId, onChanged }: { sources
 
     return (
         <SetupCard>
-            <CardHeading title="Add a TV guide" subtitle="An XMLTV guide supplies what's on. One guide can cover channels from any number of playlists." />
+            <CardHeading title="Add a TV guide" subtitle="An XMLTV guide supplies what's on. One guide can cover channels from any number of playlists. HDHomeRun tuners and Xtream accounts already bring their own, so this is optional for them." />
             <div>
                 <FieldLabel htmlFor="setup-epg-preset">Start from a free guide</FieldLabel>
                 <select id="setup-epg-preset" className="vora-input cursor-pointer" value={preset} onChange={e => choosePreset(e.target.value)}>

@@ -29,7 +29,7 @@ public class ListenBrainzListeningDataProvider : IUserTokenScrobblingProvider, I
     public string Name => "ListenBrainz";
     public string ProviderName => "ListenBrainz";
     public string Version => "1.0.0";
-    public string Description => "Artist, song and album popularity, similar artists, and scrobbling for profiles that link a ListenBrainz account. Open data from the MetaBrainz Foundation: no API key needed. Vora asks it at most once a second.";
+    public string Description => "Artist, song and album popularity, similar artists, and scrobbling for profiles that link a ListenBrainz account. Open data from the MetaBrainz Foundation: artists' listener counts need no key, and an optional user token adds song and album popularity. Vora asks it at most once a second.";
     public bool IsSystemPlugin => true;
     public string Type => "ListeningData";
     public string DeveloperName => "Andy Xufuris";
