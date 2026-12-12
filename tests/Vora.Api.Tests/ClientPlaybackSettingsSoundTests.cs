@@ -24,6 +24,7 @@ public class ClientPlaybackSettingsSoundTests
         legacy.SoundOnClick.Should().BeTrue();
         legacy.SoundOnNavOpen.Should().BeTrue();
         legacy.SoundOnMove.Should().BeTrue();
+        legacy.ConfirmExit.Should().BeTrue();
         legacy.Bitrate.Should().Be(8000);
     }
 
@@ -36,6 +37,7 @@ public class ClientPlaybackSettingsSoundTests
         fresh.SoundOnClick.Should().BeTrue();
         fresh.SoundOnNavOpen.Should().BeTrue();
         fresh.SoundOnMove.Should().BeTrue();
+        fresh.ConfirmExit.Should().BeTrue();
     }
 
     [Theory]
@@ -60,11 +62,12 @@ public class ClientPlaybackSettingsSoundTests
     [Fact]
     public void Off_survives_the_read_rather_than_falling_back_to_the_default()
     {
-        var parsed = Parse("""{"soundOnClick":false,"soundOnNavOpen":false,"soundOnMove":false}""");
+        var parsed = Parse("""{"soundOnClick":false,"soundOnNavOpen":false,"soundOnMove":false,"confirmExit":false}""");
 
         parsed.SoundOnClick.Should().BeFalse();
         parsed.SoundOnNavOpen.Should().BeFalse();
         parsed.SoundOnMove.Should().BeFalse();
+        parsed.ConfirmExit.Should().BeFalse();
     }
 
     [Fact]
@@ -75,6 +78,17 @@ public class ClientPlaybackSettingsSoundTests
         parsed.SoundOnClick.Should().BeFalse();
         parsed.SoundOnNavOpen.Should().BeTrue();
         parsed.SoundOnMove.Should().BeTrue();
+        parsed.ConfirmExit.Should().BeTrue();
+    }
+
+    // A blob a TV app wrote with all three sounds, before confirmExit existed.
+    [Fact]
+    public void A_blob_with_every_sound_but_no_confirm_exit_asks_before_closing()
+    {
+        var parsed = Parse("""{"bitrate":4,"soundOnClick":false,"soundOnNavOpen":false,"soundOnMove":false}""");
+
+        parsed.SoundOnMove.Should().BeFalse();
+        parsed.ConfirmExit.Should().BeTrue();
     }
 
     // A blob written between the two additions carries the first pair but not
@@ -94,11 +108,12 @@ public class ClientPlaybackSettingsSoundTests
     [Fact]
     public void Casing_does_not_matter()
     {
-        var parsed = Parse("""{"SoundOnClick":false,"SOUNDONNAVOPEN":false,"soundonmove":false}""");
+        var parsed = Parse("""{"SoundOnClick":false,"SOUNDONNAVOPEN":false,"soundonmove":false,"ConfirmExit":false}""");
 
         parsed.SoundOnClick.Should().BeFalse();
         parsed.SoundOnNavOpen.Should().BeFalse();
         parsed.SoundOnMove.Should().BeFalse();
+        parsed.ConfirmExit.Should().BeFalse();
     }
 
     [Fact]
@@ -109,5 +124,6 @@ public class ClientPlaybackSettingsSoundTests
         json.Should().Contain("SoundOnClick");
         json.Should().Contain("SoundOnNavOpen");
         json.Should().Contain("SoundOnMove");
+        json.Should().Contain("ConfirmExit");
     }
 }

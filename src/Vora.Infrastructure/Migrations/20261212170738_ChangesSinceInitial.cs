@@ -641,11 +641,17 @@ BEGIN
         UPDATE ""Artists"" SET ""PopularityRefreshedAt"" = NULL;
     END IF;
 END $musicsources$;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultConfirmExit"" boolean NOT NULL DEFAULT TRUE;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultConfirmExit"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""UserProfiles"" DROP COLUMN IF EXISTS ""ListenBrainzToken"";
 ALTER TABLE ""UserProfiles"" DROP COLUMN IF EXISTS ""ListenBrainzUsername"";

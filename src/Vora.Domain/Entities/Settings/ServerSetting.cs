@@ -225,6 +225,7 @@ public class ServerSetting
     public bool DeviceDefaultSoundOnClick { get; set; } = true;
     public bool DeviceDefaultSoundOnNavOpen { get; set; } = true;
     public bool DeviceDefaultSoundOnMove { get; set; } = true;
+    public bool DeviceDefaultConfirmExit { get; set; } = true;
 
     public bool EmailEnabled { get; set; }
     public string? SmtpHost { get; set; }

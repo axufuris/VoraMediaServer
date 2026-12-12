@@ -7,7 +7,7 @@ Issue #140. A profile's client settings are **its own preferences**. An admin ca
 Two kinds. The first is covered up to **Per-device settings**, the second after it:
 
 - **Per profile** (columns on `UserProfile`, read and written through the `/api/users/profiles/me/…` endpoints): playback behaviour (`PlaybackPreferencesVM`: auto-skip intros and credits, play the next episode automatically, where Play on a show starts, how a season's episodes are laid out, the minimum credit-scene gap), audio and subtitle preferences (`TrackPreferencesVM`), and the library sort (`LibrarySortVM`).
-- **Per profile and device** (`ProfileDeviceSetting.PlaybackPrefs`, one JSON blob per device): the bitrate cap, the resolution cap, the audio-layout pick, the seek and volume steps, the UI sounds. The second half of this page.
+- **Per profile and device** (`ProfileDeviceSetting.PlaybackPrefs`, one JSON blob per device): the bitrate cap, the resolution cap, the audio-layout pick, the seek and volume steps, the UI sounds, whether Back on the home screen asks before closing the app. The second half of this page.
 
 Not covered on purpose: the audio-layout pick as a default (the raw pick is sent beside what the device detected, so a server-wide 7.1 would be direct-played on a stereo set), the theme (the server already has a live default, `DefaultClientTemplateId`, and each profile's own pick, `docs/design/client-templates.md`), the navigation blob (its library entries are keyed by an id that only exists on one install), the Home and Discover layouts (the admin already shapes them through smart lists and Discover rows), and anything a device keeps for itself (Desktop's local settings, the audio EQ, crossfade).
 
@@ -46,13 +46,13 @@ A server-wide "apply to existing profiles" button is deliberately not offered: i
 
 ## Per-device settings
 
-The blob holds up to eight keys: `bitrate` (Mbps, 0 = no cap), `maxResolution` (height, 0 = no cap), `maxAudioChannels`, `seekStepSeconds` (5, 10, 15, 30), `volumeStepPercent` (2, 5, 10), `soundOnClick`, `soundOnNavOpen`, `soundOnMove`. The web writes the first five and the TV apps all eight, and a client that saves rewrites the whole blob, so nothing an admin adds can sit inside it beyond those keys.
+The blob holds up to nine keys: `bitrate` (Mbps, 0 = no cap), `maxResolution` (height, 0 = no cap), `maxAudioChannels`, `seekStepSeconds` (5, 10, 15, 30), `volumeStepPercent` (2, 5, 10), `soundOnClick`, `soundOnNavOpen`, `soundOnMove`, `confirmExit` (Back on the app's home screen asks before closing the app; the Android and Roku apps read it). The web writes the first five and the TV apps the sounds too (and `confirmExit` on Android and Roku), and a client that saves rewrites the whole blob, so nothing an admin adds can sit inside it beyond those keys.
 
-`DeviceSettings` is the validated value for the seven an admin can set (everything but the audio-layout pick), `DevicePlaybackBlob` reads and writes the blob (keys in any case, a bare number or broken JSON as nothing saved, other keys kept, `maxAudioChannels` kept).
+`DeviceSettings` is the validated value for the eight an admin can set (everything but the audio-layout pick), `DevicePlaybackBlob` reads and writes the blob (keys in any case, a bare number or broken JSON as nothing saved, other keys kept, `maxAudioChannels` kept).
 
 ### Defaults for devices: a live fallback
 
-Seven `ServerSettings.DeviceDefault…` columns (bitrate, resolution, seek step, volume step, three sounds; they start as 0, 0, 10, 5, on, on, on). Unlike the new-profile defaults they are **never copied**: `GET /api/users/profiles/{profileId}/devices/{deviceId}/playback` answers each key the device's blob lacks from them (`IProfileDeviceSettingsManager.GetPlaybackAsync`), and a key the blob has wins, including a 0. A device that has never saved follows the defaults, and a change reaches it at its next read. A device that saves Settings pins every value its screen shows (the TV apps send all eight), so from then on it keeps its own.
+Eight `ServerSettings.DeviceDefault…` columns (bitrate, resolution, seek step, volume step, three sounds, ask before Back closes the app; they start as 0, 0, 10, 5, on, on, on, on). Unlike the new-profile defaults they are **never copied**: `GET /api/users/profiles/{profileId}/devices/{deviceId}/playback` answers each key the device's blob lacks from them (`IProfileDeviceSettingsManager.GetPlaybackAsync`), and a key the blob has wins, including a 0. A device that has never saved follows the defaults, and a change reaches it at its next read. A device that saves Settings pins every value its screen shows (the TV apps send every key their screen shows), so from then on it keeps its own.
 
 They are saved with the rest of the defaults: `PUT /api/settings/client-defaults` takes a `device` group beside `playback`, `tracks` and `librarySort`, and answers with all four (`ClientDefaultsVM`). Saving the `device` group sends `ClientSettingsChanged` to every client, with no payload.
 

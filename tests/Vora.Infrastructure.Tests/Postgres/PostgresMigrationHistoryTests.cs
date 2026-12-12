@@ -1804,6 +1804,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             settings.DeviceDefaultSoundOnClick.Should().BeTrue();
             settings.DeviceDefaultSoundOnNavOpen.Should().BeTrue();
             settings.DeviceDefaultSoundOnMove.Should().BeTrue();
+            settings.DeviceDefaultConfirmExit.Should().BeTrue();
             await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultBitrate\" = 20, \"DeviceDefaultSeekStepSeconds\" = 30, \"DeviceDefaultSoundOnMove\" = FALSE", cancellationToken);
             await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
         }
@@ -2039,5 +2040,38 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         unchanged.PopularitySource.Should().Be(MusicPopularitySource.ListenBrainz);
         unchanged.BiographySource.Should().Be(ArtistBiographySource.Wikipedia);
         unchanged.PopularityRefreshedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task A_database_on_the_music_sources_migration_gains_confirm_exit_switched_on_and_keeps_a_saved_off_on_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildMusicSourcesStateAsync(cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultConfirmExit").And.Contain("DeviceDefaultSoundOnMove");
+            await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultSoundOnMove\" = FALSE", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.DeviceDefaultConfirmExit.Should().BeTrue();
+            settings.DeviceDefaultSoundOnMove.Should().BeFalse();
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultConfirmExit\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultConfirmExit.Should().BeFalse();
     }
 }
