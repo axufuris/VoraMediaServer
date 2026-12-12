@@ -90,6 +90,20 @@ describe('PodcastsTab subscriptions', () => {
         expect(mocks.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'garden-27', serverId: 'cabin' }));
     });
 
+    it("shows each episode's artwork, and the podcast's for an episode without its own", async () => {
+        mocks.getSubscriptionsOnEveryServer.mockResolvedValue({ items: [{ ...garden, artworkUrl: 'https://img.example.com/garden.jpg' }, news], failedServerIds: [] });
+        mocks.getEpisodes.mockResolvedValue([
+            { ...gardenEpisode, artworkUrl: 'https://img.example.com/garlic.jpg' },
+            { ...gardenEpisode, id: 'garden-20', title: 'Pruning roses', artworkUrl: '' },
+        ]);
+        renderTab('subscriptions');
+
+        fireEvent.click(await screen.findByText('Gardening Hour'));
+
+        expect((await screen.findByAltText('Planting garlic')).getAttribute('src')).toBe('https://img.example.com/garlic.jpg');
+        expect(screen.getByAltText('Pruning roses').getAttribute('src')).toBe('https://img.example.com/garden.jpg');
+    });
+
     it('unsubscribes a podcast on every server it is subscribed on', async () => {
         renderTab('subscriptions');
         await screen.findByText('Daily News');
