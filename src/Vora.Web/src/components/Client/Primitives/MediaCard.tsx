@@ -58,6 +58,12 @@ export interface MediaCardProps {
     // something else (selects it). Shown on hover and focus, always on touch.
     onPlay?: () => void;
     playLabel?: string;
+    // A play mark over the artwork, shown while the card is hovered or has
+    // keyboard focus, for a card whose own click plays it.
+    playBadge?: boolean;
+    // Only the artwork: the caller sets the title and captions beside it, as
+    // the player's Up next does. The title still names the card.
+    hideCaption?: boolean;
     onFocus?: () => void;
     // What Back returns focus to. Defaults to the title the menu acts on,
     // else the card's title and first caption line.
@@ -95,7 +101,7 @@ export default function MediaCard({
     item, title, captionLines, captionExtra, imageUrl, imageFit = 'cover', uncachedImage, mosaicUrls,
     shape = 'poster', size = 'md', fill, onClick,
     isPlayed, unplayedCount, progressPercent, inWatchlist,
-    badge, hoverBadge, topLeftBadge, bottomLeftBadge, placeholderIcon, onRemove, onDelete, menu, onMenu, selected, onPlay, playLabel, onFocus, navId, className,
+    badge, hoverBadge, topLeftBadge, bottomLeftBadge, placeholderIcon, onRemove, onDelete, menu, onMenu, selected, onPlay, playLabel, playBadge, hideCaption, onFocus, navId, className,
 }: MediaCardProps) {
     const menuTrigger = useMenuTrigger(useMediaMenuOpener(menu) ?? onMenu);
     const caption = item ? posterCaption(item) : { title: title ?? '', lines: captionLines ?? [] };
@@ -238,6 +244,22 @@ export default function MediaCard({
                     </div>
                 )}
 
+                {playBadge && (
+                    <div
+                        data-testid="media-card-play-badge"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-visible/card:opacity-100"
+                        style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 40%, transparent)' }}
+                    >
+                        <div
+                            className="flex h-16 w-16 items-center justify-center rounded-full"
+                            style={{ background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)', boxShadow: 'var(--vora-shadow-overlay)', paddingLeft: 4 }}
+                        >
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                        </div>
+                    </div>
+                )}
+
                 {bottomLeftBadge && <div className="absolute bottom-2 left-2 z-10">{bottomLeftBadge}</div>}
 
                 {progressPercent != null && progressPercent > 0 && (
@@ -247,7 +269,7 @@ export default function MediaCard({
                 )}
             </div>
 
-            {(displayTitle || lines.length > 0) && (
+            {!hideCaption && (displayTitle || lines.length > 0) && (
                 <div className={round ? 'mt-2 text-center' : 'mt-2.5'}>
                     <div
                         className="truncate font-medium transition-colors group-hover:text-[var(--vora-accent-text)]"

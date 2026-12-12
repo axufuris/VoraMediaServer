@@ -90,6 +90,15 @@ describe('spaceBelongsToTarget', () => {
         expect(spaceBelongsToTarget(document.body)).toBe(false);
         expect(spaceBelongsToTarget(null)).toBe(false);
     });
+
+    it('gives Space to the player on a skip prompt, down to the icon inside it', () => {
+        const skip = element('button', el => el.setAttribute('data-player-space', ''));
+        const icon = element('span');
+        skip.appendChild(icon);
+
+        expect(spaceBelongsToTarget(skip)).toBe(false);
+        expect(spaceBelongsToTarget(icon)).toBe(false);
+    });
 });
 
 describe('isTypingTarget', () => {

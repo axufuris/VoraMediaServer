@@ -1,3 +1,5 @@
+import type { Ref } from 'react';
+
 interface PlayPauseButtonProps {
     isPlaying: boolean;
     onClick: () => void;
@@ -75,6 +77,41 @@ export function SkipButton({ seconds, onClick, size = 'lg', direction }: SkipBut
         >
             <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d={path} /></svg>
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] font-bold" style={{ marginTop: 4 }}>{seconds}</span>
+        </button>
+    );
+}
+
+interface SkipPromptButtonProps {
+    label: string;
+    onClick: () => void;
+    tone: 'accent' | 'neutral';
+    ref?: Ref<HTMLButtonElement>;
+}
+
+const SkipPromptTone: Record<SkipPromptButtonProps['tone'], string> = {
+    accent: 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]',
+    neutral: 'border-[color-mix(in_srgb,var(--vora-text-primary)_22%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_85%,transparent)] text-[var(--vora-text-primary)] focus-visible:border-[var(--vora-accent-500)] focus-visible:bg-[var(--vora-accent-500)] focus-visible:text-[var(--vora-accent-contrast)]',
+};
+
+// Skip Intro, Skip Credits, Skip commercial. It takes focus when it appears
+// (useSkipPromptFocus), so Enter presses it, while Space stays play and pause
+// (data-player-space) and is kept from pressing it as well. Focus is a fill,
+// never a ring.
+export function SkipPromptButton({ label, onClick, tone, ref }: SkipPromptButtonProps) {
+    return (
+        <button
+            ref={ref}
+            type="button"
+            data-player-space=""
+            onClick={(e) => {
+                e.stopPropagation();
+                onClick();
+            }}
+            onKeyUp={(e) => { if (e.key === ' ') e.preventDefault(); }}
+            className={`pointer-events-auto flex transform cursor-pointer items-center gap-3 rounded-md border px-6 py-3 text-lg font-semibold shadow-[var(--vora-shadow-overlay)] backdrop-blur-md transition-all hover:scale-105 focus-visible:outline-none! ${SkipPromptTone[tone]}`}
+        >
+            {label}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" /></svg>
         </button>
     );
 }
