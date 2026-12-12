@@ -17,6 +17,7 @@ import RatingBadge, { VoraRatingBadge } from '../../../components/Client/Primiti
 import TrailerOverlay, { type TrailerSource } from '../../../components/Client/Primitives/TrailerOverlay';
 import BackdropTrailer from '../../../components/Client/Primitives/BackdropTrailer';
 import { useIsPhone } from '../../../hooks/useIsPhone';
+import { autoPlayTrailers } from '../../../utils/autoPlayTrailers';
 import { PlayIcon, RestartIcon, FilmReelIcon, BookmarkIcon, CheckIcon, MoreIcon, StarIcon } from '../../../components/Client/Primitives/ActionIcons';
 import { watchlistService } from '../../../api/Watchlist/watchlistService';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
@@ -141,6 +142,7 @@ export default function MediaDetailsPage() {
     const caps = usePlaybackCapabilities(serverId);
     const { playMedia, isPlaying } = usePlayer();
     const isPhone = useIsPhone();
+    const [trailersAutoPlay] = useState(autoPlayTrailers);
     const tracks = useTitleTrackChoices(qualityMedia, caps, serverId);
 
     // An episode has no page of its own: its address moves to its season with
@@ -472,7 +474,7 @@ export default function MediaDetailsPage() {
     const trailer: TrailerSource | null = trailerVideo
         ? { name: trailerVideo.name ?? 'Trailer', videoKey: trailerVideo.videoKey, site: trailerVideo.site }
         : null;
-    const localTrailer = isPhone ? undefined : media.extras?.find(extra => extra.extraType === 'Trailer');
+    const localTrailer = isPhone || !trailersAutoPlay ? undefined : media.extras?.find(extra => extra.extraType === 'Trailer');
 
     const heroFacts = heroFactsLine({ year: yearOf(described.releaseDate ?? media.releaseDate), runtime: playRuntime, genres: described.genres ?? media.genres });
     const contentRating = described.contentRating ?? media.contentRating;
