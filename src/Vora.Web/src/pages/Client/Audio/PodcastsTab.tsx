@@ -23,6 +23,17 @@ interface EpisodeStateChange {
 
 const serverNames = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
+function EpisodeArt({ artworkUrl, fallbackUrl, alt }: { artworkUrl?: string; fallbackUrl?: string; alt: string }) {
+    const url = artworkUrl || fallbackUrl;
+    return (
+        <div className="w-14 h-14 rounded bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
+            {url
+                ? <img src={secureImageUrl(url, 'poster')} alt={alt} loading="lazy" className="max-w-full max-h-full object-cover" />
+                : <svg className="w-6 h-6 text-[var(--vora-text-disabled)]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
+        </div>
+    );
+}
+
 function UnreachableServersNote({ count }: { count: number }) {
     if (count === 0) return null;
     return (
@@ -547,11 +558,7 @@ export default function PodcastsTab() {
                                         }}
                                         className={`w-full text-left flex items-center gap-4 p-3 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-sunken)]/80 border rounded transition-all cursor-pointer group ${ep.isPlayed ? 'border-[var(--vora-border-subtle)]/50 opacity-60' : 'border-[var(--vora-border-subtle)] hover:border-[var(--vora-accent-500)]'}`}
                                     >
-                                        <div className="w-14 h-14 rounded bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
-                                            {ep.showArtworkUrl || ep.artworkUrl
-                                                ? <img src={secureImageUrl(ep.artworkUrl || ep.showArtworkUrl, 'poster')} alt={ep.showTitle} className="max-w-full max-h-full object-cover" />
-                                                : <svg className="w-6 h-6 text-[var(--vora-text-disabled)]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
-                                        </div>
+                                        <EpisodeArt artworkUrl={ep.artworkUrl} fallbackUrl={ep.showArtworkUrl} alt={ep.showTitle} />
                                         {ep.isPlayed ? (
                                             <svg className="w-6 h-6 text-[var(--vora-success-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                         ) : (
@@ -689,7 +696,7 @@ export default function PodcastsTab() {
                         <p className="text-xs">{canAddCustomFeeds ? 'Use the search above to find a podcast, or paste an RSS feed URL.' : 'Switch to the Browse Catalog tab to subscribe to a curated podcast.'}</p>
                     </div>
                 ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-8">
                     <div className="space-y-3">
                         <h2 className="text-xs font-bold uppercase tracking-widest text-[var(--vora-accent-text)] mb-2">Subscriptions ({subscriptions.length})</h2>
                         {subscriptions.map(sub => (
@@ -765,10 +772,11 @@ export default function PodcastsTab() {
                                                     }}
                                                     className={`w-full text-left flex items-center gap-4 p-3 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-sunken)]/80 border rounded transition-all cursor-pointer group ${ep.isPlayed ? 'border-[var(--vora-border-subtle)]/50 opacity-60' : 'border-[var(--vora-border-subtle)] hover:border-[var(--vora-accent-500)]'}`}
                                                 >
+                                                    <EpisodeArt artworkUrl={ep.artworkUrl} fallbackUrl={selectedSub.artworkUrl} alt={ep.title} />
                                                     {ep.isPlayed ? (
-                                                        <svg className="w-8 h-8 text-[var(--vora-success-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                                        <svg className="w-6 h-6 text-[var(--vora-success-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                                     ) : (
-                                                        <svg className="w-8 h-8 text-[var(--vora-accent-text)] shrink-0 group-hover:scale-110 transition-transform" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                                                        <svg className="w-6 h-6 text-[var(--vora-accent-text)] shrink-0 group-hover:scale-110 transition-transform" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                                                     )}
                                                     <div className="flex-1 min-w-0">
                                                         <div className={`font-bold text-sm truncate ${ep.isPlayed ? 'text-[var(--vora-text-secondary)] line-through decoration-[var(--vora-text-disabled)]' : 'text-[var(--vora-text-primary)] group-hover:text-[var(--vora-text-primary)]'}`}>{ep.title}</div>
