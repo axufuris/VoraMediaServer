@@ -9,6 +9,8 @@ export type DetailHeroPosterShape = 'poster' | 'still';
 
 interface DetailHeroProps {
     backdropSrc?: string | null;
+    // Plays in place of the backdrop image, inside its edge fade.
+    backdropVideo?: ReactNode;
     transitionKey?: string | number;
     posterSrc?: string | null;
     posterShape?: DetailHeroPosterShape;
@@ -183,7 +185,7 @@ export function HeroCredits({ directors, genres, studios }: {
 // CinematicBackdrop's 'edge' mask) so it melts into the page instead of ending
 // on a hard line.
 export default function DetailHero({
-    backdropSrc, transitionKey, posterSrc, posterShape = 'poster',
+    backdropSrc, backdropVideo, transitionKey, posterSrc, posterShape = 'poster',
     eyebrow, title, logoUrl, titleSuffix, subtitle,
     chips, ratings, credits, actions, notice, overview, overviewLines, topContent, steady, techChips,
 }: DetailHeroProps) {
@@ -204,7 +206,9 @@ export default function DetailHero({
                     parallax
                     fill
                     transitionKey={transitionKey}
-                />
+                >
+                    {backdropVideo}
+                </CinematicBackdrop>
             </div>
 
             <div
