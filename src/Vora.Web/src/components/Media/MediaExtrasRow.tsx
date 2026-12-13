@@ -42,6 +42,7 @@ export default function MediaExtrasRow({ videos, extras = [], serverId }: Props)
                             title={video.name ?? 'Video'}
                             label={video.type}
                             imageUrl={video.site === 'YouTube' ? `https://img.youtube.com/vi/${video.videoKey}/hqdefault.jpg` : undefined}
+                            youTube={video.site === 'YouTube'}
                             onClick={() => setPlayingVideo(video)}
                         />
                     </MediaRowItem>
