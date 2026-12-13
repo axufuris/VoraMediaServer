@@ -9,7 +9,7 @@ namespace Vora.Infrastructure.Tests.Postgres;
 public class PostgresTitleTrailerTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
 {
     [Fact]
-    public async Task A_row_item_names_the_trailer_its_title_page_plays()
+    public async Task A_row_item_names_its_own_trailer_and_a_season_or_episode_its_season_s_else_its_show_s()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -20,15 +20,19 @@ public class PostgresTitleTrailerTests(PostgresDatabase database) : IClassFixtur
         var shogun = new TvShow { Title = "Shōgun " + tag, LibraryId = library.Id };
         var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = shogun.Id, LibraryId = library.Id };
         var episode = new Episode { Title = "Anjin", EpisodeNumber = 1, SeasonId = season.Id, LibraryId = library.Id };
+        var secondSeason = new Season { Title = "Season 2", SeasonNumber = 2, TvShowId = shogun.Id, LibraryId = library.Id };
+        var secondSeasonEpisode = new Episode { Title = "The Return", EpisodeNumber = 1, SeasonId = secondSeason.Id, LibraryId = library.Id };
         var finalTrailer = new MediaExtra { Title = "Final trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = arrival.Id };
         var showTrailer = new MediaExtra { Title = "Official trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = shogun.Id };
+        var secondSeasonTrailer = new MediaExtra { Title = "Season 2 trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = secondSeason.Id };
         await using (var seed = database.NewContext())
         {
-            seed.AddRange(library, arrival, heat, shogun, season, episode, finalTrailer, showTrailer);
+            seed.AddRange(library, arrival, heat, shogun, season, episode, secondSeason, secondSeasonEpisode, finalTrailer, showTrailer, secondSeasonTrailer);
             seed.AddRange(
                 new MediaExtra { Title = "Teaser", ExtraType = MediaExtraType.Trailer, MediaItemId = arrival.Id },
                 new MediaExtra { Title = "A featurette", ExtraType = MediaExtraType.Featurette, MediaItemId = arrival.Id },
-                new MediaExtra { Title = "Behind the scenes", ExtraType = MediaExtraType.BehindTheScenes, MediaItemId = heat.Id });
+                new MediaExtra { Title = "Behind the scenes", ExtraType = MediaExtraType.BehindTheScenes, MediaItemId = heat.Id },
+                new MediaExtra { Title = "Season 1 featurette", ExtraType = MediaExtraType.Featurette, MediaItemId = season.Id });
             await seed.SaveChangesAsync(cancellationToken);
         }
 
@@ -43,5 +47,7 @@ public class PostgresTitleTrailerTests(PostgresDatabase database) : IClassFixtur
         items[shogun.Id].Should().Be(showTrailer.Id);
         items[season.Id].Should().Be(showTrailer.Id);
         items[episode.Id].Should().Be(showTrailer.Id);
+        items[secondSeason.Id].Should().Be(secondSeasonTrailer.Id);
+        items[secondSeasonEpisode.Id].Should().Be(secondSeasonTrailer.Id);
     }
 }

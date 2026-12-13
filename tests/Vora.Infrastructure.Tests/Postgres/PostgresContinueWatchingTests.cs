@@ -326,7 +326,7 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
     }
 
     [Fact]
-    public async Task A_film_tile_carries_its_first_trailer_and_an_episode_tile_its_show_s()
+    public async Task A_film_tile_carries_its_first_trailer_and_an_episode_tile_its_season_s_else_its_show_s()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var (viewer, db) = await ViewerAsync(UpNextOrder.WhereILeftOff);
@@ -334,11 +334,14 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
         var film = viewer.AddFilm(db, "Arrival");
         var plain = viewer.AddFilm(db, "Heat");
         var shogun = viewer.AddShow(db, "Shōgun", (1, 3));
+        var lioness = viewer.AddShow(db, "Lioness", (1, 2), (2, 2));
         var teaser = new MediaExtra { Title = "Teaser", ExtraType = MediaExtraType.Trailer, MediaItemId = film.Id };
         var finalTrailer = new MediaExtra { Title = "Final trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = film.Id };
-        var showTrailer = new MediaExtra { Title = "Season 1 trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = shogun.TvShow.Id };
+        var showTrailer = new MediaExtra { Title = "Official trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = shogun.TvShow.Id };
+        var lionessTrailer = new MediaExtra { Title = "Official trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = lioness.TvShow.Id };
+        var seasonTwoTrailer = new MediaExtra { Title = "Season 2 trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = lioness.Seasons[2].Id };
         db.AddRange(
-            teaser, finalTrailer, showTrailer,
+            teaser, finalTrailer, showTrailer, lionessTrailer, seasonTwoTrailer,
             new MediaExtra { Title = "A featurette", ExtraType = MediaExtraType.Featurette, MediaItemId = film.Id },
             new MediaExtra { Title = "An episode's own clip", ExtraType = MediaExtraType.Trailer, MediaItemId = shogun[1, 2].Id },
             new MediaExtra { Title = "Behind the scenes", ExtraType = MediaExtraType.BehindTheScenes, MediaItemId = plain.Id });
@@ -346,6 +349,8 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
         viewer.Watch(db, plain, resume: 600);
         viewer.Finish(db, shogun[1, 1]);
         viewer.Watch(db, shogun[1, 2], resume: 300);
+        viewer.Finish(db, lioness[2, 1]);
+        viewer.Watch(db, lioness[2, 2], resume: 300);
         await SaveAsync(db);
 
         var row = (await viewer.RowAsync(db)).ToDictionary(tile => tile.Id);
@@ -353,6 +358,7 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
         row[film.Id].TrailerId.Should().Be(finalTrailer.Id);
         row[plain.Id].TrailerId.Should().BeNull();
         row[shogun[1, 2].Id].TrailerId.Should().Be(showTrailer.Id);
+        row[lioness[2, 2].Id].TrailerId.Should().Be(seasonTwoTrailer.Id);
     }
 
     [Fact]
