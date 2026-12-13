@@ -141,6 +141,19 @@ public class LocalMediaSourceTests
     }
 
     [Fact]
+    public async Task Only_a_movie_in_the_same_library_owns_a_file_for_a_movie_extra()
+    {
+        var alien = AddMovie("Alien", "/media/Alien (1979)/Alien (1979).mkv");
+        AddShow("From", 1, "/media/From/Season 01/From - S01E01.mkv");
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        (await _repository.GetMovieOwningFileAsync(_libraryId, "/media/Alien (1979)/Alien (1979).mkv")).Should().Be(alien.Id);
+        (await _repository.GetMovieOwningFileAsync(_libraryId, "/media/From/Season 01/From - S01E01.mkv")).Should().BeNull();
+        (await _repository.GetMovieOwningFileAsync(_libraryId, "/media/Unknown.mkv")).Should().BeNull();
+        (await _repository.GetMovieOwningFileAsync(Guid.NewGuid(), "/media/Alien (1979)/Alien (1979).mkv")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task The_owner_of_an_episode_file_is_its_show()
     {
         var (show, _, _) = AddShow("From", 1, "/media/From/Season 01/From - S01E01.mkv");

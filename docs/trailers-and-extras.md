@@ -62,7 +62,7 @@ It doesn't save. The caller does (`RefreshSeasonVideosAsync` saves after each se
 
 ### Where an extra attaches
 
-- **Movie**: to the film in its folder (`AttachLocalExtraAsync`).
+- **Movie**: to the movie that holds the film in its folder, else by the folder's title and year (see A movie extra).
 - **TV**: `IngestTvExtraAsync` finds the show folder (`GetTvShowFolder`), then `SeasonOfExtra` walks up from the extra to the show folder and takes the first folder `EpisodeFileNames.SeasonOfFolder` reads as a season. `AttachTvShowLocalExtraAsync` puts the extra on that season when the library has it, and otherwise on the show.
 
 | File | Attaches to |
@@ -76,6 +76,24 @@ It doesn't save. The caller does (`RefreshSeasonVideosAsync` saves after each se
 | `Show (2008)/Season 09/Teaser-trailer.mkv`, no season 9 in the library | the show |
 
 A scan ingests a folder's episodes before its extras, so a season that is new in the same scan already exists by the time its extras attach.
+
+### A movie extra
+
+`IngestMovieExtraAsync` takes the extra's movie folder (`GetMovieRootFolder`: its own folder, or the one above a `Trailers`, `Extras`, … folder) and that folder's film (`FeatureIn`: its non-extra video, and only when the folder holds one film, `LocalMediaAssets.HoldsOneFilm`). `AttachLocalExtraAsync` then puts the extra on:
+
+1. **The movie that holds that film.** `MediaRepository.GetMovieOwningFileAsync` finds the movie in the same library whose part is that file, never an episode or a show. The movie's stored year doesn't count: `Would You Rather (2012)/Would You Rather (2012)-trailer.mp4` joins the film beside it although TMDb dates the movie 2013. This works whether or not the library reads NFO files.
+2. **Otherwise the folder's title and year** (`GetMovieIdByTitleAndYearAsync`; the NFO's title and year when the library reads them). A folder of several films always takes this path, so an extra there is never handed to one of them by guess.
+
+An extra no movie takes is left out and logged at Information (`Left the extra … out of the library`). Before this, a movie whose stored year differed from its folder's never got its local extras, and the folder watcher, finding the file never ingested, queued it again on every start.
+
+| File | Attaches to |
+|---|---|
+| `Heat (1995)/Heat (1995)-trailer.mkv` | the movie holding `Heat (1995)/Heat (1995).mkv`, whatever its year |
+| `Heat (1995)/Trailers/Teaser.mkv` | the same |
+| `Heat (1995)/Trailers/Teaser.mkv`, the film not in the library | the movie Heat from 1995, if there is one |
+| `Michael Mann/Heat (1995)-trailer.mkv` beside `Heat (1995).mkv` and `Collateral (2004).mkv` | a movie called Michael Mann, so in practice none |
+
+Films go before extras on every movie scan: `ProcessMovieDirectoriesAsync` ingests them first, a library scan's unit (`DiscoverMovieScanUnitsAsync`) keeps a movie folder and its extras folders together, and `ScanMovieUnitAsync` adds a unit's films before its extras. A film new in the same scan already holds its file when its extras look for it.
 
 ### Moving extras an older scan put on the show
 
@@ -115,8 +133,10 @@ A file in the library always comes before a link. Every client follows the same 
 |---|---|
 | Season videos from the episode batch's one request, YouTube only | `tests/Vora.Application.Tests/Metadata/SeasonEpisodeProviderTests.cs` |
 | Which seasons are asked, filtering, removal, titles kept local | `tests/Vora.Application.Tests/Metadata/SeasonBatchedEpisodeRefreshTests.cs` |
-| Season of an extra, the repair on both scan paths | `tests/Vora.Application.Tests/Scanner/VoraLocalMediaScannerProviderTests.cs` |
-| Season first, show when the season is missing | `tests/Vora.Application.Tests/Media/MediaIngestionServiceTests.cs` |
+| Season of an extra, the repair on both scan paths; a movie extra's film, films before extras in a unit | `tests/Vora.Application.Tests/Scanner/VoraLocalMediaScannerProviderTests.cs` |
+| Season first, show when the season is missing; the film's movie first, then title and year | `tests/Vora.Application.Tests/Media/MediaIngestionServiceTests.cs` |
+| The movie holding a file, never an episode or another library's | `tests/Vora.Infrastructure.Tests/LocalMediaSourceTests.cs` |
+| A movie extra from scan to row against Postgres: any stored year, a folder of several films | `tests/Vora.Infrastructure.Tests/Postgres/PostgresMovieExtraOwnerTests.cs` |
 | The move against Postgres | `tests/Vora.Infrastructure.Tests/Postgres/PostgresSeasonFolderExtraTests.cs` |
 | Local extras trailers first, by the enum's order | `tests/Vora.Infrastructure.Tests/Postgres/PostgresMediaDetailsTests.cs` |
 | The web's Play trailer: local file first, then the link | `src/Vora.Web/src/pages/Client/Media/MediaDetailsPage.test.tsx` |
