@@ -113,6 +113,18 @@ public class RatingsLookupTests
     }
 
     [Fact]
+    public async Task Resuming_OMDb_after_a_refused_key_reopens_every_OMDb_provider()
+    {
+        var (imdb, metacritic) = Omdb(new Replies(_ => Json(HttpStatusCode.Unauthorized, """{"Response":"False","Error":"Invalid API key!"}""")));
+        await imdb.FetchRatingAsync("tt0111161", null, null, "Movie", TestContext.Current.CancellationToken);
+
+        metacritic.ResumeLookups();
+
+        imdb.IsCurrentlyAvailable.Should().BeTrue();
+        metacritic.IsCurrentlyAvailable.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task An_OMDb_server_error_pauses_lookups_rather_than_answering_no_score()
     {
         var (imdb, _) = Omdb(new Replies(_ => Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>")));
@@ -195,6 +207,18 @@ public class RatingsLookupTests
 
         critic.IsCurrentlyAvailable.Should().BeFalse();
         audience.IsCurrentlyAvailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Resuming_MDbList_after_a_refused_key_reopens_both_Rotten_Tomatoes_providers()
+    {
+        var (critic, audience) = MdbList(new Replies(_ => Json(HttpStatusCode.Unauthorized, """{"error":"Invalid API key"}""")));
+        await critic.FetchRatingAsync("tt0111161", null, null, "Movie", TestContext.Current.CancellationToken);
+
+        audience.ResumeLookups();
+
+        critic.IsCurrentlyAvailable.Should().BeTrue();
+        audience.IsCurrentlyAvailable.Should().BeTrue();
     }
 
     [Fact]

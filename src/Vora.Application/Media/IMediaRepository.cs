@@ -148,4 +148,7 @@ public interface IMediaRepository
     // Sends a show's already-overlaid seasons back to the overlay step, because
     // the show's ratings they may be drawing changed.
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
+
+    Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
+    Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);
 }

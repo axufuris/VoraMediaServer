@@ -23,6 +23,7 @@ public class MetadataManagerTests
     private readonly IMetadataFetchService _fetch;
     private readonly IMetadataMappingService _mapping;
     private readonly Vora.Application.Metadata.Local.ILocalMetadataChangeFinder _localChanges = Substitute.For<Vora.Application.Metadata.Local.ILocalMetadataChangeFinder>();
+    private readonly ISeasonRatingsRefresher _seasonRatings = Substitute.For<ISeasonRatingsRefresher>();
     private readonly MetadataManager _manager;
 
     public MetadataManagerTests()
@@ -45,6 +46,7 @@ public class MetadataManagerTests
             settingsRepo, Array.Empty<Vora.Plugins.Interfaces.IMetadataProvider>(),
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
             _localChanges,
+            _seasonRatings,
             NullLogger<MetadataManager>.Instance);
     }
 
@@ -237,6 +239,21 @@ public class MetadataManagerTests
         await _media.Received(1).GetForRatingsRefreshAsync(idA);
         await _media.Received(1).GetForRatingsRefreshAsync(idB);
         await _notifier.Received().NotifyLibraryUpdatedAsync(libId);
+    }
+
+    [Fact]
+    public async Task A_library_ratings_pass_first_sets_its_seasons_from_their_own_scores()
+    {
+        var libId = Guid.NewGuid();
+        _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<IReadOnlySet<string>?>()).Returns(Array.Empty<Guid>());
+
+        await _manager.TriggerLibraryRatingsRefreshAsync(libId, cancellationToken: TestContext.Current.CancellationToken);
+
+        Received.InOrder(() =>
+        {
+            _seasonRatings.RefreshLibraryAsync(libId);
+            _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<IReadOnlySet<string>?>());
+        });
     }
 
     [Fact]

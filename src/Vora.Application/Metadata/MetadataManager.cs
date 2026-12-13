@@ -43,6 +43,7 @@ public class MetadataManager : IMetadataManager
     private readonly IEnumerable<Vora.Plugins.Interfaces.IMetadataProvider> _metadataProviders;
     private readonly Vora.Plugins.Interfaces.ITaskProgressReporter _progress;
     private readonly ILocalMetadataChangeFinder _localChanges;
+    private readonly ISeasonRatingsRefresher _seasonRatings;
     private readonly ILogger<MetadataManager> _logger;
 
     private const string TvdbMetadataProviderId = "tvdb_metadata";
@@ -59,6 +60,7 @@ public class MetadataManager : IMetadataManager
         IEnumerable<Vora.Plugins.Interfaces.IMetadataProvider> metadataProviders,
         Vora.Plugins.Interfaces.ITaskProgressReporter progress,
         ILocalMetadataChangeFinder localChanges,
+        ISeasonRatingsRefresher seasonRatings,
         ILogger<MetadataManager> logger)
     {
         _repository = repository;
@@ -71,6 +73,7 @@ public class MetadataManager : IMetadataManager
         _metadataProviders = metadataProviders;
         _progress = progress;
         _localChanges = localChanges;
+        _seasonRatings = seasonRatings;
         _logger = logger;
     }
 
@@ -173,6 +176,15 @@ public class MetadataManager : IMetadataManager
 
     public async Task TriggerLibraryRatingsRefreshAsync(Guid libraryId, string? name = null, bool forceOverride = false, DateTime? checkedBefore = null, CancellationToken cancellationToken = default)
     {
+        try
+        {
+            await _seasonRatings.RefreshLibraryAsync(libraryId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not set the ratings of the seasons in library {LibraryId} from their own scores.", libraryId);
+        }
+
         // Non-force runs fetch items still missing any configured rating slot, so
         // re-runs fill in items skipped when the provider's daily quota tripped
         // — instead of re-spending the quota on already-rated items every pass.

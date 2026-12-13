@@ -2191,4 +2191,53 @@ public partial class MediaRepository : IMediaRepository
             .Where(s => s.TvShowId == showId && s.LastOverlayGeneratedAt != null)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
     }
+
+    public async Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId)
+    {
+        var seasons = await _context.Set<Season>()
+            .AsNoTracking()
+            .Where(s => s.LibraryId == libraryId)
+            .Select(s => new
+            {
+                s.Id,
+                s.VoteAverage,
+                HasTmdbId = s.TmdbId != null && s.TmdbId != "",
+                s.LockedFields,
+                ShowLockedFields = s.TvShow.LockedFields,
+                s.ThirdPartyRating1,
+                s.ThirdPartyRating1Name,
+                s.ThirdPartyRating2,
+                s.ThirdPartyRating2Name
+            })
+            .ToListAsync();
+
+        return seasons
+            .Select(s => new StoredSeasonRatings(
+                s.Id,
+                s.VoteAverage,
+                s.ShowLockedFields.Contains(MediaMatchManager.UnmatchedLock, StringComparer.OrdinalIgnoreCase),
+                s.HasTmdbId,
+                s.LockedFields.Contains(nameof(MediaItem.ThirdPartyRating1), StringComparer.OrdinalIgnoreCase),
+                s.LockedFields.Contains(nameof(MediaItem.ThirdPartyRating2), StringComparer.OrdinalIgnoreCase),
+                s.ThirdPartyRating1,
+                s.ThirdPartyRating1Name,
+                s.ThirdPartyRating2,
+                s.ThirdPartyRating2Name))
+            .ToList();
+    }
+
+    public async Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings)
+    {
+        foreach (var rating in ratings)
+        {
+            await _context.Set<Season>()
+                .Where(s => s.Id == rating.SeasonId)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(s => s.ThirdPartyRating1, rating.Rating1)
+                    .SetProperty(s => s.ThirdPartyRating1Name, rating.Name1)
+                    .SetProperty(s => s.ThirdPartyRating2, rating.Rating2)
+                    .SetProperty(s => s.ThirdPartyRating2Name, rating.Name2)
+                    .SetProperty(s => s.LastOverlayGeneratedAt, (DateTime?)null));
+        }
+    }
 }

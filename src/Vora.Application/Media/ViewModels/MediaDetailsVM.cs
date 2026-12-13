@@ -1,6 +1,8 @@
 ﻿using System.Linq.Expressions;
+using System.Text.Json.Serialization;
 using Vora.Application.Actors.ViewModels;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Application.Media;
@@ -34,6 +36,9 @@ public class MediaDetailsVM
     public string? ThirdPartyRating2Name { get; set; }
     public decimal? ServerAdminRating { get; set; }
     public decimal? MyRating { get; set; }
+
+    [JsonIgnore]
+    public OverlayRatings? ShowRatings { get; set; }
 
     public bool IsPlayed { get; set; }
     public double? ResumePositionSeconds { get; set; }
@@ -99,6 +104,14 @@ public class MediaDetailsVM
             ThirdPartyRating2 = item.ThirdPartyRating2,
             ThirdPartyRating2Name = item.ThirdPartyRating2Name,
             ServerAdminRating = item.ServerAdminRating,
+            ShowRatings = item is Season
+                ? new OverlayRatings(
+                    ((Season)item).TvShow.ServerAdminRating,
+                    ((Season)item).TvShow.ThirdPartyRating1Name,
+                    ((Season)item).TvShow.ThirdPartyRating1,
+                    ((Season)item).TvShow.ThirdPartyRating2Name,
+                    ((Season)item).TvShow.ThirdPartyRating2)
+                : null,
             NumberOfSeasons = item is TvShow ? ((TvShow)item).Seasons.Count(s => s.MissingSince == null) : (int?)null,
             SeasonNumber = item is Season ? ((Season)item).SeasonNumber :
                            item is Episode ? ((Episode)item).Season.SeasonNumber : null,

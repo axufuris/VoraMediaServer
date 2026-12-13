@@ -38,10 +38,12 @@ public class TmdbRatingsProvider : IRatingsProvider
 
     public async Task<decimal?> FetchRatingAsync(string? imdbId, string? tmdbId, string? tvdbId, string mediaType, CancellationToken cancellationToken = default)
     {
+        if (mediaType == "Season") return null;
+
         var apiKey = await GetApiKeyAsync();
         if (string.IsNullOrEmpty(apiKey)) return null;
 
-        var isTv = mediaType is "TvShow" or "Season" or "Episode";
+        var isTv = mediaType is "TvShow" or "Episode";
         var isEpisode = mediaType == "Episode";
 
         if (!string.IsNullOrEmpty(tmdbId) && !isEpisode)
