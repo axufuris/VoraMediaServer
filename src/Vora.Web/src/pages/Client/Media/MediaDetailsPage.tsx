@@ -18,6 +18,7 @@ import TrailerOverlay, { type TrailerSource } from '../../../components/Client/P
 import { useBackdropTrailer } from '../../../components/Client/Primitives/BackdropTrailer';
 import { useIsPhone } from '../../../hooks/useIsPhone';
 import { useAutoPlayTrailers } from '../../../hooks/useAutoPlayTrailers';
+import { usePlayLocalExtra } from '../../../hooks/usePlayLocalExtra';
 import { PlayIcon, RestartIcon, FilmReelIcon, BookmarkIcon, CheckIcon, MoreIcon, StarIcon } from '../../../components/Client/Primitives/ActionIcons';
 import { watchlistService } from '../../../api/Watchlist/watchlistService';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
@@ -143,6 +144,7 @@ export default function MediaDetailsPage() {
     const { playMedia, isPlaying, currentMedia } = usePlayer();
     const isPhone = useIsPhone();
     const trailersAutoPlay = useAutoPlayTrailers(serverId);
+    const playLocalExtra = usePlayLocalExtra(serverId);
     const [playStarting, setPlayStarting] = useState(false);
     const tracks = useTitleTrackChoices(qualityMedia, caps, serverId);
     const backdropTrailer = useBackdropTrailer({
@@ -481,11 +483,17 @@ export default function MediaDetailsPage() {
     const listedEpisodes = isSeason ? media.episodes ?? [] : [];
     const showSeasonsRow = media.type === 'TvShow' && (media.seasons || []).length > 0;
 
+    const localTrailer = media.extras?.find(extra => extra.extraType === 'Trailer');
     const videos = media.videos ?? [];
     const trailerVideo = videos.find(v => v.type === 'Trailer') ?? videos[0];
-    const trailer: TrailerSource | null = trailerVideo
+    const linkedTrailer: TrailerSource | null = trailerVideo
         ? { name: trailerVideo.name ?? 'Trailer', videoKey: trailerVideo.videoKey, site: trailerVideo.site }
         : null;
+    const playTrailer = localTrailer
+        ? () => { void playLocalExtra(localTrailer); }
+        : linkedTrailer
+            ? () => setPlayingTrailer(linkedTrailer)
+            : null;
 
     const heroFacts = heroFactsLine({ year: yearOf(described.releaseDate ?? media.releaseDate), runtime: playRuntime, genres: described.genres ?? media.genres });
     const contentRating = described.contentRating ?? media.contentRating;
@@ -572,8 +580,8 @@ export default function MediaDetailsPage() {
                 <StarIcon filled={described.myRating != null} />
             </HeroIconButton>
 
-            {trailer && (
-                <HeroIconButton label="Play trailer" onClick={() => setPlayingTrailer(trailer)}>
+            {playTrailer && (
+                <HeroIconButton label="Play trailer" onClick={playTrailer}>
                     <FilmReelIcon />
                 </HeroIconButton>
             )}

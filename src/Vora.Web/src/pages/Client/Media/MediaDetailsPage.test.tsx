@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import MediaDetailsPage from './MediaDetailsPage';
 import { PlayerContext, type PlayableMedia, type PlayerContextType } from '../../../contexts/usePlayer';
@@ -24,8 +24,12 @@ vi.mock('../../../api/Media/mediaService', () => ({
         setRating: (id: string, rating: number | null) => api.setRating(id, rating),
     },
 }));
+const extraSession = vi.hoisted(() => ({ start: vi.fn<(extraId: string) => Promise<{ sessionId: string; streamUrl: string }>>() }));
 vi.mock('../../../api/Streaming/streamingService', () => ({
-    streamingService: { startSession: (mediaId: string, deviceId: string, start: number) => api.startSession(mediaId, deviceId, start) },
+    streamingService: {
+        startSession: (mediaId: string, deviceId: string, start: number) => api.startSession(mediaId, deviceId, start),
+        startExtraSession: (extraId: string) => extraSession.start(extraId),
+    },
 }));
 const watchlist = vi.hoisted(() => ({
     check: vi.fn<(target: { mediaItemId: string }) => Promise<boolean>>(),
@@ -228,12 +232,61 @@ describe('the trailer in place of the backdrop', () => {
         const started = deferred<{ sessionId: string; streamUrl: string }>();
         api.startSession.mockReturnValue(started.promise);
         openDune();
-        fireEvent.click(await screen.findByRole('button', { name: /^Play/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /^Play(?! trailer)/ }));
 
         await waitFor(() => expect(backdrop.last?.active).toBe(false));
 
         await act(async () => { started.resolve({ sessionId: 'session', streamUrl: '/play' }); });
         expect(playMedia).toHaveBeenCalled();
+    });
+});
+
+describe('the Play trailer button', () => {
+    const linked = { videoKey: 'yt-key', name: 'Official Trailer', site: 'YouTube', type: 'Trailer', isOfficial: true };
+    const movie = (fields: Partial<MediaItem>): MediaItem => ({
+        id: 'dune', title: 'Dune', type: 'Movie', overview: 'A noble family becomes embroiled in a war.', libraryId: 'movies', collectionIds: [], ...fields,
+    });
+
+    const openMovie = async (fields: Partial<MediaItem>) => {
+        items = { ...items, dune: movie(fields) };
+        openPage('/media/dune');
+        await screen.findByRole('banner');
+    };
+
+    beforeEach(() => {
+        extraSession.start.mockReset().mockResolvedValue({ sessionId: 'extra-session', streamUrl: '/play/extra' });
+    });
+
+    it('plays the title\'s own trailer file before its linked trailer', async () => {
+        await openMovie({
+            extras: [{ id: 'featurette', title: 'Making Dune', extraType: 'Featurette' }, { id: 'dune-trailer', title: 'Teaser', extraType: 'Trailer' }],
+            videos: [linked],
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+
+        await waitFor(() => expect(playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'dune-trailer', isExtra: true, streamUrl: '/play/extra' })));
+        expect(extraSession.start).toHaveBeenCalledWith('dune-trailer');
+        expect(screen.queryByTitle('Official Trailer')).not.toBeInTheDocument();
+    });
+
+    it('opens the linked trailer when the title has no trailer file', async () => {
+        await openMovie({ extras: [{ id: 'featurette', title: 'Making Dune', extraType: 'Featurette' }], videos: [linked] });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+
+        expect(extraSession.start).not.toHaveBeenCalled();
+        expect(playMedia).not.toHaveBeenCalled();
+        expect(await screen.findByTitle('Official Trailer')).toBeInTheDocument();
+    });
+
+    it('is shown for a trailer file alone and hidden with no trailer at all', async () => {
+        await openMovie({ extras: [{ id: 'dune-trailer', title: 'Teaser', extraType: 'Trailer' }], videos: [] });
+        expect(screen.getByRole('button', { name: 'Play trailer' })).toBeInTheDocument();
+
+        cleanup();
+        await openMovie({ extras: [], videos: [] });
+        expect(screen.queryByRole('button', { name: 'Play trailer' })).not.toBeInTheDocument();
     });
 });
 
