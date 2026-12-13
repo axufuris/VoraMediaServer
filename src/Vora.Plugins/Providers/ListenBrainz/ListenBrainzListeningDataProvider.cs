@@ -29,7 +29,7 @@ public class ListenBrainzListeningDataProvider : IUserTokenScrobblingProvider, I
     public string Name => "ListenBrainz";
     public string ProviderName => "ListenBrainz";
     public string Version => "1.0.0";
-    public string Description => "Artist, song and album popularity, similar artists, and scrobbling for profiles that link a ListenBrainz account. Open data from the MetaBrainz Foundation: no API key needed. Vora asks it at most once a second.";
+    public string Description => "Artist, song and album popularity, similar artists, and scrobbling for profiles that link a ListenBrainz account. Open data from the MetaBrainz Foundation and no key needed: every song and album with MusicBrainz ids in its tags gets its own figure. An optional user token adds the artist's top songs and albums, which also fills ones without ids by name. Vora asks it at most once a second.";
     public bool IsSystemPlugin => true;
     public string Type => "ListeningData";
     public string DeveloperName => "Andy Xufuris";
@@ -56,7 +56,7 @@ public class ListenBrainzListeningDataProvider : IUserTokenScrobblingProvider, I
                 DefaultValue = string.Empty,
                 Required = false,
                 Placeholder = "Leave empty to use a linked profile's token",
-                Description = "ListenBrainz answers an artist's top songs and albums only to a signed-in user. Paste the token from https://listenbrainz.org/settings/ here, or leave it empty and Vora uses the token of a profile that linked ListenBrainz. Without either, artists still get their listener counts, but songs and albums do not."
+                Description = "ListenBrainz answers an artist's top songs and albums only to a signed-in user. Paste the token from https://listenbrainz.org/settings/ here, or leave it empty and Vora uses the token of a profile that linked ListenBrainz. Without either, artists still get their listener counts, and songs and albums with MusicBrainz ids in their tags still get theirs; songs and albums without ids do not."
             }
         };
     }
@@ -186,9 +186,17 @@ public class ListenBrainzListeningDataProvider : IUserTokenScrobblingProvider, I
         var totals = await ReadArtistTotalsAsync(mbid, cancellationToken);
         if (totals.Outcome != PopularityLookupOutcome.Found) return totals;
 
+        // Songs and albums the library has MusicBrainz ids for are looked up one by
+        // one, which needs no token and has no top-list cut-off. The artist's top
+        // lists, which need a user token, add the rest by name.
         var token = await ReadTokenAsync(cancellationToken);
-        var tracks = await ReadListAsync($"{ApiRoot}/1/popularity/top-recordings-for-artist/{mbid}", token, ReadTopRecordings, trackLimit, cancellationToken);
-        var albums = await ReadListAsync($"{ApiRoot}/1/popularity/top-release-groups-for-artist/{mbid}", token, ReadTopReleaseGroups, albumLimit, cancellationToken);
+        var tracks = await ReadByIdAsync("recording", artist.RecordingMusicBrainzIds, token, cancellationToken);
+        var albums = await ReadByIdAsync("release-group", artist.ReleaseGroupMusicBrainzIds, token, cancellationToken);
+        if (token != null)
+        {
+            tracks = tracks.Concat(await ReadListAsync($"{ApiRoot}/1/popularity/top-recordings-for-artist/{mbid}", token, ReadTopRecordings, trackLimit, cancellationToken)).ToList();
+            albums = albums.Concat(await ReadListAsync($"{ApiRoot}/1/popularity/top-release-groups-for-artist/{mbid}", token, ReadTopReleaseGroups, albumLimit, cancellationToken)).ToList();
+        }
 
         return new ArtistPopularity
         {
@@ -198,6 +206,83 @@ public class ListenBrainzListeningDataProvider : IUserTokenScrobblingProvider, I
             TopTracks = tracks,
             TopAlbums = albums,
         };
+    }
+
+    // ListenBrainz takes at most this many ids in one popularity request.
+    public const int MaxIdsPerRequest = 1000;
+
+    // kind is "recording" or "release-group": POST /1/popularity/{kind} with
+    // {"{kind}_mbids": [...]} answers [{"{kind}_mbid", "total_listen_count",
+    // "total_user_count"}], nulls for an id it has no listens for.
+    private async Task<IReadOnlyList<NamedPopularity>> ReadByIdAsync(string kind, IReadOnlyList<string> ids, string? token, CancellationToken cancellationToken)
+    {
+        var wanted = ids.Where(IsMbid).Select(id => id.Trim().ToLowerInvariant()).Distinct().ToList();
+        if (wanted.Count == 0) return Array.Empty<NamedPopularity>();
+
+        var property = kind.Replace('-', '_') + "_mbid";
+        var found = new List<NamedPopularity>();
+        foreach (var batch in wanted.Chunk(MaxIdsPerRequest))
+        {
+            var url = $"{ApiRoot}/1/popularity/{kind}";
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, url)
+                {
+                    Content = new StringContent(BuildIdsBody(property + "s", batch), Encoding.UTF8, "application/json")
+                };
+                if (token != null) Authorize(request, token);
+                using var response = await Client().SendAsync(request, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogDebug("ListenBrainz answered {Status} for {Url}", (int)response.StatusCode, url);
+                    continue;
+                }
+                found.AddRange(ReadById(await response.Content.ReadAsStringAsync(cancellationToken), property));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogDebug(ex, "ListenBrainz popularity lookup failed for {Url}", url);
+            }
+        }
+        return found;
+    }
+
+    private static string BuildIdsBody(string property, IEnumerable<string> ids)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            writer.WriteStartArray(property);
+            foreach (var id in ids) writer.WriteStringValue(id);
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    // An id-only figure has no name: it matches a song or album by its id alone.
+    internal static IReadOnlyList<NamedPopularity> ReadById(string json, string idProperty)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return Array.Empty<NamedPopularity>();
+            var list = new List<NamedPopularity>();
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                var id = ReadString(item, idProperty);
+                var listeners = ReadLong(item, "total_user_count");
+                var plays = ReadLong(item, "total_listen_count");
+                if (!IsMbid(id) || (listeners == null && plays == null)) continue;
+                list.Add(new NamedPopularity { Name = string.Empty, MusicBrainzId = id, Listeners = listeners, Plays = plays });
+            }
+            return list;
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<NamedPopularity>();
+        }
     }
 
     private async Task<ArtistPopularity> ReadArtistTotalsAsync(string mbid, CancellationToken cancellationToken)

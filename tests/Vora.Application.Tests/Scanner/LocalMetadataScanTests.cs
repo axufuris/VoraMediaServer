@@ -22,6 +22,7 @@ public class LocalMetadataScanTests : IDisposable
             .Returns(Task.FromResult<(List<string> FolderPaths, string? ScannerRegex, List<string> ExcludeFilters)>((new List<string> { _root }, null, new List<string>())));
         _ingestion.GetExistingLibraryPathsAsync(Arg.Any<LibraryHandle>()).Returns(_known);
         _ingestion.GetFirstEpisodeFilePathsAsync(Arg.Any<LibraryHandle>()).Returns(new List<string>());
+        _ingestion.GetTvShowExtraFilePathsAsync(Arg.Any<LibraryHandle>()).Returns(new List<string>());
         _ingestion.GetFilesOfMoviesWithSeveralFilesAsync(Arg.Any<LibraryHandle>()).Returns(new List<MovieFilePlacement>());
         _ingestion.EnsureMovieAsync(Arg.Any<LibraryHandle>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>())
             .Returns(_ => new MediaItemHandle(Guid.NewGuid()));
@@ -154,12 +155,12 @@ public class LocalMetadataScanTests : IDisposable
     {
         Reads(LocalMetadataMode.MatchOnly);
         Write("Underwrld/movie.nfo", UnderworldNfo);
-        Write("Underwrld/Underwrld.mkv");
+        var film = Write("Underwrld/Underwrld.mkv");
         var trailer = Write("Underwrld/Trailers/Teaser.mkv");
 
         await _scanner.ScanMovieLibraryAsync(_library.Value);
 
-        await _ingestion.Received(1).AttachLocalExtraAsync(_library, "Underworld", 2003, trailer, "Trailer", "Teaser");
+        await _ingestion.Received(1).AttachLocalExtraAsync(_library, film, "Underworld", 2003, trailer, "Trailer", "Teaser");
     }
 
     private const string ShowNfo = "<tvshow><title>Imported show</title><year>2025</year><uniqueid type='tvdb'>123</uniqueid></tvshow>";

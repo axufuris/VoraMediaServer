@@ -56,6 +56,7 @@ internal sealed class ContinueWatchingOracle(VoraDbContext context)
                     Genres = s.MediaItem.Genres.Select(g => g.Name).ToList(),
                     ResumePositionSeconds = s.ResumePositionSeconds,
                     DurationSeconds = s.MediaItem.Analysis != null && s.MediaItem.Analysis.Duration.HasValue ? (double?)s.MediaItem.Analysis.Duration.Value.TotalSeconds : null,
+                    TrailerId = s.MediaItem.Extras.Where(x => x.ExtraType == MediaExtraType.Trailer).OrderBy(x => x.Title).ThenBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefault(),
                 },
                 LastPlayedAt = s.LastPlayedAt,
             })
@@ -137,6 +138,8 @@ internal sealed class ContinueWatchingOracle(VoraDbContext context)
                     ShowBackgroundUrl = e.Season.TvShow.BackgroundUrl,
                     ShowContentRating = e.Season.TvShow.ContentRating,
                     ShowGenres = e.Season.TvShow.Genres.Select(g => g.Name).ToList(),
+                    SeasonTrailerId = e.Season.Extras.Where(x => x.ExtraType == MediaExtraType.Trailer).OrderBy(x => x.Title).ThenBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefault(),
+                    ShowTrailerId = e.Season.TvShow.Extras.Where(x => x.ExtraType == MediaExtraType.Trailer).OrderBy(x => x.Title).ThenBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefault(),
                     DurationSeconds = e.Analysis != null && e.Analysis.Duration.HasValue ? (double?)e.Analysis.Duration.Value.TotalSeconds : null
                 })
                 .ToListAsync();
@@ -166,6 +169,8 @@ internal sealed class ContinueWatchingOracle(VoraDbContext context)
                     e.ShowBackgroundUrl,
                     e.ShowContentRating,
                     e.ShowGenres,
+                    e.SeasonTrailerId,
+                    e.ShowTrailerId,
                     e.DurationSeconds,
                     ResumePositionSeconds = resumePositions.TryGetValue(e.Id, out var r) ? r : null
                 })
@@ -197,6 +202,7 @@ internal sealed class ContinueWatchingOracle(VoraDbContext context)
                         TvShowTitle = ep.TvShowTitle,
                         SeasonNumber = ep.SeasonNumber,
                         EpisodeNumber = ep.EpisodeNumber,
+                        TrailerId = ep.SeasonTrailerId ?? ep.ShowTrailerId,
                         ResumePositionSeconds = ep.ResumePositionSeconds ?? 0,
                         DurationSeconds = ep.DurationSeconds,
                     },

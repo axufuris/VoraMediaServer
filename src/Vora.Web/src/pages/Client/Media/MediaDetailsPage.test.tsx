@@ -1,8 +1,8 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import MediaDetailsPage from './MediaDetailsPage';
-import { PlayerContext, type PlayerContextType } from '../../../contexts/usePlayer';
+import { PlayerContext, type PlayableMedia, type PlayerContextType } from '../../../contexts/usePlayer';
 import type { Episode, MediaItem, UpNextResultVM } from '../../../api/Media/mediaService';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { ShowPageState, type MediaPageState } from '../../../utils/mediaPath';
@@ -24,8 +24,12 @@ vi.mock('../../../api/Media/mediaService', () => ({
         setRating: (id: string, rating: number | null) => api.setRating(id, rating),
     },
 }));
+const extraSession = vi.hoisted(() => ({ start: vi.fn<(extraId: string) => Promise<{ sessionId: string; streamUrl: string }>>() }));
 vi.mock('../../../api/Streaming/streamingService', () => ({
-    streamingService: { startSession: (mediaId: string, deviceId: string, start: number) => api.startSession(mediaId, deviceId, start) },
+    streamingService: {
+        startSession: (mediaId: string, deviceId: string, start: number) => api.startSession(mediaId, deviceId, start),
+        startExtraSession: (extraId: string) => extraSession.start(extraId),
+    },
 }));
 const watchlist = vi.hoisted(() => ({
     check: vi.fn<(target: { mediaItemId: string }) => Promise<boolean>>(),
@@ -58,6 +62,14 @@ vi.mock('../../../components/Media/ItemMenu/useMediaItemActions', () => ({
         ] : [],
         dialogs: null,
     }),
+}));
+const backdrop = vi.hoisted(() => ({ autoPlay: true, last: null as { extraId?: string; active: boolean } | null }));
+vi.mock('../../../hooks/useAutoPlayTrailers', () => ({ useAutoPlayTrailers: () => backdrop.autoPlay }));
+vi.mock('../../../components/Client/Primitives/BackdropTrailer', () => ({
+    useBackdropTrailer: (options: { extraId?: string; active: boolean }) => {
+        backdrop.last = options;
+        return { video: null, controls: null };
+    },
 }));
 vi.mock('../../../dialogs', () => ({
     useDialog: () => ({ alert: (message: string) => api.alert(message), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
@@ -145,12 +157,21 @@ const tile = (container: HTMLElement, episodeId: string) => {
 
 const heroOverview = () => screen.getByTestId('hero-overview');
 
+// A season's tile in the show page's Seasons row, apart from its pill in the hero.
+const seasonTile = (container: HTMLElement, name: string) => {
+    const row = container.querySelector<HTMLElement>('[data-nav-row="Seasons"]');
+    if (!row) throw new Error('No Seasons row');
+    return within(row).getByText(name);
+};
+
 beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.stubGlobal('scrollTo', scrollTo.mockReset());
     localStorage.clear();
     localStorage.setItem(StorageKeys.deviceId, 'device-1');
     prefs.episodeLayout = 'Row';
+    backdrop.autoPlay = true;
+    backdrop.last = null;
     playMedia.mockReset();
     items = { 'season-1': season(1), 'season-2': season(2, { episodes: [episode(1)] }), 'ep-2': servantsOfTwoMasters, 'ep-3': tomorrowIsTomorrow, shogun: show(2) };
     api.alert.mockReset().mockResolvedValue(undefined);
@@ -163,6 +184,117 @@ beforeEach(() => {
         ? { nextItem: { id: 'ep-1', title: 'Anjin', type: 'Episode', seasonNumber: 2, episodeNumber: 1 }, relatedLists: [] }
         : { nextItem: { id: 'ep-2', title: 'Servants of Two Masters', type: 'Episode', seasonNumber: 1, episodeNumber: 2 }, relatedLists: [] }));
     api.getMediaItem.mockReset().mockImplementation(fromItems);
+});
+
+describe('the trailer in place of the backdrop', () => {
+    const dune: MediaItem = {
+        id: 'dune', title: 'Dune', type: 'Movie', overview: 'A noble family becomes embroiled in a war.', libraryId: 'movies', collectionIds: [],
+        extras: [
+            { id: 'featurette', title: 'Making Dune', extraType: 'Featurette' },
+            { id: 'dune-trailer', title: 'Trailer', extraType: 'Trailer' },
+        ],
+    };
+    const other: PlayableMedia = { id: 'other', title: 'Something else', streamUrl: '/play/other' };
+
+    const openDune = (currentMedia: PlayableMedia | null = null) => {
+        items = { ...items, dune };
+        const page = (playing: PlayableMedia | null) => (
+            <PlayerContext.Provider value={{ ...player, currentMedia: playing, isPlaying: false }}>
+                <MemoryRouter initialEntries={['/media/dune']}>
+                    <Routes>
+                        <Route path="/media/:id" element={<MediaDetailsPage />} />
+                    </Routes>
+                </MemoryRouter>
+            </PlayerContext.Provider>
+        );
+        const view = render(page(currentMedia));
+        return { setCurrentMedia: (playing: PlayableMedia | null) => view.rerender(page(playing)) };
+    };
+
+    it('hands the title its own trailer while nothing else is playing', async () => {
+        openDune();
+        await screen.findByRole('banner');
+
+        expect(backdrop.last).toEqual(expect.objectContaining({ extraId: 'dune-trailer', active: true }));
+    });
+
+    it('keeps the backdrop image on a device whose settings turn trailers off', async () => {
+        backdrop.autoPlay = false;
+        openDune();
+        await screen.findByRole('banner');
+
+        expect(backdrop.last?.extraId).toBeUndefined();
+    });
+
+    it('holds the trailer while anything is in the player, paused or not', async () => {
+        const { setCurrentMedia } = openDune(other);
+        await screen.findByRole('banner');
+        expect(backdrop.last?.active).toBe(false);
+
+        setCurrentMedia(null);
+        expect(backdrop.last?.active).toBe(true);
+    });
+
+    it('holds the trailer from the moment Play is pressed, before the player has the title', async () => {
+        const started = deferred<{ sessionId: string; streamUrl: string }>();
+        api.startSession.mockReturnValue(started.promise);
+        openDune();
+        fireEvent.click(await screen.findByRole('button', { name: /^Play(?! trailer)/ }));
+
+        await waitFor(() => expect(backdrop.last?.active).toBe(false));
+
+        await act(async () => { started.resolve({ sessionId: 'session', streamUrl: '/play' }); });
+        expect(playMedia).toHaveBeenCalled();
+    });
+});
+
+describe('the Play trailer button', () => {
+    const linked = { videoKey: 'yt-key', name: 'Official Trailer', site: 'YouTube', type: 'Trailer', isOfficial: true };
+    const movie = (fields: Partial<MediaItem>): MediaItem => ({
+        id: 'dune', title: 'Dune', type: 'Movie', overview: 'A noble family becomes embroiled in a war.', libraryId: 'movies', collectionIds: [], ...fields,
+    });
+
+    const openMovie = async (fields: Partial<MediaItem>) => {
+        items = { ...items, dune: movie(fields) };
+        openPage('/media/dune');
+        await screen.findByRole('banner');
+    };
+
+    beforeEach(() => {
+        extraSession.start.mockReset().mockResolvedValue({ sessionId: 'extra-session', streamUrl: '/play/extra' });
+    });
+
+    it('plays the title\'s own trailer file before its linked trailer', async () => {
+        await openMovie({
+            extras: [{ id: 'featurette', title: 'Making Dune', extraType: 'Featurette' }, { id: 'dune-trailer', title: 'Teaser', extraType: 'Trailer' }],
+            videos: [linked],
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+
+        await waitFor(() => expect(playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'dune-trailer', isExtra: true, streamUrl: '/play/extra' })));
+        expect(extraSession.start).toHaveBeenCalledWith('dune-trailer');
+        expect(screen.queryByTitle('Official Trailer')).not.toBeInTheDocument();
+    });
+
+    it('opens the linked trailer when the title has no trailer file', async () => {
+        await openMovie({ extras: [{ id: 'featurette', title: 'Making Dune', extraType: 'Featurette' }], videos: [linked] });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+
+        expect(extraSession.start).not.toHaveBeenCalled();
+        expect(playMedia).not.toHaveBeenCalled();
+        expect(await screen.findByTitle('Official Trailer')).toBeInTheDocument();
+    });
+
+    it('is shown for a trailer file alone and hidden with no trailer at all', async () => {
+        await openMovie({ extras: [{ id: 'dune-trailer', title: 'Teaser', extraType: 'Trailer' }], videos: [] });
+        expect(screen.getByRole('button', { name: 'Play trailer' })).toBeInTheDocument();
+
+        cleanup();
+        await openMovie({ extras: [], videos: [] });
+        expect(screen.queryByRole('button', { name: 'Play trailer' })).not.toBeInTheDocument();
+    });
 });
 
 describe('a season page', () => {
@@ -379,7 +511,7 @@ describe('a one-season show', () => {
     });
 
     it("opens the show's own page from the Show pill, with its season in a Seasons row", async () => {
-        openPage('/media/shogun');
+        const { container } = openPage('/media/shogun');
 
         const pills = await screen.findByRole('navigation', { name: 'Seasons' });
         expect(within(pills).getAllByRole('button').map(pill => pill.textContent)).toEqual(['Show', 'Season 1']);
@@ -389,8 +521,9 @@ describe('a one-season show', () => {
         expect(await screen.findByText('Seasons')).toBeInTheDocument();
         expect(screen.queryByText('Episodes')).toBeNull();
         expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+        expect(within(screen.getByRole('navigation', { name: 'Seasons' })).getByRole('button', { name: 'Show: Shōgun' })).toHaveAttribute('aria-current', 'page');
 
-        fireEvent.click(screen.getByText('Season 1'));
+        fireEvent.click(seasonTile(container, 'Season 1'));
 
         await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-1'));
     });
@@ -399,16 +532,37 @@ describe('a one-season show', () => {
 describe('a show page', () => {
     it("shows a one-season show's season in its Seasons row, as for any show", async () => {
         items.shogun = show(1);
-        openPage('/media/shogun', ShowPageState);
+        const { container } = openPage('/media/shogun', ShowPageState);
 
         expect(await screen.findByText('Seasons')).toBeInTheDocument();
         expect(screen.queryByText('Episodes')).toBeNull();
         expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
         expect(api.getMediaItem).not.toHaveBeenCalledWith('season-1');
 
-        fireEvent.click(screen.getByText('Season 1'));
+        fireEvent.click(seasonTile(container, 'Season 1'));
 
         await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-1'));
+    });
+
+    // The pills a season page has, with the show's own pill lit: a season is
+    // one click away, and Back comes back to the show.
+    it('has the season pills at the top, with the Show pill lit first', async () => {
+        openPage('/media/shogun');
+
+        const pills = await screen.findByRole('navigation', { name: 'Seasons' });
+        expect(within(screen.getByRole('banner')).getByRole('navigation', { name: 'Seasons' })).toBe(pills);
+        expect(within(pills).getAllByRole('button').map(pill => pill.textContent)).toEqual(['Show', 'Season 1', 'Season 2']);
+        const showPill = within(pills).getByRole('button', { name: 'Show: Shōgun' });
+        expect(showPill).toHaveAttribute('aria-current', 'page');
+        expect(within(pills).getByRole('button', { name: 'Season 1' })).not.toHaveAttribute('aria-current');
+
+        fireEvent.click(showPill);
+        expect(screen.getByTestId('address')).toHaveTextContent('/media/shogun');
+
+        fireEvent.click(within(pills).getByRole('button', { name: 'Season 2' }));
+
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-2'));
+        expect(await screen.findByRole('button', { name: 'Play S2 E1' })).toBeInTheDocument();
     });
 
     it('keeps the Seasons row for a show with more than one season', async () => {

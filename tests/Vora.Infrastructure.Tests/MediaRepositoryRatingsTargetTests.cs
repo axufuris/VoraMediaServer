@@ -94,6 +94,24 @@ public class MediaRepositoryRatingsTargetTests
     }
 
     [Fact]
+    public async Task A_rating_from_a_switched_off_provider_is_no_reason_to_look_an_item_up()
+    {
+        using var db = NewContext();
+        var libraryId = SeedLibrary(db, "tmdb_rating", "mdblist_rotten_tomatoes");
+        var bothSet = AddMovie(db, libraryId, "Both", 7m, 80m);
+        var missingSecond = AddMovie(db, libraryId, "MissingRT", 7m, null);
+        var missingFirst = AddMovie(db, libraryId, "MissingTmdb", null, 80m);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+
+        var ids = (await repo.GetMediaIdsMissingRatingsAsync(libraryId, switchedOffProviderIds: new HashSet<string> { "mdblist_rotten_tomatoes" })).ToHashSet();
+
+        ids.Should().BeEquivalentTo([missingFirst.Id]);
+        Assert.DoesNotContain(missingSecond.Id, ids);
+        Assert.DoesNotContain(bothSet.Id, ids);
+    }
+
+    [Fact]
     public async Task Returns_empty_when_the_library_configures_no_rating_providers()
     {
         using var db = NewContext();
@@ -203,6 +221,19 @@ public class MediaRepositoryRatingsTargetTests
         var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
 
         (await repo.GetEpisodeIdsToRateAsync(library.Id, missingOnly: false)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task No_episode_is_rated_while_both_of_its_librarys_providers_are_switched_off()
+    {
+        using var db = NewContext();
+        var library = SeedEpisodes(db);
+        var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var off = new HashSet<string> { "omdb_imdb", "tmdb_rating" };
+
+        (await repo.GetEpisodeIdsToRateAsync(library.Id, missingOnly: false, switchedOffProviderIds: off)).Should().BeEmpty();
+        (await repo.GetEpisodeIdsToRateAsync(library.Id, missingOnly: true, switchedOffProviderIds: off)).Should().BeEmpty();
+        (await repo.GetMediaIdsMissingRatingsAsync(library.Id, switchedOffProviderIds: off)).Should().BeEmpty();
     }
 
     [Fact]

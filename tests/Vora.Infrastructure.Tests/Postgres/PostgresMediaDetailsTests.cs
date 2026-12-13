@@ -88,6 +88,7 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
     {
         vm.CollectionIds = vm.CollectionIds.Order().ToList();
         vm.Videos = vm.Videos.OrderBy(v => v.Type != "Trailer").ThenBy(v => v.VideoKey).ToList();
+        vm.Extras = vm.Extras.OrderBy(e => e.ExtraType).ThenBy(e => e.Title, StringComparer.Ordinal).ThenBy(e => e.Id).ToList();
         vm.MediaParts = vm.MediaParts.OrderBy(p => p.Id).ToList();
         foreach (var part in vm.MediaParts)
         {
@@ -303,6 +304,29 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         db.AddRange(library, movie);
         await db.SaveChangesAsync(Ct);
         return movie.Id;
+    }
+
+    [Fact]
+    public async Task Local_extras_list_trailers_first_then_the_other_kinds_in_order()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var movieId = await SeedMovieAsync();
+        await using (var db = database.NewContext())
+        {
+            db.AddRange(
+                new MediaExtra { MediaItemId = movieId, Title = "Gag Reel", ExtraType = MediaExtraType.Other },
+                new MediaExtra { MediaItemId = movieId, Title = "On Set", ExtraType = MediaExtraType.BehindTheScenes },
+                new MediaExtra { MediaItemId = movieId, Title = "Teaser", ExtraType = MediaExtraType.Trailer },
+                new MediaExtra { MediaItemId = movieId, Title = "Building the Ship", ExtraType = MediaExtraType.Featurette },
+                new MediaExtra { MediaItemId = movieId, Title = "Final Trailer", ExtraType = MediaExtraType.Trailer });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var details = await DetailsAsync(movieId) ?? throw new InvalidOperationException("The movie's page did not load.");
+
+        details.Extras.Select(extra => extra.ExtraType).Should().Equal(
+            MediaExtraType.Trailer, MediaExtraType.Trailer, MediaExtraType.Featurette, MediaExtraType.BehindTheScenes, MediaExtraType.Other);
+        details.Extras[0].Title.Should().Be("Final Trailer");
     }
 
     [Fact]

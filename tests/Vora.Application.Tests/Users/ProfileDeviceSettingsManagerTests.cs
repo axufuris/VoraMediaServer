@@ -8,7 +8,7 @@ namespace Vora.Application.Tests.Users;
 
 public class ProfileDeviceSettingsManagerTests
 {
-    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 10, true, false, true, true);
+    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 10, true, false, true, true, false);
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IClientDefaultsManager _defaults = Substitute.For<IClientDefaultsManager>();
@@ -36,7 +36,7 @@ public class ProfileDeviceSettingsManagerTests
     private static SaveProfileDeviceSettingsRequest Request(params string[] deviceIds) => new()
     {
         DeviceIds = deviceIds.Length == 0 ? null : deviceIds.ToList(),
-        Settings = new DeviceSettings(40, 2160, 5, 2, false, false, false, false).ToViewModel()
+        Settings = new DeviceSettings(40, 2160, 5, 2, false, false, false, false, true).ToViewModel()
     };
 
     [Fact]
@@ -46,7 +46,7 @@ public class ProfileDeviceSettingsManagerTests
 
         var playback = await _manager.GetPlaybackAsync(_profileId, "tv");
 
-        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 10, false, false, true, true));
+        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 10, false, false, true, true, false));
         playback.MaxAudioChannels.Should().Be(6);
     }
 
@@ -59,6 +59,17 @@ public class ProfileDeviceSettingsManagerTests
 
         playback.Settings.ConfirmExit.Should().BeFalse();
         playback.Settings.Bitrate.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task A_device_that_turned_trailers_on_keeps_them_over_a_default_that_is_off()
+    {
+        _users.GetProfileDevicePlaybackPrefsAsync(_profileId, "tv").Returns("""{"bitrate":4,"autoPlayTrailers":true}""");
+
+        var playback = await _manager.GetPlaybackAsync(_profileId, "tv");
+
+        playback.Settings.AutoPlayTrailers.Should().BeTrue();
+        playback.Settings.ConfirmExit.Should().BeTrue();
     }
 
     [Fact]
@@ -95,6 +106,7 @@ public class ProfileDeviceSettingsManagerTests
         blob["bitrate"]!.GetValue<int>().Should().Be(40);
         blob["maxAudioChannels"]!.GetValue<int>().Should().Be(6);
         blob["confirmExit"]!.GetValue<bool>().Should().BeFalse();
+        blob["autoPlayTrailers"]!.GetValue<bool>().Should().BeTrue();
         await _notifier.Received(1).NotifyClientSettingsChangedAsync(_profileId);
     }
 

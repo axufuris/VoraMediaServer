@@ -384,6 +384,13 @@ public partial class MediaRepository : IMediaRepository
         return new Vora.Application.Media.Dtos.TitleOwnerDto(titleId, matchedByHand);
     }
 
+    public Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath) =>
+        _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.FilePath == filePath && p.MediaItem is Movie && p.MediaItem.LibraryId == libraryId)
+            .Select(p => p.MediaItemId)
+            .FirstOrDefaultAsync();
+
     public async Task<LocalMediaSourceDto?> GetLocalMediaSourceAsync(Guid mediaItemId)
     {
         var item = await _context.MediaItems.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mediaItemId);
@@ -1088,7 +1095,7 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null)
+    public async Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null, IReadOnlySet<string>? switchedOffProviderIds = null)
     {
         var providers = await _context.MediaLibraries
             .AsNoTracking()
@@ -1097,8 +1104,8 @@ public partial class MediaRepository : IMediaRepository
             .FirstOrDefaultAsync();
         if (providers == null) return Array.Empty<Guid>();
 
-        var wantsRating1 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating1ProviderId);
-        var wantsRating2 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating2ProviderId);
+        var wantsRating1 = IsWanted(providers.ThirdPartyRating1ProviderId, switchedOffProviderIds);
+        var wantsRating2 = IsWanted(providers.ThirdPartyRating2ProviderId, switchedOffProviderIds);
         if (!wantsRating1 && !wantsRating2) return Array.Empty<Guid>();
 
         // Skip items we already consulted the provider for recently and that still
@@ -1119,13 +1126,16 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync();
     }
 
+    private static bool IsWanted(string? providerId, IReadOnlySet<string>? switchedOffProviderIds) =>
+        !string.IsNullOrWhiteSpace(providerId) && switchedOffProviderIds?.Contains(providerId) != true;
+
     private static string? SourceNameOf(string? providerId, IReadOnlyDictionary<string, string>? ratingSourceNames) =>
         providerId != null && ratingSourceNames != null && ratingSourceNames.TryGetValue(providerId, out var name) ? name : null;
 
     private static readonly Expression<Func<Episode, bool>> FoundByAnIdOfItsOwn =
         e => (e.ImdbId != null && e.ImdbId != "") || (e.TvdbId != null && e.TvdbId != "");
 
-    public async Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null)
+    public async Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null, IReadOnlySet<string>? switchedOffProviderIds = null)
     {
         var providers = await _context.MediaLibraries
             .AsNoTracking()
@@ -1134,8 +1144,8 @@ public partial class MediaRepository : IMediaRepository
             .FirstOrDefaultAsync();
         if (providers == null) return [];
 
-        var wantsRating1 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating1ProviderId);
-        var wantsRating2 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating2ProviderId);
+        var wantsRating1 = IsWanted(providers.ThirdPartyRating1ProviderId, switchedOffProviderIds);
+        var wantsRating2 = IsWanted(providers.ThirdPartyRating2ProviderId, switchedOffProviderIds);
         if (!wantsRating1 && !wantsRating2) return [];
 
         var episodes = _context.Set<Episode>()
@@ -1441,6 +1451,46 @@ public partial class MediaRepository : IMediaRepository
     {
         await _context.MediaExtras.AddAsync(extra);
         await _context.SaveChangesAsync();
+    }
+
+    public Task<List<string>> GetTvShowExtraFilePathsAsync(Guid libraryId) =>
+        _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.MediaExtra != null && p.MediaExtra.MediaItem is TvShow && p.MediaExtra.MediaItem.LibraryId == libraryId)
+            .Select(p => p.FilePath)
+            .ToListAsync();
+
+    public async Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile)
+    {
+        var files = seasonByFile.Keys.ToList();
+        var parts = await _context.MediaParts
+            .Include(p => p.MediaExtra)
+            .Where(p => files.Contains(p.FilePath) && p.MediaExtra != null && p.MediaExtra.MediaItem is TvShow && p.MediaExtra.MediaItem.LibraryId == libraryId)
+            .ToListAsync();
+        if (parts.Count == 0) return 0;
+
+        var showIds = parts.Select(p => p.MediaExtra?.MediaItemId).OfType<Guid>().Distinct().ToList();
+        var seasons = await _context.Set<Season>()
+            .AsNoTracking()
+            .Where(s => showIds.Contains(s.TvShowId))
+            .OrderBy(s => s.MissingSince != null)
+            .Select(s => new { s.Id, s.TvShowId, s.SeasonNumber })
+            .ToListAsync();
+
+        var moved = 0;
+        foreach (var part in parts)
+        {
+            if (part.MediaExtra is not { } extra || !seasonByFile.TryGetValue(part.FilePath, out var seasonNumber)) continue;
+
+            var season = seasons.FirstOrDefault(s => s.TvShowId == extra.MediaItemId && s.SeasonNumber == seasonNumber);
+            if (season == null) continue;
+
+            extra.MediaItemId = season.Id;
+            moved++;
+        }
+
+        if (moved > 0) await _context.SaveChangesAsync();
+        return moved;
     }
 
     public Task<List<string>> GetFirstEpisodeFilePathsAsync(Guid libraryId) =>

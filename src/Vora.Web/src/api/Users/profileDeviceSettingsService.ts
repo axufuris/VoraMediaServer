@@ -10,6 +10,7 @@ export interface ClientPlaybackSettings {
     soundOnNavOpen: boolean;
     soundOnMove: boolean;
     confirmExit: boolean;
+    autoPlayTrailers: boolean;
 }
 
 export interface ClientSettingsBlobs {

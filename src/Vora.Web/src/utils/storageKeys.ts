@@ -12,6 +12,7 @@ export const StorageKeys = {
     calendarViewMode: 'calendar_view_mode_v2',
     sidebarCollapsed: 'sidebar_collapsed',
     sidebarPinned: 'sidebar_pinned',
+    trailerMuted: 'trailer_muted',
     desktopMpvNoticeDismissed: 'desktop_mpv_notice_dismissed',
     musicSubTab: 'music_sub_tab',
     nowPlayingLyrics: 'now_playing_lyrics',

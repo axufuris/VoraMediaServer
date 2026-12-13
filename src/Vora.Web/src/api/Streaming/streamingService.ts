@@ -1,5 +1,5 @@
 import { apiClient } from '../client';
-import type { DeviceCapabilities } from '../../utils/hardwareScanner';
+import { scanDeviceCapabilities, type DeviceCapabilities } from '../../utils/hardwareScanner';
 import { playbackCapabilities } from '../../utils/desktopCapabilities';
 import { knownConnectionKbps, measureConnection, type SampleTiming } from '../../utils/connectionSpeed';
 
@@ -203,6 +203,22 @@ export const streamingService = {
         }, { serverId });
 
         return response.data as StartSessionResponse;
+    },
+    // A trailer played inside the page, in place of a title page's backdrop:
+    // the browser plays it even in Vora Desktop, whose own player is mpv. As a
+    // preview it never ends what else this device is playing, and the server
+    // answers 204 rather than transcode it, so the page keeps its image.
+    startExtraPreview: async (extraId: string, serverId?: string): Promise<StartSessionResponse | null> => {
+        const capabilities = { ...await scanDeviceCapabilities(serverId), measuredBandwidthKbps: knownConnectionKbps(serverId) };
+
+        const response = await apiClient.post('/streaming/start-extra', {
+            extraId,
+            startPosition: 0,
+            capabilities,
+            preview: true
+        }, { serverId });
+
+        return response.status === 204 ? null : response.data as StartSessionResponse;
     },
     pingSession: async (sessionId: string, currentPosition: number, duration: number, isPaused: boolean, serverId?: string) => {
         const safeDuration = Number.isFinite(duration) ? duration : 0;

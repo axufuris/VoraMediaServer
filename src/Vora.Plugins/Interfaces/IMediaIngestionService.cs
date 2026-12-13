@@ -41,6 +41,8 @@ public interface IMediaIngestionService
 
     Task AddMediaPartAsync(MediaItemHandle item, string filePath, string? resolution, string? edition = null, bool syncEdition = true);
 
-    Task AttachLocalExtraAsync(LibraryHandle library, string parentTitle, int? parentYear, string filePath, string extraType, string title);
-    Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, string filePath, string extraType, string title);
+    Task AttachLocalExtraAsync(LibraryHandle library, string? featurePath, string parentTitle, int? parentYear, string filePath, string extraType, string title);
+    Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, int? seasonNumber, string filePath, string extraType, string title);
+    Task<List<string>> GetTvShowExtraFilePathsAsync(LibraryHandle library);
+    Task MoveTvShowExtrasToSeasonsAsync(LibraryHandle library, IReadOnlyDictionary<string, int> seasonByFile);
 }

@@ -38,7 +38,8 @@ public class PostgresSeasonRatingsTests(PostgresDatabase database) : IClassFixtu
             [Provider("omdb_imdb", Imdb), Provider("tmdb_rating", "TMDB", scoreComesWithMetadataFrom: "tmdb_metadata")],
             [],
             Substitute.For<ILocalMediaReader>(),
-            Substitute.For<IVideoFrameArtworkService>());
+            Substitute.For<IVideoFrameArtworkService>(),
+            Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>());
         return new SeasonRatingsRefresher(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()),
             new MediaRepository(NullLogger<MediaRepository>.Instance, db),

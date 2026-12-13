@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { serializePlaybackPrefs, storePlaybackPrefs, type StoredPlaybackPrefs } from './playbackPrefs';
+import { readAutoPlayTrailers, serializePlaybackPrefs, storePlaybackPrefs, type StoredPlaybackPrefs } from './playbackPrefs';
 
-const prefs: StoredPlaybackPrefs = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, seekStepSeconds: 30, volumeStepPercent: 2 };
+const prefs: StoredPlaybackPrefs = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, seekStepSeconds: 30, volumeStepPercent: 2, autoPlayTrailers: true };
 
 beforeEach(() => localStorage.clear());
 
 describe('playback prefs kept on this device', () => {
-    it('are the five settings the readers look for, in one order', () => {
-        expect(serializePlaybackPrefs(prefs)).toBe('{"bitrate":20,"maxResolution":1080,"maxAudioChannels":6,"seekStepSeconds":30,"volumeStepPercent":2}');
+    it('are the six settings the readers look for, in one order', () => {
+        expect(serializePlaybackPrefs(prefs)).toBe('{"bitrate":20,"maxResolution":1080,"maxAudioChannels":6,"seekStepSeconds":30,"volumeStepPercent":2,"autoPlayTrailers":true}');
     });
 
     it('leave out whatever else the server sends beside them', () => {
@@ -28,5 +28,27 @@ describe('playback prefs kept on this device', () => {
 
         expect(storePlaybackPrefs('p', 'd', prefs)).toBe(true);
         expect(JSON.parse(localStorage.getItem('playback_prefs_p_d') ?? '')).toEqual(prefs);
+    });
+});
+
+describe('whether trailers play on this device', () => {
+    it('follow what the server last sent for the profile and device', () => {
+        storePlaybackPrefs('p', 'd', { ...prefs, autoPlayTrailers: false });
+
+        expect(readAutoPlayTrailers('p', 'd')).toBe(false);
+        expect(readAutoPlayTrailers('other', 'd')).toBe(true);
+    });
+
+    it('read as on before anything is saved, from an older build, or from a broken value', () => {
+        expect(readAutoPlayTrailers('p', 'd')).toBe(true);
+
+        localStorage.setItem('playback_prefs_p_d', '{"bitrate":20}');
+        expect(readAutoPlayTrailers('p', 'd')).toBe(true);
+
+        localStorage.setItem('playback_prefs_p_d', '0');
+        expect(readAutoPlayTrailers('p', 'd')).toBe(true);
+
+        localStorage.setItem('playback_prefs_p_d', '{not json');
+        expect(readAutoPlayTrailers('p', 'd')).toBe(true);
     });
 });

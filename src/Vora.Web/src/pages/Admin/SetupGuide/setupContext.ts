@@ -37,6 +37,7 @@ export const PLUGIN_FIELDS = {
     omdb: ['api_key'],
     mdbList: ['api_key'],
     openSubtitles: ['api_key', 'default_languages'],
+    listenBrainz: ['read_token'],
     lastFm: ['api_key', 'api_secret'],
     genius: ['access_token'],
 } as const satisfies Record<string, readonly string[]>;

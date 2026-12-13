@@ -230,7 +230,7 @@ public class MetadataManagerTests
         var idA = Guid.NewGuid();
         var idB = Guid.NewGuid();
         // Non-force ratings refresh targets only items still missing a rating.
-        _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>()).Returns(new[] { idA, idB });
+        _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<IReadOnlySet<string>?>()).Returns(new[] { idA, idB });
         // GetForRatingsRefreshAsync returns null for both → RefreshRatingsAsync no-ops
         _media.GetForRatingsRefreshAsync(Arg.Any<Guid>()).Returns((Vora.Domain.Entities.Media.MediaItem?)null);
 
@@ -245,14 +245,14 @@ public class MetadataManagerTests
     public async Task A_library_ratings_pass_first_sets_its_seasons_from_their_own_scores()
     {
         var libId = Guid.NewGuid();
-        _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>()).Returns(Array.Empty<Guid>());
+        _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<IReadOnlySet<string>?>()).Returns(Array.Empty<Guid>());
 
         await _manager.TriggerLibraryRatingsRefreshAsync(libId, cancellationToken: TestContext.Current.CancellationToken);
 
         Received.InOrder(() =>
         {
             _seasonRatings.RefreshLibraryAsync(libId);
-            _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>());
+            _media.GetMediaIdsMissingRatingsAsync(libId, Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<IReadOnlySet<string>?>());
         });
     }
 

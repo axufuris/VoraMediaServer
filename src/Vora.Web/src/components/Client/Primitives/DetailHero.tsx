@@ -9,6 +9,11 @@ export type DetailHeroPosterShape = 'poster' | 'still';
 
 interface DetailHeroProps {
     backdropSrc?: string | null;
+    // Plays in place of the backdrop image, inside its edge fade.
+    backdropVideo?: ReactNode;
+    // Controls for that video (its mute button), over the backdrop's top
+    // right corner.
+    backdropControls?: ReactNode;
     transitionKey?: string | number;
     posterSrc?: string | null;
     posterShape?: DetailHeroPosterShape;
@@ -183,7 +188,7 @@ export function HeroCredits({ directors, genres, studios }: {
 // CinematicBackdrop's 'edge' mask) so it melts into the page instead of ending
 // on a hard line.
 export default function DetailHero({
-    backdropSrc, transitionKey, posterSrc, posterShape = 'poster',
+    backdropSrc, backdropVideo, backdropControls, transitionKey, posterSrc, posterShape = 'poster',
     eyebrow, title, logoUrl, titleSuffix, subtitle,
     chips, ratings, credits, actions, notice, overview, overviewLines, topContent, steady, techChips,
 }: DetailHeroProps) {
@@ -204,7 +209,9 @@ export default function DetailHero({
                     parallax
                     fill
                     transitionKey={transitionKey}
-                />
+                >
+                    {backdropVideo}
+                </CinematicBackdrop>
             </div>
 
             <div
@@ -308,6 +315,12 @@ export default function DetailHero({
                     </div>
                 </div>
             </div>
+
+            {backdropControls && (
+                <div data-testid="hero-backdrop-controls" className="absolute right-12 top-6 z-20 flex gap-2 max-md:right-4 max-md:top-4">
+                    {backdropControls}
+                </div>
+            )}
         </header>
     );
 }

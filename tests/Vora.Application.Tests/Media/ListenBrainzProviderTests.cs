@@ -132,6 +132,93 @@ public class ListenBrainzProviderTests
         result.TopAlbums.Should().BeEmpty();
     }
 
+    private const string KarmaPolice = "9e2ad5bc-c6f9-40d2-a36f-3122ee2072a3";
+    private const string NoListens = "00000000-0000-0000-0000-0000000000aa";
+    private const string OkComputer = "b1392450-e666-3926-a536-22c65f834433";
+
+    private static (HttpStatusCode, string) ById(HttpRequestMessage request)
+    {
+        var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+        if (path == "/1/popularity/artist") return (HttpStatusCode.OK, ArtistTotals);
+        if (path == "/1/popularity/recording") return (HttpStatusCode.OK, $$"""
+            [{"recording_mbid":"{{KarmaPolice}}","total_listen_count":3890683,"total_user_count":283512},
+             {"recording_mbid":"{{NoListens}}","total_listen_count":null,"total_user_count":null}]
+            """);
+        if (path == "/1/popularity/release-group") return (HttpStatusCode.OK, $$"""
+            [{"release_group_mbid":"{{OkComputer}}","total_listen_count":1781830,"total_user_count":25280}]
+            """);
+        return (HttpStatusCode.Unauthorized, AuthRequired);
+    }
+
+    [Fact]
+    public async Task Without_a_token_tagged_songs_and_albums_are_looked_up_by_id_and_the_top_lists_are_not_asked()
+    {
+        var (provider, handler) = Provider(ById);
+        var query = new ArtistQuery("Radiohead", Radiohead)
+        {
+            RecordingMusicBrainzIds = new[] { KarmaPolice.ToUpperInvariant(), NoListens, "not-an-id", KarmaPolice },
+            ReleaseGroupMusicBrainzIds = new[] { OkComputer },
+        };
+
+        var result = await provider.GetArtistPopularityAsync(query, 100, 50, TestContext.Current.CancellationToken);
+
+        result.TopTracks.Select(t => (t.MusicBrainzId, t.Listeners, t.Plays)).Should().Equal((KarmaPolice, 283_512L, 3_890_683L));
+        result.TopAlbums.Select(a => (a.MusicBrainzId, a.Plays)).Should().Equal((OkComputer, 1_781_830L));
+        handler.Requests.Select(r => r.Url).Should().Equal(
+            "https://api.listenbrainz.org/1/popularity/artist",
+            "https://api.listenbrainz.org/1/popularity/recording",
+            "https://api.listenbrainz.org/1/popularity/release-group");
+        handler.Requests[1].Body.Should().Be($$"""{"recording_mbids":["{{KarmaPolice}}","{{NoListens}}"]}""");
+        handler.Requests[2].Body.Should().Be($$"""{"release_group_mbids":["{{OkComputer}}"]}""");
+        handler.Requests.Select(r => r.Authorization).Should().AllSatisfy(a => a.Should().BeNull());
+    }
+
+    [Fact]
+    public async Task With_a_token_the_top_lists_follow_the_id_figures()
+    {
+        var (provider, handler) = Provider(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            return path.StartsWith("/1/popularity/top-") ? Happy(request) : ById(request);
+        }, configuredToken: "admin-token");
+        var query = new ArtistQuery("Radiohead", Radiohead) { RecordingMusicBrainzIds = new[] { KarmaPolice } };
+
+        var result = await provider.GetArtistPopularityAsync(query, 100, 50, TestContext.Current.CancellationToken);
+
+        result.TopTracks.Select(t => (t.Name, t.MusicBrainzId)).Should().Equal(
+            ("", KarmaPolice), ("Karma Police", KarmaPolice), ("Paranoid Android", "9f9cf187-d6f9-437f-9d98-d59cdbd52757"));
+        result.TopAlbums.Select(a => a.Name).Should().Equal("In Rainbows", "OK Computer");
+        handler.Requests.Should().HaveCount(4);
+    }
+
+    [Fact]
+    public async Task More_ids_than_one_request_takes_are_sent_in_batches()
+    {
+        var (provider, handler) = Provider(ById);
+        var ids = Enumerable.Range(0, ListenBrainzListeningDataProvider.MaxIdsPerRequest + 1).Select(_ => Guid.NewGuid().ToString()).ToArray();
+
+        await provider.GetArtistPopularityAsync(new ArtistQuery("Radiohead", Radiohead) { RecordingMusicBrainzIds = ids }, 100, 50, TestContext.Current.CancellationToken);
+
+        var batches = handler.Requests.Where(r => r.Url.EndsWith("/1/popularity/recording"))
+            .Select(r => JsonDocument.Parse(r.Body!).RootElement.GetProperty("recording_mbids").GetArrayLength())
+            .ToList();
+        batches.Should().Equal(ListenBrainzListeningDataProvider.MaxIdsPerRequest, 1);
+    }
+
+    [Fact]
+    public async Task A_failed_id_lookup_leaves_the_artist_its_totals()
+    {
+        var (provider, _) = Provider(request =>
+            request.RequestUri?.AbsolutePath == "/1/popularity/artist" ? (HttpStatusCode.OK, ArtistTotals) : (HttpStatusCode.ServiceUnavailable, "{}"));
+
+        var result = await provider.GetArtistPopularityAsync(
+            new ArtistQuery("Radiohead", Radiohead) { RecordingMusicBrainzIds = new[] { KarmaPolice } }, 100, 50, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(PopularityLookupOutcome.Found);
+        result.Listeners.Should().Be(712_345);
+        result.TopTracks.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task An_artist_without_a_musicbrainz_id_is_not_found_and_costs_no_call()
     {

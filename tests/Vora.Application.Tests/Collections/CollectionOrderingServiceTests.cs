@@ -4,6 +4,7 @@ using Vora.Application.Collections;
 using Vora.Application.Collections.Dtos;
 using Vora.Application.Media;
 using Vora.Application.Media.Dtos;
+using Vora.Application.Settings;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
@@ -16,6 +17,7 @@ public class CollectionOrderingServiceTests
     private readonly ICollectionRepository _repo;
     private readonly IMediaRepository _mediaRepo;
     private readonly IClientNotifier _notifier;
+    private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly CollectionOrderingService _service;
     private readonly List<IChronologyProvider> _providers;
 
@@ -27,7 +29,7 @@ public class CollectionOrderingServiceTests
             .Returns(new Dictionary<Guid, SeasonShowInfoDto>());
         _notifier = Substitute.For<IClientNotifier>();
         _providers = new List<IChronologyProvider>();
-        _service = new CollectionOrderingService(_repo, _mediaRepo, _providers, _notifier, NullLogger<CollectionOrderingService>.Instance);
+        _service = new CollectionOrderingService(_repo, _mediaRepo, _providers, _notifier, _settings, NullLogger<CollectionOrderingService>.Instance);
     }
 
     [Fact]
@@ -127,6 +129,41 @@ public class CollectionOrderingServiceTests
 
         await _repo.Received(1).UpdateChronologySignatureAsync(collectionId, signature);
         await _repo.DidNotReceive().TouchChronologySyncedAtAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task A_switched_off_chronology_provider_is_not_asked()
+    {
+        var collectionId = Guid.NewGuid();
+        var provider = SwitchedOffProvider(collectionId);
+
+        await _service.ApplyChronologicalOrderAsync(collectionId, cancellationToken: TestContext.Current.CancellationToken);
+
+        provider.LastItems.Should().BeNull();
+        await _repo.DidNotReceive().GetCollectionItemsWithMediaAsync(Arg.Any<Guid>());
+        await _repo.DidNotReceive().UpdateCollectionItemsAsync(Arg.Any<IEnumerable<CollectionItem>>());
+    }
+
+    [Fact]
+    public async Task A_timeline_sync_asked_for_while_its_provider_is_switched_off_says_so()
+    {
+        var collectionId = Guid.NewGuid();
+        var provider = SwitchedOffProvider(collectionId);
+
+        var sync = () => _service.ApplyChronologicalOrderAsync(collectionId, force: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        await sync.Should().ThrowAsync<InvalidOperationException>().WithMessage("Capturing is switched off on the Plugins page.");
+        provider.LastItems.Should().BeNull();
+    }
+
+    private CapturingChronologyProvider SwitchedOffProvider(Guid collectionId)
+    {
+        var provider = new CapturingChronologyProvider();
+        _providers.Add(provider);
+        _settings.GetPluginSettingAsync(provider.Id, "is_enabled").Returns("false");
+        _repo.GetChronologyConfigAsync(collectionId)
+            .Returns(new CollectionChronologyConfigDto { Title = "Star Wars", SortProviderId = provider.Id, ChronologyItemsSignature = "stale-signature" });
+        return provider;
     }
 
     [Fact]

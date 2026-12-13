@@ -573,18 +573,43 @@ public class MediaIngestionService : IMediaIngestionService
         if (syncEdition) await _repository.SyncItemEditionFromPartsAsync(item.Value);
     }
 
-    public async Task AttachLocalExtraAsync(LibraryHandle library, string parentTitle, int? parentYear, string filePath, string extraType, string title)
+    public async Task AttachLocalExtraAsync(LibraryHandle library, string? featurePath, string parentTitle, int? parentYear, string filePath, string extraType, string title)
     {
-        var movieId = await _repository.GetMovieIdByTitleAndYearAsync(parentTitle, parentYear, library.Value);
-        if (movieId == null) return;
+        var movieId = (featurePath == null ? null : await _repository.GetMovieOwningFileAsync(library.Value, featurePath))
+            ?? await _repository.GetMovieIdByTitleAndYearAsync(parentTitle, parentYear, library.Value);
+        if (movieId == null)
+        {
+            LogExtraWithoutMovie(filePath, featurePath, parentYear is int year ? $"{parentTitle} ({year})" : parentTitle);
+            return;
+        }
         await CreateAndAnalyzeExtraAsync(movieId.Value, filePath, extraType, title);
     }
 
-    public async Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, string filePath, string extraType, string title)
+    private void LogExtraWithoutMovie(string filePath, string? featurePath, string film)
+    {
+        if (featurePath == null)
+            _logger.LogInformation("Left the extra {FilePath} out of the library: its folder holds no single film, and no movie is {Film}.", filePath, film);
+        else
+            _logger.LogInformation("Left the extra {FilePath} out of the library: no movie holds {FeaturePath} beside it, and none is {Film}.", filePath, featurePath, film);
+    }
+
+    public async Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, int? seasonNumber, string filePath, string extraType, string title)
     {
         var showId = await _repository.GetTvShowIdByTitleAndYearAsync(showTitle, null, library.Value);
         if (showId == null) return;
-        await CreateAndAnalyzeExtraAsync(showId.Value, filePath, extraType, title);
+        var seasonId = seasonNumber is int number ? await _repository.GetSeasonIdByNumberAsync(showId.Value, number) : null;
+        await CreateAndAnalyzeExtraAsync(seasonId ?? showId.Value, filePath, extraType, title);
+    }
+
+    public Task<List<string>> GetTvShowExtraFilePathsAsync(LibraryHandle library) =>
+        _repository.GetTvShowExtraFilePathsAsync(library.Value);
+
+    public async Task MoveTvShowExtrasToSeasonsAsync(LibraryHandle library, IReadOnlyDictionary<string, int> seasonByFile)
+    {
+        if (seasonByFile.Count == 0) return;
+
+        var moved = await _repository.MoveTvShowExtrasToSeasonsAsync(library.Value, seasonByFile);
+        if (moved > 0) _logger.LogInformation("Moved {Count} extra(s) from their show to the season whose folder holds them.", moved);
     }
 
     private async Task CreateAndAnalyzeExtraAsync(Guid parentId, string filePath, string extraType, string title)

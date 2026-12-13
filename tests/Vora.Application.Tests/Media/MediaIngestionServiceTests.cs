@@ -8,6 +8,7 @@ using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Tests.Media;
@@ -239,6 +240,99 @@ public class MediaIngestionServiceTests : IDisposable
             s.SeasonNumber == 3 &&
             s.TvShowId == showHandle.Value &&
             s.LibraryId == library.Value));
+    }
+
+    private const string WouldYouRather = "/movies/Would You Rather (2012)/Would You Rather (2012).mkv";
+    private const string WouldYouRatherTrailer = "/movies/Would You Rather (2012)/Would You Rather (2012)-trailer.mp4";
+
+    [Fact]
+    public async Task A_movie_extra_joins_the_movie_holding_the_film_in_its_folder_whatever_year_the_movie_has()
+    {
+        var libraryId = Guid.NewGuid();
+        var movieId = Guid.NewGuid();
+        _mediaRepo.GetMovieOwningFileAsync(libraryId, WouldYouRather).Returns((Guid?)movieId);
+
+        await _service.AttachLocalExtraAsync(LibraryHandle.FromGuid(libraryId), WouldYouRather, "Would You Rather", 2012, WouldYouRatherTrailer, "Trailer", "Would You Rather (2012)");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == movieId && extra.ExtraType == MediaExtraType.Trailer));
+        await _mediaRepo.DidNotReceive().GetMovieIdByTitleAndYearAsync(Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task A_movie_extra_whose_film_is_not_in_the_library_yet_goes_by_title_and_year()
+    {
+        var movieId = Guid.NewGuid();
+        _mediaRepo.GetMovieIdByTitleAndYearAsync("Would You Rather", 2012, Arg.Any<Guid>()).Returns((Guid?)movieId);
+
+        await _service.AttachLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), WouldYouRather, "Would You Rather", 2012, WouldYouRatherTrailer, "Trailer", "Would You Rather (2012)");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == movieId));
+    }
+
+    [Fact]
+    public async Task A_movie_extra_without_one_film_beside_it_goes_by_title_and_year_alone()
+    {
+        var movieId = Guid.NewGuid();
+        _mediaRepo.GetMovieIdByTitleAndYearAsync("Heat", 1995, Arg.Any<Guid>()).Returns((Guid?)movieId);
+
+        await _service.AttachLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), null, "Heat", 1995, "/movies/Heat (1995)/Heat (1995)-trailer.mkv", "Trailer", "Heat (1995)");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == movieId));
+        await _mediaRepo.DidNotReceive().GetMovieOwningFileAsync(Arg.Any<Guid>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task A_movie_extra_no_movie_holds_is_left_out()
+    {
+        await _service.AttachLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), WouldYouRather, "Would You Rather", 2012, WouldYouRatherTrailer, "Trailer", "Would You Rather (2012)");
+
+        await _mediaRepo.DidNotReceive().AddMediaExtraAsync(Arg.Any<MediaExtra>());
+        await _mediaRepo.DidNotReceive().AddMediaPartAsync(Arg.Any<MediaPart>());
+    }
+
+    [Fact]
+    public async Task An_extra_in_a_season_folder_is_attached_to_that_season()
+    {
+        var showId = Guid.NewGuid();
+        var seasonId = Guid.NewGuid();
+        _mediaRepo.GetTvShowIdByTitleAndYearAsync("Breaking Bad", null, Arg.Any<Guid>()).Returns((Guid?)showId);
+        _mediaRepo.GetSeasonIdByNumberAsync(showId, 2).Returns((Guid?)seasonId);
+
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), "Breaking Bad", 2, "/tv/Breaking Bad/Season 02/Trailers/Season Two.mkv", "Trailer", "Season Two");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == seasonId && extra.ExtraType == MediaExtraType.Trailer && extra.Title == "Season Two"));
+    }
+
+    [Fact]
+    public async Task An_extra_whose_season_is_not_in_the_library_stays_on_the_show()
+    {
+        var showId = Guid.NewGuid();
+        _mediaRepo.GetTvShowIdByTitleAndYearAsync("Breaking Bad", null, Arg.Any<Guid>()).Returns((Guid?)showId);
+        _mediaRepo.GetSeasonIdByNumberAsync(showId, 9).Returns((Guid?)null);
+
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), "Breaking Bad", 9, "/tv/Breaking Bad/Season 09/Teaser-trailer.mkv", "Trailer", "Teaser");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == showId));
+    }
+
+    [Fact]
+    public async Task A_show_level_extra_is_attached_to_the_show_without_looking_up_a_season()
+    {
+        var showId = Guid.NewGuid();
+        _mediaRepo.GetTvShowIdByTitleAndYearAsync("Breaking Bad", null, Arg.Any<Guid>()).Returns((Guid?)showId);
+
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), "Breaking Bad", null, "/tv/Breaking Bad/Extras/Making Of.mkv", "Other", "Making Of");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == showId));
+        await _mediaRepo.DidNotReceive().GetSeasonIdByNumberAsync(Arg.Any<Guid>(), Arg.Any<int>());
+    }
+
+    [Fact]
+    public async Task Moving_no_extras_does_not_touch_the_database()
+    {
+        await _service.MoveTvShowExtrasToSeasonsAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new Dictionary<string, int>());
+
+        await _mediaRepo.DidNotReceive().MoveTvShowExtrasToSeasonsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyDictionary<string, int>>());
     }
 
     private Track GivenExistingTrack(string? rating, string? provider = null, string? isrc = null)

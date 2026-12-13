@@ -150,6 +150,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             {
                 SessionId = s.Id,
                 MediaId = s.MediaItemId,
+                IsExtra = s.ExtraId != null,
                 Title = s.MediaItem.Title,
                 TvShowTitle = s.MediaItem is Episode ? ((Episode)s.MediaItem).Season.TvShow.Title : null,
                 SeasonNumber = s.MediaItem is Episode ? (int?)((Episode)s.MediaItem).Season.SeasonNumber : null,
@@ -214,10 +215,21 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             .Select(s => (string?)s.ClientDevice.DeviceType)
             .FirstOrDefaultAsync();
 
-    public Task EndActiveSessionsForDeviceAsync(Guid clientDeviceId) =>
-        context.StreamSessions
+    public async Task EndActiveSessionsForDeviceAsync(Guid clientDeviceId)
+    {
+        await EndActiveExtraSessionsForDeviceAsync(clientDeviceId);
+        await context.StreamSessions
             .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, DateTime.UtcNow));
+    }
+
+    public Task EndActiveExtraSessionsForDeviceAsync(Guid clientDeviceId) =>
+        context.StreamSessions
+            .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null && s.ExtraId != null)
+            .ExecuteDeleteAsync();
+
+    public Task DeleteSessionAsync(Guid sessionId) =>
+        context.StreamSessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync();
 
     public async Task UpdateSessionAsync(StreamSession session)
     {
@@ -374,7 +386,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
 
         return await context.StreamSessions
             .AsNoTracking()
-            .Where(s => s.EndedAt == null && s.LastPingAt >= cutoffTime)
+            .Where(s => s.EndedAt == null && s.LastPingAt >= cutoffTime && s.ExtraId == null)
             .Select(projection)
             .ToListAsync();
     }

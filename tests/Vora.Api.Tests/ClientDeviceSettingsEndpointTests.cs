@@ -13,8 +13,8 @@ namespace Vora.Api.Tests;
 
 public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactory>, IAsyncLifetime
 {
-    private const string ShippedDeviceDefaults = """{"device":{"bitrate":0,"maxResolution":0,"seekStepSeconds":10,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"confirmExit":true}}""";
-    private const string TwentyMbpsAndSkip30 = """{"device":{"bitrate":20,"maxResolution":1080,"seekStepSeconds":30,"volumeStepPercent":2,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":false,"confirmExit":false}}""";
+    private const string ShippedDeviceDefaults = """{"device":{"bitrate":0,"maxResolution":0,"seekStepSeconds":10,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"confirmExit":true,"autoPlayTrailers":true}}""";
+    private const string TwentyMbpsAndSkip30 = """{"device":{"bitrate":20,"maxResolution":1080,"seekStepSeconds":30,"volumeStepPercent":2,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":false,"confirmExit":false,"autoPlayTrailers":false}}""";
 
     private readonly VoraApiTestFactory _factory;
 
@@ -81,6 +81,7 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         before.GetProperty("seekStepSeconds").GetInt32().Should().Be(10);
         before.GetProperty("soundOnMove").GetBoolean().Should().BeTrue();
         before.GetProperty("confirmExit").GetBoolean().Should().BeTrue();
+        before.GetProperty("autoPlayTrailers").GetBoolean().Should().BeTrue();
 
         (await PutAsync(admin, "/api/settings/client-defaults", TwentyMbpsAndSkip30)).EnsureSuccessStatusCode();
 
@@ -91,6 +92,7 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         after.GetProperty("volumeStepPercent").GetInt32().Should().Be(2);
         after.GetProperty("soundOnMove").GetBoolean().Should().BeFalse();
         after.GetProperty("confirmExit").GetBoolean().Should().BeFalse();
+        after.GetProperty("autoPlayTrailers").GetBoolean().Should().BeFalse();
         after.GetProperty("maxAudioChannels").GetInt32().Should().Be(0);
     }
 
@@ -189,6 +191,27 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         var devices = await ReadAsync(await admin.GetAsync($"/api/users/profiles/{seeded.ProfileId}/device-settings", TestContext.Current.CancellationToken));
         devices.EnumerateArray().Single(device => device.GetProperty("deviceId").GetString() == seeded.Tv)
             .GetProperty("settings").GetProperty("confirmExit").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Trailers_follow_the_server_until_a_device_saves_its_own_choice()
+    {
+        var seeded = await SeedAsync("""{"bitrate":4,"confirmExit":false}""");
+        using var admin = Client(Guid.NewGuid(), isAdmin: true);
+        using var owner = Client(seeded.AccountId);
+
+        (await PlaybackAsync(owner, seeded, seeded.Tv)).GetProperty("autoPlayTrailers").GetBoolean().Should().BeTrue();
+
+        (await PutAsync(admin, "/api/settings/client-defaults", TwentyMbpsAndSkip30)).EnsureSuccessStatusCode();
+        (await PlaybackAsync(owner, seeded, seeded.Tv)).GetProperty("autoPlayTrailers").GetBoolean().Should().BeFalse();
+
+        using var saved = await PutAsync(owner, $"/api/users/profiles/{seeded.ProfileId}/devices/{seeded.Tv}/settings", """{"playbackPrefs":"{\"bitrate\":4,\"autoPlayTrailers\":true}"}""");
+        saved.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var tv = await PlaybackAsync(owner, seeded, seeded.Tv);
+        tv.GetProperty("autoPlayTrailers").GetBoolean().Should().BeTrue();
+        tv.GetProperty("bitrate").GetInt32().Should().Be(4);
+        (await PlaybackAsync(owner, seeded, seeded.Phone)).GetProperty("autoPlayTrailers").GetBoolean().Should().BeFalse();
     }
 
     [Fact]

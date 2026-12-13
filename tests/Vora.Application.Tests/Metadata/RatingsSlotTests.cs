@@ -36,7 +36,7 @@ public class RatingsSlotTests
     }
 
     private static MetadataFetchService FetchWith(IRatingsProvider provider) =>
-        new([], [provider], [], Substitute.For<ILocalMediaReader>(), Substitute.For<IVideoFrameArtworkService>());
+        new([], [provider], [], Substitute.For<ILocalMediaReader>(), Substitute.For<IVideoFrameArtworkService>(), Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>());
 
     private static Movie MovieIn(string rating2ProviderId) => new()
     {

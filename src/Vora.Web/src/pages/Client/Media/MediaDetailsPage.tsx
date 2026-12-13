@@ -15,6 +15,10 @@ import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton } from '../../../components/Client/Primitives/DetailHero';
 import RatingBadge, { VoraRatingBadge } from '../../../components/Client/Primitives/RatingBadge';
 import TrailerOverlay, { type TrailerSource } from '../../../components/Client/Primitives/TrailerOverlay';
+import { useBackdropTrailer } from '../../../components/Client/Primitives/BackdropTrailer';
+import { useIsPhone } from '../../../hooks/useIsPhone';
+import { useAutoPlayTrailers } from '../../../hooks/useAutoPlayTrailers';
+import { usePlayLocalExtra } from '../../../hooks/usePlayLocalExtra';
 import { PlayIcon, RestartIcon, FilmReelIcon, BookmarkIcon, CheckIcon, MoreIcon, StarIcon } from '../../../components/Client/Primitives/ActionIcons';
 import { watchlistService } from '../../../api/Watchlist/watchlistService';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
@@ -137,8 +141,17 @@ export default function MediaDetailsPage() {
 
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const caps = usePlaybackCapabilities(serverId);
-    const { playMedia, isPlaying } = usePlayer();
+    const { playMedia, isPlaying, currentMedia } = usePlayer();
+    const isPhone = useIsPhone();
+    const trailersAutoPlay = useAutoPlayTrailers(serverId);
+    const playLocalExtra = usePlayLocalExtra(serverId);
+    const [playStarting, setPlayStarting] = useState(false);
     const tracks = useTitleTrackChoices(qualityMedia, caps, serverId);
+    const backdropTrailer = useBackdropTrailer({
+        extraId: isPhone || !trailersAutoPlay ? undefined : media?.extras?.find(extra => extra.extraType === 'Trailer')?.id,
+        serverId,
+        active: !currentMedia && !playStarting && !playingTrailer,
+    });
 
     // An episode has no page of its own: its address moves to its season with
     // the episode selected, so a link from anywhere lands where the TV apps do.
@@ -281,6 +294,7 @@ export default function MediaDetailsPage() {
         const deviceId = localStorage.getItem(StorageKeys.deviceId);
         if (!deviceId) return;
 
+        setPlayStarting(true);
         try {
 
             const activePart = qualityMedia?.mediaParts?.find(p => p.videoTracks?.some(v => v.id === tracks.videoId)) || qualityMedia?.mediaParts?.[0];
@@ -312,6 +326,8 @@ export default function MediaDetailsPage() {
             });
         } catch {
             await dialog.alert('Failed to start playback session.');
+        } finally {
+            setPlayStarting(false);
         }
     };
 
@@ -325,6 +341,7 @@ export default function MediaDetailsPage() {
 
         const startPos = !episode.isPlayed ? episode.resumePositionSeconds || 0 : 0;
         const label = seasonNumber != null ? seasonEpisodeLabel(seasonNumber, episode.episodeNumber, { endEpisodeNumber: episode.endEpisodeNumber }) : `E${episode.episodeNumber}`;
+        setPlayStarting(true);
         try {
             const sessionInfo = await streamingService.startSession(episode.id, deviceId, startPos, undefined, undefined, undefined, serverId);
             playMedia({
@@ -339,6 +356,8 @@ export default function MediaDetailsPage() {
             });
         } catch {
             await dialog.alert('Failed to start playback session.');
+        } finally {
+            setPlayStarting(false);
         }
     };
 
@@ -464,11 +483,17 @@ export default function MediaDetailsPage() {
     const listedEpisodes = isSeason ? media.episodes ?? [] : [];
     const showSeasonsRow = media.type === 'TvShow' && (media.seasons || []).length > 0;
 
+    const localTrailer = media.extras?.find(extra => extra.extraType === 'Trailer');
     const videos = media.videos ?? [];
     const trailerVideo = videos.find(v => v.type === 'Trailer') ?? videos[0];
-    const trailer: TrailerSource | null = trailerVideo
+    const linkedTrailer: TrailerSource | null = trailerVideo
         ? { name: trailerVideo.name ?? 'Trailer', videoKey: trailerVideo.videoKey, site: trailerVideo.site }
         : null;
+    const playTrailer = localTrailer
+        ? () => { void playLocalExtra(localTrailer); }
+        : linkedTrailer
+            ? () => setPlayingTrailer(linkedTrailer)
+            : null;
 
     const heroFacts = heroFactsLine({ year: yearOf(described.releaseDate ?? media.releaseDate), runtime: playRuntime, genres: described.genres ?? media.genres });
     const contentRating = described.contentRating ?? media.contentRating;
@@ -505,10 +530,12 @@ export default function MediaDetailsPage() {
         </>
     );
 
-    // On every season page, a one-season show's too: the Show pill is the way
-    // to the show's own page, which the title menu no longer offers. A picked
-    // season's pill lights at once, from the address; the season keeps the
-    // page until everything its hero draws has loaded.
+    // On every show and season page, a one-season show's too: the Show pill
+    // comes first, lit on the show's own page, and is the way there from a
+    // season, which the title menu no longer offers. A picked season's pill
+    // lights at once, from the address; the season keeps the page until
+    // everything its hero draws has loaded. From the show, a season opens as
+    // its tile in the Seasons row does, so Back returns to the show.
     const showId = isSeason ? media.tvShowId : undefined;
     const seasonPills = showId && siblingSeasons.length > 0 ? (
         <SeasonPills
@@ -517,6 +544,13 @@ export default function MediaDetailsPage() {
             onPick={season => navigate(mediaPath({ id: season.id, type: 'Season' }, serverId), { replace: true })}
             showTitle={media.tvShowTitle}
             onPickShow={() => navigate(mediaPath({ id: showId, type: 'TvShow' }, serverId), { state: ShowPageState })}
+        />
+    ) : showSeasonsRow ? (
+        <SeasonPills
+            seasons={media.seasons ?? []}
+            onPick={season => navigate(mediaPath({ id: season.id, type: 'Season' }, serverId))}
+            showTitle={media.title}
+            showIsCurrent
         />
     ) : null;
 
@@ -555,8 +589,8 @@ export default function MediaDetailsPage() {
                 <StarIcon filled={described.myRating != null} />
             </HeroIconButton>
 
-            {trailer && (
-                <HeroIconButton label="Play trailer" onClick={() => setPlayingTrailer(trailer)}>
+            {playTrailer && (
+                <HeroIconButton label="Play trailer" onClick={playTrailer}>
                     <FilmReelIcon />
                 </HeroIconButton>
             )}
@@ -634,6 +668,8 @@ export default function MediaDetailsPage() {
 
             <DetailHero
                 backdropSrc={media.backgroundUrl || media.posterUrl}
+                backdropVideo={backdropTrailer.video}
+                backdropControls={backdropTrailer.controls}
                 transitionKey={media.id}
                 posterSrc={media.posterUrl}
                 posterShape={isEpisode ? 'still' : 'poster'}

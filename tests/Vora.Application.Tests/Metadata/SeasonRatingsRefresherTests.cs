@@ -40,7 +40,8 @@ public class SeasonRatingsRefresherTests
             [Provider("omdb_imdb", Imdb), Provider("tmdb_rating", "TMDB", scoreComesWithMetadataFrom: "tmdb_metadata")],
             [],
             Substitute.For<ILocalMediaReader>(),
-            Substitute.For<IVideoFrameArtworkService>());
+            Substitute.For<IVideoFrameArtworkService>(),
+            Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>());
         _media.SetSeasonRatingsAsync(Arg.Do<IReadOnlyCollection<StoredSeasonRatings>>(_written.AddRange)).Returns(Task.CompletedTask);
         _media.GetStoredSeasonRatingsAsync(Arg.Any<Guid>()).Returns([]);
         Known(_shows);
