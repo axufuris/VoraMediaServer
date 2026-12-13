@@ -530,10 +530,12 @@ export default function MediaDetailsPage() {
         </>
     );
 
-    // On every season page, a one-season show's too: the Show pill is the way
-    // to the show's own page, which the title menu no longer offers. A picked
-    // season's pill lights at once, from the address; the season keeps the
-    // page until everything its hero draws has loaded.
+    // On every show and season page, a one-season show's too: the Show pill
+    // comes first, lit on the show's own page, and is the way there from a
+    // season, which the title menu no longer offers. A picked season's pill
+    // lights at once, from the address; the season keeps the page until
+    // everything its hero draws has loaded. From the show, a season opens as
+    // its tile in the Seasons row does, so Back returns to the show.
     const showId = isSeason ? media.tvShowId : undefined;
     const seasonPills = showId && siblingSeasons.length > 0 ? (
         <SeasonPills
@@ -542,6 +544,13 @@ export default function MediaDetailsPage() {
             onPick={season => navigate(mediaPath({ id: season.id, type: 'Season' }, serverId), { replace: true })}
             showTitle={media.tvShowTitle}
             onPickShow={() => navigate(mediaPath({ id: showId, type: 'TvShow' }, serverId), { state: ShowPageState })}
+        />
+    ) : showSeasonsRow ? (
+        <SeasonPills
+            seasons={media.seasons ?? []}
+            onPick={season => navigate(mediaPath({ id: season.id, type: 'Season' }, serverId))}
+            showTitle={media.title}
+            showIsCurrent
         />
     ) : null;
 
