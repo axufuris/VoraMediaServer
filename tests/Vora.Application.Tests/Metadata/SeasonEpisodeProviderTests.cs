@@ -100,6 +100,32 @@ public class SeasonEpisodeProviderTests
     }
 
     [Fact]
+    public async Task TMDB_ratings_never_look_a_season_up_by_its_own_ids_which_name_other_shows()
+    {
+        var tmdb = new Answers(_ => """{ "vote_average": 6.3, "tv_results": [ { "vote_average": 6.3 } ] }""");
+        var provider = new TmdbRatingsProvider(new HttpClient(tmdb), Settings(("tmdb_metadata", "api_key", "key")));
+
+        var score = await provider.FetchRatingAsync(null, "3624", "364731", "Season", TestContext.Current.CancellationToken);
+
+        score.Should().BeNull();
+        tmdb.Asked.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("TvShow", "/3/tv/1399")]
+    [InlineData("Movie", "/3/movie/1399")]
+    public async Task TMDB_ratings_ask_for_a_show_or_a_movie_by_its_own_id(string mediaType, string path)
+    {
+        var tmdb = new Answers(_ => """{ "vote_average": 8.4 }""");
+        var provider = new TmdbRatingsProvider(new HttpClient(tmdb), Settings(("tmdb_metadata", "api_key", "key")));
+
+        var score = await provider.FetchRatingAsync("tt0944947", "1399", "121361", mediaType, TestContext.Current.CancellationToken);
+
+        score.Should().Be(8.4m);
+        tmdb.Asked.Should().ContainSingle().Which.AbsolutePath.Should().Be(path);
+    }
+
+    [Fact]
     public void TMDB_ratings_say_their_score_already_comes_with_TMDB_metadata()
     {
         IRatingsProvider tmdbRatings = new TmdbRatingsProvider(new HttpClient(new Answers(_ => "{}")), Settings());
