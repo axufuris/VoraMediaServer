@@ -19,4 +19,5 @@ public class ContinueWatchingVM
     public string? TvShowTitle { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
+    public Guid? TrailerId { get; set; }
 }
