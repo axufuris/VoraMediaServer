@@ -23,6 +23,13 @@ interface UpNextOverlayProps {
     onCancelAutoPlay?: () => void;
 }
 
+// Both headings are a row with room for the Cancel button (h-14) over their
+// rule, so "Up next" with its countdown and Cancel sits level with "Currently
+// playing", and the video tile (top-38 in GlobalVideoPlayer) and the next
+// item's artwork both start 16px under the rule.
+const HEADING_ROW = 'mb-4 flex h-14 items-center justify-between gap-3';
+const HEADING_RULE = { borderBottom: '1px solid var(--vora-border-subtle)' };
+
 // The next item's artwork is drawn the size of the Currently playing video
 // beside it (w-96, 16:9); a poster takes that height. The artwork is the one
 // thing to focus or click, ringed like any tile, and the text sits beside it on
@@ -67,12 +74,14 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
             style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--vora-bg-canvas) 92%, transparent), color-mix(in srgb, var(--vora-bg-sunken) 95%, transparent))' }}
         >
             <div className="absolute left-20 top-20 w-96 max-md:hidden">
-                <h2 className="m-0 mb-4 pb-2 text-2xl font-semibold tracking-wide" style={{ color: 'var(--vora-text-primary)', borderBottom: '1px solid var(--vora-border-subtle)', letterSpacing: '-0.01em' }}>
-                    Currently playing
-                </h2>
+                <div className={HEADING_ROW} style={HEADING_RULE}>
+                    <h2 className="m-0 text-2xl font-semibold tracking-wide" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>
+                        Currently playing
+                    </h2>
+                </div>
             </div>
 
-            <div className="absolute left-20 top-[23rem] w-96 max-md:left-48 max-md:right-16 max-md:top-6 max-md:w-auto">
+            <div className="absolute left-20 top-98 w-96 max-md:left-48 max-md:right-16 max-md:top-6 max-md:w-auto">
                 <h3 className="m-0 truncate text-xl font-semibold max-md:text-base" style={{ color: 'var(--vora-text-primary)' }}>{currentMedia.title}</h3>
                 {currentMedia.subtitle && <p className="m-0 mt-1 truncate text-sm" style={{ color: 'var(--vora-text-muted)' }}>{currentMedia.subtitle}</p>}
             </div>
@@ -83,7 +92,7 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
             <div className="ml-auto flex h-full w-[calc(60%+0.25rem)] flex-col overflow-y-auto pl-1 pr-4 pt-20 max-md:-mx-1 max-md:w-[calc(100%+0.5rem)] max-md:px-1 max-md:pt-32">
                 {upNextData?.nextItem && (
                     <div className="mb-12 max-md:mb-8">
-                        <div className="mb-4 flex flex-wrap items-end justify-between gap-3 pb-2" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>
+                        <div className={HEADING_ROW} style={HEADING_RULE}>
                             <h2 className="m-0 text-2xl font-semibold tracking-wide max-md:text-xl" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>
                                 Up next
                             </h2>
