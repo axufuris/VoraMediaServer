@@ -183,6 +183,7 @@ public class LibraryManager : ILibraryManager
         var requestedThumbnails = request.EnableVideoPreviewThumbnails &&
             library.Type.HasVideoContent();
         bool thumbnailsTurnedOff = library.EnableVideoPreviewThumbnails && !requestedThumbnails;
+        bool linkedVideosWidened = LinkedVideoSettings.Widens(library.FindExtras, library.OnlyShowTrailers, request.FindExtras, request.OnlyShowTrailers);
 
         library.Name = request.Name;
         library.FolderPaths = newPaths;
@@ -210,6 +211,17 @@ public class LibraryManager : ILibraryManager
         library.ScannerRegex = ResolveScannerRegex(library.Type, request.ScannerRegex);
 
         await _repository.UpdateLibraryAsync(library);
+
+        if (LinkedVideoSettings.ExcludesAny(library.FindExtras, library.OnlyShowTrailers)
+            && await _repository.RemoveUnwantedLinkedVideosAsync(library.Id) > 0)
+        {
+            await _notifier.NotifyLibraryUpdatedAsync(library.Id);
+        }
+
+        if (linkedVideosWidened && library.Type.HasLinkedVideos())
+        {
+            _taskQueueManager.QueueRefreshLibraryVideos(library.Id, library.Name);
+        }
 
         if (ratingsSourcesChanged)
         {

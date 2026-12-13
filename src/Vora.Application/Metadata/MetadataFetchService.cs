@@ -16,6 +16,7 @@ public interface IMetadataFetchService
 {
     Task<(MetadataResult? Metadata, string ProviderId, string ProviderName)> GetTextMetadataAsync(MediaItem item);
     Task<IReadOnlyList<VideoResult>?> GetSeasonVideosAsync(Season season);
+    Task<IReadOnlyList<VideoResult>?> GetVideosAsync(MediaItem item, CancellationToken cancellationToken = default);
     Task<ActorMetadataResult?> GetActorMetadataAsync(int tmdbId, int tvdbId);
     Task<((decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) Ratings, List<MediaArtwork> Artwork)> GetSecondaryDataAsync(MediaItem item, bool forceOverride, CancellationToken cancellationToken = default);
     Task<List<MediaArtwork>> GetArtworkAsync(MediaItem item);
@@ -89,17 +90,40 @@ public class MetadataFetchService : IMetadataFetchService
 
     public async Task<IReadOnlyList<VideoResult>?> GetSeasonVideosAsync(Season season)
     {
-        var show = season.TvShow;
-        if (show == null || StaysLocal(season)) return null;
+        if (StaysLocal(season)) return null;
 
-        var providerId = season.Library?.MetadataProviderId ?? TmdbMetadataProviderId;
-        var provider = _providers.FirstOrDefault(p => p.Id == providerId) ?? _providers.FirstOrDefault();
-        if (provider == null) return null;
+        var provider = PrimaryProvider(MetadataProviderIdOf(season));
+        return provider == null ? null : await SeasonVideosAsync(provider, season, CancellationToken.None);
+    }
+
+    public async Task<IReadOnlyList<VideoResult>?> GetVideosAsync(MediaItem item, CancellationToken cancellationToken = default)
+    {
+        if (StaysLocal(item)) return null;
+
+        var provider = PrimaryProvider(MetadataProviderIdOf(item));
+        if (provider == null || !await _settings.IsPluginOnAsync(provider.Id)) return null;
+
+        var online = item switch
+        {
+            Season season => await SeasonVideosAsync(provider, season, cancellationToken),
+            Movie or TvShow when !string.IsNullOrEmpty(item.TmdbId) => await provider.FetchVideosAsync(item.TmdbId, item is TvShow, cancellationToken),
+            _ => null
+        };
+        if (online == null || item.Library?.LocalMetadataMode != LocalMetadataMode.Prefer) return online;
+
+        var local = await ReadTrustedDocumentAsync(item, LocalMetadataMode.Prefer);
+        return local == null ? online : LocalMetadataMerge.Videos(online, local.Document.Videos);
+    }
+
+    private static async Task<IReadOnlyList<VideoResult>?> SeasonVideosAsync(IMetadataProvider provider, Season season, CancellationToken cancellationToken)
+    {
+        var show = season.TvShow;
+        if (show == null) return null;
 
         if (provider.Id == TvdbMetadataProviderId && !string.IsNullOrEmpty(show.TvdbId))
-            return await provider.FetchSeasonVideosAsync(show.TvdbId, "tvdb", season.SeasonNumber);
+            return await provider.FetchSeasonVideosAsync(show.TvdbId, "tvdb", season.SeasonNumber, cancellationToken);
 
-        return string.IsNullOrEmpty(show.TmdbId) ? null : await provider.FetchSeasonVideosAsync(show.TmdbId, "tmdb", season.SeasonNumber);
+        return string.IsNullOrEmpty(show.TmdbId) ? null : await provider.FetchSeasonVideosAsync(show.TmdbId, "tmdb", season.SeasonNumber, cancellationToken);
     }
 
     private async Task<LocalDocument?> ReadTrustedDocumentAsync(MediaItem item, LocalMetadataMode mode)

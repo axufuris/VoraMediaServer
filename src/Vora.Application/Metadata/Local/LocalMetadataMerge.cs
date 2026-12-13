@@ -28,12 +28,15 @@ public static class LocalMetadataMerge
         merged.Collection = document.Collection ?? provider.Collection;
         merged.GenreIds = document.GenreIds.Count > 0 ? document.GenreIds.ToList() : provider.GenreIds;
         merged.Cast = document.Cast.Count > 0 ? Cast(provider, document) : provider.Cast;
-        merged.Videos = document.Videos
-            .Concat(provider.Videos.Where(video => document.Videos.All(own => own.Key != video.Key)))
-            .ToList();
+        merged.Videos = Videos(provider.Videos, document.Videos);
 
         return merged;
     }
+
+    public static List<VideoResult> Videos(IReadOnlyList<VideoResult> provider, IReadOnlyList<VideoResult> document) =>
+        document
+            .Concat(provider.Where(video => document.All(own => own.Key != video.Key)))
+            .ToList();
 
     private static DateOnly? ReleaseDate(MetadataResult provider, MetadataResult document)
     {

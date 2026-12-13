@@ -81,7 +81,7 @@ internal static class MediaDetailsQuery
             'videos', coalesce((
                 SELECT json_agg(json_build_object(
                     'videoKey', v."VideoKey", 'name', v."Name", 'site', v."Site", 'type', v."Type", 'isOfficial', v."IsOfficial")
-                    ORDER BY v."Type" = 'Trailer' DESC, v."Id")
+                    ORDER BY v."Type" = 'Trailer' DESC, v."IsOfficial" DESC, v."Name", v."Id")
                 FROM "MediaVideos" v WHERE v."MediaItemId" = @id), '[]'),
             'extras', coalesce((
                 SELECT json_agg(json_build_object(

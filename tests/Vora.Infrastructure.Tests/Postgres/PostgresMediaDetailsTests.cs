@@ -330,6 +330,29 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task Linked_videos_list_trailers_first_the_official_ones_leading_then_by_name()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var movieId = await SeedMovieAsync();
+        await using (var db = database.NewContext())
+        {
+            MediaVideo Video(string name, string type, bool official) =>
+                new() { MediaItemId = movieId, VideoKey = $"{Tag()}-{name}", Name = name, Site = "YouTube", Type = type, IsOfficial = official };
+            db.AddRange(
+                Video("Making Of", "Featurette", official: true),
+                Video("Fan Trailer", "Trailer", official: false),
+                Video("Trailer 2", "Trailer", official: true),
+                Video("Official Trailer", "Trailer", official: true),
+                Video("Bloopers", "Bloopers", official: false));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var details = await DetailsAsync(movieId) ?? throw new InvalidOperationException("The movie's page did not load.");
+
+        details.Videos.Select(video => video.Name).Should().Equal("Official Trailer", "Trailer 2", "Fan Trailer", "Making Of", "Bloopers");
+    }
+
+    [Fact]
     public async Task A_part_carries_its_container_version_duration_and_bitrates()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
