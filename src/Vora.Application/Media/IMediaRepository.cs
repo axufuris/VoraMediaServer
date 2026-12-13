@@ -42,6 +42,7 @@ public interface IMediaRepository
     Task<HashSet<string>> GetExistingLibraryPathsAsync(Guid libraryId);
     Task<List<string>> GetLibraryItemFilePathsAsync(Guid libraryId);
     Task<Vora.Application.Media.Dtos.TitleOwnerDto?> GetTitleOwningFileAsync(Guid libraryId, string filePath);
+    Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath);
     Task<Vora.Application.Media.Dtos.LocalMediaSourceDto?> GetLocalMediaSourceAsync(Guid mediaItemId);
     Task<List<Vora.Application.Media.Dtos.LocalMediaSourceDto>> GetLibraryLocalMediaSourcesAsync(Guid libraryId);
     Task ClearMetadataRefreshAsync(IReadOnlyCollection<Guid> mediaItemIds);

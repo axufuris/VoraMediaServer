@@ -384,6 +384,13 @@ public partial class MediaRepository : IMediaRepository
         return new Vora.Application.Media.Dtos.TitleOwnerDto(titleId, matchedByHand);
     }
 
+    public Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath) =>
+        _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.FilePath == filePath && p.MediaItem is Movie && p.MediaItem.LibraryId == libraryId)
+            .Select(p => p.MediaItemId)
+            .FirstOrDefaultAsync();
+
     public async Task<LocalMediaSourceDto?> GetLocalMediaSourceAsync(Guid mediaItemId)
     {
         var item = await _context.MediaItems.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mediaItemId);
