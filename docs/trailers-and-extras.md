@@ -5,7 +5,7 @@ A movie, show or season has two kinds of trailer and extra:
 - **Linked videos** (`MediaVideo`: `VideoKey`, `Site`, `Type`, `Name`, `IsOfficial`): videos the metadata provider lists, stored as links. Vora keeps YouTube links only, and a client plays them in YouTube's own player.
 - **Local extras** (`MediaExtra` with its `MediaPart`): video files in the library, found by the scanner and streamed like any other video.
 
-`GET /api/media/{id}` returns an item's own `videos` and `extras`. A season page reads the season's own, never its show's.
+`GET /api/media/{id}` returns an item's own `videos` and `extras`. The web's season page adds its show's after them (see Clients).
 
 ## Vora never downloads trailers
 
@@ -107,6 +107,7 @@ A file in the library always comes before a link. Every client follows the same 
 
 - **Web and Desktop**: the details page shows the item's linked videos and local extras in one row (`MediaExtrasRow`, `VideoCard`). A local trailer can play once in place of the hero's backdrop (`useBackdropTrailer`, `docs/frontend-client-ui.md`); a linked video never does.
 - **Every client's season page** shows the season's own trailer and extras, and on the TV apps they follow the season picked on the page.
+- **The web's season page** lists its show's trailers and extras after the season's own, and its Play trailer and backdrop trailer fall back to the show's trailer file (`trailersAndExtras` in `MediaDetailsPage`). A one-season show opens straight on its season, so without this a trailer at the top of its show folder was only on the show page behind the Show pill. When the show page and a season page share the trailer file, the backdrop trailer plays on from one to the other (`docs/frontend-client-ui.md`).
 - **Roku** can't play YouTube, so on Roku only local trailers and extras play. Local files are the way to give a Roku viewer a trailer.
 
 ## Tests
