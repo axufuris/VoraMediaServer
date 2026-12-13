@@ -5,6 +5,8 @@ using Vora.Application.Analysis;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.Notifications;
+using Vora.Application.Plugins;
+using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Playlists;
@@ -21,6 +23,7 @@ public class CollectionSyncService(
     IClientNotifier notifier,
     ITaskQueueManager taskQueue,
     IAdminNotificationManager adminNotifications,
+    ISystemSettingsRepository settings,
     ILogger<CollectionSyncService> logger)
 {
     private static readonly JsonSerializerOptions SmartRuleJsonOptions = new(JsonSerializerDefaults.Web)
@@ -81,6 +84,12 @@ public class CollectionSyncService(
         if (provider == null)
         {
             logger.LogWarning("Collection Sync Provider '{ProviderId}' not found.", providerId);
+            return;
+        }
+
+        if (!await settings.IsPluginOnAsync(provider.Id))
+        {
+            logger.LogInformation("'{Title}' was not synced: {Provider} is switched off on the Plugins page.", collection.Title, provider.Name);
             return;
         }
 

@@ -111,6 +111,15 @@ Categories marked TBD don't have a dedicated admin page yet, so their plugin set
 
 The **Plugin Management** page at `/admin/plugins` is a separate concern: it lists every installed plugin and lets admins upload, enable, disable, and uninstall whole plugin packages. It does not host per-plugin settings.
 
+**Switching a plugin off** (its `is_enabled` setting, read through `PluginSwitch.IsPluginOnAsync`) stops the server calling it, not only listing it. A provider picker leaves it out (`PluginManager.GetPluginOptionsAsync`), and a library, collection or connection test that already names it doesn't call it either:
+
+- **Ratings** (OMDb, MDbList, TMDB): a provider that's off is treated like one whose breaker is open (`MetadataFetchService`). Its slot isn't asked and keeps the score it has. The item is still marked checked for the slots that are on (`IMetadataFetchService.WantedRatingSlotsAsync`), and the ratings sweeps don't pick an item only for missing that slot (`SwitchedOffRatingsProvidersAsync`, passed to `GetMediaIdsMissingRatingsAsync` and `GetEpisodeIdsToRateAsync`). So a library rated by OMDb and MDbList, with MDbList off, doesn't spend OMDb lookups asking about its titles again every night. A library whose providers are all off asks nobody: its ratings pass finds nothing to do, or stops at its first title when forced. Switched back on, the slot fills in as titles come due: a title never checked at the next pass, a title checked while it was off once that check is 30 days old (`RatingsRecheckDays`), and any title at its next refresh.
+- **Collection sync** (MDbList, Trakt, the AI list and theme): a collection whose provider is off isn't synced and keeps its titles (`CollectionSyncService`).
+- **Chronology** (MDbList, Trakt, AI): a timeline whose provider is off isn't reordered; a Sync Timeline asked for while it is off fails with a message saying so, which the admin sees as a notification (`CollectionOrderingService`).
+- **Test Connection** refuses while the plugin is off.
+
+Each plugin has its own switch: switching off the plugin that holds a shared key (`SettingsFromPluginId`, e.g. MDbList's collection sync, whose key the Rotten Tomatoes providers use) stops that plugin's calls, not the others'. Release Calendar, For You and the music data sources read the switch as well; other kinds, such as metadata, artwork and subtitle providers, don't yet.
+
 **An uploaded plugin's name** (`PluginManager.UploadPluginAsync`) is the last segment of the name the browser sent (split on `/` and `\`, so `../x.dll` or `C:\x\y.dll` can't climb out). It must end in `.dll` (any case), or the upload is refused as before. It is stored as `SafeFileName.Make` of that name; when that would lose the `.dll` (a device name such as `CON.dll`, a name over 200 bytes) the part before `.dll` is made safe instead. The path is resolved with `SafePathResolver.ResolveContainedFilePath` and the upload refused only if that finds nothing. Spaces, Unicode and punctuation are kept.
 
 ## Admin theme bundles (separate from code plugins)

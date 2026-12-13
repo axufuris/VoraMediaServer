@@ -176,9 +176,10 @@ public class MetadataManager : IMetadataManager
         // Non-force runs fetch items still missing any configured rating slot, so
         // re-runs fill in items skipped when the provider's daily quota tripped
         // — instead of re-spending the quota on already-rated items every pass.
+        var switchedOff = await _fetchService.SwitchedOffRatingsProvidersAsync();
         var ids = forceOverride
             ? await _repository.GetEnrichableMediaIdsAsync(libraryId, ratingsCheckedBefore: checkedBefore)
-            : await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames);
+            : await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames, switchedOff);
 
         var finished = await ProcessLibraryItemsUntilAsync(libraryId, ids, "ratings", id => RefreshRatingsAsync(id, forceOverride), cancellationToken);
         if (!finished)
@@ -187,12 +188,12 @@ public class MetadataManager : IMetadataManager
             return;
         }
 
-        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride, checkedBefore, cancellationToken);
+        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride, checkedBefore, switchedOff, cancellationToken);
     }
 
-    private async Task RefreshLibraryEpisodeRatingsAsync(Guid libraryId, bool forceOverride, DateTime? checkedBefore, CancellationToken cancellationToken)
+    private async Task RefreshLibraryEpisodeRatingsAsync(Guid libraryId, bool forceOverride, DateTime? checkedBefore, IReadOnlySet<string> switchedOff, CancellationToken cancellationToken)
     {
-        var episodes = await _repository.GetEpisodeIdsToRateAsync(libraryId, missingOnly: !forceOverride, checkedBefore);
+        var episodes = await _repository.GetEpisodeIdsToRateAsync(libraryId, missingOnly: !forceOverride, checkedBefore, switchedOff);
         if (episodes.Count == 0) return;
 
         var shows = episodes.GroupBy(episode => episode.ShowId).ToList();
@@ -292,7 +293,8 @@ public class MetadataManager : IMetadataManager
         var metaIds = (await _repository.GetMediaIdsMissingMetadataAsync(libraryId)).ToList();
         var metaSet = metaIds.ToHashSet();
         var artSet = (await _repository.GetMediaIdsMissingArtworkAsync(libraryId)).ToHashSet();
-        var ratSet = (await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames)).ToHashSet();
+        var switchedOff = await _fetchService.SwitchedOffRatingsProvidersAsync();
+        var ratSet = (await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames, switchedOff)).ToHashSet();
 
         var ordered = new List<Guid>(metaIds);
         var seen = new HashSet<Guid>(metaIds);
@@ -311,7 +313,7 @@ public class MetadataManager : IMetadataManager
             if (ratSet.Contains(id)) await RefreshRatingsAsync(id);
         }, cancellationToken);
 
-        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride: false, checkedBefore: null, cancellationToken);
+        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride: false, checkedBefore: null, switchedOff, cancellationToken);
     }
 
     public async Task TriggerMediaItemMetadataRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default)
@@ -528,14 +530,13 @@ public class MetadataManager : IMetadataManager
 
         var updated = await _mappingService.ApplyRatingsAsync(item, ratingsData, forceOverride);
 
-        // Stamp "checked" only when every configured provider was actually consulted
-        // this pass. FetchRatingsDataAsync returns a null slot name when a provider
+        // Stamp "checked" only when every configured provider that's switched on was
+        // actually consulted this pass. FetchRatingsDataAsync returns a null slot name when a provider
         // was skipped (its rate-limit breaker was open), so a null name means "not
         // consulted" — don't stamp then, so the item is retried once quota frees up.
         // A non-null name with a null rating means the provider genuinely has no
         // score, and the timestamp lets the sweep stop re-asking every night.
-        var wants1 = !string.IsNullOrEmpty(item.Library?.ThirdPartyRating1ProviderId);
-        var wants2 = !string.IsNullOrEmpty(item.Library?.ThirdPartyRating2ProviderId);
+        var (wants1, wants2) = item.Library == null ? (false, false) : await _fetchService.WantedRatingSlotsAsync(item.Library);
         var consulted1 = !wants1 || ratingsData.Name1 != null;
         var consulted2 = !wants2 || ratingsData.Name2 != null;
         if (consulted1 && consulted2)
@@ -551,7 +552,7 @@ public class MetadataManager : IMetadataManager
 
         if (notify) await NotifyItemAndParentsAsync(item);
 
-        return item.Library == null || _fetchService.CanAskRatingsProviders(item.Library);
+        return item.Library == null || await _fetchService.CanAskRatingsProvidersAsync(item.Library);
     }
 
     private async Task RefreshChildSeasonsAsync(Guid showId, bool forceOverride, Func<Guid, bool, Task> refreshFn, CancellationToken cancellationToken = default)
