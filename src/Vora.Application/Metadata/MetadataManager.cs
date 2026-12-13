@@ -26,6 +26,7 @@ public interface IMetadataManager
     Task<bool> RefreshShowEpisodeRatingsAsync(Guid showId, IReadOnlyList<Guid> episodeIds, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshMetadataAsync(Guid mediaItemId, bool forceOverride = false, bool notify = true);
     Task<IReadOnlyList<Guid>> TriggerLibraryLocalMetadataSyncAsync(Guid libraryId, DateTime? since = null, CancellationToken cancellationToken = default);
+    Task TriggerLibraryVideosRefreshAsync(Guid libraryId, CancellationToken cancellationToken = default);
 }
 
 public class MetadataManager : IMetadataManager
@@ -280,6 +281,24 @@ public class MetadataManager : IMetadataManager
             ? await _repository.GetEnrichableMediaIdsAsync(libraryId)
             : await _repository.GetMediaIdsMissingArtworkAsync(libraryId);
         await ProcessLibraryItemsAsync(libraryId, ids, "artwork", id => RefreshArtworkAsync(id, forceOverride), cancellationToken);
+    }
+
+    public async Task TriggerLibraryVideosRefreshAsync(Guid libraryId, CancellationToken cancellationToken = default)
+    {
+        var ids = await _repository.GetLinkedVideoOwnerIdsAsync(libraryId);
+        await ProcessLibraryItemsAsync(libraryId, ids, "videos", id => RefreshVideosAsync(id, cancellationToken), cancellationToken);
+    }
+
+    private async Task RefreshVideosAsync(Guid mediaItemId, CancellationToken cancellationToken)
+    {
+        var item = await _repository.GetForVideosSyncAsync(mediaItemId);
+        if (item?.Library is not { FindExtras: true }) return;
+
+        var videos = await _fetchService.GetVideosAsync(item, cancellationToken);
+        if (videos == null) return;
+
+        await _mappingService.ApplyVideosAsync(item, videos);
+        await _repository.SaveChangesAsync();
     }
 
     public async Task TriggerLibraryEnrichmentAsync(Guid libraryId, bool forceOverride = false, DateTime? fullyRefreshedBefore = null, CancellationToken cancellationToken = default)
@@ -726,6 +745,7 @@ public class MetadataManager : IMetadataManager
         "ratings" => "Fetching ratings",
         "enrich" => "Fetching details",
         "local" => "Reading local metadata",
+        "videos" => "Fetching trailers and extras",
         _ => $"Processing {operation}"
     };
 

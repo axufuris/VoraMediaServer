@@ -49,6 +49,17 @@ Existing servers fill their seasons with **Refresh Metadata (replace all)** on a
 
 It doesn't save. The caller does (`RefreshSeasonVideosAsync` saves after each season).
 
+`GET /api/media/{id}` lists them in the same order: trailers first, official ones first within each group, then by name (`MediaDetailsQuery`).
+
+### Changing a library's extras settings
+
+A refresh skips a title it has already refreshed, so the library's settings take effect on save rather than waiting for one:
+
+- **Fewer videos wanted** (`Only show trailers` on, or `Find extras` off): `LibraryManager.UpdateLibraryAsync` clears the linked videos the library's settings now leave out, in one delete (`ILibraryRepository.RemoveUnwantedLinkedVideosAsync`: every one with `Find extras` off, only those whose `Type` isn't `Trailer` with `Only show trailers` on), and tells the clients the library changed. It runs on every save that leaves anything out, so saving the library again clears what an older version left. Local extras are files the owner put in the library: they are never touched, by either setting.
+- **More videos wanted** (`Only show trailers` off, or `Find extras` on): it queues **Fetch Trailers and Extras** for a movie or TV library (`ITaskQueueManager.QueueRefreshLibraryVideos`). The task asks again about each of the library's movies, shows and seasons outside Media Trash (`IMetadataManager.TriggerLibraryVideosRefreshAsync`), one request each: TMDb's `movie/{id}/videos` or `tv/{id}/videos` (`IMetadataProvider.FetchVideosAsync`, null by default, so a TVDB library's titles keep what they have), and the season document for a season. It sends the answers through `ApplyVideosAsync` as a refresh would. `MetadataFetchService.GetVideosAsync` asks nothing for a title kept local, a title without a TMDb id, or while the metadata plugin is switched off on the Plugins page; nothing asked, nothing changes. In a library that prefers local metadata, the title's NFO trailers stay first, as in a refresh (`LocalMetadataMerge.Videos`).
+
+At every start, `RemoveUnwantedLinkedVideosAsync` runs over all the libraries in one delete, so a server that kept the videos its settings leave out (from before this was done on save) is cleared on its first start. After that it finds nothing to remove.
+
 ## Local extras
 
 ### Which files are extras

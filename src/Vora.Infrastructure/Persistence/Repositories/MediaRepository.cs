@@ -1009,6 +1009,27 @@ public partial class MediaRepository : IMediaRepository
             .FirstOrDefaultAsync(m => m.Id == id);
     }
 
+    public async Task<MediaItem?> GetForVideosSyncAsync(Guid id)
+    {
+        return await _context.MediaItems
+            .Include(m => m.Library)
+            .Include(m => m.Videos)
+            .Include(m => ((Season)m).TvShow)
+            .FirstOrDefaultAsync(m => m.Id == id);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetLinkedVideoOwnerIdsAsync(Guid libraryId)
+    {
+        return await _context.MediaItems
+            .AsNoTracking()
+            .Where(MediaCapabilities.HasLinkedVideos)
+            .Where(m => m.LibraryId == libraryId && m.MissingSince == null)
+            .OrderBy(m => m.SortTitle ?? m.Title)
+            .ThenBy(m => m.Id)
+            .Select(m => m.Id)
+            .ToListAsync();
+    }
+
     public async Task<List<MediaItem>> GetShowChildrenForMetadataResetAsync(Guid tvShowId)
     {
         var seasons = await _context.Set<Season>()
