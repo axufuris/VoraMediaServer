@@ -26,6 +26,8 @@ public interface ISystemSettingsManager
 
 public class SystemSettingsManager : ISystemSettingsManager
 {
+    private const string ApiKeySetting = "api_key";
+
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IEnumerable<IVoraPlugin> _plugins;
     private readonly IServiceProvider _serviceProvider;
@@ -213,12 +215,15 @@ public class SystemSettingsManager : ISystemSettingsManager
 
     public async Task UpdatePluginSettingsAsync(string pluginId, Dictionary<string, string> settings)
     {
+        var newKey = settings.GetValueOrDefault(ApiKeySetting)?.Trim();
+        var keyChanged = !string.IsNullOrEmpty(newKey) && newKey != (await _settingsRepo.GetPluginSettingAsync(pluginId, ApiKeySetting))?.Trim();
+
         foreach (var kvp in settings)
         {
             await _settingsRepo.SetPluginSettingAsync(pluginId, kvp.Key, kvp.Value);
         }
 
-        await AskRatingsProvidersAgainAsync(pluginId);
+        if (keyChanged) await AskRatingsProvidersAgainAsync(pluginId);
     }
 
     private async Task AskRatingsProvidersAgainAsync(string pluginId)
