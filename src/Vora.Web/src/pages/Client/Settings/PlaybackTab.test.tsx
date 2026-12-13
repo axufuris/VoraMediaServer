@@ -76,7 +76,30 @@ it('saves the arrow-key steps with the other playback settings and keeps the exi
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
 
     const saved = JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}');
-    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, seekStepSeconds: 30, volumeStepPercent: 10 });
+    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, seekStepSeconds: 30, volumeStepPercent: 10, autoPlayTrailers: true });
+});
+
+it('saves trailers switched off for this profile and device with the other playback settings', async () => {
+    localStorage.setItem(StorageKeys.deviceId, 'device');
+    const onSaved = vi.fn();
+    renderTab(<PlaybackTab activeProfileId="profile" serverId="server" onSaved={onSaved} />);
+    expect(screen.getByLabelText('Auto-play trailers')).toBeChecked();
+
+    fireEvent.click(screen.getByLabelText('Auto-play trailers'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+
+    const sent = vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs;
+    expect(JSON.parse(sent ?? '{}').autoPlayTrailers).toBe(false);
+    expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}').autoPlayTrailers).toBe(false);
+});
+
+it('shows trailers off when the server says this device has them off', async () => {
+    localStorage.setItem(StorageKeys.deviceId, 'device');
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, seekStepSeconds: 10, volumeStepPercent: 5, autoPlayTrailers: false }));
+    renderTab(<PlaybackTab activeProfileId="profile" onSaved={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByLabelText('Auto-play trailers')).not.toBeChecked());
 });
 
 it('shows the saved arrow-key steps when the tab opens', async () => {

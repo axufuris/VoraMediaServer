@@ -3114,6 +3114,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<TimeSpan>("DetectionScheduleTime")
                         .HasColumnType("interval");
 
+                    b.Property<bool>("DeviceDefaultAutoPlayTrailers")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("DeviceDefaultBitrate")
                         .HasColumnType("integer");
 

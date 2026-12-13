@@ -25,6 +25,7 @@ public class ClientPlaybackSettingsSoundTests
         legacy.SoundOnNavOpen.Should().BeTrue();
         legacy.SoundOnMove.Should().BeTrue();
         legacy.ConfirmExit.Should().BeTrue();
+        legacy.AutoPlayTrailers.Should().BeTrue();
         legacy.Bitrate.Should().Be(8000);
     }
 
@@ -38,6 +39,7 @@ public class ClientPlaybackSettingsSoundTests
         fresh.SoundOnNavOpen.Should().BeTrue();
         fresh.SoundOnMove.Should().BeTrue();
         fresh.ConfirmExit.Should().BeTrue();
+        fresh.AutoPlayTrailers.Should().BeTrue();
     }
 
     [Theory]
@@ -125,5 +127,6 @@ public class ClientPlaybackSettingsSoundTests
         json.Should().Contain("SoundOnNavOpen");
         json.Should().Contain("SoundOnMove");
         json.Should().Contain("ConfirmExit");
+        json.Should().Contain("AutoPlayTrailers");
     }
 }

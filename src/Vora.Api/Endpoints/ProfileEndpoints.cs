@@ -102,6 +102,7 @@ public class ClientPlaybackSettingsDto
     // Ask before Back on the home screen closes the app. Defaults to true for
     // the same reason as the sounds: a blob from before the field reads as on.
     public bool ConfirmExit { get; set; } = true;
+    public bool AutoPlayTrailers { get; set; } = true;
 }
 
 public class UpdateNavPrefsDto
@@ -542,7 +543,8 @@ public static class ProfileEndpoints
             SoundOnClick = playback.Settings.SoundOnClick,
             SoundOnNavOpen = playback.Settings.SoundOnNavOpen,
             SoundOnMove = playback.Settings.SoundOnMove,
-            ConfirmExit = playback.Settings.ConfirmExit
+            ConfirmExit = playback.Settings.ConfirmExit,
+            AutoPlayTrailers = playback.Settings.AutoPlayTrailers
         });
     }
 

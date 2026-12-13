@@ -119,6 +119,7 @@ export interface DeviceSettingsVM {
     soundOnNavOpen: boolean;
     soundOnMove: boolean;
     confirmExit: boolean;
+    autoPlayTrailers: boolean;
 }
 
 export interface ProfileDeviceVM {

@@ -22,7 +22,7 @@ public record StartStreamRequest(
     DeviceCapsDto? Capabilities,
     Guid? MediaPartId = null);
 
-public record StartExtraStreamRequest(Guid ExtraId, double StartPosition, DeviceCapsDto? Capabilities);
+public record StartExtraStreamRequest(Guid ExtraId, double StartPosition, DeviceCapsDto? Capabilities, bool Preview = false);
 
 public record StreamPingRequest(double CurrentPosition, double Duration, bool IsPaused);
 
@@ -80,6 +80,7 @@ public static class StreamingEndpoints
         group.MapPost("/start-extra", StartExtraSessionAsync)
             .WithName("StartExtraStream")
             .Produces<StartStreamResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization();
         group.MapPut("/sessions/{sessionId:guid}/ping", PingSessionAsync)
             .WithName("PingStream")
@@ -290,7 +291,13 @@ public static class StreamingEndpoints
                 return Results.BadRequest("Missing X-Vora-Device-Id header");
             }
 
-            var result = await streamManager.StartExtraSessionAsync(req.ExtraId, deviceId, accountId, profileId, req.StartPosition, req.Capabilities, context.GetClientAddress());
+            var result = req.Preview
+                ? await streamManager.StartExtraPreviewAsync(req.ExtraId, deviceId, accountId, profileId, req.Capabilities, context.GetClientAddress())
+                : await streamManager.StartExtraSessionAsync(req.ExtraId, deviceId, accountId, profileId, req.StartPosition, req.Capabilities, context.GetClientAddress());
+            if (result == null)
+            {
+                return Results.NoContent();
+            }
 
             return Results.Ok(new StartStreamResponse
             {

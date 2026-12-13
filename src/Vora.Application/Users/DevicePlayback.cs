@@ -12,7 +12,8 @@ public sealed record DeviceSettings(
     bool SoundOnClick,
     bool SoundOnNavOpen,
     bool SoundOnMove,
-    bool ConfirmExit)
+    bool ConfirmExit,
+    bool AutoPlayTrailers)
 {
     public const int LargestBitrateMbps = 1000;
     public const int SmallestResolutionHeight = 144;
@@ -21,7 +22,7 @@ public sealed record DeviceSettings(
     public static readonly IReadOnlyList<int> SeekSteps = new[] { 5, 10, 15, 30 };
     public static readonly IReadOnlyList<int> VolumeSteps = new[] { 2, 5, 10 };
 
-    public static readonly DeviceSettings Shipped = new(0, 0, 10, 5, true, true, true, true);
+    public static readonly DeviceSettings Shipped = new(0, 0, 10, 5, true, true, true, true, true);
 
     public static DeviceSettings From(DeviceSettingsVM settings)
     {
@@ -50,7 +51,8 @@ public sealed record DeviceSettings(
             settings.SoundOnClick,
             settings.SoundOnNavOpen,
             settings.SoundOnMove,
-            settings.ConfirmExit);
+            settings.ConfirmExit,
+            settings.AutoPlayTrailers);
     }
 
     public DeviceSettingsVM ToViewModel() => new()
@@ -62,7 +64,8 @@ public sealed record DeviceSettings(
         SoundOnClick = SoundOnClick,
         SoundOnNavOpen = SoundOnNavOpen,
         SoundOnMove = SoundOnMove,
-        ConfirmExit = ConfirmExit
+        ConfirmExit = ConfirmExit,
+        AutoPlayTrailers = AutoPlayTrailers
     };
 }
 
@@ -79,6 +82,7 @@ public sealed class DevicePlaybackBlob
     private const string SoundOnNavOpen = "soundOnNavOpen";
     private const string SoundOnMove = "soundOnMove";
     private const string ConfirmExit = "confirmExit";
+    private const string AutoPlayTrailers = "autoPlayTrailers";
 
     private readonly JsonObject _json;
 
@@ -110,7 +114,8 @@ public sealed class DevicePlaybackBlob
             BoolOr(SoundOnClick, defaults.SoundOnClick),
             BoolOr(SoundOnNavOpen, defaults.SoundOnNavOpen),
             BoolOr(SoundOnMove, defaults.SoundOnMove),
-            BoolOr(ConfirmExit, defaults.ConfirmExit)),
+            BoolOr(ConfirmExit, defaults.ConfirmExit),
+            BoolOr(AutoPlayTrailers, defaults.AutoPlayTrailers)),
         IntOr(MaxAudioChannels, 0));
 
     public DevicePlaybackBlob With(DeviceSettings settings)
@@ -124,6 +129,7 @@ public sealed class DevicePlaybackBlob
         Set(json, SoundOnNavOpen, settings.SoundOnNavOpen);
         Set(json, SoundOnMove, settings.SoundOnMove);
         Set(json, ConfirmExit, settings.ConfirmExit);
+        Set(json, AutoPlayTrailers, settings.AutoPlayTrailers);
         return new DevicePlaybackBlob(json);
     }
 

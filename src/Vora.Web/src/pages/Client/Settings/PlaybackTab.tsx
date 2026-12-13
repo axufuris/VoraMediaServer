@@ -7,7 +7,7 @@ import { DEFAULT_PLAYER_KEY_STEPS, SEEK_STEP_CHOICES, VOLUME_STEP_CHOICES, readP
 import { BITRATE_CHOICES, RESOLUTION_CHOICES } from '../../../utils/playbackChoices';
 import AudioSubtitleSection from './AudioSubtitleSection';
 import { announcePlaybackPrefsChanged, onPlaybackPrefsChanged } from '../../../utils/playbackPrefsEvents';
-import { serializePlaybackPrefs, storePlaybackPrefs } from '../../../utils/playbackPrefs';
+import { readAutoPlayTrailers, serializePlaybackPrefs, storePlaybackPrefs } from '../../../utils/playbackPrefs';
 import { errorDetail } from '../../../utils/apiError';
 import DesktopPlayerSection from './DesktopPlayerSection';
 import TrailerSection from './TrailerSection';
@@ -19,6 +19,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
     const [maxAudioChannels, setMaxAudioChannels] = useState(0);
     const [seekStepSeconds, setSeekStepSeconds] = useState(DEFAULT_PLAYER_KEY_STEPS.seekSeconds);
     const [volumeStepPercent, setVolumeStepPercent] = useState(DEFAULT_PLAYER_KEY_STEPS.volumePercent);
+    const [autoPlayTrailers, setAutoPlayTrailers] = useState(true);
     const [detectedAudioChannels, setDetectedAudioChannels] = useState(detectAudioOutputChannels);
     const [saving, setSaving] = useState(false);
     const edited = useRef(false);
@@ -39,6 +40,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
             queueMicrotask(() => {
                 setSeekStepSeconds(keySteps.seekSeconds);
                 setVolumeStepPercent(keySteps.volumePercent);
+                setAutoPlayTrailers(readAutoPlayTrailers(activeProfileId, deviceId));
                 try {
                     const parsed = JSON.parse(savedPref);
                     if (parsed.bitrate) setClientBitrateLimit(parsed.bitrate);
@@ -61,7 +63,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
 
     const save = async () => {
         const deviceId = localStorage.getItem(StorageKeys.deviceId) || 'unknown';
-        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, seekStepSeconds, volumeStepPercent };
+        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, seekStepSeconds, volumeStepPercent, autoPlayTrailers };
 
         setSaving(true);
         try {
@@ -87,7 +89,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
 
             <DesktopPlayerSection />
 
-            <TrailerSection />
+            <TrailerSection on={autoPlayTrailers} onChange={on => { edited.current = true; setAutoPlayTrailers(on); }} />
 
             <section className="vora-card p-6">
                 <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Bandwidth &amp; quality</h2>
