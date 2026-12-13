@@ -87,6 +87,22 @@ Before this, every TV extra went on the show, season folders included. At the st
 
 A file is moved once: after the move it is no longer a show extra, and a scan with nothing to move makes no database write.
 
+## Order: local files first
+
+A file in the library always comes before a link. Every client follows the same rules:
+
+- **The server's order.** `GET /api/media/{id}` sends local extras in the enum's order: `Trailer`, `Featurette`, `BehindTheScenes`, `DeletedScene`, `Interview`, `Scene`, `Short`, `Clip`, `Sample`, `Other`, then by title. The order comes from `MediaExtraType` (`MediaDetailsQuery.ExtraTypeOrder`, `array_position`), never from the stored text. `ExtraType` is stored as a string, so sorting the column itself put `Trailer` last. Linked videos come trailers first.
+- **The Extras row.** Local extras, then linked videos.
+- **The Play trailer button** beside Play. It plays the first local `Trailer` extra. Only without one does it open a linked video: the first trailer, else the first video. It is hidden when there is neither, and it shows for a local trailer alone.
+
+| Client | Extras row | Play trailer |
+|---|---|---|
+| Web and Desktop | `MediaExtrasRow` | `MediaDetailsPage` (`usePlayLocalExtra`, shared with the row) |
+| Android (TV and phone) | `buildExtraRow` | `localTrailerExtra()` before `linkedYouTubeTrailer()` |
+| Apple TV | `extraEntries` | `trailerAction` |
+| iPhone and iPad | `MediaExtraEntry.entries` | `trailerAction` |
+| Roku | local extras only | local trailer only |
+
 ## Clients
 
 - **Web and Desktop**: the details page shows the item's linked videos and local extras in one row (`MediaExtrasRow`, `VideoCard`). A local trailer can play once in place of the hero's backdrop (`useBackdropTrailer`, `docs/frontend-client-ui.md`); a linked video never does.
@@ -102,3 +118,5 @@ A file is moved once: after the move it is no longer a show extra, and a scan wi
 | Season of an extra, the repair on both scan paths | `tests/Vora.Application.Tests/Scanner/VoraLocalMediaScannerProviderTests.cs` |
 | Season first, show when the season is missing | `tests/Vora.Application.Tests/Media/MediaIngestionServiceTests.cs` |
 | The move against Postgres | `tests/Vora.Infrastructure.Tests/Postgres/PostgresSeasonFolderExtraTests.cs` |
+| Local extras trailers first, by the enum's order | `tests/Vora.Infrastructure.Tests/Postgres/PostgresMediaDetailsTests.cs` |
+| The web's Play trailer: local file first, then the link | `src/Vora.Web/src/pages/Client/Media/MediaDetailsPage.test.tsx` |

@@ -19,6 +19,7 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 internal static class MediaDetailsQuery
 {
     private static readonly string Director = ((int)MediaCastRole.Director).ToString(CultureInfo.InvariantCulture);
+    private static readonly string ExtraTypeOrder = string.Join(", ", Enum.GetNames<MediaExtraType>().Select(name => $"'{name}'"));
 
     // Parameters:
     // - @id: the item. @profileId: the viewer, or null for none.
@@ -86,7 +87,7 @@ internal static class MediaDetailsQuery
                 SELECT json_agg(json_build_object(
                     'id', e."Id", 'title', e."Title", 'extraType', e."ExtraType",
                     'container', (SELECT p."Container" FROM "MediaParts" p WHERE p."MediaExtraId" = e."Id" ORDER BY p."PartNumber", p."Id" LIMIT 1))
-                    ORDER BY e."ExtraType", e."Title", e."Id")
+                    ORDER BY array_position(ARRAY[{{ExtraTypeOrder}}], e."ExtraType"::text), e."Title", e."Id")
                 FROM "MediaExtras" e WHERE e."MediaItemId" = @id), '[]'),
             'markers', coalesce((
                 SELECT json_agg(json_build_object(
