@@ -67,11 +67,11 @@ public class SeasonBatchedEpisodeRefreshTests
         var mapping = new MetadataMappingService(
             _media, Substitute.For<IMediaArtworkRepository>(), _actors, Substitute.For<ICollectionRepository>(),
             Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), Options.Create(new StoragePathsOptions()),
-            Substitute.For<IPluginSettingsProvider>(), [_omdb, _tmdbRatings]);
+            Substitute.For<IPluginSettingsProvider>(), fetch);
         return new MetadataManager(
             _media, _actors, _scopes, _notifier, fetch, mapping,
             Substitute.For<ISystemSettingsRepository>(), [],
-            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), NullLogger<MetadataManager>.Instance);
+            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), NullLogger<MetadataManager>.Instance);
     }
 
     private IServiceScope Scope()
@@ -177,6 +177,19 @@ public class SeasonBatchedEpisodeRefreshTests
             (each.ThirdPartyRating1, each.ThirdPartyRating1Name).Should().Be(((decimal?)null, (string?)null));
             (each.ThirdPartyRating2, each.ThirdPartyRating2Name).Should().Be(((decimal?)(8 + each.SeasonNumber / 10m), "TMDB"));
         }
+    }
+
+    [Fact]
+    public async Task A_season_whose_score_is_locked_draws_that_score_in_its_sources_slot()
+    {
+        var season = _show.Seasons.First(s => s.SeasonNumber == 1);
+        season.VoteAverage = 6.4m;
+        season.LockField(nameof(season.VoteAverage));
+
+        await NewManager().RefreshTitleAsync(_show.Id, forceOverride: false, TestContext.Current.CancellationToken);
+
+        season.VoteAverage.Should().Be(6.4m);
+        (season.ThirdPartyRating2, season.ThirdPartyRating2Name).Should().Be(((decimal?)6.4m, "TMDB"));
     }
 
     private void EpisodesToRate(bool missingOnly, DateTime? checkedBefore, params Episode[] episodes) =>

@@ -1,4 +1,5 @@
-﻿using Vora.Application.Metadata.Local;
+﻿using Vora.Application.Media.Dtos;
+using Vora.Application.Metadata.Local;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins;
@@ -17,6 +18,8 @@ public interface IMetadataFetchService
     Task<List<MediaArtwork>> GetArtworkAsync(MediaItem item);
     Task<(decimal? Rating1, string? Name1, decimal? Rating2, string? Name2)> GetRatingsAsync(MediaItem item, CancellationToken cancellationToken = default);
     (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetRatingsInMetadata(MediaItem item, MetadataResult? metadata, string metadataProviderId);
+    (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetSeasonRatings(MediaLibrary? library, decimal? seasonScore, string metadataProviderId);
+    (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetStoredSeasonRatings(MediaLibrary library, StoredSeasonRatings season);
     bool CanAskRatingsProviders(MediaLibrary library);
     IReadOnlyDictionary<string, string> RatingSourceNames { get; }
 }
@@ -51,8 +54,8 @@ public class MetadataFetchService : IMetadataFetchService
 
     public async Task<(MetadataResult? Metadata, string ProviderId, string ProviderName)> GetTextMetadataAsync(MediaItem item)
     {
-        var providerIdToUse = StaysLocal(item) ? LocalMetadataProvider.ProviderId : item.Library?.MetadataProviderId ?? TmdbMetadataProviderId;
-        var primaryProvider = _providers.FirstOrDefault(p => p.Id == providerIdToUse) ?? _providers.FirstOrDefault();
+        var providerIdToUse = MetadataProviderIdFor(item.Library, TitleIsUnmatched(item));
+        var primaryProvider = PrimaryProvider(providerIdToUse);
 
         if (primaryProvider == null) return (null, string.Empty, string.Empty);
 
@@ -317,6 +320,32 @@ public class MetadataFetchService : IMetadataFetchService
         return (name1 == null ? null : score, name1, name2 == null ? null : score, name2);
     }
 
+    public (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetSeasonRatings(MediaLibrary? library, decimal? seasonScore, string metadataProviderId)
+    {
+        if (library == null || seasonScore is not > 0) return (null, null, null, null);
+
+        var (provider1, provider2) = RatingsProvidersOf(library);
+        var name1 = SourceCarriedBy(provider1, metadataProviderId);
+        var name2 = SourceCarriedBy(provider2, metadataProviderId);
+
+        return (name1 == null ? null : seasonScore, name1, name2 == null ? null : seasonScore, name2);
+    }
+
+    public (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetStoredSeasonRatings(MediaLibrary library, StoredSeasonRatings season)
+    {
+        var providerIdToUse = MetadataProviderIdFor(library, season.ShowIsUnmatched);
+        var metadataProviderId = PrimaryProvider(providerIdToUse)?.Id ?? providerIdToUse;
+        if (metadataProviderId == TmdbMetadataProviderId && !season.HasTmdbId) return (null, null, null, null);
+
+        return GetSeasonRatings(library, season.Score, metadataProviderId);
+    }
+
+    private static string MetadataProviderIdFor(MediaLibrary? library, bool titleIsUnmatched) =>
+        StaysLocal(library, titleIsUnmatched) ? LocalMetadataProvider.ProviderId : library?.MetadataProviderId ?? TmdbMetadataProviderId;
+
+    private IMetadataProvider? PrimaryProvider(string providerId) =>
+        _providers.FirstOrDefault(p => p.Id == providerId) ?? _providers.FirstOrDefault();
+
     private static string? SourceCarriedBy(IRatingsProvider? provider, string metadataProviderId) =>
         provider is { } carried && carried.ScoreComesWithMetadataFrom == metadataProviderId ? carried.RatingSourceName : null;
 
@@ -386,8 +415,12 @@ public class MetadataFetchService : IMetadataFetchService
         StaysLocal(item) || item.Library?.ArtworkProviderId == LocalArtworkProvider.ProviderId;
 
     private static bool StaysLocal(MediaItem item) =>
-        (item.Library is { } library && !library.Type.LooksUpMetadataOnline())
-        || TitleOf(item)?.IsLocked(MediaMatchManager.UnmatchedLock) == true;
+        StaysLocal(item.Library, TitleIsUnmatched(item));
+
+    private static bool StaysLocal(MediaLibrary? library, bool titleIsUnmatched) =>
+        (library is { } known && !known.Type.LooksUpMetadataOnline()) || titleIsUnmatched;
+
+    private static bool TitleIsUnmatched(MediaItem item) => TitleOf(item)?.IsLocked(MediaMatchManager.UnmatchedLock) == true;
 
     private static MediaItem? TitleOf(MediaItem item) => item switch
     {

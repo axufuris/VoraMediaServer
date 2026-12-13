@@ -29,7 +29,7 @@ public class LogoArtworkSelectionTests
             Substitute.For<IReferenceRepository>(),
             new ReferenceWriteGate(),
             Options.Create(new StoragePathsOptions()),
-            _pluginSettings, []);
+            _pluginSettings, Substitute.For<IMetadataFetchService>());
     }
 
     private static MediaArtwork Logo(string url, string? language, double? vote = 5) => new()
