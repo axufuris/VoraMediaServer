@@ -1,4 +1,6 @@
 ﻿using Vora.Application.Metadata.Local;
+using Vora.Application.Plugins;
+using Vora.Application.Settings;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins;
@@ -18,7 +20,9 @@ public interface IMetadataFetchService
     Task<List<MediaArtwork>> GetArtworkAsync(MediaItem item);
     Task<(decimal? Rating1, string? Name1, decimal? Rating2, string? Name2)> GetRatingsAsync(MediaItem item, CancellationToken cancellationToken = default);
     (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetRatingsInMetadata(MediaItem item, MetadataResult? metadata, string metadataProviderId);
-    bool CanAskRatingsProviders(MediaLibrary library);
+    Task<bool> CanAskRatingsProvidersAsync(MediaLibrary library);
+    Task<(bool Slot1, bool Slot2)> WantedRatingSlotsAsync(MediaLibrary library);
+    Task<IReadOnlySet<string>> SwitchedOffRatingsProvidersAsync();
     IReadOnlyDictionary<string, string> RatingSourceNames { get; }
 }
 
@@ -33,6 +37,7 @@ public class MetadataFetchService : IMetadataFetchService
     private readonly IEnumerable<IArtworkProvider> _artworkProviders;
     private readonly ILocalMediaReader _localMedia;
     private readonly IVideoFrameArtworkService _frames;
+    private readonly ISystemSettingsRepository _settings;
     private readonly Dictionary<Guid, bool> _trustedShowDocuments = new();
     private readonly Dictionary<(string Provider, string Show, int Season), IReadOnlyDictionary<int, MetadataResult>?> _seasonEpisodes = new();
 
@@ -41,13 +46,15 @@ public class MetadataFetchService : IMetadataFetchService
         IEnumerable<IRatingsProvider> ratingsProviders,
         IEnumerable<IArtworkProvider> artworkProviders,
         ILocalMediaReader localMedia,
-        IVideoFrameArtworkService frames)
+        IVideoFrameArtworkService frames,
+        ISystemSettingsRepository settings)
     {
         _providers = providers;
         _ratingsProviders = ratingsProviders;
         _artworkProviders = artworkProviders;
         _localMedia = localMedia;
         _frames = frames;
+        _settings = settings;
     }
 
     public async Task<(MetadataResult? Metadata, string ProviderId, string ProviderName)> GetTextMetadataAsync(MediaItem item)
@@ -336,14 +343,39 @@ public class MetadataFetchService : IMetadataFetchService
     private static string? SourceCarriedBy(IRatingsProvider? provider, string metadataProviderId) =>
         provider is { } carried && carried.ScoreComesWithMetadataFrom == metadataProviderId ? carried.RatingSourceName : null;
 
-    public bool CanAskRatingsProviders(MediaLibrary library)
+    public async Task<bool> CanAskRatingsProvidersAsync(MediaLibrary library)
     {
-        var (provider1, provider2) = RatingsProvidersOf(library);
+        var (provider1, provider2) = await SwitchedOnRatingsProvidersOfAsync(library);
         return provider1?.IsCurrentlyAvailable == true || provider2?.IsCurrentlyAvailable == true;
     }
 
+    public async Task<(bool Slot1, bool Slot2)> WantedRatingSlotsAsync(MediaLibrary library) =>
+        (await IsWantedAsync(library.ThirdPartyRating1ProviderId), await IsWantedAsync(library.ThirdPartyRating2ProviderId));
+
+    public async Task<IReadOnlySet<string>> SwitchedOffRatingsProvidersAsync()
+    {
+        var off = new HashSet<string>();
+        foreach (var id in _ratingsProviders.Select(provider => provider.Id).Distinct())
+        {
+            if (!await _settings.IsPluginOnAsync(id)) off.Add(id);
+        }
+        return off;
+    }
+
+    private async Task<bool> IsWantedAsync(string? providerId) =>
+        !string.IsNullOrEmpty(providerId) && await _settings.IsPluginOnAsync(providerId);
+
     private (IRatingsProvider? Slot1, IRatingsProvider? Slot2) RatingsProvidersOf(MediaLibrary library) =>
         (RatingsProvider(library.ThirdPartyRating1ProviderId), RatingsProvider(library.ThirdPartyRating2ProviderId));
+
+    private async Task<(IRatingsProvider? Slot1, IRatingsProvider? Slot2)> SwitchedOnRatingsProvidersOfAsync(MediaLibrary library)
+    {
+        var (provider1, provider2) = RatingsProvidersOf(library);
+        return (await SwitchedOnAsync(provider1), await SwitchedOnAsync(provider2));
+    }
+
+    private async Task<IRatingsProvider?> SwitchedOnAsync(IRatingsProvider? provider) =>
+        provider != null && await _settings.IsPluginOnAsync(provider.Id) ? provider : null;
 
     private IRatingsProvider? RatingsProvider(string? providerId) =>
         string.IsNullOrEmpty(providerId) ? null : _ratingsProviders.FirstOrDefault(p => p.Id == providerId);
@@ -352,7 +384,7 @@ public class MetadataFetchService : IMetadataFetchService
     {
         if (item.Library == null || StaysLocal(item)) return (null, null, null, null);
 
-        var (provider1, provider2) = RatingsProvidersOf(item.Library);
+        var (provider1, provider2) = await SwitchedOnRatingsProvidersOfAsync(item.Library);
         var slot1 = FetchSlotAsync(item, provider1, item.ThirdPartyRating1, item.ThirdPartyRating1Name, cancellationToken);
         var slot2 = FetchSlotAsync(item, provider2, item.ThirdPartyRating2, item.ThirdPartyRating2Name, cancellationToken);
 
