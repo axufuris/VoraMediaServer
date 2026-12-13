@@ -27,6 +27,7 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
         _ingestion.GetExistingLibraryPathsAsync(Arg.Any<LibraryHandle>())
             .Returns(new HashSet<string>());
         _ingestion.GetFirstEpisodeFilePathsAsync(Arg.Any<LibraryHandle>()).Returns(new List<string>());
+        _ingestion.GetTvShowExtraFilePathsAsync(Arg.Any<LibraryHandle>()).Returns(new List<string>());
         _ingestion.GetFilesOfMoviesWithSeveralFilesAsync(Arg.Any<LibraryHandle>()).Returns(new List<MovieFilePlacement>());
 
         _ingestion.EnsureMovieAsync(
@@ -551,13 +552,14 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
         await _ingestion.Received(1).AttachTvShowLocalExtraAsync(
             Arg.Any<LibraryHandle>(),
             "Breaking Bad",
+            null,
             Arg.Is<string>(p => p.EndsWith("Making Of.mkv")),
             Arg.Any<string>(),
             "Making Of");
     }
 
     [Fact]
-    public async Task ScanTvShowLibrary_attaches_season_folder_extra_to_show()
+    public async Task ScanTvShowLibrary_attaches_season_folder_extra_to_its_season()
     {
         TouchFile(Path.Combine("Breaking Bad (2008)", "Season 01", "S01E01 - Pilot.mkv"));
         TouchFile(Path.Combine("Breaking Bad (2008)", "Season 01", "S01E01 - Pilot-trailer.mkv"));
@@ -567,9 +569,69 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
         await _ingestion.Received(1).AttachTvShowLocalExtraAsync(
             Arg.Any<LibraryHandle>(),
             "Breaking Bad",
+            1,
             Arg.Is<string>(p => p.EndsWith("-trailer.mkv")),
             "Trailer",
             Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task An_extras_folder_inside_a_season_folder_belongs_to_that_season()
+    {
+        TouchFile(Path.Combine("Breaking Bad (2008)", "Season 02", "S02E01 - Seven Thirty-Seven.mkv"));
+        TouchFile(Path.Combine("Breaking Bad (2008)", "Season 02", "Trailers", "Season Two.mkv"));
+
+        await _scanner.ScanTvShowLibraryAsync(_library.Value);
+
+        await _ingestion.Received(1).AttachTvShowLocalExtraAsync(
+            Arg.Any<LibraryHandle>(),
+            "Breaking Bad",
+            2,
+            Arg.Is<string>(p => p.EndsWith("Season Two.mkv")),
+            "Trailer",
+            "Season Two");
+    }
+
+    [Theory]
+    [InlineData(new[] { "Breaking Bad (2008)", "Season 01", "S01E01 - Pilot-trailer.mkv" }, 1)]
+    [InlineData(new[] { "Breaking Bad (2008)", "Season 3", "Featurettes", "Cast.mkv" }, 3)]
+    [InlineData(new[] { "Breaking Bad (2008)", "Specials", "Trailers", "Teaser.mkv" }, 0)]
+    [InlineData(new[] { "Breaking Bad (2008)", "Extras", "Making Of.mkv" }, null)]
+    [InlineData(new[] { "Breaking Bad (2008)", "Breaking Bad-trailer.mkv" }, null)]
+    public void The_season_of_an_extra_is_the_season_folder_it_sits_in(string[] parts, int? season)
+    {
+        VoraLocalMediaScannerProvider.SeasonOfExtra(Path.Combine([_tempRoot, .. parts])).Should().Be(season);
+    }
+
+    [Fact]
+    public async Task A_tv_scan_moves_extras_an_older_scan_put_on_the_show_to_the_season_folder_they_sit_in()
+    {
+        var pilot = WriteFile(Path.Combine("Breaking Bad (2008)", "Season 01", "S01E01 - Pilot.mkv"), "");
+        var seasonTrailer = WriteFile(Path.Combine("Breaking Bad (2008)", "Season 01", "Trailers", "Season One.mkv"), "");
+        var showExtra = WriteFile(Path.Combine("Breaking Bad (2008)", "Extras", "Making Of.mkv"), "");
+        _ingestion.GetExistingLibraryPathsAsync(Arg.Any<LibraryHandle>()).Returns(_ => new HashSet<string> { pilot, seasonTrailer, showExtra });
+        _ingestion.GetTvShowExtraFilePathsAsync(Arg.Any<LibraryHandle>()).Returns([seasonTrailer, showExtra]);
+
+        await _scanner.ScanTvShowLibraryAsync(_library.Value);
+
+        await _ingestion.Received(1).MoveTvShowExtrasToSeasonsAsync(
+            Arg.Any<LibraryHandle>(),
+            Arg.Is<IReadOnlyDictionary<string, int>>(moves => moves.Count == 1 && moves[seasonTrailer] == 1));
+    }
+
+    [Fact]
+    public async Task A_library_scan_moves_season_folder_extras_off_the_show_too()
+    {
+        var pilot = WriteFile(Path.Combine("Breaking Bad (2008)", "Season 01", "S01E01 - Pilot.mkv"), "");
+        var seasonTrailer = WriteFile(Path.Combine("Breaking Bad (2008)", "Season 01", "S01E01 - Pilot-trailer.mkv"), "");
+        _ingestion.GetExistingLibraryPathsAsync(Arg.Any<LibraryHandle>()).Returns(_ => new HashSet<string> { pilot, seasonTrailer });
+        _ingestion.GetTvShowExtraFilePathsAsync(Arg.Any<LibraryHandle>()).Returns([seasonTrailer]);
+
+        await _scanner.DiscoverTvScanUnitsAsync(_library.Value);
+
+        await _ingestion.Received(1).MoveTvShowExtrasToSeasonsAsync(
+            Arg.Any<LibraryHandle>(),
+            Arg.Is<IReadOnlyDictionary<string, int>>(moves => moves.Count == 1 && moves[seasonTrailer] == 1));
     }
 
     [Fact]

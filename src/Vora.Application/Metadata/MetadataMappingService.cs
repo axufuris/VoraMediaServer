@@ -21,6 +21,7 @@ namespace Vora.Application.Metadata;
 public interface IMetadataMappingService
 {
     Task ApplyTextMetadataAsync(MediaItem item, MetadataResult metadata, bool forceOverride, string providerId, string providerName);
+    Task ApplyVideosAsync(MediaItem item, IReadOnlyList<VideoResult> videos);
     Task<bool> ApplySecondaryDataAsync(MediaItem item, (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) ratings, List<MediaArtwork> artwork, bool forceOverride);
     Task<bool> ApplyArtworkAsync(MediaItem item, List<MediaArtwork> artworkEntities, bool forceOverride);
     Task<bool> ApplyRatingsAsync(MediaItem item, (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) ratingsData, bool forceOverride);
@@ -80,7 +81,7 @@ public class MetadataMappingService : IMetadataMappingService
             await _repository.SaveChangesAsync();
         });
 
-        await ProcessVideosExplicitAsync(item, metadata);
+        await ApplyVideosAsync(item, metadata.Videos);
 
         if (item is TvShow tvShow)
         {
@@ -550,13 +551,13 @@ public class MetadataMappingService : IMetadataMappingService
         if (linksToAdd.Any()) await _repository.AddMediaCastMembersAsync(linksToAdd);
     }
 
-    private async Task ProcessVideosExplicitAsync(MediaItem item, MetadataResult metadata)
+    public async Task ApplyVideosAsync(MediaItem item, IReadOnlyList<VideoResult> videos)
     {
         if (item.Library == null) return;
 
         if (item.Library.FindExtras)
         {
-            var filteredVideos = metadata.Videos.AsEnumerable();
+            var filteredVideos = videos.AsEnumerable();
             if (item.Library.OnlyShowTrailers)
             {
                 filteredVideos = filteredVideos.Where(v => v.Type.Equals("Trailer", StringComparison.OrdinalIgnoreCase));

@@ -99,6 +99,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var folders = new LocalMediaFolders(_logger);
         await SeparateFilesStackedOnTheFirstEpisodeAsync(library, details.FolderPaths, existing, episodeNames, folders);
         await RepairEpisodeRangesAsync(library, details.FolderPaths, existing, episodeNames);
+        await MoveSeasonFolderExtrasToTheirSeasonsAsync(library);
         var newFiles = GetNewFilesInDirectories(details.FolderPaths, existing)
             .Where(f => !IsExcluded(f, details.ExcludeFilters))
             .ToList();
@@ -586,6 +587,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var roots = directories.ToList();
         await SeparateFilesStackedOnTheFirstEpisodeAsync(library, roots, existingPathsSet, episodeNames, local.Folders);
         await RepairEpisodeRangesAsync(library, roots, existingPathsSet, episodeNames);
+        await MoveSeasonFolderExtrasToTheirSeasonsAsync(library);
 
         var newFiles = GetNewFilesInDirectories(roots, existingPathsSet)
             .Where(f => !IsExcluded(f, excludeFilters))
@@ -683,7 +685,30 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var extraType = DetectExtraType(extraPath);
         var title = BuildExtraTitle(extraPath, extraType);
 
-        await _ingestionService.AttachTvShowLocalExtraAsync(library, showTitle, extraPath, extraType, title);
+        await _ingestionService.AttachTvShowLocalExtraAsync(library, showTitle, SeasonOfExtra(extraPath), extraPath, extraType, title);
+    }
+
+    private async Task MoveSeasonFolderExtrasToTheirSeasonsAsync(LibraryHandle library)
+    {
+        var seasonByFile = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var file in await _ingestionService.GetTvShowExtraFilePathsAsync(library))
+        {
+            if (SeasonOfExtra(file) is int season) seasonByFile[file] = season;
+        }
+
+        await _ingestionService.MoveTvShowExtrasToSeasonsAsync(library, seasonByFile);
+    }
+
+    internal static int? SeasonOfExtra(string extraPath)
+    {
+        var showFolder = GetTvShowFolder(extraPath);
+        var dir = Path.GetDirectoryName(extraPath);
+        while (!string.IsNullOrEmpty(dir) && !string.Equals(dir, showFolder, StringComparison.Ordinal))
+        {
+            if (EpisodeFileNames.SeasonOfFolder(Path.GetFileName(dir)) is int season) return season;
+            dir = Path.GetDirectoryName(dir);
+        }
+        return null;
     }
 
     private static string GetTvShowFolderName(string extraPath) => Path.GetFileName(GetTvShowFolder(extraPath));

@@ -355,13 +355,86 @@ public class SeasonBatchedEpisodeRefreshTests
         episode.ThirdPartyRating2.Should().Be(8.1m);
     }
 
+    private static VideoResult Trailer(string key) => new() { Key = key, Name = $"Trailer {key}", Site = "YouTube", Type = "Trailer", IsOfficial = true };
+
+    [Theory]
+    [InlineData("title menu")]
+    [InlineData("replace all")]
+    public async Task A_show_refresh_gives_each_season_its_own_trailers(string how)
+    {
+        _tmdb.SeasonVideos[1] = [Trailer("season-one")];
+        _tmdb.SeasonVideos[2] = [Trailer("season-two"), new VideoResult { Key = "bts", Name = "Behind the scenes", Site = "YouTube", Type = "Featurette" }];
+        var (first, second) = (_show.Seasons.First(), _show.Seasons.Last());
+
+        await RefreshAsync(how);
+
+        _tmdb.SeasonVideoRequests.Should().Equal(1, 2);
+        await _media.Received().AddMediaVideosAsync(Arg.Is<IEnumerable<MediaVideo>>(videos =>
+            videos.Select(video => $"{video.MediaItemId}/{video.VideoKey}").SequenceEqual(new[] { $"{first.Id}/season-one" })));
+        await _media.Received().AddMediaVideosAsync(Arg.Is<IEnumerable<MediaVideo>>(videos =>
+            videos.Select(video => $"{video.MediaItemId}/{video.VideoKey}").SequenceEqual(new[] { $"{second.Id}/season-two", $"{second.Id}/bts" })));
+    }
+
+    [Fact]
+    public async Task A_library_that_shows_only_trailers_leaves_out_a_seasons_other_videos()
+    {
+        _library.OnlyShowTrailers = true;
+        _tmdb.SeasonVideos[2] = [new VideoResult { Key = "bts", Name = "Behind the scenes", Site = "YouTube", Type = "Featurette" }, Trailer("season-two")];
+
+        await RefreshAsync("title menu");
+
+        await _media.Received().AddMediaVideosAsync(Arg.Is<IEnumerable<MediaVideo>>(videos => videos.Select(video => video.VideoKey).SequenceEqual(new[] { "season-two" })));
+        await _media.DidNotReceive().AddMediaVideosAsync(Arg.Is<IEnumerable<MediaVideo>>(videos => videos.Any(video => video.VideoKey == "bts")));
+    }
+
+    [Fact]
+    public async Task A_routine_refresh_asks_for_trailers_only_for_seasons_never_refreshed()
+    {
+        _show.Seasons.First().LastMetadataRefresh = Clicked;
+
+        await NewManager().RefreshTitleAsync(_show.Id, forceOverride: false, TestContext.Current.CancellationToken);
+
+        _tmdb.SeasonVideoRequests.Should().Equal(2);
+    }
+
+    [Fact]
+    public async Task A_season_whose_trailer_was_taken_down_loses_it_on_a_forced_refresh()
+    {
+        var season = _show.Seasons.First();
+        var gone = new MediaVideo { VideoKey = "gone", Name = "Old trailer", Site = "YouTube", Type = "Trailer", MediaItemId = season.Id };
+        season.Videos.Add(gone);
+        _tmdb.SeasonVideos[1] = [];
+
+        await RefreshAsync("title menu");
+
+        await _media.Received(1).RemoveMediaVideosAsync(Arg.Is<IEnumerable<MediaVideo>>(videos => videos.Single() == gone));
+    }
+
+    [Fact]
+    public async Task A_season_of_a_show_kept_local_is_never_asked_for_trailers()
+    {
+        _show.LockedFields.Add(MediaMatchManager.UnmatchedLock);
+
+        await NewManager(new LocalMetadataProvider(NullLogger<LocalMetadataProvider>.Instance)).RefreshTitleAsync(_show.Id, forceOverride: true, TestContext.Current.CancellationToken);
+
+        _tmdb.SeasonVideoRequests.Should().BeEmpty();
+    }
+
     private sealed class FakeTmdb : IMetadataProvider
     {
         public MetadataResult? Show { get; set; }
         public Dictionary<int, Dictionary<int, MetadataResult>> Seasons { get; } = new();
+        public Dictionary<int, List<VideoResult>> SeasonVideos { get; } = new();
         public int ShowRequests { get; private set; }
         public List<int> SeasonRequests { get; } = [];
+        public List<int> SeasonVideoRequests { get; } = [];
         public int EpisodeRequests { get; private set; }
+
+        public Task<IReadOnlyList<VideoResult>?> FetchSeasonVideosAsync(string showId, string source, int seasonNumber, CancellationToken cancellationToken = default)
+        {
+            SeasonVideoRequests.Add(seasonNumber);
+            return Task.FromResult<IReadOnlyList<VideoResult>?>(SeasonVideos.GetValueOrDefault(seasonNumber) ?? []);
+        }
 
         public string Id => Tmdb;
         public string Name => "TMDB";

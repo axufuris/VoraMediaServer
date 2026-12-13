@@ -426,9 +426,11 @@ public class MetadataManager : IMetadataManager
 
         if (textFetch.Metadata != null)
         {
+            var seasonsWithoutVideos = item is TvShow fetchedShow ? SeasonsToAskForVideos(fetchedShow, forceOverride) : [];
             await _mappingService.ApplyTextMetadataAsync(item, textFetch.Metadata, forceOverride, textFetch.ProviderId, textFetch.ProviderName);
             await TryResolveMovieTvdbIdAsync(item, forceOverride);
             await _repository.UpdateMediaItemAsync(item);
+            await RefreshSeasonVideosAsync(seasonsWithoutVideos);
             await ResolveRequestForAsync(item);
         }
         else if (item is Season season)
@@ -456,6 +458,33 @@ public class MetadataManager : IMetadataManager
         }
 
         if (notify) await NotifyItemAndParentsAsync(item);
+    }
+
+    private static List<Guid> SeasonsToAskForVideos(TvShow show, bool forceOverride) =>
+        show.Seasons
+            .Where(season => season.MissingSince == null && (forceOverride || season.LastMetadataRefresh == null))
+            .Select(season => season.Id)
+            .ToList();
+
+    private async Task RefreshSeasonVideosAsync(IReadOnlyList<Guid> seasonIds)
+    {
+        foreach (var seasonId in seasonIds)
+        {
+            try
+            {
+                if (await _repository.GetForMetadataSyncAsync(seasonId) is not Season season) continue;
+
+                var videos = await _fetchService.GetSeasonVideosAsync(season);
+                if (videos == null) continue;
+
+                await _mappingService.ApplyVideosAsync(season, videos);
+                await _repository.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Season video refresh failed for {SeasonId}.", seasonId);
+            }
+        }
     }
 
     private async Task ResolveRequestForAsync(MediaItem item)

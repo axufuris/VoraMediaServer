@@ -12,6 +12,7 @@ namespace Vora.Application.Metadata;
 public interface IMetadataFetchService
 {
     Task<(MetadataResult? Metadata, string ProviderId, string ProviderName)> GetTextMetadataAsync(MediaItem item);
+    Task<IReadOnlyList<VideoResult>?> GetSeasonVideosAsync(Season season);
     Task<ActorMetadataResult?> GetActorMetadataAsync(int tmdbId, int tvdbId);
     Task<((decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) Ratings, List<MediaArtwork> Artwork)> GetSecondaryDataAsync(MediaItem item, bool forceOverride, CancellationToken cancellationToken = default);
     Task<List<MediaArtwork>> GetArtworkAsync(MediaItem item);
@@ -74,6 +75,21 @@ public class MetadataFetchService : IMetadataFetchService
         return metadata == null
             ? (local.Document, LocalMetadataProvider.ProviderId, LocalMetadataProvider.LocalProviderName)
             : (LocalMetadataMerge.Overlay(metadata, local.Document), primaryProvider.Id, primaryProvider.ProviderName);
+    }
+
+    public async Task<IReadOnlyList<VideoResult>?> GetSeasonVideosAsync(Season season)
+    {
+        var show = season.TvShow;
+        if (show == null || StaysLocal(season)) return null;
+
+        var providerId = season.Library?.MetadataProviderId ?? TmdbMetadataProviderId;
+        var provider = _providers.FirstOrDefault(p => p.Id == providerId) ?? _providers.FirstOrDefault();
+        if (provider == null) return null;
+
+        if (provider.Id == TvdbMetadataProviderId && !string.IsNullOrEmpty(show.TvdbId))
+            return await provider.FetchSeasonVideosAsync(show.TvdbId, "tvdb", season.SeasonNumber);
+
+        return string.IsNullOrEmpty(show.TmdbId) ? null : await provider.FetchSeasonVideosAsync(show.TmdbId, "tmdb", season.SeasonNumber);
     }
 
     private async Task<LocalDocument?> ReadTrustedDocumentAsync(MediaItem item, LocalMetadataMode mode)
