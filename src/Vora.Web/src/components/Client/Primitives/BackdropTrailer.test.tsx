@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { streamingService, type StartSessionResponse } from '../../../api/Streaming/streamingService';
+import { StorageKeys } from '../../../utils/storageKeys';
 import { useBackdropTrailer } from './BackdropTrailer';
 
 vi.mock('../../../api/Streaming/streamingService', () => ({
@@ -90,6 +91,7 @@ describe('useBackdropTrailer', () => {
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
         Reflect.deleteProperty(document, 'visibilityState');
+        localStorage.removeItem(StorageKeys.trailerMuted);
         start.mockReset();
         stop.mockClear();
     });
@@ -202,6 +204,34 @@ describe('useBackdropTrailer', () => {
         fireEvent.click(muteButton() as HTMLElement);
         expect(video.muted).toBe(false);
         expect(video.volume).toBe(1);
+    });
+
+    it('keeps a mute for every later trailer until the viewer unmutes one', async () => {
+        const first = render(<Hero extraId="extra-1" active />);
+        await startPlaying();
+        fireEvent.click(muteButton() as HTMLElement);
+        expect(localStorage.getItem(StorageKeys.trailerMuted)).toBe('true');
+        first.unmount();
+
+        render(<Hero extraId="extra-2" active />);
+        await startPlaying();
+        expect(videoElement().muted).toBe(true);
+        expect(muteButton()).toHaveAttribute('aria-pressed', 'true');
+
+        fireEvent.click(muteButton() as HTMLElement);
+        expect(videoElement().muted).toBe(false);
+        expect(localStorage.getItem(StorageKeys.trailerMuted)).toBeNull();
+    });
+
+    it('does not keep a mute the browser forced on it', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'play')
+            .mockRejectedValueOnce(new DOMException('needs a gesture', 'NotAllowedError'))
+            .mockResolvedValue(undefined);
+        render(<Hero extraId="extra-1" active />);
+        await startPlaying();
+
+        expect(videoElement().muted).toBe(true);
+        expect(localStorage.getItem(StorageKeys.trailerMuted)).toBeNull();
     });
 
     it('does not start while the hero is scrolled away, and starts once it is back', async () => {
