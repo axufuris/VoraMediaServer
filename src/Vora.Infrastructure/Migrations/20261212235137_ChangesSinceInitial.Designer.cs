@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261212170738_ChangesSinceInitial")]
+    [Migration("20261212235137_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -3116,6 +3116,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<TimeSpan>("DetectionScheduleTime")
                         .HasColumnType("interval");
+
+                    b.Property<bool>("DeviceDefaultAutoPlayTrailers")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("DeviceDefaultBitrate")
                         .HasColumnType("integer");

@@ -2074,4 +2074,65 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultConfirmExit.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task A_database_on_the_confirm_exit_migration_gains_trailers_switched_on_and_forgets_every_trailer_play()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var moviePlay = Guid.NewGuid();
+        var trailerPlay = Guid.NewGuid();
+        await legacy.BuildConfirmExitStateAsync(async db =>
+        {
+            var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"] };
+            var movie = new Movie { Title = "Arrival", LibraryId = library.Id };
+            var account = new User { Email = "andy@example.com", DisplayName = "Andy" };
+            var profile = new UserProfile { Name = "Andy", UserId = account.Id };
+            var device = new ClientDevice { DeviceId = "web-1", ClientName = "Vora Web", DeviceName = "Web Browser" };
+            StreamSession Play(Guid id, Guid? extraId) => new()
+            {
+                Id = id,
+                MediaItemId = movie.Id,
+                MediaPartId = Guid.NewGuid(),
+                ExtraId = extraId,
+                UserId = account.Id,
+                UserProfileId = profile.Id,
+                ClientDeviceId = device.Id,
+                Strategy = "DirectPlay",
+                VideoStrategy = "DirectPlay",
+                AudioStrategy = "DirectPlay",
+                SubtitleStrategy = "None",
+                EndedAt = DateTime.UtcNow,
+            };
+            db.AddRange(library, movie, account, profile, device, Play(moviePlay, null), Play(trailerPlay, Guid.NewGuid()));
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultAutoPlayTrailers").And.Contain("DeviceDefaultConfirmExit");
+            await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultConfirmExit\" = FALSE", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.DeviceDefaultAutoPlayTrailers.Should().BeTrue();
+            settings.DeviceDefaultConfirmExit.Should().BeFalse();
+            (await after.StreamSessions.AsNoTracking().Select(s => s.Id).ToListAsync(cancellationToken)).Should().Equal(moviePlay);
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultAutoPlayTrailers\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultAutoPlayTrailers.Should().BeFalse();
+        (await again.StreamSessions.AsNoTracking().Select(s => s.Id).ToListAsync(cancellationToken)).Should().Equal(moviePlay);
+    }
 }

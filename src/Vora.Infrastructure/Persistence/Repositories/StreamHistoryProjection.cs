@@ -10,12 +10,12 @@ internal static class StreamHistoryProjection
 {
     private static readonly TimeSpan DeadSessionThreshold = TimeSpan.FromMinutes(5);
 
-    public static Task EndDeadSessionsAsync(VoraDbContext context)
+    public static async Task EndDeadSessionsAsync(VoraDbContext context)
     {
         var deadCutoff = DateTime.UtcNow.Subtract(DeadSessionThreshold);
-        return context.StreamSessions
-            .Where(s => s.EndedAt == null && s.LastPingAt < deadCutoff)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, x => x.LastPingAt));
+        var dead = context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt < deadCutoff);
+        await dead.Where(s => s.ExtraId != null).ExecuteDeleteAsync();
+        await dead.ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, x => x.LastPingAt));
     }
 
     public static async Task<(List<HistorySessionDto> Data, int Total)> LoadAsync(VoraDbContext context, StreamHistoryQuery query)
@@ -106,7 +106,7 @@ internal static class StreamHistoryProjection
 
     private static IQueryable<StreamSession> BuildHistoryBaseQuery(VoraDbContext context, StreamHistoryQuery filter)
     {
-        var query = context.StreamSessions.AsNoTracking();
+        var query = context.StreamSessions.AsNoTracking().Where(s => s.ExtraId == null);
 
         if (filter.ProfileId is { } profileId)
         {

@@ -334,7 +334,7 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
             return query.Where(m => false);
         }
 
-        var userSessions = context.StreamSessions.Where(s => s.UserProfileId == profileId.Value);
+        var userSessions = context.StreamSessions.Where(s => s.UserProfileId == profileId.Value && s.ExtraId == null);
         return query.Where(m =>
             userSessions.Any(s => s.MediaItemId == m.Id) ||
             context.Set<Episode>().Any(e => e.Season.TvShowId == m.Id && userSessions.Any(s => s.MediaItemId == e.Id)));
@@ -381,9 +381,9 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
                 if (!profileId.HasValue) return query.OrderByDescending(m => m.LastContentAddedAt ?? m.AddedAt);
                 var pid = profileId.Value;
                 return query.OrderByDescending(m =>
-                    context.StreamSessions.Count(s => s.UserProfileId == pid && s.MediaItemId == m.Id) +
+                    context.StreamSessions.Count(s => s.UserProfileId == pid && s.MediaItemId == m.Id && s.ExtraId == null) +
                     context.Set<Episode>().Where(e => e.Season.TvShowId == m.Id)
-                        .SelectMany(e => context.StreamSessions.Where(s => s.UserProfileId == pid && s.MediaItemId == e.Id))
+                        .SelectMany(e => context.StreamSessions.Where(s => s.UserProfileId == pid && s.MediaItemId == e.Id && s.ExtraId == null))
                         .Count());
             default:
                 return query.OrderByDescending(m => m.LastContentAddedAt ?? m.AddedAt);

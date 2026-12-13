@@ -66,7 +66,8 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         settings.DeviceDefaultSoundOnClick,
         settings.DeviceDefaultSoundOnNavOpen,
         settings.DeviceDefaultSoundOnMove,
-        settings.DeviceDefaultConfirmExit);
+        settings.DeviceDefaultConfirmExit,
+        settings.DeviceDefaultAutoPlayTrailers);
 
     private static void Store(ServerSetting settings, DeviceSettings device)
     {
@@ -78,6 +79,7 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         settings.DeviceDefaultSoundOnNavOpen = device.SoundOnNavOpen;
         settings.DeviceDefaultSoundOnMove = device.SoundOnMove;
         settings.DeviceDefaultConfirmExit = device.ConfirmExit;
+        settings.DeviceDefaultAutoPlayTrailers = device.AutoPlayTrailers;
     }
 
     private static PlaybackBehaviour PlaybackOf(ServerSetting settings) => new(

@@ -644,11 +644,18 @@ END $musicsources$;");
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultConfirmExit"" boolean NOT NULL DEFAULT TRUE;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultAutoPlayTrailers"" boolean NOT NULL DEFAULT TRUE;
+DELETE FROM ""StreamSessions"" WHERE ""ExtraId"" IS NOT NULL;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultAutoPlayTrailers"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultConfirmExit"";");
 

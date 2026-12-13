@@ -10,6 +10,7 @@ using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Streaming;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Streaming;
 
@@ -25,6 +26,7 @@ public interface IStreamManager
     Task<StartedStream> StartSessionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, double startPosition, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null);
     Task<StreamDecisionDto> PreviewDecisionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null);
     Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null);
+    Task<StartedStream?> StartExtraPreviewAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, DeviceCapsDto? capabilities = null, string? clientAddress = null);
     Task<(List<HistorySessionDto> Data, int Total)> GetGroupedHistoryAsync(int page, int pageSize, string search, Guid? profileId = null, IReadOnlyCollection<Guid>? libraryIds = null, IReadOnlyCollection<HistoryDelivery>? deliveries = null);
     Task PingSessionAsync(Guid sessionId, double currentPosition, double duration, bool isPaused);
     Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync();
@@ -253,7 +255,14 @@ public class StreamManager : IStreamManager
         if (updates.Count > 0) await _repository.SaveVideoTrackGeometryAsync(updates);
     }
 
-    public async Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null)
+    public async Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null) =>
+        await StartExtraAsync(extraId, deviceId, userId, profileId, startPosition, capabilities, clientAddress, preview: false)
+        ?? throw new InvalidOperationException("The extra could not be started.");
+
+    public Task<StartedStream?> StartExtraPreviewAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, DeviceCapsDto? capabilities = null, string? clientAddress = null) =>
+        StartExtraAsync(extraId, deviceId, userId, profileId, 0, capabilities, clientAddress, preview: true);
+
+    private async Task<StartedStream?> StartExtraAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities, string? clientAddress, bool preview)
     {
         var extra = await _repository.GetMediaExtraAsync(extraId);
         if (extra == null) throw new InvalidOperationException("Extra not found.");
@@ -277,12 +286,17 @@ public class StreamManager : IStreamManager
             client.RendersImageSubtitles = capabilities.RendersImageSubtitles;
         }
 
-        await _repository.EndActiveSessionsForDeviceAsync(client.Id);
+        if (!preview) await _repository.EndActiveSessionsForDeviceAsync(client.Id);
 
         var preferences = profileId.HasValue ? await _repository.GetTrackPreferencesAsync(profileId.Value) : null;
         var settings = await _settingsRepo.GetSettingsAsync();
         var (maxAllowedBandwidthKbps, bandwidthLimitSource) = await BandwidthLimitAsync(client, deviceId, clientAddress, capabilities, settings);
         var decision = await _decisionManager.DetermineBestPathAsync(client, streamInfo, maxAllowedBandwidthKbps, bandwidthLimitSource, null, null, null, capabilities?.RequestedMaxResolution ?? 0, audioOutput: capabilities?.AudioOutput, hlsVideoCodecs: capabilities?.HlsVideoCodecs, preferences: preferences, requestedMaxWidth: capabilities?.RequestedMaxWidth ?? 0, display: capabilities?.Display, gpuEncodesHdr: await GpuEncodesHdrAsync(settings));
+        if (preview)
+        {
+            if (decision.Strategy == StreamStrategy.Transcode) return null;
+            await _repository.EndActiveExtraSessionsForDeviceAsync(client.Id);
+        }
         var (address, location) = await WhereFromAsync(client, clientAddress);
 
         var selectedPart = streamInfo.Parts.FirstOrDefault(p => p.Id == decision.SelectedMediaPartId);
@@ -379,13 +393,18 @@ public class StreamManager : IStreamManager
     public async Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync()
     {
         var cutoffTime = DateTime.UtcNow.AddMinutes(-1);
-        return await _repository.GetNowPlayingSessionsAsync(cutoffTime);
+        var sessions = await _repository.GetNowPlayingSessionsAsync(cutoffTime);
+        return sessions.Where(s => !s.IsExtra).ToList();
     }
 
     public async Task StopSessionAsync(Guid sessionId)
     {
         var session = await _repository.GetSessionAsync(sessionId);
-        if (session != null)
+        if (session?.ExtraId != null)
+        {
+            await _repository.DeleteSessionAsync(session.Id);
+        }
+        else if (session != null)
         {
             session.EndedAt = DateTime.UtcNow;
             await _repository.UpdateSessionAsync(session);

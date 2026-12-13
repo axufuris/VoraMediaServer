@@ -64,7 +64,7 @@ internal static class UserPlayHistoryProjection
     {
         var query = context.StreamSessions
             .AsNoTracking()
-            .Where(s => s.UserId == userId)
+            .Where(s => s.UserId == userId && s.ExtraId == null)
             .Join(
                 context.MediaItems.AsNoTracking().Include(m => m.Analysis),
                 s => s.MediaItemId,

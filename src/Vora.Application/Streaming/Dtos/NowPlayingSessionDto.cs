@@ -4,6 +4,7 @@ public class NowPlayingSessionDto
 {
     public Guid SessionId { get; set; }
     public Guid MediaId { get; set; }
+    public bool IsExtra { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? TvShowTitle { get; set; }
     public int? SeasonNumber { get; set; }

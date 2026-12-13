@@ -23,6 +23,8 @@ public interface IStreamRepository
     Task<StreamSession?> GetSessionAsync(Guid sessionId);
     Task<string?> GetSessionDeviceTypeAsync(Guid sessionId);
     Task EndActiveSessionsForDeviceAsync(Guid clientDeviceId);
+    Task EndActiveExtraSessionsForDeviceAsync(Guid clientDeviceId);
+    Task DeleteSessionAsync(Guid sessionId);
     Task UpdateSessionAsync(StreamSession session);
     Task UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration);
     Task<MediaPart?> GetMediaPartForSessionAsync(Guid sessionId);
