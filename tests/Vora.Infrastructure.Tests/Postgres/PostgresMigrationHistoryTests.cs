@@ -2137,7 +2137,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
     }
 
     [Fact]
-    public async Task A_database_on_the_trailers_migration_keeps_its_music_resume_points_and_starts_them_at_the_top_of_the_song()
+    public async Task A_database_on_the_trailers_migration_keeps_its_music_resume_points_starting_at_the_top_of_the_song_with_no_mood_name()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -2156,7 +2156,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using (var before = legacy.NewContext())
         {
             (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
-            (await ColumnsAsync(before, "MusicResumePoints", cancellationToken)).Should().NotContain("PositionSeconds").And.Contain("TrackIndex");
+            (await ColumnsAsync(before, "MusicResumePoints", cancellationToken)).Should().NotContain("PositionSeconds").And.NotContain("SourceName").And.Contain("TrackIndex");
         }
 
         await legacy.MigrateAsync(cancellationToken);
@@ -2169,6 +2169,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             point.TrackIds.Should().Equal(songs);
             point.TrackIndex.Should().Be(1);
             point.PositionSeconds.Should().Be(0);
+            point.SourceName.Should().BeNull();
             await after.Database.ExecuteSqlRawAsync("UPDATE \"MusicResumePoints\" SET \"PositionSeconds\" = 61.5", cancellationToken);
             await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
         }
@@ -2177,37 +2178,5 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using var again = legacy.NewContext();
         (await again.MusicResumePoints.AsNoTracking().SingleAsync(cancellationToken)).PositionSeconds.Should().Be(61.5);
-    }
-
-    [Fact]
-    public async Task A_database_on_the_position_migration_keeps_its_resume_points_and_gains_mood_names()
-    {
-        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
-        var cancellationToken = TestContext.Current.CancellationToken;
-        await using var legacy = new LegacyDatabase();
-        var songs = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
-        await legacy.BuildPositionSecondsStateAsync(async db =>
-        {
-            var account = new User { Email = "andy@example.com", DisplayName = "Andy" };
-            var profile = new UserProfile { Name = "Andy", UserId = account.Id };
-            var point = new MusicResumePoint { ProfileId = profile.Id, Source = MusicPlaySource.Playlist, SourceId = Guid.NewGuid(), TrackIds = songs, TrackIndex = 1, PositionSeconds = 42 };
-            db.AddRange(account, profile, point);
-            await db.SaveChangesAsync(cancellationToken);
-        }, cancellationToken);
-
-        await using (var before = legacy.NewContext())
-        {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
-            (await ColumnsAsync(before, "MusicResumePoints", cancellationToken)).Should().NotContain("SourceName").And.Contain("PositionSeconds");
-        }
-
-        await legacy.MigrateAsync(cancellationToken);
-
-        await using var after = legacy.NewContext();
-        (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
-        var kept = await after.MusicResumePoints.AsNoTracking().SingleAsync(cancellationToken);
-        kept.TrackIds.Should().Equal(songs);
-        kept.PositionSeconds.Should().Be(42);
-        kept.SourceName.Should().BeNull();
     }
 }
