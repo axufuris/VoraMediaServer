@@ -155,7 +155,14 @@ internal static class ContinueWatchingQuery
                coalesce(u."ResumePositionSeconds", 0) AS "ResumePositionSeconds",
                extract(epoch FROM a."Duration")::double precision AS "DurationSeconds",
                show."Id" AS "TvShowId", season."Id" AS "SeasonId", show."Title" AS "TvShowTitle",
-               season."SeasonNumber", i."EpisodeNumber"
+               season."SeasonNumber", i."EpisodeNumber",
+               coalesce(
+                   (SELECT x."Id" FROM "MediaExtras" x
+                    WHERE x."MediaItemId" = season."Id" AND x."ExtraType" = 'Trailer'
+                    ORDER BY x."Title", x."Id" LIMIT 1),
+                   (SELECT x."Id" FROM "MediaExtras" x
+                    WHERE x."MediaItemId" = coalesce(show."Id", i."Id") AND x."ExtraType" = 'Trailer'
+                    ORDER BY x."Title", x."Id" LIMIT 1)) AS "TrailerId"
         FROM top t
         JOIN "MediaItems" i ON i."Id" = t.id
         LEFT JOIN "MediaItems" season ON season."Id" = i."SeasonId"

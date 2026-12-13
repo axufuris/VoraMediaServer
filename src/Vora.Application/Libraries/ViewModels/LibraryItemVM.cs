@@ -37,13 +37,15 @@ public class LibraryItemVM
     public decimal? ThirdPartyRating2 { get; set; }
     public string? ThirdPartyRating2Name { get; set; }
     public decimal? MyRating { get; set; }
+    public Guid? TrailerId { get; set; }
     public List<string> Genres { get; set; } = new();
 
     public static Expression<Func<MediaItem, LibraryItemVM>> ProjectionFor(Guid? profileId, IQueryable<UserMediaState> states, IQueryable<UserMediaRating> ratings) =>
         Projection
             .Assign(vm => vm.IsPlayed, TitleWatchState.IsPlayed(profileId, states))
             .Assign(vm => vm.UnplayedItemCount, TitleWatchState.EpisodesLeft(profileId, states))
-            .Assign(vm => vm.MyRating, TitleWatchState.Rating(profileId, ratings));
+            .Assign(vm => vm.MyRating, TitleWatchState.Rating(profileId, ratings))
+            .Assign(vm => vm.TrailerId, TitleTrailer.Id);
 
     public static Expression<Func<MediaItem, LibraryItemVM>> Projection =>
         item => new LibraryItemVM
