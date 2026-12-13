@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 using Vora.Plugins.Providers.Tmdb;
 using Vora.Plugins.Providers.Tvdb;
@@ -56,6 +57,45 @@ public class SeasonEpisodeProviderTests
         season[1].Cast.Select(person => person.Name).Should().Equal("Jason Momoa", "Tim Van Patten");
         second.Should().BeSameAs(season[2]);
         season[2].PosterUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TMDB_answers_a_seasons_trailers_from_the_same_request_as_its_episodes()
+    {
+        var tmdb = new Answers(_ => """
+            {
+              "poster_path": "/s2.jpg",
+              "overview": "The second season.",
+              "episodes": [ { "id": 1, "episode_number": 1, "name": "The North Remembers" } ],
+              "videos": { "results": [
+                { "site": "YouTube", "key": "abc123", "name": "Season 2 Trailer", "type": "Trailer", "official": true },
+                { "site": "Vimeo", "key": "999", "name": "Elsewhere", "type": "Trailer", "official": false }
+              ] }
+            }
+            """);
+        var provider = new TmdbMetadataProvider(new HttpClient(tmdb), Settings(("tmdb_metadata", "api_key", "key")));
+
+        var episodes = await provider.FetchSeasonEpisodesAsync("1399", 2, TestContext.Current.CancellationToken);
+        var videos = await provider.FetchSeasonVideosAsync("1399", "tmdb", 2, TestContext.Current.CancellationToken) ?? throw new InvalidOperationException("TMDB answered no videos.");
+        var season = await provider.FetchSeasonMetadataAsync("1399", "tmdb", 2, TestContext.Current.CancellationToken) ?? throw new InvalidOperationException("TMDB answered no season.");
+
+        tmdb.Asked.Should().ContainSingle().Which.Query.Should().Contain("append_to_response=credits,videos");
+        episodes.Should().ContainKey(1);
+        videos.Should().ContainSingle().Which.Should().BeEquivalentTo(new VideoResult { Key = "abc123", Name = "Season 2 Trailer", Site = "YouTube", Type = "Trailer", IsOfficial = true });
+        season.Videos.Select(video => video.Key).Should().Equal("abc123");
+        season.Overview.Should().Be("The second season.");
+    }
+
+    [Fact]
+    public async Task Only_TMDB_ids_are_asked_for_TMDB_season_trailers()
+    {
+        var tmdb = new Answers(_ => "{}");
+        var provider = new TmdbMetadataProvider(new HttpClient(tmdb), Settings(("tmdb_metadata", "api_key", "key")));
+
+        var videos = await provider.FetchSeasonVideosAsync("121361", "tvdb", 1, TestContext.Current.CancellationToken);
+
+        videos.Should().BeNull();
+        tmdb.Asked.Should().BeEmpty();
     }
 
     [Fact]

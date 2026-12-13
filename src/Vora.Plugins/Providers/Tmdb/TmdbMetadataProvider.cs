@@ -10,7 +10,7 @@ public class TmdbMetadataProvider : IMetadataProvider, IPluginConnectionTest
 {
     private readonly HttpClient _httpClient;
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly Dictionary<string, Dictionary<int, MetadataResult>> _tmdbSeasonCache = new();
+    private readonly Dictionary<string, TmdbSeason?> _tmdbSeasonCache = new();
     private string? _cachedLanguage;
 
     public string Id => "tmdb_metadata";
@@ -468,24 +468,7 @@ public class TmdbMetadataProvider : IMetadataProvider, IPluginConnectionTest
 
         result.Cast = people.People();
 
-        if (el.TryGetProperty("videos", out var vids) && vids.TryGetProperty("results", out var vidArray))
-        {
-            foreach (var vid in vidArray.EnumerateArray())
-            {
-                var site = vid.TryGetProperty("site", out var s) ? s.GetString() : "";
-                if (site?.Equals("YouTube", StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    result.Videos.Add(new VideoResult
-                    {
-                        Key = vid.GetProperty("key").GetString() ?? "",
-                        Name = vid.GetProperty("name").GetString() ?? "Unknown Video",
-                        Site = site,
-                        Type = vid.TryGetProperty("type", out var type) ? type.GetString() ?? "" : "",
-                        IsOfficial = vid.TryGetProperty("official", out var off) && off.GetBoolean()
-                    });
-                }
-            }
-        }
+        result.Videos = MapVideos(el);
 
         if (el.TryGetProperty("keywords", out var keywordsList))
         {
@@ -511,56 +494,89 @@ public class TmdbMetadataProvider : IMetadataProvider, IPluginConnectionTest
     {
         if (string.IsNullOrEmpty(showId) || !source.Equals("tmdb", StringComparison.OrdinalIgnoreCase)) return null;
 
-        var apiKey = await GetApiKeyAsync();
-        if (string.IsNullOrEmpty(apiKey)) return null;
-        var lang = await GetLanguageAsync();
+        var season = await SeasonAsync(showId, seasonNumber, cancellationToken);
+        if (season == null || (string.IsNullOrEmpty(season.PosterUrl) && string.IsNullOrEmpty(season.Overview))) return null;
 
-        var response = await _httpClient.GetAsync($"tv/{showId}/season/{seasonNumber}?api_key={apiKey}&language={lang}", cancellationToken);
-        if (!response.IsSuccessStatusCode) return null;
+        return new MetadataResult { TmdbId = showId, PosterUrl = season.PosterUrl, Overview = season.Overview, Videos = [.. season.Videos] };
+    }
 
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        var el = doc.RootElement;
+    public async Task<IReadOnlyList<VideoResult>?> FetchSeasonVideosAsync(string showId, string source, int seasonNumber, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(showId) || !source.Equals("tmdb", StringComparison.OrdinalIgnoreCase)) return null;
 
-        var poster = el.TryGetProperty("poster_path", out var p) && p.ValueKind == JsonValueKind.String && p.GetString() != null
-            ? $"https://image.tmdb.org/t/p/w500{p.GetString()}" : null;
-        var overview = el.TryGetProperty("overview", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
-        if (string.IsNullOrEmpty(poster) && string.IsNullOrEmpty(overview)) return null;
-
-        return new MetadataResult { TmdbId = showId, PosterUrl = poster, Overview = string.IsNullOrEmpty(overview) ? null : overview };
+        return (await SeasonAsync(showId, seasonNumber, cancellationToken))?.Videos;
     }
 
     public async Task<MetadataResult?> FetchEpisodeMetadataAsync(string showTmdbId, int seasonNumber, int episodeNumber, CancellationToken cancellationToken = default)
     {
-        var seasonEpisodes = await SeasonEpisodesAsync(showTmdbId, seasonNumber, cancellationToken);
-        return seasonEpisodes.TryGetValue(episodeNumber, out var episode) ? episode : null;
+        var season = await SeasonAsync(showTmdbId, seasonNumber, cancellationToken);
+        return season != null && season.Episodes.TryGetValue(episodeNumber, out var episode) ? episode : null;
     }
 
     public async Task<IReadOnlyDictionary<int, MetadataResult>?> FetchSeasonEpisodesAsync(string showId, int seasonNumber, CancellationToken cancellationToken = default) =>
-        await SeasonEpisodesAsync(showId, seasonNumber, cancellationToken);
+        (await SeasonAsync(showId, seasonNumber, cancellationToken))?.Episodes ?? new Dictionary<int, MetadataResult>();
 
-    private async Task<Dictionary<int, MetadataResult>> SeasonEpisodesAsync(string showTmdbId, int seasonNumber, CancellationToken cancellationToken)
+    internal sealed record TmdbSeason(string? PosterUrl, string? Overview, Dictionary<int, MetadataResult> Episodes, List<VideoResult> Videos);
+
+    private async Task<TmdbSeason?> SeasonAsync(string showTmdbId, int seasonNumber, CancellationToken cancellationToken)
     {
         var cacheKey = $"{showTmdbId}_{seasonNumber}";
         if (_tmdbSeasonCache.TryGetValue(cacheKey, out var cached)) return cached;
 
+        var apiKey = await GetApiKeyAsync();
+        if (string.IsNullOrEmpty(apiKey)) return null;
+
         await Task.Delay(250, cancellationToken);
 
-        var seasonEpisodes = new Dictionary<int, MetadataResult>();
-        var apiKey = await GetApiKeyAsync();
         var lang = await GetLanguageAsync();
         var url = $"tv/{showTmdbId}/season/{seasonNumber}?api_key={apiKey}&language={lang}&append_to_response=credits,videos";
 
+        TmdbSeason? season = null;
         var response = await _httpClient.GetAsync(url, cancellationToken);
         if (response.IsSuccessStatusCode)
         {
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            foreach (var (number, episode) in MapSeasonEpisodes(doc.RootElement)) seasonEpisodes[number] = episode;
+            season = MapSeason(doc.RootElement);
         }
 
-        _tmdbSeasonCache[cacheKey] = seasonEpisodes;
-        return seasonEpisodes;
+        _tmdbSeasonCache[cacheKey] = season;
+        return season;
+    }
+
+    internal static TmdbSeason MapSeason(JsonElement season)
+    {
+        var poster = season.TryGetProperty("poster_path", out var p) && p.ValueKind == JsonValueKind.String && p.GetString() != null
+            ? $"https://image.tmdb.org/t/p/w500{p.GetString()}" : null;
+        var overview = season.TryGetProperty("overview", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
+
+        var episodes = new Dictionary<int, MetadataResult>();
+        foreach (var (number, episode) in MapSeasonEpisodes(season)) episodes[number] = episode;
+
+        return new TmdbSeason(poster, string.IsNullOrEmpty(overview) ? null : overview, episodes, MapVideos(season));
+    }
+
+    internal static List<VideoResult> MapVideos(JsonElement title)
+    {
+        var videos = new List<VideoResult>();
+        if (!title.TryGetProperty("videos", out var vids) || !vids.TryGetProperty("results", out var vidArray) || vidArray.ValueKind != JsonValueKind.Array) return videos;
+
+        foreach (var vid in vidArray.EnumerateArray())
+        {
+            var site = vid.TryGetProperty("site", out var s) ? s.GetString() : "";
+            if (site?.Equals("YouTube", StringComparison.OrdinalIgnoreCase) != true) continue;
+
+            videos.Add(new VideoResult
+            {
+                Key = vid.GetProperty("key").GetString() ?? "",
+                Name = vid.GetProperty("name").GetString() ?? "Unknown Video",
+                Site = site,
+                Type = vid.TryGetProperty("type", out var type) ? type.GetString() ?? "" : "",
+                IsOfficial = vid.TryGetProperty("official", out var off) && off.GetBoolean()
+            });
+        }
+
+        return videos;
     }
 
     internal static IEnumerable<(int Number, MetadataResult Episode)> MapSeasonEpisodes(JsonElement season)

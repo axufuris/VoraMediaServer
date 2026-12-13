@@ -1443,6 +1443,46 @@ public partial class MediaRepository : IMediaRepository
         await _context.SaveChangesAsync();
     }
 
+    public Task<List<string>> GetTvShowExtraFilePathsAsync(Guid libraryId) =>
+        _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.MediaExtra != null && p.MediaExtra.MediaItem is TvShow && p.MediaExtra.MediaItem.LibraryId == libraryId)
+            .Select(p => p.FilePath)
+            .ToListAsync();
+
+    public async Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile)
+    {
+        var files = seasonByFile.Keys.ToList();
+        var parts = await _context.MediaParts
+            .Include(p => p.MediaExtra)
+            .Where(p => files.Contains(p.FilePath) && p.MediaExtra != null && p.MediaExtra.MediaItem is TvShow && p.MediaExtra.MediaItem.LibraryId == libraryId)
+            .ToListAsync();
+        if (parts.Count == 0) return 0;
+
+        var showIds = parts.Select(p => p.MediaExtra?.MediaItemId).OfType<Guid>().Distinct().ToList();
+        var seasons = await _context.Set<Season>()
+            .AsNoTracking()
+            .Where(s => showIds.Contains(s.TvShowId))
+            .OrderBy(s => s.MissingSince != null)
+            .Select(s => new { s.Id, s.TvShowId, s.SeasonNumber })
+            .ToListAsync();
+
+        var moved = 0;
+        foreach (var part in parts)
+        {
+            if (part.MediaExtra is not { } extra || !seasonByFile.TryGetValue(part.FilePath, out var seasonNumber)) continue;
+
+            var season = seasons.FirstOrDefault(s => s.TvShowId == extra.MediaItemId && s.SeasonNumber == seasonNumber);
+            if (season == null) continue;
+
+            extra.MediaItemId = season.Id;
+            moved++;
+        }
+
+        if (moved > 0) await _context.SaveChangesAsync();
+        return moved;
+    }
+
     public Task<List<string>> GetFirstEpisodeFilePathsAsync(Guid libraryId) =>
         _context.Set<Episode>()
             .AsNoTracking()
