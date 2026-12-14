@@ -124,6 +124,27 @@ describe('music now playing', () => {
         expect(screen.getByRole('button', { name: 'Shuffle: off' })).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it('scrubs by the seek step on Left and Right on the seek bar, and leaves Shift+arrows to the player keys', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const bar = screen.getByRole('slider', { name: 'Playback position' });
+        bar.focus();
+
+        fireEvent.keyDown(bar, { key: 'ArrowRight' });
+        fireEvent.keyDown(bar, { key: 'ArrowRight', repeat: true });
+        expect(value.seek).not.toHaveBeenCalled();
+        fireEvent.keyUp(bar, { key: 'ArrowRight' });
+        expect(value.seek).toHaveBeenCalledTimes(1);
+        expect(value.seek).toHaveBeenCalledWith(50);
+        expect(bar).toHaveFocus();
+
+        fireEvent.keyDown(bar, { key: 'ArrowRight', shiftKey: true });
+        fireEvent.keyUp(bar, { key: 'ArrowRight', shiftKey: true });
+        expect(value.skipForward).toHaveBeenCalledWith(10);
+        expect(value.seek).toHaveBeenCalledTimes(1);
+    });
+
     it('labels the panel toggles', () => {
         getTrackLyrics.mockResolvedValue(null);
         renderScreen(player());
