@@ -37,7 +37,7 @@ export default function LiveTvPlayer() {
     const dialog = useDialog();
     const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, seek, skipForward, skipBackward } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
-    const timeshiftBar = useHeldSeek({ currentTime, max: duration || 100, onSeek: seek });
+    const timeshiftBar = useHeldSeek({ mediaKey: currentMedia?.id ?? '', currentTime, max: duration || 100, onSeek: seek });
 
     const { canTimeshift, canRecord } = useLivePermissions();
 

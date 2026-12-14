@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
 interface VideoSeekBarProps {
+    mediaKey: string;
     currentTime: number;
     duration: number;
     onSeek: (seconds: number) => void;
@@ -29,11 +30,17 @@ function spokenTime(seconds: number): string {
 // preview follow the pointer, and the video seeks once, on release: a seek
 // outside what is already transcoded restarts the transcode, so seeking on
 // every move would restart it dozens of times in one drag.
-export default function VideoSeekBar({ currentTime, duration, onSeek, onPointAt, variant, children }: VideoSeekBarProps) {
+interface Drag {
+    mediaKey: string;
+    percent: number;
+}
+
+export default function VideoSeekBar({ mediaKey, currentTime, duration, onSeek, onPointAt, variant, children }: VideoSeekBarProps) {
     const trackRef = useRef<HTMLDivElement>(null);
-    const dragRef = useRef<number | null>(null);
-    const [dragPercent, setDragPercent] = useState<number | null>(null);
+    const dragRef = useRef<Drag | null>(null);
+    const [drag, setDrag] = useState<Drag | null>(null);
     const seekable = Number.isFinite(duration) && duration > 0;
+    const dragPercent = drag !== null && drag.mediaKey === mediaKey ? drag.percent : null;
     const shownPercent = dragPercent ?? (seekable ? clampToTrack(currentTime / duration) : 0);
     const dragging = dragPercent !== null;
 
@@ -45,32 +52,42 @@ export default function VideoSeekBar({ currentTime, duration, onSeek, onPointAt,
         return percent;
     };
 
-    const drag = (percent: number | null) => {
-        dragRef.current = percent;
-        setDragPercent(percent);
+    const dragTo = (percent: number | null) => {
+        const next = percent === null ? null : { mediaKey, percent };
+        dragRef.current = next;
+        setDrag(next);
+    };
+
+    const letGo = (e: PointerEvent<HTMLDivElement>) => {
+        dragTo(null);
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     };
 
     const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
         if (!seekable || (e.pointerType === 'mouse' && e.button !== 0)) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag(pointAt(e.clientX));
+        dragTo(pointAt(e.clientX));
     };
 
     const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+        if (dragRef.current !== null && dragRef.current.mediaKey !== mediaKey) {
+            letGo(e);
+            onPointAt(null, null);
+        }
         if (!seekable) return;
         if (e.pointerType !== 'mouse' && dragRef.current === null) return;
         const percent = pointAt(e.clientX);
-        if (dragRef.current !== null && percent !== null) drag(percent);
+        if (dragRef.current !== null && percent !== null) dragTo(percent);
     };
 
     const finish = (e: PointerEvent<HTMLDivElement>, seeks: boolean) => {
         const last = dragRef.current;
         if (last === null) return;
-        const percent = seeks ? (pointAt(e.clientX) ?? last) : last;
-        drag(null);
-        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-        if (e.pointerType !== 'mouse' || !seeks) onPointAt(null, null);
-        if (seeks) onSeek(percent * duration);
+        const sameMedia = last.mediaKey === mediaKey;
+        const percent = seeks && sameMedia ? (pointAt(e.clientX) ?? last.percent) : last.percent;
+        letGo(e);
+        if (e.pointerType !== 'mouse' || !seeks || !sameMedia) onPointAt(null, null);
+        if (seeks && sameMedia) onSeek(percent * duration);
     };
 
     const onPointerLeave = () => {

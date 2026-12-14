@@ -59,7 +59,7 @@ export default function PodcastNowPlaying({
             playerKeys={{ isPlaying, onPlayPause: onTogglePlay, volume, onVolume: onVolumeChange, onSkipForward, onSkipBackward: onSkipBack, serverId: episode.serverId }}
             controls={
                 <>
-                    <NowPlayingSeekBar currentTime={currentTime} duration={duration} onSeek={onSeek} serverId={episode.serverId} />
+                    <NowPlayingSeekBar mediaKey={episode.id} currentTime={currentTime} duration={duration} onSeek={onSeek} serverId={episode.serverId} />
                     <NowPlayingControlRow
                         transport={
                             <>
