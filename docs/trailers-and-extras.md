@@ -137,6 +137,7 @@ A file in the library always comes before a link. Every client follows the same 
 - **Web and Desktop**: the details page shows the item's linked videos and local extras in one row (`MediaExtrasRow`, `VideoCard`). A local trailer can play once in place of the hero's backdrop (`useBackdropTrailer`, `docs/frontend-client-ui.md`); a linked video never does.
 - **Every client's season page** shows the season's own trailer and extras, and on the TV apps they follow the season picked on the page.
 - **Roku** can't play YouTube, so on Roku only local trailers and extras play. Local files are the way to give a Roku viewer a trailer.
+- **A linked video from YouTube carries YouTube's mark** (its red play button) in the top-right corner of its tile on every client that lists linked videos (web and Desktop `YouTubeMark` in `VideoCard`, Android, Apple TV, iPhone and iPad), so it can be told from a file in the library at a glance. Local extras and other sites get no mark.
 
 ## Tests
 
