@@ -8,7 +8,7 @@ namespace Vora.Application.Tests.Users;
 
 public class ProfileDeviceSettingsManagerTests
 {
-    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 10, true, false, true, true, false);
+    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 5, 10, true, false, true, true, false);
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IClientDefaultsManager _defaults = Substitute.For<IClientDefaultsManager>();
@@ -36,7 +36,7 @@ public class ProfileDeviceSettingsManagerTests
     private static SaveProfileDeviceSettingsRequest Request(params string[] deviceIds) => new()
     {
         DeviceIds = deviceIds.Length == 0 ? null : deviceIds.ToList(),
-        Settings = new DeviceSettings(40, 2160, 5, 2, false, false, false, false, true).ToViewModel()
+        Settings = new DeviceSettings(40, 2160, 5, 15, 2, false, false, false, false, true).ToViewModel()
     };
 
     [Fact]
@@ -46,7 +46,7 @@ public class ProfileDeviceSettingsManagerTests
 
         var playback = await _manager.GetPlaybackAsync(_profileId, "tv");
 
-        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 10, false, false, true, true, false));
+        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 5, 10, false, false, true, true, false));
         playback.MaxAudioChannels.Should().Be(6);
     }
 
@@ -92,7 +92,8 @@ public class ProfileDeviceSettingsManagerTests
         devices[1].Name.Should().Be("Vora Web");
         devices[1].Settings.Should().BeEquivalentTo(ServerDefaults.ToViewModel());
         devices[2].Name.Should().Be("ghost");
-        devices[2].Settings.SeekStepSeconds.Should().Be(30);
+        devices[2].Settings.SkipBackSeconds.Should().Be(30);
+        devices[2].Settings.SkipForwardSeconds.Should().Be(30);
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public class ProfileDeviceSettingsManagerTests
     public async Task A_setting_out_of_range_is_refused_before_any_device_is_read()
     {
         var request = Request("tv");
-        request.Settings.SeekStepSeconds = 7;
+        request.Settings.SkipForwardSeconds = 7;
 
         var act = () => _manager.SaveAsync(_profileId, request);
 

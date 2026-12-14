@@ -197,7 +197,10 @@ export function NowPlayingSeekBar({ mediaKey, currentTime, duration, onSeek, ser
         currentTime,
         max: Number.isFinite(duration) ? duration : 0,
         onSeek,
-        arrowStepSeconds: () => currentPlayerKeySteps(serverId).seekSeconds,
+        arrowStepSeconds: direction => {
+            const steps = currentPlayerKeySteps(serverId);
+            return direction > 0 ? steps.forwardSeconds : steps.backSeconds;
+        },
     });
 
     return (

@@ -129,7 +129,7 @@ describe('useSkipPromptFocus', () => {
         expect(onPlayPause).toHaveBeenCalledTimes(1);
         expect(spaceDown).toBe(false);
         expect(spaceUp).toBe(false);
-        expect(onSkipForward).toHaveBeenCalledWith(10);
+        expect(onSkipForward).toHaveBeenCalledWith(30);
         expect(onSkip).not.toHaveBeenCalled();
         expect(fireEvent.keyDown(skip, { key: 'Enter' })).toBe(true);
     });

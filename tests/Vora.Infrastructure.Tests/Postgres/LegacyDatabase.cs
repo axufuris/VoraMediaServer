@@ -450,7 +450,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns + SmartListLibraryColumns + MusicSourceColumns + ConfirmExitColumns + AutoPlayTrailersColumns, cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers, cancellationToken);
     }
 
     public async Task BuildRememberedChoicesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
@@ -724,7 +724,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
-            "ALTER TABLE \"ServerSettings\" DROP COLUMN \"DeviceDefaultBitrate\", DROP COLUMN \"DeviceDefaultMaxResolution\", DROP COLUMN \"DeviceDefaultSeekStepSeconds\", DROP COLUMN \"DeviceDefaultVolumeStepPercent\", DROP COLUMN \"DeviceDefaultSoundOnClick\", DROP COLUMN \"DeviceDefaultSoundOnNavOpen\", DROP COLUMN \"DeviceDefaultSoundOnMove\", DROP COLUMN \"DeviceDefaultConfirmExit\", DROP COLUMN \"DeviceDefaultAutoPlayTrailers\";",
+            "ALTER TABLE \"ServerSettings\" DROP COLUMN \"DeviceDefaultBitrate\", DROP COLUMN \"DeviceDefaultMaxResolution\", DROP COLUMN \"DeviceDefaultSkipBackSeconds\", DROP COLUMN \"DeviceDefaultSkipForwardSeconds\", DROP COLUMN \"DeviceDefaultVolumeStepPercent\", DROP COLUMN \"DeviceDefaultSoundOnClick\", DROP COLUMN \"DeviceDefaultSoundOnNavOpen\", DROP COLUMN \"DeviceDefaultSoundOnMove\", DROP COLUMN \"DeviceDefaultConfirmExit\", DROP COLUMN \"DeviceDefaultAutoPlayTrailers\";",
             cancellationToken);
         await ReplaceCombinedMigrationAsync(db, DeviceDefaultsMigration, "10.0.9", cancellationToken);
     }
@@ -757,7 +757,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, DolbyVisionProfilesMigration, "10.0.9", cancellationToken);
     }
 
@@ -776,7 +776,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ChannelNumbersMigration, "10.0.9", cancellationToken);
     }
 
@@ -804,7 +804,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, LiveTvCaptionsMigration, "10.0.9", cancellationToken);
     }
 
@@ -837,7 +837,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, SmartListLibrariesMigration, "10.0.9", cancellationToken);
     }
 
@@ -855,7 +855,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceMusicSources + ColumnsSinceConfirmExit, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, MusicSourcesMigration, "10.0.9", cancellationToken);
     }
 
@@ -874,8 +874,29 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceConfirmExit, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ConfirmExitMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string AutoPlayTrailersMigration = "20261212235137_ChangesSinceInitial";
+
+    private const string ColumnsSinceAutoPlayTrailers = """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ServerSettings' AND column_name = 'DeviceDefaultSkipBackSeconds') THEN
+                ALTER TABLE "ServerSettings" RENAME COLUMN "DeviceDefaultSkipBackSeconds" TO "DeviceDefaultSeekStepSeconds";
+            END IF;
+        END $$;
+        ALTER TABLE "ServerSettings" DROP COLUMN IF EXISTS "DeviceDefaultSkipForwardSeconds";
+        """;
+
+    public async Task BuildAutoPlayTrailersStateAsync(int seekStepSeconds, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceAutoPlayTrailers, cancellationToken);
+        await db.Database.ExecuteSqlAsync($"UPDATE \"ServerSettings\" SET \"DeviceDefaultSeekStepSeconds\" = {seekStepSeconds}", cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, AutoPlayTrailersMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

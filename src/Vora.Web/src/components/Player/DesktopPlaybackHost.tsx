@@ -5,6 +5,7 @@ import { useDialog } from '../../dialogs';
 import type { ChromeIntent, PlayerOutputInfo, VoraDesktopBridge } from '../../desktop/desktopBridge';
 import { forceBuiltInPlayer } from '../../desktop/desktopPlayback';
 import { NoSubtitle } from '../../utils/subtitleKind';
+import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { CloseButton } from './Controls/PlayerButtons';
 import { DesktopMpvEngine } from './engine/DesktopMpvEngine';
 import type { EngineError, EngineEvent } from './engine/PlaybackEngine';
@@ -19,6 +20,7 @@ const Loading: ChromeStatus = { status: 'loading' };
 export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBridge }) {
     const dialog = useDialog();
     const { currentMedia, togglePlayPause, seek, closePlayer } = usePlayer();
+    const skips = usePlayerKeySteps(currentMedia?.serverId);
     const { currentTime, duration } = usePlayerTime();
     const { attachTransport } = usePlaybackTransportHost();
 
@@ -145,7 +147,7 @@ export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBri
         if (!themeRef.current || themeRef.current.mediaId !== currentMedia.id) {
             themeRef.current = { mediaId: currentMedia.id, theme: readChromeTheme(barRef.current ?? document.body) };
         }
-        const state = buildChromeState({ controller, theme: themeRef.current.theme, status, output, countdown });
+        const state = buildChromeState({ controller, theme: themeRef.current.theme, status, output, countdown, skips });
         const json = JSON.stringify(state);
         if (json === lastSentRef.current) return;
         lastSentRef.current = json;

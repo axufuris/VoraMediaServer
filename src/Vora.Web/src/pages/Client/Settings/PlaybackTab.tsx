@@ -3,7 +3,7 @@ import { profileDeviceSettingsService } from '../../../api/Users/profileDeviceSe
 import { useDialog } from '../../../dialogs';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { detectAudioOutputChannels } from '../../../utils/hardwareScanner';
-import { DEFAULT_PLAYER_KEY_STEPS, SEEK_STEP_CHOICES, VOLUME_STEP_CHOICES, readPlayerKeySteps } from '../../../utils/playerKeys';
+import { DEFAULT_PLAYER_KEY_STEPS, SKIP_STEP_CHOICES, VOLUME_STEP_CHOICES, readPlayerKeySteps } from '../../../utils/playerKeys';
 import { BITRATE_CHOICES, RESOLUTION_CHOICES } from '../../../utils/playbackChoices';
 import AudioSubtitleSection from './AudioSubtitleSection';
 import { announcePlaybackPrefsChanged, onPlaybackPrefsChanged } from '../../../utils/playbackPrefsEvents';
@@ -17,7 +17,8 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
     const [clientBitrateLimit, setClientBitrateLimit] = useState(0);
     const [maxResolution, setMaxResolution] = useState(0);
     const [maxAudioChannels, setMaxAudioChannels] = useState(0);
-    const [seekStepSeconds, setSeekStepSeconds] = useState(DEFAULT_PLAYER_KEY_STEPS.seekSeconds);
+    const [skipBackSeconds, setSkipBackSeconds] = useState(DEFAULT_PLAYER_KEY_STEPS.backSeconds);
+    const [skipForwardSeconds, setSkipForwardSeconds] = useState(DEFAULT_PLAYER_KEY_STEPS.forwardSeconds);
     const [volumeStepPercent, setVolumeStepPercent] = useState(DEFAULT_PLAYER_KEY_STEPS.volumePercent);
     const [autoPlayTrailers, setAutoPlayTrailers] = useState(true);
     const [detectedAudioChannels, setDetectedAudioChannels] = useState(detectAudioOutputChannels);
@@ -38,7 +39,8 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
             if (!savedPref) return;
             const keySteps = readPlayerKeySteps(activeProfileId, deviceId);
             queueMicrotask(() => {
-                setSeekStepSeconds(keySteps.seekSeconds);
+                setSkipBackSeconds(keySteps.backSeconds);
+                setSkipForwardSeconds(keySteps.forwardSeconds);
                 setVolumeStepPercent(keySteps.volumePercent);
                 setAutoPlayTrailers(readAutoPlayTrailers(activeProfileId, deviceId));
                 try {
@@ -63,7 +65,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
 
     const save = async () => {
         const deviceId = localStorage.getItem(StorageKeys.deviceId) || 'unknown';
-        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, seekStepSeconds, volumeStepPercent, autoPlayTrailers };
+        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, skipBackSeconds, skipForwardSeconds, volumeStepPercent, autoPlayTrailers };
 
         setSaving(true);
         try {
@@ -122,13 +124,19 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
             </section>
 
             <section className="vora-card p-6">
-                <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Keyboard</h2>
-                <p className="m-0 mb-5 text-sm" style={{ color: 'var(--vora-text-muted)' }}>Space plays and pauses, and so does a click on the video. While a video plays, Left and Right skip back and forward, and Up and Down change the volume. In the music, podcast and radio players, hold Shift with the arrow keys, because the arrows on their own move between the buttons there.</p>
+                <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Skipping and keyboard</h2>
+                <p className="m-0 mb-5 text-sm" style={{ color: 'var(--vora-text-muted)' }}>The skip buttons in every player, and the Left and Right keys, go back and forward by these. Space plays and pauses, and so does a click on the video. While a video plays, Up and Down change the volume. In the music, podcast and radio players, hold Shift with the arrow keys, because the arrows on their own move between the buttons there.</p>
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                     <div>
-                        <label htmlFor="playback-seek-step" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Left and Right skip</label>
-                        <select id="playback-seek-step" value={seekStepSeconds} onChange={pick(setSeekStepSeconds)} className="w-full cursor-pointer rounded-md p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
-                            {SEEK_STEP_CHOICES.map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
+                        <label htmlFor="playback-skip-back" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Skip back</label>
+                        <select id="playback-skip-back" value={skipBackSeconds} onChange={pick(setSkipBackSeconds)} className="w-full cursor-pointer rounded-md p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                            {SKIP_STEP_CHOICES.map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="playback-skip-forward" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Skip forward</label>
+                        <select id="playback-skip-forward" value={skipForwardSeconds} onChange={pick(setSkipForwardSeconds)} className="w-full cursor-pointer rounded-md p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                            {SKIP_STEP_CHOICES.map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
                         </select>
                     </div>
                     <div>

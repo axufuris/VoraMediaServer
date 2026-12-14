@@ -35,7 +35,7 @@ const users = [{ id: 'u-parent', displayName: 'The Parents', profiles: [{ id: 'p
 
 const tv = {
     deviceId: 'tv', name: 'Living room', nickname: 'Big screen', clientName: 'Vora Android', deviceType: 'TV', operatingSystem: 'Android', lastConnectedAt: '2026-11-24T10:00:00Z',
-    settings: { bitrate: 0, maxResolution: 0, seekStepSeconds: 10, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true },
+    settings: { bitrate: 0, maxResolution: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true },
 };
 
 const Where = () => <span data-testid="where">{useLocation().pathname}{useLocation().search}</span>;
