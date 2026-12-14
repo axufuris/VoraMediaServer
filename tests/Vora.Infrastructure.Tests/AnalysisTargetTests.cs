@@ -138,7 +138,7 @@ public class AnalysisTargetTests
     }
 
     [Fact]
-    public async Task A_part_changed_on_disk_is_queued_for_analysis_and_its_sprite_marked_stale()
+    public async Task A_part_changed_on_disk_is_queued_for_analysis_and_keeps_its_sprite_until_the_probe_decides()
     {
         var movies = Library(LibraryType.Movie);
         var movie = AddMovie(movies, "Dead Snow", DateTime.UtcNow);
@@ -150,7 +150,7 @@ public class AnalysisTargetTests
 
         var saved = _db.MediaParts.AsNoTracking().Single(p => p.Id == part.Id);
         saved.LastAnalyzedAt.Should().BeNull();
-        saved.VideoThumbnailSpriteVersion.Should().BeNull();
+        saved.VideoThumbnailSpriteVersion.Should().Be("v2-webp-10-320");
         (await Repo().GetFileAnalysisTargetIdsAsync(movies)).Should().Equal(movie.Id);
     }
 

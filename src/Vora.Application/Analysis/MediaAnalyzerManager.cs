@@ -268,7 +268,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         if (partsToAnalyze.Count == 0) return;
 
         var primaryPart = item.MediaParts.First();
-        var reprobed = false;
+        var markersStale = false;
         var thumbnailsStale = false;
 
         foreach (var part in item.MediaParts)
@@ -282,11 +282,23 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
                 _logger.LogWarning("Could not read {FilePath} for analysis; keeping its existing track data.", part.FilePath);
                 continue;
             }
-            reprobed = true;
-            if (part.LastAnalyzedAt != null || part.VideoThumbnailSpriteVersion == null)
+
+            var incomingVideo = analysis.VideoTracks.Select(v => new MediaVideoTrack
+            { StreamIndex = v.StreamIndex, Codec = v.Codec, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
+
+            var probedBefore = part.LastAnalyzedAt != null || part.Duration != null;
+            if (probedBefore && PartTimeline.Unchanged(part, analysis.Duration, incomingVideo))
             {
-                part.VideoThumbnailSpriteVersion = null;
-                thumbnailsStale = true;
+                _logger.LogInformation("{FilePath} changed on disk but plays the same as before; keeping its markers and preview thumbnails.", part.FilePath);
+            }
+            else
+            {
+                markersStale = true;
+                if (probedBefore || part.VideoThumbnailSpriteVersion == null)
+                {
+                    part.VideoThumbnailSpriteVersion = null;
+                    thumbnailsStale = true;
+                }
             }
 
             if (analysis.Duration != null && !item.IsLocked("Duration") && (part == primaryPart || item.Analysis?.Duration == null))
@@ -304,9 +316,6 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             part.Duration = analysis.Duration;
             part.LastAnalyzedAt = DateTime.UtcNow;
 
-            var incomingVideo = analysis.VideoTracks.Select(v => new MediaVideoTrack
-            { StreamIndex = v.StreamIndex, Codec = v.Codec, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
-
             var incomingAudio = analysis.AudioTracks.Select(a => new MediaAudioTrack
             { StreamIndex = a.StreamIndex, Codec = a.Codec, Language = a.Language, Channels = a.Channels, Title = a.Title, IsDefault = a.IsDefault }).ToList();
 
@@ -316,10 +325,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             await _mediaRepository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles);
         }
 
-        // A part was (re)probed here (an added or replaced file — unchanged files
-        // returned above), so any existing intro/credit markers are stale. Clear
-        // the marker-analysis stamp so the skip-gate re-detects them next pass.
-        if (reprobed) item.MarkersAnalyzedAt = null;
+        if (markersStale) item.MarkersAnalyzedAt = null;
         if (thumbnailsStale) item.VideoThumbnailSpriteVersion = null;
 
         await _mediaRepository.UpdateMediaItemAsync(item);

@@ -816,11 +816,7 @@ public partial class MediaRepository : IMediaRepository
         if (partIds.Count == 0) return;
 
         var parts = await _context.MediaParts.Where(p => partIds.Contains(p.Id)).ToListAsync();
-        foreach (var part in parts)
-        {
-            part.LastAnalyzedAt = null;
-            part.VideoThumbnailSpriteVersion = null;
-        }
+        foreach (var part in parts) part.LastAnalyzedAt = null;
         await _context.SaveChangesAsync();
     }
 
