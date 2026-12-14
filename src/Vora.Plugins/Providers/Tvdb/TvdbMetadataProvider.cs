@@ -559,15 +559,7 @@ public class TvdbMetadataProvider : IMetadataProvider, IPluginConnectionTest
             result.Seasons.AddRange(completedSeasons);
         }
 
-        if (data.TryGetProperty("networks", out var networks) && networks.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var net in networks.EnumerateArray())
-            {
-                var name = net.TryGetProperty("name", out var nn) && nn.ValueKind == JsonValueKind.String ? nn.GetString() : null;
-                if (string.IsNullOrWhiteSpace(name)) continue;
-                result.Networks.Add(new NetworkResult { Name = name });
-            }
-        }
+        result.Networks.AddRange(TvdbNetworks.From(data));
 
         return result;
     }
