@@ -19,8 +19,10 @@ const at = (percent: number) => track.left + track.width * percent;
 function renderBar(currentTime = 0, duration = 1000) {
     const onSeek = vi.fn();
     const onPointAt = vi.fn();
-    render(<VideoSeekBar variant="full" currentTime={currentTime} duration={duration} onSeek={onSeek} onPointAt={onPointAt} />);
-    return { bar: screen.getByRole('slider', { name: 'Playback position' }), onSeek, onPointAt };
+    const bar = (mediaKey: string, time: number) => <VideoSeekBar mediaKey={mediaKey} variant="full" currentTime={time} duration={duration} onSeek={onSeek} onPointAt={onPointAt} />;
+    const view = render(bar('episode-1', currentTime));
+    const playNext = (time: number) => view.rerender(bar('episode-2', time));
+    return { bar: screen.getByRole('slider', { name: 'Playback position' }), onSeek, onPointAt, playNext };
 }
 
 const fillWidth = () => screen.getByTestId('seek-fill').style.width;
@@ -50,6 +52,40 @@ describe('VideoSeekBar', () => {
         expect(onSeek).toHaveBeenCalledTimes(1);
         expect(onSeek).toHaveBeenCalledWith(750);
         expect(fillWidth()).toBe('10%');
+    });
+
+    it('drops a drag when the next episode starts before it is let go', () => {
+        const { bar, onSeek, onPointAt, playNext } = renderBar(900);
+
+        fireEvent.pointerDown(bar, { clientX: at(0.5), pointerId: 1, pointerType: 'touch' });
+        fireEvent.pointerMove(bar, { clientX: at(0.95), pointerId: 1, pointerType: 'touch' });
+        expect(fillWidth()).toBe('95%');
+
+        playNext(0);
+        expect(fillWidth()).toBe('0%');
+
+        fireEvent.pointerMove(bar, { clientX: at(0.9), pointerId: 1, pointerType: 'touch' });
+        expect(fillWidth()).toBe('0%');
+        fireEvent.pointerUp(bar, { clientX: at(0.9), pointerId: 1, pointerType: 'touch' });
+
+        expect(onSeek).not.toHaveBeenCalled();
+        expect(onPointAt).toHaveBeenLastCalledWith(null, null);
+
+        fireEvent.pointerDown(bar, { clientX: at(0.3), pointerId: 2, pointerType: 'touch' });
+        fireEvent.pointerUp(bar, { clientX: at(0.3), pointerId: 2, pointerType: 'touch' });
+        expect(onSeek).toHaveBeenCalledTimes(1);
+        expect(onSeek).toHaveBeenCalledWith(300);
+    });
+
+    it('drops a mouse drag across an episode change without a seek on release', () => {
+        const { bar, onSeek, playNext } = renderBar(900);
+
+        fireEvent.pointerDown(bar, { clientX: at(0.95), pointerId: 1, pointerType: 'mouse', button: 0 });
+        playNext(0);
+        fireEvent.pointerUp(bar, { clientX: at(0.95), pointerId: 1, pointerType: 'mouse' });
+
+        expect(onSeek).not.toHaveBeenCalled();
+        expect(fillWidth()).toBe('0%');
     });
 
     it('seeks to where a click lands', () => {

@@ -284,7 +284,7 @@ export default function NowPlayingFullscreen() {
             )}
             controls={
                 <>
-                    <NowPlayingSeekBar currentTime={currentTime} duration={duration} onSeek={seek} serverId={currentMedia.serverId} />
+                    <NowPlayingSeekBar mediaKey={currentMedia.id} currentTime={currentTime} duration={duration} onSeek={seek} serverId={currentMedia.serverId} />
                     <NowPlayingControlRow
                         transport={
                             <>

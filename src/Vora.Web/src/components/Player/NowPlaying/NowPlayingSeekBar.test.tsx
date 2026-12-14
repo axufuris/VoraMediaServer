@@ -6,14 +6,14 @@ import { StorageKeys } from '../../../utils/storageKeys';
 
 describe('NowPlayingSeekBar', () => {
     it('spans the track length', () => {
-        render(<NowPlayingSeekBar currentTime={110} duration={245} onSeek={() => { }} />);
+        render(<NowPlayingSeekBar mediaKey="track-1" currentTime={110} duration={245} onSeek={() => { }} />);
 
         expect(screen.getByLabelText('Playback position')).toHaveAttribute('max', '245');
         expect(screen.getByText('4:05')).toBeInTheDocument();
     });
 
     it('does not fill up when the length is unknown', () => {
-        render(<NowPlayingSeekBar currentTime={110} duration={Infinity} onSeek={() => { }} />);
+        render(<NowPlayingSeekBar mediaKey="track-1" currentTime={110} duration={Infinity} onSeek={() => { }} />);
 
         expect(screen.getByLabelText('Playback position')).toHaveAttribute('max', '0');
     });
@@ -24,7 +24,7 @@ describe('NowPlayingSeekBar seeking', () => {
 
     const renderBar = (currentTime = 10, serverId?: string) => {
         const onSeek = vi.fn();
-        const view = render(<NowPlayingSeekBar currentTime={currentTime} duration={245} onSeek={onSeek} serverId={serverId} />);
+        const view = render(<NowPlayingSeekBar mediaKey="track-1" currentTime={currentTime} duration={245} onSeek={onSeek} serverId={serverId} />);
         return { onSeek, bar: screen.getByLabelText('Playback position'), view };
     };
 
@@ -47,7 +47,7 @@ describe('NowPlayingSeekBar seeking', () => {
 
         fireEvent.pointerDown(bar);
         fireEvent.change(bar, { target: { value: '90.5' } });
-        view.rerender(<NowPlayingSeekBar currentTime={11.25} duration={245} onSeek={onSeek} />);
+        view.rerender(<NowPlayingSeekBar mediaKey="track-1" currentTime={11.25} duration={245} onSeek={onSeek} />);
 
         expect(bar).toHaveValue('90.5');
         expect(screen.getByText('1:30')).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe('NowPlayingSeekBar seeking', () => {
 
     it('does not move on the arrow keys while the length is unknown', () => {
         const onSeek = vi.fn();
-        render(<NowPlayingSeekBar currentTime={42} duration={Infinity} onSeek={onSeek} />);
+        render(<NowPlayingSeekBar mediaKey="track-1" currentTime={42} duration={Infinity} onSeek={onSeek} />);
         const bar = screen.getByLabelText('Playback position');
 
         fireEvent.keyDown(bar, { key: 'ArrowRight' });
