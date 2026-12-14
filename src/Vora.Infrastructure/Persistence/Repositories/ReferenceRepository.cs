@@ -31,6 +31,16 @@ public class ReferenceRepository : IReferenceRepository
     public async Task<List<Network>> GetNetworksByTmdbIdsAsync(IEnumerable<int> tmdbIds) =>
         await _context.Networks.Where(n => tmdbIds.Contains(n.Id)).ToListAsync();
 
+    public async Task<List<Network>> GetNetworksByNamesAsync(IEnumerable<string> names)
+    {
+        var lowered = names.Select(n => n.Trim().ToLowerInvariant()).Distinct().ToList();
+        if (lowered.Count == 0) return [];
+        return await _context.Networks.Where(n => lowered.Contains(n.Name.Trim().ToLower())).ToListAsync();
+    }
+
+    public async Task<int> GetLowestNetworkIdAsync() =>
+        await _context.Networks.MinAsync(n => (int?)n.Id) ?? 0;
+
     public async Task AddNetworksAsync(IEnumerable<Network> networks) =>
         await _context.Networks.AddRangeAsync(networks);
 }

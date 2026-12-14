@@ -938,7 +938,8 @@ public partial class MediaRepository : IMediaRepository
         if (!hasAllAccess) query = query.Where(m => allowedLibs.Contains(m.LibraryId));
 
         return await TitlesInLibrary(query, libraryId)
-            .Select(LibraryItemVM.ProjectionFor(profileId, _context.UserMediaStates, _context.UserMediaRatings))
+            .Select(LibraryItemVM.ProjectionFor(profileId, _context.UserMediaStates, _context.UserMediaRatings)
+                .Assign(vm => vm.Networks, LibraryItemVM.NetworkNames(_context.Set<TvShow>())))
             .ToListAsync();
     }
 

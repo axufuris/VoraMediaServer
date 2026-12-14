@@ -68,6 +68,7 @@ export interface LibraryItem {
     thirdPartyRating2Name?: string;
     myRating?: number;
     genres?: string[];
+    networks?: string[] | null;
 }
 
 export const libraryService = {

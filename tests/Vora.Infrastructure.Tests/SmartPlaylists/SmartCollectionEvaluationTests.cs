@@ -21,9 +21,9 @@ public class SmartCollectionEvaluationTests
     private static SmartPlaylistRule Rule(SmartPlaylistField field, SmartPlaylistOperator op, string? value = null, string? secondValue = null) =>
         new() { Field = field, Operator = op, Value = value, SecondValue = secondValue };
 
-    private TvShow Show(string title, int? firstAired = null, string? rating = null, IEnumerable<string>? genres = null, int episodes = 2)
+    private TvShow Show(string title, int? firstAired = null, string? rating = null, IEnumerable<string>? genres = null, int episodes = 2, IEnumerable<string>? networks = null)
     {
-        var show = _fx.AddShow(title, genres);
+        var show = _fx.AddShow(title, genres, networks);
         show.ReleaseDate = firstAired.HasValue ? new DateOnly(firstAired.Value, 1, 1) : null;
         show.ContentRating = rating;
         _fx.Db.SaveChanges();
@@ -96,6 +96,82 @@ public class SmartCollectionEvaluationTests
             Rules(Rule(SmartPlaylistField.ContentRating, SmartPlaylistOperator.Equals, "TV-Y")), PlaylistMediaType.Shows, PlaylistAccessFilter.Unrestricted);
 
         ids.Should().Equal(bluey.Id);
+    }
+
+    [Fact]
+    public async Task A_show_matches_on_its_network()
+    {
+        var sopranos = Show("The Sopranos", 1999, networks: new[] { "HBO" });
+        Show("Severance", 2022, networks: new[] { "Apple TV+" });
+        _fx.AddMovie("Arrival", 2016);
+
+        var ids = await _fx.Evaluator.EvaluateCollectionIdsAsync(
+            Rules(Rule(SmartPlaylistField.Network, SmartPlaylistOperator.Equals, "hbo")), PlaylistMediaType.Mixed, PlaylistAccessFilter.Unrestricted);
+
+        ids.Should().Equal(sopranos.Id);
+    }
+
+    [Fact]
+    public async Task A_show_on_several_networks_matches_any_of_them()
+    {
+        var office = Show("The Office", 2005, networks: new[] { "NBC", "Peacock" });
+        Show("Severance", 2022, networks: new[] { "Apple TV+" });
+
+        var ids = await _fx.Evaluator.EvaluateCollectionIdsAsync(
+            Rules(Rule(SmartPlaylistField.Network, SmartPlaylistOperator.Contains, "peacock")), PlaylistMediaType.Shows, PlaylistAccessFilter.Unrestricted);
+
+        ids.Should().Equal(office.Id);
+    }
+
+    [Fact]
+    public async Task Network_does_not_contain_leaves_out_that_networks_shows()
+    {
+        Show("The Sopranos", 1999, networks: new[] { "HBO" });
+        var severance = Show("Severance", 2022, networks: new[] { "Apple TV+" });
+        var unknown = Show("Home Movies", 1999);
+
+        var ids = await _fx.Evaluator.EvaluateCollectionIdsAsync(
+            Rules(Rule(SmartPlaylistField.Network, SmartPlaylistOperator.NotContains, "hbo")), PlaylistMediaType.Shows, PlaylistAccessFilter.Unrestricted);
+
+        ids.Should().BeEquivalentTo(new[] { severance.Id, unknown.Id });
+    }
+
+    [Fact]
+    public async Task Network_is_empty_finds_shows_without_one()
+    {
+        Show("The Sopranos", 1999, networks: new[] { "HBO" });
+        var unknown = Show("Home Movies", 1999);
+
+        var ids = await _fx.Evaluator.EvaluateCollectionIdsAsync(
+            Rules(Rule(SmartPlaylistField.Network, SmartPlaylistOperator.IsNull)), PlaylistMediaType.Shows, PlaylistAccessFilter.Unrestricted);
+
+        ids.Should().Equal(unknown.Id);
+    }
+
+    [Fact]
+    public async Task Genre_does_not_contain_leaves_out_that_genre()
+    {
+        Show("Severance", 2022, genres: new[] { "Drama", "Mystery" });
+        var taskmaster = Show("Taskmaster", 2015, genres: new[] { "Comedy" });
+        _fx.AddMovie("Arrival", 2016, genres: new[] { "Drama" });
+        var airplane = _fx.AddMovie("Airplane!", 1980, genres: new[] { "Comedy" });
+
+        var ids = await _fx.Evaluator.EvaluateCollectionIdsAsync(
+            Rules(Rule(SmartPlaylistField.Genre, SmartPlaylistOperator.NotContains, "drama")), PlaylistMediaType.Mixed, PlaylistAccessFilter.Unrestricted);
+
+        ids.Should().BeEquivalentTo(new[] { taskmaster.Id, airplane.Id });
+    }
+
+    [Fact]
+    public async Task Genre_not_equals_leaves_out_that_genre()
+    {
+        Show("Severance", 2022, genres: new[] { "Drama" });
+        var taskmaster = Show("Taskmaster", 2015, genres: new[] { "Comedy" });
+
+        var ids = await _fx.Evaluator.EvaluateCollectionIdsAsync(
+            Rules(Rule(SmartPlaylistField.Genre, SmartPlaylistOperator.NotEquals, "Drama")), PlaylistMediaType.Shows, PlaylistAccessFilter.Unrestricted);
+
+        ids.Should().Equal(taskmaster.Id);
     }
 
     [Fact]

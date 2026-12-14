@@ -563,11 +563,9 @@ public class TvdbMetadataProvider : IMetadataProvider, IPluginConnectionTest
         {
             foreach (var net in networks.EnumerateArray())
             {
-                result.Networks.Add(new NetworkResult
-                {
-                    Id = net.TryGetProperty("id", out var nid) && nid.ValueKind == JsonValueKind.Number ? nid.GetInt32() : 0,
-                    Name = net.TryGetProperty("name", out var nn) && nn.ValueKind != JsonValueKind.Null ? nn.GetString() ?? "Unknown" : "Unknown"
-                });
+                var name = net.TryGetProperty("name", out var nn) && nn.ValueKind == JsonValueKind.String ? nn.GetString() : null;
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                result.Networks.Add(new NetworkResult { Name = name });
             }
         }
 

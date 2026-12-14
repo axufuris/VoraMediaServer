@@ -39,6 +39,7 @@ public class LibraryItemVM
     public decimal? MyRating { get; set; }
     public Guid? TrailerId { get; set; }
     public List<string> Genres { get; set; } = new();
+    public List<string>? Networks { get; set; }
 
     public static Expression<Func<MediaItem, LibraryItemVM>> ProjectionFor(Guid? profileId, IQueryable<UserMediaState> states, IQueryable<UserMediaRating> ratings) =>
         Projection
@@ -46,6 +47,9 @@ public class LibraryItemVM
             .Assign(vm => vm.UnplayedItemCount, TitleWatchState.EpisodesLeft(profileId, states))
             .Assign(vm => vm.MyRating, TitleWatchState.Rating(profileId, ratings))
             .Assign(vm => vm.TrailerId, TitleTrailer.For(profileId, states));
+
+    public static Expression<Func<MediaItem, List<string>?>> NetworkNames(IQueryable<TvShow> shows) =>
+        item => shows.Where(s => s.Id == item.Id).SelectMany(s => s.Networks).Select(n => n.Name).Distinct().OrderBy(n => n).ToList();
 
     public static Expression<Func<MediaItem, LibraryItemVM>> Projection =>
         item => new LibraryItemVM

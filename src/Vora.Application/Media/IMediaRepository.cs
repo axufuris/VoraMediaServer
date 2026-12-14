@@ -126,7 +126,7 @@ public interface IMediaRepository
     Task SetMediaCompaniesAsync(Guid mediaItemId, IEnumerable<int> companyIds);
     Task SetMediaCountriesAsync(Guid mediaItemId, IEnumerable<string> countryIsoCodes);
     Task SetMediaGenresAsync(Guid mediaItemId, IEnumerable<int> genreIds);
-    Task SetTvNetworksAsync(Guid tvShowId, IEnumerable<int> networkIds);
+    Task SetTvNetworksAsync(Guid tvShowId, IEnumerable<Network> networks);
     Task<bool> MediaExistsByExternalIdAsync(string externalId, string type);
     Task<HashSet<string>> GetExistingExternalIdsAsync(IEnumerable<string> externalIds, string type);
     Task<Dictionary<string, Guid>> GetLocalIdsByExternalIdsAsync(IEnumerable<string> externalIds, string type);
