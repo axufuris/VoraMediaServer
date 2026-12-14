@@ -6,7 +6,7 @@ interface HeldSeekOptions {
     currentTime: number;
     max: number;
     onSeek: (seconds: number) => void;
-    arrowStepSeconds?: () => number;
+    arrowStepSeconds?: (direction: -1 | 1) => number;
 }
 
 export interface HeldSeekInput {
@@ -110,7 +110,7 @@ export function useHeldSeek({ mediaKey, currentTime, max, onSeek, arrowStepSecon
                 event.preventDefault();
                 if (pressedOn.current !== mediaKey) return;
                 const from = heldHere(heldRef.current) ?? currentTime;
-                hold({ mediaKey, seconds: Math.min(max, Math.max(0, from + direction * arrowStepSeconds())) });
+                hold({ mediaKey, seconds: Math.min(max, Math.max(0, from + direction * arrowStepSeconds(direction))) });
             },
             onKeyUp: () => {
                 keyDown.current = false;

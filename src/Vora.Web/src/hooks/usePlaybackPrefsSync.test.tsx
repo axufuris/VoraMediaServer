@@ -17,8 +17,8 @@ vi.mock('./useSignalREvent', () => ({
     useSignalREvent: (_name: string, callback: (profileId: string | undefined) => void) => { mocks.event.current = callback; },
 }));
 
-const settings = { bitrate: 10, maxResolution: 720, maxAudioChannels: 2, seekStepSeconds: 15, volumeStepPercent: 10, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true };
-const stored = '{"bitrate":10,"maxResolution":720,"maxAudioChannels":2,"seekStepSeconds":15,"volumeStepPercent":10,"autoPlayTrailers":true}';
+const settings = { bitrate: 10, maxResolution: 720, maxAudioChannels: 2, skipBackSeconds: 15, skipForwardSeconds: 5, seekStepSeconds: 15, volumeStepPercent: 10, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true };
+const stored = '{"bitrate":10,"maxResolution":720,"maxAudioChannels":2,"skipBackSeconds":15,"skipForwardSeconds":5,"volumeStepPercent":10,"autoPlayTrailers":true}';
 
 beforeEach(() => {
     localStorage.clear();
@@ -48,6 +48,19 @@ describe('usePlaybackPrefsSync', () => {
         renderHook(() => usePlaybackPrefsSync('profile'));
 
         await waitFor(() => expect(localStorage.getItem('playback_prefs_profile_device')).toBe(stored));
+    });
+
+    it('reads the one skip step an older server sends as both skips, and its 10 as back 10 and forward 30', async () => {
+        const older = { bitrate: 10, maxResolution: 720, maxAudioChannels: 2, seekStepSeconds: 15, volumeStepPercent: 10, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true };
+        mocks.getPlaybackSettings.mockResolvedValueOnce(older);
+
+        const first = renderHook(() => usePlaybackPrefsSync('profile'));
+        await waitFor(() => expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}')).toMatchObject({ skipBackSeconds: 15, skipForwardSeconds: 15 }));
+        first.unmount();
+
+        mocks.getPlaybackSettings.mockResolvedValueOnce({ ...older, seekStepSeconds: 10 });
+        renderHook(() => usePlaybackPrefsSync('profile'));
+        await waitFor(() => expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}')).toMatchObject({ skipBackSeconds: 10, skipForwardSeconds: 30 }));
     });
 
     it('stays quiet when the copy already matches', async () => {

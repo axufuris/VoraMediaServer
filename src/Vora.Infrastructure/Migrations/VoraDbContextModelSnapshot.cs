@@ -3126,7 +3126,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<int>("DeviceDefaultMaxResolution")
                         .HasColumnType("integer");
 
-                    b.Property<int>("DeviceDefaultSeekStepSeconds")
+                    b.Property<int>("DeviceDefaultSkipBackSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeviceDefaultSkipForwardSeconds")
                         .HasColumnType("integer");
 
                     b.Property<bool>("DeviceDefaultSoundOnClick")

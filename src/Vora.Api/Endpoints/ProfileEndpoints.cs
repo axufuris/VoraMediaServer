@@ -88,6 +88,8 @@ public class ClientPlaybackSettingsDto
     public int MaxResolution { get; set; }
     public int MaxAudioChannels { get; set; }
     public int SeekStepSeconds { get; set; } = 10;
+    public int SkipBackSeconds { get; set; } = 10;
+    public int SkipForwardSeconds { get; set; } = 30;
     public int VolumeStepPercent { get; set; } = 5;
 
     // Each defaults to true so a profile whose stored blob predates the field
@@ -538,7 +540,9 @@ public static class ProfileEndpoints
             Bitrate = playback.Settings.Bitrate,
             MaxResolution = playback.Settings.MaxResolution,
             MaxAudioChannels = playback.MaxAudioChannels,
-            SeekStepSeconds = playback.Settings.SeekStepSeconds,
+            SeekStepSeconds = playback.Settings.SkipBackSeconds,
+            SkipBackSeconds = playback.Settings.SkipBackSeconds,
+            SkipForwardSeconds = playback.Settings.SkipForwardSeconds,
             VolumeStepPercent = playback.Settings.VolumeStepPercent,
             SoundOnClick = playback.Settings.SoundOnClick,
             SoundOnNavOpen = playback.Settings.SoundOnNavOpen,

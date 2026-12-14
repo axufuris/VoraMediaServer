@@ -84,7 +84,7 @@ describe('NowPlayingSeekBar seeking', () => {
         expect(onSeek).toHaveBeenCalledWith(120);
     });
 
-    it('moves by the seek step on Left and Right and seeks once when the key is let go', () => {
+    it('moves forward 30 seconds on Right and back 10 on Left, and seeks once when the key is let go', () => {
         const { onSeek, bar } = renderBar(100);
 
         expect(fireEvent.keyDown(bar, { key: 'ArrowRight' })).toBe(false);
@@ -92,11 +92,11 @@ describe('NowPlayingSeekBar seeking', () => {
         fireEvent.keyDown(bar, { key: 'ArrowRight', repeat: true });
         fireEvent.keyDown(bar, { key: 'ArrowLeft', repeat: true });
         expect(onSeek).not.toHaveBeenCalled();
-        expect(screen.getByText('2:00')).toBeInTheDocument();
+        expect(screen.getByText('3:00')).toBeInTheDocument();
 
         fireEvent.keyUp(bar, { key: 'ArrowLeft' });
         expect(onSeek).toHaveBeenCalledTimes(1);
-        expect(onSeek).toHaveBeenCalledWith(120);
+        expect(onSeek).toHaveBeenCalledWith(180);
     });
 
     it('stops at the start and at the end', () => {
@@ -153,18 +153,21 @@ describe('NowPlayingSeekBar seeking', () => {
         expect(onSeek).toHaveBeenCalledWith(0);
     });
 
-    it('steps by the seek step saved for the profile of the server the media plays from', () => {
+    it('steps by the skips saved for the profile of the server the media plays from', () => {
         const tokenFor = (profileId: string) => `header.${btoa(JSON.stringify({ sub: profileId }))}.signature`;
         localStorage.setItem(StorageKeys.deviceId, 'device-1');
         localStorage.setItem(StorageKeys.profileToken, tokenFor('profile-1'));
         serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: tokenFor('profile-2'), profileId: 'profile-2', isAdmin: false });
-        localStorage.setItem(StorageKeys.playbackPrefs('profile-1', 'device-1'), JSON.stringify({ seekStepSeconds: 15 }));
-        localStorage.setItem(StorageKeys.playbackPrefs('profile-2', 'device-1'), JSON.stringify({ seekStepSeconds: 30 }));
+        localStorage.setItem(StorageKeys.playbackPrefs('profile-1', 'device-1'), JSON.stringify({ skipBackSeconds: 15, skipForwardSeconds: 15 }));
+        localStorage.setItem(StorageKeys.playbackPrefs('profile-2', 'device-1'), JSON.stringify({ skipBackSeconds: 30, skipForwardSeconds: 5 }));
 
         const { onSeek, bar } = renderBar(100, 'second');
         fireEvent.keyDown(bar, { key: 'ArrowRight' });
         fireEvent.keyUp(bar, { key: 'ArrowRight' });
+        expect(onSeek).toHaveBeenLastCalledWith(105);
 
-        expect(onSeek).toHaveBeenCalledWith(130);
+        fireEvent.keyDown(bar, { key: 'ArrowLeft' });
+        fireEvent.keyUp(bar, { key: 'ArrowLeft' });
+        expect(onSeek).toHaveBeenLastCalledWith(70);
     });
 });

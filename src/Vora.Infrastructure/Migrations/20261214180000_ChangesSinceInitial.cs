@@ -69,7 +69,21 @@ ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""NewProfileLibrarySort"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""NewProfileLibrarySortDescending"" boolean NOT NULL DEFAULT FALSE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultBitrate"" integer NOT NULL DEFAULT 0;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultMaxResolution"" integer NOT NULL DEFAULT 0;
-ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSeekStepSeconds"" integer NOT NULL DEFAULT 10;
+DO $skipsteps$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ServerSettings' AND column_name = 'DeviceDefaultSeekStepSeconds') THEN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ServerSettings' AND column_name = 'DeviceDefaultSkipBackSeconds') THEN
+            ALTER TABLE ""ServerSettings"" DROP COLUMN ""DeviceDefaultSeekStepSeconds"";
+        ELSE
+            ALTER TABLE ""ServerSettings"" RENAME COLUMN ""DeviceDefaultSeekStepSeconds"" TO ""DeviceDefaultSkipBackSeconds"";
+            ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSkipForwardSeconds"" integer NOT NULL DEFAULT 30;
+            UPDATE ""ServerSettings"" SET ""DeviceDefaultSkipForwardSeconds"" = ""DeviceDefaultSkipBackSeconds""
+            WHERE ""DeviceDefaultSkipBackSeconds"" <> 10;
+        END IF;
+    END IF;
+END $skipsteps$;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSkipBackSeconds"" integer NOT NULL DEFAULT 10;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSkipForwardSeconds"" integer NOT NULL DEFAULT 30;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultVolumeStepPercent"" integer NOT NULL DEFAULT 5;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSoundOnClick"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSoundOnNavOpen"" boolean NOT NULL DEFAULT TRUE;
@@ -701,7 +715,11 @@ ALTER TABLE ""SmartLists"" ADD CONSTRAINT ""FK_SmartLists_MediaLibraries_Library
                 table: "ServerSettings");
 
             migrationBuilder.DropColumn(
-                name: "DeviceDefaultSeekStepSeconds",
+                name: "DeviceDefaultSkipBackSeconds",
+                table: "ServerSettings");
+
+            migrationBuilder.DropColumn(
+                name: "DeviceDefaultSkipForwardSeconds",
                 table: "ServerSettings");
 
             migrationBuilder.DropColumn(

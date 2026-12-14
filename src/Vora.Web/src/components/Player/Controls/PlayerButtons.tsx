@@ -59,10 +59,11 @@ export function SkipButton({ seconds, onClick, size = 'lg', direction }: SkipBut
                 onClick={onClick}
                 title={title}
                 aria-label={title}
-                className="cursor-pointer rounded-full p-1.5 vora-icon-button transition-colors"
+                className="relative cursor-pointer rounded-full p-1.5 vora-icon-button transition-colors"
                 style={{ color: 'var(--vora-text-secondary)' }}
             >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d={path} /></svg>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d={path} /></svg>
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[7px] font-bold" style={{ marginTop: 3 }} aria-hidden="true">{seconds}</span>
             </button>
         );
     }

@@ -1786,7 +1786,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using (var before = legacy.NewContext())
         {
             (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
-            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds");
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds").And.NotContain("DeviceDefaultSkipBackSeconds");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"NewProfileAudioLanguage\" = 'spa'", cancellationToken);
         }
 
@@ -1799,13 +1799,14 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             settings.NewProfileAudioLanguage.Should().Be("spa");
             settings.DeviceDefaultBitrate.Should().Be(0);
             settings.DeviceDefaultMaxResolution.Should().Be(0);
-            settings.DeviceDefaultSeekStepSeconds.Should().Be(10);
+            settings.DeviceDefaultSkipBackSeconds.Should().Be(10);
+            settings.DeviceDefaultSkipForwardSeconds.Should().Be(30);
             settings.DeviceDefaultVolumeStepPercent.Should().Be(5);
             settings.DeviceDefaultSoundOnClick.Should().BeTrue();
             settings.DeviceDefaultSoundOnNavOpen.Should().BeTrue();
             settings.DeviceDefaultSoundOnMove.Should().BeTrue();
             settings.DeviceDefaultConfirmExit.Should().BeTrue();
-            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultBitrate\" = 20, \"DeviceDefaultSeekStepSeconds\" = 30, \"DeviceDefaultSoundOnMove\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultBitrate\" = 20, \"DeviceDefaultSkipBackSeconds\" = 30, \"DeviceDefaultSkipForwardSeconds\" = 15, \"DeviceDefaultSoundOnMove\" = FALSE", cancellationToken);
             await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
         }
 
@@ -1814,7 +1815,8 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         var kept = await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
         kept.DeviceDefaultBitrate.Should().Be(20);
-        kept.DeviceDefaultSeekStepSeconds.Should().Be(30);
+        kept.DeviceDefaultSkipBackSeconds.Should().Be(30);
+        kept.DeviceDefaultSkipForwardSeconds.Should().Be(15);
         kept.DeviceDefaultSoundOnMove.Should().BeFalse();
     }
 
@@ -2134,5 +2136,44 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultAutoPlayTrailers.Should().BeFalse();
         (await again.StreamSessions.AsNoTracking().Select(s => s.Id).ToListAsync(cancellationToken)).Should().Equal(moviePlay);
+    }
+
+    [Theory]
+    [InlineData(10, 10, 30)]
+    [InlineData(5, 5, 5)]
+    [InlineData(15, 15, 15)]
+    [InlineData(30, 30, 30)]
+    public async Task A_database_on_the_trailers_migration_turns_its_one_skip_step_into_skip_back_and_forward_and_keeps_them_on_a_second_run(int seekStep, int back, int forward)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildAutoPlayTrailersStateAsync(seekStep, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().Contain("DeviceDefaultSeekStepSeconds")
+                .And.NotContain("DeviceDefaultSkipBackSeconds").And.NotContain("DeviceDefaultSkipForwardSeconds");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            (await ColumnsAsync(after, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds");
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            (settings.DeviceDefaultSkipBackSeconds, settings.DeviceDefaultSkipForwardSeconds).Should().Be((back, forward));
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultSkipBackSeconds\" = 5, \"DeviceDefaultSkipForwardSeconds\" = 15", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await ColumnsAsync(again, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds");
+        var kept = await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+        (kept.DeviceDefaultSkipBackSeconds, kept.DeviceDefaultSkipForwardSeconds).Should().Be((5, 15));
     }
 }

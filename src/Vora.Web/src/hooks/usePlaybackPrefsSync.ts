@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { profileDeviceSettingsService } from '../api/Users/profileDeviceSettingsService';
 import { announcePlaybackPrefsChanged } from '../utils/playbackPrefsEvents';
-import { storePlaybackPrefs } from '../utils/playbackPrefs';
+import { storePlaybackPrefs, storedPlaybackPrefsOf } from '../utils/playbackPrefs';
 import { StorageKeys } from '../utils/storageKeys';
 import { useSignalREvent } from './useSignalREvent';
 
@@ -12,7 +12,7 @@ export function usePlaybackPrefsSync(profileId: string, serverId?: string): void
 
         try {
             const settings = await profileDeviceSettingsService.getPlaybackSettings(profileId, deviceId, serverId);
-            if (storePlaybackPrefs(profileId, deviceId, settings)) announcePlaybackPrefsChanged();
+            if (storePlaybackPrefs(profileId, deviceId, storedPlaybackPrefsOf(settings))) announcePlaybackPrefsChanged();
         } catch (error: unknown) {
             console.error('Failed to read the playback settings from the server', error);
         }

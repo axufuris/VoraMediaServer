@@ -4,6 +4,7 @@ import { formatCodec } from '../../utils/mediaInfo';
 import { methodLabel, rateText } from '../../utils/playbackStats';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 import { audioLayout, languageName } from '../../utils/trackLabels';
+import type { SkipSteps } from '../../utils/playerKeys';
 import type { PlaybackController } from './usePlaybackController';
 import type { UpNextCountdown } from './useUpNextAutoPlay';
 
@@ -107,9 +108,10 @@ export interface ChromeStateInput {
     status: ChromeStatus;
     output: PlayerOutputInfo | null;
     countdown: UpNextCountdown;
+    skips: SkipSteps;
 }
 
-export function buildChromeState({ controller, theme, status, output, countdown }: ChromeStateInput): PlayerChromeState {
+export function buildChromeState({ controller, theme, status, output, countdown, skips }: ChromeStateInput): PlayerChromeState {
     const media = controller.currentMedia;
     const nextItem = controller.upNextData?.nextItem ?? null;
     const previousItem = controller.upNextData?.previousItem ?? null;
@@ -131,6 +133,7 @@ export function buildChromeState({ controller, theme, status, output, countdown 
         statusText: status.status === 'error' ? status.message : null,
         markers: chromeMarkers(controller.visibleMarkers),
         skip,
+        skipSeconds: { back: skips.backSeconds, forward: skips.forwardSeconds },
         upNext: controller.isEnding && nextItem
             ? {
                 title: nextItem.title,

@@ -1,4 +1,5 @@
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
+import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { useState, useRef, useCallback } from 'react';
 import type { MediaMarker } from '../../api/Media/mediaService';
 import { useAutoHideControls } from './Controls/useAutoHideControls';
@@ -76,6 +77,7 @@ export default function GlobalVideoPlayer() {
         togglePlayPause, seek, skipForward, skipBackward, setMinimized, closePlayer, setVolume, videoRef,
     } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
+    const skips = usePlayerKeySteps(currentMedia?.serverId);
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const [engine] = useState(() => new WebVideoEngine(videoRef));
@@ -229,11 +231,11 @@ export default function GlobalVideoPlayer() {
                                         title={upNextData?.previousItem ? `Previous: ${upNextData.previousItem.title}` : 'No previous episode'}
                                     />
                                 )}
-                                <SkipButton seconds={10} direction="back" size="sm" onClick={() => skipBackward(10)} />
+                                <SkipButton seconds={skips.backSeconds} direction="back" size="sm" onClick={() => skipBackward(skips.backSeconds)} />
                             </div>
                             <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} size="sm" />
                             <div className="contents max-md:hidden">
-                                <SkipButton seconds={30} direction="forward" size="sm" onClick={() => skipForward(30)} />
+                                <SkipButton seconds={skips.forwardSeconds} direction="forward" size="sm" onClick={() => skipForward(skips.forwardSeconds)} />
                                 {isEpisode && (
                                     <EpisodeNavButton
                                         direction="next"
@@ -357,9 +359,9 @@ export default function GlobalVideoPlayer() {
                                         title={upNextData?.previousItem ? `Previous: ${upNextData.previousItem.title}` : 'No previous episode'}
                                     />
                                 )}
-                                <SkipButton seconds={10} direction="back" onClick={() => skipBackward(10)} />
+                                <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />
                                 <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} />
-                                <SkipButton seconds={30} direction="forward" onClick={() => skipForward(30)} />
+                                <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />
                                 {isEpisode && (
                                     <EpisodeNavButton
                                         direction="next"

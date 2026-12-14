@@ -90,6 +90,7 @@ export interface PlayerChromeState {
     statusText: string | null;
     markers: { kind: MarkerKind; start: number; end: number }[];
     skip: { label: string } | null;
+    skipSeconds: { back: number; forward: number };
     upNext: { title: string; subtitle: string | null; countdownSeconds: number | null } | null;
     audio: TrackOption[];
     subtitles: TrackOption[];
