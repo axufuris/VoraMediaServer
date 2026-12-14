@@ -465,6 +465,85 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         (await DetailsAsync(seasonId))!.UnplayedItemCount.Should().BeNull("there is no profile to count for");
     }
 
+    [Fact]
+    public async Task A_season_lists_its_own_trailers_and_extras_then_the_show_s_and_picks_by_how_far_the_viewer_has_got()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var tag = Tag();
+        var library = new MediaLibrary { Name = "Shows " + tag, Type = LibraryType.TvShow, FolderPaths = ["/t"] };
+        var user = new User { Email = $"{tag}@example.com", DisplayName = tag };
+        var profile = new UserProfile { Name = "Viewer", UserId = user.Id };
+        var show = new TvShow { Title = "Severance " + tag, LibraryId = library.Id };
+        var first = new Season { Title = "Season 1", SeasonNumber = 1, LibraryId = library.Id, TvShowId = show.Id };
+        var finale = new Episode { Title = "The We We Are", EpisodeNumber = 9, LibraryId = library.Id, SeasonId = first.Id };
+        var opener = new Episode { Title = "Good News About Hell", EpisodeNumber = 1, LibraryId = library.Id, SeasonId = first.Id };
+        var second = new Season { Title = "Season 2", SeasonNumber = 2, LibraryId = library.Id, TvShowId = show.Id };
+        var secondOpener = new Episode { Title = "Hello, Ms. Cobel", EpisodeNumber = 1, LibraryId = library.Id, SeasonId = second.Id };
+        var showTrailer = new MediaExtra { Title = "Trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = show.Id };
+        var showFeaturette = new MediaExtra { Title = "Inside Lumon", ExtraType = MediaExtraType.Featurette, MediaItemId = show.Id };
+        var seasonTrailer = new MediaExtra { Title = "Season 2 trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = second.Id };
+        MediaVideo Video(Guid itemId, string key, string type) =>
+            new() { MediaItemId = itemId, VideoKey = $"{tag}-{key}", Name = key, Site = "YouTube", Type = type, IsOfficial = true };
+        await using (var db = database.NewContext())
+        {
+            db.AddRange(library, user, profile, show, first, opener, finale, second, secondOpener, showTrailer, showFeaturette, seasonTrailer);
+            db.AddRange(
+                Video(show.Id, "show-trailer", "Trailer"),
+                Video(show.Id, "shared", "Teaser"),
+                Video(second.Id, "season-trailer", "Trailer"),
+                Video(second.Id, "shared", "Teaser"));
+            db.Add(new UserMediaState { ProfileId = profile.Id, MediaItemId = opener.Id, IsPlayed = true });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var notReached = await DetailsAsync(second.Id, profile.Id) ?? throw new InvalidOperationException("Season 2 did not load.");
+
+        notReached.Extras.Select(extra => (extra.Id, extra.FromShow)).Should().Equal((seasonTrailer.Id, false), (showTrailer.Id, true), (showFeaturette.Id, true));
+        notReached.Videos.Select(video => (video.Name, video.FromShow)).Should().Equal(("season-trailer", false), ("shared", false), ("show-trailer", true));
+        notReached.TrailerPick!.BackdropExtraId.Should().Be(showTrailer.Id, "Season 1's finale is unwatched");
+        notReached.TrailerPick.Button.Select(option => option.ExtraId?.ToString() ?? option.VideoKey).Should().Equal(
+            showTrailer.Id.ToString(), $"{tag}-show-trailer", seasonTrailer.Id.ToString(), $"{tag}-season-trailer");
+
+        await using (var db = database.NewContext())
+        {
+            db.Add(new UserMediaState { ProfileId = profile.Id, MediaItemId = finale.Id, IsPlayed = true });
+            await db.SaveChangesAsync(Ct);
+        }
+        var reached = await DetailsAsync(second.Id, profile.Id) ?? throw new InvalidOperationException("Season 2 did not load.");
+        reached.TrailerPick!.BackdropExtraId.Should().Be(seasonTrailer.Id);
+        reached.TrailerPick.Button.Select(option => option.ExtraId?.ToString() ?? option.VideoKey).Should().Equal(
+            seasonTrailer.Id.ToString(), showTrailer.Id.ToString(), $"{tag}-season-trailer", $"{tag}-show-trailer");
+
+        (await DetailsAsync(second.Id))!.TrailerPick!.BackdropExtraId.Should().Be(showTrailer.Id, "with no profile nothing is reached");
+        var showPage = await DetailsAsync(show.Id, profile.Id) ?? throw new InvalidOperationException("The show did not load.");
+        showPage.Extras.Should().OnlyContain(extra => !extra.FromShow);
+        showPage.Extras.Select(extra => extra.Id).Should().Equal(showTrailer.Id, showFeaturette.Id);
+        showPage.TrailerPick!.BackdropExtraId.Should().Be(showTrailer.Id);
+    }
+
+    [Fact]
+    public async Task A_season_s_show_extras_read_as_the_show_s()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var tag = Tag();
+        var library = new MediaLibrary { Name = "Shows " + tag, Type = LibraryType.TvShow, FolderPaths = ["/t"] };
+        var show = new TvShow { Title = "Severance", LibraryId = library.Id };
+        var season = new Season { Title = "Season 2", SeasonNumber = 2, LibraryId = library.Id, TvShowId = show.Id };
+        await using (var db = database.NewContext())
+        {
+            db.AddRange(library, show, season,
+                new MediaExtra { Title = "Severance", ExtraType = MediaExtraType.Trailer, MediaItemId = show.Id },
+                new MediaExtra { Title = "", ExtraType = MediaExtraType.Trailer, MediaItemId = season.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var context = database.NewContext();
+        var page = await Repository(context).GetMediaDetailsAsync(season.Id, null) ?? throw new InvalidOperationException("The season did not load.");
+        ExtraNames.Apply(page.Details);
+
+        page.Details.Extras.Select(extra => extra.Title).Should().Equal("Season 2 Trailer", "Severance Trailer");
+    }
+
     // Seeded at random: shows with missing seasons and episodes, double
     // episodes, credits on some episodes and not others, extras, trailers,
     // markers, files with tracks, and a profile part way through it all.

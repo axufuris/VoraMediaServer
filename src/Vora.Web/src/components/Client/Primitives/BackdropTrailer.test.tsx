@@ -304,6 +304,21 @@ describe('useBackdropTrailer', () => {
         expect(start).toHaveBeenCalledTimes(1);
     });
 
+    it('plays each trailer once, so a trailer that played is not replayed after another one', async () => {
+        const { rerender } = render(<Hero extraId="show-trailer" active />);
+        await startPlaying();
+        act(() => { videoElement().dispatchEvent(new Event('ended')); });
+
+        rerender(<Hero extraId="season-trailer" active />);
+        await startPlaying();
+        expect(start).toHaveBeenLastCalledWith('season-trailer', undefined);
+        act(() => { videoElement().dispatchEvent(new Event('ended')); });
+
+        rerender(<Hero extraId="show-trailer" active />);
+        await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+        expect(start).toHaveBeenCalledTimes(2);
+    });
+
     it('does not replay when the hero comes back on screen after the trailer ended', async () => {
         vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
         render(<Hero extraId="extra-1" active />);

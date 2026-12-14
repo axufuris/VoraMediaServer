@@ -57,6 +57,7 @@ public class MediaDetailsVM
     public List<CastMemberVM> Cast { get; set; } = new();
     public List<MediaVideoVM> Videos { get; set; } = new();
     public List<MediaExtraVM> Extras { get; set; } = new();
+    public TrailerPickVM? TrailerPick { get; set; }
     public List<MediaDetailsPartVM> MediaParts { get; set; } = new();
     public List<string> Genres { get; set; } = new();
     public List<string> Studios { get; set; } = new();
