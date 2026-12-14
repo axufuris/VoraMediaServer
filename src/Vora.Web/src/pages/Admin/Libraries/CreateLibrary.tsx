@@ -12,6 +12,7 @@ import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathInput';
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
+import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 
 const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
@@ -73,6 +74,8 @@ export default function CreateLibrary() {
         useSeasonTitles: true,
         seasonsDisplay: 0,
         enableIntroDetection: false,
+        markerSource: 'ServerDetection',
+        findMarkersOnPlayback: false,
         localMetadataMode: 0,
         preferLocalArtwork: false,
     });
@@ -371,6 +374,16 @@ export default function CreateLibrary() {
                         {showVideoOptions && <Checkbox checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" />}
                         {isTvShow && <Checkbox checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" />}
                     </div>
+
+                    {showVideoOptions && (
+                        <SkipMarkerFields
+                            source={library.markerSource}
+                            findOnPlayback={library.findMarkersOnPlayback}
+                            serverId={serverId}
+                            onSourceChange={source => handleChange('markerSource', source)}
+                            onFindOnPlaybackChange={find => handleChange('findMarkersOnPlayback', find)}
+                        />
+                    )}
 
                     {showVideoOptions && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

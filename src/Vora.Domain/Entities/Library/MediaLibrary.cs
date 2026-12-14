@@ -34,6 +34,8 @@ public class MediaLibrary
     public bool EnableCreditsDetection { get; set; }
     public bool EnablePreviewDetection { get; set; }
     public bool EnableIntroDetection { get; set; } = true;
+    public MarkerSource MarkerSource { get; set; } = MarkerSource.ServerDetection;
+    public bool FindMarkersOnPlayback { get; set; }
 
     public EpisodeSortOrder EpisodeSorting { get; set; } = EpisodeSortOrder.OldestFirst;
     public EpisodeOrdering EpisodeOrder { get; set; } = EpisodeOrdering.TheTvdb;

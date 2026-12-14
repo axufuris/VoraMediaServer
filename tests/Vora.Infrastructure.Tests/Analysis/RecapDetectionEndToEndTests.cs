@@ -92,6 +92,7 @@ public sealed class RecapDetectionEndToEndTests : IDisposable
             Substitute.For<ISubtitleExtractionService>(),
             Substitute.For<IExternalSubtitleScanner>(),
             Substitute.For<ITaskQueueManager>(),
+            Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
             Substitute.For<IClientNotifier>(),
             new NullTaskProgressReporter(),
             scopes,

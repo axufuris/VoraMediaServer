@@ -82,7 +82,14 @@ public interface IMediaRepository
     Task<MediaItem?> GetForBasicUpdateAsync(Guid id);
     Task SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles);
     Task SyncExternalSubtitleTracksAsync(Guid mediaPartId, List<MediaSubtitleTrack> incomingExternal);
-    Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers);
+    Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers, bool markAnalyzed = true);
+    Task<OnlineMarkerTargetDto?> GetOnlineMarkerTargetAsync(Guid mediaItemId);
+    Task<List<Guid>> GetOnlineMarkerSyncTargetIdsAsync(Guid? libraryId, DateTime? checkedBefore);
+    Task<List<Guid>> GetSeasonEpisodesToLookUpOnlineAsync(Guid seasonId);
+    Task SetOnlineMarkersCheckedAtAsync(Guid mediaItemId, DateTime checkedAt);
+    Task SetMarkersAnalyzedAtAsync(Guid mediaItemId, DateTime analyzedAt);
+    Task<List<MarkerShareCandidateDto>> GetMarkersToShareAsync(bool includeDetected, int take);
+    Task MarkMarkersSharedAsync(IReadOnlyCollection<Guid> markerIds, DateTime sharedAt);
     Task<int> RemoveLibraryMarkersAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<List<MediaItemMarker>> GetMarkersForSeasonAsync(Guid seasonId);
     Task<List<MediaItemMarker>> GetMarkersAsync(Guid mediaItemId);

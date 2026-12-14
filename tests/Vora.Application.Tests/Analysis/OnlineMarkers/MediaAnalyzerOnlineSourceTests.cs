@@ -1,0 +1,141 @@
+using System.Linq.Expressions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Vora.Application.Analysis;
+using Vora.Application.Analysis.OnlineMarkers;
+using Vora.Application.Analysis.Results;
+using Vora.Application.Media;
+using Vora.Application.Media.Dtos;
+using Vora.Application.Settings;
+using Vora.Application.Tasks;
+using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Media;
+using Vora.Domain.Entities.Settings;
+using Vora.Domain.Enums;
+
+namespace Vora.Application.Tests.Analysis.OnlineMarkers;
+
+public class MediaAnalyzerOnlineSourceTests
+{
+    private const string File = "/media/movies/Arrival.mkv";
+
+    private readonly IMediaRepository _media = Substitute.For<IMediaRepository>();
+    private readonly IMediaAnalyzerService _analyzer = Substitute.For<IMediaAnalyzerService>();
+    private readonly IMarkerAssembler _assembler = Substitute.For<IMarkerAssembler>();
+    private readonly IOnlineMarkerManager _online = Substitute.For<IOnlineMarkerManager>();
+    private readonly MediaAnalyzerManager _manager;
+    private readonly Guid _id = Guid.NewGuid();
+
+    public MediaAnalyzerOnlineSourceTests()
+    {
+        var settings = Substitute.For<ISystemSettingsRepository>();
+        settings.GetSettingsAsync().Returns(new ServerSetting { RunDetections = DetectionTrigger.OnAdditionAndSchedule });
+
+        _manager = new MediaAnalyzerManager(
+            _media,
+            _analyzer,
+            _assembler,
+            new AudioIntroDetector(new AudioFingerprintComparer()),
+            settings,
+            Substitute.For<IHardwareCapabilityService>(),
+            Substitute.For<Vora.Application.Streaming.ISubtitleExtractionService>(),
+            Substitute.For<Vora.Application.Subtitles.IExternalSubtitleScanner>(),
+            Substitute.For<ITaskQueueManager>(),
+            _online,
+            Substitute.For<IClientNotifier>(),
+            new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
+            Substitute.For<Microsoft.Extensions.DependencyInjection.IServiceScopeFactory>(),
+            Microsoft.Extensions.Options.Options.Create(new StoragePathsOptions()),
+            NullLogger<MediaAnalyzerManager>.Instance);
+
+        _media.GetProjectedAsync(_id, Arg.Any<Expression<Func<MediaItem, string>>>()).Returns("Movie");
+        _media.GetSilenceDetectionInputsAsync(_id).Returns(new SilenceDetectionInputsDto { FilePaths = [File], Duration = TimeSpan.FromMinutes(116) });
+        _analyzer.ReadChaptersAsync(File, Arg.Any<CancellationToken>()).Returns(new List<MediaChapter>());
+        _analyzer.AnalyzeSilenceDetectionsAsync(File, Arg.Any<SilenceDetectionParameters>(), Arg.Any<CancellationToken>()).Returns(new MediaAnalysisResult());
+        _assembler.Assemble(Arg.Any<MarkerAssemblerInput>()).Returns(new List<DetectedMarker>
+        {
+            new() { Type = MarkerType.Intro, Start = TimeSpan.Zero, End = TimeSpan.FromSeconds(40) },
+            new() { Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(108), End = TimeSpan.FromMinutes(116) },
+        });
+    }
+
+    private void Gate(MarkerSource source) =>
+        _media.GetMarkerDetectionGateAsync(_id).Returns(new MarkerDetectionGateDto
+        {
+            EnableIntroDetection = true,
+            EnableCreditsDetection = true,
+            LibraryType = LibraryType.Movie,
+            MarkerSource = source,
+        });
+
+    private void Stored(params MediaItemMarker[] markers) => _media.GetMarkersAsync(_id).Returns(markers.ToList());
+
+    private static MediaItemMarker Online(MarkerType type, double start, double end) =>
+        new() { Type = type, Start = TimeSpan.FromSeconds(start), End = TimeSpan.FromSeconds(end), Origin = MarkerOrigin.Online };
+
+    [Fact]
+    public async Task Online_intro_and_credits_mean_no_decode_at_all()
+    {
+        Gate(MarkerSource.OnlinePreferred);
+        Stored(Online(MarkerType.Intro, 0, 75), Online(MarkerType.Credits, 6500, 6960));
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        await _online.Received(1).LookUpAsync(_id, false, Arg.Any<CancellationToken>());
+        await _analyzer.DidNotReceiveWithAnyArgs().AnalyzeSilenceDetectionsAsync(default!, default!, default);
+        await _media.Received(1).SetMarkersAnalyzedAtAsync(_id, Arg.Any<DateTime>());
+    }
+
+    [Fact]
+    public async Task Detection_fills_in_credits_and_keeps_the_online_intro()
+    {
+        Gate(MarkerSource.OnlinePreferred);
+        Stored(Online(MarkerType.Intro, 0, 75));
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        _assembler.Received(1).Assemble(Arg.Is<MarkerAssemblerInput>(i => !i.DetectIntro && i.DetectCredits));
+        await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
+            ms.Count() == 2
+            && ms.Single(m => m.Type == MarkerType.Intro).Origin == MarkerOrigin.Online
+            && ms.Single(m => m.Type == MarkerType.Intro).End == TimeSpan.FromSeconds(75)
+            && ms.Single(m => m.Type == MarkerType.Credits).Origin == MarkerOrigin.Detected));
+    }
+
+    [Fact]
+    public async Task Online_only_never_decodes()
+    {
+        Gate(MarkerSource.OnlineOnly);
+        Stored();
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        await _online.Received(1).LookUpAsync(_id, true, Arg.Any<CancellationToken>());
+        await _analyzer.DidNotReceiveWithAnyArgs().ReadChaptersAsync(default!, default);
+        await _analyzer.DidNotReceiveWithAnyArgs().AnalyzeSilenceDetectionsAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Off_skips_the_scheduled_run_but_an_admin_analyze_still_detects()
+    {
+        Gate(MarkerSource.Off);
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
+        await _analyzer.DidNotReceiveWithAnyArgs().ReadChaptersAsync(default!, default);
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: true, cancellationToken: TestContext.Current.CancellationToken);
+        await _analyzer.Received(1).AnalyzeSilenceDetectionsAsync(File, Arg.Any<SilenceDetectionParameters>(), Arg.Any<CancellationToken>());
+        await _online.DidNotReceiveWithAnyArgs().LookUpAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task Server_detection_never_asks_online_and_replaces_every_marker()
+    {
+        Gate(MarkerSource.ServerDetection);
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        await _online.DidNotReceiveWithAnyArgs().LookUpAsync(default, default, default);
+        await _media.DidNotReceive().GetMarkersAsync(_id);
+        await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms => ms.All(m => m.Origin == MarkerOrigin.Detected) && ms.Count() == 2));
+    }
+}

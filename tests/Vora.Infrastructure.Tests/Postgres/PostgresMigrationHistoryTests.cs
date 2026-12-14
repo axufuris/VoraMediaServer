@@ -2135,4 +2135,54 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultAutoPlayTrailers.Should().BeFalse();
         (await again.StreamSessions.AsNoTracking().Select(s => s.Id).ToListAsync(cancellationToken)).Should().Equal(moviePlay);
     }
+
+    [Fact]
+    public async Task A_database_on_the_autoplay_trailers_migration_keeps_its_markers_as_detected_and_its_libraries_on_server_detection()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var libraryId = Guid.Empty;
+        var movieId = Guid.Empty;
+        await legacy.BuildAutoPlayTrailersStateAsync(async db =>
+        {
+            var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"], EnableCreditsDetection = true };
+            var movie = new Movie { Title = "Arrival", LibraryId = library.Id, MarkersAnalyzedAt = DateTime.UtcNow };
+            libraryId = library.Id;
+            movieId = movie.Id;
+            db.AddRange(library, movie, new MediaItemMarker { MediaItemId = movie.Id, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(100), End = TimeSpan.FromMinutes(110) });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "MediaItemMarkers", cancellationToken)).Should().NotContain("Origin").And.NotContain("SharedAt");
+            (await ColumnsAsync(before, "MediaLibraries", cancellationToken)).Should().NotContain("MarkerSource").And.NotContain("FindMarkersOnPlayback");
+            (await ColumnsAsync(before, "MediaItems", cancellationToken)).Should().NotContain("OnlineMarkersCheckedAt");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var library = await after.Set<MediaLibrary>().AsNoTracking().SingleAsync(l => l.Id == libraryId, cancellationToken);
+            library.MarkerSource.Should().Be(MarkerSource.ServerDetection);
+            library.FindMarkersOnPlayback.Should().BeFalse();
+            library.EnableCreditsDetection.Should().BeTrue();
+            var marker = await after.MediaItemMarkers.AsNoTracking().SingleAsync(cancellationToken);
+            marker.Origin.Should().Be(MarkerOrigin.Detected);
+            marker.SharedAt.Should().BeNull();
+            marker.Start.Should().Be(TimeSpan.FromMinutes(100));
+            (await after.MediaItems.AsNoTracking().SingleAsync(m => m.Id == movieId, cancellationToken)).OnlineMarkersCheckedAt.Should().BeNull();
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"MediaLibraries\" SET \"MarkerSource\" = 'OnlineOnly'", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<MediaLibrary>().AsNoTracking().SingleAsync(l => l.Id == libraryId, cancellationToken)).MarkerSource.Should().Be(MarkerSource.OnlineOnly);
+    }
 }

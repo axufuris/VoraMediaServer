@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261212235137_ChangesSinceInitial")]
+    [Migration("20261214184838_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -1055,12 +1055,22 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("FindExtras")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("FindMarkersOnPlayback")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("FolderPaths")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int>("LocalMetadataMode")
                         .HasColumnType("integer");
+
+                    b.Property<string>("MarkerSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("ServerDetection");
 
                     b.Property<string>("MetadataProviderId")
                         .IsRequired()
@@ -1927,6 +1937,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<DateTime?>("MissingSince")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("OnlineMarkersCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("OriginalLanguage")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
@@ -2101,6 +2114,16 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<int>("Order")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Detected");
+
+                    b.Property<DateTime?>("SharedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<TimeSpan>("Start")
                         .HasColumnType("interval");

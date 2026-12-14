@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
 using Vora.Application.Analysis;
+using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Artwork;
 using Vora.Application.Collections;
 using Vora.Application.Iptv;
@@ -18,6 +19,7 @@ using Vora.Application.Tasks.Dtos;
 using Vora.Application.Tasks.ViewModels;
 using Vora.Domain.Enums;
 using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 
@@ -86,6 +88,9 @@ public interface ITaskQueueManager
     void QueuePreExtractLibrarySubtitles(Guid libraryId, string? libraryName = null);
     void QueueSubtitleBackfill();
     void QueueRefreshMusicPopularity();
+    void QueueSyncOnlineMarkers(Guid? libraryId = null, string? libraryName = null, bool forceOverride = false);
+    void QueueShareMarkers();
+    void QueueFindMarkersOnPlayback(Guid mediaItemId, string? mediaItemName = null);
     void QueueRateMusicContent();
     void QueueGenerateAiPlaylists(bool force = false);
     void QueuePrepareMusicForAiPlaylists();
@@ -1196,6 +1201,43 @@ public class TaskQueueManager : ITaskQueueManager
     // Deduplicated because it is queued by a daily schedule and could otherwise
     // stack behind a slow previous run. Network-bound rather than disk-bound, so
     // it takes no library key and does not wait on a scan.
+    public void QueueSyncOnlineMarkers(Guid? libraryId = null, string? libraryName = null, bool forceOverride = false)
+    {
+        var name = libraryId is { } id ? $"Sync Online Markers: {ResolveDisplayName(id, libraryName)}" : "Sync Online Markers";
+        Enqueue(name, async (ct, sp) =>
+        {
+            var onlineMarkers = sp.GetRequiredService<IOnlineMarkerManager>();
+            await onlineMarkers.SyncAsync(libraryId, forceOverride, ct);
+            if (await onlineMarkers.IsSharingAsync(ct)) await onlineMarkers.ShareAsync(ct);
+        },
+        libraryId is { } labelled && libraryName == null ? LibraryLabel(labelled, "Sync Online Markers: {0}") : null,
+        dedupeKey: $"online-markers-sync:{libraryId?.ToString() ?? "all"}",
+        recipe: TaskRecipe.Of(nameof(QueueSyncOnlineMarkers), new { libraryId, libraryName, forceOverride }));
+    }
+
+    public void QueueShareMarkers()
+    {
+        Enqueue("Share Markers", async (ct, sp) =>
+            await sp.GetRequiredService<IOnlineMarkerManager>().ShareAsync(ct),
+            dedupeKey: "online-markers-share",
+            rerunIfRunning: true,
+            recipe: TaskRecipe.Of(nameof(QueueShareMarkers)));
+    }
+
+    public void QueueFindMarkersOnPlayback(Guid mediaItemId, string? mediaItemName = null)
+    {
+        Enqueue($"Find Markers: {ResolveDisplayName(mediaItemId, mediaItemName)}", async (ct, sp) =>
+        {
+            await sp.GetRequiredService<IOnlineMarkerManager>().LookUpAsync(mediaItemId, force: false, ct);
+            var isEpisode = await sp.GetRequiredService<IMediaRepository>().GetProjectedAsync(mediaItemId, m => m is Episode);
+            await sp.GetRequiredService<IMediaAnalyzerManager>().AnalyzeMediaItemMarkersAsync(mediaItemId, isEpisode, forceOverride: false, cancellationToken: ct);
+        },
+        mediaItemName == null ? MediaLabel(mediaItemId, "Find Markers: {0}") : null,
+        mediaItemId: mediaItemId,
+        dedupeKey: $"find-markers:{mediaItemId}",
+        recipe: TaskRecipe.Of(nameof(QueueFindMarkersOnPlayback), new { mediaItemId, mediaItemName }));
+    }
+
     public void QueueRefreshMusicPopularity()
     {
         Enqueue("Refresh Music Popularity", async (ct, sp) =>

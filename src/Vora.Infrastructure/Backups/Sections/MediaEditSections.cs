@@ -281,7 +281,9 @@ public sealed class MediaEditsBackupSection : IBackupSection
             Type = k.Type,
             Start = k.Start,
             End = k.End,
-            Order = k.Order
+            Order = k.Order,
+            Origin = k.Origin,
+            SharedAt = k.SharedAt
         }));
     }
 

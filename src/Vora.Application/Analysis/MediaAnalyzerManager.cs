@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Analysis.Results;
 using Vora.Application.Media;
 using Vora.Application.Settings;
@@ -51,6 +52,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IHardwareCapabilityService _hardware;
     private readonly ITaskQueueManager _taskQueueManager;
+    private readonly IOnlineMarkerManager _onlineMarkers;
     private readonly IClientNotifier _notifier;
     private readonly Vora.Plugins.Interfaces.ITaskProgressReporter _progress;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -70,6 +72,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         Vora.Application.Streaming.ISubtitleExtractionService subtitleExtractor,
         Vora.Application.Subtitles.IExternalSubtitleScanner externalSubtitles,
         ITaskQueueManager taskQueueManager,
+        IOnlineMarkerManager onlineMarkers,
         IClientNotifier notifier,
         Vora.Plugins.Interfaces.ITaskProgressReporter progress,
         IServiceScopeFactory scopeFactory,
@@ -85,6 +88,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         _subtitleExtractor = subtitleExtractor;
         _externalSubtitles = externalSubtitles;
         _taskQueueManager = taskQueueManager;
+        _onlineMarkers = onlineMarkers;
         _notifier = notifier;
         _progress = progress;
         _scopeFactory = scopeFactory;
@@ -222,8 +226,8 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         // disabled. The per-item path also checks these flags, but only after
         // loading each item — this skips the work and the misleading progress.
         var markerFlags = await _mediaRepository.GetProjectedAsync(mediaIds[0],
-            m => new { m.Library.EnableIntroDetection, m.Library.EnableCreditsDetection, m.Library.Type });
-        if (markerFlags != null && (!markerFlags.Type.DetectsMarkers() || (!markerFlags.EnableIntroDetection && !markerFlags.EnableCreditsDetection)))
+            m => new { m.Library.EnableIntroDetection, m.Library.EnableCreditsDetection, m.Library.Type, m.Library.MarkerSource });
+        if (markerFlags != null && (!markerFlags.Type.DetectsMarkers() || (!markerFlags.EnableIntroDetection && !markerFlags.EnableCreditsDetection) || (markerFlags.MarkerSource == MarkerSource.Off && !forceOverride)))
         {
             _logger.LogInformation("Skipping intro/credit marker detection for library {LibraryId}: detection is off for this library.", libraryId);
             return;
@@ -449,6 +453,15 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var episodeIds = await _mediaRepository.GetEpisodeIdsForSeasonAsync(seasonId);
         if (episodeIds.Count == 0) return;
 
+        var source = await _mediaRepository.GetProjectedAsync(episodeIds[0], m => (MarkerSource?)m.Library.MarkerSource) ?? MarkerSource.ServerDetection;
+        if (source == MarkerSource.Off && !forceOverride) return;
+
+        if (source is MarkerSource.OnlinePreferred or MarkerSource.OnlineOnly)
+        {
+            await LookUpSeasonOnlineAsync(seasonId, episodeIds, forceOverride && analyzedBefore == null, cancellationToken);
+            if (source == MarkerSource.OnlineOnly) return;
+        }
+
         // When every episode is already analyzed (or its markers are locked), a
         // non-forced pass has no per-episode work to do — and the season audio-
         // fingerprint decode below would be computed only to be discarded, since
@@ -466,7 +479,9 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             IReadOnlyDictionary<Guid, DetectedMarker> fingerprintIntros;
             try
             {
-                fingerprintIntros = await ComputeSeasonFingerprintIntrosAsync(seasonId, cancellationToken);
+                fingerprintIntros = source == MarkerSource.OnlinePreferred && await EveryEpisodeHasOnlineIntroAsync(seasonId, episodeIds)
+                    ? new Dictionary<Guid, DetectedMarker>()
+                    : await ComputeSeasonFingerprintIntrosAsync(seasonId, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -546,6 +561,19 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             return;
         }
 
+        if (gate.MarkerSource == MarkerSource.Off && !forceOverride) return;
+
+        var online = gate.MarkerSource is MarkerSource.OnlinePreferred or MarkerSource.OnlineOnly;
+        if (online && !isEpisode)
+        {
+            await _onlineMarkers.LookUpAsync(mediaItemId, force: forceOverride && analyzedBefore == null, cancellationToken);
+        }
+        if (gate.MarkerSource == MarkerSource.OnlineOnly)
+        {
+            if (gate.MarkersAnalyzedAt == null) await _mediaRepository.SetMarkersAnalyzedAtAsync(mediaItemId, DateTime.UtcNow);
+            return;
+        }
+
         bool detectIntro = true, detectCredits = true;
         if (!forceOverride)
         {
@@ -570,6 +598,10 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             }
         }
 
+        var stored = online ? await _mediaRepository.GetMarkersAsync(mediaItemId) : new List<MediaItemMarker>();
+        var onlineIntro = OnlineMarkerMerge.Has(stored, MarkerType.Intro, MarkerOrigin.Online);
+        var onlineCredits = OnlineMarkerMerge.Has(stored, MarkerType.Credits, MarkerOrigin.Online);
+
         // Paths + duration + stinger flags in one round-trip instead of three.
         // Duration is needed up front now (to size the decode windows and to bail
         // before any FFmpeg when it's missing, rather than decoding then discarding).
@@ -584,6 +616,19 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
 
         var primaryPath = inputs.FilePaths[0];
+        var expectsCreditsScenes = !isEpisode && (inputs.HasMidCreditsStinger || inputs.HasPostCreditsStinger);
+
+        if (online)
+        {
+            detectIntro = detectIntro && !onlineIntro;
+            detectCredits = detectCredits && (!onlineCredits || expectsCreditsScenes);
+            if (!detectIntro && !detectCredits)
+            {
+                await _mediaRepository.SetMarkersAnalyzedAtAsync(mediaItemId, DateTime.UtcNow);
+                return;
+            }
+            if (!detectIntro) fingerprintIntro = null;
+        }
 
         // Tier 1 — embedded chapters. A release that ships named intro/credits
         // chapters is authoritative and free (a metadata probe, no decode), so use
@@ -592,12 +637,11 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         // Tier 2 (season-relative audio fingerprinting) slots in here in a later build.
         var chapters = await _analyzerService.ReadChaptersAsync(primaryPath, cancellationToken) ?? new List<MediaChapter>();
         var chapterResult = ChapterMarkerMapper.Map(chapters, duration.Value, isEpisode, detectIntro, detectCredits, detectPreview: true);
-        var expectsCreditsScenes = !isEpisode && (inputs.HasMidCreditsStinger || inputs.HasPostCreditsStinger);
         if (chapterResult.Covers(detectIntro, detectCredits, expectsCreditsScenes))
         {
             cancellationToken.ThrowIfCancellationRequested();
             _logger.LogInformation("Detected markers for {MediaItemId} from {Count} embedded chapter(s); skipped silence/black decode.", mediaItemId, chapterResult.Markers.Count);
-            await PersistMarkersAsync(mediaItemId, chapterResult.Markers);
+            await PersistMarkersAsync(mediaItemId, chapterResult.Markers, stored, online);
             return;
         }
 
@@ -667,7 +711,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         {
             LogMissingCreditsScene(mediaItemId, inputs.HasMidCreditsStinger, inputs.HasPostCreditsStinger, assemblerInput, merged);
         }
-        await PersistMarkersAsync(mediaItemId, merged);
+        await PersistMarkersAsync(mediaItemId, merged, stored, online);
     }
 
     private void LogMissingCreditsScene(Guid mediaItemId, bool mid, bool post, MarkerAssemblerInput input, List<DetectedMarker> markers)
@@ -787,17 +831,19 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         return points;
     }
 
-    private async Task PersistMarkersAsync(Guid mediaItemId, List<DetectedMarker> assembled)
+    private async Task PersistMarkersAsync(Guid mediaItemId, List<DetectedMarker> assembled, IReadOnlyList<MediaItemMarker> stored, bool keepOnline)
     {
-        var markers = assembled.Select(m => new MediaItemMarker
+        var detected = assembled.Select(m => new MediaItemMarker
         {
             MediaItemId = mediaItemId,
             Type = m.Type,
             Start = m.Start,
             End = m.End,
-            Order = m.Order
+            Order = m.Order,
+            Origin = MarkerOrigin.Detected
         }).ToList();
 
+        var markers = OnlineMarkerMerge.WithDetected(stored, detected, keepOnline);
         await _mediaRepository.ReplaceMarkersAsync(mediaItemId, markers);
         await _notifier.NotifyMediaAnalysisUpdatedAsync(mediaItemId);
     }
@@ -815,7 +861,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var minAgreementPct = settings.EpisodeIntroClusterMinAgreementPct;
 
         var introEnds = episodesById.Values
-            .Select(ms => ms.FirstOrDefault(m => m.Type == MarkerType.Intro))
+            .Select(ms => ms.FirstOrDefault(m => m.Type == MarkerType.Intro && m.Origin == MarkerOrigin.Detected))
             .Where(m => m != null)
             .Select(m => m!.End)
             .OrderBy(t => t)
@@ -824,7 +870,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         TimeSpan? canonicalIntroEnd = ClusterMedian(introEnds, tolerance, minAgreementPct);
 
         var creditsStarts = episodesById.Values
-            .Select(ms => ms.FirstOrDefault(m => m.Type == MarkerType.Credits))
+            .Select(ms => ms.FirstOrDefault(m => m.Type == MarkerType.Credits && m.Origin == MarkerOrigin.Detected))
             .Where(m => m != null)
             .Select(m => m!.Start)
             .OrderBy(t => t)
@@ -840,7 +886,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
 
             if (canonicalIntroEnd != null)
             {
-                var intro = markers.FirstOrDefault(m => m.Type == MarkerType.Intro);
+                var intro = markers.FirstOrDefault(m => m.Type == MarkerType.Intro && m.Origin == MarkerOrigin.Detected);
                 if (intro != null && WithinCluster(intro.End, canonicalIntroEnd.Value, tolerance) && intro.End != canonicalIntroEnd.Value)
                 {
                     intro.End = canonicalIntroEnd.Value;
@@ -850,7 +896,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
 
             if (canonicalCreditsStart != null)
             {
-                var credits = markers.FirstOrDefault(m => m.Type == MarkerType.Credits);
+                var credits = markers.FirstOrDefault(m => m.Type == MarkerType.Credits && m.Origin == MarkerOrigin.Detected);
                 if (credits != null && WithinCluster(credits.Start, canonicalCreditsStart.Value, tolerance) && credits.Start != canonicalCreditsStart.Value)
                 {
                     credits.Start = canonicalCreditsStart.Value;
@@ -864,6 +910,26 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
                 await _notifier.NotifyMediaAnalysisUpdatedAsync(episodeId);
             }
         }
+    }
+
+    private async Task LookUpSeasonOnlineAsync(Guid seasonId, IReadOnlyList<Guid> episodeIds, bool force, CancellationToken cancellationToken)
+    {
+        var due = force ? episodeIds.ToList() : await _mediaRepository.GetSeasonEpisodesToLookUpOnlineAsync(seasonId);
+        foreach (var episodeId in due)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var outcome = await _onlineMarkers.LookUpAsync(episodeId, force, cancellationToken);
+            if (outcome == OnlineMarkerOutcome.Unavailable) break;
+        }
+    }
+
+    private async Task<bool> EveryEpisodeHasOnlineIntroAsync(Guid seasonId, IReadOnlyList<Guid> episodeIds)
+    {
+        var withOnlineIntro = (await _mediaRepository.GetMarkersForSeasonAsync(seasonId))
+            .Where(m => m.Type == MarkerType.Intro && m.Origin == MarkerOrigin.Online)
+            .Select(m => m.MediaItemId)
+            .ToHashSet();
+        return episodeIds.All(withOnlineIntro.Contains);
     }
 
     private static TimeSpan? ClusterMedian(List<TimeSpan> values, TimeSpan tolerance, int minAgreementPct)

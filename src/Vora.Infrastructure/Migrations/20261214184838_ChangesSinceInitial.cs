@@ -648,11 +648,25 @@ ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultConfirmEx
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultAutoPlayTrailers"" boolean NOT NULL DEFAULT TRUE;
 DELETE FROM ""StreamSessions"" WHERE ""ExtraId"" IS NOT NULL;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""MarkerSource"" character varying(16) NOT NULL DEFAULT 'ServerDetection';
+ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""FindMarkersOnPlayback"" boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE ""MediaItems"" ADD COLUMN IF NOT EXISTS ""OnlineMarkersCheckedAt"" timestamp with time zone;
+ALTER TABLE ""MediaItemMarkers"" ADD COLUMN IF NOT EXISTS ""Origin"" character varying(16) NOT NULL DEFAULT 'Detected';
+ALTER TABLE ""MediaItemMarkers"" ADD COLUMN IF NOT EXISTS ""SharedAt"" timestamp with time zone;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaItemMarkers"" DROP COLUMN IF EXISTS ""SharedAt"";
+ALTER TABLE ""MediaItemMarkers"" DROP COLUMN IF EXISTS ""Origin"";
+ALTER TABLE ""MediaItems"" DROP COLUMN IF EXISTS ""OnlineMarkersCheckedAt"";
+ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""FindMarkersOnPlayback"";
+ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""MarkerSource"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultAutoPlayTrailers"";");
 

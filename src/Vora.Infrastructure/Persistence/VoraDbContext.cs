@@ -589,6 +589,11 @@ public class VoraDbContext : DbContext
                   .HasForeignKey(e => e.MediaItemId)
                   .OnDelete(DeleteBehavior.Cascade);
 
+            entity.Property(e => e.Origin)
+                  .HasConversion<string>()
+                  .HasMaxLength(16)
+                  .HasDefaultValue(MarkerOrigin.Detected);
+
             entity.HasIndex(e => new { e.MediaItemId, e.Type, e.Order });
         });
     }
@@ -717,6 +722,10 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ArtworkProviderId).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating1ProviderId).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating2ProviderId).HasMaxLength(64);
+            entity.Property(e => e.MarkerSource)
+                  .HasConversion<string>()
+                  .HasMaxLength(16)
+                  .HasDefaultValue(MarkerSource.ServerDetection);
 
             entity.Property(e => e.FolderPaths)
                   .HasConversion(converters.StringList)

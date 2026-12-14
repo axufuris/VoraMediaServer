@@ -9,6 +9,7 @@ import { useDialog } from '../../../dialogs';
 import { libraryHasVideoContent } from '../../../utils/libraryTypes';
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
+import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
 import { errorDetail } from '../../../utils/apiError';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
@@ -689,6 +690,16 @@ export default function ManageLibrary() {
                         {showVideoOptions && <Checkbox checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" />}
                         {isTvShow && <Checkbox checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" />}
                     </div>
+
+                    {showVideoOptions && (
+                        <SkipMarkerFields
+                            source={library.markerSource ?? 'ServerDetection'}
+                            findOnPlayback={library.findMarkersOnPlayback ?? false}
+                            serverId={serverId}
+                            onSourceChange={source => handleChange('markerSource', source)}
+                            onFindOnPlaybackChange={find => handleChange('findMarkersOnPlayback', find)}
+                        />
+                    )}
 
                     {showVideoOptions && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

@@ -79,7 +79,9 @@ public class LibraryManager : ILibraryManager
             EpisodeOrder = (Domain.Enums.EpisodeOrdering)request.EpisodeOrder,
             UseSeasonTitles = request.UseSeasonTitles,
             SeasonsDisplay = (Domain.Enums.SeasonDisplayMode)request.SeasonsDisplay,
-            EnableIntroDetection = request.EnableIntroDetection && request.Type.DetectsMarkers()
+            EnableIntroDetection = request.EnableIntroDetection && request.Type.DetectsMarkers(),
+            MarkerSource = request.Type.DetectsMarkers() ? request.MarkerSource : Domain.Enums.MarkerSource.ServerDetection,
+            FindMarkersOnPlayback = request.FindMarkersOnPlayback && request.Type.DetectsMarkers()
         };
 
         var id = await _repository.CreateLibraryAsync(library);
@@ -201,6 +203,10 @@ public class LibraryManager : ILibraryManager
         library.UseSeasonTitles = request.UseSeasonTitles;
         library.SeasonsDisplay = (Domain.Enums.SeasonDisplayMode)request.SeasonsDisplay;
         library.EnableIntroDetection = request.EnableIntroDetection && library.Type.DetectsMarkers();
+        var markerSource = library.Type.DetectsMarkers() ? request.MarkerSource ?? library.MarkerSource : Domain.Enums.MarkerSource.ServerDetection;
+        bool startsLookingOnline = MarkerSources.LooksOnline(markerSource) && !MarkerSources.LooksOnline(library.MarkerSource);
+        library.MarkerSource = markerSource;
+        library.FindMarkersOnPlayback = (request.FindMarkersOnPlayback ?? library.FindMarkersOnPlayback) && library.Type.DetectsMarkers();
         library.ThirdPartyRating1ProviderId = request.ThirdPartyRating1ProviderId;
         library.ThirdPartyRating2ProviderId = request.ThirdPartyRating2ProviderId;
         library.ArtworkProviderId = request.ArtworkProviderId;
@@ -221,6 +227,11 @@ public class LibraryManager : ILibraryManager
         if (linkedVideosWidened && library.Type.HasLinkedVideos())
         {
             _taskQueueManager.QueueRefreshLibraryVideos(library.Id, library.Name);
+        }
+
+        if (startsLookingOnline)
+        {
+            _taskQueueManager.QueueSyncOnlineMarkers(library.Id, library.Name);
         }
 
         if (ratingsSourcesChanged)

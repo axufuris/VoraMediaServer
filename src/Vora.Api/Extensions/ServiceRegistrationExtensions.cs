@@ -507,6 +507,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<ILibraryMigrationManager, LibraryMigrationManager>();
         services.AddSingleton<ILibraryMigrationJobRunner, LibraryMigrationJobRunner>();
         services.AddScoped<IMediaAnalyzerManager, MediaAnalyzerManager>();
+        services.AddScoped<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager, Vora.Application.Analysis.OnlineMarkers.OnlineMarkerManager>();
         services.AddScoped<IMarkerAssembler, MarkerAssembler>();
         services.AddScoped<IAudioFingerprintComparer, AudioFingerprintComparer>();
         services.AddScoped<IAudioIntroDetector, AudioIntroDetector>();
@@ -767,6 +768,12 @@ public static class ServiceRegistrationExtensions
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.Add("User-Agent", "Vora/1.0");
+            client.DefaultRequestHeaders.Add("Accept", "application/json");
+        }).AddVoraResilience(totalTimeoutSeconds: 30);
+        services.AddHttpClient(Vora.Plugins.Providers.TheIntroDb.TheIntroDbMarkerProvider.HttpClientName, client =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.Add("User-Agent", "Vora/1.0 (Skip Markers)");
             client.DefaultRequestHeaders.Add("Accept", "application/json");
         }).AddVoraResilience(totalTimeoutSeconds: 30);
         services.AddHttpClient(LrcLibLyricsProvider.HttpClientName, client =>
