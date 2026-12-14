@@ -37,6 +37,8 @@ The silence/black tier per file is:
 5. **Atomic replace** (`MediaRepository.ReplaceMarkersAsync`) — old markers for the item are deleted and the new set inserted in one transaction.
 6. **SignalR push** (`MediaAnalysisUpdated`) — clients on the affected page (player, details page) refresh.
 
+**When markers are redone**: only for a title whose `MarkersAnalyzedAt` is empty. The file probe (`RunFileAnalysisAsync`) empties it for a new file, and for a file that changed on disk only when it plays differently: a re-probe whose duration is within 0.1 s of the last one and whose picture size is the same (`PartTimeline.Unchanged`) keeps the markers and the preview thumbnails. A tag edit (Tdarr, mkvpropedit and the like) grows a file by a few hundred bytes without moving anything, and Radarr and Sonarr set its date back afterwards, so only the size shows it; treating that as a replaced file once sent a whole 4K library (4,454 files) back through detection and thumbnails in one night.
+
 For a TV show or season, every episode runs the per-file pipeline, then a **season post-pass** clusters intro-end and credits-start timestamps across the season and snaps in-cluster episodes to the median.
 
 ## Marker assembly (movies)
