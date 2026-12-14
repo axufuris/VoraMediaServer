@@ -11,7 +11,7 @@ public static partial class ExtraNames
     {
         foreach (var extra in details.Extras)
         {
-            extra.Title = Display(extra.Title, extra.ExtraType, details.Title);
+            extra.Title = Display(extra.Title, extra.ExtraType, extra.FromShow ? details.TvShowTitle : details.Title);
         }
     }
 

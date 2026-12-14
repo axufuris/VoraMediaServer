@@ -55,12 +55,15 @@ const prefersReducedMotion = () =>
     typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface BackdropTrailerOptions {
-    // The title's own trailer file; none leaves the backdrop image alone.
+    // The trailer file the server picked for the page (its own, or on a season
+    // page its show's); none leaves the backdrop image alone.
     extraId?: string;
     serverId?: string;
     // False while something else has the screen or the sound: the player (a
-    // video or music), Play starting, a trailer overlay. Once the trailer has
-    // played, turning this off ends it for good: it plays once.
+    // video or music), Play starting, a trailer overlay. Once a trailer has
+    // played, turning this off ends it for good: each trailer plays once while
+    // the page is open, so going back to a page whose trailer played, or on to
+    // one with the same trailer after it ended, keeps the image.
     active: boolean;
 }
 
@@ -87,13 +90,13 @@ interface BackdropTrailer {
 export function useBackdropTrailer({ extraId, serverId, active }: BackdropTrailerOptions): BackdropTrailer {
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const muteRef = useRef<HTMLDivElement | null>(null);
-    const spentRef = useRef<string | undefined>(undefined);
+    const spentRef = useRef<Set<string>>(new Set());
     const [fade, setFade] = useState<Fade>('hidden');
     const [muted, setMuted] = useState(false);
 
     useEffect(() => {
         const video = videoRef.current;
-        if (!extraId || !active || spentRef.current === extraId || !video || prefersReducedMotion()) return;
+        if (!extraId || !active || spentRef.current.has(extraId) || !video || prefersReducedMotion()) return;
 
         let cancelled = false;
         let started = false;
@@ -128,7 +131,7 @@ export function useBackdropTrailer({ extraId, serverId, active }: BackdropTraile
         const finish = () => {
             if (cancelled || done) return;
             done = true;
-            spentRef.current = extraId;
+            spentRef.current.add(extraId);
             stopRamp();
             if (muteRef.current?.contains(document.activeElement)) {
                 muteRef.current.closest('header')?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
@@ -158,7 +161,7 @@ export function useBackdropTrailer({ extraId, serverId, active }: BackdropTraile
 
         let shown = false;
         video.addEventListener('playing', () => {
-            spentRef.current = extraId;
+            spentRef.current.add(extraId);
             if (shown) return;
             shown = true;
             setFade('in');

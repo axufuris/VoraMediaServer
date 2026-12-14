@@ -45,7 +45,7 @@ public class LibraryItemVM
             .Assign(vm => vm.IsPlayed, TitleWatchState.IsPlayed(profileId, states))
             .Assign(vm => vm.UnplayedItemCount, TitleWatchState.EpisodesLeft(profileId, states))
             .Assign(vm => vm.MyRating, TitleWatchState.Rating(profileId, ratings))
-            .Assign(vm => vm.TrailerId, TitleTrailer.Id);
+            .Assign(vm => vm.TrailerId, TitleTrailer.For(profileId, states));
 
     public static Expression<Func<MediaItem, LibraryItemVM>> Projection =>
         item => new LibraryItemVM

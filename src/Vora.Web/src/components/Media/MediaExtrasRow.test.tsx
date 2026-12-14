@@ -32,6 +32,22 @@ describe('MediaExtrasRow', () => {
         expect(screen.getByRole('button', { name: /Teaser/ })).not.toContainElement(mark);
     });
 
+    it("lists a season's own files and links before its show's, and captions only the show's", () => {
+        const showTrailer: MediaExtra = { id: 'show-trailer', title: 'Show Trailer', extraType: 'Trailer', thumbnailUrl: '/api/artwork/extra/show-trailer', fromShow: true };
+        const videos: MediaVideo[] = [
+            { videoKey: 'show-teaser', name: 'Show Teaser', site: 'YouTube', type: 'Teaser', isOfficial: true, fromShow: true },
+            { videoKey: 'season-teaser', name: 'Season Teaser', site: 'YouTube', type: 'Teaser', isOfficial: true },
+        ];
+        const { container } = render(<MediaExtrasRow videos={videos} extras={[showTrailer, teaser]} />);
+
+        expect([...container.querySelectorAll('img[alt]')].map(image => image.getAttribute('alt'))).toEqual(
+            ['Teaser', 'Season Teaser', 'Show Trailer', 'Show Teaser']);
+        expect(screen.getByRole('button', { name: /Show Trailer/ })).toHaveTextContent('From the show');
+        expect(screen.getByRole('button', { name: /Show Teaser/ })).toHaveTextContent('From the show');
+        expect(screen.getByRole('button', { name: /Season Teaser/ })).not.toHaveTextContent('From the show');
+        expect(screen.getAllByText('From the show')).toHaveLength(2);
+    });
+
     it('keeps the placeholder for an extra the server sent no thumbnail for', () => {
         render(<MediaExtrasRow videos={[]} extras={[{ ...teaser, thumbnailUrl: undefined }]} />);
 

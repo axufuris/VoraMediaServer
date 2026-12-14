@@ -80,15 +80,39 @@ internal static class MediaDetailsQuery
                 FROM cast_members WHERE rank = (SELECT min(rank) FROM cast_members)), '[]'),
             'videos', coalesce((
                 SELECT json_agg(json_build_object(
-                    'videoKey', v."VideoKey", 'name', v."Name", 'site', v."Site", 'type', v."Type", 'isOfficial', v."IsOfficial")
-                    ORDER BY v."Type" = 'Trailer' DESC, v."IsOfficial" DESC, v."Name", v."Id")
-                FROM "MediaVideos" v WHERE v."MediaItemId" = @id), '[]'),
+                    'videoKey', v."VideoKey", 'name', v."Name", 'site', v."Site", 'type', v."Type", 'isOfficial', v."IsOfficial",
+                    'fromShow', v."MediaItemId" <> @id)
+                    ORDER BY v."MediaItemId" <> @id, v."Type" = 'Trailer' DESC, v."IsOfficial" DESC, v."Name", v."Id")
+                FROM "MediaVideos" v
+                WHERE v."MediaItemId" = @id
+                   OR (v."MediaItemId" = @trailersFrom AND NOT EXISTS (
+                       SELECT 1 FROM "MediaVideos" own WHERE own."MediaItemId" = @id AND own."VideoKey" = v."VideoKey"))), '[]'),
             'extras', coalesce((
                 SELECT json_agg(json_build_object(
                     'id', e."Id", 'title', e."Title", 'extraType', e."ExtraType",
-                    'container', (SELECT p."Container" FROM "MediaParts" p WHERE p."MediaExtraId" = e."Id" ORDER BY p."PartNumber", p."Id" LIMIT 1))
-                    ORDER BY array_position(ARRAY[{{ExtraTypeOrder}}], e."ExtraType"::text), e."Title", e."Id")
-                FROM "MediaExtras" e WHERE e."MediaItemId" = @id), '[]'),
+                    'container', (SELECT p."Container" FROM "MediaParts" p WHERE p."MediaExtraId" = e."Id" ORDER BY p."PartNumber", p."Id" LIMIT 1),
+                    'fromShow', e."MediaItemId" <> @id)
+                    ORDER BY e."MediaItemId" <> @id, array_position(ARRAY[{{ExtraTypeOrder}}], e."ExtraType"::text), e."Title", e."Id")
+                FROM "MediaExtras" e WHERE e."MediaItemId" = @id OR e."MediaItemId" = @trailersFrom), '[]'),
+            'reachedSeason', @profileId IS NOT NULL AND @trailersFrom IS NOT NULL AND (
+                EXISTS (
+                    SELECT 1 FROM "MediaItems" e
+                    JOIN "MediaItems" s ON s."Id" = e."SeasonId" AND s."MediaType" = 'Season'
+                    JOIN "UserMediaStates" u ON u."ProfileId" = @profileId AND u."MediaItemId" = e."Id"
+                    WHERE e."MediaType" = 'Episode' AND e."MissingSince" IS NULL
+                      AND s."TvShowId" = @trailersFrom AND s."MissingSince" IS NULL
+                      AND s."SeasonNumber" >= @seasonNumber
+                      AND (u."IsPlayed" OR u."ResumePositionSeconds" > 0))
+                OR EXISTS (
+                    SELECT 1 FROM (
+                        SELECT e."Id" FROM "MediaItems" e
+                        JOIN "MediaItems" s ON s."Id" = e."SeasonId" AND s."MediaType" = 'Season'
+                        WHERE e."MediaType" = 'Episode' AND e."MissingSince" IS NULL
+                          AND s."TvShowId" = @trailersFrom AND s."MissingSince" IS NULL
+                          AND s."SeasonNumber" > 0 AND s."SeasonNumber" < @seasonNumber
+                        ORDER BY s."SeasonNumber" DESC, coalesce(e."EndEpisodeNumber", e."EpisodeNumber") DESC, e."Id" DESC
+                        LIMIT 1) finale
+                    JOIN "UserMediaStates" u ON u."ProfileId" = @profileId AND u."MediaItemId" = finale."Id" AND u."IsPlayed")),
             'markers', coalesce((
                 SELECT json_agg(json_build_object(
                     'type', mk."Type", 'startSeconds', date_part('epoch', mk."Start"),
@@ -208,7 +232,9 @@ internal static class MediaDetailsQuery
             Uuids("castFrom", castFrom),
             Uuid("seasonsOf", item.Type == "TvShow" ? item.Id : null),
             Uuid("episodesOf", item.Type == "Season" ? item.Id : null),
-            Uuid("heldFor", hasUpcoming ? showId : null)
+            Uuid("heldFor", hasUpcoming ? showId : null),
+            Uuid("trailersFrom", item.Type == "Season" ? showId : null),
+            new NpgsqlParameter("seasonNumber", NpgsqlDbType.Integer) { Value = item.Type == "Season" && item.SeasonNumber.HasValue ? (object)item.SeasonNumber.Value : DBNull.Value }
         ];
     }
 
@@ -246,6 +272,7 @@ internal static class MediaDetailsQuery
         }).ToList();
         item.Videos = lists.Videos;
         item.Extras = lists.Extras;
+        item.TrailerPick = TrailerPicks.For(item.Type, item.SeasonNumber, lists.ReachedSeason, item.Extras, item.Videos);
         item.Markers = lists.Markers;
         item.MediaParts = lists.MediaParts;
         item.Seasons = lists.Seasons;
@@ -283,6 +310,7 @@ internal static class MediaDetailsQuery
         List<CastRow> Cast,
         List<MediaVideoVM> Videos,
         List<MediaExtraVM> Extras,
+        bool ReachedSeason,
         List<MediaMarkerVM> Markers,
         List<MediaDetailsPartVM> MediaParts,
         List<SeasonVM> Seasons,

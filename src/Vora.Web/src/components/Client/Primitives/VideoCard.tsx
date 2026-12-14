@@ -5,6 +5,8 @@ export interface VideoCardProps {
     title: string;
     imageUrl?: string | null;
     label?: string | null;
+    // A second line under the name, quieter: where the video comes from.
+    caption?: string | null;
     // The video plays from YouTube: its mark goes in the top-right corner.
     youTube?: boolean;
     onClick: () => void;
@@ -12,7 +14,7 @@ export interface VideoCardProps {
 
 // The single 16:9 tile for trailers, teasers and local extras — used by the
 // media details Extras row and the discovery details Trailers row.
-export default function VideoCard({ title, imageUrl, label, youTube = false, onClick }: VideoCardProps) {
+export default function VideoCard({ title, imageUrl, label, caption, youTube = false, onClick }: VideoCardProps) {
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
     const showImage = !!imageUrl && failedUrl !== imageUrl;
 
@@ -83,6 +85,11 @@ export default function VideoCard({ title, imageUrl, label, youTube = false, onC
             >
                 {title}
             </div>
+            {caption && (
+                <div className="mt-0.5 truncate" style={{ color: 'var(--vora-text-muted)', fontSize: 'var(--vora-card-caption-size)' }}>
+                    {caption}
+                </div>
+            )}
         </button>
     );
 }

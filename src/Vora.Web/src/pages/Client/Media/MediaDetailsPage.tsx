@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { mediaService, type Episode, type MediaExtra, type MediaItem, type MediaVideo, type Season } from '../../../api/Media/mediaService';
+import { mediaService, type Episode, type MediaItem, type Season } from '../../../api/Media/mediaService';
 import CastRow from '../../../components/Client/Primitives/CastRow';
 import MediaExtrasRow from '../../../components/Media/MediaExtrasRow';
 import EpisodeRail from '../../../components/Media/EpisodeRail';
@@ -18,6 +18,7 @@ import TrailerOverlay, { type TrailerSource } from '../../../components/Client/P
 import { useBackdropTrailer } from '../../../components/Client/Primitives/BackdropTrailer';
 import { useIsPhone } from '../../../hooks/useIsPhone';
 import { useAutoPlayTrailers } from '../../../hooks/useAutoPlayTrailers';
+import { backdropTrailerId, buttonTrailer } from '../../../utils/trailerPick';
 import { usePlayLocalExtra } from '../../../hooks/usePlayLocalExtra';
 import { PlayIcon, RestartIcon, FilmReelIcon, BookmarkIcon, CheckIcon, MoreIcon, StarIcon } from '../../../components/Client/Primitives/ActionIcons';
 import { watchlistService } from '../../../api/Watchlist/watchlistService';
@@ -63,8 +64,6 @@ interface UpNextQuality {
 interface ShowSeasons {
     showId: string;
     seasons: Season[];
-    extras: MediaExtra[];
-    videos: MediaVideo[];
 }
 
 // What the hero draws is fetched before any of it is shown: the title, the
@@ -88,30 +87,14 @@ async function fetchUpNext(title: MediaItem, serverId?: string): Promise<UpNextQ
     }
 }
 
-// The show's seasons, for the pills at the top of a season page, and its
-// trailers and extras, which a season page shows as its own.
+// The show's seasons, for the pills at the top of a season page.
 async function fetchShowSeasons(showId: string, serverId?: string): Promise<ShowSeasons> {
     try {
         const show = await mediaService.getMediaItem(showId, serverId);
-        return { showId, seasons: show.seasons ?? [], extras: show.extras ?? [], videos: show.videos ?? [] };
+        return { showId, seasons: show.seasons ?? [] };
     } catch {
-        return { showId, seasons: [], extras: [], videos: [] };
+        return { showId, seasons: [] };
     }
-}
-
-// A season page offers its show's trailers and extras after its own, so its
-// Play trailer, Extras row and backdrop trailer are the show's. The show's
-// trailer file then stays the same trailer from the show page to its seasons.
-function trailersAndExtras(page: ShownPage | null): { extras: MediaExtra[]; videos: MediaVideo[] } {
-    if (!page) return { extras: [], videos: [] };
-    const { media, seasons } = page;
-    const show = media.type === 'Season' && seasons?.showId === media.tvShowId ? seasons : null;
-    const extras = [...(media.extras ?? []), ...(show?.extras ?? [])];
-    const videos = [...(media.videos ?? [])];
-    for (const video of show?.videos ?? []) {
-        if (!videos.some(own => own.videoKey === video.videoKey)) videos.push(video);
-    }
-    return { extras, videos };
 }
 
 export default function MediaDetailsPage() {
@@ -165,10 +148,8 @@ export default function MediaDetailsPage() {
     const playLocalExtra = usePlayLocalExtra(serverId);
     const [playStarting, setPlayStarting] = useState(false);
     const tracks = useTitleTrackChoices(qualityMedia, caps, serverId);
-    const { extras, videos } = trailersAndExtras(page);
-    const localTrailerFile = extras.find(extra => extra.extraType === 'Trailer');
     const backdropTrailer = useBackdropTrailer({
-        extraId: isPhone || !trailersAutoPlay ? undefined : localTrailerFile?.id,
+        extraId: isPhone || !trailersAutoPlay ? undefined : backdropTrailerId(page?.media),
         serverId,
         active: !currentMedia && !playStarting && !playingTrailer,
     });
@@ -503,14 +484,11 @@ export default function MediaDetailsPage() {
     const listedEpisodes = isSeason ? media.episodes ?? [] : [];
     const showSeasonsRow = media.type === 'TvShow' && (media.seasons || []).length > 0;
 
-    const trailerVideo = videos.find(v => v.type === 'Trailer') ?? videos[0];
-    const linkedTrailer: TrailerSource | null = trailerVideo
-        ? { name: trailerVideo.name ?? 'Trailer', videoKey: trailerVideo.videoKey, site: trailerVideo.site }
-        : null;
-    const playTrailer = localTrailerFile
-        ? () => { void playLocalExtra(localTrailerFile); }
-        : linkedTrailer
-            ? () => setPlayingTrailer(linkedTrailer)
+    const trailer = buttonTrailer(media);
+    const playTrailer = trailer?.kind === 'file'
+        ? () => { void playLocalExtra(trailer.extra); }
+        : trailer?.kind === 'link'
+            ? () => setPlayingTrailer({ name: trailer.video.name ?? 'Trailer', videoKey: trailer.video.videoKey, site: trailer.video.site })
             : null;
 
     const heroFacts = heroFactsLine({ year: yearOf(described.releaseDate ?? media.releaseDate), runtime: playRuntime, genres: described.genres ?? media.genres });
@@ -764,7 +742,7 @@ export default function MediaDetailsPage() {
                     }))}
                     onSelect={member => navigate(serverId ? `/server/${serverId}/actor/${member.id}` : `/actor/${member.id}`)}
                 />
-                <MediaExtrasRow videos={videos} extras={extras} serverId={serverId} />
+                <MediaExtrasRow videos={media.videos || []} extras={media.extras || []} serverId={serverId} />
             </div>
         </div>
     );
