@@ -127,7 +127,7 @@ Cast/crew tile: 4:5 portrait artwork, name, credited role, character name. Same 
 
 ### VideoCard
 
-16:9 trailer/extra tile with a centered play affordance and an optional uppercase type label in the top-left. Title below, clamped to two lines. Same focus and motion rules as `MediaCard`.
+16:9 trailer/extra tile with a centered play affordance and an optional uppercase type label in the top-left. A video that plays from YouTube carries YouTube's mark (the red play button, drawn from YouTube's own path, 28.57 × 20) in the top-right corner, about the label's height; a local extra or another site's video has none. Title below, clamped to two lines. Same focus and motion rules as `MediaCard`.
 
 ---
 

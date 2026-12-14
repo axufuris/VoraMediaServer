@@ -507,6 +507,23 @@ public class TmdbMetadataProvider : IMetadataProvider, IPluginConnectionTest
         return (await SeasonAsync(showId, seasonNumber, cancellationToken))?.Videos;
     }
 
+    public async Task<IReadOnlyList<VideoResult>?> FetchVideosAsync(string tmdbId, bool isShow, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(tmdbId)) return null;
+
+        var apiKey = await GetApiKeyAsync();
+        if (string.IsNullOrWhiteSpace(apiKey)) return null;
+
+        await Task.Delay(250, cancellationToken);
+
+        var lang = await GetLanguageAsync();
+        using var response = await _httpClient.GetAsync($"{(isShow ? "tv" : "movie")}/{Uri.EscapeDataString(tmdbId)}/videos?api_key={apiKey}&language={lang}", cancellationToken);
+        if (!response.IsSuccessStatusCode) return null;
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return MapVideoList(doc.RootElement);
+    }
+
     public async Task<MetadataResult?> FetchEpisodeMetadataAsync(string showTmdbId, int seasonNumber, int episodeNumber, CancellationToken cancellationToken = default)
     {
         var season = await SeasonAsync(showTmdbId, seasonNumber, cancellationToken);
@@ -556,10 +573,13 @@ public class TmdbMetadataProvider : IMetadataProvider, IPluginConnectionTest
         return new TmdbSeason(poster, string.IsNullOrEmpty(overview) ? null : overview, episodes, MapVideos(season));
     }
 
-    internal static List<VideoResult> MapVideos(JsonElement title)
+    internal static List<VideoResult> MapVideos(JsonElement title) =>
+        title.TryGetProperty("videos", out var vids) ? MapVideoList(vids) : [];
+
+    internal static List<VideoResult> MapVideoList(JsonElement list)
     {
         var videos = new List<VideoResult>();
-        if (!title.TryGetProperty("videos", out var vids) || !vids.TryGetProperty("results", out var vidArray) || vidArray.ValueKind != JsonValueKind.Array) return videos;
+        if (!list.TryGetProperty("results", out var vidArray) || vidArray.ValueKind != JsonValueKind.Array) return videos;
 
         foreach (var vid in vidArray.EnumerateArray())
         {

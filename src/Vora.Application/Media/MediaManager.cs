@@ -6,6 +6,7 @@ using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Metadata;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Domain.Entities.Media;
@@ -109,7 +110,19 @@ public class MediaManager : IMediaManager
             part.VideoTracks = CoverImageTracks.Without(part.VideoTracks, track => track.Codec);
         }
         ExtraNames.Apply(details);
+        WithShowsRatings(details);
         return details;
+    }
+
+    private static void WithShowsRatings(MediaDetailsVM details)
+    {
+        if (details.ShowRatings is not { } show) return;
+
+        var own = new OverlayRatings(details.ServerAdminRating, details.ThirdPartyRating1Name, details.ThirdPartyRating1, details.ThirdPartyRating2Name, details.ThirdPartyRating2);
+        var shown = own.OrShows(show);
+        details.ServerAdminRating = shown.ServerAdminRating;
+        (details.ThirdPartyRating1Name, details.ThirdPartyRating1) = (shown.Rating1Name, shown.Rating1);
+        (details.ThirdPartyRating2Name, details.ThirdPartyRating2) = (shown.Rating2Name, shown.Rating2);
     }
 
     public async Task<SeasonDetailsVM?> GetSeasonDetailsAsync(Guid seasonId)

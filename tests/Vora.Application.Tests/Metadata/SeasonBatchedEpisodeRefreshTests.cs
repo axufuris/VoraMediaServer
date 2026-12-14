@@ -44,6 +44,7 @@ public class SeasonBatchedEpisodeRefreshTests
     private readonly ILocalMediaReader _localMedia = Substitute.For<ILocalMediaReader>();
     private readonly IVideoFrameArtworkService _frames = Substitute.For<IVideoFrameArtworkService>();
     private readonly IServiceScopeFactory _scopes = Substitute.For<IServiceScopeFactory>();
+    private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly FakeTmdb _tmdb = new();
     private readonly CountingArtwork _artwork = new();
     private readonly CountingRatings _omdb = new("omdb_imdb", Imdb, score: 7.6m);
@@ -63,15 +64,15 @@ public class SeasonBatchedEpisodeRefreshTests
 
     private MetadataManager NewManager(params IMetadataProvider[] extraProviders)
     {
-        var fetch = new MetadataFetchService([_tmdb, .. extraProviders], [_omdb, _tmdbRatings], [_artwork], _localMedia, _frames);
+        var fetch = new MetadataFetchService([_tmdb, .. extraProviders], [_omdb, _tmdbRatings], [_artwork], _localMedia, _frames, _settings);
         var mapping = new MetadataMappingService(
             _media, Substitute.For<IMediaArtworkRepository>(), _actors, Substitute.For<ICollectionRepository>(),
             Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), Options.Create(new StoragePathsOptions()),
-            Substitute.For<IPluginSettingsProvider>());
+            Substitute.For<IPluginSettingsProvider>(), fetch);
         return new MetadataManager(
             _media, _actors, _scopes, _notifier, fetch, mapping,
             Substitute.For<ISystemSettingsRepository>(), [],
-            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), NullLogger<MetadataManager>.Instance);
+            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), NullLogger<MetadataManager>.Instance);
     }
 
     private IServiceScope Scope()
@@ -95,7 +96,7 @@ public class SeasonBatchedEpisodeRefreshTests
             Title = title,
             PosterUrl = "https://image.tmdb.org/t/p/w500/show.jpg",
             Seasons = Enumerable.Range(1, seasons)
-                .Select(number => new SeasonResult { Id = 3600 + number, SeasonNumber = number, Name = $"Season {number}", PosterUrl = $"https://image.tmdb.org/t/p/w500/s{number}.jpg" })
+                .Select(number => new SeasonResult { Id = 3600 + number, SeasonNumber = number, Name = $"Season {number}", VoteAverage = 8 + number / 10m, PosterUrl = $"https://image.tmdb.org/t/p/w500/s{number}.jpg" })
                 .ToList()
         };
 
@@ -161,8 +162,39 @@ public class SeasonBatchedEpisodeRefreshTests
         return NewManager().TriggerLibraryEnrichmentAsync(_library.Id, forceOverride: true, fullyRefreshedBefore: Clicked, cancellationToken: TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData("title menu")]
+    [InlineData("replace all")]
+    public async Task A_seasons_own_score_goes_only_in_the_slot_the_library_gave_to_its_source(string how)
+    {
+        var season = _show.Seasons.First(s => s.SeasonNumber == 1);
+        season.ThirdPartyRating1 = 8.1m;
+        season.ThirdPartyRating1Name = "TMDB";
+
+        await RefreshAsync(how);
+
+        foreach (var each in _show.Seasons)
+        {
+            (each.ThirdPartyRating1, each.ThirdPartyRating1Name).Should().Be(((decimal?)null, (string?)null));
+            (each.ThirdPartyRating2, each.ThirdPartyRating2Name).Should().Be(((decimal?)(8 + each.SeasonNumber / 10m), "TMDB"));
+        }
+    }
+
+    [Fact]
+    public async Task A_season_whose_score_is_locked_draws_that_score_in_its_sources_slot()
+    {
+        var season = _show.Seasons.First(s => s.SeasonNumber == 1);
+        season.VoteAverage = 6.4m;
+        season.LockField(nameof(season.VoteAverage));
+
+        await NewManager().RefreshTitleAsync(_show.Id, forceOverride: false, TestContext.Current.CancellationToken);
+
+        season.VoteAverage.Should().Be(6.4m);
+        (season.ThirdPartyRating2, season.ThirdPartyRating2Name).Should().Be(((decimal?)6.4m, "TMDB"));
+    }
+
     private void EpisodesToRate(bool missingOnly, DateTime? checkedBefore, params Episode[] episodes) =>
-        _media.GetEpisodeIdsToRateAsync(_library.Id, missingOnly, checkedBefore)
+        _media.GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(missingOnly), Arg.Is(checkedBefore), Arg.Any<IReadOnlySet<string>?>())
             .Returns(episodes.Select(episode => (_show.Id, episode.Id)).ToList());
 
     [Theory]
@@ -176,8 +208,8 @@ public class SeasonBatchedEpisodeRefreshTests
         _tmdb.SeasonRequests.Should().Equal(1, 2);
         _tmdb.EpisodeRequests.Should().Be(0);
         _artwork.AskedAbout.Should().NotContain(nameof(Episode)).And.Equal(nameof(Season), nameof(Season), nameof(TvShow));
-        _omdb.AskedAbout.Should().NotContain(nameof(Episode)).And.Equal(nameof(Season), nameof(Season), nameof(TvShow));
-        _tmdbRatings.AskedAbout.Should().NotContain(nameof(Episode)).And.Equal(nameof(Season), nameof(Season), nameof(TvShow));
+        _omdb.AskedAbout.Should().Equal(nameof(TvShow));
+        _tmdbRatings.AskedAbout.Should().Equal(nameof(TvShow));
         foreach (var episode in Episodes) await _notifier.DidNotReceive().NotifyMediaItemUpdatedAsync(episode.Id);
     }
 
@@ -301,6 +333,24 @@ public class SeasonBatchedEpisodeRefreshTests
     }
 
     [Fact]
+    public async Task With_OMDb_switched_off_the_ratings_pass_asks_only_TMDB_and_marks_what_it_checked()
+    {
+        _settings.GetPluginSettingAsync("omdb_imdb", "is_enabled").Returns("false");
+        var episode = Episodes[0];
+        episode.ImdbId = "tt1480055";
+        _media.GetEnrichableMediaIdsAsync(_library.Id, ratingsCheckedBefore: Clicked).Returns([_show.Id]);
+        EpisodesToRate(missingOnly: false, checkedBefore: Clicked, episode);
+
+        await NewManager().TriggerLibraryRatingsRefreshAsync(_library.Id, forceOverride: true, checkedBefore: Clicked, cancellationToken: TestContext.Current.CancellationToken);
+
+        _omdb.Asked.Should().BeEmpty();
+        _tmdbRatings.AskedAbout.Should().Equal(nameof(TvShow));
+        new MediaItem[] { _show, episode }.Should().OnlyContain(item => item.RatingsCheckedAt != null);
+        await _media.Received(1).GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(false), Arg.Is<DateTime?>(Clicked),
+            Arg.Is<IReadOnlySet<string>?>(off => off != null && off.SetEquals(new[] { "omdb_imdb" })));
+    }
+
+    [Fact]
     public async Task The_ratings_refresh_stops_where_OMDb_runs_out_and_leaves_the_rest_unchecked_for_the_next_pass()
     {
         _library.ThirdPartyRating2ProviderId = null;
@@ -328,7 +378,7 @@ public class SeasonBatchedEpisodeRefreshTests
 
         _omdb.Asked.Should().BeEmpty();
         _show.RatingsCheckedAt.Should().BeNull();
-        await _media.DidNotReceive().GetEpisodeIdsToRateAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTime?>());
+        await _media.DidNotReceive().GetEpisodeIdsToRateAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTime?>(), Arg.Any<IReadOnlySet<string>?>());
     }
 
     [Fact]
@@ -336,7 +386,7 @@ public class SeasonBatchedEpisodeRefreshTests
     {
         await NewManager().TriggerLibraryRatingsRefreshAsync(_library.Id, cancellationToken: TestContext.Current.CancellationToken);
 
-        await _media.Received(1).GetEpisodeIdsToRateAsync(_library.Id, true, null);
+        await _media.Received(1).GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(true), Arg.Is<DateTime?>(when => when == null), Arg.Any<IReadOnlySet<string>?>());
     }
 
     [Fact]

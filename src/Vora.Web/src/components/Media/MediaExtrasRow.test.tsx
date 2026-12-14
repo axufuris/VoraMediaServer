@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import type { MediaExtra } from '../../api/Media/mediaService';
+import type { MediaExtra, MediaVideo } from '../../api/Media/mediaService';
 import MediaExtrasRow from './MediaExtrasRow';
 
 vi.mock('../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: vi.fn() }) }));
@@ -17,6 +17,19 @@ describe('MediaExtrasRow', () => {
 
         expect(screen.getByAltText('Teaser')).toHaveAttribute('src', '/api/artwork/extra/extra-1');
         expect(screen.getByAltText('Making Of')).toHaveAttribute('src', '/api/artwork/extra/extra-2');
+    });
+
+    it('marks a video that plays from YouTube with its logo, and nothing else', () => {
+        const videos: MediaVideo[] = [
+            { videoKey: 'yt-trailer', name: 'Official Trailer', site: 'YouTube', type: 'Trailer', isOfficial: true },
+            { videoKey: '12345', name: 'Elsewhere', site: 'Vimeo', type: 'Trailer', isOfficial: false },
+        ];
+        render(<MediaExtrasRow videos={videos} extras={[teaser]} />);
+
+        const mark = screen.getByRole('img', { name: 'YouTube' });
+        expect(screen.getByRole('button', { name: /Official Trailer/ })).toContainElement(mark);
+        expect(screen.getByRole('button', { name: /Elsewhere/ })).not.toContainElement(mark);
+        expect(screen.getByRole('button', { name: /Teaser/ })).not.toContainElement(mark);
     });
 
     it('keeps the placeholder for an extra the server sent no thumbnail for', () => {

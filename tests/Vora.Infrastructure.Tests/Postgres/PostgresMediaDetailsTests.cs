@@ -1,8 +1,10 @@
 using System.Data.Common;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -197,6 +199,23 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         vm.Cast.Should().ContainSingle().Which.Name.Should().Be("Greg Yaitanes");
     }
 
+    [Fact]
+    public async Task A_season_carries_its_shows_ratings_and_no_other_page_does()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var tree = await SeedShowAsync();
+        await using (var db = database.NewContext())
+        {
+            var show = await db.TvShows.SingleAsync(s => s.Id == tree.ShowId, Ct);
+            (show.ServerAdminRating, show.ThirdPartyRating1Name, show.ThirdPartyRating1, show.ThirdPartyRating2Name, show.ThirdPartyRating2) = (4m, "IMDb", 8.4m, "Rotten Tomatoes", 93m);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        (await DetailsAsync(tree.SeasonId))!.ShowRatings.Should().Be(new OverlayRatings(4m, "IMDb", 8.4m, "Rotten Tomatoes", 93m));
+        (await DetailsAsync(tree.ShowId))!.ShowRatings.Should().BeNull();
+        (await DetailsAsync(tree.EpisodeId))!.ShowRatings.Should().BeNull();
+    }
+
     // The episode's own credits win: inheriting is a fallback, not an override.
     [Fact]
     public async Task An_episodes_own_facts_take_precedence_over_the_shows()
@@ -308,6 +327,29 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         details.Extras.Select(extra => extra.ExtraType).Should().Equal(
             MediaExtraType.Trailer, MediaExtraType.Trailer, MediaExtraType.Featurette, MediaExtraType.BehindTheScenes, MediaExtraType.Other);
         details.Extras[0].Title.Should().Be("Final Trailer");
+    }
+
+    [Fact]
+    public async Task Linked_videos_list_trailers_first_the_official_ones_leading_then_by_name()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var movieId = await SeedMovieAsync();
+        await using (var db = database.NewContext())
+        {
+            MediaVideo Video(string name, string type, bool official) =>
+                new() { MediaItemId = movieId, VideoKey = $"{Tag()}-{name}", Name = name, Site = "YouTube", Type = type, IsOfficial = official };
+            db.AddRange(
+                Video("Making Of", "Featurette", official: true),
+                Video("Fan Trailer", "Trailer", official: false),
+                Video("Trailer 2", "Trailer", official: true),
+                Video("Official Trailer", "Trailer", official: true),
+                Video("Bloopers", "Bloopers", official: false));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var details = await DetailsAsync(movieId) ?? throw new InvalidOperationException("The movie's page did not load.");
+
+        details.Videos.Select(video => video.Name).Should().Equal("Official Trailer", "Trailer 2", "Fan Trailer", "Making Of", "Bloopers");
     }
 
     [Fact]

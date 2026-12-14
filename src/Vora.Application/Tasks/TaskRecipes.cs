@@ -45,6 +45,9 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueLocalMetadataSync):
                 queue.QueueLocalMetadataSync(r.Guid("libraryId"), r.Text("libraryName"), r.Time("since") ?? queuedAt);
                 return true;
+            case nameof(ITaskQueueManager.QueueRefreshLibraryVideos):
+                queue.QueueRefreshLibraryVideos(r.Guid("libraryId"), r.Text("libraryName"));
+                return true;
             case nameof(ITaskQueueManager.QueueAnalyzeMediaItemContent):
                 queue.QueueAnalyzeMediaItemContent(r.Guid("mediaItemId"), r.Text("mediaItemName"), r.Flag("forceOverride"));
                 return true;

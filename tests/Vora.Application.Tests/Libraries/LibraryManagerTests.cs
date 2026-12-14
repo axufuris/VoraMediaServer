@@ -546,6 +546,86 @@ public class LibraryManagerTests
         _queue.DidNotReceive().QueueLocalMetadataSync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<DateTime?>());
     }
 
+    private async Task<Vora.Domain.Entities.Library.MediaLibrary> SaveExtrasAsync(
+        bool findExtrasBefore, bool onlyTrailersBefore, bool findExtras, bool onlyTrailers, LibraryType type = LibraryType.Movie, int removed = 0)
+    {
+        var library = new Vora.Domain.Entities.Library.MediaLibrary
+        {
+            Id = Guid.NewGuid(),
+            Name = "Movies",
+            Type = type,
+            FolderPaths = new List<string> { "/media/movies" },
+            FindExtras = findExtrasBefore,
+            OnlyShowTrailers = onlyTrailersBefore
+        };
+        _repo.GetForUpdateAsync(library.Id).Returns(library);
+        _repo.RemoveUnwantedLinkedVideosAsync(library.Id).Returns(removed);
+
+        await _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest
+        {
+            Name = "Movies", FolderPaths = new List<string> { "/media/movies" }, FindExtras = findExtras, OnlyShowTrailers = onlyTrailers
+        });
+        return library;
+    }
+
+    [Fact]
+    public async Task Turning_only_show_trailers_on_clears_the_librarys_other_linked_videos_at_once()
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: false, findExtras: true, onlyTrailers: true, removed: 3);
+
+        await _repo.Received(1).RemoveUnwantedLinkedVideosAsync(library.Id);
+        await _notifier.Received(1).NotifyLibraryUpdatedAsync(library.Id);
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task Turning_find_extras_off_clears_every_linked_video()
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: false, findExtras: false, onlyTrailers: false, removed: 5);
+
+        await _repo.Received(1).RemoveUnwantedLinkedVideosAsync(library.Id);
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task Saving_a_library_already_on_only_trailers_clears_what_an_older_version_left()
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: true, findExtras: true, onlyTrailers: true);
+
+        await _repo.Received(1).RemoveUnwantedLinkedVideosAsync(library.Id);
+        await _notifier.DidNotReceive().NotifyLibraryUpdatedAsync(Arg.Any<Guid>());
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Theory]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, true, true, true)]
+    public async Task Letting_more_videos_in_asks_TMDB_for_them_again_and_clears_nothing_it_still_wants(bool findExtrasBefore, bool onlyTrailersBefore, bool findExtras, bool onlyTrailers)
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore, onlyTrailersBefore, findExtras, onlyTrailers);
+
+        _queue.Received(1).QueueRefreshLibraryVideos(library.Id, "Movies");
+        if (!onlyTrailers) await _repo.DidNotReceive().RemoveUnwantedLinkedVideosAsync(Arg.Any<Guid?>());
+    }
+
+    [Fact]
+    public async Task Saving_a_library_that_wants_every_video_neither_clears_nor_asks()
+    {
+        await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: false, findExtras: true, onlyTrailers: false);
+
+        await _repo.DidNotReceive().RemoveUnwantedLinkedVideosAsync(Arg.Any<Guid?>());
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task A_home_video_library_never_asks_for_linked_videos()
+    {
+        await SaveExtrasAsync(findExtrasBefore: false, onlyTrailersBefore: false, findExtras: true, onlyTrailers: false, type: LibraryType.HomeVideo);
+
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
     [Fact]
     public async Task Libraries_are_listed_alphabetically_whatever_order_they_were_added_in()
     {

@@ -3,6 +3,7 @@ import type Hls from 'hls.js';
 import { streamingService } from '../../../api/Streaming/streamingService';
 import { loadHls } from '../../../utils/loadHls';
 import { safeMediaUrl } from '../../../utils/safeUrl';
+import { StorageKeys } from '../../../utils/storageKeys';
 import { HeroIconButton } from './DetailHero';
 import { SoundOffIcon, SoundOnIcon } from './ActionIcons';
 
@@ -10,6 +11,23 @@ export const BACKDROP_TRAILER_FADE_IN_MS = 3000;
 export const BACKDROP_TRAILER_FADE_OUT_MS = 4000;
 export const BACKDROP_TRAILER_START_DELAY_MS = 2000;
 export const BACKDROP_TRAILER_VISIBLE_SHARE = 0.5;
+
+const readTrailerMuted = (): boolean => {
+    try {
+        return localStorage.getItem(StorageKeys.trailerMuted) === 'true';
+    } catch {
+        return false;
+    }
+};
+
+const saveTrailerMuted = (muted: boolean) => {
+    try {
+        if (muted) localStorage.setItem(StorageKeys.trailerMuted, 'true');
+        else localStorage.removeItem(StorageKeys.trailerMuted);
+    } catch {
+        return;
+    }
+};
 const PING_INTERVAL_MS = 10000;
 const VOLUME_STEP_MS = 50;
 
@@ -60,9 +78,10 @@ interface BackdropTrailer {
 // slowly over the image once it is actually playing, its sound rising with it,
 // and a few seconds before its end fades back out to the image, its sound
 // falling with it. It pauses while the hero is scrolled off screen or the tab
-// is hidden, and carries on when it is back. It starts with sound; a browser
-// that refuses a video starting by itself with sound gets it muted instead,
-// and the mute button turns the sound on or off. The server starts it only
+// is hidden, and carries on when it is back. It starts with sound unless the
+// viewer muted a trailer before: a mute holds on this browser, across pages and
+// visits, until they unmute one. A browser that refuses a video starting by
+// itself with sound gets it muted instead, without saving that as their choice. The server starts it only
 // when it plays without a transcode (a preview), and never ends anything else
 // playing on this device for it; otherwise the image stays.
 export function useBackdropTrailer({ extraId, serverId, active }: BackdropTrailerOptions): BackdropTrailer {
@@ -86,9 +105,10 @@ export function useBackdropTrailer({ extraId, serverId, active }: BackdropTraile
         let inView = typeof IntersectionObserver === 'undefined';
         let stopRamp: () => void = () => undefined;
         const listeners = new AbortController();
-        video.muted = false;
+        const startMuted = readTrailerMuted();
+        video.muted = startMuted;
         video.volume = 0;
-        queueMicrotask(() => { if (!cancelled) setMuted(false); });
+        queueMicrotask(() => { if (!cancelled) setMuted(startMuted); });
 
         const onScreen = () => inView && document.visibilityState !== 'hidden';
 
@@ -239,6 +259,7 @@ export function useBackdropTrailer({ extraId, serverId, active }: BackdropTraile
         video.muted = !video.muted;
         if (!video.muted && video.volume === 0) video.volume = 1;
         setMuted(video.muted);
+        saveTrailerMuted(video.muted);
     };
 
     const showing = !!extraId && active && fade !== 'hidden';

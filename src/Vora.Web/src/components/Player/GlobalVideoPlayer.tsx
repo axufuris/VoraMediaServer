@@ -173,7 +173,7 @@ export default function GlobalVideoPlayer() {
                 onClick={() => { if (isMinimized) setMinimized(false); }}
                 className={`absolute bg-[var(--vora-bg-canvas)] transition-all duration-700 ease-in-out
                     ${isMinimized ? 'bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md object-cover shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3' :
-                        controller.isEnding ? 'left-20 top-32 z-20 aspect-video w-96 cursor-pointer rounded-xl object-cover shadow-[var(--vora-shadow-overlay)] max-md:left-4 max-md:top-4 max-md:w-40' :
+                        controller.isEnding ? 'left-20 top-38 z-20 aspect-video w-96 cursor-pointer rounded-xl object-cover shadow-[var(--vora-shadow-overlay)] max-md:left-4 max-md:top-4 max-md:w-40' :
                             'absolute left-0 top-0 z-0 h-[100vh] w-full object-contain'}`}
                 style={controller.isEnding && !isMinimized ? { border: '1px solid var(--vora-border-strong)' } : undefined}
             />

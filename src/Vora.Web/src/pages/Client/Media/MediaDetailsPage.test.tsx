@@ -158,6 +158,13 @@ const tile = (container: HTMLElement, episodeId: string) => {
 
 const heroOverview = () => screen.getByTestId('hero-overview');
 
+// A season's tile in the show page's Seasons row, apart from its pill in the hero.
+const seasonTile = (container: HTMLElement, name: string) => {
+    const row = container.querySelector<HTMLElement>('[data-nav-row="Seasons"]');
+    if (!row) throw new Error('No Seasons row');
+    return within(row).getByText(name);
+};
+
 beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.stubGlobal('scrollTo', scrollTo.mockReset());
@@ -506,7 +513,7 @@ describe('a one-season show', () => {
     });
 
     it("opens the show's own page from the Show pill, with its season in a Seasons row", async () => {
-        openPage('/media/shogun');
+        const { container } = openPage('/media/shogun');
 
         const pills = await screen.findByRole('navigation', { name: 'Seasons' });
         expect(within(pills).getAllByRole('button').map(pill => pill.textContent)).toEqual(['Show', 'Season 1']);
@@ -516,8 +523,9 @@ describe('a one-season show', () => {
         expect(await screen.findByText('Seasons')).toBeInTheDocument();
         expect(screen.queryByText('Episodes')).toBeNull();
         expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+        expect(within(screen.getByRole('navigation', { name: 'Seasons' })).getByRole('button', { name: 'Show: Shōgun' })).toHaveAttribute('aria-current', 'page');
 
-        fireEvent.click(screen.getByText('Season 1'));
+        fireEvent.click(seasonTile(container, 'Season 1'));
 
         await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-1'));
     });
@@ -526,16 +534,37 @@ describe('a one-season show', () => {
 describe('a show page', () => {
     it("shows a one-season show's season in its Seasons row, as for any show", async () => {
         items.shogun = show(1);
-        openPage('/media/shogun', ShowPageState);
+        const { container } = openPage('/media/shogun', ShowPageState);
 
         expect(await screen.findByText('Seasons')).toBeInTheDocument();
         expect(screen.queryByText('Episodes')).toBeNull();
         expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
         expect(api.getMediaItem).not.toHaveBeenCalledWith('season-1');
 
-        fireEvent.click(screen.getByText('Season 1'));
+        fireEvent.click(seasonTile(container, 'Season 1'));
 
         await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-1'));
+    });
+
+    // The pills a season page has, with the show's own pill lit: a season is
+    // one click away, and Back comes back to the show.
+    it('has the season pills at the top, with the Show pill lit first', async () => {
+        openPage('/media/shogun');
+
+        const pills = await screen.findByRole('navigation', { name: 'Seasons' });
+        expect(within(screen.getByRole('banner')).getByRole('navigation', { name: 'Seasons' })).toBe(pills);
+        expect(within(pills).getAllByRole('button').map(pill => pill.textContent)).toEqual(['Show', 'Season 1', 'Season 2']);
+        const showPill = within(pills).getByRole('button', { name: 'Show: Shōgun' });
+        expect(showPill).toHaveAttribute('aria-current', 'page');
+        expect(within(pills).getByRole('button', { name: 'Season 1' })).not.toHaveAttribute('aria-current');
+
+        fireEvent.click(showPill);
+        expect(screen.getByTestId('address')).toHaveTextContent('/media/shogun');
+
+        fireEvent.click(within(pills).getByRole('button', { name: 'Season 2' }));
+
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-2'));
+        expect(await screen.findByRole('button', { name: 'Play S2 E1' })).toBeInTheDocument();
     });
 
     it('keeps the Seasons row for a show with more than one season', async () => {

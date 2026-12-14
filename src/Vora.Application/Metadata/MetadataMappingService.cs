@@ -37,6 +37,7 @@ public class MetadataMappingService : IMetadataMappingService
     private readonly ReferenceWriteGate _referenceGate;
     private readonly StoragePathsOptions _storagePaths;
     private readonly IPluginSettingsProvider _pluginSettings;
+    private readonly IMetadataFetchService _fetchService;
 
     public MetadataMappingService(
         IMediaRepository repository,
@@ -46,7 +47,8 @@ public class MetadataMappingService : IMetadataMappingService
         IReferenceRepository referenceRepository,
         ReferenceWriteGate referenceGate,
         IOptions<StoragePathsOptions> storagePaths,
-        IPluginSettingsProvider pluginSettings)
+        IPluginSettingsProvider pluginSettings,
+        IMetadataFetchService fetchService)
     {
         _repository = repository;
         _artworkRepository = artworkRepository;
@@ -56,6 +58,7 @@ public class MetadataMappingService : IMetadataMappingService
         _referenceGate = referenceGate;
         _storagePaths = storagePaths.Value;
         _pluginSettings = pluginSettings;
+        _fetchService = fetchService;
     }
 
     public async Task ApplyTextMetadataAsync(MediaItem item, MetadataResult metadata, bool forceOverride, string providerId, string providerName)
@@ -653,14 +656,9 @@ public class MetadataMappingService : IMetadataMappingService
 
                 season.LastMetadataRefresh = DateTime.UtcNow;
 
-                if (!season.IsLocked(nameof(season.ThirdPartyRating1)) || forceOverride)
-                {
-                    if (parsedSeason.VoteAverage.HasValue && parsedSeason.VoteAverage > 0)
-                    {
-                        season.ThirdPartyRating1 = (decimal)parsedSeason.VoteAverage.Value;
-                        season.ThirdPartyRating1Name = providerId == "tvdb_metadata" ? "TVDB" : "TMDB";
-                    }
-                }
+                var (rating1, name1, rating2, name2) = _fetchService.GetSeasonRatings(tvItem.Library, season.VoteAverage, providerId);
+                if (!season.IsLocked(nameof(season.ThirdPartyRating1)) || forceOverride) (season.ThirdPartyRating1, season.ThirdPartyRating1Name) = (rating1, name1);
+                if (!season.IsLocked(nameof(season.ThirdPartyRating2)) || forceOverride) (season.ThirdPartyRating2, season.ThirdPartyRating2Name) = (rating2, name2);
 
                 await _repository.UpdateMediaItemAsync(season);
             }

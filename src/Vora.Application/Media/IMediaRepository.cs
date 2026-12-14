@@ -42,6 +42,7 @@ public interface IMediaRepository
     Task<HashSet<string>> GetExistingLibraryPathsAsync(Guid libraryId);
     Task<List<string>> GetLibraryItemFilePathsAsync(Guid libraryId);
     Task<Vora.Application.Media.Dtos.TitleOwnerDto?> GetTitleOwningFileAsync(Guid libraryId, string filePath);
+    Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath);
     Task<Vora.Application.Media.Dtos.LocalMediaSourceDto?> GetLocalMediaSourceAsync(Guid mediaItemId);
     Task<List<Vora.Application.Media.Dtos.LocalMediaSourceDto>> GetLibraryLocalMediaSourcesAsync(Guid libraryId);
     Task ClearMetadataRefreshAsync(IReadOnlyCollection<Guid> mediaItemIds);
@@ -67,13 +68,15 @@ public interface IMediaRepository
     Task<MediaItem?> GetForAnalysisAsync(Guid id);
     Task<MediaItem?> GetForPosterOverlayAsync(Guid id);
     Task<MediaItem?> GetForMetadataSyncAsync(Guid id);
+    Task<MediaItem?> GetForVideosSyncAsync(Guid id);
+    Task<IReadOnlyList<Guid>> GetLinkedVideoOwnerIdsAsync(Guid libraryId);
     Task<List<MediaItem>> GetShowChildrenForMetadataResetAsync(Guid tvShowId);
     Task<IEnumerable<Guid>> GetMediaIdsMissingMetadataAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetMediaIdsMissingArtworkAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetEnrichableMediaIdsAsync(Guid libraryId, DateTime? fullyRefreshedBefore = null, DateTime? ratingsCheckedBefore = null);
     Task MarkFullyRefreshedAsync(Guid mediaItemId);
-    Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null);
-    Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null);
+    Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null, IReadOnlySet<string>? switchedOffProviderIds = null);
+    Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null, IReadOnlySet<string>? switchedOffProviderIds = null);
     Task<MediaItem?> GetForRatingsRefreshAsync(Guid id);
     Task<List<Guid>> GetMediaIdsMissingTvdbIdAsync();
     Task<MediaItem?> GetForBasicUpdateAsync(Guid id);
@@ -147,4 +150,7 @@ public interface IMediaRepository
     // Sends a show's already-overlaid seasons back to the overlay step, because
     // the show's ratings they may be drawing changed.
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
+
+    Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
+    Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);
 }

@@ -38,6 +38,9 @@ public static class MediaCapabilities
     public static readonly Expression<Func<MediaItem, bool>> SupportsMetadataEnrichment =
         m => !(m is Track);
 
+    public static readonly Expression<Func<MediaItem, bool>> HasLinkedVideos =
+        m => m is Movie || m is TvShow || m is Season;
+
     // Appears as a top-level entry in browse surfaces — genre rows, smart lists,
     // recommendations. An episode is reached through its show; a track through
     // its album.

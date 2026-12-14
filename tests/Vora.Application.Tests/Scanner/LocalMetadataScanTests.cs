@@ -155,12 +155,12 @@ public class LocalMetadataScanTests : IDisposable
     {
         Reads(LocalMetadataMode.MatchOnly);
         Write("Underwrld/movie.nfo", UnderworldNfo);
-        Write("Underwrld/Underwrld.mkv");
+        var film = Write("Underwrld/Underwrld.mkv");
         var trailer = Write("Underwrld/Trailers/Teaser.mkv");
 
         await _scanner.ScanMovieLibraryAsync(_library.Value);
 
-        await _ingestion.Received(1).AttachLocalExtraAsync(_library, "Underworld", 2003, trailer, "Trailer", "Teaser");
+        await _ingestion.Received(1).AttachLocalExtraAsync(_library, film, "Underworld", 2003, trailer, "Trailer", "Teaser");
     }
 
     private const string ShowNfo = "<tvshow><title>Imported show</title><year>2025</year><uniqueid type='tvdb'>123</uniqueid></tvshow>";
