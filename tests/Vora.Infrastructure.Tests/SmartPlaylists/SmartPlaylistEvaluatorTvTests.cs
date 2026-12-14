@@ -218,4 +218,22 @@ public class SmartPlaylistEvaluatorTvTests
         results.Should().HaveCount(2);
         results.Select(r => r.Title).Should().BeEquivalentTo(new[] { "S1E2", "S99" });
     }
+
+    [Fact]
+    public async Task Network_matches_the_episodes_of_that_networks_shows()
+    {
+        var sopranos = _fx.AddShow("The Sopranos", networks: new[] { "HBO" });
+        var s1 = _fx.AddSeason(sopranos, 1);
+        _fx.AddEpisode(s1, "Pilot", 1);
+        _fx.AddEpisode(s1, "46 Long", 2);
+
+        var severance = _fx.AddShow("Severance", networks: new[] { "Apple TV+" });
+        var v1 = _fx.AddSeason(severance, 1);
+        _fx.AddEpisode(v1, "Good News About Hell", 1);
+
+        var def = Definition(AllOf(Rule(SmartPlaylistField.Network, SmartPlaylistOperator.Equals, "HBO")));
+        var results = await _fx.Evaluator.EvaluateAsync(def, PlaylistMediaType.Shows, _fx.ProfileId, PlaylistAccessFilter.Unrestricted);
+
+        results.Select(r => r.Title).Should().BeEquivalentTo(new[] { "Pilot", "46 Long" });
+    }
 }

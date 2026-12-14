@@ -195,6 +195,7 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
             AddedAt = m.AddedAt,
             LibraryId = m.LibraryId,
             Genres = m.Genres.Select(g => g.Name.ToLower()),
+            Networks = m.Genres.Where(g => false).Select(g => g.Name.ToLower()),
             ServerAdminRating = m.ServerAdminRating,
             AudienceRating = m.ThirdPartyRating1,
             MyRating = _context.UserMediaRatings
@@ -236,6 +237,7 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
             AddedAt = e.AddedAt,
             LibraryId = e.LibraryId,
             Genres = e.Season.TvShow.Genres.Select(g => g.Name.ToLower()),
+            Networks = e.Season.TvShow.Networks.Select(n => n.Name.ToLower()),
             ServerAdminRating = e.ServerAdminRating,
             AudienceRating = e.ThirdPartyRating1,
             MyRating = _context.UserMediaRatings
@@ -275,6 +277,7 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
                 AddedAt = s.AddedAt,
                 LibraryId = s.LibraryId,
                 Genres = s.Genres.Select(g => g.Name.ToLower()),
+                Networks = s.Networks.Select(n => n.Name.ToLower()),
                 ServerAdminRating = s.ServerAdminRating,
                 AudienceRating = s.ThirdPartyRating1,
                 MyRating = null,
@@ -359,6 +362,7 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
         SmartPlaylistField.Title => new() { Member = Expression.Property(p, nameof(VideoRow.Title)), FieldKind = FieldAccess.Kind.String },
         SmartPlaylistField.ShowTitle => new() { Member = Expression.Property(p, nameof(VideoRow.ShowTitle)), FieldKind = FieldAccess.Kind.String },
         SmartPlaylistField.Genre => new() { Member = Expression.Property(p, nameof(VideoRow.Genres)), FieldKind = FieldAccess.Kind.StringCollection, CollectionMember = Expression.Property(p, nameof(VideoRow.Genres)) },
+        SmartPlaylistField.Network => new() { Member = Expression.Property(p, nameof(VideoRow.Networks)), FieldKind = FieldAccess.Kind.StringCollection, CollectionMember = Expression.Property(p, nameof(VideoRow.Networks)) },
         SmartPlaylistField.ContentRating => new() { Member = Expression.Property(p, nameof(VideoRow.ContentRating)), FieldKind = FieldAccess.Kind.String },
         SmartPlaylistField.ReleaseYear => new() { Member = Expression.Property(p, nameof(VideoRow.ReleaseYear)), FieldKind = FieldAccess.Kind.Int },
         SmartPlaylistField.Year => new() { Member = Expression.Property(p, nameof(VideoRow.ReleaseYear)), FieldKind = FieldAccess.Kind.Int },
@@ -471,32 +475,31 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
     {
         var value = (rule.Value ?? string.Empty).ToLowerInvariant();
         var valueExpr = Expression.Constant(value, typeof(string));
-        var stringContains = typeof(string).GetMethod("Contains", new[] { typeof(string) })!;
         var p = Expression.Parameter(typeof(string), "g");
-        Expression elementBody;
-        switch (rule.Operator)
+        Expression? elementBody = rule.Operator switch
         {
-            case SmartPlaylistOperator.Equals:
-                elementBody = Expression.Equal(p, valueExpr);
-                break;
-            case SmartPlaylistOperator.Contains:
-                elementBody = Expression.Call(p, stringContains, valueExpr);
-                break;
-            case SmartPlaylistOperator.StartsWith:
-                elementBody = Expression.Call(p, typeof(string).GetMethod("StartsWith", new[] { typeof(string) })!, valueExpr);
-                break;
-            case SmartPlaylistOperator.EndsWith:
-                elementBody = Expression.Call(p, typeof(string).GetMethod("EndsWith", new[] { typeof(string) })!, valueExpr);
-                break;
-            default:
-                return null;
-        }
+            SmartPlaylistOperator.Equals or SmartPlaylistOperator.NotEquals => Expression.Equal(p, valueExpr),
+            SmartPlaylistOperator.Contains or SmartPlaylistOperator.NotContains => Expression.Call(p, StringMethod("Contains"), valueExpr),
+            SmartPlaylistOperator.StartsWith => Expression.Call(p, StringMethod("StartsWith"), valueExpr),
+            SmartPlaylistOperator.EndsWith => Expression.Call(p, StringMethod("EndsWith"), valueExpr),
+            SmartPlaylistOperator.IsNull or SmartPlaylistOperator.IsNotNull => Expression.Constant(true),
+            _ => null
+        };
+        if (elementBody == null) return null;
         var lambda = Expression.Lambda<Func<string, bool>>(elementBody, p);
         var anyMethod = typeof(Enumerable).GetMethods()
             .First(m => m.Name == "Any" && m.GetParameters().Length == 2)
             .MakeGenericMethod(typeof(string));
         var anyCall = Expression.Call(anyMethod, collection, lambda);
-        return rule.Operator == SmartPlaylistOperator.NotContains ? Expression.Not(anyCall) : anyCall;
+        return rule.Operator is SmartPlaylistOperator.NotEquals or SmartPlaylistOperator.NotContains or SmartPlaylistOperator.IsNull
+            ? Expression.Not(anyCall)
+            : anyCall;
+    }
+
+    private static System.Reflection.MethodInfo StringMethod(string name)
+    {
+        return typeof(string).GetMethod(name, new[] { typeof(string) })
+            ?? throw new InvalidOperationException($"string.{name}(string) not found");
     }
 
     private static Expression? BuildIntRule(Expression member, SmartPlaylistRule rule)
@@ -695,6 +698,7 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
         public DateTime AddedAt { get; set; }
         public Guid LibraryId { get; set; }
         public IEnumerable<string> Genres { get; set; } = Array.Empty<string>();
+        public IEnumerable<string> Networks { get; set; } = Array.Empty<string>();
         public decimal? ServerAdminRating { get; set; }
         public decimal? MyRating { get; set; }
         public decimal? AudienceRating { get; set; }

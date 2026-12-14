@@ -607,25 +607,18 @@ public class MetadataMappingService : IMetadataMappingService
 
     private async Task ProcessTvNetworksExplicitAsync(TvShow tvItem, MetadataResult metadata)
     {
-        if (metadata.Networks.Any())
-        {
-            var netIds = metadata.Networks.Select(n => n.Id).Distinct().ToList();
-            var existingNets = await _referenceRepository.GetNetworksByTmdbIdsAsync(netIds);
-            var existingNetDict = existingNets.ToDictionary(n => n.Id);
-            var newNetsToSave = new List<Network>();
+        if (!ShowNetworks.AnyNamed(metadata.Networks)) return;
 
-            foreach (var net in metadata.Networks)
-            {
-                if (!existingNetDict.TryGetValue(net.Id, out var network))
-                {
-                    network = new Network { Id = net.Id, Name = net.Name, LogoPath = net.LogoPath, OriginCountry = net.OriginCountry };
-                    newNetsToSave.Add(network);
-                }
-            }
+        var names = ShowNetworks.NamesWithoutTmdbIds(metadata.Networks);
+        var known = (await _referenceRepository.GetNetworksByTmdbIdsAsync(ShowNetworks.TmdbIds(metadata.Networks)))
+            .Concat(names.Count > 0 ? await _referenceRepository.GetNetworksByNamesAsync(names) : [])
+            .DistinctBy(n => n.Id)
+            .ToList();
+        var lowestId = names.Count > 0 ? await _referenceRepository.GetLowestNetworkIdAsync() : 0;
+        var links = ShowNetworks.Resolve(metadata.Networks, known, lowestId);
 
-            if (newNetsToSave.Any()) await _referenceRepository.AddNetworksAsync(newNetsToSave);
-            await _repository.SetTvNetworksAsync(tvItem.Id, metadata.Networks.Select(n => n.Id));
-        }
+        if (links.Added.Count > 0) await _referenceRepository.AddNetworksAsync(links.Added);
+        await _repository.SetTvNetworksAsync(tvItem.Id, links.Linked);
     }
 
     private async Task ProcessTvSeasonsAsync(TvShow tvItem, MetadataResult metadata, bool forceOverride, string providerId)

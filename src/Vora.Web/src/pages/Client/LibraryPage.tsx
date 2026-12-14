@@ -35,7 +35,7 @@ import {
 type LibraryTabKey = 'library' | 'collections' | 'recommendations';
 
 type FilterPreset = 'all' | 'unwatched' | 'inProgress' | 'watched';
-type FilterCategory = 'genre' | 'year' | 'decade' | 'contentRating';
+type FilterCategory = 'genre' | 'network' | 'year' | 'decade' | 'contentRating';
 type Filter =
     | { kind: 'preset'; preset: FilterPreset }
     | { kind: 'category'; category: FilterCategory; value: string };
@@ -48,6 +48,7 @@ const FILTER_PRESET_LABELS: Record<FilterPreset, string> = {
 
 const FILTER_CATEGORY_LABELS: Record<FilterCategory, string> = {
     genre: 'Genre',
+    network: 'Network',
     year: 'Year',
     decade: 'Decade',
     contentRating: 'Content Rating',
@@ -133,7 +134,7 @@ function LibraryToolbar({
         boxShadow: 'var(--vora-shadow-lg)',
     };
     const presetOptions: FilterPreset[] = ['all', 'unwatched', 'inProgress', 'watched'];
-    const categoryOptions: FilterCategory[] = ['genre', 'year', 'decade', 'contentRating'];
+    const categoryOptions: FilterCategory[] = ['genre', 'network', 'year', 'decade', 'contentRating'];
     const sortOptions = SORT_KEYS;
 
     const isPresetActive = (p: FilterPreset) => filter.kind === 'preset' && filter.preset === p;
@@ -510,11 +511,13 @@ export default function LibraryPage() {
     // Unique values for category-based filters, derived from the loaded library.
     const filterValues = useMemo(() => {
         const genres = new Set<string>();
+        const networks = new Set<string>();
         const years = new Set<number>();
         const decades = new Set<number>();
         const contentRatings = new Set<string>();
         for (const i of items) {
             i.genres?.forEach(g => genres.add(g));
+            i.networks?.forEach(n => networks.add(n));
             if (i.releaseDate) {
                 const y = yearOf(i.releaseDate);
                 if (y !== null) {
@@ -526,6 +529,7 @@ export default function LibraryPage() {
         }
         return {
             genre: Array.from(genres).sort((a, b) => a.localeCompare(b)),
+            network: Array.from(networks).sort((a, b) => a.localeCompare(b)),
             year: Array.from(years).sort((a, b) => b - a).map(String),
             decade: Array.from(decades).sort((a, b) => b - a).map(d => `${d}s`),
             contentRating: Array.from(contentRatings).sort((a, b) => a.localeCompare(b)),
@@ -550,6 +554,8 @@ export default function LibraryPage() {
             switch (filter.category) {
                 case 'genre':
                     return (i.genres ?? []).includes(filter.value);
+                case 'network':
+                    return (i.networks ?? []).includes(filter.value);
                 case 'year': {
                     const y = year(i);
                     return y !== null && String(y) === filter.value;

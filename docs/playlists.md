@@ -83,6 +83,7 @@ After filtering + sorting + limit, the evaluator returns track/movie/episode IDs
 | `Artist`, `AlbumTitle`, `AlbumArtist`, `IsCompilation`, `TrackNumber`, `DiscNumber`, `Liked`, `PlayCount` | ✓ | | |
 | `ShowTitle`, `SeasonNumber`, `EpisodeNumber` | | | ✓ |
 | `Genre` | ✓ (album.genre) | ✓ (any-of media genres) | ✓ (any-of show genres) |
+| `Network` | | | ✓ (any-of the show's networks, by name) |
 | `ContentRating`, `DateAdded`, `LastPlayedAt`, `DurationSeconds`, `LibraryId` | ✓ | ✓ | ✓ |
 | `Year` | ✓ | ✓ | ✓ (release year) |
 | `ReleaseYear` | | ✓ | ✓ |
@@ -91,6 +92,8 @@ After filtering + sorting + limit, the evaluator returns track/movie/episode IDs
 ### Operators
 
 `Equals`, `NotEquals`, `Contains`, `NotContains`, `StartsWith`, `EndsWith`, `GreaterThan`, `LessThan`, `Between`, `InLastDays`, `NotInLastDays`, `IsNull`, `IsNotNull`.
+
+A field holding several values (`Genre` on films and shows, `Network`) matches `Equals`, `Contains`, `StartsWith`, `EndsWith` and `IsNotNull` when any of its values does, and `NotEquals`, `NotContains` and `IsNull` when none does: "Genre does not contain Horror" leaves out every title with Horror among its genres, and a film, which has no network, matches "Network is empty". Before #452 the three negative operators were dropped on these fields, so the rule matched everything.
 
 Field-kind metadata in `SmartPlaylistEditorModal.tsx` controls which operators appear for each field. The same restriction is enforced on the backend via the evaluator (unsupported operator → predicate returns `null` → rule is ignored).
 
