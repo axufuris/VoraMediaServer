@@ -1,5 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { formatPlaybackTime } from '../../../utils/playbackTime';
+import { currentPlayerKeySteps } from '../../../utils/playerKeys';
+import { useHeldSeek } from '../Controls/useHeldSeek';
 
 interface NowPlayingControlRowProps {
     transport: ReactNode;
@@ -185,22 +187,22 @@ interface NowPlayingSeekBarProps {
     currentTime: number;
     duration: number;
     onSeek: (seconds: number) => void;
+    serverId?: string;
 }
 
-export function NowPlayingSeekBar({ currentTime, duration, onSeek }: NowPlayingSeekBarProps) {
+export function NowPlayingSeekBar({ currentTime, duration, onSeek, serverId }: NowPlayingSeekBarProps) {
+    const { position, input } = useHeldSeek({
+        currentTime,
+        max: Number.isFinite(duration) ? duration : 0,
+        onSeek,
+        arrowStepSeconds: () => currentPlayerKeySteps(serverId).seekSeconds,
+    });
+
     return (
         <div className="mb-2 flex items-center gap-3 text-xs tabular-nums" style={{ color: 'var(--vora-text-muted)' }}>
-            <span className="min-w-10 text-right">{formatPlaybackTime(currentTime)}</span>
+            <span className="min-w-10 text-right">{formatPlaybackTime(position)}</span>
             <input
-                type="range"
-                min={0}
-                max={Number.isFinite(duration) ? duration : 0}
-                step={0.1}
-                value={currentTime}
-                onChange={e => {
-                    const seconds = parseFloat(e.target.value);
-                    if (!Number.isNaN(seconds)) onSeek(seconds);
-                }}
+                {...input}
                 aria-label="Playback position"
                 className="flex-1 cursor-pointer accent-[var(--vora-accent-500)]"
             />
