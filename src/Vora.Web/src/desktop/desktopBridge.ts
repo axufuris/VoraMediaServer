@@ -1,4 +1,4 @@
-export const DESKTOP_BRIDGE_VERSION = 3;
+export const DESKTOP_BRIDGE_VERSION = 4;
 
 export type DesktopChannel = 'qa' | 'prod';
 
