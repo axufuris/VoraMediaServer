@@ -19,7 +19,7 @@ const defaults: ClientDefaultsVM = {
     playback: { autoSkipIntro: false, autoSkipCredits: false, autoPlayNext: true, upNextOrder: 'WhereILeftOff', episodeLayout: 'Row', minimumCreditsSceneSeconds: 15 },
     tracks: { audioLanguage: null, subtitleLanguage: null, subtitleMode: null, preferHearingImpairedSubtitles: false, serverLanguage: 'eng', serverSubtitleMode: 'Smart' },
     librarySort: { sort: null, descending: false },
-    device: { bitrate: 0, maxResolution: 0, seekStepSeconds: 10, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true },
+    device: { bitrate: 0, maxResolution: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true },
 };
 
 const renderPage = () => render(
@@ -69,15 +69,16 @@ describe('ClientDefaultsPage', () => {
     });
 
     it('saves the device defaults on their own, leaving the profile defaults out of the request', async () => {
-        mocks.save.mockResolvedValue({ ...defaults, device: { ...defaults.device, bitrate: 20, seekStepSeconds: 30 } });
+        mocks.save.mockResolvedValue({ ...defaults, device: { ...defaults.device, bitrate: 20, skipBackSeconds: 30, skipForwardSeconds: 15 } });
         renderPage();
 
         fireEvent.change(await screen.findByLabelText('Maximum bitrate'), { target: { value: '20' } });
-        fireEvent.change(screen.getByLabelText('Left and Right skip'), { target: { value: '30' } });
+        fireEvent.change(screen.getByLabelText('Skip back'), { target: { value: '30' } });
+        fireEvent.change(screen.getByLabelText('Skip forward'), { target: { value: '15' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save device defaults' }));
 
         await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({
-            device: { bitrate: 20, maxResolution: 0, seekStepSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true },
+            device: { bitrate: 20, maxResolution: 0, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true },
         }, 's1'));
         expect(await screen.findByRole('status')).toHaveTextContent('Saved the device defaults.');
     });

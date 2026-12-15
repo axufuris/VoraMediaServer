@@ -1,4 +1,5 @@
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
+import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { useEffect, useState, useRef, useMemo } from 'react';
 import type Hls from 'hls.js';
 import { loadHls } from '../../utils/loadHls';
@@ -37,7 +38,8 @@ export default function LiveTvPlayer() {
     const dialog = useDialog();
     const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, seek, skipForward, skipBackward } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
-    const timeshiftBar = useHeldSeek({ currentTime, max: duration || 100, onSeek: seek });
+    const skips = usePlayerKeySteps(currentMedia?.serverId);
+    const timeshiftBar = useHeldSeek({ mediaKey: currentMedia?.id ?? '', currentTime, max: duration || 100, onSeek: seek });
 
     const { canTimeshift, canRecord } = useLivePermissions();
 
@@ -507,9 +509,9 @@ export default function LiveTvPlayer() {
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
-                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={10} direction="back" size="sm" onClick={() => skipBackward(10)} /></div>}
+                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={skips.backSeconds} direction="back" size="sm" onClick={() => skipBackward(skips.backSeconds)} /></div>}
                             <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} size="sm" />
-                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={30} direction="forward" size="sm" onClick={() => skipForward(30)} /></div>}
+                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={skips.forwardSeconds} direction="forward" size="sm" onClick={() => skipForward(skips.forwardSeconds)} /></div>}
                             <button
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
@@ -604,9 +606,9 @@ export default function LiveTvPlayer() {
                                 >
                                     <svg className="h-8 w-8 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                                 </button>
-                                {canTimeshift && <SkipButton seconds={10} direction="back" onClick={() => skipBackward(10)} />}
+                                {canTimeshift && <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />}
                                 <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} />
-                                {canTimeshift && <SkipButton seconds={30} direction="forward" onClick={() => skipForward(30)} />}
+                                {canTimeshift && <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />}
                                 <button
                                     type="button"
                                     onClick={() => handleChannelChange('next')}

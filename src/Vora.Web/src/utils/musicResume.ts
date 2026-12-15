@@ -1,3 +1,4 @@
+import type { SmartListEntry } from '../api/Collections/smartListService';
 import type { MusicResumeSave } from '../api/Music/musicService';
 import type { PlayableMedia } from '../contexts/usePlayer';
 
@@ -23,10 +24,59 @@ export function musicResumeSnapshot(queue: PlayableMedia[], index: number): Musi
 
     const window = resumeWindow(songs.map(song => song.id), position);
     const source = current.musicSource;
+    if (source?.type === 'Mood') return { source: 'Mood', sourceName: source.id, trackIds: window.ids, index: window.index };
     return { source: source?.type ?? 'None', sourceId: source?.id, trackIds: window.ids, index: window.index };
 }
 
 export function musicResumeKey(save: MusicResumeSave): string {
     const { trackIds } = save;
-    return [save.source, save.sourceId ?? '', save.index, trackIds.length, trackIds[0] ?? '', trackIds[trackIds.length - 1] ?? ''].join('|');
+    return [save.source, save.sourceId ?? save.sourceName ?? '', save.index, Math.round(save.positionSeconds ?? 0), trackIds.length, trackIds[0] ?? '', trackIds[trackIds.length - 1] ?? ''].join('|');
+}
+
+// Where in a song a save puts it, to a tenth of a second. A time the element
+// could not give (NaN before it loads) is the start of the song.
+export function resumePosition(seconds: number): number {
+    return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 10) / 10 : 0;
+}
+
+// Where a resumed song starts. The server only sends a place inside a song
+// that is worth coming back to (from ten seconds in to ten before its end);
+// anything else starts the song from its beginning.
+export function resumeStart(positionSeconds: number | null | undefined): number | undefined {
+    return positionSeconds && positionSeconds > 0 ? positionSeconds : undefined;
+}
+
+export type ResumeList = 'Playlist' | 'SmartPlaylist' | 'Artist' | 'Mood';
+
+// A Continue Listening point that came from a playlist, smart playlist, artist
+// or mood the profile can open, which its tile opens rather than plays. A
+// mood is opened by its name.
+export function resumeListOf(item: { source: MusicResumeSave['source']; sourceId?: string | null; sourceName?: string | null }): { kind: ResumeList; id: string } | null {
+    if (item.source === 'Mood') return item.sourceName ? { kind: 'Mood', id: item.sourceName } : null;
+    if ((item.source === 'Playlist' || item.source === 'SmartPlaylist' || item.source === 'Artist') && item.sourceId) return { kind: item.source, id: item.sourceId };
+    return null;
+}
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
+
+export function resumeHereText(positionSeconds: number): string {
+    const start = resumeStart(positionSeconds);
+    return start ? `Resume from ${clock(start)}` : 'You stopped here';
+}
+
+export function resumeButtonText(point: { trackTitle: string; positionSeconds: number }): string {
+    const start = resumeStart(point.positionSeconds);
+    return start ? `Resume ${point.trackTitle} · ${clock(start)}` : `Resume ${point.trackTitle}`;
+}
+
+export type ListPlayState = 'pause' | 'unpause' | 'resume' | 'play';
+
+export function listPlayState(fromSource: boolean, isPlaying: boolean, hasResumePoint: boolean): ListPlayState {
+    if (fromSource) return isPlaying ? 'pause' : 'unpause';
+    return hasResumePoint ? 'resume' : 'play';
+}
+
+export function continueListeningKey(entry: SmartListEntry): string {
+    const point = entry.kind === 'MusicResume' ? entry.musicResume : null;
+    return point ? `${point.source}-${point.sourceId ?? entry.id}` : `${entry.kind}-${entry.id}`;
 }

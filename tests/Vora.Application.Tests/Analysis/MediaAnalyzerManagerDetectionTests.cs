@@ -228,7 +228,7 @@ public class MediaAnalyzerManagerDetectionTests
     }
 
     [Fact]
-    public async Task Movies_sample_the_picture_in_the_tail_and_hand_it_to_the_assembler()
+    public async Task Movies_hand_the_picture_samples_and_chapter_starts_to_the_assembler()
     {
         var id = Guid.NewGuid();
         StubMovieReady(id, "/m/a.mkv", TimeSpan.FromMinutes(90), meanDb: -20);
@@ -243,22 +243,22 @@ public class MediaAnalyzerManagerDetectionTests
 
         await _manager.AnalyzeMediaItemMarkersAsync(id, isEpisode: false, forceOverride: true, fingerprintIntro: null, cancellationToken: TestContext.Current.CancellationToken);
 
-        await _analyzer.Received(1).AnalyzeSilenceDetectionsAsync("/m/a.mkv",
-            Arg.Is<SilenceDetectionParameters>(p => p.SamplePictureInTail), Arg.Any<CancellationToken>());
         _assembler.Received(1).Assemble(Arg.Is<MarkerAssemblerInput>(i =>
             i.PictureSamples == samples && i.ChapterStarts.SequenceEqual(new[] { TimeSpan.FromSeconds(4900) })));
     }
 
     [Fact]
-    public async Task Episodes_do_not_sample_the_picture()
+    public async Task Episodes_hand_the_picture_samples_to_the_assembler()
     {
         var id = Guid.NewGuid();
         StubMovieReady(id, "/m/ep.mkv", TimeSpan.FromMinutes(45), meanDb: -20);
+        var samples = new List<PictureSample> { new() { Time = TimeSpan.FromSeconds(2500), Saturation = 30, LowLuma = 30, MeanLuma = 110, PeakLuma = 230 } };
+        _analyzer.AnalyzeSilenceDetectionsAsync("/m/ep.mkv", Arg.Any<SilenceDetectionParameters>(), Arg.Any<CancellationToken>())
+            .Returns(new MediaAnalysisResult { PictureSamples = samples });
 
         await _manager.AnalyzeMediaItemMarkersAsync(id, isEpisode: true, forceOverride: true, fingerprintIntro: null, cancellationToken: TestContext.Current.CancellationToken);
 
-        await _analyzer.Received(1).AnalyzeSilenceDetectionsAsync("/m/ep.mkv",
-            Arg.Is<SilenceDetectionParameters>(p => !p.SamplePictureInTail), Arg.Any<CancellationToken>());
+        _assembler.Received(1).Assemble(Arg.Is<MarkerAssemblerInput>(i => i.IsEpisode && i.PictureSamples == samples));
     }
 
     [Fact]

@@ -517,6 +517,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMusicManager, MusicManager>();
         services.AddScoped<IRecentlyPlayedManager, RecentlyPlayedManager>();
         services.AddScoped<IMusicResumeManager, MusicResumeManager>();
+        services.AddScoped<IContinueListeningManager, ContinueListeningManager>();
         services.AddScoped<IMusicPopularityRefresher, MusicPopularityRefresher>();
         services.AddScoped<IMusicDataSources, MusicDataSources>();
         services.AddScoped<IArtistMusicBrainzIds, ArtistMusicBrainzIds>();

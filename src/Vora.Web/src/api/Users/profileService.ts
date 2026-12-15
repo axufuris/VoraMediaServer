@@ -113,7 +113,8 @@ export interface SaveClientSettingsRequest {
 export interface DeviceSettingsVM {
     bitrate: number;
     maxResolution: number;
-    seekStepSeconds: number;
+    skipBackSeconds: number;
+    skipForwardSeconds: number;
     volumeStepPercent: number;
     soundOnClick: boolean;
     soundOnNavOpen: boolean;

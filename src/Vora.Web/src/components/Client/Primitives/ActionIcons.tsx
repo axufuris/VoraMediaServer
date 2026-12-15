@@ -14,6 +14,10 @@ export function PlayIcon({ size = 18 }: { size?: number }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" /></svg>;
 }
 
+export function PauseIcon({ size = 18 }: { size?: number }) {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>;
+}
+
 // A circular arrow returning to the start — the previous double-chevron read as
 // "skip backwards", not "start over".
 export function RestartIcon({ size = 18 }: { size?: number }) {

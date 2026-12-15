@@ -30,9 +30,10 @@ describe('continuing a queue', () => {
 
         await expect(result.current(item())).resolves.toBe(true);
 
-        expect(mocks.getResumeQueue).toHaveBeenCalledWith('Playlist', 'p1', 's1');
-        const [items, index] = mocks.playQueue.mock.calls[0];
+        expect(mocks.getResumeQueue).toHaveBeenCalledWith('Playlist', 'p1', 's1', undefined);
+        const [items, index, startPosition] = mocks.playQueue.mock.calls[0];
         expect(index).toBe(2);
+        expect(startPosition).toBeUndefined();
         expect(items.map((i: { id: string }) => i.id)).toEqual(['a', 'b', 'c']);
         expect(items[0]).toMatchObject({ playbackContextType: 'Music', musicSource: { type: 'Playlist', id: 'p1' }, streamUrl: '/stream/a', serverId: 's1' });
     });
@@ -43,7 +44,7 @@ describe('continuing a queue', () => {
 
         await result.current(item({ source: 'None', sourceId: null, kind: 'Track', id: 'a' }));
 
-        expect(mocks.getResumeQueue).toHaveBeenCalledWith('None', undefined, 's1');
+        expect(mocks.getResumeQueue).toHaveBeenCalledWith('None', undefined, 's1', undefined);
         expect(mocks.playQueue.mock.calls[0][0][0].musicSource).toBeUndefined();
     });
 
@@ -65,5 +66,42 @@ describe('continuing a queue', () => {
         await expect(result.current(item())).resolves.toBe(false);
 
         expect(mocks.playQueue).not.toHaveBeenCalled();
+    });
+
+    it('starts the saved song where it stopped', async () => {
+        mocks.getResumeQueue.mockResolvedValue({ source: 'Playlist', sourceId: 'p1', index: 1, positionSeconds: 128.4, tracks: [track('a', 'One'), track('b', 'Two')] });
+        const { result } = renderHook(() => useResumeMusic('s1'));
+
+        await result.current(item());
+
+        expect(mocks.playQueue).toHaveBeenCalledWith(expect.any(Array), 1, 128.4);
+    });
+
+    it('starts the song from the top when the server sends no place in it', async () => {
+        mocks.getResumeQueue.mockResolvedValue({ source: 'Playlist', sourceId: 'p1', index: 0, positionSeconds: 0, tracks: [track('a', 'One')] });
+        const { result } = renderHook(() => useResumeMusic('s1'));
+
+        await result.current(item());
+
+        expect(mocks.playQueue).toHaveBeenCalledWith(expect.any(Array), 0, undefined);
+    });
+
+    it('finds a mood by its name and tags its songs with it', async () => {
+        mocks.getResumeQueue.mockResolvedValue({ source: 'Mood', sourceId: 'k1', index: 0, tracks: [track('a', 'One')] });
+        const { result } = renderHook(() => useResumeMusic('s1'));
+
+        await result.current({ source: 'Mood', sourceId: 'k1', sourceName: 'Chill' });
+
+        expect(mocks.getResumeQueue).toHaveBeenCalledWith('Mood', 'k1', 's1', 'Chill');
+        expect(mocks.playQueue.mock.calls[0][0][0]).toMatchObject({ musicSource: { type: 'Mood', id: 'Chill' } });
+    });
+
+    it('tags an artist queue with the artist', async () => {
+        mocks.getResumeQueue.mockResolvedValue({ source: 'Artist', sourceId: 'ar1', index: 0, tracks: [track('a', 'One')] });
+        const { result } = renderHook(() => useResumeMusic('s1'));
+
+        await result.current({ source: 'Artist', sourceId: 'ar1' });
+
+        expect(mocks.playQueue.mock.calls[0][0][0]).toMatchObject({ musicSource: { type: 'Artist', id: 'ar1' } });
     });
 });

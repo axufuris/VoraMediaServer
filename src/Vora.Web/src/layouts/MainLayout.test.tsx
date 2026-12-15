@@ -76,7 +76,7 @@ beforeEach(() => {
     serverVault.setActiveServerId('home');
     mocks.getNavPrefs.mockResolvedValue(null);
     mocks.saveNavPrefs.mockResolvedValue(undefined);
-    mocks.getPlaybackSettings.mockResolvedValue({ bitrate: 8, maxResolution: 1080, maxAudioChannels: 6, seekStepSeconds: 30, volumeStepPercent: 2, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true });
+    mocks.getPlaybackSettings.mockResolvedValue({ bitrate: 8, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, seekStepSeconds: 30, volumeStepPercent: 2, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true });
     mocks.playbackCapabilities.mockResolvedValue({});
 });
 
@@ -94,7 +94,7 @@ describe('MainLayout on a second server', () => {
         await waitFor(() => expect(mocks.getPlaybackSettings).toHaveBeenCalled());
         expect(mocks.getNavPrefs).toHaveBeenCalledWith('profile-2', 'device-1', 'second');
         expect(mocks.getPlaybackSettings).toHaveBeenCalledWith('profile-2', 'device-1', 'second');
-        await waitFor(() => expect(localStorage.getItem('playback_prefs_profile-2_device-1')).toBe('{"bitrate":8,"maxResolution":1080,"maxAudioChannels":6,"seekStepSeconds":30,"volumeStepPercent":2,"autoPlayTrailers":true}'));
+        await waitFor(() => expect(localStorage.getItem('playback_prefs_profile-2_device-1')).toBe('{"bitrate":8,"maxResolution":1080,"maxAudioChannels":6,"skipBackSeconds":30,"skipForwardSeconds":15,"volumeStepPercent":2,"autoPlayTrailers":true}'));
         expect(localStorage.getItem('playback_prefs_profile-1_device-1')).toBeNull();
 
         fireEvent.click(await screen.findByRole('button', { name: 'Music' }));

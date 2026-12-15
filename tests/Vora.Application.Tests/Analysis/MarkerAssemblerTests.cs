@@ -520,7 +520,8 @@ public class MarkerAssemblerTests
         Black,
         DarkGrey,
         BrightGrey,
-        DarkColour
+        DarkColour,
+        TintedText
     }
 
     private static List<PictureSample> Pictures(params (double From, double To, Look Look)[] spans) =>
@@ -531,6 +532,7 @@ public class MarkerAssemblerTests
             Look.DarkGrey => Sample(t, saturation: 1.5, low: 16, mean: 35, peak: 200),
             Look.BrightGrey => Sample(t, saturation: 0.8, low: 16, mean: 80, peak: 235),
             Look.DarkColour => Sample(t, saturation: 6, low: 16, mean: 30, peak: 200),
+            Look.TintedText => Sample(t, saturation: 1.6, low: 16, mean: 21, peak: 230),
             _ => Sample(t, saturation: 9, low: 20, mean: 70, peak: 220)
         })).ToList();
 
@@ -771,7 +773,7 @@ public class MarkerAssemblerTests
     }
 
     [Fact]
-    public void Episodes_keep_the_black_frame_credits_even_with_picture_samples()
+    public void Episode_credits_start_at_the_fade_into_the_crawl_not_at_an_act_break_before_it()
     {
         var input = new MarkerAssemblerInput
         {
@@ -779,10 +781,88 @@ public class MarkerAssemblerTests
             IsEpisode = true,
             SilenceIntervals = new List<DetectedInterval>(),
             BlackIntervals = new List<DetectedInterval> { Interval(2400, 2405), Interval(2558, 2560) },
-            PictureSamples = Pictures((1584, 2558, Look.Scene), (2558, 2560, Look.Black), (2560, 2640, Look.Crawl))
+            PictureSamples = Pictures((1584, 2400, Look.Scene), (2400, 2405, Look.Black), (2405, 2558, Look.Scene),
+                (2558, 2560, Look.Black), (2560, 2640, Look.Crawl))
         };
 
-        CreditsStart(_assembler.Assemble(input)).Should().Be(2400);
+        CreditsStart(_assembler.Assemble(input)).Should().Be(2558);
+    }
+
+    [Fact]
+    public void Episode_credits_on_black_cards_start_at_the_fade()
+    {
+        var input = new MarkerAssemblerInput
+        {
+            Duration = TimeSpan.FromSeconds(2640),
+            IsEpisode = true,
+            SilenceIntervals = new List<DetectedInterval>(),
+            BlackIntervals = new List<DetectedInterval> { Interval(2580, 2592), Interval(2600, 2612), Interval(2620, 2640) },
+            PictureSamples = Pictures((1584, 2580, Look.Scene), (2580, 2592, Look.Black), (2592, 2600, Look.Crawl),
+                (2600, 2612, Look.Black), (2612, 2620, Look.Crawl), (2620, 2640, Look.Black))
+        };
+
+        CreditsStart(_assembler.Assemble(input)).Should().Be(2580);
+    }
+
+    [Fact]
+    public void Episode_credits_in_slightly_coloured_text_on_black_start_at_the_fade()
+    {
+        var input = new MarkerAssemblerInput
+        {
+            Duration = TimeSpan.FromSeconds(2842),
+            IsEpisode = true,
+            SilenceIntervals = new List<DetectedInterval>(),
+            BlackIntervals = new List<DetectedInterval> { Interval(2098, 2101.4), Interval(2796.6, 2805.6), Interval(2840.6, 2842) },
+            PictureSamples = Pictures((1705, 2098, Look.Scene), (2098, 2102, Look.Black), (2102, 2797, Look.Scene),
+                (2797, 2806, Look.Black), (2806, 2833, Look.TintedText), (2833, 2841, Look.Scene), (2841, 2842, Look.Black))
+        };
+
+        CreditsStart(_assembler.Assemble(input)).Should().BeApproximately(2796.6, 0.001);
+    }
+
+    [Fact]
+    public void An_act_break_in_a_sitcom_whose_credits_run_over_the_last_scene_is_not_the_credits()
+    {
+        var input = new MarkerAssemblerInput
+        {
+            Duration = TimeSpan.FromSeconds(1300),
+            IsEpisode = true,
+            SilenceIntervals = new List<DetectedInterval>(),
+            BlackIntervals = new List<DetectedInterval> { Interval(1044.2, 1046), Interval(1298, 1300) },
+            PictureSamples = Pictures((780, 1044, Look.Scene), (1044, 1046, Look.Black), (1046, 1298, Look.Scene),
+                (1298, 1300, Look.Black))
+        };
+
+        _assembler.Assemble(input).Should().NotContain(m => m.Type == MarkerType.Credits);
+    }
+
+    [Fact]
+    public void A_fade_into_a_night_scene_is_not_the_credits()
+    {
+        var input = new MarkerAssemblerInput
+        {
+            Duration = TimeSpan.FromSeconds(2640),
+            IsEpisode = true,
+            SilenceIntervals = new List<DetectedInterval>(),
+            BlackIntervals = new List<DetectedInterval> { Interval(2450, 2452) },
+            PictureSamples = Pictures((1584, 2450, Look.Scene), (2450, 2452, Look.Black), (2452, 2640, Look.DarkColour))
+        };
+
+        _assembler.Assemble(input).Should().NotContain(m => m.Type == MarkerType.Credits);
+    }
+
+    [Fact]
+    public void The_last_seconds_of_black_at_the_end_of_an_episode_are_not_the_credits()
+    {
+        var input = new MarkerAssemblerInput
+        {
+            Duration = TimeSpan.FromSeconds(1300),
+            IsEpisode = true,
+            SilenceIntervals = new List<DetectedInterval>(),
+            BlackIntervals = new List<DetectedInterval> { Interval(1297, 1300) }
+        };
+
+        _assembler.Assemble(input).Should().NotContain(m => m.Type == MarkerType.Credits);
     }
 
     [Fact]

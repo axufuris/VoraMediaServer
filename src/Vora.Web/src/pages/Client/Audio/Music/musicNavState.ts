@@ -10,6 +10,7 @@ export interface MusicNavState {
     mood?: string;
     playlistId?: string;
     savedCopy?: boolean;
+    focusResume?: boolean;
 }
 
 const MUSIC_VIEWS: readonly MusicView[] = ['root', 'artist', 'album', 'likes', 'top', 'mix', 'recap', 'genres', 'genre', 'mood', 'playlist', 'smartPlaylist'];
@@ -28,4 +29,15 @@ export function parseMusicNavState(raw: string): MusicNavState {
         /* fall through to the root view */
     }
     return { view: 'root' };
+}
+
+// Where a Continue Listening tile for a playlist, smart playlist, artist or
+// mood opens, with the place it stopped offered there.
+export function resumeListNav(kind: 'Playlist' | 'SmartPlaylist' | 'Artist' | 'Mood', id: string): MusicNavState {
+    switch (kind) {
+        case 'Playlist': return { view: 'playlist', playlistId: id, focusResume: true };
+        case 'SmartPlaylist': return { view: 'smartPlaylist', playlistId: id, focusResume: true };
+        case 'Artist': return { view: 'artist', artistId: id, focusResume: true };
+        case 'Mood': return { view: 'mood', mood: id, focusResume: true };
+    }
 }

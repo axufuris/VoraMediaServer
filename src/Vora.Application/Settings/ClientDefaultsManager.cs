@@ -61,7 +61,8 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
     private static DeviceSettings DeviceOf(ServerSetting settings) => new(
         settings.DeviceDefaultBitrate,
         settings.DeviceDefaultMaxResolution,
-        settings.DeviceDefaultSeekStepSeconds,
+        settings.DeviceDefaultSkipBackSeconds,
+        settings.DeviceDefaultSkipForwardSeconds,
         settings.DeviceDefaultVolumeStepPercent,
         settings.DeviceDefaultSoundOnClick,
         settings.DeviceDefaultSoundOnNavOpen,
@@ -73,7 +74,8 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
     {
         settings.DeviceDefaultBitrate = device.Bitrate;
         settings.DeviceDefaultMaxResolution = device.MaxResolution;
-        settings.DeviceDefaultSeekStepSeconds = device.SeekStepSeconds;
+        settings.DeviceDefaultSkipBackSeconds = device.SkipBackSeconds;
+        settings.DeviceDefaultSkipForwardSeconds = device.SkipForwardSeconds;
         settings.DeviceDefaultVolumeStepPercent = device.VolumeStepPercent;
         settings.DeviceDefaultSoundOnClick = device.SoundOnClick;
         settings.DeviceDefaultSoundOnNavOpen = device.SoundOnNavOpen;

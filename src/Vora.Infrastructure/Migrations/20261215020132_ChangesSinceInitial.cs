@@ -69,7 +69,21 @@ ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""NewProfileLibrarySort"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""NewProfileLibrarySortDescending"" boolean NOT NULL DEFAULT FALSE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultBitrate"" integer NOT NULL DEFAULT 0;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultMaxResolution"" integer NOT NULL DEFAULT 0;
-ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSeekStepSeconds"" integer NOT NULL DEFAULT 10;
+DO $skipsteps$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ServerSettings' AND column_name = 'DeviceDefaultSeekStepSeconds') THEN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ServerSettings' AND column_name = 'DeviceDefaultSkipBackSeconds') THEN
+            ALTER TABLE ""ServerSettings"" DROP COLUMN ""DeviceDefaultSeekStepSeconds"";
+        ELSE
+            ALTER TABLE ""ServerSettings"" RENAME COLUMN ""DeviceDefaultSeekStepSeconds"" TO ""DeviceDefaultSkipBackSeconds"";
+            ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSkipForwardSeconds"" integer NOT NULL DEFAULT 30;
+            UPDATE ""ServerSettings"" SET ""DeviceDefaultSkipForwardSeconds"" = ""DeviceDefaultSkipBackSeconds""
+            WHERE ""DeviceDefaultSkipBackSeconds"" <> 10;
+        END IF;
+    END IF;
+END $skipsteps$;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSkipBackSeconds"" integer NOT NULL DEFAULT 10;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSkipForwardSeconds"" integer NOT NULL DEFAULT 30;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultVolumeStepPercent"" integer NOT NULL DEFAULT 5;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSoundOnClick"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultSoundOnNavOpen"" boolean NOT NULL DEFAULT TRUE;
@@ -650,22 +664,18 @@ ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultAutoPlayT
 DELETE FROM ""StreamSessions"" WHERE ""ExtraId"" IS NOT NULL;");
 
             migrationBuilder.Sql(@"
-ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""MarkerSource"" character varying(16) NOT NULL DEFAULT 'ServerDetection';
-ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""FindMarkersOnPlayback"" boolean NOT NULL DEFAULT FALSE;
-ALTER TABLE ""MediaItems"" ADD COLUMN IF NOT EXISTS ""OnlineMarkersCheckedAt"" timestamp with time zone;
-ALTER TABLE ""MediaItemMarkers"" ADD COLUMN IF NOT EXISTS ""Origin"" character varying(16) NOT NULL DEFAULT 'Detected';
-ALTER TABLE ""MediaItemMarkers"" ADD COLUMN IF NOT EXISTS ""SharedAt"" timestamp with time zone;");
+ALTER TABLE ""MusicResumePoints"" ADD COLUMN IF NOT EXISTS ""PositionSeconds"" double precision NOT NULL DEFAULT 0;
+ALTER TABLE ""MusicResumePoints"" ADD COLUMN IF NOT EXISTS ""SourceName"" character varying(128);
+ALTER TABLE ""PodcastEpisodeProfileStates"" ADD COLUMN IF NOT EXISTS ""HiddenFromContinueListening"" boolean NOT NULL DEFAULT FALSE;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql(@"
-ALTER TABLE ""MediaItemMarkers"" DROP COLUMN IF EXISTS ""SharedAt"";
-ALTER TABLE ""MediaItemMarkers"" DROP COLUMN IF EXISTS ""Origin"";
-ALTER TABLE ""MediaItems"" DROP COLUMN IF EXISTS ""OnlineMarkersCheckedAt"";
-ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""FindMarkersOnPlayback"";
-ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""MarkerSource"";");
+ALTER TABLE ""PodcastEpisodeProfileStates"" DROP COLUMN IF EXISTS ""HiddenFromContinueListening"";
+ALTER TABLE ""MusicResumePoints"" DROP COLUMN IF EXISTS ""SourceName"";
+ALTER TABLE ""MusicResumePoints"" DROP COLUMN IF EXISTS ""PositionSeconds"";");
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultAutoPlayTrailers"";");
@@ -715,7 +725,11 @@ ALTER TABLE ""SmartLists"" ADD CONSTRAINT ""FK_SmartLists_MediaLibraries_Library
                 table: "ServerSettings");
 
             migrationBuilder.DropColumn(
-                name: "DeviceDefaultSeekStepSeconds",
+                name: "DeviceDefaultSkipBackSeconds",
+                table: "ServerSettings");
+
+            migrationBuilder.DropColumn(
+                name: "DeviceDefaultSkipForwardSeconds",
                 table: "ServerSettings");
 
             migrationBuilder.DropColumn(

@@ -23,7 +23,7 @@ public class SmartListSourceResolver(
     IIptvEpgService epgService,
     IPodcastManager podcastManager,
     IMusicManager musicManager,
-    IMusicResumeManager musicResumeManager,
+    IContinueListeningManager continueListening,
     IIptvRepository iptvRepository,
     ILogger<SmartListSourceResolver> logger) : ISmartListSourceResolver
 {
@@ -218,16 +218,7 @@ public class SmartListSourceResolver(
             BlockUnratedContent = viewer.BlockUnrated
         };
 
-        var items = await musicResumeManager.GetItemsAsync(profileId, access, list.MaxItems);
-        return items.Select(i => new SmartListEntryVM
-        {
-            Kind = SmartListEntryKind.MusicResume,
-            Id = i.Id,
-            Title = i.Title,
-            Subtitle = i.Subtitle,
-            ImageUrl = i.ArtworkUrl,
-            MusicResume = i
-        }).ToList();
+        return await continueListening.GetEntriesAsync(profileId, access, list.MaxItems);
     }
 
     private async Task<List<SmartListEntryVM>> ResolveRecordingsAsync(SmartList list, SmartListRulesDto? rules, SmartListViewer viewer)

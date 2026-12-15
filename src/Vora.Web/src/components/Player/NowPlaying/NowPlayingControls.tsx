@@ -184,18 +184,23 @@ export function NowPlayingVolume({ value, onChange }: NowPlayingVolumeProps) {
 }
 
 interface NowPlayingSeekBarProps {
+    mediaKey: string;
     currentTime: number;
     duration: number;
     onSeek: (seconds: number) => void;
     serverId?: string;
 }
 
-export function NowPlayingSeekBar({ currentTime, duration, onSeek, serverId }: NowPlayingSeekBarProps) {
+export function NowPlayingSeekBar({ mediaKey, currentTime, duration, onSeek, serverId }: NowPlayingSeekBarProps) {
     const { position, input } = useHeldSeek({
+        mediaKey,
         currentTime,
         max: Number.isFinite(duration) ? duration : 0,
         onSeek,
-        arrowStepSeconds: () => currentPlayerKeySteps(serverId).seekSeconds,
+        arrowStepSeconds: direction => {
+            const steps = currentPlayerKeySteps(serverId);
+            return direction > 0 ? steps.forwardSeconds : steps.backSeconds;
+        },
     });
 
     return (

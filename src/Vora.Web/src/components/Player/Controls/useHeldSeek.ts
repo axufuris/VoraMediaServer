@@ -2,10 +2,11 @@ import { useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { formatPlaybackTime } from '../../../utils/playbackTime';
 
 interface HeldSeekOptions {
+    mediaKey: string;
     currentTime: number;
     max: number;
     onSeek: (seconds: number) => void;
-    arrowStepSeconds?: () => number;
+    arrowStepSeconds?: (direction: -1 | 1) => number;
 }
 
 export interface HeldSeekInput {
@@ -29,25 +30,47 @@ export interface HeldSeek {
     input: HeldSeekInput;
 }
 
-export function useHeldSeek({ currentTime, max, onSeek, arrowStepSeconds }: HeldSeekOptions): HeldSeek {
-    const heldRef = useRef<number | null>(null);
+interface Hold {
+    mediaKey: string;
+    seconds: number;
+}
+
+export function useHeldSeek({ mediaKey, currentTime, max, onSeek, arrowStepSeconds }: HeldSeekOptions): HeldSeek {
+    const heldRef = useRef<Hold | null>(null);
+    const pressedOn = useRef<string | null>(null);
+    const droppedPress = useRef(false);
     const pointerDown = useRef(false);
     const keyDown = useRef(false);
-    const [held, setHeld] = useState<number | null>(null);
+    const [held, setHeld] = useState<Hold | null>(null);
 
-    const hold = (seconds: number | null) => {
-        heldRef.current = seconds;
-        setHeld(seconds);
+    const hold = (next: Hold | null) => {
+        heldRef.current = next;
+        setHeld(next);
+    };
+
+    const heldHere = (value: Hold | null) => (value !== null && value.mediaKey === mediaKey ? value.seconds : null);
+
+    const press = () => {
+        if (pointerDown.current || keyDown.current) return;
+        pressedOn.current = mediaKey;
+        droppedPress.current = false;
     };
 
     const release = () => {
-        const seconds = heldRef.current;
-        if (seconds === null) return;
+        if (!pointerDown.current && !keyDown.current) {
+            if (pressedOn.current !== null && pressedOn.current !== mediaKey) {
+                droppedPress.current = true;
+                setTimeout(() => { droppedPress.current = false; }, 0);
+            }
+            pressedOn.current = null;
+        }
+        const last = heldRef.current;
+        if (last === null) return;
         hold(null);
-        onSeek(seconds);
+        if (last.mediaKey === mediaKey) onSeek(last.seconds);
     };
 
-    const position = held ?? currentTime;
+    const position = heldHere(held) ?? currentTime;
 
     return {
         position,
@@ -61,10 +84,14 @@ export function useHeldSeek({ currentTime, max, onSeek, arrowStepSeconds }: Held
             onChange: event => {
                 const seconds = parseFloat(event.target.value);
                 if (Number.isNaN(seconds)) return;
-                if (pointerDown.current || keyDown.current) hold(seconds);
-                else onSeek(seconds);
+                if (pointerDown.current || keyDown.current) {
+                    if (pressedOn.current === mediaKey) hold({ mediaKey, seconds });
+                    return;
+                }
+                if (!droppedPress.current) onSeek(seconds);
             },
             onPointerDown: () => {
+                press();
                 pointerDown.current = true;
             },
             onPointerUp: () => {
@@ -76,12 +103,14 @@ export function useHeldSeek({ currentTime, max, onSeek, arrowStepSeconds }: Held
                 release();
             },
             onKeyDown: event => {
+                press();
                 keyDown.current = true;
                 const direction = arrowDirection(event);
                 if (direction === 0 || !arrowStepSeconds || !(max > 0)) return;
                 event.preventDefault();
-                const from = heldRef.current ?? currentTime;
-                hold(Math.min(max, Math.max(0, from + direction * arrowStepSeconds())));
+                if (pressedOn.current !== mediaKey) return;
+                const from = heldHere(heldRef.current) ?? currentTime;
+                hold({ mediaKey, seconds: Math.min(max, Math.max(0, from + direction * arrowStepSeconds(direction))) });
             },
             onKeyUp: () => {
                 keyDown.current = false;

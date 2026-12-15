@@ -8,7 +8,7 @@ vi.mock('../utils/hardwareScanner', () => ({
 }));
 
 const prefs = (autoPlayTrailers: boolean) =>
-    JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, seekStepSeconds: 10, volumeStepPercent: 5, autoPlayTrailers });
+    JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, autoPlayTrailers });
 
 describe('useAutoPlayTrailers', () => {
     beforeEach(() => localStorage.clear());
