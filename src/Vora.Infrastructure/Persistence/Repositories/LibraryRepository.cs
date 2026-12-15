@@ -73,6 +73,11 @@ public class LibraryRepository : ILibraryRepository
             .Where(m => m.LibraryId == libraryId && m.OnlineMarkersCheckedAt != null)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.OnlineMarkersCheckedAt, (DateTime?)null));
 
+    public Task ForgetMarkerAnalysisAsync(Guid libraryId) =>
+        _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.MarkersAnalyzedAt != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null));
+
     public Task<int> RemoveUnwantedLinkedVideosAsync(Guid? libraryId = null) =>
         _context.MediaVideos
             .Where(v => libraryId == null || v.MediaItem.LibraryId == libraryId)

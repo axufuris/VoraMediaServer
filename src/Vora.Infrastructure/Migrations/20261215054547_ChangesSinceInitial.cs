@@ -680,7 +680,7 @@ DO $markerorigin$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'MediaItemMarkers' AND column_name = 'Origin') THEN
         ALTER TABLE ""MediaItemMarkers"" ADD COLUMN ""Origin"" character varying(16) NOT NULL DEFAULT 'Detected';
-        UPDATE ""MediaItemMarkers"" k SET ""Origin"" = 'Manual'
+        UPDATE ""MediaItemMarkers"" k SET ""Origin"" = 'Manual', ""SharedAt"" = now()
         FROM ""MediaItems"" m
         WHERE m.""Id"" = k.""MediaItemId"" AND lower(m.""LockedFields"") LIKE '%""markers""%';
     END IF;

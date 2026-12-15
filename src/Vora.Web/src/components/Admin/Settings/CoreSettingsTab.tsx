@@ -590,7 +590,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             onChange={e => setServerSettings({ ...serverSettings, onlineMarkersSyncTime: e.target.value })}
                             className="vora-input w-auto"
                         />
-                        <FieldHint>When Sync Online Markers looks up titles not asked yet, and titles asked longer ago than the setting below, then sends the markers you corrected by hand to providers that allow sharing.</FieldHint>
+                        <FieldHint>When Sync Online Markers asks again about titles asked longer ago than the setting below, looks up any title not asked yet, then sends the markers you corrected by hand to providers that allow sharing. New titles are looked up as soon as they are scanned.</FieldHint>
                     </div>
                     <div>
                         <FieldLabel>Ask again after (days)</FieldLabel>

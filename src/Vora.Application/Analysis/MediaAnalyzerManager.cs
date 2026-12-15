@@ -173,7 +173,11 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var settings = await _settingsRepo.GetSettingsAsync();
         if (!forceOverride)
         {
-            if (isAdditionTrigger && settings.RunDetections != DetectionTrigger.OnAddition && settings.RunDetections != DetectionTrigger.OnAdditionAndSchedule) return;
+            if (isAdditionTrigger && !DetectsOnAddition(settings))
+            {
+                await _onlineMarkers.LookUpAsync(mediaItemId, askedBefore: null, cancellationToken);
+                return;
+            }
             if (isScheduleTrigger && settings.RunDetections != DetectionTrigger.OnSchedule && settings.RunDetections != DetectionTrigger.OnAdditionAndSchedule) return;
         }
 
@@ -200,12 +204,19 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
     }
 
+    private static bool DetectsOnAddition(ServerSetting settings) =>
+        settings.RunDetections is DetectionTrigger.OnAddition or DetectionTrigger.OnAdditionAndSchedule;
+
     public async Task TriggerLibrarySilenceDetectionAsync(Guid libraryId, string? libraryName = null, bool forceOverride = false, bool isAdditionTrigger = false, bool isScheduleTrigger = false, DateTime? analyzedBefore = null, CancellationToken cancellationToken = default)
     {
         var settings = await _settingsRepo.GetSettingsAsync();
         if (!forceOverride)
         {
-            if (isAdditionTrigger && settings.RunDetections != DetectionTrigger.OnAddition && settings.RunDetections != DetectionTrigger.OnAdditionAndSchedule) return;
+            if (isAdditionTrigger && !DetectsOnAddition(settings))
+            {
+                await _onlineMarkers.QueueSyncIfOnlineAsync(libraryId, libraryName);
+                return;
+            }
             if (isScheduleTrigger && settings.RunDetections != DetectionTrigger.OnSchedule && settings.RunDetections != DetectionTrigger.OnAdditionAndSchedule) return;
         }
 
@@ -273,6 +284,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
 
         var primaryPart = item.MediaParts.First();
         var markersStale = false;
+        var timelineChanged = false;
         var thumbnailsStale = false;
 
         foreach (var part in item.MediaParts)
@@ -298,6 +310,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             else
             {
                 markersStale = true;
+                timelineChanged |= probedBefore && part == primaryPart;
                 if (probedBefore || part.VideoThumbnailSpriteVersion == null)
                 {
                     part.VideoThumbnailSpriteVersion = null;
@@ -330,6 +343,11 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
 
         if (markersStale) item.MarkersAnalyzedAt = null;
+        if (timelineChanged && !item.IsLocked("Markers"))
+        {
+            item.OnlineMarkersCheckedAt = null;
+            await _mediaRepository.TreatMarkersAsDetectedAsync(item.Id);
+        }
         if (thumbnailsStale) item.VideoThumbnailSpriteVersion = null;
 
         await _mediaRepository.UpdateMediaItemAsync(item);
@@ -457,7 +475,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var online = MarkerSources.LooksOnline(source);
         if (online)
         {
-            await LookUpSeasonOnlineAsync(seasonId, episodeIds, forceOverride && analyzedBefore == null, cancellationToken);
+            await LookUpSeasonOnlineAsync(seasonId, AskedBefore(forceOverride, analyzedBefore), cancellationToken);
             if (source == MarkerSource.OnlineOnly)
             {
                 await _mediaRepository.SetSeasonMarkersAnalyzedAtAsync(seasonId, DateTime.UtcNow);
@@ -567,7 +585,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var online = MarkerSources.LooksOnline(gate.MarkerSource);
         if (online && !isEpisode)
         {
-            await _onlineMarkers.LookUpAsync(mediaItemId, force: forceOverride && analyzedBefore == null, cancellationToken);
+            await _onlineMarkers.LookUpAsync(mediaItemId, AskedBefore(forceOverride, analyzedBefore), cancellationToken);
         }
         if (gate.MarkerSource == MarkerSource.OnlineOnly)
         {
@@ -638,7 +656,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         {
             cancellationToken.ThrowIfCancellationRequested();
             _logger.LogInformation("Detected markers for {MediaItemId} from {Count} embedded chapter(s); skipped silence/black decode.", mediaItemId, chapterResult.Markers.Count);
-            await PersistMarkersAsync(mediaItemId, chapterResult.Markers, stored, online);
+            await PersistMarkersAsync(mediaItemId, chapterResult.Markers, online);
             return;
         }
 
@@ -669,7 +687,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             MinBlackFrameDurationSec = settings.BlackFrameMinDurationSec,
             HeadWindowEndSeconds = decodeBeforeIntro && knownIntro is { } intro && headEnd is { } end ? Math.Min(end, intro.Start.TotalSeconds) : headEnd,
             TailWindowStartSeconds = tailStart,
-            SkipHeadWindow = useFingerprintIntro && !decodeBeforeIntro,
+            SkipHeadWindow = !detectIntro || (useFingerprintIntro && !decodeBeforeIntro),
             HardwareDecoder = settings.UseHardwareAcceleration && settings.AnalyzeUseHardwareDecode
                 ? await _hardware.ResolveAsync(settings.HardwareAccelerationType, settings.HardwareTranscodingDevice, cancellationToken)
                 : null
@@ -707,7 +725,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         {
             LogMissingCreditsScene(mediaItemId, inputs.HasMidCreditsStinger, inputs.HasPostCreditsStinger, assemblerInput, merged);
         }
-        await PersistMarkersAsync(mediaItemId, merged, stored, online);
+        await PersistMarkersAsync(mediaItemId, merged, online);
     }
 
     private void LogMissingCreditsScene(Guid mediaItemId, bool mid, bool post, MarkerAssemblerInput input, List<DetectedMarker> markers)
@@ -827,8 +845,9 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         return points;
     }
 
-    private async Task PersistMarkersAsync(Guid mediaItemId, List<DetectedMarker> assembled, IReadOnlyList<MediaItemMarker> stored, bool keepOnline)
+    private async Task PersistMarkersAsync(Guid mediaItemId, List<DetectedMarker> assembled, bool keepOnline)
     {
+        var stored = await _mediaRepository.GetMarkersAsync(mediaItemId);
         var detected = assembled.Select(m => new MediaItemMarker
         {
             MediaItemId = mediaItemId,
@@ -908,13 +927,15 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
     }
 
-    private async Task LookUpSeasonOnlineAsync(Guid seasonId, IReadOnlyList<Guid> episodeIds, bool force, CancellationToken cancellationToken)
+    private static DateTime? AskedBefore(bool forceOverride, DateTime? analyzedBefore) =>
+        forceOverride ? analyzedBefore ?? DateTime.UtcNow : null;
+
+    private async Task LookUpSeasonOnlineAsync(Guid seasonId, DateTime? askedBefore, CancellationToken cancellationToken)
     {
-        var due = force ? episodeIds.ToList() : await _mediaRepository.GetSeasonEpisodesToLookUpOnlineAsync(seasonId);
-        foreach (var episodeId in due)
+        foreach (var episodeId in await _mediaRepository.GetSeasonEpisodesToLookUpOnlineAsync(seasonId, askedBefore))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var outcome = await _onlineMarkers.LookUpAsync(episodeId, force, cancellationToken);
+            var outcome = await _onlineMarkers.LookUpAsync(episodeId, askedBefore, cancellationToken);
             if (outcome == OnlineMarkerOutcome.Unavailable) break;
         }
     }

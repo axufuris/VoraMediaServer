@@ -7,6 +7,7 @@ using Vora.Application.Plugins;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -23,8 +24,9 @@ public enum OnlineMarkerOutcome
 
 public interface IOnlineMarkerManager
 {
-    Task<OnlineMarkerOutcome> LookUpAsync(Guid mediaItemId, bool force, CancellationToken cancellationToken = default);
+    Task<OnlineMarkerOutcome> LookUpAsync(Guid mediaItemId, DateTime? askedBefore, CancellationToken cancellationToken = default);
     Task<int> SyncAsync(Guid? libraryId, CancellationToken cancellationToken = default);
+    Task QueueSyncIfOnlineAsync(Guid libraryId, string? libraryName = null);
     Task<int> ShareAsync(CancellationToken cancellationToken = default);
     Task<bool> IsSharingAsync(CancellationToken cancellationToken = default);
     Task<bool> HasDailyWorkAsync(CancellationToken cancellationToken = default);
@@ -37,6 +39,7 @@ public class OnlineMarkerManager : IOnlineMarkerManager
 
     private const int ShareBatchSize = 200;
     private const int MaxShareBatches = 25;
+    private const int UnavailableInARowBeforeStop = 20;
     private static readonly TimeSpan PlaybackLibrariesCacheTime = TimeSpan.FromMinutes(10);
 
     private readonly IReadOnlyList<IMarkerProvider> _providers;
@@ -71,8 +74,8 @@ public class OnlineMarkerManager : IOnlineMarkerManager
         _logger = logger;
     }
 
-    public async Task<OnlineMarkerOutcome> LookUpAsync(Guid mediaItemId, bool force, CancellationToken cancellationToken = default) =>
-        await LookUpAsync(mediaItemId, force, await ProvidersOnAsync(), cancellationToken);
+    public async Task<OnlineMarkerOutcome> LookUpAsync(Guid mediaItemId, DateTime? askedBefore, CancellationToken cancellationToken = default) =>
+        await LookUpAsync(mediaItemId, askedBefore, await ProvidersOnAsync(), cancellationToken);
 
     public async Task<int> SyncAsync(Guid? libraryId, CancellationToken cancellationToken = default)
     {
@@ -80,13 +83,14 @@ public class OnlineMarkerManager : IOnlineMarkerManager
         if (providers.Count == 0) return 0;
 
         var refreshDays = (await _settings.GetSettingsAsync()).OnlineMarkersRefreshDays;
-        DateTime? checkedBefore = refreshDays > 0 ? DateTime.UtcNow.AddDays(-refreshDays) : null;
-        var ids = await _mediaRepository.GetOnlineMarkerSyncTargetIdsAsync(libraryId, checkedBefore);
+        DateTime? askedBefore = refreshDays > 0 ? DateTime.UtcNow.AddDays(-refreshDays) : null;
+        var ids = await _mediaRepository.GetOnlineMarkerSyncTargetIdsAsync(libraryId, askedBefore);
         if (ids.Count == 0) return 0;
 
         var titles = await _mediaRepository.GetDisplayTitlesByIdsAsync(ids);
         var found = 0;
         var done = 0;
+        var unavailableInARow = 0;
 
         foreach (var id in ids)
         {
@@ -94,9 +98,14 @@ public class OnlineMarkerManager : IOnlineMarkerManager
             done++;
             _progress.Report($"Syncing online markers — {(titles.TryGetValue(id, out var title) ? title : "…")} ({done}/{ids.Count})");
 
-            var outcome = await LookUpAsync(id, force: true, providers, cancellationToken);
+            var outcome = await LookUpAsync(id, askedBefore, providers, cancellationToken);
             if (outcome == OnlineMarkerOutcome.Found) found++;
-            if (outcome == OnlineMarkerOutcome.Unavailable && providers.All(p => p.IsPaused))
+            if (outcome != OnlineMarkerOutcome.Unavailable)
+            {
+                if (outcome != OnlineMarkerOutcome.Skipped) unavailableInARow = 0;
+                continue;
+            }
+            if (providers.All(p => p.IsPaused) || ++unavailableInARow >= UnavailableInARowBeforeStop)
             {
                 _logger.LogInformation("Stopped syncing online markers after {Done} of {Total} titles: no marker provider is answering. The rest are asked on the next run.", done, ids.Count);
                 break;
@@ -113,16 +122,16 @@ public class OnlineMarkerManager : IOnlineMarkerManager
         if (sharers.Count == 0) return 0;
 
         var shared = 0;
-        var attempted = new HashSet<Guid>();
+        var attempted = new HashSet<(Guid, MarkerType, TimeSpan, TimeSpan)>();
 
         for (var batch = 0; batch < MaxShareBatches; batch++)
         {
             var candidates = (await _mediaRepository.GetMarkersToShareAsync(ShareBatchSize))
-                .Where(c => attempted.Add(c.MarkerId))
+                .Where(c => attempted.Add((c.MediaItemId, c.Type, c.Start, c.End)))
                 .ToList();
             if (candidates.Count == 0) break;
 
-            var settled = new List<Guid>();
+            var settled = new List<MarkerShareCandidateDto>();
             var stop = false;
             foreach (var candidate in candidates)
             {
@@ -135,7 +144,7 @@ public class OnlineMarkerManager : IOnlineMarkerManager
                     if (await sharer.ShareMarkerAsync(request, cancellationToken) == MarkerShareStatus.Unavailable) stop = true;
                 }
                 if (stop) break;
-                settled.Add(candidate.MarkerId);
+                settled.Add(candidate);
             }
 
             if (settled.Count > 0)
@@ -151,6 +160,15 @@ public class OnlineMarkerManager : IOnlineMarkerManager
         }
 
         return shared;
+    }
+
+    public async Task QueueSyncIfOnlineAsync(Guid libraryId, string? libraryName = null)
+    {
+        if ((await ProvidersOnAsync()).Count == 0) return;
+        if ((await LibraryMarkerSettingsAsync()).Any(l => l.Id == libraryId && l.LooksUpOnline))
+        {
+            _taskQueue.QueueSyncOnlineMarkers(libraryId, libraryName);
+        }
     }
 
     public async Task<bool> IsSharingAsync(CancellationToken cancellationToken = default) =>
@@ -192,13 +210,14 @@ public class OnlineMarkerManager : IOnlineMarkerManager
         FilePath = title.FilePath,
     };
 
-    private async Task<OnlineMarkerOutcome> LookUpAsync(Guid mediaItemId, bool force, IReadOnlyList<IMarkerProvider> providers, CancellationToken cancellationToken)
+    private async Task<OnlineMarkerOutcome> LookUpAsync(Guid mediaItemId, DateTime? askedBefore, IReadOnlyList<IMarkerProvider> providers, CancellationToken cancellationToken)
     {
         if (providers.Count == 0) return OnlineMarkerOutcome.Skipped;
 
         var target = await _mediaRepository.GetOnlineMarkerTargetAsync(mediaItemId);
         if (target == null || !target.LooksUpOnline || target.AreMarkersLocked) return OnlineMarkerOutcome.Skipped;
-        if (!force && target.OnlineMarkersCheckedAt != null) return OnlineMarkerOutcome.Skipped;
+        if (target.OnlineMarkersCheckedAt is { } askedAt && (askedBefore == null || askedAt >= askedBefore)) return OnlineMarkerOutcome.Skipped;
+        if (target.Duration is not { } length || length <= TimeSpan.Zero) return OnlineMarkerOutcome.Skipped;
 
         var query = QueryFor(target);
         var segments = new List<OnlineSegment>();
@@ -280,6 +299,7 @@ public class OnlineMarkerManager : IOnlineMarkerManager
     private Task<IEnumerable<LibraryMarkerSettingsDto>> LibraryMarkerSettingsAsync() =>
         _libraryRepository.GetAllProjectedAsync(l => new LibraryMarkerSettingsDto
         {
+            Id = l.Id,
             Type = l.Type,
             MarkerSource = l.MarkerSource,
             EnableIntroDetection = l.EnableIntroDetection,

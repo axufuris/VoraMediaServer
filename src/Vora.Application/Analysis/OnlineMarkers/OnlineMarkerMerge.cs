@@ -51,13 +51,17 @@ public static class OnlineMarkerMerge
         var handEdited = stored.Where(m => m.Origin == MarkerOrigin.Manual).ToList();
         var handEditedTypes = handEdited.Select(m => m.Type).ToHashSet();
         var onlineKept = online.Where(m => !handEditedTypes.Contains(m.Type)).ToList();
-        var takenTypes = handEditedTypes.Concat(onlineKept.Select(m => m.Type)).ToHashSet();
+        var answeredTypes = onlineKept.Select(m => m.Type).ToHashSet();
+        var earlierOnline = stored
+            .Where(m => m.Origin == MarkerOrigin.Online && !handEditedTypes.Contains(m.Type) && !answeredTypes.Contains(m.Type))
+            .ToList();
+        var takenTypes = handEditedTypes.Concat(answeredTypes).Concat(earlierOnline.Select(m => m.Type)).ToHashSet();
 
         var detected = stored
             .Where(m => m.Origin == MarkerOrigin.Detected && !takenTypes.Contains(m.Type))
             .ToList();
 
-        return Ordered(handEdited.Concat(onlineKept).Concat(detected));
+        return Ordered(handEdited.Concat(onlineKept).Concat(earlierOnline).Concat(detected));
     }
 
     public static List<MediaItemMarker> WithDetected(IReadOnlyList<MediaItemMarker> stored, IReadOnlyList<MediaItemMarker> detected, bool keepOnline)

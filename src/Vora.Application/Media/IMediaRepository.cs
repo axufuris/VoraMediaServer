@@ -85,12 +85,13 @@ public interface IMediaRepository
     Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers, bool markAnalyzed = true);
     Task<OnlineMarkerTargetDto?> GetOnlineMarkerTargetAsync(Guid mediaItemId);
     Task<List<Guid>> GetOnlineMarkerSyncTargetIdsAsync(Guid? libraryId, DateTime? checkedBefore);
-    Task<List<Guid>> GetSeasonEpisodesToLookUpOnlineAsync(Guid seasonId);
+    Task<List<Guid>> GetSeasonEpisodesToLookUpOnlineAsync(Guid seasonId, DateTime? askedBefore);
     Task SetOnlineMarkersCheckedAtAsync(Guid mediaItemId, DateTime checkedAt);
     Task SetMarkersAnalyzedAtAsync(Guid mediaItemId, DateTime analyzedAt);
     Task SetSeasonMarkersAnalyzedAtAsync(Guid seasonId, DateTime analyzedAt);
     Task<List<MarkerShareCandidateDto>> GetMarkersToShareAsync(int take);
-    Task MarkMarkersSharedAsync(IReadOnlyCollection<Guid> markerIds, DateTime sharedAt);
+    Task MarkMarkersSharedAsync(IReadOnlyCollection<MarkerShareCandidateDto> markers, DateTime sharedAt);
+    Task TreatMarkersAsDetectedAsync(Guid mediaItemId);
     Task<int> RemoveLibraryMarkersAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<List<MediaItemMarker>> GetMarkersForSeasonAsync(Guid seasonId);
     Task<List<MediaItemMarker>> GetMarkersAsync(Guid mediaItemId);

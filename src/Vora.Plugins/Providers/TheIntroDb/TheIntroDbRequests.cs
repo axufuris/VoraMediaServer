@@ -49,6 +49,8 @@ public static class TheIntroDbRequests
         if (tvdb == null && tmdb == null && imdb == null) return null;
         if (media.IsEpisode && (media.Season == null || media.Episode == null)) return null;
 
+        if (media.IsEpisode && (media.Numbering == EpisodeNumbering.Tmdb ? tmdb : tvdb) == null) return null;
+
         var useTmdb = tmdb != null && (tvdb == null || media.Numbering == EpisodeNumbering.Tmdb || !media.IsEpisode);
         var submission = new TheIntroDbSubmission
         {

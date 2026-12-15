@@ -385,6 +385,21 @@ public class LibraryManagerTests
         _queue.DidNotReceiveWithAnyArgs().QueueSyncOnlineMarkers(default, default);
     }
 
+    [Theory]
+    [InlineData(MarkerSource.OnlineOnly, MarkerSource.OnlinePreferred, true)]
+    [InlineData(MarkerSource.OnlineOnly, MarkerSource.ServerDetection, true)]
+    [InlineData(MarkerSource.OnlineOnly, MarkerSource.OnlineOnly, false)]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.ServerDetection, false)]
+    public async Task Leaving_online_only_lets_detection_decode_the_titles_it_never_decoded(MarkerSource before, MarkerSource after, bool forgets)
+    {
+        var library = MarkedMovies(before);
+
+        await SaveMarkersAsync(library, after, credits: true);
+
+        if (forgets) await _repo.Received(1).ForgetMarkerAnalysisAsync(library.Id);
+        else await _repo.DidNotReceive().ForgetMarkerAnalysisAsync(Arg.Any<Guid>());
+    }
+
     [Fact]
     public async Task A_home_video_library_never_looks_for_intros_or_credits()
     {

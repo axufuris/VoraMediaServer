@@ -2276,7 +2276,8 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             var markers = await after.MediaItemMarkers.AsNoTracking().ToDictionaryAsync(k => k.MediaItemId, cancellationToken);
             markers[detectedId].Origin.Should().Be(MarkerOrigin.Detected);
             markers[editedId].Origin.Should().Be(MarkerOrigin.Manual);
-            markers.Values.Should().OnlyContain(k => k.SharedAt == null);
+            markers[detectedId].SharedAt.Should().BeNull();
+            markers[editedId].SharedAt.Should().NotBeNull();
             (await after.MediaItems.AsNoTracking().Where(m => m.OnlineMarkersCheckedAt != null).CountAsync(cancellationToken)).Should().Be(0);
             var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
             (settings.OnlineMarkersSyncTime, settings.OnlineMarkersRefreshDays).Should().Be((new TimeSpan(3, 0, 0), 30));

@@ -54,7 +54,7 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
     }
 
     [Fact]
-    public async Task The_sync_takes_unchecked_titles_first_then_the_oldest_checks_and_skips_locked_titles_and_libraries_that_detect_nothing()
+    public async Task The_sync_takes_unchecked_titles_newest_first_then_the_oldest_checks_and_skips_locked_unprobed_titles_and_libraries_that_detect_nothing()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -63,6 +63,8 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
         var nothingWanted = new MediaLibrary { Name = "Nothing wanted", Type = LibraryType.Movie, FolderPaths = ["/none"], MarkerSource = MarkerSource.OnlineOnly, EnableIntroDetection = false };
         var local = new MediaLibrary { Name = "Local", Type = LibraryType.Movie, FolderPaths = ["/local"], EnableCreditsDetection = true };
         var neverChecked = new Movie { Title = "Never checked", LibraryId = online.Id, AddedAt = now.AddDays(-1) };
+        var addedToday = new Movie { Title = "Added today", LibraryId = online.Id, AddedAt = now };
+        var notProbed = new Movie { Title = "Not probed", LibraryId = online.Id, AddedAt = now };
         var checkedLongAgo = new Movie { Title = "Checked long ago", LibraryId = online.Id, OnlineMarkersCheckedAt = now.AddDays(-90) };
         var checkedLately = new Movie { Title = "Checked lately", LibraryId = online.Id, OnlineMarkersCheckedAt = now.AddDays(-2) };
         var locked = new Movie { Title = "Locked", LibraryId = online.Id, LockedFields = ["Markers"] };
@@ -72,7 +74,9 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
 
         await using (var seed = database.NewContext())
         {
-            seed.AddRange(online, nothingWanted, local, neverChecked, checkedLongAgo, checkedLately, locked, missing, unwanted, detectedHere);
+            seed.AddRange(online, nothingWanted, local, neverChecked, addedToday, notProbed, checkedLongAgo, checkedLately, locked, missing, unwanted, detectedHere);
+            seed.AddRange(new[] { neverChecked, addedToday, checkedLongAgo, checkedLately, locked, missing, unwanted, detectedHere }
+                .Select(m => new MediaItemAnalysis { MediaItemId = m.Id, Duration = TimeSpan.FromMinutes(100) }));
             await seed.SaveChangesAsync(cancellationToken);
         }
 
@@ -81,8 +85,8 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
         var due = await repository.GetOnlineMarkerSyncTargetIdsAsync(online.Id, now.AddDays(-30));
         var firstTimeOnly = await repository.GetOnlineMarkerSyncTargetIdsAsync(null, null);
 
-        due.Should().Equal(neverChecked.Id, checkedLongAgo.Id);
-        firstTimeOnly.Should().Contain(neverChecked.Id).And.NotContain(new[] { checkedLongAgo.Id, checkedLately.Id, locked.Id, missing.Id, unwanted.Id, detectedHere.Id });
+        due.Should().Equal(addedToday.Id, neverChecked.Id, checkedLongAgo.Id);
+        firstTimeOnly.Should().Contain(neverChecked.Id).And.NotContain(new[] { notProbed.Id, checkedLongAgo.Id, checkedLately.Id, locked.Id, missing.Id, unwanted.Id, detectedHere.Id });
     }
 
     [Fact]
@@ -119,11 +123,13 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
     }
 
     [Fact]
-    public async Task Only_unshared_hand_edits_are_offered_for_sharing_with_the_ids_of_their_show()
+    public async Task Only_unshared_hand_edits_in_online_libraries_are_offered_for_sharing_with_the_ids_of_their_show()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
-        var shows = new MediaLibrary { Name = "Shared shows", Type = LibraryType.TvShow, FolderPaths = ["/shared-tv"], EpisodeOrder = EpisodeOrdering.Tmdb };
+        var shows = new MediaLibrary { Name = "Shared shows", Type = LibraryType.TvShow, FolderPaths = ["/shared-tv"], EpisodeOrder = EpisodeOrdering.Tmdb, MarkerSource = MarkerSource.OnlinePreferred };
+        var localMovies = new MediaLibrary { Name = "Local movies", Type = LibraryType.Movie, FolderPaths = ["/local-movies"] };
+        var localMovie = new Movie { Title = "Paterson", LibraryId = localMovies.Id, TmdbId = "370755" };
         var show = new TvShow { Title = "Severance", LibraryId = shows.Id, TmdbId = "95396" };
         var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, LibraryId = shows.Id };
         var episode = new Episode { Title = "Good News About Hell", EpisodeNumber = 1, SeasonId = season.Id, LibraryId = shows.Id, TvdbId = "8399811" };
@@ -133,7 +139,8 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
 
         await using (var seed = database.NewContext())
         {
-            seed.AddRange(shows, show, season, episode, hidden, intro, credits,
+            seed.AddRange(shows, show, season, episode, hidden, intro, credits, localMovies, localMovie,
+                Marker(localMovie.Id, MarkerType.Intro, MarkerOrigin.Manual, 0, 60),
                 Marker(episode.Id, MarkerType.Recap, MarkerOrigin.Detected, 0, 30),
                 Marker(episode.Id, MarkerType.Preview, MarkerOrigin.Online, 3300, 3330),
                 Marker(episode.Id, MarkerType.CreditsScene, MarkerOrigin.Manual, 3210, 3260),
@@ -144,7 +151,8 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
         await using var db = database.NewContext();
         var repository = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
         var offered = await repository.GetMarkersToShareAsync(10);
-        await repository.MarkMarkersSharedAsync([intro.Id], DateTime.UtcNow);
+        await repository.ReplaceMarkersAsync(episode.Id, await repository.GetMarkersAsync(episode.Id));
+        await repository.MarkMarkersSharedAsync([offered.Single(k => k.MarkerId == intro.Id)], DateTime.UtcNow);
         var afterOne = await repository.GetMarkersToShareAsync(10);
 
         offered.Select(k => k.MarkerId).Should().BeEquivalentTo(new[] { intro.Id, credits.Id });
@@ -152,6 +160,36 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
         (first.Type, first.Start, first.End).Should().Be((MarkerType.Intro, TimeSpan.FromSeconds(40), TimeSpan.FromSeconds(95)));
         (first.Title.IsEpisode, first.Title.ExternalIds.TmdbId, first.Title.EpisodeIds?.TvdbId).Should().Be((true, "95396", "8399811"));
         (first.Title.SeasonNumber, first.Title.EpisodeNumber, first.Title.EpisodeOrder).Should().Be((1, 1, EpisodeOrdering.Tmdb));
-        afterOne.Select(k => k.MarkerId).Should().Equal(credits.Id);
+        afterOne.Select(k => (k.Type, k.Start)).Should().Equal((MarkerType.Credits, TimeSpan.FromSeconds(3100)));
+    }
+
+    [Fact]
+    public async Task A_replaced_file_turns_its_titles_markers_back_into_detected_ones()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var movies = new MediaLibrary { Name = "Replaced", Type = LibraryType.Movie, FolderPaths = ["/replaced"] };
+        var movie = new Movie { Title = "Blade Runner", LibraryId = movies.Id };
+        var other = new Movie { Title = "Alien", LibraryId = movies.Id };
+
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(movies, movie, other,
+                Marker(movie.Id, MarkerType.Intro, MarkerOrigin.Manual, 0, 60),
+                Marker(movie.Id, MarkerType.Credits, MarkerOrigin.Online, 6500, 7000),
+                Marker(other.Id, MarkerType.Intro, MarkerOrigin.Manual, 0, 50));
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var db = database.NewContext())
+        {
+            await new MediaRepository(NullLogger<MediaRepository>.Instance, db).TreatMarkersAsDetectedAsync(movie.Id);
+        }
+
+        await using var after = database.NewContext();
+        var origins = await after.Set<MediaItemMarker>().Where(k => k.MediaItemId == movie.Id || k.MediaItemId == other.Id)
+            .Select(k => new { k.MediaItemId, k.Origin }).ToListAsync(cancellationToken);
+        origins.Where(k => k.MediaItemId == movie.Id).Select(k => k.Origin).Should().AllBeEquivalentTo(MarkerOrigin.Detected).And.HaveCount(2);
+        origins.Single(k => k.MediaItemId == other.Id).Origin.Should().Be(MarkerOrigin.Manual);
     }
 }

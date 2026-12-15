@@ -36,7 +36,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
     public string DeveloperName => "TheIntroDB";
     public string DocumentationUrl => "https://theintrodb.org/docs";
     public IEnumerable<LibraryKind> SupportedLibraryKinds => new[] { LibraryKind.Movie, LibraryKind.TvShow };
-    public bool IsPaused => TheIntroDbRateGate.IsParked(DateTime.UtcNow);
+    public bool IsPaused => TheIntroDbRateGate.IsParked(DateTime.UtcNow) || TheIntroDbRateGate.HasRefusedKey;
 
     public TheIntroDbMarkerProvider(IHttpClientFactory httpClientFactory, IServiceScopeFactory scopeFactory, ILogger<TheIntroDbMarkerProvider> logger)
     {
@@ -61,7 +61,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
             Label = "Allow sharing markers with this provider",
             Type = "boolean",
             DefaultValue = "false",
-            Description = "Sends the intros, recaps, credits and previews you correct by hand in Edit markers, so other servers get them too. Markers this server detects are never sent. Needs an API key.",
+            Description = "Sends the intros, recaps, credits and previews you correct by hand in Edit markers, in libraries whose markers come online, so other servers get them too. Each goes with the title's TMDB, TVDB or IMDb id, its season and episode numbers and the file's length. Markers this server finds are never sent. Needs an API key.",
         },
         new PluginSettingDefinitionDto
         {
@@ -82,6 +82,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
         var settings = await GetSettingsAsync(ApiKeySetting, MinimumConfidenceSetting);
         var apiKey = settings[0];
         var minimumConfidence = ParsePercent(settings[1]);
+        if (TheIntroDbRateGate.IsRefused(apiKey)) return MarkerLookupResult.Unavailable();
 
         try
         {
@@ -96,15 +97,28 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
                 return MarkerLookupResult.Unavailable();
             }
 
-            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return MarkerLookupResult.NotFound();
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                TheIntroDbRateGate.RefuseKey(apiKey);
+                _logger.LogWarning("TheIntroDB refused this server's {Credential} ({Status}); no lookups until the API key is changed on the Plugins page.",
+                    string.IsNullOrWhiteSpace(apiKey) ? "anonymous requests" : "API key", (int)response.StatusCode);
+                return MarkerLookupResult.Unavailable();
+            }
+
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+            {
+                TheIntroDbRateGate.Answered();
+                return MarkerLookupResult.NotFound();
+            }
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("TheIntroDB lookup failed ({Status}) for {Address}.", (int)response.StatusCode, address);
+                Failed($"HTTP {(int)response.StatusCode}", null);
                 return MarkerLookupResult.Unavailable();
             }
 
             var body = await response.Content.ReadFromJsonAsync<TheIntroDbMediaResponse>(Json, cancellationToken);
+            TheIntroDbRateGate.Answered();
             return MarkerLookupResult.Found(TheIntroDbRequests.Segments(body, minimumConfidence));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -113,7 +127,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "TheIntroDB lookup threw for {Address}.", address);
+            Failed(ex.GetType().Name, ex);
             return MarkerLookupResult.Unavailable();
         }
     }
@@ -145,9 +159,18 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
                 return MarkerShareStatus.Unavailable;
             }
 
-            if (response.IsSuccessStatusCode) return MarkerShareStatus.Shared;
+            if (response.IsSuccessStatusCode)
+            {
+                TheIntroDbRateGate.Answered();
+                return MarkerShareStatus.Shared;
+            }
 
             var reason = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                _logger.LogWarning("TheIntroDB refused this server's API key for sharing ({Status}): {Reason}", (int)response.StatusCode, Shorten(reason));
+                return MarkerShareStatus.Unavailable;
+            }
             if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.UnprocessableEntity)
             {
                 _logger.LogInformation("TheIntroDB refused a {Segment} submission ({Status}): {Reason}", payload.Segment, (int)response.StatusCode, Shorten(reason));
@@ -155,6 +178,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
             }
 
             _logger.LogWarning("TheIntroDB submission failed ({Status}): {Reason}", (int)response.StatusCode, Shorten(reason));
+            TheIntroDbRateGate.Failed(DateTime.UtcNow);
             return MarkerShareStatus.Unavailable;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -164,6 +188,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "TheIntroDB submission threw.");
+            TheIntroDbRateGate.Failed(DateTime.UtcNow);
             return MarkerShareStatus.Unavailable;
         }
     }
@@ -176,8 +201,9 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
             using var client = CreateClient(apiKey);
             using var response = await client.GetAsync("media?tmdb_id=1399&season=1&episode=1", cancellationToken);
 
-            if (response.IsSuccessStatusCode)
+            if (response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound)
             {
+                TheIntroDbRateGate.Recovered();
                 return string.IsNullOrWhiteSpace(apiKey)
                     ? PluginConnectionTestResult.Ok("TheIntroDB answered. Without an API key lookups use the anonymous limits and nothing can be shared.")
                     : PluginConnectionTestResult.Ok("TheIntroDB answered and accepted the API key.");
@@ -196,6 +222,16 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
         {
             return PluginConnectionTestResult.Fail($"Could not reach TheIntroDB: {ex.Message}");
         }
+    }
+
+    private void Failed(string reason, Exception? ex)
+    {
+        if (TheIntroDbRateGate.Failed(DateTime.UtcNow) is { } until)
+        {
+            _logger.LogWarning(ex, "TheIntroDB failed {Count} lookups in a row (last: {Reason}); no lookups until {Until} UTC.", TheIntroDbRateGate.FailuresBeforePark, reason, until);
+            return;
+        }
+        _logger.LogInformation("TheIntroDB lookup failed: {Reason}.", ex?.Message ?? reason);
     }
 
     private HttpClient CreateClient(string? apiKey)

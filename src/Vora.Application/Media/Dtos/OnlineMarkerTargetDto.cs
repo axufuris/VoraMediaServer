@@ -48,6 +48,7 @@ public class OnlineMarkerTargetDto : MarkerTitleDto
 
 public class LibraryMarkerSettingsDto
 {
+    public Guid Id { get; set; }
     public LibraryType Type { get; set; }
     public MarkerSource MarkerSource { get; set; }
     public bool EnableIntroDetection { get; set; }

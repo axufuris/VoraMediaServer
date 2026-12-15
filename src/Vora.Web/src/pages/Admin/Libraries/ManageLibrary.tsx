@@ -45,7 +45,7 @@ function MarkerCoverageCard({ libraryId, libraryType, serverId }: { libraryId: s
         if (force) {
             const ok = await dialog.confirm({
                 title: 'Re-analyze everything?',
-                message: 'This re-runs marker detection on every item in this library, including ones already analyzed — it discards existing detected markers and can take a long time. Manually locked markers are kept. If the server restarts, it carries on where it stopped. Continue?',
+                message: 'This re-runs marker detection on every item in this library, including ones already analyzed, and asks marker providers again when the library takes its markers online. It replaces the markers this server found and can take a long time. Markers edited by hand and locked items are kept. If the server restarts, it carries on where it stopped. Continue?',
                 confirmText: 'Re-analyze all',
             });
             if (!ok) return;
@@ -724,6 +724,7 @@ export default function ManageLibrary() {
                                         <option value={0}>TheTVDB</option>
                                         <option value={1}>The Movie Database</option>
                                     </select>
+                                    <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Whose season and episode numbers your file names follow. Online markers are looked up and shared in this order.</p>
                                 </div>
                                 <div>
                                     <FieldLabel>Seasons</FieldLabel>

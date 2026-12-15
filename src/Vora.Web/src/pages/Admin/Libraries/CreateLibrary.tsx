@@ -416,6 +416,7 @@ export default function CreateLibrary() {
                                         <option value={0}>TheTVDB</option>
                                         <option value={1}>The Movie Database</option>
                                     </select>
+                                    <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Whose season and episode numbers your file names follow. Online markers are looked up and shared in this order.</p>
                                 </div>
                                 <div>
                                     <FieldLabel>Seasons</FieldLabel>

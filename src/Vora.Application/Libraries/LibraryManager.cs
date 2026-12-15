@@ -192,6 +192,7 @@ public class LibraryManager : ILibraryManager
         bool thumbnailsTurnedOff = library.EnableVideoPreviewThumbnails && !requestedThumbnails;
         bool linkedVideosWidened = LinkedVideoSettings.Widens(library.FindExtras, library.OnlyShowTrailers, request.FindExtras, request.OnlyShowTrailers);
         bool wasLookingOnline = MarkerSources.LooksOnline(library.MarkerSource);
+        bool wasOnlineOnly = library.MarkerSource == Domain.Enums.MarkerSource.OnlineOnly;
         bool introWasOn = library.EnableIntroDetection;
         bool creditsWereOn = library.EnableCreditsDetection;
 
@@ -215,6 +216,7 @@ public class LibraryManager : ILibraryManager
         library.MarkerSource = markerSource;
         bool asksOnlineForMore = MarkerSources.LooksOnline(markerSource)
             && (!wasLookingOnline || (library.EnableIntroDetection && !introWasOn) || (library.EnableCreditsDetection && !creditsWereOn));
+        bool startsDecoding = wasOnlineOnly && markerSource != Domain.Enums.MarkerSource.OnlineOnly;
         library.FindMarkersOnPlayback = (request.FindMarkersOnPlayback ?? library.FindMarkersOnPlayback) && MarkerSources.LooksOnline(markerSource);
         library.ThirdPartyRating1ProviderId = request.ThirdPartyRating1ProviderId;
         library.ThirdPartyRating2ProviderId = request.ThirdPartyRating2ProviderId;
@@ -243,6 +245,11 @@ public class LibraryManager : ILibraryManager
         {
             await _repository.ForgetOnlineMarkerChecksAsync(library.Id);
             _taskQueueManager.QueueSyncOnlineMarkers(library.Id, library.Name);
+        }
+
+        if (startsDecoding)
+        {
+            await _repository.ForgetMarkerAnalysisAsync(library.Id);
         }
 
         if (ratingsSourcesChanged)

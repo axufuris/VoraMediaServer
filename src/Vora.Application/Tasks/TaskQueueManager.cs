@@ -1223,7 +1223,7 @@ public class TaskQueueManager : ITaskQueueManager
     public void QueueFindMarkersOnPlayback(Guid mediaItemId, string? mediaItemName = null)
     {
         Enqueue($"Find Markers: {ResolveDisplayName(mediaItemId, mediaItemName)}", async (ct, sp) =>
-            await sp.GetRequiredService<IOnlineMarkerManager>().LookUpAsync(mediaItemId, force: false, ct),
+            await sp.GetRequiredService<IOnlineMarkerManager>().LookUpAsync(mediaItemId, askedBefore: null, ct),
         mediaItemName == null ? MediaLabel(mediaItemId, "Find Markers: {0}") : null,
         mediaItemId: mediaItemId,
         dedupeKey: $"find-markers:{mediaItemId}",

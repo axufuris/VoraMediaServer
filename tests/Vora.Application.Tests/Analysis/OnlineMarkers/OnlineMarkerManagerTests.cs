@@ -71,7 +71,7 @@ public class OnlineMarkerManagerTests
         });
         _provider.Answer = Answer(new OnlineSegment { Type = OnlineSegmentType.Intro, End = TimeSpan.FromSeconds(75) });
 
-        var outcome = await Manager().LookUpAsync(_id, force: false, TestContext.Current.CancellationToken);
+        var outcome = await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken);
 
         outcome.Should().Be(OnlineMarkerOutcome.Found);
         _provider.Queries.Single().Should().BeEquivalentTo(new
@@ -102,7 +102,7 @@ public class OnlineMarkerManagerTests
         _media.GetOnlineMarkerTargetAsync(_id).Returns(episode);
         _media.GetMarkersAsync(_id).Returns(new List<MediaItemMarker>());
 
-        await Manager().LookUpAsync(_id, force: false, TestContext.Current.CancellationToken);
+        await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken);
 
         _provider.Queries.Single().Should().BeEquivalentTo(new
         {
@@ -126,7 +126,7 @@ public class OnlineMarkerManagerTests
             new OnlineSegment { Type = OnlineSegmentType.Recap, End = TimeSpan.FromSeconds(30) },
             new OnlineSegment { Type = OnlineSegmentType.Credits, Start = TimeSpan.FromMinutes(110) });
 
-        await Manager().LookUpAsync(_id, force: false, TestContext.Current.CancellationToken);
+        await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken);
 
         await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
             ms.Single().Type == MarkerType.Credits), markAnalyzed: false);
@@ -139,7 +139,7 @@ public class OnlineMarkerManagerTests
         _media.GetMarkersAsync(_id).Returns(new List<MediaItemMarker>());
         _provider.Answer = MarkerLookupResult.NotFound();
 
-        (await Manager().LookUpAsync(_id, force: false, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.NotFound);
+        (await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.NotFound);
 
         await _media.DidNotReceiveWithAnyArgs().ReplaceMarkersAsync(default, default!, default);
         await _media.Received(1).SetOnlineMarkersCheckedAtAsync(_id, Arg.Any<DateTime>());
@@ -157,14 +157,14 @@ public class OnlineMarkerManagerTests
         });
         _provider.Answer = MarkerLookupResult.NotFound();
 
-        (await Manager().LookUpAsync(_id, force: true, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.NotFound);
+        (await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.NotFound);
 
         await _media.DidNotReceiveWithAnyArgs().ReplaceMarkersAsync(default, default!, default);
         await _media.Received(1).SetOnlineMarkersCheckedAtAsync(_id, Arg.Any<DateTime>());
     }
 
     [Fact]
-    public async Task A_refresh_puts_the_providers_current_answer_in_place_of_the_last_one()
+    public async Task A_refresh_replaces_the_kinds_it_answers_and_keeps_the_online_markers_it_leaves_out()
     {
         var target = Target();
         target.OnlineMarkersCheckedAt = DateTime.UtcNow.AddDays(-31);
@@ -176,10 +176,25 @@ public class OnlineMarkerManagerTests
         });
         _provider.Answer = Answer(new OnlineSegment { Type = OnlineSegmentType.Credits, Start = TimeSpan.FromMinutes(109) });
 
-        await Manager().LookUpAsync(_id, force: true, TestContext.Current.CancellationToken);
+        await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow, TestContext.Current.CancellationToken);
 
         await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
-            ms.Single().Type == MarkerType.Credits && ms.Single().Start == TimeSpan.FromMinutes(109)), markAnalyzed: false);
+            ms.Count() == 2
+            && ms.Single(m => m.Type == MarkerType.Credits).Start == TimeSpan.FromMinutes(109)
+            && ms.Single(m => m.Type == MarkerType.Intro).End == TimeSpan.FromSeconds(75)), markAnalyzed: false);
+    }
+
+    [Fact]
+    public async Task A_title_whose_length_is_not_known_yet_is_not_asked_or_stamped()
+    {
+        var target = Target();
+        target.Duration = null;
+        _media.GetOnlineMarkerTargetAsync(_id).Returns(target);
+
+        (await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
+
+        _provider.Queries.Should().BeEmpty();
+        await _media.DidNotReceiveWithAnyArgs().SetOnlineMarkersCheckedAtAsync(default, default);
     }
 
     [Fact]
@@ -188,7 +203,7 @@ public class OnlineMarkerManagerTests
         _media.GetOnlineMarkerTargetAsync(_id).Returns(Target());
         _provider.Answer = MarkerLookupResult.Unavailable();
 
-        (await Manager().LookUpAsync(_id, force: false, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Unavailable);
+        (await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Unavailable);
 
         await _media.DidNotReceiveWithAnyArgs().SetOnlineMarkersCheckedAtAsync(default, default);
     }
@@ -197,13 +212,13 @@ public class OnlineMarkerManagerTests
     public async Task A_server_detection_library_or_one_with_both_switches_off_is_never_asked_about()
     {
         _media.GetOnlineMarkerTargetAsync(_id).Returns(Target(MarkerSource.ServerDetection));
-        (await Manager().LookUpAsync(_id, force: true, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
+        (await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
 
         var switchedOff = Target();
         switchedOff.EnableIntroDetection = false;
         switchedOff.EnableCreditsDetection = false;
         _media.GetOnlineMarkerTargetAsync(_id).Returns(switchedOff);
-        (await Manager().LookUpAsync(_id, force: true, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
+        (await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
 
         _provider.Queries.Should().BeEmpty();
     }
@@ -214,17 +229,17 @@ public class OnlineMarkerManagerTests
         var locked = Target();
         locked.LockedFields = ["Markers"];
         _media.GetOnlineMarkerTargetAsync(_id).Returns(locked);
-        (await Manager().LookUpAsync(_id, force: true, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
+        (await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
 
         _media.GetOnlineMarkerTargetAsync(_id).Returns(Target());
         _settings.GetPluginSettingAsync(FakeProvider.ProviderId, "is_enabled").Returns("false");
-        (await Manager().LookUpAsync(_id, force: true, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
+        (await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
 
         _provider.Queries.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task An_already_checked_title_is_only_asked_again_when_forced()
+    public async Task An_asked_title_is_asked_again_only_when_it_was_asked_before_the_cutoff()
     {
         var checkedTarget = Target();
         checkedTarget.OnlineMarkersCheckedAt = DateTime.UtcNow.AddDays(-1);
@@ -232,8 +247,9 @@ public class OnlineMarkerManagerTests
         _media.GetMarkersAsync(_id).Returns(new List<MediaItemMarker>());
         _provider.Answer = MarkerLookupResult.NotFound();
 
-        (await Manager().LookUpAsync(_id, force: false, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
-        (await Manager().LookUpAsync(_id, force: true, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.NotFound);
+        (await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
+        (await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow.AddDays(-2), TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.Skipped);
+        (await Manager().LookUpAsync(_id, askedBefore: DateTime.UtcNow, TestContext.Current.CancellationToken)).Should().Be(OnlineMarkerOutcome.NotFound);
     }
 
     [Fact]
@@ -244,7 +260,7 @@ public class OnlineMarkerManagerTests
         _media.GetOnlineMarkerTargetAsync(_id).Returns(Target());
         _media.GetMarkersAsync(_id).Returns(new List<MediaItemMarker>());
 
-        await Manager(second, first).LookUpAsync(_id, force: false, TestContext.Current.CancellationToken);
+        await Manager(second, first).LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken);
 
         await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
             ms.Single(m => m.Type == MarkerType.Intro).End == TimeSpan.FromSeconds(30)
@@ -269,6 +285,56 @@ public class OnlineMarkerManagerTests
     }
 
     [Fact]
+    public async Task The_sync_stops_after_twenty_titles_in_a_row_get_no_answer()
+    {
+        var ids = Enumerable.Range(0, 30).Select(_ => Guid.NewGuid()).ToList();
+        _media.GetOnlineMarkerSyncTargetIdsAsync(null, Arg.Any<DateTime?>()).Returns(ids);
+        _media.GetDisplayTitlesByIdsAsync(ids).Returns(new Dictionary<Guid, string>());
+        _media.GetOnlineMarkerTargetAsync(Arg.Any<Guid>()).Returns(Target());
+        _provider.Answer = MarkerLookupResult.Unavailable();
+
+        await Manager().SyncAsync(null, TestContext.Current.CancellationToken);
+
+        _provider.Queries.Should().HaveCount(20);
+    }
+
+    [Fact]
+    public async Task The_sync_skips_a_title_asked_since_its_list_was_made()
+    {
+        _settings.GetSettingsAsync().Returns(new ServerSetting { OnlineMarkersRefreshDays = 30 });
+        var ids = new List<Guid> { _id };
+        _media.GetOnlineMarkerSyncTargetIdsAsync(null, Arg.Any<DateTime?>()).Returns(ids);
+        _media.GetDisplayTitlesByIdsAsync(ids).Returns(new Dictionary<Guid, string>());
+        var askedMeanwhile = Target();
+        askedMeanwhile.OnlineMarkersCheckedAt = DateTime.UtcNow;
+        _media.GetOnlineMarkerTargetAsync(_id).Returns(askedMeanwhile);
+
+        await Manager().SyncAsync(null, TestContext.Current.CancellationToken);
+
+        _provider.Queries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_library_scan_queues_a_sync_only_for_an_online_library_with_a_provider_on()
+    {
+        var online = Guid.NewGuid();
+        var detecting = Guid.NewGuid();
+        Libraries(
+            new LibraryMarkerSettingsDto { Id = online, Type = LibraryType.TvShow, MarkerSource = MarkerSource.OnlineOnly, EnableIntroDetection = true },
+            new LibraryMarkerSettingsDto { Id = detecting, Type = LibraryType.TvShow, MarkerSource = MarkerSource.ServerDetection, EnableIntroDetection = true });
+
+        await Manager().QueueSyncIfOnlineAsync(detecting, "Kids");
+        _queue.DidNotReceiveWithAnyArgs().QueueSyncOnlineMarkers(default, default);
+
+        await Manager().QueueSyncIfOnlineAsync(online, "TV");
+        _queue.Received(1).QueueSyncOnlineMarkers(online, "TV");
+
+        _settings.GetPluginSettingAsync(FakeProvider.ProviderId, "is_enabled").Returns("false");
+        await Manager().QueueSyncIfOnlineAsync(online, "TV");
+        _queue.Received(1).QueueSyncOnlineMarkers(online, "TV");
+    }
+
+    [Fact]
     public async Task Sharing_sends_hand_edited_markers_and_marks_them_sent()
     {
         var markerId = Guid.NewGuid();
@@ -282,7 +348,19 @@ public class OnlineMarkerManagerTests
         shared.Should().Be(1);
         sharer.Shared.Single().Segment.Should().BeEquivalentTo(new OnlineSegment { Type = OnlineSegmentType.Intro, Start = TimeSpan.Zero, End = TimeSpan.FromSeconds(80) });
         sharer.Shared.Single().Media.ExternalIds.TmdbId.Should().Be("329865");
-        await _media.Received(1).MarkMarkersSharedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Single() == markerId), Arg.Any<DateTime>());
+        await _media.Received(1).MarkMarkersSharedAsync(Arg.Is<IReadOnlyCollection<MarkerShareCandidateDto>>(ms => ms.Single().MarkerId == markerId), Arg.Any<DateTime>());
+    }
+
+    [Fact]
+    public async Task A_marker_saved_again_under_a_new_id_during_a_run_is_sent_once()
+    {
+        var sharer = new SharingProvider();
+        MarkerShareCandidateDto Candidate() => new() { MarkerId = Guid.NewGuid(), MediaItemId = _id, Type = MarkerType.Intro, Start = TimeSpan.Zero, End = TimeSpan.FromSeconds(80) };
+        _media.GetMarkersToShareAsync(Arg.Any<int>()).Returns(new List<MarkerShareCandidateDto> { Candidate() }, new List<MarkerShareCandidateDto> { Candidate() }, new List<MarkerShareCandidateDto>());
+
+        (await Manager(sharer).ShareAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+
+        sharer.Shared.Should().HaveCount(1);
     }
 
     [Fact]

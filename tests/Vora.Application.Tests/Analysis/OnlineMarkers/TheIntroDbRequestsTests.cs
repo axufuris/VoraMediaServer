@@ -125,6 +125,17 @@ public class TheIntroDbRequestsTests
         credits.Should().BeEquivalentTo(new { Segment = "credits", StartMs = 3_180_000L, EndMs = (long?)null });
     }
 
+    [Theory]
+    [InlineData(EpisodeNumbering.Tvdb, "1399", null)]
+    [InlineData(EpisodeNumbering.Tmdb, null, "121361")]
+    public void An_episode_is_not_shared_without_the_id_its_numbers_belong_to(EpisodeNumbering numbering, string? tmdb, string? tvdb)
+    {
+        var media = new MarkerLookupQuery { IsEpisode = true, ExternalIds = Ids(tmdb, tvdb), Season = 1, Episode = 2, Numbering = numbering, Duration = TimeSpan.FromMinutes(55) };
+
+        TheIntroDbRequests.Submission(new MarkerShareRequest { Media = media, Segment = new OnlineSegment { Type = OnlineSegmentType.Intro, Start = TimeSpan.Zero, End = TimeSpan.FromSeconds(90) } })
+            .Should().BeNull();
+    }
+
     [Fact]
     public void A_movie_is_shared_by_its_tmdb_id_and_an_intro_with_no_end_is_not_shared()
     {
