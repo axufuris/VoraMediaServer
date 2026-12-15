@@ -3156,6 +3156,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("DeviceDefaultConfirmExit")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("DeviceDefaultContinueWatchingTiles")
+                        .HasColumnType("integer");
+
                     b.Property<int>("DeviceDefaultMaxResolution")
                         .HasColumnType("integer");
 

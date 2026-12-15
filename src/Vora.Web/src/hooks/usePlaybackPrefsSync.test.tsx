@@ -18,7 +18,7 @@ vi.mock('./useSignalREvent', () => ({
 }));
 
 const settings = { bitrate: 10, maxResolution: 720, maxAudioChannels: 2, skipBackSeconds: 15, skipForwardSeconds: 5, seekStepSeconds: 15, volumeStepPercent: 10, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true };
-const stored = '{"bitrate":10,"maxResolution":720,"maxAudioChannels":2,"skipBackSeconds":15,"skipForwardSeconds":5,"volumeStepPercent":10,"autoPlayTrailers":true}';
+const stored = '{"bitrate":10,"maxResolution":720,"maxAudioChannels":2,"skipBackSeconds":15,"skipForwardSeconds":5,"volumeStepPercent":10,"autoPlayTrailers":true,"continueWatchingTiles":"Posters"}';
 
 beforeEach(() => {
     localStorage.clear();

@@ -2294,4 +2294,37 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         (await again.MediaItemMarkers.AsNoTracking().Select(k => k.Origin).ToListAsync(cancellationToken)).Should().OnlyContain(o => o == MarkerOrigin.Online);
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).OnlineMarkersRefreshDays.Should().Be(7);
     }
+
+    [Fact]
+    public async Task A_database_on_the_online_markers_migration_draws_Continue_Watching_as_posters_until_an_admin_picks_wide_tiles()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildOnlineMarkersStateAsync(cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultContinueWatchingTiles").And.Contain("OnlineMarkersRefreshDays");
+            await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultAutoPlayTrailers\" = FALSE", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.DeviceDefaultContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Posters);
+            settings.DeviceDefaultAutoPlayTrailers.Should().BeFalse();
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultContinueWatchingTiles\" = 1", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Wide);
+    }
 }

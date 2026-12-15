@@ -3,12 +3,13 @@ using Vora.Application.Analysis;
 using Vora.Application.Settings;
 using Vora.Application.Users;
 using Vora.Application.Users.ViewModels;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Tests.Users;
 
 public class ProfileDeviceSettingsManagerTests
 {
-    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 5, 10, true, false, true, true, false);
+    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 5, 10, true, false, true, true, false, ContinueWatchingTiles.Wide);
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IClientDefaultsManager _defaults = Substitute.For<IClientDefaultsManager>();
@@ -36,7 +37,7 @@ public class ProfileDeviceSettingsManagerTests
     private static SaveProfileDeviceSettingsRequest Request(params string[] deviceIds) => new()
     {
         DeviceIds = deviceIds.Length == 0 ? null : deviceIds.ToList(),
-        Settings = new DeviceSettings(40, 2160, 5, 15, 2, false, false, false, false, true).ToViewModel()
+        Settings = new DeviceSettings(40, 2160, 5, 15, 2, false, false, false, false, true, ContinueWatchingTiles.Posters).ToViewModel()
     };
 
     [Fact]
@@ -46,7 +47,7 @@ public class ProfileDeviceSettingsManagerTests
 
         var playback = await _manager.GetPlaybackAsync(_profileId, "tv");
 
-        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 5, 10, false, false, true, true, false));
+        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 5, 10, false, false, true, true, false, ContinueWatchingTiles.Wide));
         playback.MaxAudioChannels.Should().Be(6);
     }
 
@@ -108,7 +109,24 @@ public class ProfileDeviceSettingsManagerTests
         blob["maxAudioChannels"]!.GetValue<int>().Should().Be(6);
         blob["confirmExit"]!.GetValue<bool>().Should().BeFalse();
         blob["autoPlayTrailers"]!.GetValue<bool>().Should().BeTrue();
+        blob["continueWatchingTiles"]!.GetValue<string>().Should().Be("Posters");
         await _notifier.Received(1).NotifyClientSettingsChangedAsync(_profileId);
+    }
+
+    [Fact]
+    public async Task An_admin_edit_of_one_setting_leaves_the_others_following_the_server_defaults()
+    {
+        var request = new SaveProfileDeviceSettingsRequest
+        {
+            DeviceIds = ["web"],
+            Settings = (ServerDefaults with { Bitrate = 8 }).ToViewModel()
+        };
+
+        await _manager.SaveAsync(_profileId, request);
+
+        JsonNode.Parse(_written!["web"])!.AsObject().Select(property => property.Key).Should().Equal("bitrate");
+        DevicePlaybackBlob.Parse(_written["web"]).Effective(ServerDefaults with { ContinueWatchingTiles = ContinueWatchingTiles.Posters }).Settings
+            .ContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Posters);
     }
 
     [Fact]

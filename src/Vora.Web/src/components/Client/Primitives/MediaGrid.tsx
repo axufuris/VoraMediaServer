@@ -7,6 +7,7 @@ const WIDTH_VAR: Record<MediaCardSize, string> = {
     sm: 'var(--vora-card-w-sm)',
     md: 'var(--vora-card-w-md)',
     lg: 'var(--vora-card-w-lg)',
+    video: 'var(--vora-video-w)',
 };
 
 // A grid track can't be narrower than its minimum, so the dense size needs its
@@ -16,6 +17,7 @@ const MIN_WIDTH_VAR: Record<MediaCardSize, string> = {
     sm: 'var(--vora-card-min-w)',
     md: 'var(--vora-card-min-w)',
     lg: 'var(--vora-card-min-w)',
+    video: 'var(--vora-video-w)',
 };
 
 // The grid counterpart to MediaRow: same card metrics and the same section

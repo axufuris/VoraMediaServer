@@ -231,6 +231,7 @@ public class ServerSetting
     public bool DeviceDefaultSoundOnMove { get; set; } = true;
     public bool DeviceDefaultConfirmExit { get; set; } = true;
     public bool DeviceDefaultAutoPlayTrailers { get; set; } = true;
+    public ContinueWatchingTiles DeviceDefaultContinueWatchingTiles { get; set; } = ContinueWatchingTiles.Posters;
 
     public bool EmailEnabled { get; set; }
     public string? SmtpHost { get; set; }

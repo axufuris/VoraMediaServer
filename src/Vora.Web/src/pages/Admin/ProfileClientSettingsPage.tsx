@@ -85,7 +85,7 @@ export default function ProfileClientSettingsPage() {
                         ) : (
                             <section className="flex flex-col gap-5">
                                 <p className="m-0 text-sm text-[var(--vora-text-muted)]">
-                                    Bitrate and resolution limits, the skip and volume steps and the sounds are kept for each device. A device that has not saved its own follows the server&apos;s defaults.
+                                    Bitrate and resolution limits, the skip and volume steps, the sounds, trailers and the Continue Watching tiles are kept for each device. A device that has not saved its own follows the server&apos;s defaults.
                                     {' '}Give a device a nickname on the <Link to={resolveAdminPath('/admin/devices', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Authorized Devices</Link> page to tell similar ones apart.
                                 </p>
                                 <ProfileDevicesPanel profileId={profileId} serverId={serverId} openDeviceId={openDeviceId} />

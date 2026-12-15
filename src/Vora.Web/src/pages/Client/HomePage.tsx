@@ -22,6 +22,8 @@ import { mediaPath } from '../../utils/mediaPath';
 import { useDialog } from '../../dialogs';
 import { mediaMenuTarget } from '../../components/Media/ItemMenu/mediaItemMenu';
 import { useUnpinnedLibraryIds } from '../../layouts/sidebarItems';
+import { continueWatchingArt } from '../../utils/continueWatchingArt';
+import { useContinueWatchingTiles } from '../../hooks/useContinueWatchingTiles';
 
 type HomeTab = 'overview' | 'forYou' | 'watchlist' | 'collections' | 'playlists';
 
@@ -35,6 +37,7 @@ const readSavedHomeTab = (): HomeTab => {
 function ContinueWatchingRow({ profileId, serverId }: { profileId: string, serverId?: string }) {
     const navigate = useNavigate();
     const dialog = useDialog();
+    const tiles = useContinueWatchingTiles(serverId);
     const [items, setItems] = useState<ContinueWatchingItem[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -79,7 +82,7 @@ function ContinueWatchingRow({ profileId, serverId }: { profileId: string, serve
         }
     };
 
-    if (loading) return <div className="vora-skeleton mx-8 mb-8 h-48" />;
+    if (loading || tiles === null) return <div className="vora-skeleton mx-8 mb-8 h-48" />;
     if (items.length === 0) return null;
 
     return (
@@ -88,11 +91,15 @@ function ContinueWatchingRow({ profileId, serverId }: { profileId: string, serve
                 const percent = item.resumePositionSeconds && item.durationSeconds
                     ? Math.min(100, Math.max(0, (item.resumePositionSeconds / item.durationSeconds) * 100))
                     : 0;
+                const art = continueWatchingArt(item, tiles);
                 return (
                     <MediaRowItem key={item.id}>
                         <MediaCard
                             item={item}
-                            imageUrl={item.posterUrl ?? item.backgroundUrl}
+                            imageUrl={art.imageUrl}
+                            imageFit={art.imageFit}
+                            shape={art.shape}
+                            size={art.size}
                             progressPercent={percent}
                             onClick={() => navigate(mediaPath(item, serverId))}
                             menu={mediaMenuTarget(item, serverId, { onChanged: () => fetchItems(true) })}

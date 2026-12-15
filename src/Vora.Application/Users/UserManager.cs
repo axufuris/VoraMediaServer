@@ -293,8 +293,14 @@ public class UserManager(
     public Task<string?> GetProfileDevicePlaybackPrefsAsync(Guid profileId, string deviceId) =>
         repository.GetProfileDevicePlaybackPrefsAsync(profileId, deviceId);
 
-    public Task SaveProfileDeviceSettingsAsync(Guid profileId, string deviceId, string? playbackPrefs, string? iptvPrefsJson) =>
-        repository.SaveProfileDeviceSettingsAsync(profileId, deviceId, playbackPrefs, iptvPrefsJson);
+    public async Task SaveProfileDeviceSettingsAsync(Guid profileId, string deviceId, string? playbackPrefs, string? iptvPrefsJson)
+    {
+        var playback = playbackPrefs is null
+            ? null
+            : DevicePlaybackBlob.Parse(await repository.GetProfileDevicePlaybackPrefsAsync(profileId, deviceId))
+                .Underneath(playbackPrefs, await clientDefaults.GetDeviceDefaultsAsync());
+        await repository.SaveProfileDeviceSettingsAsync(profileId, deviceId, playback, iptvPrefsJson);
+    }
 
     public Task<string?> GetProfileDeviceDiscoveryLayoutAsync(Guid profileId, string deviceId) =>
         repository.GetProfileDeviceDiscoveryLayoutAsync(profileId, deviceId);

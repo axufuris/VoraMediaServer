@@ -9,6 +9,9 @@ import { SidebarItemsContext, type SidebarItems } from '../../layouts/sidebarIte
 import { StorageKeys } from '../../utils/storageKeys';
 import { serverVault } from '../../utils/serverVault';
 import { clearApiClientCache } from '../../api/client';
+import { markPlaybackPrefsUnread } from '../../utils/playbackPrefs';
+import { announcePlaybackPrefsChanged } from '../../utils/playbackPrefsEvents';
+import { act } from 'react';
 
 const mocks = vi.hoisted(() => ({
     getActiveLists: vi.fn(),
@@ -70,6 +73,7 @@ beforeEach(() => {
     sessionStorage.clear();
     localStorage.setItem(StorageKeys.profileToken, tokenFor('profile-1'));
     localStorage.setItem(StorageKeys.deviceId, 'device-1');
+    localStorage.setItem('playback_prefs_profile-1_device-1', JSON.stringify({ continueWatchingTiles: 'Posters' }));
     vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     mocks.getActiveLists.mockResolvedValue([{ id: 'list-1', title: 'Recently Added Movies & Shows', displayOrder: 0, source: 'Library' }]);
     mocks.getHomeLayout.mockResolvedValue(null);
@@ -150,6 +154,7 @@ describe('HomePage on a second server', () => {
         serverVault.setActiveServerId('home');
         localStorage.setItem('client_home_layout_profile-1_device-1', hiddenRow);
         localStorage.setItem('client_home_layout_profile-2_device-1', shownRow);
+        localStorage.setItem('playback_prefs_profile-2_device-1', JSON.stringify({ continueWatchingTiles: 'Posters' }));
     });
 
     it("asks for Continue Watching and the home layout with that server's own profile", async () => {
@@ -183,5 +188,45 @@ describe('HomePage on a second server', () => {
         expect(mocks.getContinueWatching).toHaveBeenCalledWith('profile-1', 'home');
         expect(mocks.getHomeLayout).toHaveBeenCalledWith('profile-1', 'device-1', 'home');
         expect(screen.queryByText('Recently Added Movies & Shows')).toBeNull();
+    });
+});
+
+describe('how Continue Watching is drawn on this device', () => {
+    const episode: ContinueWatchingItem = {
+        id: 'e1', title: 'Jinchu', type: 'Episode', tvShowTitle: 'Shogun', seasonNumber: 1, episodeNumber: 3,
+        posterUrl: '/show-poster.jpg', backgroundUrl: '/show-backdrop.jpg', stillUrl: '/still.jpg', resumePositionSeconds: 600, durationSeconds: 3000,
+    };
+
+    it('draws posters on a device the server says draws posters', async () => {
+        mocks.getContinueWatching.mockResolvedValue([episode]);
+        render(page(sidebar([])));
+
+        expect((await screen.findByAltText('Shogun')).getAttribute('src')).toBe('/show-poster.jpg');
+    });
+
+    it('waits for the server on a device with nothing stored, and draws posters when the server cannot be asked', async () => {
+        localStorage.setItem(StorageKeys.deviceId, 'device-new');
+        mocks.getContinueWatching.mockResolvedValue([episode]);
+        render(page(sidebar([])));
+
+        await waitFor(() => expect(mocks.getContinueWatching).toHaveBeenCalled());
+        expect(screen.queryByAltText('Shogun')).toBeNull();
+
+        act(() => {
+            markPlaybackPrefsUnread('profile-1', 'device-new');
+            announcePlaybackPrefsChanged();
+        });
+        expect((await screen.findByAltText('Shogun')).getAttribute('src')).toBe('/show-poster.jpg');
+    });
+
+    it("draws the episode's own still on a wide tile when this device uses wide tiles", async () => {
+        localStorage.setItem('playback_prefs_profile-1_device-1', JSON.stringify({ continueWatchingTiles: 'Wide' }));
+        mocks.getContinueWatching.mockResolvedValue([episode]);
+        render(page(sidebar([])));
+
+        const art = await screen.findByAltText('Shogun');
+        expect(art.getAttribute('src')).toBe('/still.jpg');
+        expect(art.parentElement?.style.aspectRatio).toBe('16 / 9');
+        expect(screen.getByText('Jinchu')).toBeTruthy();
     });
 });

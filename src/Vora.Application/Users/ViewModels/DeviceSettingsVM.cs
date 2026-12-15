@@ -1,3 +1,5 @@
+using Vora.Domain.Enums;
+
 namespace Vora.Application.Users.ViewModels;
 
 public class DeviceSettingsVM
@@ -15,4 +17,5 @@ public class DeviceSettingsVM
     // the field leaves the device asking before Back closes the app.
     public bool ConfirmExit { get; set; } = true;
     public bool AutoPlayTrailers { get; set; } = true;
+    public ContinueWatchingTiles ContinueWatchingTiles { get; set; } = ContinueWatchingTiles.Posters;
 }

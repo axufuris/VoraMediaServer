@@ -110,6 +110,8 @@ export interface SaveClientSettingsRequest {
     librarySort?: LibrarySortVM;
 }
 
+export type ContinueWatchingTiles = 'Posters' | 'Wide';
+
 export interface DeviceSettingsVM {
     bitrate: number;
     maxResolution: number;
@@ -121,6 +123,7 @@ export interface DeviceSettingsVM {
     soundOnMove: boolean;
     confirmExit: boolean;
     autoPlayTrailers: boolean;
+    continueWatchingTiles: ContinueWatchingTiles;
 }
 
 export interface ProfileDeviceVM {

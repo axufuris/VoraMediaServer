@@ -34,6 +34,21 @@ describe('MediaCard', () => {
         expect(img.src).toContain('/img/poster.jpg');
     });
 
+    it('draws a poster on a wide tile whole, over a blurred copy that screen readers skip', () => {
+        const { container } = render(<MediaCard {...defaults} imageUrl="/img/poster.jpg" imageFit="portrait" shape="still" />);
+        const images = Array.from(container.querySelectorAll('img'));
+        expect(images).toHaveLength(2);
+        expect(images[0].getAttribute('aria-hidden')).toBe('true');
+        expect(images[0].getAttribute('alt')).toBe('');
+        expect(screen.getByRole('img', { name: 'Test Title' }).className).toContain('object-contain');
+    });
+
+    it('falls back to the placeholder when a poster on a wide tile fails to load', () => {
+        const { container } = render(<MediaCard {...defaults} imageUrl="/img/poster.jpg" imageFit="portrait" shape="still" />);
+        fireEvent.error(screen.getByRole('img', { name: 'Test Title' }));
+        expect(container.querySelector('img')).toBeNull();
+    });
+
     it('renders the branded placeholder (no img element) when no imageUrl', () => {
         const { container } = render(<MediaCard {...defaults} />);
         expect(container.querySelector('img')).toBeNull();

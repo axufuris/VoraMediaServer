@@ -61,7 +61,7 @@ export default function ClientDefaultsPage() {
                         <section className="vora-card p-6">
                             <h2 className="m-0 mb-1 text-base font-semibold text-[var(--vora-text-primary)]">Devices that have not set their own</h2>
                             <p className="m-0 mb-6 text-sm text-[var(--vora-text-muted)]">
-                                Bitrate and resolution limits, the skip and volume steps and the sounds are kept for each device. A device that has not saved its own follows these, so a change here reaches those devices straight away, and a device keeps its own once it saves.
+                                Bitrate and resolution limits, the skip and volume steps, the sounds, trailers and the Continue Watching tiles are kept for each device. A device that has not saved its own follows these, so a change here reaches those devices straight away, and a device keeps its own once it saves. The Continue Watching tiles follow these until someone picks a style on the device itself.
                             </p>
                             <DeviceSettingsEditor settings={settings.device} saveLabel="Save device defaults" onSave={saveDevice} />
                         </section>
