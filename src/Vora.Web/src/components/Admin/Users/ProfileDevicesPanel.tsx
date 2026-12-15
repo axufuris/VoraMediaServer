@@ -18,7 +18,7 @@ const labelOf = (choices: readonly { value: number; label: string }[], value: nu
     choices.find(choice => choice.value === value)?.label ?? String(value);
 
 function deviceSummary(settings: DeviceSettingsVM): string {
-    return `${labelOf(BITRATE_CHOICES, settings.bitrate)} · ${labelOf(RESOLUTION_CHOICES, settings.maxResolution)} · skip ${settings.seekStepSeconds} s · volume ${settings.volumeStepPercent}%`;
+    return `${labelOf(BITRATE_CHOICES, settings.bitrate)} · ${labelOf(RESOLUTION_CHOICES, settings.maxResolution)} · back ${settings.skipBackSeconds} s, forward ${settings.skipForwardSeconds} s · volume ${settings.volumeStepPercent}%`;
 }
 
 const displayName = (device: ProfileDeviceVM) => device.nickname.trim() || device.name;

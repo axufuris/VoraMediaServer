@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Media.SmartPlaylists;
@@ -16,9 +18,9 @@ public enum MusicResumeSaveOutcome
 
 public interface IMusicResumeManager
 {
-    Task<MusicResumeSaveOutcome> SaveAsync(Guid profileId, MusicPlaySource source, Guid? sourceId, IReadOnlyList<Guid> trackIds, int index);
+    Task<MusicResumeSaveOutcome> SaveAsync(Guid profileId, MusicPlaySource source, Guid? sourceId, string? sourceName, IReadOnlyList<Guid> trackIds, int index, double positionSeconds);
     Task<List<MusicResumeItemVM>> GetItemsAsync(Guid profileId, PlaylistAccessFilter access, int limit);
-    Task<MusicResumeQueueVM?> GetQueueAsync(Guid profileId, MusicAccessFilter access, MusicPlaySource source, Guid? sourceId);
+    Task<MusicResumeQueueVM?> GetQueueAsync(Guid profileId, MusicAccessFilter access, MusicPlaySource source, Guid? sourceId, string? sourceName);
 }
 
 public class MusicResumeManager(
@@ -31,11 +33,15 @@ public class MusicResumeManager(
     public const int DefaultLimit = 10;
     public const int MaxLimit = 20;
 
-    public async Task<MusicResumeSaveOutcome> SaveAsync(Guid profileId, MusicPlaySource source, Guid? sourceId, IReadOnlyList<Guid> trackIds, int index)
+    public async Task<MusicResumeSaveOutcome> SaveAsync(Guid profileId, MusicPlaySource source, Guid? sourceId, string? sourceName, IReadOnlyList<Guid> trackIds, int index, double positionSeconds)
     {
         if (!Enum.IsDefined(source)) return MusicResumeSaveOutcome.Invalid;
 
-        var key = KeyOf(source, sourceId);
+        var name = source == MusicPlaySource.Mood ? NameOf(sourceName) : null;
+        if (name?.Length > MusicResumeLimits.MaxSourceName) return MusicResumeSaveOutcome.Invalid;
+        if (source == MusicPlaySource.Mood && trackIds.Count > 0 && name == null) return MusicResumeSaveOutcome.Invalid;
+
+        var key = name == null ? KeyOf(source, sourceId) : MoodKey(name);
         if (source != MusicPlaySource.None && key == Guid.Empty) return MusicResumeSaveOutcome.Invalid;
         if (trackIds.Count > MusicResumeLimits.MaxAccepted) return MusicResumeSaveOutcome.Invalid;
 
@@ -49,7 +55,7 @@ public class MusicResumeManager(
         if (index < 0 || index >= trackIds.Count) return MusicResumeSaveOutcome.Invalid;
 
         var (window, windowIndex) = Window(trackIds, index);
-        await points.SaveAsync(profileId, source, key, window, windowIndex);
+        await points.SaveAsync(profileId, source, key, name, window, windowIndex, Position(positionSeconds));
         await NotifyAsync(profileId);
         return MusicResumeSaveOutcome.Saved;
     }
@@ -75,6 +81,21 @@ public class MusicResumeManager(
 
             var item = From(tile);
             if (item.Kind != RecentlyPlayedKind.Track) item.Subtitle = current.Title;
+            if (point.Source == MusicPlaySource.Artist)
+            {
+                var artist = await music.GetArtistByIdAsync(point.SourceId, access.Music);
+                if (artist == null) continue;
+                item.Title = artist.Name;
+                item.Subtitle = current.Title;
+                item.ArtworkUrl = artist.ArtworkUrl ?? item.ArtworkUrl;
+            }
+            else if (point.Source == MusicPlaySource.Mood)
+            {
+                if (point.SourceName == null) continue;
+                item.Title = point.SourceName;
+                item.Subtitle = current.Title;
+                item.SourceName = point.SourceName;
+            }
             item.PlayedAt = point.UpdatedAt;
             item.Source = point.Source;
             item.SourceId = point.Source == MusicPlaySource.None ? null : point.SourceId;
@@ -85,9 +106,10 @@ public class MusicResumeManager(
         return items;
     }
 
-    public async Task<MusicResumeQueueVM?> GetQueueAsync(Guid profileId, MusicAccessFilter access, MusicPlaySource source, Guid? sourceId)
+    public async Task<MusicResumeQueueVM?> GetQueueAsync(Guid profileId, MusicAccessFilter access, MusicPlaySource source, Guid? sourceId, string? sourceName)
     {
-        var key = KeyOf(source, sourceId);
+        var name = source == MusicPlaySource.Mood ? NameOf(sourceName) : null;
+        var key = name == null ? KeyOf(source, sourceId) : MoodKey(name);
         if (!Enum.IsDefined(source) || (source != MusicPlaySource.None && key == Guid.Empty)) return null;
 
         var point = await points.GetAsync(profileId, source, key);
@@ -99,20 +121,34 @@ public class MusicResumeManager(
         var liked = await music.GetLikedTrackIdsAsync(profileId, found.Keys);
         var tracks = new List<ArtistTrackVM>();
         int? startAt = null;
+        var startsOnSavedSong = false;
         for (var i = 0; i < point.TrackIds.Count; i++)
         {
             if (!found.TryGetValue(point.TrackIds[i], out var track)) continue;
-            if (startAt == null && i >= point.TrackIndex) startAt = tracks.Count;
+            if (startAt == null && i >= point.TrackIndex)
+            {
+                startAt = tracks.Count;
+                startsOnSavedSong = i == point.TrackIndex;
+            }
             tracks.Add(MusicManager.ToArtistTrack(track, liked.Contains(track.Id)));
         }
 
+        var (index, place) = ResumePlace(tracks, startAt ?? 0, startsOnSavedSong ? point.PositionSeconds : 0);
         return new MusicResumeQueueVM
         {
             Source = source,
             SourceId = source == MusicPlaySource.None ? null : key,
-            Index = startAt ?? 0,
+            Index = index,
+            PositionSeconds = place,
             Tracks = tracks
         };
+    }
+
+    internal static (int Index, double PositionSeconds) ResumePlace(IReadOnlyList<ArtistTrackVM> tracks, int index, double positionSeconds)
+    {
+        if (index >= tracks.Count || positionSeconds < MusicResumeLimits.MinimumPlaceSeconds) return (index, 0);
+        if (tracks[index].DurationSeconds is not { } duration || positionSeconds <= duration - MusicResumeLimits.EndAllowanceSeconds) return (index, positionSeconds);
+        return index + 1 < tracks.Count ? (index + 1, 0) : (index, 0);
     }
 
     internal static (List<Guid> Ids, int Index) Window(IReadOnlyList<Guid> ids, int index)
@@ -122,6 +158,15 @@ public class MusicResumeManager(
         var start = Math.Min(Math.Max(0, index - MusicResumeLimits.LookBehind), ids.Count - MusicResumeLimits.MaxQueue);
         return (ids.Skip(start).Take(MusicResumeLimits.MaxQueue).ToList(), index - start);
     }
+
+    internal static double Position(double seconds) =>
+        double.IsFinite(seconds) && seconds > 0 ? Math.Round(Math.Min(seconds, MusicResumeLimits.MaxPositionSeconds), 1) : 0;
+
+    internal static Guid MoodKey(string mood) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes("mood:" + mood.ToLowerInvariant())).AsSpan(0, 16));
+
+    private static string? NameOf(string? sourceName) =>
+        string.IsNullOrWhiteSpace(sourceName) ? null : sourceName.Trim();
 
     private static Guid KeyOf(MusicPlaySource source, Guid? sourceId) =>
         source == MusicPlaySource.None ? Guid.Empty : sourceId.GetValueOrDefault();

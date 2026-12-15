@@ -56,27 +56,30 @@ it('saves a 5.1 override for this profile and device', async () => {
     expect(profileDeviceSettingsService.saveClientSettings).toHaveBeenCalledWith('profile', 'device', { playbackPrefs: saved }, 'server');
 });
 
-it('offers the arrow-key steps, 10 seconds and 5% until changed', () => {
+it('offers the steps, back 10 seconds, forward 30 and 5% until changed', () => {
     renderTab(<PlaybackTab activeProfileId="profile" onSaved={vi.fn()} />);
 
-    expect(screen.getByLabelText('Left and Right skip')).toHaveValue('10');
+    expect(screen.getByLabelText('Skip back')).toHaveValue('10');
+    expect(screen.getByLabelText('Skip forward')).toHaveValue('30');
     expect(screen.getByLabelText('Up and Down change volume by')).toHaveValue('5');
 });
 
-it('saves the arrow-key steps with the other playback settings and keeps the existing ones', async () => {
+it('saves the steps with the other playback settings and keeps the existing ones', async () => {
     localStorage.setItem(StorageKeys.deviceId, 'device');
     localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2 }));
     const onSaved = vi.fn();
     renderTab(<PlaybackTab activeProfileId="profile" onSaved={onSaved} />);
     await waitFor(() => expect(screen.getByLabelText('Audio output')).toHaveValue('2'));
 
-    fireEvent.change(screen.getByLabelText('Left and Right skip'), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Skip back'), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Skip forward'), { target: { value: '15' } });
     fireEvent.change(screen.getByLabelText('Up and Down change volume by'), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
 
     const saved = JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}');
-    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, seekStepSeconds: 30, volumeStepPercent: 10, autoPlayTrailers: true });
+    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 10, autoPlayTrailers: true });
+    expect(JSON.parse(vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs ?? '{}')).toEqual(saved);
 });
 
 it('saves trailers switched off for this profile and device with the other playback settings', async () => {
@@ -96,18 +99,19 @@ it('saves trailers switched off for this profile and device with the other playb
 
 it('shows trailers off when the server says this device has them off', async () => {
     localStorage.setItem(StorageKeys.deviceId, 'device');
-    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, seekStepSeconds: 10, volumeStepPercent: 5, autoPlayTrailers: false }));
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, autoPlayTrailers: false }));
     renderTab(<PlaybackTab activeProfileId="profile" onSaved={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByLabelText('Auto-play trailers')).not.toBeChecked());
 });
 
-it('shows the saved arrow-key steps when the tab opens', async () => {
+it('shows the saved steps when the tab opens', async () => {
     localStorage.setItem(StorageKeys.deviceId, 'device');
-    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ seekStepSeconds: 5, volumeStepPercent: 2 }));
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ skipBackSeconds: 5, skipForwardSeconds: 15, volumeStepPercent: 2 }));
     renderTab(<PlaybackTab activeProfileId="profile" onSaved={vi.fn()} />);
 
-    await waitFor(() => expect(screen.getByLabelText('Left and Right skip')).toHaveValue('5'));
+    await waitFor(() => expect(screen.getByLabelText('Skip back')).toHaveValue('5'));
+    expect(screen.getByLabelText('Skip forward')).toHaveValue('15');
     expect(screen.getByLabelText('Up and Down change volume by')).toHaveValue('2');
 });
 
@@ -123,7 +127,7 @@ it('sends only the playback settings, so a save never carries the Live TV prefer
 
 it('says so when the server cannot be reached, and keeps what this device had', async () => {
     localStorage.setItem(StorageKeys.deviceId, 'device');
-    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, seekStepSeconds: 10, volumeStepPercent: 5 }));
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5 }));
     vi.mocked(profileDeviceSettingsService.saveClientSettings).mockRejectedValueOnce(new Error('offline'));
     const onSaved = vi.fn();
     renderTab(<PlaybackTab activeProfileId="profile" serverId="server" onSaved={onSaved} />);
@@ -139,18 +143,20 @@ it('says so when the server cannot be reached, and keeps what this device had', 
 
 it('follows the settings when the server changes them, until something has been edited', async () => {
     localStorage.setItem(StorageKeys.deviceId, 'device');
-    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, seekStepSeconds: 10, volumeStepPercent: 5 }));
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5 }));
     renderTab(<PlaybackTab activeProfileId="profile" onSaved={vi.fn()} />);
 
-    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, seekStepSeconds: 30, volumeStepPercent: 5 }));
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 30, skipForwardSeconds: 5, volumeStepPercent: 5 }));
     announcePlaybackPrefsChanged();
-    await waitFor(() => expect(screen.getByLabelText('Left and Right skip')).toHaveValue('30'));
+    await waitFor(() => expect(screen.getByLabelText('Skip back')).toHaveValue('30'));
+    expect(screen.getByLabelText('Skip forward')).toHaveValue('5');
 
     fireEvent.change(screen.getByLabelText('Up and Down change volume by'), { target: { value: '10' } });
-    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, seekStepSeconds: 5, volumeStepPercent: 2 }));
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 5, skipForwardSeconds: 10, volumeStepPercent: 2 }));
     announcePlaybackPrefsChanged();
     await Promise.resolve();
-    expect(screen.getByLabelText('Left and Right skip')).toHaveValue('30');
+    expect(screen.getByLabelText('Skip back')).toHaveValue('30');
+    expect(screen.getByLabelText('Skip forward')).toHaveValue('5');
     expect(screen.getByLabelText('Up and Down change volume by')).toHaveValue('10');
 });
 

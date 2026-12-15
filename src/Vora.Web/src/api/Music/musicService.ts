@@ -1,4 +1,5 @@
-import { apiClient, getResponseStatus } from '../client';
+import { apiClient, getResponseStatus, sendWhileLeaving } from '../client';
+import type { SmartListEntry } from '../Collections/smartListService';
 
 // Where an artist, album or song's listener and play figures came from, so the badge beside them names the right service.
 export type PopularitySource = 'ListenBrainz' | 'LastFm';
@@ -115,10 +116,17 @@ export interface TrackVM {
 // playlist or a mix (AI playlists are mixes) once, and any other play as its song.
 export type MusicPlaySource = 'Album' | 'Playlist' | 'SmartPlaylist' | 'Mix';
 
+// What a queue was started from. A play is recorded only with the first four
+// (Recently Played and the play history); Artist and Mood exist for Continue
+// Listening, a mood's id being its name.
+export type MusicQueueSource = MusicPlaySource | 'Artist' | 'Mood';
+
 export interface MusicSource {
-    type: MusicPlaySource;
+    type: MusicQueueSource;
     id: string;
 }
+
+const RECORDED_SOURCES: ReadonlySet<MusicQueueSource> = new Set<MusicPlaySource>(['Album', 'Playlist', 'SmartPlaylist', 'Mix']);
 
 export type RecentlyPlayedKind = 'Track' | 'Playlist' | 'SmartPlaylist' | 'Mix';
 
@@ -137,11 +145,19 @@ export interface RecentlyPlayedItemVM {
     track?: ArtistTrackVM | null;
 }
 
-export type MusicResumeSource = MusicPlaySource | 'None';
+export type MusicResumeSource = MusicQueueSource | 'None';
+
+// Which Continue Listening point: a source and its id, or for a mood its name.
+export interface MusicResumeTarget {
+    source: MusicResumeSource;
+    sourceId?: string | null;
+    sourceName?: string | null;
+}
 
 export interface MusicResumeItemVM extends RecentlyPlayedItemVM {
     source: MusicResumeSource;
     sourceId?: string | null;
+    sourceName?: string | null;
     trackIndex: number;
 }
 
@@ -149,14 +165,17 @@ export interface MusicResumeQueueVM {
     source: MusicResumeSource;
     sourceId?: string | null;
     index: number;
+    positionSeconds?: number;
     tracks: ArtistTrackVM[];
 }
 
 export interface MusicResumeSave {
     source: MusicResumeSource;
     sourceId?: string;
+    sourceName?: string;
     trackIds: string[];
     index: number;
+    positionSeconds?: number;
 }
 
 const serversWithoutResume = new Set<string>();
@@ -768,7 +787,7 @@ export const musicService = {
     },
 
     recordPlay: async (trackId: string, durationListenedSeconds: number, completed: boolean, serverId?: string, source?: MusicSource): Promise<RecordPlayResponse> => {
-        const body = source
+        const body = source && RECORDED_SOURCES.has(source.type)
             ? { durationListenedSeconds, completed, source: source.type, sourceId: source.id }
             : { durationListenedSeconds, completed };
         const response = await apiClient.post<RecordPlayResponse>(`/music/tracks/${trackId}/played`, body, { serverId });
@@ -777,10 +796,10 @@ export const musicService = {
 
     // Continue Listening: where each music queue the profile left off stopped,
     // newest first. A server without the endpoint answers an empty list.
-    getResumeItems: async (limit?: number, serverId?: string): Promise<MusicResumeItemVM[]> => {
+    getContinueListening: async (limit?: number, serverId?: string): Promise<SmartListEntry[]> => {
         if (serversWithoutResume.has(resumeKey(serverId))) return [];
         try {
-            const response = await apiClient.get<MusicResumeItemVM[]>(`/music/resume`, { params: limit ? { limit } : undefined, serverId });
+            const response = await apiClient.get<SmartListEntry[]>(`/music/continue-listening`, { params: limit ? { limit } : undefined, serverId });
             return response.data;
         } catch (err: unknown) {
             if (!hasNoResumeEndpoint(err)) throw err;
@@ -789,9 +808,10 @@ export const musicService = {
         }
     },
 
-    getResumeQueue: async (source: MusicResumeSource, sourceId: string | undefined, serverId?: string): Promise<MusicResumeQueueVM | null> => {
+    getResumeQueue: async (source: MusicResumeSource, sourceId: string | undefined, serverId?: string, sourceName?: string): Promise<MusicResumeQueueVM | null> => {
         try {
-            const response = await apiClient.get<MusicResumeQueueVM>(`/music/resume/queue`, { params: { source, sourceId }, serverId });
+            const params = sourceName ? { source, sourceId, sourceName } : { source, sourceId };
+            const response = await apiClient.get<MusicResumeQueueVM>(`/music/resume/queue`, { params, serverId });
             return response.data;
         } catch (err: unknown) {
             if (getResponseStatus(err) === 404) return null;
@@ -808,6 +828,19 @@ export const musicService = {
         } catch (err: unknown) {
             if (hasNoResumeEndpoint(err)) serversWithoutResume.add(resumeKey(serverId));
         }
+    },
+
+    // The last save as the page reloads or closes, which an ordinary request
+    // would not survive.
+    saveResumeWhileLeaving: (save: MusicResumeSave, serverId?: string): void => {
+        if (serversWithoutResume.has(resumeKey(serverId))) return;
+        sendWhileLeaving('PUT', '/music/resume', save, serverId);
+    },
+
+    // Takes one point off Continue Listening. Unlike a save it reports a
+    // failure, because the person asked for it and should hear if it did not happen.
+    hideResume: async (source: MusicResumeSource, sourceId: string | null | undefined, serverId?: string): Promise<void> => {
+        await apiClient.put(`/music/resume`, { source, sourceId: sourceId ?? undefined, trackIds: [], index: 0 }, { serverId });
     },
 
     // For You's Recently Played row, newest first.

@@ -124,7 +124,7 @@ describe('music now playing', () => {
         expect(screen.getByRole('button', { name: 'Shuffle: off' })).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('scrubs by the seek step on Left and Right on the seek bar, and leaves Shift+arrows to the player keys', () => {
+    it('scrubs by the skip steps on Left and Right on the seek bar, and leaves Shift+arrows to the player keys', () => {
         getTrackLyrics.mockResolvedValue(null);
         const value = player();
         renderScreen(value);
@@ -136,12 +136,12 @@ describe('music now playing', () => {
         expect(value.seek).not.toHaveBeenCalled();
         fireEvent.keyUp(bar, { key: 'ArrowRight' });
         expect(value.seek).toHaveBeenCalledTimes(1);
-        expect(value.seek).toHaveBeenCalledWith(50);
+        expect(value.seek).toHaveBeenCalledWith(90);
         expect(bar).toHaveFocus();
 
         fireEvent.keyDown(bar, { key: 'ArrowRight', shiftKey: true });
         fireEvent.keyUp(bar, { key: 'ArrowRight', shiftKey: true });
-        expect(value.skipForward).toHaveBeenCalledWith(10);
+        expect(value.skipForward).toHaveBeenCalledWith(30);
         expect(value.seek).toHaveBeenCalledTimes(1);
     });
 
@@ -208,7 +208,7 @@ describe('music now playing', () => {
         fireEvent.keyDown(window, { key: 'ArrowLeft', shiftKey: true });
         fireEvent.keyDown(window, { key: 'ArrowUp', shiftKey: true });
 
-        expect(value.skipForward).toHaveBeenCalledWith(10);
+        expect(value.skipForward).toHaveBeenCalledWith(30);
         expect(value.skipBackward).toHaveBeenCalledWith(10);
         expect(value.setVolume).toHaveBeenCalledWith(0.85);
     });

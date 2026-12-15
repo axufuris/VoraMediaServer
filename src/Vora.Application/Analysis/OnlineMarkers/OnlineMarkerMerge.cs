@@ -51,25 +51,28 @@ public static class OnlineMarkerMerge
         var handEdited = stored.Where(m => m.Origin == MarkerOrigin.Manual).ToList();
         var handEditedTypes = handEdited.Select(m => m.Type).ToHashSet();
         var onlineKept = online.Where(m => !handEditedTypes.Contains(m.Type)).ToList();
-        var takenTypes = handEditedTypes.Concat(onlineKept.Select(m => m.Type)).ToHashSet();
+        var answeredTypes = onlineKept.Select(m => m.Type).ToHashSet();
+        var earlierOnline = stored
+            .Where(m => m.Origin == MarkerOrigin.Online && !handEditedTypes.Contains(m.Type) && !answeredTypes.Contains(m.Type))
+            .ToList();
+        var takenTypes = handEditedTypes.Concat(answeredTypes).Concat(earlierOnline.Select(m => m.Type)).ToHashSet();
 
         var detected = stored
             .Where(m => m.Origin == MarkerOrigin.Detected && !takenTypes.Contains(m.Type))
             .ToList();
 
-        return Ordered(handEdited.Concat(onlineKept).Concat(detected));
+        return Ordered(handEdited.Concat(onlineKept).Concat(earlierOnline).Concat(detected));
     }
 
     public static List<MediaItemMarker> WithDetected(IReadOnlyList<MediaItemMarker> stored, IReadOnlyList<MediaItemMarker> detected, bool keepOnline)
     {
-        if (!keepOnline) return Ordered(detected);
-        var kept = stored.Where(m => m.Origin == MarkerOrigin.Online).ToList();
+        var kept = KeptFromDetection(stored, keepOnline);
         var keptTypes = kept.Select(m => m.Type).ToHashSet();
         return Ordered(kept.Concat(detected.Where(m => !keptTypes.Contains(m.Type))));
     }
 
-    public static bool Has(IEnumerable<MediaItemMarker> markers, MarkerType type, MarkerOrigin origin) =>
-        markers.Any(m => m.Type == type && m.Origin == origin);
+    public static List<MediaItemMarker> KeptFromDetection(IEnumerable<MediaItemMarker> stored, bool keepOnline) =>
+        stored.Where(m => m.Origin == MarkerOrigin.Manual || (keepOnline && m.Origin == MarkerOrigin.Online)).ToList();
 
     private static List<MediaItemMarker> Ordered(IEnumerable<MediaItemMarker> markers) =>
         markers.OrderBy(m => m.Start).ThenBy(m => m.Type).ToList();

@@ -1,13 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readAutoPlayTrailers, serializePlaybackPrefs, storePlaybackPrefs, type StoredPlaybackPrefs } from './playbackPrefs';
+import { readAutoPlayTrailers, serializePlaybackPrefs, storePlaybackPrefs, storedPlaybackPrefsOf, type StoredPlaybackPrefs } from './playbackPrefs';
 
-const prefs: StoredPlaybackPrefs = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, seekStepSeconds: 30, volumeStepPercent: 2, autoPlayTrailers: true };
+const prefs: StoredPlaybackPrefs = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 2, autoPlayTrailers: true };
 
 beforeEach(() => localStorage.clear());
 
 describe('playback prefs kept on this device', () => {
-    it('are the six settings the readers look for, in one order', () => {
-        expect(serializePlaybackPrefs(prefs)).toBe('{"bitrate":20,"maxResolution":1080,"maxAudioChannels":6,"seekStepSeconds":30,"volumeStepPercent":2,"autoPlayTrailers":true}');
+    it('are the seven settings the readers look for, in one order', () => {
+        expect(serializePlaybackPrefs(prefs)).toBe('{"bitrate":20,"maxResolution":1080,"maxAudioChannels":6,"skipBackSeconds":30,"skipForwardSeconds":15,"volumeStepPercent":2,"autoPlayTrailers":true}');
+    });
+
+    it('take skip back and forward from the server, or the one step an older server sends as both unless it is 10', () => {
+        const server = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, volumeStepPercent: 2, autoPlayTrailers: true };
+
+        expect(storedPlaybackPrefsOf({ ...server, skipBackSeconds: 30, skipForwardSeconds: 15, seekStepSeconds: 30 })).toEqual(prefs);
+        expect(storedPlaybackPrefsOf({ ...server, seekStepSeconds: 5 })).toEqual({ ...prefs, skipBackSeconds: 5, skipForwardSeconds: 5 });
+        expect(storedPlaybackPrefsOf({ ...server, seekStepSeconds: 10 })).toEqual({ ...prefs, skipBackSeconds: 10, skipForwardSeconds: 30 });
     });
 
     it('leave out whatever else the server sends beside them', () => {

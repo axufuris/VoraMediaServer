@@ -145,7 +145,7 @@ export function DetectionStep({ settings, onSettings }: SetupStepProps) {
             <StepHeading eyebrow="Movies & TV" title="Skip intro & credits" lead="Vora can find the intro and end credits in each episode and movie, so viewers get Skip Intro and Skip Credits buttons." />
             <ScheduleCard kind="detection" label="Detect intros and credits" description="Each file is listened to and scanned once." settings={settings} onSettings={onSettings} />
             <WhyNote>{FIRST_RUN_NOTE}</WhyNote>
-            <Hint>Each library can still turn detection off for itself.</Hint>
+            <Hint>Each library can still turn detection off for itself, or take its markers from TheIntroDB instead of decoding every file (Manage Library → Marker source).</Hint>
         </>
     );
 }

@@ -1,12 +1,35 @@
 import { StorageKeys } from './storageKeys';
+import { skipStepsOf, type SavedSkipSteps } from './playerKeys';
 
 export interface StoredPlaybackPrefs {
     bitrate: number;
     maxResolution: number;
     maxAudioChannels: number;
-    seekStepSeconds: number;
+    skipBackSeconds: number;
+    skipForwardSeconds: number;
     volumeStepPercent: number;
     autoPlayTrailers: boolean;
+}
+
+export interface ServerPlaybackPrefs extends SavedSkipSteps {
+    bitrate: number;
+    maxResolution: number;
+    maxAudioChannels: number;
+    volumeStepPercent: number;
+    autoPlayTrailers: boolean;
+}
+
+export function storedPlaybackPrefsOf(prefs: ServerPlaybackPrefs): StoredPlaybackPrefs {
+    const skips = skipStepsOf(prefs);
+    return {
+        bitrate: prefs.bitrate,
+        maxResolution: prefs.maxResolution,
+        maxAudioChannels: prefs.maxAudioChannels,
+        skipBackSeconds: skips.backSeconds,
+        skipForwardSeconds: skips.forwardSeconds,
+        volumeStepPercent: prefs.volumeStepPercent,
+        autoPlayTrailers: prefs.autoPlayTrailers,
+    };
 }
 
 export function serializePlaybackPrefs(prefs: StoredPlaybackPrefs): string {
@@ -14,7 +37,8 @@ export function serializePlaybackPrefs(prefs: StoredPlaybackPrefs): string {
         bitrate: prefs.bitrate,
         maxResolution: prefs.maxResolution,
         maxAudioChannels: prefs.maxAudioChannels,
-        seekStepSeconds: prefs.seekStepSeconds,
+        skipBackSeconds: prefs.skipBackSeconds,
+        skipForwardSeconds: prefs.skipForwardSeconds,
         volumeStepPercent: prefs.volumeStepPercent,
         autoPlayTrailers: prefs.autoPlayTrailers,
     });

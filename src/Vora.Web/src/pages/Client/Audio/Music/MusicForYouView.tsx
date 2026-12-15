@@ -6,12 +6,12 @@ import {
     type GeneratedMixSummaryVM,
     type MoodSummaryVM,
     type BecauseYouPlayedRowVM,
-    type MusicResumeItemVM,
     type RecentlyPlayedItemVM,
     type StationVM,
     type ServerPlaybackSessionVM,
 } from '../../../../api/Music/musicService';
 import type { AiPlaylistsVM } from '../../../../api/Music/aiPlaylistService';
+import type { SmartListEntry } from '../../../../api/Collections/smartListService';
 import BrowseByMoodRow from './BrowseByMoodRow';
 import { useDialog } from '../../../../dialogs';
 import MediaCard from '../../../../components/Client/Primitives/MediaCard';
@@ -21,7 +21,7 @@ import ContinueListeningRow from './ContinueListeningRow';
 import RecentlyPlayedRow, { type RecentlyPlayedSource } from './RecentlyPlayedRow';
 import { MadeForYouRow, MixRow } from './MixRow';
 import EmptyState from '../../../../components/Client/Primitives/EmptyState';
-import { type MusicNavState } from './musicNavState';
+import { resumeListNav, type MusicNavState } from './musicNavState';
 import { albumCaption, trackCaption } from './musicCaptions';
 import { albumCover } from '../../../../utils/albumCover';
 import PopularityCount from '../../../../components/Media/PopularityCount';
@@ -34,7 +34,7 @@ interface MusicForYouViewProps {
     dailyMixes: GeneratedMixSummaryVM[];
     stations: StationVM[];
     becauseYouPlayed: BecauseYouPlayedRowVM[];
-    continueListening: MusicResumeItemVM[];
+    continueListening: SmartListEntry[];
     recentlyPlayed: RecentlyPlayedItemVM[];
     recentlyAddedAlbums: AlbumVM[];
     topArtists: ArtistVM[];
@@ -47,7 +47,8 @@ interface MusicForYouViewProps {
     updateNav: (next: MusicNavState) => void;
     // A playlist or smart playlist from Recently Played; mixes open in place.
     openPlaylist: (kind: 'Playlist' | 'SmartPlaylist', id: string) => void;
-    resumeListening: (item: MusicResumeItemVM) => void;
+    serverId?: string;
+    onContinueListeningChanged: () => void;
     playArtistTrackList: (tracks: ArtistTrackVM[], startIndex: number) => void;
     startStationRadio: (station: StationVM) => Promise<void>;
     deleteStation: (stationId: string) => Promise<void>;
@@ -97,7 +98,8 @@ export default function MusicForYouView({
     moods = [],
     updateNav,
     openPlaylist,
-    resumeListening,
+    serverId,
+    onContinueListeningChanged,
     playArtistTrackList,
     startStationRadio,
     deleteStation,
@@ -190,7 +192,12 @@ export default function MusicForYouView({
                 </div>
             </section>
 
-            <ContinueListeningRow items={continueListening} onResume={resumeListening} />
+            <ContinueListeningRow
+                entries={continueListening}
+                serverId={serverId}
+                onOpenList={(kind, id) => updateNav(resumeListNav(kind, id))}
+                onChanged={onContinueListeningChanged}
+            />
 
             <RecentlyPlayedRow items={recentlyPlayed} onOpen={openRecent} onPlaySongs={playArtistTrackList} />
 

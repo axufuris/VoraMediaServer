@@ -763,7 +763,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
                 "Running windowed silence+black detection on {FilePath} ({Head}, tail {TailStart}s–end; threshold {Threshold} dB / {SilenceMin}s, black {BlackMin}s).",
                 filePath, parameters.SkipHeadWindow ? "head skipped" : $"head 0–{headEnd}s", tailStart, parameters.NoiseThresholdDb, parameters.MinSilenceDurationSec, parameters.MinBlackFrameDurationSec);
 
-            var tail = await RunDetectionPassAsync(filePath, parameters, ignoreCoverImages, seekSeconds: tailStart, limitSeconds: null, parameters.SamplePictureInTail, cancellationToken);
+            var tail = await RunDetectionPassAsync(filePath, parameters, ignoreCoverImages, seekSeconds: tailStart, limitSeconds: null, samplePicture: true, cancellationToken);
             result.PictureSamples = tail.Pictures;
 
             if (parameters.SkipHeadWindow)
@@ -784,7 +784,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
                 "Running full-file silence+black detection on {FilePath} (threshold {Threshold} dB / {SilenceMin}s, black {BlackMin}s).",
                 filePath, parameters.NoiseThresholdDb, parameters.MinSilenceDurationSec, parameters.MinBlackFrameDurationSec);
 
-            var full = await RunDetectionPassAsync(filePath, parameters, ignoreCoverImages, seekSeconds: null, limitSeconds: null, parameters.SamplePictureInTail, cancellationToken);
+            var full = await RunDetectionPassAsync(filePath, parameters, ignoreCoverImages, seekSeconds: null, limitSeconds: null, samplePicture: true, cancellationToken);
             result.SilenceIntervals = full.Silence;
             result.BlackIntervals = full.Black;
             result.PictureSamples = full.Pictures;

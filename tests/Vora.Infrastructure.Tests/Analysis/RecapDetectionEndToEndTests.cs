@@ -48,6 +48,7 @@ public sealed class RecapDetectionEndToEndTests : IDisposable
         var episodeId = Guid.NewGuid();
         var episode = await EpisodeAsync(cancellationToken);
 
+        _media.GetMarkersAsync(episodeId).Returns(new List<MediaItemMarker>());
         _media.GetMarkerDetectionGateAsync(episodeId).Returns(new MarkerDetectionGateDto { EnableIntroDetection = true, EnableCreditsDetection = true });
         _media.GetSilenceDetectionInputsAsync(episodeId).Returns(new SilenceDetectionInputsDto { FilePaths = [episode], Duration = EpisodeLength });
         _media.GetSubtitleExtractionTargetsForItemAsync(episodeId).Returns(new List<SubtitleExtractionTargetDto>

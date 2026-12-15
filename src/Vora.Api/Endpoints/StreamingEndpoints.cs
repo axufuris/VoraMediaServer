@@ -141,7 +141,7 @@ public static class StreamingEndpoints
                 req.MediaPartId,
                 context.GetClientAddress());
 
-            await onlineMarkers.FindOnPlaybackIfNeededAsync(req.MediaId);
+            await onlineMarkers.FindOnPlaybackIfNeededAsync(result.Session.MediaItemId);
 
             return Results.Ok(new StartStreamResponse
             {

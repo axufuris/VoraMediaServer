@@ -146,7 +146,8 @@ public class MediaManager : IMediaManager
                 Type = m.Type.ToString(),
                 StartSeconds = m.Start.TotalSeconds,
                 EndSeconds = m.End.TotalSeconds,
-                Order = m.Order
+                Order = m.Order,
+                Origin = m.Origin.ToString()
             })
             .ToList();
     }

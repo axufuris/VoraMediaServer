@@ -55,7 +55,7 @@ public class TmdbDiscoverySearchTests
     {
         var (provider, handler) = NewProvider(Page(movies: 12, shows: 6, people: 2));
 
-        var hits = (await provider.SearchAsync("marvel")).ToList();
+        var hits = (await provider.SearchAsync("marvel", cancellationToken: TestContext.Current.CancellationToken)).ToList();
 
         hits.Should().HaveCount(18);
         hits.Should().OnlyContain(h => h.Type == "Movie" || h.Type == "TvShow");
@@ -69,7 +69,7 @@ public class TmdbDiscoverySearchTests
     {
         var (provider, _) = NewProvider(Page(movies: 25, shows: 0, people: 0));
 
-        var hits = await provider.SearchAsync("star");
+        var hits = await provider.SearchAsync("star", cancellationToken: TestContext.Current.CancellationToken);
 
         hits.Should().HaveCount(TmdbDiscoveryProvider.SearchResultLimit);
     }

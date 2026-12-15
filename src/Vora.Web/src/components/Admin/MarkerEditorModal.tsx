@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { mediaService, type MediaMarker, type MediaMarkerType } from '../../api/Media/mediaService';
+import { mediaService, type MediaMarker, type MediaMarkerOrigin, type MediaMarkerType } from '../../api/Media/mediaService';
 import { useDialog } from '../../dialogs';
 
 interface MarkerEditorModalProps {
@@ -13,6 +13,12 @@ interface MarkerEditorModalProps {
 }
 
 const MARKER_TYPES: MediaMarkerType[] = ['Intro', 'Recap', 'Preview', 'Credits', 'CreditsScene'];
+
+const ORIGIN_LABELS: Record<MediaMarkerOrigin, string> = {
+    Detected: 'Found by this server',
+    Online: 'From a marker provider',
+    Manual: 'Edited by hand',
+};
 
 function formatHms(totalSeconds: number): string {
     if (!isFinite(totalSeconds) || totalSeconds < 0) return '00:00:00';
@@ -69,7 +75,7 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
     if (!isOpen) return null;
 
     const updateMarker = (idx: number, patch: Partial<MediaMarker>) => {
-        setMarkers(prev => prev.map((m, i) => i === idx ? { ...m, ...patch } : m));
+        setMarkers(prev => prev.map((m, i) => i === idx ? { ...m, ...patch, origin: 'Manual' } : m));
         setDirty(true);
     };
 
@@ -84,7 +90,8 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
             type,
             startSeconds: 0,
             endSeconds: Math.min(durationSeconds ?? 60, 60),
-            order: type === 'CreditsScene' ? existingScenes + 1 : 0
+            order: type === 'CreditsScene' ? existingScenes + 1 : 0,
+            origin: 'Manual'
         }]);
         setDirty(true);
     };
@@ -144,7 +151,7 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
                     <div className="flex items-center justify-between rounded-md p-3" style={{ background: locked ? 'var(--vora-warning-soft, var(--vora-bg-sunken))' : 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}>
                         <div>
                             <div className="text-sm font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Lock markers</div>
-                            <div className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>When locked, automatic re-analysis skips this item and preserves your edits.</div>
+                            <div className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>When locked, re-analysis and online lookups skip this item and keep its markers as they are. Without the lock, a marker you delete can come back when the item is analyzed again or its online markers are refreshed.</div>
                         </div>
                         <button
                             type="button"
@@ -282,6 +289,9 @@ function MarkerRow({ marker, duration, onChange, onDelete }: { marker: MediaMark
                     Delete
                 </button>
             </div>
+            {marker.origin && (
+                <p className="m-0 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{ORIGIN_LABELS[marker.origin]}</p>
+            )}
             {duration && duration > 0 && (
                 <div className="relative h-1.5 rounded-full" style={{ background: 'var(--vora-border-subtle)' }}>
                     <div

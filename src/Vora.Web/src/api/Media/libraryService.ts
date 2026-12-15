@@ -1,6 +1,6 @@
 import { apiClient } from '../client';
 
-export type MarkerSource = 'ServerDetection' | 'Off' | 'OnlinePreferred' | 'OnlineOnly';
+export type MarkerSource = 'ServerDetection' | 'OnlinePreferred' | 'OnlineOnly';
 
 export interface MediaLibrary {
     id: string;

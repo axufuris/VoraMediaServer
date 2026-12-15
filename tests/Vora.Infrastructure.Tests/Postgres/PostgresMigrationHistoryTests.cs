@@ -5,6 +5,7 @@ using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Entities.Podcasts;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.SmartLists;
 using Vora.Domain.Entities.Streaming;
@@ -1786,7 +1787,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using (var before = legacy.NewContext())
         {
             (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
-            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds");
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds").And.NotContain("DeviceDefaultSkipBackSeconds");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"NewProfileAudioLanguage\" = 'spa'", cancellationToken);
         }
 
@@ -1799,13 +1800,14 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             settings.NewProfileAudioLanguage.Should().Be("spa");
             settings.DeviceDefaultBitrate.Should().Be(0);
             settings.DeviceDefaultMaxResolution.Should().Be(0);
-            settings.DeviceDefaultSeekStepSeconds.Should().Be(10);
+            settings.DeviceDefaultSkipBackSeconds.Should().Be(10);
+            settings.DeviceDefaultSkipForwardSeconds.Should().Be(30);
             settings.DeviceDefaultVolumeStepPercent.Should().Be(5);
             settings.DeviceDefaultSoundOnClick.Should().BeTrue();
             settings.DeviceDefaultSoundOnNavOpen.Should().BeTrue();
             settings.DeviceDefaultSoundOnMove.Should().BeTrue();
             settings.DeviceDefaultConfirmExit.Should().BeTrue();
-            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultBitrate\" = 20, \"DeviceDefaultSeekStepSeconds\" = 30, \"DeviceDefaultSoundOnMove\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultBitrate\" = 20, \"DeviceDefaultSkipBackSeconds\" = 30, \"DeviceDefaultSkipForwardSeconds\" = 15, \"DeviceDefaultSoundOnMove\" = FALSE", cancellationToken);
             await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
         }
 
@@ -1814,7 +1816,8 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         var kept = await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
         kept.DeviceDefaultBitrate.Should().Be(20);
-        kept.DeviceDefaultSeekStepSeconds.Should().Be(30);
+        kept.DeviceDefaultSkipBackSeconds.Should().Be(30);
+        kept.DeviceDefaultSkipForwardSeconds.Should().Be(15);
         kept.DeviceDefaultSoundOnMove.Should().BeFalse();
     }
 
@@ -2136,21 +2139,120 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         (await again.StreamSessions.AsNoTracking().Select(s => s.Id).ToListAsync(cancellationToken)).Should().Equal(moviePlay);
     }
 
+    [Theory]
+    [InlineData(10, 10, 30)]
+    [InlineData(5, 5, 5)]
+    [InlineData(15, 15, 15)]
+    [InlineData(30, 30, 30)]
+    public async Task A_database_on_the_trailers_migration_turns_its_one_skip_step_into_skip_back_and_forward_and_keeps_them_on_a_second_run(int seekStep, int back, int forward)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildAutoPlayTrailersStateAsync(seekStep, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().Contain("DeviceDefaultSeekStepSeconds")
+                .And.NotContain("DeviceDefaultSkipBackSeconds").And.NotContain("DeviceDefaultSkipForwardSeconds");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            (await ColumnsAsync(after, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds");
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            (settings.DeviceDefaultSkipBackSeconds, settings.DeviceDefaultSkipForwardSeconds).Should().Be((back, forward));
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultSkipBackSeconds\" = 5, \"DeviceDefaultSkipForwardSeconds\" = 15", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await ColumnsAsync(again, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds");
+        var kept = await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+        (kept.DeviceDefaultSkipBackSeconds, kept.DeviceDefaultSkipForwardSeconds).Should().Be((5, 15));
+    }
+
     [Fact]
-    public async Task A_database_on_the_autoplay_trailers_migration_keeps_its_markers_as_detected_and_its_libraries_on_server_detection()
+    public async Task A_database_on_the_skip_steps_migration_keeps_its_song_and_episode_places_and_adds_the_continue_listening_columns_once()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var songs = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+        var playlistId = Guid.NewGuid();
+        var episodeId = Guid.Empty;
+        await legacy.BuildSkipStepsStateAsync(async db =>
+        {
+            var account = new User { Email = "andy@example.com", DisplayName = "Andy" };
+            var profile = new UserProfile { Name = "Andy", UserId = account.Id };
+            var point = new MusicResumePoint { ProfileId = profile.Id, Source = MusicPlaySource.Playlist, SourceId = playlistId, TrackIds = songs, TrackIndex = 1 };
+            var show = new PodcastShow { FeedUrl = "https://feeds.example/hardfork", Title = "Hard Fork" };
+            var episode = new PodcastEpisode { PodcastShowId = show.Id, ExternalGuid = "ep-1", Title = "Episode 1", AudioUrl = "https://cdn/1.mp3" };
+            episodeId = episode.Id;
+            db.AddRange(account, profile, point, show, episode, new PodcastEpisodeProfileState { ProfileId = profile.Id, PodcastEpisodeId = episode.Id, PositionSeconds = 640 });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "MusicResumePoints", cancellationToken)).Should().NotContain("PositionSeconds").And.NotContain("SourceName").And.Contain("TrackIndex");
+            (await ColumnsAsync(before, "PodcastEpisodeProfileStates", cancellationToken)).Should().NotContain("HiddenFromContinueListening").And.Contain("PositionSeconds");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var point = await after.MusicResumePoints.AsNoTracking().SingleAsync(cancellationToken);
+            point.SourceId.Should().Be(playlistId);
+            point.TrackIds.Should().Equal(songs);
+            point.TrackIndex.Should().Be(1);
+            point.PositionSeconds.Should().Be(0);
+            point.SourceName.Should().BeNull();
+            var state = await after.PodcastEpisodeProfileStates.AsNoTracking().SingleAsync(cancellationToken);
+            state.PodcastEpisodeId.Should().Be(episodeId);
+            state.PositionSeconds.Should().Be(640);
+            state.HiddenFromContinueListening.Should().BeFalse();
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"MusicResumePoints\" SET \"PositionSeconds\" = 61.5", cancellationToken);
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"PodcastEpisodeProfileStates\" SET \"HiddenFromContinueListening\" = TRUE", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.MusicResumePoints.AsNoTracking().SingleAsync(cancellationToken)).PositionSeconds.Should().Be(61.5);
+        (await again.PodcastEpisodeProfileStates.AsNoTracking().SingleAsync(cancellationToken)).HiddenFromContinueListening.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_database_on_the_resume_places_migration_keeps_detected_markers_and_counts_the_markers_of_a_locked_title_as_hand_edits()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var legacy = new LegacyDatabase();
         var libraryId = Guid.Empty;
-        var movieId = Guid.Empty;
-        await legacy.BuildAutoPlayTrailersStateAsync(async db =>
+        var detectedId = Guid.Empty;
+        var editedId = Guid.Empty;
+        await legacy.BuildResumePlacesStateAsync(async db =>
         {
             var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"], EnableCreditsDetection = true };
-            var movie = new Movie { Title = "Arrival", LibraryId = library.Id, MarkersAnalyzedAt = DateTime.UtcNow };
+            var detected = new Movie { Title = "Arrival", LibraryId = library.Id, MarkersAnalyzedAt = DateTime.UtcNow };
+            var edited = new Movie { Title = "Sicario", LibraryId = library.Id, LockedFields = ["Markers"] };
             libraryId = library.Id;
-            movieId = movie.Id;
-            db.AddRange(library, movie, new MediaItemMarker { MediaItemId = movie.Id, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(100), End = TimeSpan.FromMinutes(110) });
+            detectedId = detected.Id;
+            editedId = edited.Id;
+            db.AddRange(library, detected, edited,
+                new MediaItemMarker { MediaItemId = detected.Id, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(100), End = TimeSpan.FromMinutes(110) },
+                new MediaItemMarker { MediaItemId = edited.Id, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(112), End = TimeSpan.FromMinutes(121) });
             await db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
 
@@ -2160,6 +2262,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             (await ColumnsAsync(before, "MediaItemMarkers", cancellationToken)).Should().NotContain("Origin").And.NotContain("SharedAt");
             (await ColumnsAsync(before, "MediaLibraries", cancellationToken)).Should().NotContain("MarkerSource").And.NotContain("FindMarkersOnPlayback");
             (await ColumnsAsync(before, "MediaItems", cancellationToken)).Should().NotContain("OnlineMarkersCheckedAt");
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("OnlineMarkersSyncTime").And.NotContain("OnlineMarkersRefreshDays");
         }
 
         await legacy.MigrateAsync(cancellationToken);
@@ -2170,13 +2273,17 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             var library = await after.Set<MediaLibrary>().AsNoTracking().SingleAsync(l => l.Id == libraryId, cancellationToken);
             library.MarkerSource.Should().Be(MarkerSource.ServerDetection);
             library.FindMarkersOnPlayback.Should().BeFalse();
-            library.EnableCreditsDetection.Should().BeTrue();
-            var marker = await after.MediaItemMarkers.AsNoTracking().SingleAsync(cancellationToken);
-            marker.Origin.Should().Be(MarkerOrigin.Detected);
-            marker.SharedAt.Should().BeNull();
-            marker.Start.Should().Be(TimeSpan.FromMinutes(100));
-            (await after.MediaItems.AsNoTracking().SingleAsync(m => m.Id == movieId, cancellationToken)).OnlineMarkersCheckedAt.Should().BeNull();
+            var markers = await after.MediaItemMarkers.AsNoTracking().ToDictionaryAsync(k => k.MediaItemId, cancellationToken);
+            markers[detectedId].Origin.Should().Be(MarkerOrigin.Detected);
+            markers[editedId].Origin.Should().Be(MarkerOrigin.Manual);
+            markers[detectedId].SharedAt.Should().BeNull();
+            markers[editedId].SharedAt.Should().NotBeNull();
+            (await after.MediaItems.AsNoTracking().Where(m => m.OnlineMarkersCheckedAt != null).CountAsync(cancellationToken)).Should().Be(0);
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            (settings.OnlineMarkersSyncTime, settings.OnlineMarkersRefreshDays).Should().Be((new TimeSpan(3, 0, 0), 30));
             await after.Database.ExecuteSqlRawAsync("UPDATE \"MediaLibraries\" SET \"MarkerSource\" = 'OnlineOnly'", cancellationToken);
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"MediaItemMarkers\" SET \"Origin\" = 'Online'", cancellationToken);
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"OnlineMarkersRefreshDays\" = 7", cancellationToken);
             await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
         }
 
@@ -2184,5 +2291,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using var again = legacy.NewContext();
         (await again.Set<MediaLibrary>().AsNoTracking().SingleAsync(l => l.Id == libraryId, cancellationToken)).MarkerSource.Should().Be(MarkerSource.OnlineOnly);
+        (await again.MediaItemMarkers.AsNoTracking().Select(k => k.Origin).ToListAsync(cancellationToken)).Should().OnlyContain(o => o == MarkerOrigin.Online);
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).OnlineMarkersRefreshDays.Should().Be(7);
     }
 }

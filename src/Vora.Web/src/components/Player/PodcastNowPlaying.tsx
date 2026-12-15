@@ -3,6 +3,7 @@ import type { PlayableMedia } from '../../contexts/usePlayer';
 import { NowPlayingShell } from './NowPlaying/NowPlayingShell';
 import { NowPlayingArtwork } from './NowPlaying/NowPlayingArtwork';
 import { NowPlayingControlRow, NowPlayingPlayButton, NowPlayingSeekBar, NowPlayingSkipButton, NowPlayingVolume } from './NowPlaying/NowPlayingControls';
+import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 
 // A podcast episode's full screen, built from the same pieces as the music and
 // radio screens. Episodes are long and listened to out of order, so the
@@ -26,9 +27,6 @@ interface PodcastNowPlayingProps {
     onClose: () => void;
 }
 
-const SkipBackSeconds = 10;
-const SkipForwardSeconds = 30;
-
 const podcastIcon = <svg width="96" height="96" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-2z" /></svg>;
 
 export default function PodcastNowPlaying({
@@ -47,6 +45,7 @@ export default function PodcastNowPlaying({
     onClose,
 }: PodcastNowPlayingProps) {
     const playButtonRef = useRef<HTMLButtonElement>(null);
+    const skips = usePlayerKeySteps(episode.serverId);
 
     return (
         <NowPlayingShell
@@ -59,13 +58,13 @@ export default function PodcastNowPlaying({
             playerKeys={{ isPlaying, onPlayPause: onTogglePlay, volume, onVolume: onVolumeChange, onSkipForward, onSkipBackward: onSkipBack, serverId: episode.serverId }}
             controls={
                 <>
-                    <NowPlayingSeekBar currentTime={currentTime} duration={duration} onSeek={onSeek} serverId={episode.serverId} />
+                    <NowPlayingSeekBar mediaKey={episode.id} currentTime={currentTime} duration={duration} onSeek={onSeek} serverId={episode.serverId} />
                     <NowPlayingControlRow
                         transport={
                             <>
-                                <NowPlayingSkipButton seconds={SkipBackSeconds} direction="back" onClick={() => onSkipBack(SkipBackSeconds)} />
+                                <NowPlayingSkipButton seconds={skips.backSeconds} direction="back" onClick={() => onSkipBack(skips.backSeconds)} />
                                 <NowPlayingPlayButton isPlaying={isPlaying} onClick={onTogglePlay} buttonRef={playButtonRef} />
-                                <NowPlayingSkipButton seconds={SkipForwardSeconds} direction="forward" onClick={() => onSkipForward(SkipForwardSeconds)} />
+                                <NowPlayingSkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => onSkipForward(skips.forwardSeconds)} />
                             </>
                         }
                         actions={<NowPlayingVolume value={volume} onChange={onVolumeChange} />}

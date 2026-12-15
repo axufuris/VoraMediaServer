@@ -36,7 +36,7 @@ public class ReachabilityProbeTests
     [InlineData(HttpStatusCode.BadGateway)]
     public async Task Any_answer_counts_as_reachable(HttpStatusCode code)
     {
-        var result = await Probe(new Answers(() => new HttpResponseMessage(code))).CheckAsync("https://203.0.113.9");
+        var result = await Probe(new Answers(() => new HttpResponseMessage(code))).CheckAsync("https://203.0.113.9", TestContext.Current.CancellationToken);
 
         result.Should().Be(Reachability.Answered);
     }
@@ -44,7 +44,7 @@ public class ReachabilityProbeTests
     [Fact]
     public async Task A_failed_check_says_why()
     {
-        var result = await Probe(new Fails(Socket(SocketError.ConnectionRefused))).CheckAsync("https://203.0.113.9");
+        var result = await Probe(new Fails(Socket(SocketError.ConnectionRefused))).CheckAsync("https://203.0.113.9", TestContext.Current.CancellationToken);
 
         result.Reachable.Should().BeFalse();
         result.Problem.Should().Be("203.0.113.9 refused the connection.");

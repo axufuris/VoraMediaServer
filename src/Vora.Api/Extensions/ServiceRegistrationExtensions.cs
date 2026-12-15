@@ -8,6 +8,7 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Polly;
 using System.Text;
 using System.Threading.RateLimiting;
 using Vora.Api.Hubs;
@@ -517,6 +518,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMusicManager, MusicManager>();
         services.AddScoped<IRecentlyPlayedManager, RecentlyPlayedManager>();
         services.AddScoped<IMusicResumeManager, MusicResumeManager>();
+        services.AddScoped<IContinueListeningManager, ContinueListeningManager>();
         services.AddScoped<IMusicPopularityRefresher, MusicPopularityRefresher>();
         services.AddScoped<IMusicDataSources, MusicDataSources>();
         services.AddScoped<IArtistMusicBrainzIds, ArtistMusicBrainzIds>();
@@ -775,7 +777,7 @@ public static class ServiceRegistrationExtensions
             client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.Add("User-Agent", "Vora/1.0 (Skip Markers)");
             client.DefaultRequestHeaders.Add("Accept", "application/json");
-        }).AddVoraResilience(totalTimeoutSeconds: 30);
+        }).AddResilienceHandler("theintrodb", pipeline => pipeline.AddTimeout(TimeSpan.FromSeconds(15)));
         services.AddHttpClient(LrcLibLyricsProvider.HttpClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;

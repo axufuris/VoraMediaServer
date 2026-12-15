@@ -14,6 +14,8 @@ public class ServerSettingsVM
     public int RegistrationMode { get; set; } = 2;
     public int RunDetections { get; set; }
     public string DetectionScheduleTime { get; set; } = "03:00";
+    public string OnlineMarkersSyncTime { get; set; } = "03:00";
+    public int OnlineMarkersRefreshDays { get; set; } = 30;
     public int SilenceThresholdOffsetDb { get; set; } = -12;
     public double SilenceMinDurationMovieSec { get; set; } = 1.5;
     public double SilenceMinDurationEpisodeSec { get; set; } = 1.0;
@@ -100,6 +102,8 @@ public class ServerSettingsVM
             RegistrationMode = (int)s.RegistrationMode,
             RunDetections = (int)s.RunDetections,
             DetectionScheduleTime = s.DetectionScheduleTime.ToString(@"hh\:mm"),
+            OnlineMarkersSyncTime = s.OnlineMarkersSyncTime.ToString(@"hh\:mm"),
+            OnlineMarkersRefreshDays = s.OnlineMarkersRefreshDays,
             SilenceThresholdOffsetDb = s.SilenceThresholdOffsetDb,
             SilenceMinDurationMovieSec = s.SilenceMinDurationMovieSec,
             SilenceMinDurationEpisodeSec = s.SilenceMinDurationEpisodeSec,

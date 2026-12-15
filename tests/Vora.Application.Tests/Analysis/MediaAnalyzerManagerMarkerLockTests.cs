@@ -25,6 +25,7 @@ public class MediaAnalyzerManagerMarkerLockTests
     public MediaAnalyzerManagerMarkerLockTests()
     {
         _media = Substitute.For<IMediaRepository>();
+        _media.GetMarkersAsync(Arg.Any<Guid>()).Returns(_ => new List<MediaItemMarker>());
         _analyzer = Substitute.For<IMediaAnalyzerService>();
         _assembler = Substitute.For<IMarkerAssembler>();
         _settings = Substitute.For<ISystemSettingsRepository>();

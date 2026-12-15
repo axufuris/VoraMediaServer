@@ -34,7 +34,7 @@ public class OnlineMarkerMergeTests
     }
 
     [Fact]
-    public void Online_markers_replace_detected_ones_of_their_kind_and_keep_the_rest()
+    public void Online_markers_replace_detected_ones_of_their_kind_and_keep_earlier_online_kinds_the_answer_leaves_out()
     {
         var stored = new List<MediaItemMarker>
         {
@@ -50,7 +50,8 @@ public class OnlineMarkerMergeTests
         merged.Select(m => (m.Type, m.End.TotalSeconds, m.Origin)).Should().Equal(
             (MarkerType.Intro, 62d, MarkerOrigin.Online),
             (MarkerType.Credits, 2800d, MarkerOrigin.Detected),
-            (MarkerType.CreditsScene, 2650d, MarkerOrigin.Detected));
+            (MarkerType.CreditsScene, 2650d, MarkerOrigin.Detected),
+            (MarkerType.Preview, 2800d, MarkerOrigin.Online));
     }
 
     [Fact]

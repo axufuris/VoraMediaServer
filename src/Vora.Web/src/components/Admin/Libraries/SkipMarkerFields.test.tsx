@@ -1,58 +1,79 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import SkipMarkerFields from './SkipMarkerFields';
 import type { MarkerSource } from './markerSources';
+import type { PluginVM } from '../../../api/System/pluginAdminService';
 
-const renderFields = (source: MarkerSource = 'ServerDetection', findOnPlayback = false) => {
+const getPlugins = vi.hoisted(() => vi.fn<() => Promise<Partial<PluginVM>[]>>());
+vi.mock('../../../api/System/pluginAdminService', () => ({ pluginAdminService: { getPlugins } }));
+
+const renderFields = (source: MarkerSource = 'ServerDetection') => {
     const onSourceChange = vi.fn<(source: MarkerSource) => void>();
-    const onFindOnPlaybackChange = vi.fn<(find: boolean) => void>();
     render(
         <MemoryRouter>
             <SkipMarkerFields
                 source={source}
-                findOnPlayback={findOnPlayback}
                 onSourceChange={onSourceChange}
-                onFindOnPlaybackChange={onFindOnPlaybackChange}
+                findOnPlaybackSwitch={<span>playback switch</span>}
             />
         </MemoryRouter>,
     );
-    return { onSourceChange, onFindOnPlaybackChange };
+    return { onSourceChange };
 };
 
 describe('SkipMarkerFields', () => {
-    it('offers the four marker sources, starting on this server', () => {
+    beforeEach(() => {
+        getPlugins.mockReset();
+        getPlugins.mockResolvedValue([{ id: 'theintrodb_markers', type: 'SkipMarkers', isEnabled: true }]);
+    });
+
+    it('offers the three marker sources, starting on this server', () => {
         renderFields();
 
         const select = screen.getByLabelText('Marker source');
         expect(select).toHaveValue('ServerDetection');
         expect(Array.from(select.querySelectorAll('option')).map(option => option.textContent))
-            .toEqual(['Off', 'Detect on this server', 'Online first, then this server', 'Online providers only']);
+            .toEqual(['Detect on this server', 'Online first, then this server', 'Online providers only']);
         expect(screen.getByText(/Nothing is sent anywhere/)).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Plugins' })).not.toBeInTheDocument();
+        expect(screen.queryByText('playback switch')).not.toBeInTheDocument();
     });
 
-    it('points an online source at the Plugins page', () => {
+    it('points an online source at the Plugins page and shows the playback switch', () => {
         renderFields('OnlinePreferred');
 
         expect(screen.getByText(/only looks for an intro or credits no provider had/)).toBeInTheDocument();
+        expect(screen.getByText(/System Settings → Core → Online Markers/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('href', '/admin/plugins');
-        expect(screen.getByText(/ask online first, then detect/)).toBeInTheDocument();
+        expect(screen.getByText('playback switch')).toBeInTheDocument();
     });
 
-    it('sends the picked source and the playback switch back', () => {
-        const { onSourceChange, onFindOnPlaybackChange } = renderFields('ServerDetection');
+    it('warns when an online source has no marker provider turned on', async () => {
+        getPlugins.mockResolvedValue([{ id: 'theintrodb_markers', type: 'SkipMarkers', isEnabled: false }]);
+        renderFields('OnlineOnly');
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('No marker provider is turned on');
+    });
+
+    it('does not warn when a marker provider is on, or for this server', async () => {
+        renderFields('OnlinePreferred');
+        await screen.findByText('playback switch');
+        expect(getPlugins).toHaveBeenCalled();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('asks for no plugins when markers are detected on this server', () => {
+        renderFields('ServerDetection');
+
+        expect(getPlugins).not.toHaveBeenCalled();
+    });
+
+    it('sends the picked source back', () => {
+        const { onSourceChange } = renderFields('ServerDetection');
 
         fireEvent.change(screen.getByLabelText('Marker source'), { target: { value: 'OnlineOnly' } });
-        fireEvent.click(screen.getByLabelText('Find markers on playback'));
 
         expect(onSourceChange).toHaveBeenCalledWith('OnlineOnly');
-        expect(onFindOnPlaybackChange).toHaveBeenCalledWith(true);
-    });
-
-    it('hides the playback switch while markers are off', () => {
-        renderFields('Off', true);
-
-        expect(screen.queryByLabelText('Find markers on playback')).not.toBeInTheDocument();
     });
 });
