@@ -5,17 +5,22 @@ import { revealInRow } from '../../utils/revealInRow';
 
 interface SeasonPillsProps {
     seasons: Season[];
-    currentId: string;
+    // The season whose page this is; none on the show's own page.
+    currentId?: string;
     onPick: (season: Season) => void;
-    // The show the seasons belong to: its pill comes first and opens it.
+    // The show the seasons belong to: its pill comes first, lit on the show's
+    // own page and opening it from a season page.
     showTitle?: string;
     onPickShow?: () => void;
+    showIsCurrent?: boolean;
 }
 
-// The show and its seasons at the top of a season page, as the TV apps' season
-// tabs, so the show or another season is one click away. A long run of seasons
-// scrolls rather than wrapping, so the hero keeps its height.
-export default function SeasonPills({ seasons, currentId, onPick, showTitle, onPickShow }: SeasonPillsProps) {
+const pillClass = 'vora-pill shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold';
+
+// The show and its seasons at the top of a show or season page, as the TV
+// apps' season tabs, so the show or another season is one click away. A long
+// run of seasons scrolls rather than wrapping, so the hero keeps its height.
+export default function SeasonPills({ seasons, currentId, onPick, showTitle, onPickShow, showIsCurrent = false }: SeasonPillsProps) {
     const rowRef = useRef<HTMLElement>(null);
 
     useEffect(() => {
@@ -26,14 +31,15 @@ export default function SeasonPills({ seasons, currentId, onPick, showTitle, onP
 
     return (
         <nav ref={rowRef} aria-label="Seasons" className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
-            {onPickShow && (
+            {(onPickShow || showIsCurrent) && (
                 <button
                     type="button"
-                    className="vora-pill shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold"
-                    data-active={false}
+                    className={pillClass}
+                    data-active={showIsCurrent}
+                    aria-current={showIsCurrent ? 'page' : undefined}
                     title={showTitle}
                     aria-label={showTitle ? `Show: ${showTitle}` : 'Show'}
-                    onClick={onPickShow}
+                    onClick={() => { if (!showIsCurrent) onPickShow?.(); }}
                 >
                     Show
                 </button>
@@ -44,7 +50,7 @@ export default function SeasonPills({ seasons, currentId, onPick, showTitle, onP
                     <button
                         key={season.id}
                         type="button"
-                        className="vora-pill shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold"
+                        className={pillClass}
                         data-active={current}
                         aria-current={current ? 'page' : undefined}
                         onClick={() => { if (!current) onPick(season); }}

@@ -8,7 +8,7 @@ export type SmartPlaylistField =
     | 'DurationSeconds' | 'ContentRating' | 'PlayCount' | 'LastPlayedAt'
     | 'DateAdded' | 'Liked' | 'TrackNumber' | 'DiscNumber' | 'LibraryId' | 'IsCompilation'
     | 'ReleaseYear' | 'ShowTitle' | 'SeasonNumber' | 'EpisodeNumber' | 'IsWatched' | 'Rating'
-    | 'ServerAdminRating' | 'MyRating' | 'AudienceRating';
+    | 'ServerAdminRating' | 'MyRating' | 'AudienceRating' | 'Network';
 
 export type SmartPlaylistOperator =
     | 'Equals' | 'NotEquals' | 'Contains' | 'NotContains' | 'StartsWith' | 'EndsWith'

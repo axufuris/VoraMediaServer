@@ -29,7 +29,8 @@ public enum SmartPlaylistField
     Rating,
     ServerAdminRating,
     MyRating,
-    AudienceRating
+    AudienceRating,
+    Network
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

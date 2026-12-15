@@ -11,6 +11,8 @@ using Vora.Application.Subtitles.ViewModels;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Entities.Library;
+using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
 using Vora.Infrastructure.Persistence.Extensions;
 
@@ -384,6 +386,13 @@ public partial class MediaRepository : IMediaRepository
         return new Vora.Application.Media.Dtos.TitleOwnerDto(titleId, matchedByHand);
     }
 
+    public Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath) =>
+        _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.FilePath == filePath && p.MediaItem is Movie && p.MediaItem.LibraryId == libraryId)
+            .Select(p => p.MediaItemId)
+            .FirstOrDefaultAsync();
+
     public async Task<LocalMediaSourceDto?> GetLocalMediaSourceAsync(Guid mediaItemId)
     {
         var item = await _context.MediaItems.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mediaItemId);
@@ -742,7 +751,8 @@ public partial class MediaRepository : IMediaRepository
                 MarkersAnalyzedAt = m.MarkersAnalyzedAt,
                 EnableIntroDetection = m.Library.EnableIntroDetection,
                 EnableCreditsDetection = m.Library.EnableCreditsDetection,
-                LibraryType = m.Library.Type
+                LibraryType = m.Library.Type,
+                MarkerSource = m.Library.MarkerSource
             })
             .FirstOrDefaultAsync();
     }
@@ -809,11 +819,7 @@ public partial class MediaRepository : IMediaRepository
         if (partIds.Count == 0) return;
 
         var parts = await _context.MediaParts.Where(p => partIds.Contains(p.Id)).ToListAsync();
-        foreach (var part in parts)
-        {
-            part.LastAnalyzedAt = null;
-            part.VideoThumbnailSpriteVersion = null;
-        }
+        foreach (var part in parts) part.LastAnalyzedAt = null;
         await _context.SaveChangesAsync();
     }
 
@@ -931,7 +937,8 @@ public partial class MediaRepository : IMediaRepository
         if (!hasAllAccess) query = query.Where(m => allowedLibs.Contains(m.LibraryId));
 
         return await TitlesInLibrary(query, libraryId)
-            .Select(LibraryItemVM.ProjectionFor(profileId, _context.UserMediaStates, _context.UserMediaRatings))
+            .Select(LibraryItemVM.ProjectionFor(profileId, _context.UserMediaStates, _context.UserMediaRatings)
+                .Assign(vm => vm.Networks, LibraryItemVM.NetworkNames(_context.Set<TvShow>())))
             .ToListAsync();
     }
 
@@ -1000,6 +1007,27 @@ public partial class MediaRepository : IMediaRepository
             .Include(m => ((Episode)m).Season).ThenInclude(s => s.TvShow).ThenInclude(t => t.Cast).ThenInclude(c => c.Actor)
             .AsSplitQuery()
             .FirstOrDefaultAsync(m => m.Id == id);
+    }
+
+    public async Task<MediaItem?> GetForVideosSyncAsync(Guid id)
+    {
+        return await _context.MediaItems
+            .Include(m => m.Library)
+            .Include(m => m.Videos)
+            .Include(m => ((Season)m).TvShow)
+            .FirstOrDefaultAsync(m => m.Id == id);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetLinkedVideoOwnerIdsAsync(Guid libraryId)
+    {
+        return await _context.MediaItems
+            .AsNoTracking()
+            .Where(MediaCapabilities.HasLinkedVideos)
+            .Where(m => m.LibraryId == libraryId && m.MissingSince == null)
+            .OrderBy(m => m.SortTitle ?? m.Title)
+            .ThenBy(m => m.Id)
+            .Select(m => m.Id)
+            .ToListAsync();
     }
 
     public async Task<List<MediaItem>> GetShowChildrenForMetadataResetAsync(Guid tvShowId)
@@ -1088,7 +1116,7 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null)
+    public async Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null, IReadOnlySet<string>? switchedOffProviderIds = null)
     {
         var providers = await _context.MediaLibraries
             .AsNoTracking()
@@ -1097,8 +1125,8 @@ public partial class MediaRepository : IMediaRepository
             .FirstOrDefaultAsync();
         if (providers == null) return Array.Empty<Guid>();
 
-        var wantsRating1 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating1ProviderId);
-        var wantsRating2 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating2ProviderId);
+        var wantsRating1 = IsWanted(providers.ThirdPartyRating1ProviderId, switchedOffProviderIds);
+        var wantsRating2 = IsWanted(providers.ThirdPartyRating2ProviderId, switchedOffProviderIds);
         if (!wantsRating1 && !wantsRating2) return Array.Empty<Guid>();
 
         // Skip items we already consulted the provider for recently and that still
@@ -1119,13 +1147,16 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync();
     }
 
+    private static bool IsWanted(string? providerId, IReadOnlySet<string>? switchedOffProviderIds) =>
+        !string.IsNullOrWhiteSpace(providerId) && switchedOffProviderIds?.Contains(providerId) != true;
+
     private static string? SourceNameOf(string? providerId, IReadOnlyDictionary<string, string>? ratingSourceNames) =>
         providerId != null && ratingSourceNames != null && ratingSourceNames.TryGetValue(providerId, out var name) ? name : null;
 
     private static readonly Expression<Func<Episode, bool>> FoundByAnIdOfItsOwn =
         e => (e.ImdbId != null && e.ImdbId != "") || (e.TvdbId != null && e.TvdbId != "");
 
-    public async Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null)
+    public async Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null, IReadOnlySet<string>? switchedOffProviderIds = null)
     {
         var providers = await _context.MediaLibraries
             .AsNoTracking()
@@ -1134,8 +1165,8 @@ public partial class MediaRepository : IMediaRepository
             .FirstOrDefaultAsync();
         if (providers == null) return [];
 
-        var wantsRating1 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating1ProviderId);
-        var wantsRating2 = !string.IsNullOrWhiteSpace(providers.ThirdPartyRating2ProviderId);
+        var wantsRating1 = IsWanted(providers.ThirdPartyRating1ProviderId, switchedOffProviderIds);
+        var wantsRating2 = IsWanted(providers.ThirdPartyRating2ProviderId, switchedOffProviderIds);
         if (!wantsRating1 && !wantsRating2) return [];
 
         var episodes = _context.Set<Episode>()
@@ -1179,7 +1210,7 @@ public partial class MediaRepository : IMediaRepository
         return await _context.MediaItems.FirstOrDefaultAsync(m => m.Id == id);
     }
 
-    public async Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers)
+    public async Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers, bool markAnalyzed = true)
     {
         await using var tx = await _context.Database.BeginTransactionAsync();
         try
@@ -1195,7 +1226,9 @@ public partial class MediaRepository : IMediaRepository
                     Type = m.Type,
                     Start = m.Start,
                     End = m.End,
-                    Order = m.Order
+                    Order = m.Order,
+                    Origin = m.Origin,
+                    SharedAt = m.SharedAt
                 })
                 .ToList();
 
@@ -1205,9 +1238,12 @@ public partial class MediaRepository : IMediaRepository
                 await _context.SaveChangesAsync();
             }
 
-            await _context.Set<MediaItem>()
-                .Where(m => m.Id == mediaItemId)
-                .ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, DateTime.UtcNow));
+            if (markAnalyzed)
+            {
+                await _context.Set<MediaItem>()
+                    .Where(m => m.Id == mediaItemId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, DateTime.UtcNow));
+            }
 
             await tx.CommitAsync();
         }
@@ -1243,11 +1279,145 @@ public partial class MediaRepository : IMediaRepository
                 .ExecuteDeleteAsync(cancellationToken);
             await _context.MediaItems
                 .Where(m => chunk.Contains(m.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null), cancellationToken);
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null)
+                    .SetProperty(m => m.OnlineMarkersCheckedAt, (DateTime?)null), cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }
         return removed;
     }
+
+    public Task<OnlineMarkerTargetDto?> GetOnlineMarkerTargetAsync(Guid mediaItemId) =>
+        _context.MediaItems
+            .AsNoTracking()
+            .Where(m => m.Id == mediaItemId)
+            .Select(m => new OnlineMarkerTargetDto
+            {
+                MediaItemId = m.Id,
+                IsEpisode = m is Episode,
+                IsMovie = m is Movie,
+                ExternalIds = new RemoteExternalIdsDto
+                {
+                    TmdbId = m is Episode ? ((Episode)m).Season.TvShow.TmdbId : m.TmdbId,
+                    TvdbId = m is Episode ? ((Episode)m).Season.TvShow.TvdbId : m.TvdbId,
+                    ImdbId = m is Episode ? ((Episode)m).Season.TvShow.ImdbId : m.ImdbId,
+                },
+                EpisodeIds = m is Episode ? new RemoteExternalIdsDto { TmdbId = m.TmdbId, TvdbId = m.TvdbId, ImdbId = m.ImdbId } : null,
+                SeasonNumber = m is Episode ? ((Episode)m).Season.SeasonNumber : (int?)null,
+                EpisodeNumber = m is Episode ? ((Episode)m).EpisodeNumber : (int?)null,
+                Duration = m.Analysis.Duration,
+                FilePath = m.MediaParts.OrderBy(p => p.PartNumber).ThenBy(p => p.FilePath).Select(p => p.FilePath).FirstOrDefault(),
+                EpisodeOrder = m.Library.EpisodeOrder,
+                MarkerSource = m.Library.MarkerSource,
+                FindMarkersOnPlayback = m.Library.FindMarkersOnPlayback,
+                EnableIntroDetection = m.Library.EnableIntroDetection,
+                EnableCreditsDetection = m.Library.EnableCreditsDetection,
+                LibraryType = m.Library.Type,
+                LockedFields = m.LockedFields,
+                OnlineMarkersCheckedAt = m.OnlineMarkersCheckedAt
+            })
+            .FirstOrDefaultAsync();
+
+    public async Task<List<Guid>> GetOnlineMarkerSyncTargetIdsAsync(Guid? libraryId, DateTime? checkedBefore)
+    {
+        var rows = await _context.MediaItems
+            .AsNoTracking()
+            .Where(MediaCapabilities.IsPlayableVideo)
+            .Where(m => m.MissingSince == null)
+            .Where(m => m.Analysis != null && m.Analysis.Duration != null)
+            .Where(m => m.Library.MarkerSource == MarkerSource.OnlinePreferred || m.Library.MarkerSource == MarkerSource.OnlineOnly)
+            .Where(m => m.Library.EnableIntroDetection || m.Library.EnableCreditsDetection)
+            .Where(m => libraryId == null || m.LibraryId == libraryId)
+            .Where(m => m.OnlineMarkersCheckedAt == null || (checkedBefore != null && m.OnlineMarkersCheckedAt < checkedBefore))
+            .OrderBy(m => m.OnlineMarkersCheckedAt != null)
+            .ThenBy(m => m.OnlineMarkersCheckedAt)
+            .ThenByDescending(m => m.AddedAt)
+            .Select(m => new { m.Id, m.LockedFields, m.Library.Type })
+            .ToListAsync();
+
+        return rows
+            .Where(r => r.Type.DetectsMarkers() && !AreMarkersLocked(r.LockedFields))
+            .Select(r => r.Id)
+            .ToList();
+    }
+
+    public async Task<List<Guid>> GetSeasonEpisodesToLookUpOnlineAsync(Guid seasonId, DateTime? askedBefore)
+    {
+        var rows = await _context.Set<Episode>()
+            .AsNoTracking()
+            .Where(e => e.SeasonId == seasonId && e.MissingSince == null)
+            .Where(e => e.OnlineMarkersCheckedAt == null || (askedBefore != null && e.OnlineMarkersCheckedAt < askedBefore))
+            .Select(e => new { e.Id, e.LockedFields })
+            .ToListAsync();
+
+        return rows.Where(r => !AreMarkersLocked(r.LockedFields)).Select(r => r.Id).ToList();
+    }
+
+    public Task SetOnlineMarkersCheckedAtAsync(Guid mediaItemId, DateTime checkedAt) =>
+        _context.MediaItems
+            .Where(m => m.Id == mediaItemId)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OnlineMarkersCheckedAt, checkedAt));
+
+    public Task SetMarkersAnalyzedAtAsync(Guid mediaItemId, DateTime analyzedAt) =>
+        _context.MediaItems
+            .Where(m => m.Id == mediaItemId)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, analyzedAt));
+
+    public Task SetSeasonMarkersAnalyzedAtAsync(Guid seasonId, DateTime analyzedAt) =>
+        _context.Set<Episode>()
+            .Where(e => e.SeasonId == seasonId && e.MarkersAnalyzedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.MarkersAnalyzedAt, analyzedAt));
+
+    public Task<List<MarkerShareCandidateDto>> GetMarkersToShareAsync(int take) =>
+        _context.Set<MediaItemMarker>()
+            .AsNoTracking()
+            .Where(k => k.SharedAt == null && k.Origin == MarkerOrigin.Manual && k.Type != MarkerType.CreditsScene)
+            .Where(MediaCapabilities.IsPlayableVideo.On((MediaItemMarker k) => k.MediaItem))
+            .Where(k => k.MediaItem.MissingSince == null)
+            .Where(k => k.MediaItem.Library.MarkerSource == MarkerSource.OnlinePreferred || k.MediaItem.Library.MarkerSource == MarkerSource.OnlineOnly)
+            .OrderBy(k => k.MediaItemId)
+            .ThenBy(k => k.Id)
+            .Take(take)
+            .Select(k => new MarkerShareCandidateDto
+            {
+                MarkerId = k.Id,
+                MediaItemId = k.MediaItemId,
+                Type = k.Type,
+                Start = k.Start,
+                End = k.End,
+                Title = new MarkerTitleDto
+                {
+                    IsEpisode = k.MediaItem is Episode,
+                    ExternalIds = new RemoteExternalIdsDto
+                    {
+                        TmdbId = k.MediaItem is Episode ? ((Episode)k.MediaItem).Season.TvShow.TmdbId : k.MediaItem.TmdbId,
+                        TvdbId = k.MediaItem is Episode ? ((Episode)k.MediaItem).Season.TvShow.TvdbId : k.MediaItem.TvdbId,
+                        ImdbId = k.MediaItem is Episode ? ((Episode)k.MediaItem).Season.TvShow.ImdbId : k.MediaItem.ImdbId,
+                    },
+                    EpisodeIds = k.MediaItem is Episode ? new RemoteExternalIdsDto { TmdbId = k.MediaItem.TmdbId, TvdbId = k.MediaItem.TvdbId, ImdbId = k.MediaItem.ImdbId } : null,
+                    SeasonNumber = k.MediaItem is Episode ? ((Episode)k.MediaItem).Season.SeasonNumber : (int?)null,
+                    EpisodeNumber = k.MediaItem is Episode ? ((Episode)k.MediaItem).EpisodeNumber : (int?)null,
+                    Duration = k.MediaItem.Analysis.Duration,
+                    EpisodeOrder = k.MediaItem.Library.EpisodeOrder
+                }
+            })
+            .ToListAsync();
+
+    public async Task MarkMarkersSharedAsync(IReadOnlyCollection<MarkerShareCandidateDto> markers, DateTime sharedAt)
+    {
+        foreach (var marker in markers)
+        {
+            await _context.Set<MediaItemMarker>()
+                .Where(k => k.MediaItemId == marker.MediaItemId && k.Type == marker.Type && k.Start == marker.Start && k.End == marker.End)
+                .Where(k => k.Origin == MarkerOrigin.Manual && k.SharedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(k => k.SharedAt, sharedAt));
+        }
+    }
+
+    public Task TreatMarkersAsDetectedAsync(Guid mediaItemId) =>
+        _context.Set<MediaItemMarker>()
+            .Where(k => k.MediaItemId == mediaItemId && k.Origin != MarkerOrigin.Detected)
+            .ExecuteUpdateAsync(s => s.SetProperty(k => k.Origin, MarkerOrigin.Detected));
 
     public async Task<List<MediaItemMarker>> GetMarkersForSeasonAsync(Guid seasonId)
     {
@@ -2180,5 +2350,54 @@ public partial class MediaRepository : IMediaRepository
         await _context.Set<Season>()
             .Where(s => s.TvShowId == showId && s.LastOverlayGeneratedAt != null)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+    }
+
+    public async Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId)
+    {
+        var seasons = await _context.Set<Season>()
+            .AsNoTracking()
+            .Where(s => s.LibraryId == libraryId)
+            .Select(s => new
+            {
+                s.Id,
+                s.VoteAverage,
+                HasTmdbId = s.TmdbId != null && s.TmdbId != "",
+                s.LockedFields,
+                ShowLockedFields = s.TvShow.LockedFields,
+                s.ThirdPartyRating1,
+                s.ThirdPartyRating1Name,
+                s.ThirdPartyRating2,
+                s.ThirdPartyRating2Name
+            })
+            .ToListAsync();
+
+        return seasons
+            .Select(s => new StoredSeasonRatings(
+                s.Id,
+                s.VoteAverage,
+                s.ShowLockedFields.Contains(MediaMatchManager.UnmatchedLock, StringComparer.OrdinalIgnoreCase),
+                s.HasTmdbId,
+                s.LockedFields.Contains(nameof(MediaItem.ThirdPartyRating1), StringComparer.OrdinalIgnoreCase),
+                s.LockedFields.Contains(nameof(MediaItem.ThirdPartyRating2), StringComparer.OrdinalIgnoreCase),
+                s.ThirdPartyRating1,
+                s.ThirdPartyRating1Name,
+                s.ThirdPartyRating2,
+                s.ThirdPartyRating2Name))
+            .ToList();
+    }
+
+    public async Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings)
+    {
+        foreach (var rating in ratings)
+        {
+            await _context.Set<Season>()
+                .Where(s => s.Id == rating.SeasonId)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(s => s.ThirdPartyRating1, rating.Rating1)
+                    .SetProperty(s => s.ThirdPartyRating1Name, rating.Name1)
+                    .SetProperty(s => s.ThirdPartyRating2, rating.Rating2)
+                    .SetProperty(s => s.ThirdPartyRating2Name, rating.Name2)
+                    .SetProperty(s => s.LastOverlayGeneratedAt, (DateTime?)null));
+        }
     }
 }

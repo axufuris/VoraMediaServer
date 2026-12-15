@@ -80,6 +80,7 @@ public sealed class ArtworkFilesStayInTheirFolderTests : IDisposable
         _media,
         Substitute.For<IClientNotifier>(),
         Substitute.For<ITaskQueueManager>(),
+        Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
         Substitute.For<ISystemSettingsRepository>(),
         Array.Empty<ILocalMediaScannerProvider>(),
         Paths,
@@ -93,7 +94,7 @@ public sealed class ArtworkFilesStayInTheirFolderTests : IDisposable
         var pluginSettings = Substitute.For<IPluginSettingsProvider>();
         pluginSettings.GetMetadataLanguageAsync().Returns("eng");
         return new MetadataMappingService(_media, _mediaArtwork, Substitute.For<IActorRepository>(), _collections,
-            Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), Paths, pluginSettings);
+            Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), Paths, pluginSettings, Substitute.For<IMetadataFetchService>());
     }
 
     private MediaArtwork UploadedMediaArtwork(string name)

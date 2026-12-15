@@ -33,6 +33,8 @@ public class MediaLibraryVM
     public bool UseSeasonTitles { get; set; }
     public int SeasonsDisplay { get; set; }
     public bool EnableIntroDetection { get; set; }
+    public MarkerSource MarkerSource { get; set; }
+    public bool FindMarkersOnPlayback { get; set; }
 
     public static Expression<Func<MediaLibrary, MediaLibraryVM>> Projection =>
         l => new MediaLibraryVM
@@ -59,6 +61,8 @@ public class MediaLibraryVM
             UseSeasonTitles = l.UseSeasonTitles,
             SeasonsDisplay = (int)l.SeasonsDisplay,
             EnableIntroDetection = l.EnableIntroDetection,
+            MarkerSource = l.MarkerSource,
+            FindMarkersOnPlayback = l.FindMarkersOnPlayback,
             MinimumCollectionSize = l.MinimumCollectionSize,
             ThirdPartyRating1ProviderId = l.ThirdPartyRating1ProviderId,
             ThirdPartyRating2ProviderId = l.ThirdPartyRating2ProviderId,

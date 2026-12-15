@@ -1,8 +1,12 @@
 import { StorageKeys } from './storageKeys';
 import { getCurrentProfileDeviceIds } from './hardwareScanner';
 
-export interface PlayerKeySteps {
-    seekSeconds: number;
+export interface SkipSteps {
+    backSeconds: number;
+    forwardSeconds: number;
+}
+
+export interface PlayerKeySteps extends SkipSteps {
     volumePercent: number;
 }
 
@@ -11,9 +15,9 @@ export type PlayerKeyAction =
     | { kind: 'volume'; percent: number }
     | { kind: 'playPause' };
 
-export const SEEK_STEP_CHOICES: readonly number[] = [5, 10, 15, 30];
+export const SKIP_STEP_CHOICES: readonly number[] = [5, 10, 15, 30];
 export const VOLUME_STEP_CHOICES: readonly number[] = [2, 5, 10];
-export const DEFAULT_PLAYER_KEY_STEPS: PlayerKeySteps = { seekSeconds: 10, volumePercent: 5 };
+export const DEFAULT_PLAYER_KEY_STEPS: PlayerKeySteps = { backSeconds: 10, forwardSeconds: 30, volumePercent: 5 };
 
 interface KeyLike {
     key: string;
@@ -34,8 +38,8 @@ export function playerKeyAction(event: KeyLike, steps: PlayerKeySteps, canSeek: 
     if (event.key === ' ' || event.key === 'Spacebar') return event.shiftKey ? null : { kind: 'playPause' };
     if (!event.shiftKey && !plainArrows) return null;
     switch (event.key) {
-        case 'ArrowRight': return canSeek ? { kind: 'seek', seconds: steps.seekSeconds } : null;
-        case 'ArrowLeft': return canSeek ? { kind: 'seek', seconds: -steps.seekSeconds } : null;
+        case 'ArrowRight': return canSeek ? { kind: 'seek', seconds: steps.forwardSeconds } : null;
+        case 'ArrowLeft': return canSeek ? { kind: 'seek', seconds: -steps.backSeconds } : null;
         case 'ArrowUp': return { kind: 'volume', percent: steps.volumePercent };
         case 'ArrowDown': return { kind: 'volume', percent: -steps.volumePercent };
         default: return null;
@@ -93,24 +97,39 @@ export function nextVolume(volume: number, percent: number): number {
     return Math.min(1, Math.max(0, next));
 }
 
-interface SavedKeySteps {
+export interface SavedSkipSteps {
+    skipBackSeconds?: number;
+    skipForwardSeconds?: number;
     seekStepSeconds?: number;
+}
+
+interface SavedKeySteps extends SavedSkipSteps {
     volumeStepPercent?: number;
 }
 
+const UNCHANGED_ONE_SKIP_STEP = 10;
+
 const choiceOrDefault = (value: number | undefined, choices: readonly number[], fallback: number): number =>
     typeof value === 'number' && choices.includes(value) ? value : fallback;
+
+export function skipStepsOf(saved: SavedSkipSteps | null | undefined): SkipSteps {
+    const oneStep = saved?.seekStepSeconds;
+    const changedOneStep = typeof oneStep === 'number' && oneStep !== UNCHANGED_ONE_SKIP_STEP && SKIP_STEP_CHOICES.includes(oneStep) ? oneStep : undefined;
+    return {
+        backSeconds: choiceOrDefault(saved?.skipBackSeconds, SKIP_STEP_CHOICES, changedOneStep ?? DEFAULT_PLAYER_KEY_STEPS.backSeconds),
+        forwardSeconds: choiceOrDefault(saved?.skipForwardSeconds, SKIP_STEP_CHOICES, changedOneStep ?? DEFAULT_PLAYER_KEY_STEPS.forwardSeconds),
+    };
+}
 
 // The steps live in the profile's playback settings for this device, beside
 // its bitrate and resolution caps, and travel with them to the server. Those
 // settings can hold an old bare number instead of an object, which reads as
 // nothing saved.
-export function readPlayerKeySteps(profileId: string, deviceId: string): PlayerKeySteps {
+export function playerKeyStepsFrom(saved: string | null): PlayerKeySteps {
     try {
-        const saved = localStorage.getItem(StorageKeys.playbackPrefs(profileId, deviceId));
         const prefs: SavedKeySteps | null = saved ? JSON.parse(saved) : null;
         return {
-            seekSeconds: choiceOrDefault(prefs?.seekStepSeconds, SEEK_STEP_CHOICES, DEFAULT_PLAYER_KEY_STEPS.seekSeconds),
+            ...skipStepsOf(prefs),
             volumePercent: choiceOrDefault(prefs?.volumeStepPercent, VOLUME_STEP_CHOICES, DEFAULT_PLAYER_KEY_STEPS.volumePercent),
         };
     } catch {
@@ -118,7 +137,19 @@ export function readPlayerKeySteps(profileId: string, deviceId: string): PlayerK
     }
 }
 
-export function currentPlayerKeySteps(serverId?: string): PlayerKeySteps {
+export function savedPlayerKeySteps(profileId: string, deviceId: string): string | null {
+    return localStorage.getItem(StorageKeys.playbackPrefs(profileId, deviceId));
+}
+
+export function readPlayerKeySteps(profileId: string, deviceId: string): PlayerKeySteps {
+    return playerKeyStepsFrom(savedPlayerKeySteps(profileId, deviceId));
+}
+
+export function currentSavedPlayerKeySteps(serverId?: string): string | null {
     const { profileId, deviceId } = getCurrentProfileDeviceIds(serverId);
-    return readPlayerKeySteps(profileId, deviceId);
+    return savedPlayerKeySteps(profileId, deviceId);
+}
+
+export function currentPlayerKeySteps(serverId?: string): PlayerKeySteps {
+    return playerKeyStepsFrom(currentSavedPlayerKeySteps(serverId));
 }

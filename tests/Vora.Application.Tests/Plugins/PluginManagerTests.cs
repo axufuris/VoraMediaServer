@@ -49,8 +49,14 @@ public class PluginManagerTests
         public string Description => "d";
         public bool IsSystemPlugin => false;
         public string Type => "Metadata";
+        public int Tested { get; private set; }
         public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => new List<PluginSettingDefinitionDto>();
-        public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default) => Task.FromResult(result);
+
+        public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default)
+        {
+            Tested++;
+            return Task.FromResult(result);
+        }
     }
 
     [Fact]
@@ -89,6 +95,19 @@ public class PluginManagerTests
 
         result.Success.Should().BeTrue();
         result.Message.Should().Be("great");
+    }
+
+    [Fact]
+    public async Task A_switched_off_plugin_is_not_tested()
+    {
+        var plugin = new TestablePlugin(PluginConnectionTestResult.Ok("great"));
+        _settings.GetPluginSettingAsync("testable", "is_enabled").Returns("false");
+
+        var result = await Build(plugin).TestPluginConnectionAsync("testable", new Dictionary<string, string> { ["api_key"] = "key" });
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Contain("switched off");
+        plugin.Tested.Should().Be(0);
     }
 
     [Fact]

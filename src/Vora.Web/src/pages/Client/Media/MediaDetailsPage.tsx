@@ -18,6 +18,7 @@ import TrailerOverlay, { type TrailerSource } from '../../../components/Client/P
 import { useBackdropTrailer } from '../../../components/Client/Primitives/BackdropTrailer';
 import { useIsPhone } from '../../../hooks/useIsPhone';
 import { useAutoPlayTrailers } from '../../../hooks/useAutoPlayTrailers';
+import { backdropTrailerId, buttonTrailer } from '../../../utils/trailerPick';
 import { usePlayLocalExtra } from '../../../hooks/usePlayLocalExtra';
 import { PlayIcon, RestartIcon, FilmReelIcon, BookmarkIcon, CheckIcon, MoreIcon, StarIcon } from '../../../components/Client/Primitives/ActionIcons';
 import { watchlistService } from '../../../api/Watchlist/watchlistService';
@@ -148,7 +149,7 @@ export default function MediaDetailsPage() {
     const [playStarting, setPlayStarting] = useState(false);
     const tracks = useTitleTrackChoices(qualityMedia, caps, serverId);
     const backdropTrailer = useBackdropTrailer({
-        extraId: isPhone || !trailersAutoPlay ? undefined : media?.extras?.find(extra => extra.extraType === 'Trailer')?.id,
+        extraId: isPhone || !trailersAutoPlay ? undefined : backdropTrailerId(page?.media),
         serverId,
         active: !currentMedia && !playStarting && !playingTrailer,
     });
@@ -483,16 +484,11 @@ export default function MediaDetailsPage() {
     const listedEpisodes = isSeason ? media.episodes ?? [] : [];
     const showSeasonsRow = media.type === 'TvShow' && (media.seasons || []).length > 0;
 
-    const localTrailer = media.extras?.find(extra => extra.extraType === 'Trailer');
-    const videos = media.videos ?? [];
-    const trailerVideo = videos.find(v => v.type === 'Trailer') ?? videos[0];
-    const linkedTrailer: TrailerSource | null = trailerVideo
-        ? { name: trailerVideo.name ?? 'Trailer', videoKey: trailerVideo.videoKey, site: trailerVideo.site }
-        : null;
-    const playTrailer = localTrailer
-        ? () => { void playLocalExtra(localTrailer); }
-        : linkedTrailer
-            ? () => setPlayingTrailer(linkedTrailer)
+    const trailer = buttonTrailer(media);
+    const playTrailer = trailer?.kind === 'file'
+        ? () => { void playLocalExtra(trailer.extra); }
+        : trailer?.kind === 'link'
+            ? () => setPlayingTrailer({ name: trailer.video.name ?? 'Trailer', videoKey: trailer.video.videoKey, site: trailer.video.site })
             : null;
 
     const heroFacts = heroFactsLine({ year: yearOf(described.releaseDate ?? media.releaseDate), runtime: playRuntime, genres: described.genres ?? media.genres });
@@ -530,10 +526,12 @@ export default function MediaDetailsPage() {
         </>
     );
 
-    // On every season page, a one-season show's too: the Show pill is the way
-    // to the show's own page, which the title menu no longer offers. A picked
-    // season's pill lights at once, from the address; the season keeps the
-    // page until everything its hero draws has loaded.
+    // On every show and season page, a one-season show's too: the Show pill
+    // comes first, lit on the show's own page, and is the way there from a
+    // season, which the title menu no longer offers. A picked season's pill
+    // lights at once, from the address; the season keeps the page until
+    // everything its hero draws has loaded. From the show, a season opens as
+    // its tile in the Seasons row does, so Back returns to the show.
     const showId = isSeason ? media.tvShowId : undefined;
     const seasonPills = showId && siblingSeasons.length > 0 ? (
         <SeasonPills
@@ -542,6 +540,13 @@ export default function MediaDetailsPage() {
             onPick={season => navigate(mediaPath({ id: season.id, type: 'Season' }, serverId), { replace: true })}
             showTitle={media.tvShowTitle}
             onPickShow={() => navigate(mediaPath({ id: showId, type: 'TvShow' }, serverId), { state: ShowPageState })}
+        />
+    ) : showSeasonsRow ? (
+        <SeasonPills
+            seasons={media.seasons ?? []}
+            onPick={season => navigate(mediaPath({ id: season.id, type: 'Season' }, serverId))}
+            showTitle={media.title}
+            showIsCurrent
         />
     ) : null;
 

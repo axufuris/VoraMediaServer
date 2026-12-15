@@ -21,6 +21,7 @@ public class TrashPurgeOrderTests
         _repository,
         Substitute.For<IClientNotifier>(),
         Substitute.For<ITaskQueueManager>(),
+        Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
         Substitute.For<ISystemSettingsRepository>(),
         Array.Empty<ILocalMediaScannerProvider>(),
         Options.Create(new StoragePathsOptions()),

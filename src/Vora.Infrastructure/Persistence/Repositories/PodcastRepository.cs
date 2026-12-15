@@ -6,6 +6,7 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 
 public class PodcastRepository : IPodcastRepository
 {
+    private const double MovedSeconds = 1;
     private readonly VoraDbContext _context;
 
     public PodcastRepository(VoraDbContext context)
@@ -147,31 +148,38 @@ public class PodcastRepository : IPodcastRepository
         _context.PodcastEpisodeProfileStates
             .FirstOrDefaultAsync(s => s.ProfileId == profileId && s.PodcastEpisodeId == episodeId);
 
-    public async Task UpsertStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool isPlayed)
+    public async Task<PodcastPlaceSaved> UpsertStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool isPlayed)
     {
-        var existing = await _context.PodcastEpisodeProfileStates
+        var state = await _context.PodcastEpisodeProfileStates
             .FirstOrDefaultAsync(s => s.ProfileId == profileId && s.PodcastEpisodeId == episodeId);
+        var before = state == null ? null : PlaceOf(state);
 
-        if (existing == null)
+        if (state == null)
         {
-            await _context.PodcastEpisodeProfileStates.AddAsync(new PodcastEpisodeProfileState
+            state = new PodcastEpisodeProfileState
             {
                 ProfileId = profileId,
                 PodcastEpisodeId = episodeId,
                 PositionSeconds = positionSeconds,
                 IsPlayed = isPlayed,
                 LastListenedAt = DateTime.UtcNow
-            });
+            };
+            await _context.PodcastEpisodeProfileStates.AddAsync(state);
         }
         else
         {
-            existing.PositionSeconds = positionSeconds;
-            existing.IsPlayed = isPlayed;
-            existing.LastListenedAt = DateTime.UtcNow;
+            if (Math.Abs(state.PositionSeconds - positionSeconds) >= MovedSeconds) state.HiddenFromContinueListening = false;
+            state.PositionSeconds = positionSeconds;
+            state.IsPlayed = isPlayed;
+            state.LastListenedAt = DateTime.UtcNow;
         }
 
         await _context.SaveChangesAsync();
+        return new PodcastPlaceSaved(before, PlaceOf(state));
     }
+
+    private static PodcastEpisodePlace PlaceOf(PodcastEpisodeProfileState state) =>
+        new(state.PositionSeconds, state.IsPlayed, state.HiddenFromContinueListening, state.LastListenedAt);
 
     public async Task<Dictionary<Guid, PodcastEpisodeProfileState>> GetStatesForShowAsync(Guid profileId, Guid showId)
     {
@@ -223,6 +231,37 @@ public class PodcastRepository : IPodcastRepository
             .ToListAsync();
 
         return states.ToDictionary(s => s.PodcastEpisodeId);
+    }
+
+    public Task<List<PodcastEpisodeProfileState>> GetUnfinishedStatesAsync(Guid profileId, double minimumSeconds, int limit) =>
+        _context.PodcastEpisodeProfileStates
+            .AsNoTracking()
+            .Include(s => s.Episode)
+            .ThenInclude(e => e.Show)
+            .Where(s => s.ProfileId == profileId
+                && !s.IsPlayed
+                && !s.HiddenFromContinueListening
+                && s.PositionSeconds >= minimumSeconds
+                && _context.PodcastSubscriptions.Any(sub => sub.ProfileId == profileId && sub.PodcastShowId == s.Episode.PodcastShowId))
+            .OrderByDescending(s => s.LastListenedAt)
+            .Take(limit)
+            .ToListAsync();
+
+    public async Task<bool> HasContinueListeningSinceAsync(Guid profileId, Guid episodeId, DateTime since, double minimumSeconds) =>
+        await _context.MusicResumePoints.AnyAsync(p => p.ProfileId == profileId && p.UpdatedAt > since)
+        || await _context.PodcastEpisodeProfileStates.AnyAsync(s => s.ProfileId == profileId
+            && s.PodcastEpisodeId != episodeId
+            && s.LastListenedAt > since
+            && !s.IsPlayed
+            && !s.HiddenFromContinueListening
+            && s.PositionSeconds >= minimumSeconds);
+
+    public async Task<bool> HideFromContinueListeningAsync(Guid profileId, Guid episodeId)
+    {
+        var hidden = await _context.PodcastEpisodeProfileStates
+            .Where(s => s.ProfileId == profileId && s.PodcastEpisodeId == episodeId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.HiddenFromContinueListening, true));
+        return hidden > 0;
     }
 
     public Task<List<PodcastShow>> GetCatalogShowsAsync() =>

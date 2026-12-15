@@ -91,6 +91,10 @@ public class MarkerAssembler : IMarkerAssembler
     // Credit cards with dense text briefly break the black background; black runs
     // split by less than this are one credits region, not separate events.
     private static readonly TimeSpan CreditsBlackMergeGap = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan EpisodeCreditsOpeningWindow = TimeSpan.FromSeconds(30);
+    private const double EpisodeCreditsMinShare = 0.5;
+    private const double NearBlackMaxMeanLuma = 25;
+    private static readonly TimeSpan MinEpisodeCreditsLength = TimeSpan.FromSeconds(5);
 
     public List<DetectedMarker> Assemble(MarkerAssemblerInput input)
     {
@@ -280,15 +284,29 @@ public class MarkerAssembler : IMarkerAssembler
         var maxTail = input.IsEpisode
             ? MaxEpisodeCreditsRoll
             : TimeSpan.FromSeconds(input.Duration.TotalSeconds * MaxCreditsRollFraction);
-        var creditsStart = creditsCandidates.FirstOrDefault(g => input.Duration - g.Start <= maxTail);
+        var creditsStart = creditsCandidates.FirstOrDefault(g =>
+            input.Duration - g.Start <= maxTail && (!input.IsEpisode || OpensOnCredits(g.Start, input)));
         if (creditsStart == null)
         {
             if (input.IsEpisode) return null;
             creditsStart = creditsCandidates[^1];
         }
+        if (input.IsEpisode && input.Duration - creditsStart.Start < MinEpisodeCreditsLength) return null;
 
         return creditsStart.Start;
     }
+
+    private static bool OpensOnCredits(TimeSpan start, MarkerAssemblerInput input)
+    {
+        var end = start + EpisodeCreditsOpeningWindow;
+        var samples = input.PictureSamples
+            .Where(s => s.Time >= start && s.Time < end && s.Time <= input.Duration)
+            .ToList();
+        return samples.Count == 0 || samples.Count(LooksLikeCredits) >= samples.Count * EpisodeCreditsMinShare;
+    }
+
+    private static bool LooksLikeCredits(PictureSample sample) =>
+        Classify(sample) != Shot.Picture || sample.MeanLuma <= NearBlackMaxMeanLuma;
 
     private static CreditsCrawl? FindCreditsCrawl(MarkerAssemblerInput input)
     {

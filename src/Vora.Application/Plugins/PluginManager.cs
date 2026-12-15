@@ -24,8 +24,6 @@ public class PluginManager(
     Vora.Application.Ai.IOpenAiClient openAi,
     ILogger<PluginManager> logger) : IPluginManager
 {
-    private const string EnabledSettingKey = "is_enabled";
-    private const string DisabledValue = "false";
     private const string PluginExtension = ".dll";
 
     public async Task<IEnumerable<PluginVM>> GetActivePluginsAsync()
@@ -34,7 +32,6 @@ public class PluginManager(
 
         foreach (var plugin in plugins)
         {
-            var isEnabledStr = await settingsRepo.GetPluginSettingAsync(plugin.Id, EnabledSettingKey);
             var settingsOwner = SettingsOwnerOf(plugin);
             var definitions = settingsOwner.GetSettingDefinitions().ToList();
 
@@ -59,7 +56,7 @@ public class PluginManager(
                 ExternalConfigurationHint = plugin.ExternalConfigurationHint,
                 HasSettings = definitions.Count > 0,
                 IsAiPlugin = plugin.IsAiPlugin,
-                IsEnabled = isEnabledStr != DisabledValue,
+                IsEnabled = await settingsRepo.IsPluginOnAsync(plugin.Id),
                 RequiresConfiguration = requiresConfiguration,
                 SupportsConnectionTest = plugin is IPluginConnectionTest
             });
@@ -79,6 +76,11 @@ public class PluginManager(
         if (plugin is not IPluginConnectionTest testable)
         {
             return PluginConnectionTestResult.Fail("This plugin does not support connection testing.");
+        }
+
+        if (!await settingsRepo.IsPluginOnAsync(pluginId))
+        {
+            return PluginConnectionTestResult.Fail("This plugin is switched off. Switch it on to test its connection.");
         }
 
         try
@@ -118,8 +120,7 @@ public class PluginManager(
 
         foreach (var plugin in targetPlugins)
         {
-            var isEnabledStr = await settingsRepo.GetPluginSettingAsync(plugin.Id, EnabledSettingKey);
-            if (isEnabledStr == DisabledValue)
+            if (!await settingsRepo.IsPluginOnAsync(plugin.Id))
             {
                 continue;
             }

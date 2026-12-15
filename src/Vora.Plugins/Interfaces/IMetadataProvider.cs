@@ -15,6 +15,8 @@ public interface IMetadataProvider : IVoraPlugin
         => Task.FromResult<MetadataResult?>(null);
     Task<IReadOnlyList<VideoResult>?> FetchSeasonVideosAsync(string showId, string source, int seasonNumber, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<VideoResult>?>(null);
+    Task<IReadOnlyList<VideoResult>?> FetchVideosAsync(string tmdbId, bool isShow, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<VideoResult>?>(null);
     Task<ActorMetadataResult?> FetchActorMetadataAsync(int personId, CancellationToken cancellationToken = default);
     Task<string?> FetchCollectionOverviewAsync(int collectionId, CancellationToken cancellationToken = default)
         => Task.FromResult<string?>(null);

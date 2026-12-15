@@ -29,7 +29,7 @@ public class LibraryManagerTests
         _queue = Substitute.For<ITaskQueueManager>();
         _notifier = Substitute.For<IClientNotifier>();
 
-        _manager = new LibraryManager(_repo, _services, _watcher, _queue, _notifier);
+        _manager = new LibraryManager(_repo, _services, _watcher, _queue, _notifier, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
     }
 
     private IVideoThumbnailManager WireThumbnailManager()
@@ -337,6 +337,69 @@ public class LibraryManagerTests
         _queue.DidNotReceive().QueueRefreshLibraryRatings(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTime?>());
     }
 
+    private Vora.Domain.Entities.Library.MediaLibrary MarkedMovies(MarkerSource source)
+    {
+        var library = new Vora.Domain.Entities.Library.MediaLibrary
+        {
+            Id = Guid.NewGuid(),
+            Name = "Movies",
+            Type = LibraryType.Movie,
+            FolderPaths = new List<string> { "/media/movies" },
+            MarkerSource = source,
+            EnableIntroDetection = true,
+        };
+        _repo.GetForUpdateAsync(library.Id).Returns(library);
+        return library;
+    }
+
+    private Task SaveMarkersAsync(Vora.Domain.Entities.Library.MediaLibrary library, MarkerSource source, bool credits) =>
+        _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest
+        {
+            Name = "Movies", FolderPaths = new List<string> { "/media/movies" },
+            MarkerSource = source, EnableIntroDetection = true, EnableCreditsDetection = credits
+        });
+
+    [Theory]
+    [InlineData(MarkerSource.ServerDetection, MarkerSource.OnlinePreferred, false)]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.OnlinePreferred, true)]
+    public async Task Starting_to_look_online_or_wanting_credits_from_providers_asks_every_title_again(MarkerSource before, MarkerSource after, bool credits)
+    {
+        var library = MarkedMovies(before);
+
+        await SaveMarkersAsync(library, after, credits);
+
+        await _repo.Received(1).ForgetOnlineMarkerChecksAsync(library.Id);
+        _queue.Received(1).QueueSyncOnlineMarkers(library.Id, "Movies");
+    }
+
+    [Theory]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.OnlineOnly, false)]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.ServerDetection, true)]
+    public async Task Saving_an_online_library_with_no_new_kind_or_leaving_online_asks_nothing_again(MarkerSource before, MarkerSource after, bool credits)
+    {
+        var library = MarkedMovies(before);
+
+        await SaveMarkersAsync(library, after, credits);
+
+        await _repo.DidNotReceive().ForgetOnlineMarkerChecksAsync(Arg.Any<Guid>());
+        _queue.DidNotReceiveWithAnyArgs().QueueSyncOnlineMarkers(default, default);
+    }
+
+    [Theory]
+    [InlineData(MarkerSource.OnlineOnly, MarkerSource.OnlinePreferred, true)]
+    [InlineData(MarkerSource.OnlineOnly, MarkerSource.ServerDetection, true)]
+    [InlineData(MarkerSource.OnlineOnly, MarkerSource.OnlineOnly, false)]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.ServerDetection, false)]
+    public async Task Leaving_online_only_lets_detection_decode_the_titles_it_never_decoded(MarkerSource before, MarkerSource after, bool forgets)
+    {
+        var library = MarkedMovies(before);
+
+        await SaveMarkersAsync(library, after, credits: true);
+
+        if (forgets) await _repo.Received(1).ForgetMarkerAnalysisAsync(library.Id);
+        else await _repo.DidNotReceive().ForgetMarkerAnalysisAsync(Arg.Any<Guid>());
+    }
+
     [Fact]
     public async Task A_home_video_library_never_looks_for_intros_or_credits()
     {
@@ -544,6 +607,86 @@ public class LibraryManagerTests
         await SaveAsync(library, (int)LocalMetadataMode.Prefer, preferLocalArtwork: true);
 
         _queue.DidNotReceive().QueueLocalMetadataSync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<DateTime?>());
+    }
+
+    private async Task<Vora.Domain.Entities.Library.MediaLibrary> SaveExtrasAsync(
+        bool findExtrasBefore, bool onlyTrailersBefore, bool findExtras, bool onlyTrailers, LibraryType type = LibraryType.Movie, int removed = 0)
+    {
+        var library = new Vora.Domain.Entities.Library.MediaLibrary
+        {
+            Id = Guid.NewGuid(),
+            Name = "Movies",
+            Type = type,
+            FolderPaths = new List<string> { "/media/movies" },
+            FindExtras = findExtrasBefore,
+            OnlyShowTrailers = onlyTrailersBefore
+        };
+        _repo.GetForUpdateAsync(library.Id).Returns(library);
+        _repo.RemoveUnwantedLinkedVideosAsync(library.Id).Returns(removed);
+
+        await _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest
+        {
+            Name = "Movies", FolderPaths = new List<string> { "/media/movies" }, FindExtras = findExtras, OnlyShowTrailers = onlyTrailers
+        });
+        return library;
+    }
+
+    [Fact]
+    public async Task Turning_only_show_trailers_on_clears_the_librarys_other_linked_videos_at_once()
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: false, findExtras: true, onlyTrailers: true, removed: 3);
+
+        await _repo.Received(1).RemoveUnwantedLinkedVideosAsync(library.Id);
+        await _notifier.Received(1).NotifyLibraryUpdatedAsync(library.Id);
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task Turning_find_extras_off_clears_every_linked_video()
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: false, findExtras: false, onlyTrailers: false, removed: 5);
+
+        await _repo.Received(1).RemoveUnwantedLinkedVideosAsync(library.Id);
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task Saving_a_library_already_on_only_trailers_clears_what_an_older_version_left()
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: true, findExtras: true, onlyTrailers: true);
+
+        await _repo.Received(1).RemoveUnwantedLinkedVideosAsync(library.Id);
+        await _notifier.DidNotReceive().NotifyLibraryUpdatedAsync(Arg.Any<Guid>());
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Theory]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, true, true, true)]
+    public async Task Letting_more_videos_in_asks_TMDB_for_them_again_and_clears_nothing_it_still_wants(bool findExtrasBefore, bool onlyTrailersBefore, bool findExtras, bool onlyTrailers)
+    {
+        var library = await SaveExtrasAsync(findExtrasBefore, onlyTrailersBefore, findExtras, onlyTrailers);
+
+        _queue.Received(1).QueueRefreshLibraryVideos(library.Id, "Movies");
+        if (!onlyTrailers) await _repo.DidNotReceive().RemoveUnwantedLinkedVideosAsync(Arg.Any<Guid?>());
+    }
+
+    [Fact]
+    public async Task Saving_a_library_that_wants_every_video_neither_clears_nor_asks()
+    {
+        await SaveExtrasAsync(findExtrasBefore: true, onlyTrailersBefore: false, findExtras: true, onlyTrailers: false);
+
+        await _repo.DidNotReceive().RemoveUnwantedLinkedVideosAsync(Arg.Any<Guid?>());
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task A_home_video_library_never_asks_for_linked_videos()
+    {
+        await SaveExtrasAsync(findExtrasBefore: false, onlyTrailersBefore: false, findExtras: true, onlyTrailers: false, type: LibraryType.HomeVideo);
+
+        _queue.DidNotReceive().QueueRefreshLibraryVideos(Arg.Any<Guid>(), Arg.Any<string?>());
     }
 
     [Fact]

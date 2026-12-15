@@ -88,7 +88,8 @@ public class LocalMetadataImportTests : IDisposable
         [],
         [_remoteArtwork, new LocalArtworkProvider(NullLogger<LocalArtworkProvider>.Instance)],
         new LocalMediaReader(_repository, _log),
-        _frames);
+        _frames,
+        Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>());
 
     private void OnlineAnswers(MetadataResult? result)
     {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import type Hls from 'hls.js';
 import { loadHls } from '../../utils/loadHls';
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
+import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { type IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import { iptvClientService } from '../../api/Iptv/iptvClientService';
 import { timeshiftService } from '../../api/Iptv/timeshiftService';
@@ -28,6 +29,7 @@ const sameAddress = (a: string, b: string): boolean => {
 export default function LiveRadioPlayer() {
     const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
+    const skips = usePlayerKeySteps(currentMedia?.serverId);
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -314,14 +316,22 @@ export default function LiveRadioPlayer() {
             saveAndBroadcast(video.duration || video.currentTime, true, true);
         };
 
+        const saveWhileLeaving = () => {
+            const video = videoRef.current;
+            if (!video || video.currentTime < 1) return;
+            podcastService.saveEpisodeStateWhileLeaving(episodeId, video.currentTime, episodeServerId);
+        };
+
         const video = videoRef.current;
         video?.addEventListener('pause', flushOnPause);
         video?.addEventListener('ended', flushOnEnded);
+        window.addEventListener('pagehide', saveWhileLeaving);
 
         return () => {
             clearInterval(intervalId);
             video?.removeEventListener('pause', flushOnPause);
             video?.removeEventListener('ended', flushOnEnded);
+            window.removeEventListener('pagehide', saveWhileLeaving);
             const pos = video?.currentTime ?? 0;
             if (pos >= 1 && video) {
                 saveAndBroadcast(pos, computeIsPlayed(video));
@@ -433,9 +443,9 @@ export default function LiveRadioPlayer() {
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
                         )}
-                        {isAudioOnDemand && <div className="contents max-md:hidden"><SkipButton seconds={10} direction="back" size="sm" onClick={() => skipBackward(10)} /></div>}
+                        {isAudioOnDemand && <div className="contents max-md:hidden"><SkipButton seconds={skips.backSeconds} direction="back" size="sm" onClick={() => skipBackward(skips.backSeconds)} /></div>}
                         <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} size="sm" />
-                        {isAudioOnDemand && <div className="contents max-md:hidden"><SkipButton seconds={30} direction="forward" size="sm" onClick={() => skipForward(30)} /></div>}
+                        {isAudioOnDemand && <div className="contents max-md:hidden"><SkipButton seconds={skips.forwardSeconds} direction="forward" size="sm" onClick={() => skipForward(skips.forwardSeconds)} /></div>}
                         {!isAudioOnDemand && (
                             <button
                                 type="button"

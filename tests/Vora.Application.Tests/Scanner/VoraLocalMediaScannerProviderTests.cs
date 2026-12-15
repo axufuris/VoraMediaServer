@@ -377,6 +377,7 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
 
         await _ingestion.Received(1).AttachLocalExtraAsync(
             Arg.Any<LibraryHandle>(),
+            Path.Combine(_tempRoot, "Inception (2010)", "Inception (2010).mkv"),
             "Inception",
             2010,
             Arg.Is<string>(p => p.EndsWith("-trailer.mkv")),
@@ -394,11 +395,76 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
 
         await _ingestion.Received(1).AttachLocalExtraAsync(
             Arg.Any<LibraryHandle>(),
+            Path.Combine(_tempRoot, "Inception (2010)", "Inception (2010).mkv"),
             "Inception",
             2010,
             Arg.Is<string>(p => p.EndsWith("Teaser One.mkv")),
             "Trailer",
             "Teaser One");
+    }
+
+    [Fact]
+    public async Task A_movie_extra_in_a_folder_of_several_films_names_none_of_them()
+    {
+        TouchFile(Path.Combine("Michael Mann", "Collateral (2004).mkv"));
+        TouchFile(Path.Combine("Michael Mann", "Heat (1995).mkv"));
+        TouchFile(Path.Combine("Michael Mann", "Heat (1995)-trailer.mkv"));
+
+        await _scanner.ScanMovieLibraryAsync(_library.Value);
+
+        await _ingestion.Received(1).AttachLocalExtraAsync(
+            Arg.Any<LibraryHandle>(),
+            Arg.Is<string?>(feature => feature == null),
+            "Michael Mann",
+            Arg.Is<int?>(year => year == null),
+            Arg.Is<string>(p => p.EndsWith("Heat (1995)-trailer.mkv")),
+            "Trailer",
+            Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task A_movie_extra_in_a_folder_without_its_film_names_no_film()
+    {
+        TouchFile(Path.Combine("Inception (2010)", "Trailers", "Teaser.mkv"));
+
+        await _scanner.ScanMovieLibraryAsync(_library.Value);
+
+        await _ingestion.Received(1).AttachLocalExtraAsync(
+            Arg.Any<LibraryHandle>(),
+            Arg.Is<string?>(feature => feature == null),
+            "Inception",
+            2010,
+            Arg.Is<string>(p => p.EndsWith("Teaser.mkv")),
+            "Trailer",
+            "Teaser");
+    }
+
+    [Fact]
+    public async Task A_library_scan_puts_a_trailers_folder_in_the_unit_of_the_film_above_it()
+    {
+        var film = WriteFile(Path.Combine("Inception (2010)", "Inception (2010).mkv"), "");
+        var teaser = WriteFile(Path.Combine("Inception (2010)", "Trailers", "Teaser.mkv"), "");
+
+        var units = await _scanner.DiscoverMovieScanUnitsAsync(_library.Value);
+
+        units.Should().ContainSingle();
+        units[0].Label.Should().Be("Inception (2010)");
+        units[0].FilePaths.Should().BeEquivalentTo(film, teaser);
+    }
+
+    [Fact]
+    public async Task A_scan_unit_adds_its_film_before_it_attaches_the_films_extras()
+    {
+        var film = WriteFile(Path.Combine("Inception (2010)", "Inception (2010).mkv"), "x");
+        var trailer = WriteFile(Path.Combine("Inception (2010)", "Inception (2010)-trailer.mkv"), "");
+
+        await _scanner.ScanMovieUnitAsync(_library.Value, [trailer, film]);
+
+        Received.InOrder(() =>
+        {
+            _ingestion.AddMediaPartAsync(Arg.Any<MediaItemHandle>(), film, Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<bool>());
+            _ingestion.AttachLocalExtraAsync(Arg.Any<LibraryHandle>(), film, "Inception", 2010, trailer, "Trailer", Arg.Any<string>());
+        });
     }
 
     [Fact]

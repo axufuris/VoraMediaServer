@@ -2,6 +2,8 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
+using Vora.Application.Plugins;
+using Vora.Application.Settings;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -13,6 +15,7 @@ public class CollectionOrderingService(
     Vora.Application.Media.IMediaRepository mediaRepository,
     IEnumerable<IChronologyProvider> providers,
     IClientNotifier notifier,
+    ISystemSettingsRepository settings,
     ILogger<CollectionOrderingService> logger)
 {
     public async Task ApplyChronologicalOrderAsync(Guid collectionId, bool force = false, CancellationToken cancellationToken = default)
@@ -26,6 +29,14 @@ public class CollectionOrderingService(
 
         var provider = providers.FirstOrDefault(p => p.Id == config.SortProviderId)
             ?? throw new InvalidOperationException($"Chronology provider '{config.SortProviderId}' not found.");
+
+        if (!await settings.IsPluginOnAsync(provider.Id))
+        {
+            if (force) throw new InvalidOperationException($"{provider.Name} is switched off on the Plugins page.");
+
+            logger.LogInformation("The timeline of '{Title}' was not synced: {Provider} is switched off on the Plugins page.", config.Title, provider.Name);
+            return;
+        }
 
         try
         {

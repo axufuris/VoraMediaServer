@@ -33,6 +33,7 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
             Substitute.For<Vora.Application.Streaming.ISubtitleExtractionService>(),
             Substitute.For<Vora.Application.Subtitles.IExternalSubtitleScanner>(),
             Substitute.For<ITaskQueueManager>(),
+            Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
             Substitute.For<IClientNotifier>(),
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
             Substitute.For<Microsoft.Extensions.DependencyInjection.IServiceScopeFactory>(),
@@ -83,6 +84,114 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
 
         movie.VideoThumbnailSpriteVersion.Should().BeNull();
         part.VideoThumbnailSpriteVersion.Should().BeNull();
+        movie.MarkersAnalyzedAt.Should().BeNull();
+    }
+
+    private static readonly TimeSpan Runtime = TimeSpan.FromMinutes(91);
+
+    private MediaPart AnalyzedPart(long storedSize, int fileSize, DateTime? analyzedAt) => new()
+    {
+        Id = Guid.NewGuid(),
+        FilePath = FileOfSize(fileSize),
+        LastAnalyzedAt = analyzedAt,
+        FileSizeBytes = storedSize,
+        Duration = Runtime,
+        VideoThumbnailSpriteVersion = CurrentSprites,
+        VideoTracks = new List<MediaVideoTrack> { new() { StreamIndex = 0, Codec = "hevc", Width = 3840, Height = 2160, IsDefault = true } }
+    };
+
+    private void ProbesAs(MediaPart part, TimeSpan duration, int width = 3840, int height = 2160) =>
+        _analyzer.AnalyzeFileAsync(part.FilePath, Arg.Any<CancellationToken>())
+            .Returns(new MediaAnalysisResult
+            {
+                Duration = duration,
+                FileSizeBytes = new FileInfo(part.FilePath).Length,
+                VideoTracks = new List<VideoTrackInfo> { new() { StreamIndex = 0, Codec = "hevc", Width = width, Height = height, IsDefault = true } }
+            });
+
+    [Fact]
+    public async Task A_file_whose_tags_were_edited_keeps_its_markers_and_thumbnails()
+    {
+        var markersAt = DateTime.UtcNow.AddDays(-60);
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: DateTime.UtcNow.AddDays(-60));
+        var movie = ItemWithThumbnails(part);
+        movie.MarkersAnalyzedAt = markersAt;
+        ProbesAs(part, Runtime + TimeSpan.FromMilliseconds(40));
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.MarkersAnalyzedAt.Should().Be(markersAt);
+        movie.VideoThumbnailSpriteVersion.Should().Be(CurrentSprites);
+        part.VideoThumbnailSpriteVersion.Should().Be(CurrentSprites);
+        part.FileSizeBytes.Should().Be(12);
+        part.LastAnalyzedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        await _media.Received(1).SyncMediaTracksAsync(part.Id, Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>());
+    }
+
+    [Fact]
+    public async Task A_tag_edit_found_by_the_folder_check_keeps_its_markers_and_thumbnails()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: null);
+        var movie = ItemWithThumbnails(part);
+        ProbesAs(part, Runtime);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.MarkersAnalyzedAt.Should().NotBeNull();
+        movie.VideoThumbnailSpriteVersion.Should().Be(CurrentSprites);
+        part.VideoThumbnailSpriteVersion.Should().Be(CurrentSprites);
+    }
+
+    [Fact]
+    public async Task A_replacement_that_runs_longer_makes_the_thumbnails_and_markers_stale()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 20, analyzedAt: null);
+        var movie = ItemWithThumbnails(part);
+        ProbesAs(part, Runtime + TimeSpan.FromSeconds(3));
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.MarkersAnalyzedAt.Should().BeNull();
+        movie.VideoThumbnailSpriteVersion.Should().BeNull();
+        part.VideoThumbnailSpriteVersion.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_replacement_with_another_picture_size_makes_the_thumbnails_and_markers_stale()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 20, analyzedAt: DateTime.UtcNow.AddDays(-2));
+        var movie = ItemWithThumbnails(part);
+        ProbesAs(part, Runtime, width: 1920, height: 1080);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.MarkersAnalyzedAt.Should().BeNull();
+        movie.VideoThumbnailSpriteVersion.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task An_older_row_without_a_picture_size_is_judged_on_its_duration()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: DateTime.UtcNow.AddDays(-60));
+        part.VideoTracks = new List<MediaVideoTrack> { new() { StreamIndex = 0, Codec = "hevc", IsDefault = true } };
+        var movie = ItemWithThumbnails(part);
+        ProbesAs(part, Runtime);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.MarkersAnalyzedAt.Should().NotBeNull();
+        movie.VideoThumbnailSpriteVersion.Should().Be(CurrentSprites);
+    }
+
+    [Fact]
+    public async Task A_first_analysis_marks_the_markers_stale()
+    {
+        var part = new MediaPart { Id = Guid.NewGuid(), FilePath = FileOfSize(10) };
+        var movie = ItemWithThumbnails(part);
+        ProbesAs(part, Runtime);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
         movie.MarkersAnalyzedAt.Should().BeNull();
     }
 

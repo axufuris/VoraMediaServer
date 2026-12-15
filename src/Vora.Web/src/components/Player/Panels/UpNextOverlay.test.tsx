@@ -168,6 +168,19 @@ describe('UpNextOverlay next item', () => {
         expect(screen.getByRole('button', { name: 'A Film' }).querySelector('.vora-media-card-art')).toHaveStyle({ aspectRatio: '2 / 3' });
     });
 
+    it('sets both headings in rows of one height, so Up next with its countdown and Cancel stays level with Currently playing', () => {
+        renderOverlay({ autoPlay: true, secondsLeft: 12 });
+
+        const playing = screen.getByRole('heading', { name: 'Currently playing' }).parentElement;
+        const upNext = screen.getByRole('heading', { name: 'Up next' }).parentElement;
+
+        expect(upNext).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
+        expect(upNext).toContainElement(screen.getByRole('status'));
+        expect(upNext?.className.split(/\s+/)).toContain('h-14');
+        expect(playing?.className).toBe(upNext?.className);
+        expect(playing?.getAttribute('style')).toBe(upNext?.getAttribute('style'));
+    });
+
     it('plays the next item from the artwork, by click or by Enter', () => {
         const { onPlayNext } = renderOverlay({ upNextData: withOverview });
         const tile = screen.getByRole('button', { name: 'The Second One' });

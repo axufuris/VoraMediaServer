@@ -26,6 +26,7 @@ public interface IMetadataManager
     Task<bool> RefreshShowEpisodeRatingsAsync(Guid showId, IReadOnlyList<Guid> episodeIds, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshMetadataAsync(Guid mediaItemId, bool forceOverride = false, bool notify = true);
     Task<IReadOnlyList<Guid>> TriggerLibraryLocalMetadataSyncAsync(Guid libraryId, DateTime? since = null, CancellationToken cancellationToken = default);
+    Task TriggerLibraryVideosRefreshAsync(Guid libraryId, CancellationToken cancellationToken = default);
 }
 
 public class MetadataManager : IMetadataManager
@@ -43,6 +44,7 @@ public class MetadataManager : IMetadataManager
     private readonly IEnumerable<Vora.Plugins.Interfaces.IMetadataProvider> _metadataProviders;
     private readonly Vora.Plugins.Interfaces.ITaskProgressReporter _progress;
     private readonly ILocalMetadataChangeFinder _localChanges;
+    private readonly ISeasonRatingsRefresher _seasonRatings;
     private readonly ILogger<MetadataManager> _logger;
 
     private const string TvdbMetadataProviderId = "tvdb_metadata";
@@ -59,6 +61,7 @@ public class MetadataManager : IMetadataManager
         IEnumerable<Vora.Plugins.Interfaces.IMetadataProvider> metadataProviders,
         Vora.Plugins.Interfaces.ITaskProgressReporter progress,
         ILocalMetadataChangeFinder localChanges,
+        ISeasonRatingsRefresher seasonRatings,
         ILogger<MetadataManager> logger)
     {
         _repository = repository;
@@ -71,6 +74,7 @@ public class MetadataManager : IMetadataManager
         _metadataProviders = metadataProviders;
         _progress = progress;
         _localChanges = localChanges;
+        _seasonRatings = seasonRatings;
         _logger = logger;
     }
 
@@ -173,12 +177,22 @@ public class MetadataManager : IMetadataManager
 
     public async Task TriggerLibraryRatingsRefreshAsync(Guid libraryId, string? name = null, bool forceOverride = false, DateTime? checkedBefore = null, CancellationToken cancellationToken = default)
     {
+        try
+        {
+            await _seasonRatings.RefreshLibraryAsync(libraryId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not set the ratings of the seasons in library {LibraryId} from their own scores.", libraryId);
+        }
+
         // Non-force runs fetch items still missing any configured rating slot, so
         // re-runs fill in items skipped when the provider's daily quota tripped
         // — instead of re-spending the quota on already-rated items every pass.
+        var switchedOff = await _fetchService.SwitchedOffRatingsProvidersAsync();
         var ids = forceOverride
             ? await _repository.GetEnrichableMediaIdsAsync(libraryId, ratingsCheckedBefore: checkedBefore)
-            : await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames);
+            : await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames, switchedOff);
 
         var finished = await ProcessLibraryItemsUntilAsync(libraryId, ids, "ratings", id => RefreshRatingsAsync(id, forceOverride), cancellationToken);
         if (!finished)
@@ -187,12 +201,12 @@ public class MetadataManager : IMetadataManager
             return;
         }
 
-        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride, checkedBefore, cancellationToken);
+        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride, checkedBefore, switchedOff, cancellationToken);
     }
 
-    private async Task RefreshLibraryEpisodeRatingsAsync(Guid libraryId, bool forceOverride, DateTime? checkedBefore, CancellationToken cancellationToken)
+    private async Task RefreshLibraryEpisodeRatingsAsync(Guid libraryId, bool forceOverride, DateTime? checkedBefore, IReadOnlySet<string> switchedOff, CancellationToken cancellationToken)
     {
-        var episodes = await _repository.GetEpisodeIdsToRateAsync(libraryId, missingOnly: !forceOverride, checkedBefore);
+        var episodes = await _repository.GetEpisodeIdsToRateAsync(libraryId, missingOnly: !forceOverride, checkedBefore, switchedOff);
         if (episodes.Count == 0) return;
 
         var shows = episodes.GroupBy(episode => episode.ShowId).ToList();
@@ -269,6 +283,24 @@ public class MetadataManager : IMetadataManager
         await ProcessLibraryItemsAsync(libraryId, ids, "artwork", id => RefreshArtworkAsync(id, forceOverride), cancellationToken);
     }
 
+    public async Task TriggerLibraryVideosRefreshAsync(Guid libraryId, CancellationToken cancellationToken = default)
+    {
+        var ids = await _repository.GetLinkedVideoOwnerIdsAsync(libraryId);
+        await ProcessLibraryItemsAsync(libraryId, ids, "videos", id => RefreshVideosAsync(id, cancellationToken), cancellationToken);
+    }
+
+    private async Task RefreshVideosAsync(Guid mediaItemId, CancellationToken cancellationToken)
+    {
+        var item = await _repository.GetForVideosSyncAsync(mediaItemId);
+        if (item?.Library is not { FindExtras: true }) return;
+
+        var videos = await _fetchService.GetVideosAsync(item, cancellationToken);
+        if (videos == null) return;
+
+        await _mappingService.ApplyVideosAsync(item, videos);
+        await _repository.SaveChangesAsync();
+    }
+
     public async Task TriggerLibraryEnrichmentAsync(Guid libraryId, bool forceOverride = false, DateTime? fullyRefreshedBefore = null, CancellationToken cancellationToken = default)
     {
         // Enrich each item fully (metadata → artwork → ratings) before moving to
@@ -292,7 +324,8 @@ public class MetadataManager : IMetadataManager
         var metaIds = (await _repository.GetMediaIdsMissingMetadataAsync(libraryId)).ToList();
         var metaSet = metaIds.ToHashSet();
         var artSet = (await _repository.GetMediaIdsMissingArtworkAsync(libraryId)).ToHashSet();
-        var ratSet = (await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames)).ToHashSet();
+        var switchedOff = await _fetchService.SwitchedOffRatingsProvidersAsync();
+        var ratSet = (await _repository.GetMediaIdsMissingRatingsAsync(libraryId, _fetchService.RatingSourceNames, switchedOff)).ToHashSet();
 
         var ordered = new List<Guid>(metaIds);
         var seen = new HashSet<Guid>(metaIds);
@@ -311,7 +344,7 @@ public class MetadataManager : IMetadataManager
             if (ratSet.Contains(id)) await RefreshRatingsAsync(id);
         }, cancellationToken);
 
-        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride: false, checkedBefore: null, cancellationToken);
+        await RefreshLibraryEpisodeRatingsAsync(libraryId, forceOverride: false, checkedBefore: null, switchedOff, cancellationToken);
     }
 
     public async Task TriggerMediaItemMetadataRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default)
@@ -528,14 +561,13 @@ public class MetadataManager : IMetadataManager
 
         var updated = await _mappingService.ApplyRatingsAsync(item, ratingsData, forceOverride);
 
-        // Stamp "checked" only when every configured provider was actually consulted
-        // this pass. FetchRatingsDataAsync returns a null slot name when a provider
+        // Stamp "checked" only when every configured provider that's switched on was
+        // actually consulted this pass. FetchRatingsDataAsync returns a null slot name when a provider
         // was skipped (its rate-limit breaker was open), so a null name means "not
         // consulted" — don't stamp then, so the item is retried once quota frees up.
         // A non-null name with a null rating means the provider genuinely has no
         // score, and the timestamp lets the sweep stop re-asking every night.
-        var wants1 = !string.IsNullOrEmpty(item.Library?.ThirdPartyRating1ProviderId);
-        var wants2 = !string.IsNullOrEmpty(item.Library?.ThirdPartyRating2ProviderId);
+        var (wants1, wants2) = item.Library == null ? (false, false) : await _fetchService.WantedRatingSlotsAsync(item.Library);
         var consulted1 = !wants1 || ratingsData.Name1 != null;
         var consulted2 = !wants2 || ratingsData.Name2 != null;
         if (consulted1 && consulted2)
@@ -551,7 +583,7 @@ public class MetadataManager : IMetadataManager
 
         if (notify) await NotifyItemAndParentsAsync(item);
 
-        return item.Library == null || _fetchService.CanAskRatingsProviders(item.Library);
+        return item.Library == null || await _fetchService.CanAskRatingsProvidersAsync(item.Library);
     }
 
     private async Task RefreshChildSeasonsAsync(Guid showId, bool forceOverride, Func<Guid, bool, Task> refreshFn, CancellationToken cancellationToken = default)
@@ -713,6 +745,7 @@ public class MetadataManager : IMetadataManager
         "ratings" => "Fetching ratings",
         "enrich" => "Fetching details",
         "local" => "Reading local metadata",
+        "videos" => "Fetching trailers and extras",
         _ => $"Processing {operation}"
     };
 

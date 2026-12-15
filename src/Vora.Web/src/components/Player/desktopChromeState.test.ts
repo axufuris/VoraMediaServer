@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildChromeState, cssColorToHex, type ChromeSource } from './desktopChromeState';
 
 const theme = { accent: '#ff7a00', surface: '#1c1c22', text: '#f5f5f7', textMuted: '#a1a1aa' };
+const skips = { backSeconds: 10, forwardSeconds: 30 };
 
 function controller(overrides: Partial<ChromeSource> = {}): ChromeSource {
     const base: ChromeSource = {
@@ -39,7 +40,7 @@ function controller(overrides: Partial<ChromeSource> = {}): ChromeSource {
 
 describe('the state the Vora player chrome draws', () => {
     it('carries the title, the markers and the tracks', () => {
-        const state = buildChromeState({ controller: controller(), theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 900, starting: false } });
+        const state = buildChromeState({ controller: controller(), theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 900, starting: false }, skips });
 
         expect(state.title).toBe('Pilot');
         expect(state.subtitle).toBe('S1 E1 - The Show');
@@ -50,14 +51,16 @@ describe('the state the Vora player chrome draws', () => {
         expect(state.quality.currentLabel).toBe('4K · HDR10 · Direct Play');
         expect(state.canPlayNext).toBe(true);
         expect(state.canPlayPrevious).toBe(false);
+        expect(state.skipSeconds).toEqual({ back: 10, forward: 30 });
+        expect(buildChromeState({ controller: controller(), theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 900, starting: false }, skips: { backSeconds: 5, forwardSeconds: 15 } }).skipSeconds).toEqual({ back: 5, forward: 15 });
     });
 
     it('shows the skip chip the web player would, and none while Up Next is up', () => {
         const skipping = controller({ activeSkipPrompt: { label: 'Skip Intro', target: 150, kind: 'intro' } });
-        expect(buildChromeState({ controller: skipping, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 900, starting: false } }).skip).toEqual({ label: 'Skip Intro' });
+        expect(buildChromeState({ controller: skipping, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 900, starting: false }, skips }).skip).toEqual({ label: 'Skip Intro' });
 
         const ending = controller({ activeSkipPrompt: { label: 'Skip Credits', target: 2698, kind: 'credits-to-end' }, isEnding: true });
-        const state = buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 11.2, starting: false } });
+        const state = buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 11.2, starting: false }, skips });
         expect(state.skip).toBeNull();
         expect(state.upNext).toEqual({ title: 'Second', subtitle: 'S1 E2 - The Show', countdownSeconds: 12 });
     });
@@ -65,12 +68,12 @@ describe('the state the Vora player chrome draws', () => {
     it('counts to zero only when the next episode is starting', () => {
         const ending = controller({ isEnding: true });
 
-        expect(buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 7.4, starting: false } }).upNext?.countdownSeconds).toBe(8);
-        expect(buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 0, starting: true } }).upNext?.countdownSeconds).toBe(0);
+        expect(buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 7.4, starting: false }, skips }).upNext?.countdownSeconds).toBe(8);
+        expect(buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 0, starting: true }, skips }).upNext?.countdownSeconds).toBe(0);
     });
 
     it('drops the countdown when autoplay is off', () => {
-        const state = buildChromeState({ controller: controller({ isEnding: true, autoPlayNext: false }), theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 5, starting: false } });
+        const state = buildChromeState({ controller: controller({ isEnding: true, autoPlayNext: false }), theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 5, starting: false }, skips });
 
         expect(state.upNext?.countdownSeconds).toBeNull();
     });
@@ -82,6 +85,7 @@ describe('the state the Vora player chrome draws', () => {
             status: { status: 'error', message: 'Connection lost' },
             output: { videoCodec: 'hevc', width: 3840, height: 2160, outputTransfer: 'pq', hardwareDecoder: 'd3d11va', audioCodec: 'truehd', audioChannels: 8 },
             countdown: { secondsLeft: 900, starting: false },
+            skips,
         });
 
         expect(state.status).toBe('error');

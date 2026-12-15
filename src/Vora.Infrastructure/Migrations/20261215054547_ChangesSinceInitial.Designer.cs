@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261212235137_ChangesSinceInitial")]
+    [Migration("20261215054547_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -1055,12 +1055,22 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("FindExtras")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("FindMarkersOnPlayback")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("FolderPaths")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int>("LocalMetadataMode")
                         .HasColumnType("integer");
+
+                    b.Property<string>("MarkerSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("ServerDetection");
 
                     b.Property<string>("MetadataProviderId")
                         .IsRequired()
@@ -1927,6 +1937,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<DateTime?>("MissingSince")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("OnlineMarkersCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("OriginalLanguage")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
@@ -2101,6 +2114,16 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<int>("Order")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Detected");
+
+                    b.Property<DateTime?>("SharedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<TimeSpan>("Start")
                         .HasColumnType("interval");
@@ -2339,6 +2362,9 @@ namespace Vora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<double>("PositionSeconds")
+                        .HasColumnType("double precision");
+
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("uuid");
 
@@ -2347,6 +2373,10 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<Guid>("SourceId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SourceName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<string>("TrackIds")
                         .IsRequired()
@@ -2754,6 +2784,9 @@ namespace Vora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("HiddenFromContinueListening")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsPlayed")
                         .HasColumnType("boolean");
 
@@ -3129,7 +3162,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<int>("DeviceDefaultMaxResolution")
                         .HasColumnType("integer");
 
-                    b.Property<int>("DeviceDefaultSeekStepSeconds")
+                    b.Property<int>("DeviceDefaultSkipBackSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeviceDefaultSkipForwardSeconds")
                         .HasColumnType("integer");
 
                     b.Property<bool>("DeviceDefaultSoundOnClick")
@@ -3341,6 +3377,12 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<TimeSpan>("NightlyScanTime")
+                        .HasColumnType("interval");
+
+                    b.Property<int>("OnlineMarkersRefreshDays")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeSpan>("OnlineMarkersSyncTime")
                         .HasColumnType("interval");
 
                     b.Property<bool>("PasswordSignInEnabled")

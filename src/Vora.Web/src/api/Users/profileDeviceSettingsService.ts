@@ -4,7 +4,9 @@ export interface ClientPlaybackSettings {
     bitrate: number;
     maxResolution: number;
     maxAudioChannels: number;
-    seekStepSeconds: number;
+    skipBackSeconds?: number;
+    skipForwardSeconds?: number;
+    seekStepSeconds?: number;
     volumeStepPercent: number;
     soundOnClick: boolean;
     soundOnNavOpen: boolean;

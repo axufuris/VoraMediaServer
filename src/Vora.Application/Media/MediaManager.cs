@@ -6,6 +6,7 @@ using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Metadata;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Domain.Entities.Media;
@@ -50,10 +51,13 @@ public class MediaManager : IMediaManager
 
     private readonly Vora.Application.Subtitles.ISubtitlePreExtractionManager _subtitlePreExtraction;
 
+    private readonly Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager _onlineMarkers;
+
     public MediaManager(
         IMediaRepository repository,
         IClientNotifier notifier,
         ITaskQueueManager taskQueueManager,
+        Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager onlineMarkers,
         ISystemSettingsRepository settingsRepository,
         IEnumerable<ILocalMediaScannerProvider> scanners,
         IOptions<StoragePathsOptions> storagePaths,
@@ -65,6 +69,7 @@ public class MediaManager : IMediaManager
         _repository = repository;
         _notifier = notifier;
         _taskQueueManager = taskQueueManager;
+        _onlineMarkers = onlineMarkers;
         _settingsRepository = settingsRepository;
         _scanners = scanners;
         _storagePaths = storagePaths.Value;
@@ -109,7 +114,19 @@ public class MediaManager : IMediaManager
             part.VideoTracks = CoverImageTracks.Without(part.VideoTracks, track => track.Codec);
         }
         ExtraNames.Apply(details);
+        WithShowsRatings(details);
         return details;
+    }
+
+    private static void WithShowsRatings(MediaDetailsVM details)
+    {
+        if (details.ShowRatings is not { } show) return;
+
+        var own = new OverlayRatings(details.ServerAdminRating, details.ThirdPartyRating1Name, details.ThirdPartyRating1, details.ThirdPartyRating2Name, details.ThirdPartyRating2);
+        var shown = own.OrShows(show);
+        details.ServerAdminRating = shown.ServerAdminRating;
+        (details.ThirdPartyRating1Name, details.ThirdPartyRating1) = (shown.Rating1Name, shown.Rating1);
+        (details.ThirdPartyRating2Name, details.ThirdPartyRating2) = (shown.Rating2Name, shown.Rating2);
     }
 
     public async Task<SeasonDetailsVM?> GetSeasonDetailsAsync(Guid seasonId)
@@ -129,13 +146,15 @@ public class MediaManager : IMediaManager
                 Type = m.Type.ToString(),
                 StartSeconds = m.Start.TotalSeconds,
                 EndSeconds = m.End.TotalSeconds,
-                Order = m.Order
+                Order = m.Order,
+                Origin = m.Origin.ToString()
             })
             .ToList();
     }
 
     public async Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaMarkerVM> markers)
     {
+        var stored = await _repository.GetMarkersAsync(mediaItemId);
         var entities = markers
             .Where(m => m.EndSeconds > m.StartSeconds && m.StartSeconds >= 0)
             .Select(m => new Domain.Entities.Media.MediaItemMarker
@@ -147,8 +166,22 @@ public class MediaManager : IMediaManager
                 Order = m.Order
             })
             .ToList();
+        foreach (var entity in entities)
+        {
+            var same = stored.FirstOrDefault(k => k.Type == entity.Type && k.Order == entity.Order
+                && Math.Abs((k.Start - entity.Start).TotalSeconds) < 0.5 && Math.Abs((k.End - entity.End).TotalSeconds) < 0.5);
+            entity.Origin = same?.Origin ?? Domain.Enums.MarkerOrigin.Manual;
+            entity.SharedAt = same?.SharedAt;
+            if (same == null) continue;
+            entity.Start = same.Start;
+            entity.End = same.End;
+        }
         await _repository.ReplaceMarkersAsync(mediaItemId, entities);
         await _notifier.NotifyMediaAnalysisUpdatedAsync(mediaItemId);
+        if (entities.Any(e => e.Origin == Domain.Enums.MarkerOrigin.Manual && e.SharedAt == null) && await _onlineMarkers.IsSharingAsync())
+        {
+            _taskQueueManager.QueueShareMarkers();
+        }
     }
 
     public Task<bool> GetMarkersLockedAsync(Guid mediaItemId) =>

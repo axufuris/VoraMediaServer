@@ -1,4 +1,5 @@
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
+import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { useState, useRef, useCallback } from 'react';
 import type { MediaMarker } from '../../api/Media/mediaService';
 import { useAutoHideControls } from './Controls/useAutoHideControls';
@@ -20,7 +21,8 @@ import { WebVideoEngine } from './engine/WebVideoEngine';
 import { usePlaybackController } from './usePlaybackController';
 import { useStreamRecovery } from './useStreamRecovery';
 import { useMsSinceShown } from './useMsSinceShown';
-import { SKIP_PROMPT_SHOWN_MS, skipPromptKey, skipPromptVisible } from './playerPromptTiming';
+import { SKIP_PROMPT_SHOWN_MS, skipPromptBottom, skipPromptKey, skipPromptVisible } from './playerPromptTiming';
+import { useElementHeight } from './useElementHeight';
 import { useSkipPromptFocus } from './useSkipPromptFocus';
 
 const chipStyle: React.CSSProperties = {
@@ -76,6 +78,7 @@ export default function GlobalVideoPlayer() {
         togglePlayPause, seek, skipForward, skipBackward, setMinimized, closePlayer, setVolume, videoRef,
     } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
+    const skips = usePlayerKeySteps(currentMedia?.serverId);
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const [engine] = useState(() => new WebVideoEngine(videoRef));
@@ -104,6 +107,8 @@ export default function GlobalVideoPlayer() {
     const skipShownMs = useMsSinceShown(skipKey, SKIP_PROMPT_SHOWN_MS);
     const skipVisible = !isMinimized && !controller.isEnding && skipPromptVisible(skipShownMs, showControls);
     const skipButtonRef = useRef<HTMLButtonElement>(null);
+    const [bottomControlsRef, bottomControlsHeight] = useElementHeight<HTMLDivElement>();
+    const skipBottom = skipPromptBottom(showControls, bottomControlsHeight);
     useSkipPromptFocus({
         shownKey: skipVisible ? skipKey : null,
         held: showSettings || showSubtitles || showInfo,
@@ -173,7 +178,7 @@ export default function GlobalVideoPlayer() {
                 onClick={() => { if (isMinimized) setMinimized(false); }}
                 className={`absolute bg-[var(--vora-bg-canvas)] transition-all duration-700 ease-in-out
                     ${isMinimized ? 'bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md object-cover shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3' :
-                        controller.isEnding ? 'left-20 top-32 z-20 aspect-video w-96 cursor-pointer rounded-xl object-cover shadow-[var(--vora-shadow-overlay)] max-md:left-4 max-md:top-4 max-md:w-40' :
+                        controller.isEnding ? 'left-20 top-38 z-20 aspect-video w-96 cursor-pointer rounded-xl object-cover shadow-[var(--vora-shadow-overlay)] max-md:left-4 max-md:top-4 max-md:w-40' :
                             'absolute left-0 top-0 z-0 h-[100vh] w-full object-contain'}`}
                 style={controller.isEnding && !isMinimized ? { border: '1px solid var(--vora-border-strong)' } : undefined}
             />
@@ -229,11 +234,11 @@ export default function GlobalVideoPlayer() {
                                         title={upNextData?.previousItem ? `Previous: ${upNextData.previousItem.title}` : 'No previous episode'}
                                     />
                                 )}
-                                <SkipButton seconds={10} direction="back" size="sm" onClick={() => skipBackward(10)} />
+                                <SkipButton seconds={skips.backSeconds} direction="back" size="sm" onClick={() => skipBackward(skips.backSeconds)} />
                             </div>
                             <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} size="sm" />
                             <div className="contents max-md:hidden">
-                                <SkipButton seconds={30} direction="forward" size="sm" onClick={() => skipForward(30)} />
+                                <SkipButton seconds={skips.forwardSeconds} direction="forward" size="sm" onClick={() => skipForward(skips.forwardSeconds)} />
                                 {isEpisode && (
                                     <EpisodeNavButton
                                         direction="next"
@@ -247,7 +252,7 @@ export default function GlobalVideoPlayer() {
                         </div>
                         <div className="flex w-full items-center gap-3 text-xs font-medium tabular-nums max-md:hidden" style={{ color: 'var(--vora-text-muted)' }}>
                             <span>{formatTime(currentTime)}</span>
-                            <VideoSeekBar variant="mini" currentTime={currentTime} duration={duration} onSeek={seek} onPointAt={showScrubPreview}>
+                            <VideoSeekBar mediaKey={currentMedia.id} variant="mini" currentTime={currentTime} duration={duration} onSeek={seek} onPointAt={showScrubPreview}>
                                 <MarkerBands markers={visibleMarkers} duration={duration} />
                             </VideoSeekBar>
                             <span>{formatTime(duration)}</span>
@@ -262,14 +267,26 @@ export default function GlobalVideoPlayer() {
             )}
 
             {controller.showSkipCommercial && skipVisible && (
-                <div className="absolute bottom-32 right-12 z-[200] animate-fade-in-up">
-                    <SkipPromptButton ref={skipButtonRef} label="Skip commercial" tone="neutral" onClick={controller.skipCommercial} />
+                <div
+                    data-testid="skip-prompt"
+                    className="pointer-events-none absolute inset-x-0 z-[200] mx-auto flex w-full max-w-screen-2xl justify-end px-8 transition-[bottom] duration-300 max-md:px-4"
+                    style={{ bottom: skipBottom }}
+                >
+                    <div className="max-w-full animate-fade-in-up">
+                        <SkipPromptButton ref={skipButtonRef} label="Skip commercial" tone="neutral" onClick={controller.skipCommercial} />
+                    </div>
                 </div>
             )}
 
             {controller.activeSkipPrompt && !controller.showSkipCommercial && skipVisible && (
-                <div className="absolute bottom-32 right-12 z-[200] animate-fade-in-up">
-                    <SkipPromptButton ref={skipButtonRef} label={controller.activeSkipPrompt.label} tone="accent" onClick={controller.skipToMarker} />
+                <div
+                    data-testid="skip-prompt"
+                    className="pointer-events-none absolute inset-x-0 z-[200] mx-auto flex w-full max-w-screen-2xl justify-end px-8 transition-[bottom] duration-300 max-md:px-4"
+                    style={{ bottom: skipBottom }}
+                >
+                    <div className="max-w-full animate-fade-in-up">
+                        <SkipPromptButton ref={skipButtonRef} label={controller.activeSkipPrompt.label} tone="accent" onClick={controller.skipToMarker} />
+                    </div>
                 </div>
             )}
 
@@ -336,10 +353,10 @@ export default function GlobalVideoPlayer() {
                         </button>
                     </div>
 
-                    <div className="mx-auto w-full max-w-screen-2xl p-8 pb-12 max-md:px-4 max-md:pt-4 max-md:pb-6">
+                    <div ref={bottomControlsRef} className="mx-auto w-full max-w-screen-2xl p-8 pb-12 max-md:px-4 max-md:pt-4 max-md:pb-6">
                         <div className="mb-6 flex items-center gap-4 font-medium tabular-nums max-md:mb-4 max-md:gap-3 max-md:text-sm" style={{ color: 'var(--vora-text-primary)' }}>
                             <span>{formatTime(currentTime)}</span>
-                            <VideoSeekBar variant="full" currentTime={currentTime} duration={duration} onSeek={seek} onPointAt={showScrubPreview}>
+                            <VideoSeekBar mediaKey={currentMedia.id} variant="full" currentTime={currentTime} duration={duration} onSeek={seek} onPointAt={showScrubPreview}>
                                 <MarkerBands markers={visibleMarkers} duration={duration} />
                             </VideoSeekBar>
                             <span>{formatTime(duration)}</span>
@@ -357,9 +374,9 @@ export default function GlobalVideoPlayer() {
                                         title={upNextData?.previousItem ? `Previous: ${upNextData.previousItem.title}` : 'No previous episode'}
                                     />
                                 )}
-                                <SkipButton seconds={10} direction="back" onClick={() => skipBackward(10)} />
+                                <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />
                                 <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} />
-                                <SkipButton seconds={30} direction="forward" onClick={() => skipForward(30)} />
+                                <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />
                                 {isEpisode && (
                                     <EpisodeNavButton
                                         direction="next"

@@ -2,18 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { smartListService, type SmartListClientDto, type SmartListEntry, type SmartListSource } from '../../api/Collections/smartListService';
 import type { IptvRecordingSessionVM } from '../../api/Iptv/dvrService';
-import type { AlbumVM, MusicResumeItemVM } from '../../api/Music/musicService';
+import type { AlbumVM } from '../../api/Music/musicService';
 import { usePlayer } from '../../contexts/usePlayer';
 import { useDialog } from '../../dialogs';
-import { useResumeMusic } from '../../hooks/useResumeMusic';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { storeMusicNav } from '../../pages/Client/Audio/Music/storeMusicNav';
+import { resumeListNav } from '../../pages/Client/Audio/Music/musicNavState';
 import { albumCaption } from '../../pages/Client/Audio/Music/musicCaptions';
 import { albumCover } from '../../utils/albumCover';
 import { formatAiredAt } from '../../utils/dvrDisplay';
+import { continueListeningKey, type ResumeList } from '../../utils/musicResume';
 import { channelPlayable, podcastPlayable, recordingPlayable, trackPlayable } from '../../utils/playables';
+import { episodeProgressPercent } from '../../utils/podcastProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../Client/Primitives/MediaRow';
+import ContinueListeningTile from '../Music/ContinueListeningTile';
 import { mediaMenuTarget } from '../Media/ItemMenu/mediaItemMenu';
 
 interface SmartListRowProps {
@@ -29,7 +32,6 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
     const navigate = useNavigate();
     const dialog = useDialog();
     const { playMedia } = usePlayer();
-    const resumeMusic = useResumeMusic(serverId);
     const [entries, setEntries] = useState<SmartListEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshes, setRefreshes] = useState(0);
@@ -70,6 +72,11 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
         navigate(serverId ? `/server/${serverId}/music` : '/music');
     };
 
+    const openResumeList = (kind: ResumeList, id: string) => {
+        storeMusicNav(resumeListNav(kind, id));
+        navigate(serverId ? `/server/${serverId}/music` : '/music');
+    };
+
     const playRecording = async (recording: IptvRecordingSessionVM) => {
         try {
             playMedia(await recordingPlayable(recording, formatAiredAt(recording.startTime), serverId));
@@ -79,20 +86,15 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
         }
     };
 
-    const continueListening = async (item: MusicResumeItemVM) => {
-        try {
-            if (await resumeMusic(item)) return;
-        } catch (error) {
-            console.error('Failed to continue listening', error);
-        }
-        refresh();
-    };
-
     if (loading) return source === 'Library' ? <div className="vora-skeleton mx-8 mb-8 h-48" /> : null;
     if (entries.length === 0) return null;
 
     const renderEntry = (entry: SmartListEntry) => {
         const caption = entry.subtitle ? [entry.subtitle] : [];
+
+        if (source === 'ContinueListening') {
+            return <ContinueListeningTile entry={entry} serverId={serverId} onOpenList={openResumeList} onChanged={refresh} />;
+        }
 
         if (entry.kind === 'Media' && entry.media) {
             const media = entry.media;
@@ -138,9 +140,6 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
 
         if (entry.kind === 'PodcastEpisode' && entry.podcastEpisode) {
             const episode = entry.podcastEpisode;
-            const progress = !episode.isPlayed && episode.durationSeconds && episode.positionSeconds > 5
-                ? Math.min(100, (episode.positionSeconds / episode.durationSeconds) * 100)
-                : undefined;
             return (
                 <MediaCard
                     title={entry.title}
@@ -150,7 +149,7 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
                     shape="square"
                     size="xs"
                     isPlayed={episode.isPlayed}
-                    progressPercent={progress}
+                    progressPercent={episodeProgressPercent(episode)}
                     onClick={() => playMedia(podcastPlayable(episode, serverId))}
                 />
             );
@@ -159,21 +158,6 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
         if (entry.kind === 'Album' && entry.album) {
             const album = entry.album;
             return <MediaCard item={albumCaption(album)} imageUrl={albumCover(album)} shape="square" size="xs" onClick={() => openAlbum(album)} />;
-        }
-
-        if (entry.kind === 'MusicResume' && entry.musicResume) {
-            const item = entry.musicResume;
-            return (
-                <MediaCard
-                    title={entry.title}
-                    captionLines={caption}
-                    imageUrl={entry.imageUrl ?? undefined}
-                    mosaicUrls={item.artworkUrls}
-                    shape="square"
-                    size="xs"
-                    onClick={() => { void continueListening(item); }}
-                />
-            );
         }
 
         if (entry.kind === 'Recording' && entry.recording) {
@@ -198,7 +182,7 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
     return (
         <MediaRow title={list.title}>
             {entries.map(entry => (
-                <MediaRowItem key={`${entry.kind}-${entry.id}`}>
+                <MediaRowItem key={continueListeningKey(entry)}>
                     {renderEntry(entry)}
                 </MediaRowItem>
             ))}

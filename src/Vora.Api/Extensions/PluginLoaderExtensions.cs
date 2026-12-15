@@ -30,6 +30,7 @@ public static class PluginLoaderExtensions
         typeof(IMusicContentRatingProvider),
         typeof(ILibrarySyncProvider),
         typeof(ISubtitleSearchProvider),
+        typeof(IMarkerProvider),
         typeof(IMediaWebhookProvider)
     };
 

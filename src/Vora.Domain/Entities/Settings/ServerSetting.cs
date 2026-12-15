@@ -31,6 +31,9 @@ public class ServerSetting
     public DetectionTrigger RunDetections { get; set; } = DetectionTrigger.Never;
     public TimeSpan DetectionScheduleTime { get; set; } = new(3, 0, 0);
 
+    public TimeSpan OnlineMarkersSyncTime { get; set; } = new(3, 0, 0);
+    public int OnlineMarkersRefreshDays { get; set; } = 30;
+
     public int SilenceThresholdOffsetDb { get; set; } = -12;
     public double SilenceMinDurationMovieSec { get; set; } = 1.5;
     public double SilenceMinDurationEpisodeSec { get; set; } = 1.0;
@@ -220,7 +223,8 @@ public class ServerSetting
 
     public int DeviceDefaultBitrate { get; set; }
     public int DeviceDefaultMaxResolution { get; set; }
-    public int DeviceDefaultSeekStepSeconds { get; set; } = 10;
+    public int DeviceDefaultSkipBackSeconds { get; set; } = 10;
+    public int DeviceDefaultSkipForwardSeconds { get; set; } = 30;
     public int DeviceDefaultVolumeStepPercent { get; set; } = 5;
     public bool DeviceDefaultSoundOnClick { get; set; } = true;
     public bool DeviceDefaultSoundOnNavOpen { get; set; } = true;

@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Analysis;
+using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Libraries.Requests;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media;
@@ -38,9 +40,11 @@ public class LibraryManager : ILibraryManager
     private readonly IFolderWatcherService _folderWatcher;
     private readonly ITaskQueueManager _taskQueueManager;
     private readonly IClientNotifier _notifier;
+    private readonly IMemoryCache _cache;
 
-    public LibraryManager(ILibraryRepository repository, IServiceProvider serviceProvider, IFolderWatcherService folderWatcher, ITaskQueueManager taskQueueManager, IClientNotifier notifier)
+    public LibraryManager(ILibraryRepository repository, IServiceProvider serviceProvider, IFolderWatcherService folderWatcher, ITaskQueueManager taskQueueManager, IClientNotifier notifier, IMemoryCache cache)
     {
+        _cache = cache;
         _repository = repository;
         _serviceProvider = serviceProvider;
         _folderWatcher = folderWatcher;
@@ -79,10 +83,13 @@ public class LibraryManager : ILibraryManager
             EpisodeOrder = (Domain.Enums.EpisodeOrdering)request.EpisodeOrder,
             UseSeasonTitles = request.UseSeasonTitles,
             SeasonsDisplay = (Domain.Enums.SeasonDisplayMode)request.SeasonsDisplay,
-            EnableIntroDetection = request.EnableIntroDetection && request.Type.DetectsMarkers()
+            EnableIntroDetection = request.EnableIntroDetection && request.Type.DetectsMarkers(),
+            MarkerSource = request.Type.DetectsMarkers() ? request.MarkerSource : Domain.Enums.MarkerSource.ServerDetection,
         };
+        library.FindMarkersOnPlayback = request.FindMarkersOnPlayback && request.Type.DetectsMarkers() && MarkerSources.LooksOnline(library.MarkerSource);
 
         var id = await _repository.CreateLibraryAsync(library);
+        _cache.Remove(OnlineMarkerManager.PlaybackLibrariesCacheKey);
 
         if (request.EnableRealTimeWatching)
         {
@@ -183,6 +190,11 @@ public class LibraryManager : ILibraryManager
         var requestedThumbnails = request.EnableVideoPreviewThumbnails &&
             library.Type.HasVideoContent();
         bool thumbnailsTurnedOff = library.EnableVideoPreviewThumbnails && !requestedThumbnails;
+        bool linkedVideosWidened = LinkedVideoSettings.Widens(library.FindExtras, library.OnlyShowTrailers, request.FindExtras, request.OnlyShowTrailers);
+        bool wasLookingOnline = MarkerSources.LooksOnline(library.MarkerSource);
+        bool wasOnlineOnly = library.MarkerSource == Domain.Enums.MarkerSource.OnlineOnly;
+        bool introWasOn = library.EnableIntroDetection;
+        bool creditsWereOn = library.EnableCreditsDetection;
 
         library.Name = request.Name;
         library.FolderPaths = newPaths;
@@ -200,6 +212,12 @@ public class LibraryManager : ILibraryManager
         library.UseSeasonTitles = request.UseSeasonTitles;
         library.SeasonsDisplay = (Domain.Enums.SeasonDisplayMode)request.SeasonsDisplay;
         library.EnableIntroDetection = request.EnableIntroDetection && library.Type.DetectsMarkers();
+        var markerSource = library.Type.DetectsMarkers() ? request.MarkerSource ?? library.MarkerSource : Domain.Enums.MarkerSource.ServerDetection;
+        library.MarkerSource = markerSource;
+        bool asksOnlineForMore = MarkerSources.LooksOnline(markerSource)
+            && (!wasLookingOnline || (library.EnableIntroDetection && !introWasOn) || (library.EnableCreditsDetection && !creditsWereOn));
+        bool startsDecoding = wasOnlineOnly && markerSource != Domain.Enums.MarkerSource.OnlineOnly;
+        library.FindMarkersOnPlayback = (request.FindMarkersOnPlayback ?? library.FindMarkersOnPlayback) && MarkerSources.LooksOnline(markerSource);
         library.ThirdPartyRating1ProviderId = request.ThirdPartyRating1ProviderId;
         library.ThirdPartyRating2ProviderId = request.ThirdPartyRating2ProviderId;
         library.ArtworkProviderId = request.ArtworkProviderId;
@@ -210,6 +228,29 @@ public class LibraryManager : ILibraryManager
         library.ScannerRegex = ResolveScannerRegex(library.Type, request.ScannerRegex);
 
         await _repository.UpdateLibraryAsync(library);
+        _cache.Remove(OnlineMarkerManager.PlaybackLibrariesCacheKey);
+
+        if (LinkedVideoSettings.ExcludesAny(library.FindExtras, library.OnlyShowTrailers)
+            && await _repository.RemoveUnwantedLinkedVideosAsync(library.Id) > 0)
+        {
+            await _notifier.NotifyLibraryUpdatedAsync(library.Id);
+        }
+
+        if (linkedVideosWidened && library.Type.HasLinkedVideos())
+        {
+            _taskQueueManager.QueueRefreshLibraryVideos(library.Id, library.Name);
+        }
+
+        if (asksOnlineForMore)
+        {
+            await _repository.ForgetOnlineMarkerChecksAsync(library.Id);
+            _taskQueueManager.QueueSyncOnlineMarkers(library.Id, library.Name);
+        }
+
+        if (startsDecoding)
+        {
+            await _repository.ForgetMarkerAnalysisAsync(library.Id);
+        }
 
         if (ratingsSourcesChanged)
         {

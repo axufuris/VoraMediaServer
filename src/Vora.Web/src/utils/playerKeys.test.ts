@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_PLAYER_KEY_STEPS, currentPlayerKeySteps, isTypingTarget, nextVolume, playerKeyAction, readPlayerKeySteps, spaceBelongsToTarget } from './playerKeys';
+import { DEFAULT_PLAYER_KEY_STEPS, currentPlayerKeySteps, isTypingTarget, nextVolume, playerKeyAction, readPlayerKeySteps, skipStepsOf, spaceBelongsToTarget } from './playerKeys';
 import { serverVault } from './serverVault';
 import { StorageKeys } from './storageKeys';
 
@@ -7,10 +7,10 @@ const key = (name: string, modifiers: Partial<{ altKey: boolean; ctrlKey: boolea
     ({ key: name, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...modifiers });
 
 describe('playerKeyAction', () => {
-    const steps = { seekSeconds: 10, volumePercent: 5 };
+    const steps = { backSeconds: 10, forwardSeconds: 30, volumePercent: 5 };
 
     it.each([
-        ['ArrowRight', { kind: 'seek', seconds: 10 }],
+        ['ArrowRight', { kind: 'seek', seconds: 30 }],
         ['ArrowLeft', { kind: 'seek', seconds: -10 }],
         ['ArrowUp', { kind: 'volume', percent: 5 }],
         ['ArrowDown', { kind: 'volume', percent: -5 }],
@@ -19,8 +19,10 @@ describe('playerKeyAction', () => {
     });
 
     it('uses the saved steps', () => {
-        expect(playerKeyAction(key('ArrowRight'), { seekSeconds: 30, volumePercent: 10 }, true)).toEqual({ kind: 'seek', seconds: 30 });
-        expect(playerKeyAction(key('ArrowDown'), { seekSeconds: 30, volumePercent: 10 }, true)).toEqual({ kind: 'volume', percent: -10 });
+        const saved = { backSeconds: 5, forwardSeconds: 15, volumePercent: 10 };
+        expect(playerKeyAction(key('ArrowRight'), saved, true)).toEqual({ kind: 'seek', seconds: 15 });
+        expect(playerKeyAction(key('ArrowLeft'), saved, true)).toEqual({ kind: 'seek', seconds: -5 });
+        expect(playerKeyAction(key('ArrowDown'), saved, true)).toEqual({ kind: 'volume', percent: -10 });
     });
 
     it('leaves Left and Right alone where the stream cannot seek, but still changes the volume', () => {
@@ -37,7 +39,7 @@ describe('playerKeyAction', () => {
     });
 
     it('answers Shift with an arrow the same as the plain arrow', () => {
-        expect(playerKeyAction(key('ArrowRight', { shiftKey: true }), steps, true)).toEqual({ kind: 'seek', seconds: 10 });
+        expect(playerKeyAction(key('ArrowRight', { shiftKey: true }), steps, true)).toEqual({ kind: 'seek', seconds: 30 });
         expect(playerKeyAction(key('ArrowDown', { shiftKey: true }), steps, true)).toEqual({ kind: 'volume', percent: -5 });
     });
 
@@ -155,30 +157,48 @@ describe('nextVolume', () => {
 describe('readPlayerKeySteps', () => {
     beforeEach(() => localStorage.clear());
 
-    it('defaults to 10 seconds and 5% with nothing saved', () => {
-        expect(readPlayerKeySteps('profile', 'device')).toEqual({ seekSeconds: 10, volumePercent: 5 });
-        expect(DEFAULT_PLAYER_KEY_STEPS).toEqual({ seekSeconds: 10, volumePercent: 5 });
+    it('defaults to back 10 seconds, forward 30 and 5% with nothing saved', () => {
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
+        expect(DEFAULT_PLAYER_KEY_STEPS).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
     });
 
     it('reads the steps saved with the playback settings for this profile and device', () => {
-        localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 20, seekStepSeconds: 30, volumeStepPercent: 10 }));
+        localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 20, skipBackSeconds: 30, skipForwardSeconds: 5, volumeStepPercent: 10 }));
 
-        expect(readPlayerKeySteps('profile', 'device')).toEqual({ seekSeconds: 30, volumePercent: 10 });
-        expect(readPlayerKeySteps('someone-else', 'device')).toEqual({ seekSeconds: 10, volumePercent: 5 });
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 30, forwardSeconds: 5, volumePercent: 10 });
+        expect(readPlayerKeySteps('someone-else', 'device')).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
     });
 
     it('falls back for a value the settings never offer', () => {
-        localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ seekStepSeconds: 7, volumeStepPercent: '5' }));
+        localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ skipBackSeconds: 7, skipForwardSeconds: '15', volumeStepPercent: '5' }));
 
-        expect(readPlayerKeySteps('profile', 'device')).toEqual({ seekSeconds: 10, volumePercent: 5 });
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
+    });
+
+    it('reads one step an older version saved as both skips, unless it was the old default of 10', () => {
+        localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ seekStepSeconds: 15, volumeStepPercent: 2 }));
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 15, forwardSeconds: 15, volumePercent: 2 });
+
+        localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ seekStepSeconds: 10 }));
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
+
+        localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ seekStepSeconds: 7 }));
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
+    });
+
+    it('lets skip back and forward win over the older one step, each on its own', () => {
+        expect(skipStepsOf({ seekStepSeconds: 15, skipBackSeconds: 5, skipForwardSeconds: 30 })).toEqual({ backSeconds: 5, forwardSeconds: 30 });
+        expect(skipStepsOf({ seekStepSeconds: 15, skipBackSeconds: 5 })).toEqual({ backSeconds: 5, forwardSeconds: 15 });
+        expect(skipStepsOf({ skipForwardSeconds: 10 })).toEqual({ backSeconds: 10, forwardSeconds: 10 });
+        expect(skipStepsOf(null)).toEqual({ backSeconds: 10, forwardSeconds: 30 });
     });
 
     it('treats the bare number older settings hold, or unreadable JSON, as nothing saved', () => {
         localStorage.setItem('playback_prefs_profile_device', '0');
-        expect(readPlayerKeySteps('profile', 'device')).toEqual({ seekSeconds: 10, volumePercent: 5 });
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
 
         localStorage.setItem('playback_prefs_profile_device', '{not json');
-        expect(readPlayerKeySteps('profile', 'device')).toEqual({ seekSeconds: 10, volumePercent: 5 });
+        expect(readPlayerKeySteps('profile', 'device')).toEqual({ backSeconds: 10, forwardSeconds: 30, volumePercent: 5 });
     });
 });
 
@@ -190,12 +210,12 @@ describe('currentPlayerKeySteps on more than one server', () => {
         localStorage.setItem(StorageKeys.deviceId, 'device-1');
         localStorage.setItem(StorageKeys.profileToken, tokenFor('profile-1'));
         serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: tokenFor('profile-2'), profileId: 'profile-2', isAdmin: false });
-        localStorage.setItem(StorageKeys.playbackPrefs('profile-1', 'device-1'), JSON.stringify({ seekStepSeconds: 15, volumeStepPercent: 2 }));
-        localStorage.setItem(StorageKeys.playbackPrefs('profile-2', 'device-1'), JSON.stringify({ seekStepSeconds: 30, volumeStepPercent: 10 }));
+        localStorage.setItem(StorageKeys.playbackPrefs('profile-1', 'device-1'), JSON.stringify({ skipBackSeconds: 15, skipForwardSeconds: 15, volumeStepPercent: 2 }));
+        localStorage.setItem(StorageKeys.playbackPrefs('profile-2', 'device-1'), JSON.stringify({ skipBackSeconds: 30, skipForwardSeconds: 5, volumeStepPercent: 10 }));
     });
 
     it('reads the steps saved for the profile of the server the media plays from', () => {
-        expect(currentPlayerKeySteps('second')).toEqual({ seekSeconds: 30, volumePercent: 10 });
-        expect(currentPlayerKeySteps()).toEqual({ seekSeconds: 15, volumePercent: 2 });
+        expect(currentPlayerKeySteps('second')).toEqual({ backSeconds: 30, forwardSeconds: 5, volumePercent: 10 });
+        expect(currentPlayerKeySteps()).toEqual({ backSeconds: 15, forwardSeconds: 15, volumePercent: 2 });
     });
 });

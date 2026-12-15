@@ -371,7 +371,7 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
             case SmartListSortBy.Popular:
                 return query
                     .GroupJoin(ViewersPerTitle(), m => m.Id, v => v.TitleId, (m, v) => new { Item = m, Viewers = v })
-                    .SelectMany(x => x.Viewers.DefaultIfEmpty(), (x, v) => new { x.Item, Viewers = (int?)v.Viewers ?? 0 })
+                    .SelectMany(x => x.Viewers.Select(v => (int?)v.Viewers).DefaultIfEmpty(), (x, viewers) => new { x.Item, Viewers = viewers ?? 0 })
                     .OrderByDescending(x => x.Viewers)
                     .ThenByDescending(x => x.Item.ThirdPartyRating1.HasValue)
                     .ThenByDescending(x => x.Item.ThirdPartyRating1)

@@ -573,11 +573,24 @@ public class MediaIngestionService : IMediaIngestionService
         if (syncEdition) await _repository.SyncItemEditionFromPartsAsync(item.Value);
     }
 
-    public async Task AttachLocalExtraAsync(LibraryHandle library, string parentTitle, int? parentYear, string filePath, string extraType, string title)
+    public async Task AttachLocalExtraAsync(LibraryHandle library, string? featurePath, string parentTitle, int? parentYear, string filePath, string extraType, string title)
     {
-        var movieId = await _repository.GetMovieIdByTitleAndYearAsync(parentTitle, parentYear, library.Value);
-        if (movieId == null) return;
+        var movieId = (featurePath == null ? null : await _repository.GetMovieOwningFileAsync(library.Value, featurePath))
+            ?? await _repository.GetMovieIdByTitleAndYearAsync(parentTitle, parentYear, library.Value);
+        if (movieId == null)
+        {
+            LogExtraWithoutMovie(filePath, featurePath, parentYear is int year ? $"{parentTitle} ({year})" : parentTitle);
+            return;
+        }
         await CreateAndAnalyzeExtraAsync(movieId.Value, filePath, extraType, title);
+    }
+
+    private void LogExtraWithoutMovie(string filePath, string? featurePath, string film)
+    {
+        if (featurePath == null)
+            _logger.LogInformation("Left the extra {FilePath} out of the library: its folder holds no single film, and no movie is {Film}.", filePath, film);
+        else
+            _logger.LogInformation("Left the extra {FilePath} out of the library: no movie holds {FeaturePath} beside it, and none is {Film}.", filePath, featurePath, film);
     }
 
     public async Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, int? seasonNumber, string filePath, string extraType, string title)

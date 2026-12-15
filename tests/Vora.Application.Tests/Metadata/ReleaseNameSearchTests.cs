@@ -15,7 +15,7 @@ public class ReleaseNameSearchTests
     public ReleaseNameSearchTests()
     {
         _tmdb.Id.Returns("tmdb_metadata");
-        _service = new MetadataFetchService([_tmdb], [], [], Substitute.For<ILocalMediaReader>(), Substitute.For<IVideoFrameArtworkService>());
+        _service = new MetadataFetchService([_tmdb], [], [], Substitute.For<ILocalMediaReader>(), Substitute.For<IVideoFrameArtworkService>(), Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>());
     }
 
     private static MediaLibrary Library(LibraryType type) => new() { Name = "Library", Type = type, MetadataProviderId = "tmdb_metadata" };

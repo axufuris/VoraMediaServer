@@ -46,4 +46,35 @@ public class PostgresLibraryRatingsChecksTests(PostgresDatabase database) : ICla
         checkedAt[episode.Id].Should().Be(Checked);
         checkedAt[elsewhere.Id].Should().Be(Checked);
     }
+
+    [Fact]
+    public async Task Forgetting_a_librarys_online_marker_checks_resets_its_movies_and_episodes_and_no_other_library()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var library = new MediaLibrary { Name = "Marked " + Guid.NewGuid().ToString("N")[..6], Type = LibraryType.TvShow, FolderPaths = ["/marked"], MarkerSource = MarkerSource.OnlinePreferred };
+        var otherLibrary = new MediaLibrary { Name = "Other " + Guid.NewGuid().ToString("N")[..6], Type = LibraryType.Movie, FolderPaths = ["/other"], MarkerSource = MarkerSource.OnlinePreferred };
+        var show = new TvShow { Title = "Chuck", LibraryId = library.Id };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, LibraryId = library.Id };
+        var episode = new Episode { Title = "Pilot", EpisodeNumber = 1, SeasonId = season.Id, LibraryId = library.Id, OnlineMarkersCheckedAt = Checked };
+        var elsewhere = new Movie { Title = "Contact", LibraryId = otherLibrary.Id, OnlineMarkersCheckedAt = Checked };
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(library, otherLibrary, show, season, episode, elsewhere);
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var db = database.NewContext())
+        {
+            await new LibraryRepository(db, Substitute.For<IOverlaySweepService>()).ForgetOnlineMarkerChecksAsync(library.Id);
+        }
+
+        await using var read = database.NewContext();
+        var checkedAt = await read.MediaItems
+            .Where(m => m.Id == episode.Id || m.Id == elsewhere.Id)
+            .ToDictionaryAsync(m => m.Id, m => m.OnlineMarkersCheckedAt, cancellationToken);
+        checkedAt[episode.Id].Should().BeNull();
+        checkedAt[elsewhere.Id].Should().Be(Checked);
+    }
 }

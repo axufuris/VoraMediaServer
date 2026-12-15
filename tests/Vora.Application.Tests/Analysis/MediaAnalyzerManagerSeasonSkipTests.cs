@@ -24,6 +24,7 @@ public class MediaAnalyzerManagerSeasonSkipTests
     public MediaAnalyzerManagerSeasonSkipTests()
     {
         _media = Substitute.For<IMediaRepository>();
+        _media.GetMarkersAsync(Arg.Any<Guid>()).Returns(_ => new List<MediaItemMarker>());
         _analyzer = Substitute.For<IMediaAnalyzerService>();
         _assembler = Substitute.For<IMarkerAssembler>();
         _settings = Substitute.For<ISystemSettingsRepository>();
@@ -45,6 +46,7 @@ public class MediaAnalyzerManagerSeasonSkipTests
             Substitute.For<Vora.Application.Streaming.ISubtitleExtractionService>(),
             Substitute.For<Vora.Application.Subtitles.IExternalSubtitleScanner>(),
             _queue,
+            Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
             _notifier,
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
             Substitute.For<Microsoft.Extensions.DependencyInjection.IServiceScopeFactory>(),

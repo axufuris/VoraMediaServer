@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using System.Text.Json;
 using Vora.Application.Devices;
+using Vora.Application.Media;
 using Vora.Application.SmartLists;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Collections;
@@ -386,6 +387,7 @@ public class VoraDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Source).HasConversion<int>();
+            entity.Property(e => e.SourceName).HasMaxLength(MusicResumeLimits.MaxSourceName);
             entity.Property(e => e.TrackIds)
                   .HasConversion(converters.GuidList)
                   .Metadata.SetValueComparer(converters.GuidListComparer);
@@ -589,6 +591,11 @@ public class VoraDbContext : DbContext
                   .HasForeignKey(e => e.MediaItemId)
                   .OnDelete(DeleteBehavior.Cascade);
 
+            entity.Property(e => e.Origin)
+                  .HasConversion<string>()
+                  .HasMaxLength(16)
+                  .HasDefaultValue(MarkerOrigin.Detected);
+
             entity.HasIndex(e => new { e.MediaItemId, e.Type, e.Order });
         });
     }
@@ -717,6 +724,10 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ArtworkProviderId).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating1ProviderId).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating2ProviderId).HasMaxLength(64);
+            entity.Property(e => e.MarkerSource)
+                  .HasConversion<string>()
+                  .HasMaxLength(16)
+                  .HasDefaultValue(MarkerSource.ServerDetection);
 
             entity.Property(e => e.FolderPaths)
                   .HasConversion(converters.StringList)

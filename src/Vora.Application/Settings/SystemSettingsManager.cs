@@ -1,8 +1,10 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Ai;
+using Vora.Application.Libraries;
 using Vora.Application.Media.Ai;
 using Vora.Application.Plugins.ViewModels;
 using Vora.Application.Settings.ViewModels;
+using Vora.Application.Tasks;
 using Vora.Application.Watchers;
 using Vora.Domain.Enums;
 using Vora.Plugins.Interfaces;
@@ -24,6 +26,8 @@ public interface ISystemSettingsManager
 
 public class SystemSettingsManager : ISystemSettingsManager
 {
+    private const string ApiKeySetting = "api_key";
+
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IEnumerable<IVoraPlugin> _plugins;
     private readonly IServiceProvider _serviceProvider;
@@ -113,6 +117,8 @@ public class SystemSettingsManager : ISystemSettingsManager
 
         settings.RunDetections = (DetectionTrigger)request.RunDetections;
         if (TimeSpan.TryParse(request.DetectionScheduleTime, out var dsTime)) settings.DetectionScheduleTime = dsTime;
+        if (TimeSpan.TryParse(request.OnlineMarkersSyncTime, out var omTime)) settings.OnlineMarkersSyncTime = omTime;
+        settings.OnlineMarkersRefreshDays = Math.Clamp(request.OnlineMarkersRefreshDays, 0, 365);
         settings.SilenceThresholdOffsetDb = Math.Clamp(request.SilenceThresholdOffsetDb, -40, 0);
         settings.SilenceMinDurationMovieSec = Math.Clamp(request.SilenceMinDurationMovieSec, 0.2, 10.0);
         settings.SilenceMinDurationEpisodeSec = Math.Clamp(request.SilenceMinDurationEpisodeSec, 0.2, 10.0);
@@ -211,9 +217,35 @@ public class SystemSettingsManager : ISystemSettingsManager
 
     public async Task UpdatePluginSettingsAsync(string pluginId, Dictionary<string, string> settings)
     {
+        var newKey = settings.GetValueOrDefault(ApiKeySetting)?.Trim();
+        var keyChanged = !string.IsNullOrEmpty(newKey) && newKey != (await _settingsRepo.GetPluginSettingAsync(pluginId, ApiKeySetting))?.Trim();
+
         foreach (var kvp in settings)
         {
             await _settingsRepo.SetPluginSettingAsync(pluginId, kvp.Key, kvp.Value);
+        }
+
+        if (keyChanged) await AskRatingsProvidersAgainAsync(pluginId);
+    }
+
+    private async Task AskRatingsProvidersAgainAsync(string pluginId)
+    {
+        var providers = _plugins.OfType<IRatingsProvider>()
+            .Where(provider => provider.Id == pluginId || provider.SettingsFromPluginId == pluginId)
+            .ToList();
+        if (providers.Count == 0) return;
+
+        foreach (var provider in providers) provider.ResumeLookups();
+
+        var providerIds = providers.Select(provider => provider.Id).ToHashSet();
+        var libraries = await _serviceProvider.GetRequiredService<ILibraryRepository>().GetAllLibrariesAsync();
+        var taskQueue = _serviceProvider.GetRequiredService<ITaskQueueManager>();
+        foreach (var library in libraries)
+        {
+            if (providerIds.Contains(library.ThirdPartyRating1ProviderId ?? "") || providerIds.Contains(library.ThirdPartyRating2ProviderId ?? ""))
+            {
+                taskQueue.QueueRefreshLibraryRatings(library.Id);
+            }
         }
     }
 

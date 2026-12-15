@@ -68,6 +68,22 @@ public class LibraryRepository : ILibraryRepository
             .Where(m => m.LibraryId == libraryId && m.RatingsCheckedAt != null)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.RatingsCheckedAt, (DateTime?)null));
 
+    public Task ForgetOnlineMarkerChecksAsync(Guid libraryId) =>
+        _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.OnlineMarkersCheckedAt != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OnlineMarkersCheckedAt, (DateTime?)null));
+
+    public Task ForgetMarkerAnalysisAsync(Guid libraryId) =>
+        _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.MarkersAnalyzedAt != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null));
+
+    public Task<int> RemoveUnwantedLinkedVideosAsync(Guid? libraryId = null) =>
+        _context.MediaVideos
+            .Where(v => libraryId == null || v.MediaItem.LibraryId == libraryId)
+            .Where(v => !v.MediaItem.Library.FindExtras || (v.MediaItem.Library.OnlyShowTrailers && v.Type.ToLower() != "trailer"))
+            .ExecuteDeleteAsync();
+
     public async Task CleanUpOrphanedMediaAsync(Guid libraryId)
     {
         var library = await _context.MediaLibraries.FindAsync(libraryId);

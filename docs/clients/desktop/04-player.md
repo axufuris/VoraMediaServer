@@ -136,7 +136,7 @@ interface PlayerChromeState {
   status: 'loading' | 'playing' | 'error';
   statusText: string | null;
   markers: { kind: 'Intro' | 'Recap' | 'Preview' | 'Credits' | 'CreditsScene'; start: number; end: number }[];
-  skip: { label: string } | null;                  // "Skip Intro" etc., visible now
+  skip: { label: string } | null; skipSeconds: { back: number; forward: number };  // "Skip Intro" etc., visible now; the device's skip steps
   upNext: { title: string; subtitle: string | null; countdownSeconds: number | null } | null;
   audio: TrackOption[]; subtitles: TrackOption[];  // TrackOption = { id, label, detail, selected }
   quality: { options: { id: string; label: string; selected: boolean }[]; currentLabel: string };
@@ -161,7 +161,7 @@ Mouse and keyboard first, like the web player, plus remote/D-pad keys for HTPC u
 | --- | --- | --- |
 | Mouse move / click | show chrome | buttons, scrub bar (hover shows thumbnail) |
 | Space / Enter / Play-Pause key | toggle pause (Enter also shows chrome) | activate focused control |
-| Left / Right | seek −10 s / +30 s | move focus; on the scrub bar: scrub with thumbnails, Enter commits |
+| Left / Right | seek back / forward by `skipSeconds` (−10 s / +30 s unless changed) | move focus; on the scrub bar: scrub with thumbnails, Enter commits |
 | Up / Down | show chrome | move between control rows / panels |
 | Esc / Backspace / Back | `exit` intent | close panel, then hide chrome |
 | Wheel | volume ± | volume ± |

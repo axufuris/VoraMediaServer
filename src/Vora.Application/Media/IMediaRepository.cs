@@ -42,6 +42,7 @@ public interface IMediaRepository
     Task<HashSet<string>> GetExistingLibraryPathsAsync(Guid libraryId);
     Task<List<string>> GetLibraryItemFilePathsAsync(Guid libraryId);
     Task<Vora.Application.Media.Dtos.TitleOwnerDto?> GetTitleOwningFileAsync(Guid libraryId, string filePath);
+    Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath);
     Task<Vora.Application.Media.Dtos.LocalMediaSourceDto?> GetLocalMediaSourceAsync(Guid mediaItemId);
     Task<List<Vora.Application.Media.Dtos.LocalMediaSourceDto>> GetLibraryLocalMediaSourcesAsync(Guid libraryId);
     Task ClearMetadataRefreshAsync(IReadOnlyCollection<Guid> mediaItemIds);
@@ -67,19 +68,30 @@ public interface IMediaRepository
     Task<MediaItem?> GetForAnalysisAsync(Guid id);
     Task<MediaItem?> GetForPosterOverlayAsync(Guid id);
     Task<MediaItem?> GetForMetadataSyncAsync(Guid id);
+    Task<MediaItem?> GetForVideosSyncAsync(Guid id);
+    Task<IReadOnlyList<Guid>> GetLinkedVideoOwnerIdsAsync(Guid libraryId);
     Task<List<MediaItem>> GetShowChildrenForMetadataResetAsync(Guid tvShowId);
     Task<IEnumerable<Guid>> GetMediaIdsMissingMetadataAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetMediaIdsMissingArtworkAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetEnrichableMediaIdsAsync(Guid libraryId, DateTime? fullyRefreshedBefore = null, DateTime? ratingsCheckedBefore = null);
     Task MarkFullyRefreshedAsync(Guid mediaItemId);
-    Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null);
-    Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null);
+    Task<IEnumerable<Guid>> GetMediaIdsMissingRatingsAsync(Guid libraryId, IReadOnlyDictionary<string, string>? ratingSourceNames = null, IReadOnlySet<string>? switchedOffProviderIds = null);
+    Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null, IReadOnlySet<string>? switchedOffProviderIds = null);
     Task<MediaItem?> GetForRatingsRefreshAsync(Guid id);
     Task<List<Guid>> GetMediaIdsMissingTvdbIdAsync();
     Task<MediaItem?> GetForBasicUpdateAsync(Guid id);
     Task SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles);
     Task SyncExternalSubtitleTracksAsync(Guid mediaPartId, List<MediaSubtitleTrack> incomingExternal);
-    Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers);
+    Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers, bool markAnalyzed = true);
+    Task<OnlineMarkerTargetDto?> GetOnlineMarkerTargetAsync(Guid mediaItemId);
+    Task<List<Guid>> GetOnlineMarkerSyncTargetIdsAsync(Guid? libraryId, DateTime? checkedBefore);
+    Task<List<Guid>> GetSeasonEpisodesToLookUpOnlineAsync(Guid seasonId, DateTime? askedBefore);
+    Task SetOnlineMarkersCheckedAtAsync(Guid mediaItemId, DateTime checkedAt);
+    Task SetMarkersAnalyzedAtAsync(Guid mediaItemId, DateTime analyzedAt);
+    Task SetSeasonMarkersAnalyzedAtAsync(Guid seasonId, DateTime analyzedAt);
+    Task<List<MarkerShareCandidateDto>> GetMarkersToShareAsync(int take);
+    Task MarkMarkersSharedAsync(IReadOnlyCollection<MarkerShareCandidateDto> markers, DateTime sharedAt);
+    Task TreatMarkersAsDetectedAsync(Guid mediaItemId);
     Task<int> RemoveLibraryMarkersAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<List<MediaItemMarker>> GetMarkersForSeasonAsync(Guid seasonId);
     Task<List<MediaItemMarker>> GetMarkersAsync(Guid mediaItemId);
@@ -123,7 +135,7 @@ public interface IMediaRepository
     Task SetMediaCompaniesAsync(Guid mediaItemId, IEnumerable<int> companyIds);
     Task SetMediaCountriesAsync(Guid mediaItemId, IEnumerable<string> countryIsoCodes);
     Task SetMediaGenresAsync(Guid mediaItemId, IEnumerable<int> genreIds);
-    Task SetTvNetworksAsync(Guid tvShowId, IEnumerable<int> networkIds);
+    Task SetTvNetworksAsync(Guid tvShowId, IEnumerable<Network> networks);
     Task<bool> MediaExistsByExternalIdAsync(string externalId, string type);
     Task<HashSet<string>> GetExistingExternalIdsAsync(IEnumerable<string> externalIds, string type);
     Task<Dictionary<string, Guid>> GetLocalIdsByExternalIdsAsync(IEnumerable<string> externalIds, string type);
@@ -147,4 +159,7 @@ public interface IMediaRepository
     // Sends a show's already-overlaid seasons back to the overlay step, because
     // the show's ratings they may be drawing changed.
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
+
+    Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
+    Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);
 }

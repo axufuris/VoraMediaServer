@@ -63,11 +63,12 @@ vi.mock('../../../components/Media/ItemMenu/useMediaItemActions', () => ({
         dialogs: null,
     }),
 }));
-const backdrop = vi.hoisted(() => ({ autoPlay: true, last: null as { extraId?: string; active: boolean } | null }));
+const backdrop = vi.hoisted(() => ({ autoPlay: true, last: null as { extraId?: string; active: boolean } | null, seen: [] as (string | undefined)[] }));
 vi.mock('../../../hooks/useAutoPlayTrailers', () => ({ useAutoPlayTrailers: () => backdrop.autoPlay }));
 vi.mock('../../../components/Client/Primitives/BackdropTrailer', () => ({
     useBackdropTrailer: (options: { extraId?: string; active: boolean }) => {
         backdrop.last = options;
+        backdrop.seen.push(options.extraId);
         return { video: null, controls: null };
     },
 }));
@@ -157,6 +158,13 @@ const tile = (container: HTMLElement, episodeId: string) => {
 
 const heroOverview = () => screen.getByTestId('hero-overview');
 
+// A season's tile in the show page's Seasons row, apart from its pill in the hero.
+const seasonTile = (container: HTMLElement, name: string) => {
+    const row = container.querySelector<HTMLElement>('[data-nav-row="Seasons"]');
+    if (!row) throw new Error('No Seasons row');
+    return within(row).getByText(name);
+};
+
 beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.stubGlobal('scrollTo', scrollTo.mockReset());
@@ -165,6 +173,7 @@ beforeEach(() => {
     prefs.episodeLayout = 'Row';
     backdrop.autoPlay = true;
     backdrop.last = null;
+    backdrop.seen = [];
     playMedia.mockReset();
     items = { 'season-1': season(1), 'season-2': season(2, { episodes: [episode(1)] }), 'ep-2': servantsOfTwoMasters, 'ep-3': tomorrowIsTomorrow, shogun: show(2) };
     api.alert.mockReset().mockResolvedValue(undefined);
@@ -504,7 +513,7 @@ describe('a one-season show', () => {
     });
 
     it("opens the show's own page from the Show pill, with its season in a Seasons row", async () => {
-        openPage('/media/shogun');
+        const { container } = openPage('/media/shogun');
 
         const pills = await screen.findByRole('navigation', { name: 'Seasons' });
         expect(within(pills).getAllByRole('button').map(pill => pill.textContent)).toEqual(['Show', 'Season 1']);
@@ -514,8 +523,9 @@ describe('a one-season show', () => {
         expect(await screen.findByText('Seasons')).toBeInTheDocument();
         expect(screen.queryByText('Episodes')).toBeNull();
         expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+        expect(within(screen.getByRole('navigation', { name: 'Seasons' })).getByRole('button', { name: 'Show: Shōgun' })).toHaveAttribute('aria-current', 'page');
 
-        fireEvent.click(screen.getByText('Season 1'));
+        fireEvent.click(seasonTile(container, 'Season 1'));
 
         await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-1'));
     });
@@ -524,16 +534,37 @@ describe('a one-season show', () => {
 describe('a show page', () => {
     it("shows a one-season show's season in its Seasons row, as for any show", async () => {
         items.shogun = show(1);
-        openPage('/media/shogun', ShowPageState);
+        const { container } = openPage('/media/shogun', ShowPageState);
 
         expect(await screen.findByText('Seasons')).toBeInTheDocument();
         expect(screen.queryByText('Episodes')).toBeNull();
         expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
         expect(api.getMediaItem).not.toHaveBeenCalledWith('season-1');
 
-        fireEvent.click(screen.getByText('Season 1'));
+        fireEvent.click(seasonTile(container, 'Season 1'));
 
         await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-1'));
+    });
+
+    // The pills a season page has, with the show's own pill lit: a season is
+    // one click away, and Back comes back to the show.
+    it('has the season pills at the top, with the Show pill lit first', async () => {
+        openPage('/media/shogun');
+
+        const pills = await screen.findByRole('navigation', { name: 'Seasons' });
+        expect(within(screen.getByRole('banner')).getByRole('navigation', { name: 'Seasons' })).toBe(pills);
+        expect(within(pills).getAllByRole('button').map(pill => pill.textContent)).toEqual(['Show', 'Season 1', 'Season 2']);
+        const showPill = within(pills).getByRole('button', { name: 'Show: Shōgun' });
+        expect(showPill).toHaveAttribute('aria-current', 'page');
+        expect(within(pills).getByRole('button', { name: 'Season 1' })).not.toHaveAttribute('aria-current');
+
+        fireEvent.click(showPill);
+        expect(screen.getByTestId('address')).toHaveTextContent('/media/shogun');
+
+        fireEvent.click(within(pills).getByRole('button', { name: 'Season 2' }));
+
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-2'));
+        expect(await screen.findByRole('button', { name: 'Play S2 E1' })).toBeInTheDocument();
     });
 
     it('keeps the Seasons row for a show with more than one season', async () => {
@@ -555,6 +586,108 @@ describe('a show page', () => {
 
         const hero = await screen.findByRole('banner');
         expect(within(hero).getByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+    });
+});
+
+describe("a season page's trailer and extras", () => {
+    const showTrailer = { id: 'show-trailer', title: 'Shōgun Trailer', extraType: 'Trailer', thumbnailUrl: '/api/artwork/extra/show-trailer', fromShow: true };
+    const seasonTrailer = { id: 'season-trailer', title: 'Season 2 Trailer', extraType: 'Trailer', thumbnailUrl: '/api/artwork/extra/season-trailer' };
+    const showTeaser = { videoKey: 'show-teaser', name: 'Show Teaser', site: 'YouTube', type: 'Trailer', isOfficial: true, fromShow: true };
+    const seasonTeaser = { videoKey: 'season-teaser', name: 'Season Teaser', site: 'YouTube', type: 'Trailer', isOfficial: true };
+
+    beforeEach(() => {
+        extraSession.start.mockReset().mockResolvedValue({ sessionId: 'extra-session', streamUrl: '/play/extra' });
+    });
+
+    it('plays the trailer file the server picked, behind the hero and from Play trailer', async () => {
+        items['season-2'] = season(2, {
+            episodes: [episode(1)],
+            extras: [seasonTrailer, showTrailer],
+            trailerPick: { backdropExtraId: 'show-trailer', button: [{ extraId: 'show-trailer' }, { extraId: 'season-trailer' }] },
+        });
+        openPage('/media/season-2');
+
+        expect(await screen.findByText('Extras')).toBeInTheDocument();
+        await waitFor(() => expect(backdrop.last?.extraId).toBe('show-trailer'));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+
+        await waitFor(() => expect(extraSession.start).toHaveBeenCalledWith('show-trailer'));
+    });
+
+    it("keeps the image when the server picks no backdrop trailer, and plays the button's first option it has", async () => {
+        items['season-2'] = season(2, {
+            episodes: [episode(1)],
+            extras: [seasonTrailer],
+            videos: [seasonTeaser, showTeaser],
+            trailerPick: { backdropExtraId: null, button: [{ extraId: 'gone' }, { videoKey: 'show-teaser' }, { extraId: 'season-trailer' }] },
+        });
+        openPage('/media/season-2');
+
+        expect(await screen.findByText('Extras')).toBeInTheDocument();
+        expect(backdrop.seen.every(extraId => extraId === undefined)).toBe(true);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+
+        expect(document.querySelector('iframe')?.getAttribute('src')).toContain('youtube.com/embed/show-teaser');
+        expect(extraSession.start).not.toHaveBeenCalled();
+    });
+
+    it("captions the show's extras on a season page and lists them after the season's own", async () => {
+        items['season-2'] = season(2, {
+            episodes: [episode(1)],
+            extras: [seasonTrailer, showTrailer],
+            videos: [seasonTeaser, showTeaser],
+            trailerPick: { backdropExtraId: 'season-trailer', button: [{ extraId: 'season-trailer' }] },
+        });
+        const { container } = openPage('/media/season-2');
+
+        expect(await screen.findByText('Extras')).toBeInTheDocument();
+        const row = container.querySelector<HTMLElement>('[data-nav-row="Extras"]') ?? container;
+        expect([...row.querySelectorAll('img[alt]')].map(image => image.getAttribute('alt'))).toEqual(['Season 2 Trailer', 'Season Teaser', 'Shōgun Trailer', 'Show Teaser']);
+        expect(within(row).getAllByText('From the show')).toHaveLength(2);
+    });
+
+    it("plays an older server's own first trailer file, which sends no pick", async () => {
+        items['season-2'] = season(2, { episodes: [episode(1)], extras: [seasonTrailer], videos: [seasonTeaser] });
+        openPage('/media/season-2');
+
+        await waitFor(() => expect(backdrop.last?.extraId).toBe('season-trailer'));
+        fireEvent.click(await screen.findByRole('button', { name: 'Play trailer' }));
+
+        await waitFor(() => expect(extraSession.start).toHaveBeenCalledWith('season-trailer'));
+    });
+
+    it('keeps the same trailer going from the show page to its seasons and back', async () => {
+        const pick = { backdropExtraId: 'show-trailer', button: [{ extraId: 'show-trailer' }] };
+        items.shogun = { ...show(2), extras: [{ ...showTrailer, fromShow: false }], trailerPick: pick };
+        items['season-1'] = season(1, { extras: [showTrailer], trailerPick: pick });
+        items['season-2'] = season(2, { episodes: [episode(1)], extras: [showTrailer], trailerPick: pick });
+        const { container } = openPage('/media/shogun');
+
+        expect(await screen.findByText('Seasons')).toBeInTheDocument();
+        await waitFor(() => expect(backdrop.last?.extraId).toBe('show-trailer'));
+        const firstShown = backdrop.seen.indexOf('show-trailer');
+
+        fireEvent.click(seasonTile(container, 'Season 2'));
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-2'));
+        const pills = await screen.findByRole('navigation', { name: 'Seasons' });
+        fireEvent.click(within(pills).getByRole('button', { name: 'Season 1' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument());
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Seasons' })).getByRole('button', { name: 'Show: Shōgun' }));
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/shogun'));
+        expect(await screen.findByText('Seasons')).toBeInTheDocument();
+
+        expect(backdrop.seen.slice(firstShown).every(extraId => extraId === 'show-trailer')).toBe(true);
+    });
+
+    it('has no trailer on a season page when neither the season nor its show has one', async () => {
+        openPage('/media/season-1');
+
+        expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Play trailer' })).toBeNull();
+        expect(screen.queryByText('Extras')).toBeNull();
+        expect(backdrop.seen.every(extraId => extraId === undefined)).toBe(true);
     });
 });
 

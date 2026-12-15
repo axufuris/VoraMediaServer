@@ -1,5 +1,7 @@
 import { apiClient } from '../client';
 
+export type MarkerSource = 'ServerDetection' | 'OnlinePreferred' | 'OnlineOnly';
+
 export interface MediaLibrary {
     id: string;
     name: string;
@@ -18,6 +20,8 @@ export interface MediaLibrary {
     useSeasonTitles: boolean;
     seasonsDisplay: number;
     enableIntroDetection: boolean;
+    markerSource?: MarkerSource;
+    findMarkersOnPlayback?: boolean;
     minimumCollectionSize: number;
     isBeingWatched: boolean;
     enableRealTimeWatching: boolean;
@@ -68,6 +72,7 @@ export interface LibraryItem {
     thirdPartyRating2Name?: string;
     myRating?: number;
     genres?: string[];
+    networks?: string[] | null;
 }
 
 export const libraryService = {

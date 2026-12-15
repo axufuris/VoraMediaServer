@@ -121,6 +121,33 @@ public sealed class MediaEditsRestoreTests : IDisposable
     }
 
     [Fact]
+    public async Task A_hand_edited_marker_on_an_unlocked_title_replaces_only_its_own_kind()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        AddFiles(source);
+        AddFiles(target);
+        var ct = TestContext.Current.CancellationToken;
+        source.Db.MediaItemMarkers.AddRange(
+            new MediaItemMarker { MediaItemId = source.Pilot, Type = MarkerType.Intro, Start = TimeSpan.FromSeconds(12), End = TimeSpan.FromSeconds(52), Origin = MarkerOrigin.Manual },
+            new MediaItemMarker { MediaItemId = source.Pilot, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(45), End = TimeSpan.FromMinutes(47) });
+        await source.Db.SaveChangesAsync(ct);
+        target.Db.MediaItemMarkers.AddRange(
+            new MediaItemMarker { MediaItemId = target.Pilot, Type = MarkerType.Intro, Start = TimeSpan.Zero, End = TimeSpan.FromSeconds(30) },
+            new MediaItemMarker { MediaItemId = target.Pilot, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(44), End = TimeSpan.FromMinutes(47) });
+        await target.Db.SaveChangesAsync(ct);
+        target.Db.ChangeTracker.Clear();
+
+        await BackupTestWorld.CopyAsync(Section(source), Section(target));
+
+        var markers = await target.Db.MediaItemMarkers.AsNoTracking().Where(k => k.MediaItemId == target.Pilot).ToListAsync(ct);
+        markers.Should().HaveCount(2);
+        markers.Single(k => k.Type == MarkerType.Intro).Should().Match<MediaItemMarker>(k => k.Origin == MarkerOrigin.Manual && k.Start == TimeSpan.FromSeconds(12));
+        markers.Single(k => k.Type == MarkerType.Credits).Start.Should().Be(TimeSpan.FromMinutes(44));
+        (await target.Db.MediaItems.AsNoTracking().SingleAsync(m => m.Id == target.Pilot, ct)).LockedFields.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_locked_local_poster_points_at_the_title_it_was_restored_onto()
     {
         using var source = BackupTestWorld.Source();

@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe('usePlayerKeyboard', () => {
-    it('skips forward and back 10 seconds and keeps the page from scrolling', () => {
+    it('skips forward 30 seconds and back 10 and keeps the page from scrolling', () => {
         const onSkipForward = vi.fn();
         const onSkipBackward = vi.fn();
         render(<Harness onSkipForward={onSkipForward} onSkipBackward={onSkipBackward} />);
@@ -69,7 +69,7 @@ describe('usePlayerKeyboard', () => {
         const right = press('ArrowRight');
         const left = press('ArrowLeft');
 
-        expect(onSkipForward).toHaveBeenCalledWith(10);
+        expect(onSkipForward).toHaveBeenCalledWith(30);
         expect(onSkipBackward).toHaveBeenCalledWith(10);
         expect(right.defaultPrevented).toBe(true);
         expect(left.defaultPrevented).toBe(true);
@@ -101,15 +101,18 @@ describe('usePlayerKeyboard', () => {
 
     it('uses the steps saved in the playback settings', () => {
         localStorage.setItem(StorageKeys.deviceId, 'device');
-        localStorage.setItem(StorageKeys.playbackPrefs('unknown', 'device'), JSON.stringify({ seekStepSeconds: 30, volumeStepPercent: 10 }));
+        localStorage.setItem(StorageKeys.playbackPrefs('unknown', 'device'), JSON.stringify({ skipBackSeconds: 5, skipForwardSeconds: 15, volumeStepPercent: 10 }));
         const onSkipForward = vi.fn();
+        const onSkipBackward = vi.fn();
         const onVolume = vi.fn();
-        render(<Harness onSkipForward={onSkipForward} onVolume={onVolume} />);
+        render(<Harness onSkipForward={onSkipForward} onSkipBackward={onSkipBackward} onVolume={onVolume} />);
 
         press('ArrowRight');
+        press('ArrowLeft');
         press('ArrowUp');
 
-        expect(onSkipForward).toHaveBeenCalledWith(30);
+        expect(onSkipForward).toHaveBeenCalledWith(15);
+        expect(onSkipBackward).toHaveBeenCalledWith(5);
         expect(onVolume).toHaveBeenCalledWith(0.6);
     });
 
@@ -118,14 +121,14 @@ describe('usePlayerKeyboard', () => {
         localStorage.setItem(StorageKeys.deviceId, 'device');
         localStorage.setItem(StorageKeys.profileToken, tokenFor('profile-1'));
         localStorage.setItem('Vora_servers_vault', JSON.stringify([{ id: 'second', name: 'Second', url: 'http://second', token: tokenFor('profile-2'), profileId: 'profile-2', isAdmin: false }]));
-        localStorage.setItem(StorageKeys.playbackPrefs('profile-1', 'device'), JSON.stringify({ seekStepSeconds: 15 }));
-        localStorage.setItem(StorageKeys.playbackPrefs('profile-2', 'device'), JSON.stringify({ seekStepSeconds: 30 }));
+        localStorage.setItem(StorageKeys.playbackPrefs('profile-1', 'device'), JSON.stringify({ skipForwardSeconds: 15 }));
+        localStorage.setItem(StorageKeys.playbackPrefs('profile-2', 'device'), JSON.stringify({ skipForwardSeconds: 5 }));
         const onSkipForward = vi.fn();
         render(<Harness onSkipForward={onSkipForward} serverId="second" />);
 
         press('ArrowRight');
 
-        expect(onSkipForward).toHaveBeenCalledWith(30);
+        expect(onSkipForward).toHaveBeenCalledWith(5);
     });
 
     it('does nothing while the player is minimised', () => {
@@ -154,7 +157,7 @@ describe('usePlayerKeyboard', () => {
 
         const event = press('ArrowRight', screen.getByLabelText('Volume'));
 
-        expect(onSkipForward).toHaveBeenCalledWith(10);
+        expect(onSkipForward).toHaveBeenCalledWith(30);
         expect(event.defaultPrevented).toBe(true);
     });
 
@@ -278,12 +281,12 @@ describe('PlayerKeyIndicator', () => {
         render(<Harness />);
 
         press('ArrowRight');
-        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+10s');
+        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+30s');
 
         press('ArrowRight');
         press('ArrowRight');
-        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+30s');
-        expect(screen.getByRole('status')).toHaveTextContent('Forward 30 seconds');
+        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+90s');
+        expect(screen.getByRole('status')).toHaveTextContent('Forward 90 seconds');
     });
 
     it('starts again when the direction changes', () => {
@@ -324,12 +327,12 @@ describe('PlayerKeyIndicator', () => {
         act(() => { vi.advanceTimersByTime(600); });
         press('ArrowRight');
         act(() => { vi.advanceTimersByTime(600); });
-        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+20s');
+        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+60s');
 
         act(() => { vi.advanceTimersByTime(400); });
         expect(screen.queryByTestId('player-key-indicator')).toBeNull();
 
         press('ArrowRight');
-        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+10s');
+        expect(screen.getByTestId('player-key-indicator')).toHaveTextContent('+30s');
     });
 });

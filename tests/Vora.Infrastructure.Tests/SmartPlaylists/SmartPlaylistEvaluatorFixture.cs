@@ -98,14 +98,15 @@ public sealed class SmartPlaylistEvaluatorFixture : IDisposable
         return track;
     }
 
-    public TvShow AddShow(string title, IEnumerable<string>? genres = null)
+    public TvShow AddShow(string title, IEnumerable<string>? genres = null, IEnumerable<string>? networks = null)
     {
         var show = new TvShow
         {
             Title = title,
             LibraryId = LibraryId,
             AddedAt = DateTime.UtcNow,
-            Genres = (genres ?? Array.Empty<string>()).Select(g => new Genre { Name = g }).ToList()
+            Genres = (genres ?? Array.Empty<string>()).Select(g => new Genre { Name = g }).ToList(),
+            Networks = (networks ?? Array.Empty<string>()).Select(n => new Network { Name = n }).ToList()
         };
         Db.Set<TvShow>().Add(show);
         Db.SaveChanges();

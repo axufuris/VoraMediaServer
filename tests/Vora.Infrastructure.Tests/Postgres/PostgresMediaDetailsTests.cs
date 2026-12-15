@@ -1,8 +1,10 @@
 using System.Data.Common;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -197,6 +199,23 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         vm.Cast.Should().ContainSingle().Which.Name.Should().Be("Greg Yaitanes");
     }
 
+    [Fact]
+    public async Task A_season_carries_its_shows_ratings_and_no_other_page_does()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var tree = await SeedShowAsync();
+        await using (var db = database.NewContext())
+        {
+            var show = await db.TvShows.SingleAsync(s => s.Id == tree.ShowId, Ct);
+            (show.ServerAdminRating, show.ThirdPartyRating1Name, show.ThirdPartyRating1, show.ThirdPartyRating2Name, show.ThirdPartyRating2) = (4m, "IMDb", 8.4m, "Rotten Tomatoes", 93m);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        (await DetailsAsync(tree.SeasonId))!.ShowRatings.Should().Be(new OverlayRatings(4m, "IMDb", 8.4m, "Rotten Tomatoes", 93m));
+        (await DetailsAsync(tree.ShowId))!.ShowRatings.Should().BeNull();
+        (await DetailsAsync(tree.EpisodeId))!.ShowRatings.Should().BeNull();
+    }
+
     // The episode's own credits win: inheriting is a fallback, not an override.
     [Fact]
     public async Task An_episodes_own_facts_take_precedence_over_the_shows()
@@ -308,6 +327,29 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         details.Extras.Select(extra => extra.ExtraType).Should().Equal(
             MediaExtraType.Trailer, MediaExtraType.Trailer, MediaExtraType.Featurette, MediaExtraType.BehindTheScenes, MediaExtraType.Other);
         details.Extras[0].Title.Should().Be("Final Trailer");
+    }
+
+    [Fact]
+    public async Task Linked_videos_list_trailers_first_the_official_ones_leading_then_by_name()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var movieId = await SeedMovieAsync();
+        await using (var db = database.NewContext())
+        {
+            MediaVideo Video(string name, string type, bool official) =>
+                new() { MediaItemId = movieId, VideoKey = $"{Tag()}-{name}", Name = name, Site = "YouTube", Type = type, IsOfficial = official };
+            db.AddRange(
+                Video("Making Of", "Featurette", official: true),
+                Video("Fan Trailer", "Trailer", official: false),
+                Video("Trailer 2", "Trailer", official: true),
+                Video("Official Trailer", "Trailer", official: true),
+                Video("Bloopers", "Bloopers", official: false));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var details = await DetailsAsync(movieId) ?? throw new InvalidOperationException("The movie's page did not load.");
+
+        details.Videos.Select(video => video.Name).Should().Equal("Official Trailer", "Trailer 2", "Fan Trailer", "Making Of", "Bloopers");
     }
 
     [Fact]
@@ -423,6 +465,85 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         (await DetailsAsync(seasonId))!.UnplayedItemCount.Should().BeNull("there is no profile to count for");
     }
 
+    [Fact]
+    public async Task A_season_lists_its_own_trailers_and_extras_then_the_show_s_and_picks_by_how_far_the_viewer_has_got()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var tag = Tag();
+        var library = new MediaLibrary { Name = "Shows " + tag, Type = LibraryType.TvShow, FolderPaths = ["/t"] };
+        var user = new User { Email = $"{tag}@example.com", DisplayName = tag };
+        var profile = new UserProfile { Name = "Viewer", UserId = user.Id };
+        var show = new TvShow { Title = "Severance " + tag, LibraryId = library.Id };
+        var first = new Season { Title = "Season 1", SeasonNumber = 1, LibraryId = library.Id, TvShowId = show.Id };
+        var finale = new Episode { Title = "The We We Are", EpisodeNumber = 9, LibraryId = library.Id, SeasonId = first.Id };
+        var opener = new Episode { Title = "Good News About Hell", EpisodeNumber = 1, LibraryId = library.Id, SeasonId = first.Id };
+        var second = new Season { Title = "Season 2", SeasonNumber = 2, LibraryId = library.Id, TvShowId = show.Id };
+        var secondOpener = new Episode { Title = "Hello, Ms. Cobel", EpisodeNumber = 1, LibraryId = library.Id, SeasonId = second.Id };
+        var showTrailer = new MediaExtra { Title = "Trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = show.Id };
+        var showFeaturette = new MediaExtra { Title = "Inside Lumon", ExtraType = MediaExtraType.Featurette, MediaItemId = show.Id };
+        var seasonTrailer = new MediaExtra { Title = "Season 2 trailer", ExtraType = MediaExtraType.Trailer, MediaItemId = second.Id };
+        MediaVideo Video(Guid itemId, string key, string type) =>
+            new() { MediaItemId = itemId, VideoKey = $"{tag}-{key}", Name = key, Site = "YouTube", Type = type, IsOfficial = true };
+        await using (var db = database.NewContext())
+        {
+            db.AddRange(library, user, profile, show, first, opener, finale, second, secondOpener, showTrailer, showFeaturette, seasonTrailer);
+            db.AddRange(
+                Video(show.Id, "show-trailer", "Trailer"),
+                Video(show.Id, "shared", "Teaser"),
+                Video(second.Id, "season-trailer", "Trailer"),
+                Video(second.Id, "shared", "Teaser"));
+            db.Add(new UserMediaState { ProfileId = profile.Id, MediaItemId = opener.Id, IsPlayed = true });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var notReached = await DetailsAsync(second.Id, profile.Id) ?? throw new InvalidOperationException("Season 2 did not load.");
+
+        notReached.Extras.Select(extra => (extra.Id, extra.FromShow)).Should().Equal((seasonTrailer.Id, false), (showTrailer.Id, true), (showFeaturette.Id, true));
+        notReached.Videos.Select(video => (video.Name, video.FromShow)).Should().Equal(("season-trailer", false), ("shared", false), ("show-trailer", true));
+        notReached.TrailerPick!.BackdropExtraId.Should().Be(showTrailer.Id, "Season 1's finale is unwatched");
+        notReached.TrailerPick.Button.Select(option => option.ExtraId?.ToString() ?? option.VideoKey).Should().Equal(
+            showTrailer.Id.ToString(), $"{tag}-show-trailer", seasonTrailer.Id.ToString(), $"{tag}-season-trailer");
+
+        await using (var db = database.NewContext())
+        {
+            db.Add(new UserMediaState { ProfileId = profile.Id, MediaItemId = finale.Id, IsPlayed = true });
+            await db.SaveChangesAsync(Ct);
+        }
+        var reached = await DetailsAsync(second.Id, profile.Id) ?? throw new InvalidOperationException("Season 2 did not load.");
+        reached.TrailerPick!.BackdropExtraId.Should().Be(seasonTrailer.Id);
+        reached.TrailerPick.Button.Select(option => option.ExtraId?.ToString() ?? option.VideoKey).Should().Equal(
+            seasonTrailer.Id.ToString(), showTrailer.Id.ToString(), $"{tag}-season-trailer", $"{tag}-show-trailer");
+
+        (await DetailsAsync(second.Id))!.TrailerPick!.BackdropExtraId.Should().Be(showTrailer.Id, "with no profile nothing is reached");
+        var showPage = await DetailsAsync(show.Id, profile.Id) ?? throw new InvalidOperationException("The show did not load.");
+        showPage.Extras.Should().OnlyContain(extra => !extra.FromShow);
+        showPage.Extras.Select(extra => extra.Id).Should().Equal(showTrailer.Id, showFeaturette.Id);
+        showPage.TrailerPick!.BackdropExtraId.Should().Be(showTrailer.Id);
+    }
+
+    [Fact]
+    public async Task A_season_s_show_extras_read_as_the_show_s()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var tag = Tag();
+        var library = new MediaLibrary { Name = "Shows " + tag, Type = LibraryType.TvShow, FolderPaths = ["/t"] };
+        var show = new TvShow { Title = "Severance", LibraryId = library.Id };
+        var season = new Season { Title = "Season 2", SeasonNumber = 2, LibraryId = library.Id, TvShowId = show.Id };
+        await using (var db = database.NewContext())
+        {
+            db.AddRange(library, show, season,
+                new MediaExtra { Title = "Severance", ExtraType = MediaExtraType.Trailer, MediaItemId = show.Id },
+                new MediaExtra { Title = "", ExtraType = MediaExtraType.Trailer, MediaItemId = season.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var context = database.NewContext();
+        var page = await Repository(context).GetMediaDetailsAsync(season.Id, null) ?? throw new InvalidOperationException("The season did not load.");
+        ExtraNames.Apply(page.Details);
+
+        page.Details.Extras.Select(extra => extra.Title).Should().Equal("Season 2 Trailer", "Severance Trailer");
+    }
+
     // Seeded at random: shows with missing seasons and episodes, double
     // episodes, credits on some episodes and not others, extras, trailers,
     // markers, files with tracks, and a profile part way through it all.
@@ -525,10 +646,13 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
                 items.Add(movie);
             }
 
+            var unsetUpcoming = new List<TvShow>();
             string[] upcoming = ["[]", "[{\"seasonNumber\":9,\"episodeNumber\":1,\"title\":\"Soon\",\"airDate\":\"2027-01-01\"}]"];
             for (var s = 0; s < 2; s++)
             {
-                var show = new TvShow { Title = $"Show {s} {tag}", LibraryId = tv.Id, UpcomingEpisodesJson = rng.Next(3) == 0 ? null : upcoming[rng.Next(2)], ServerAdminRating = AdminRating() };
+                var unset = rng.Next(3) == 0;
+                var show = new TvShow { Title = $"Show {s} {tag}", LibraryId = tv.Id, UpcomingEpisodesJson = unset ? "[]" : upcoming[rng.Next(2)], ServerAdminRating = AdminRating() };
+                if (unset) unsetUpcoming.Add(show);
                 Decorate(show, 3);
                 items.Add(show);
                 foreach (var number in Enumerable.Range(0, 4).OrderBy(_ => rng.Next()).Take(1 + rng.Next(3)))
@@ -561,6 +685,8 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
             }
 
             db.AddRange(items);
+            foreach (var show in unsetUpcoming)
+                db.Entry(show).Property(nameof(TvShow.UpcomingEpisodesJson)).CurrentValue = null;
             foreach (var item in items.Where(i => i is Movie or Episode && rng.Next(2) == 0))
                 db.Add(new UserMediaState { ProfileId = profile.Id, MediaItemId = item.Id, IsPlayed = rng.Next(2) == 0, ResumePositionSeconds = rng.Next(3) == 0 ? 0 : rng.Next(60, 5000) + 0.125 });
             foreach (var item in items.Where(_ => rng.Next(3) == 0))

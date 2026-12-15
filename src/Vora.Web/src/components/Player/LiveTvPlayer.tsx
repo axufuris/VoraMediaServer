@@ -1,4 +1,5 @@
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
+import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { useEffect, useState, useRef, useMemo } from 'react';
 import type Hls from 'hls.js';
 import { loadHls } from '../../utils/loadHls';
@@ -19,6 +20,7 @@ import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { useAutoHideControls } from './Controls/useAutoHideControls';
 import { useFullscreen } from './Controls/useFullscreen';
 import { usePlayerKeyboard } from './Controls/usePlayerKeyboard';
+import { useHeldSeek } from './Controls/useHeldSeek';
 import { useEscapeToClose } from './Controls/useEscapeToClose';
 import PlayerKeyIndicator from './Controls/PlayerKeyIndicator';
 import { PlayPauseButton, SkipButton, VolumeControl, FullscreenButton, MaximizeButton, CloseButton } from './Controls/PlayerButtons';
@@ -36,6 +38,8 @@ export default function LiveTvPlayer() {
     const dialog = useDialog();
     const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, seek, skipForward, skipBackward } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
+    const skips = usePlayerKeySteps(currentMedia?.serverId);
+    const timeshiftBar = useHeldSeek({ mediaKey: currentMedia?.id ?? '', currentTime, max: duration || 100, onSeek: seek });
 
     const { canTimeshift, canRecord } = useLivePermissions();
 
@@ -505,9 +509,9 @@ export default function LiveTvPlayer() {
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
-                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={10} direction="back" size="sm" onClick={() => skipBackward(10)} /></div>}
+                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={skips.backSeconds} direction="back" size="sm" onClick={() => skipBackward(skips.backSeconds)} /></div>}
                             <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} size="sm" />
-                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={30} direction="forward" size="sm" onClick={() => skipForward(30)} /></div>}
+                            {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={skips.forwardSeconds} direction="forward" size="sm" onClick={() => skipForward(skips.forwardSeconds)} /></div>}
                             <button
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
@@ -602,9 +606,9 @@ export default function LiveTvPlayer() {
                                 >
                                     <svg className="h-8 w-8 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                                 </button>
-                                {canTimeshift && <SkipButton seconds={10} direction="back" onClick={() => skipBackward(10)} />}
+                                {canTimeshift && <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />}
                                 <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} />
-                                {canTimeshift && <SkipButton seconds={30} direction="forward" onClick={() => skipForward(30)} />}
+                                {canTimeshift && <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />}
                                 <button
                                     type="button"
                                     onClick={() => handleChannelChange('next')}
@@ -701,12 +705,11 @@ export default function LiveTvPlayer() {
                                 className="group absolute bottom-0 left-0 right-0 h-1.5 cursor-pointer"
                                 style={{ background: 'color-mix(in srgb, var(--vora-text-primary) 14%, transparent)' }}
                             >
-                                <div className="relative h-full" style={{ width: `${(currentTime / (duration || 1)) * 100}%`, background: 'var(--vora-accent-500)' }}>
+                                <div className="relative h-full" style={{ width: `${(timeshiftBar.position / (duration || 1)) * 100}%`, background: 'var(--vora-accent-500)' }}>
                                     <div className="absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 translate-x-1/2 transform rounded-full opacity-0 shadow-[var(--vora-shadow-sm)] group-hover:opacity-100" style={{ background: 'var(--vora-accent-500)' }} />
                                 </div>
                                 <input
-                                    type="range" min={0} max={duration || 100} value={currentTime}
-                                    onChange={e => seek(Number(e.target.value))}
+                                    {...timeshiftBar.input}
                                     aria-label="Playback position"
                                     className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                                 />

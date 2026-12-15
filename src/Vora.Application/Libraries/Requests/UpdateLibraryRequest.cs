@@ -22,6 +22,8 @@ public class UpdateLibraryRequest
     public bool UseSeasonTitles { get; set; }
     public int SeasonsDisplay { get; set; }
     public bool EnableIntroDetection { get; set; }
+    public Vora.Domain.Enums.MarkerSource? MarkerSource { get; set; }
+    public bool? FindMarkersOnPlayback { get; set; }
     public string? ThirdPartyRating1ProviderId { get; set; }
     public string? ThirdPartyRating2ProviderId { get; set; }
     public string? ArtworkProviderId { get; set; }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -57,7 +58,7 @@ public sealed class OidcSignInManager(
     public async Task<OidcStartResult> StartAsync(string slug, OidcStartRequest request, string requestOrigin, CancellationToken cancellationToken)
     {
         var baseUrl = await BaseUrlAsync(requestOrigin);
-        var provider = await providers.GetBySlugAsync((slug ?? string.Empty).ToLowerInvariant());
+        var provider = await providers.GetBySlugAsync(slug.ToLowerInvariant());
         if (!IsUsable(provider))
         {
             return new OidcStartResult(OidcStartOutcome.Failed, null, OidcErrorCodes.ProviderUnavailable, baseUrl);
@@ -104,7 +105,7 @@ public sealed class OidcSignInManager(
 
         OidcCallbackResult Failed(string code) => new(OidcCallbackOutcome.Failed, null, null, code, state?.ReturnTo, wasLink, slug, baseUrl);
 
-        var provider = await providers.GetBySlugAsync((slug ?? string.Empty).ToLowerInvariant());
+        var provider = await providers.GetBySlugAsync(slug.ToLowerInvariant());
         if (state is null || provider is null || state.ProviderId != provider.Id)
         {
             return Failed(OidcErrorCodes.StateExpired);
@@ -316,7 +317,7 @@ public sealed class OidcSignInManager(
         return AuthRedirectUris.BaseUrl(settings.PublicBaseUrl, settings.EmailPublicBaseUrl, requestOrigin);
     }
 
-    private static bool IsUsable(AuthProvider? provider) =>
+    private static bool IsUsable([NotNullWhen(true)] AuthProvider? provider) =>
         provider is { Enabled: true, Type: AuthProviderType.Oidc } && !string.IsNullOrWhiteSpace(provider.Issuer) && !string.IsNullOrWhiteSpace(provider.ClientId);
 
     public static string? SafeReturnTo(string? value) =>

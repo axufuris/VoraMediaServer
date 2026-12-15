@@ -10,6 +10,7 @@ public class MarkerDetectionGateDto
     public bool EnableIntroDetection { get; set; }
     public bool EnableCreditsDetection { get; set; }
     public LibraryType LibraryType { get; set; }
+    public MarkerSource MarkerSource { get; set; }
 
     public bool DetectsIntro => EnableIntroDetection && LibraryType.DetectsMarkers();
     public bool DetectsCredits => EnableCreditsDetection && LibraryType.DetectsMarkers();

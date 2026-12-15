@@ -85,7 +85,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             .ToList();
 
         return newFiles
-            .GroupBy(f => Path.GetDirectoryName(f) ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(GetMovieRootFolder, StringComparer.OrdinalIgnoreCase)
             .Select(g => new ScanUnit(Path.GetFileName(g.Key), g.ToList()))
             .ToList();
     }
@@ -126,7 +126,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
 
         Guid? movieId = null;
-        foreach (var filePath in filePaths.Where(f => !existing.Contains(f)))
+        foreach (var filePath in filePaths.Where(f => !existing.Contains(f)).OrderBy(IsExtraFile))
         {
             if (IsExtraFile(filePath))
             {
@@ -355,7 +355,8 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             parentYear = release.Year;
         }
 
-        if (local.ReadsDocuments && FeatureIn(rootFolder, local) is { } feature)
+        var feature = FeatureIn(rootFolder, local);
+        if (local.ReadsDocuments && feature != null)
         {
             var identity = ResolveMovieIdentity(feature, titleRegex, local);
             if (identity.FromDocument)
@@ -368,12 +369,12 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var extraType = DetectExtraType(extraPath);
         var title = BuildExtraTitle(extraPath, extraType);
 
-        await _ingestionService.AttachLocalExtraAsync(library, parentTitle, parentYear, extraPath, extraType, title);
+        await _ingestionService.AttachLocalExtraAsync(library, feature, parentTitle, parentYear, extraPath, extraType, title);
     }
 
-    private static string GetMovieRootFolder(string extraPath)
+    private static string GetMovieRootFolder(string filePath)
     {
-        var dir = Path.GetDirectoryName(extraPath) ?? string.Empty;
+        var dir = Path.GetDirectoryName(filePath) ?? string.Empty;
         var name = Path.GetFileName(dir);
         if (!string.IsNullOrEmpty(name) && ExtraFolderNames.Contains(name))
         {
