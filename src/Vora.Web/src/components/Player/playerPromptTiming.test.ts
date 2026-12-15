@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skipPromptKey, skipPromptVisible, upNextCountdownSeconds, upNextStartsNow } from './playerPromptTiming';
+import { skipPromptBottom, skipPromptKey, skipPromptVisible, upNextCountdownSeconds, upNextStartsNow } from './playerPromptTiming';
 
 describe('the Up next countdown', () => {
     it('follows the time left in the item while that is longer than the card has to wait', () => {
@@ -55,5 +55,19 @@ describe('the skip prompt', () => {
     it('is the commercial while one is playing', () => {
         expect(skipPromptKey({ label: 'Skip Intro', target: 180, kind: 'intro' }, '600-720')).toBe('commercial:600-720');
         expect(skipPromptKey(null, null)).toBeNull();
+    });
+});
+
+describe('skipPromptBottom', () => {
+    it('rests at its usual height while the controls are hidden', () => {
+        expect(skipPromptBottom(false, 180)).toBe('8rem');
+    });
+
+    it('rests at its usual height before the controls have been measured', () => {
+        expect(skipPromptBottom(true, 0)).toBe('8rem');
+    });
+
+    it('sits above the controls while they are shown, so it never covers the seek bar', () => {
+        expect(skipPromptBottom(true, 179.4)).toBe('max(8rem, calc(180px + 1rem))');
     });
 });
