@@ -24,7 +24,7 @@ public class SmartListSourceResolverTests
     private readonly IIptvEpgService _epg = Substitute.For<IIptvEpgService>();
     private readonly IPodcastManager _podcasts = Substitute.For<IPodcastManager>();
     private readonly IMusicManager _music = Substitute.For<IMusicManager>();
-    private readonly IMusicResumeManager _resume = Substitute.For<IMusicResumeManager>();
+    private readonly IContinueListeningManager _listening = Substitute.For<IContinueListeningManager>();
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly SmartListSourceResolver _resolver;
 
@@ -44,40 +44,27 @@ public class SmartListSourceResolverTests
             Profiles = new List<UserProfileVM> { new() { Id = _profileId, HasAllIptvAccess = true } }
         };
         _users.GetUserAccountAsync(_accountId).Returns(_user);
-        _resume.GetItemsAsync(default, default!, default).ReturnsForAnyArgs(new List<MusicResumeItemVM>());
+        _listening.GetEntriesAsync(Arg.Any<Guid>(), Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>()).Returns(new List<SmartListEntryVM>());
         _epg.GetFilteredGuideAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
             .Returns(new Dictionary<string, List<IptvProgramDto>>());
-        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _resume, _iptv, NullLogger<SmartListSourceResolver>.Instance);
+        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _iptv, NullLogger<SmartListSourceResolver>.Instance);
     }
 
     private SmartListViewer Viewer => new(_accountId, _profileId, false, true, new List<Guid>(), new List<string>(), new List<string>(), false, new MusicAccessFilter());
 
     [Fact]
-    public async Task Continue_listening_draws_the_profiles_resume_tiles_as_music_resume_entries()
+    public async Task Continue_listening_is_the_profiles_shared_continue_listening_row()
     {
-        var sourceId = Guid.NewGuid();
-        var item = new MusicResumeItemVM
+        var row = new List<SmartListEntryVM>
         {
-            Kind = RecentlyPlayedKind.Playlist,
-            Id = sourceId,
-            Title = "Road trip",
-            Subtitle = "Karma Police",
-            ArtworkUrl = "/cover.jpg",
-            Source = MusicPlaySource.Playlist,
-            SourceId = sourceId,
-            TrackIndex = 2
+            new() { Kind = SmartListEntryKind.PodcastEpisode, Id = Guid.NewGuid(), Title = "Episode 1" },
+            new() { Kind = SmartListEntryKind.MusicResume, Id = Guid.NewGuid(), Title = "Road trip" }
         };
-        _resume.GetItemsAsync(_profileId, Arg.Any<PlaylistAccessFilter>(), 8).Returns(new List<MusicResumeItemVM> { item });
+        _listening.GetEntriesAsync(_profileId, Arg.Any<PlaylistAccessFilter>(), 8).Returns(row);
 
         var entries = await _resolver.ResolveAsync(List(SmartListSource.ContinueListening, SmartListSortBy.DateAddedDesc, 8), null, Viewer);
 
-        var entry = entries.Should().ContainSingle().Subject;
-        entry.Kind.Should().Be(SmartListEntryKind.MusicResume);
-        entry.Id.Should().Be(sourceId);
-        entry.Title.Should().Be("Road trip");
-        entry.Subtitle.Should().Be("Karma Police");
-        entry.ImageUrl.Should().Be("/cover.jpg");
-        entry.MusicResume.Should().BeSameAs(item);
+        entries.Should().Equal(row);
     }
 
     [Fact]
@@ -88,7 +75,7 @@ public class SmartListSourceResolverTests
         var entries = await _resolver.ResolveAsync(List(SmartListSource.ContinueListening), null, viewer);
 
         entries.Should().BeEmpty();
-        await _resume.DidNotReceiveWithAnyArgs().GetItemsAsync(default, default!, default);
+        await _listening.DidNotReceive().GetEntriesAsync(Arg.Any<Guid>(), Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>());
     }
 
     [Fact]
@@ -99,7 +86,7 @@ public class SmartListSourceResolverTests
 
         await _resolver.ResolveAsync(List(SmartListSource.ContinueListening), null, viewer);
 
-        await _resume.Received(1).GetItemsAsync(_profileId, Arg.Is<PlaylistAccessFilter>(a =>
+        await _listening.Received(1).GetEntriesAsync(_profileId, Arg.Is<PlaylistAccessFilter>(a =>
             !a.HasAllLibraryAccess
             && a.AllowedLibraryIds.SequenceEqual(new[] { library })
             && a.AllowedMovieRatings.SequenceEqual(new[] { "PG" })

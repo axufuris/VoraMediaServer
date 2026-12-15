@@ -2336,6 +2336,9 @@ namespace Vora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<double>("PositionSeconds")
+                        .HasColumnType("double precision");
+
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("uuid");
 
@@ -2344,6 +2347,10 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<Guid>("SourceId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SourceName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<string>("TrackIds")
                         .IsRequired()
@@ -2750,6 +2757,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("HiddenFromContinueListening")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsPlayed")
                         .HasColumnType("boolean");

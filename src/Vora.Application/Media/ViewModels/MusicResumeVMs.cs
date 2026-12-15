@@ -6,6 +6,7 @@ public class MusicResumeItemVM : RecentlyPlayedItemVM
 {
     public MusicPlaySource Source { get; set; }
     public Guid? SourceId { get; set; }
+    public string? SourceName { get; set; }
     public int TrackIndex { get; set; }
 }
 
@@ -14,5 +15,6 @@ public class MusicResumeQueueVM
     public MusicPlaySource Source { get; set; }
     public Guid? SourceId { get; set; }
     public int Index { get; set; }
+    public double PositionSeconds { get; set; }
     public List<ArtistTrackVM> Tracks { get; set; } = new();
 }

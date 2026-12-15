@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayableMedia } from '../contexts/usePlayer';
-import { musicResumeKey, musicResumeSnapshot, resumeWindow, RESUME_MAX_QUEUE } from './musicResume';
+import type { SmartListEntry } from '../api/Collections/smartListService';
+import { continueListeningKey, musicResumeKey, musicResumeSnapshot, resumeButtonText, resumeHereText, resumeListOf, resumePosition, resumeStart, resumeWindow, RESUME_MAX_QUEUE } from './musicResume';
 
 const song = (id: string, musicSource?: PlayableMedia['musicSource']): PlayableMedia => ({
     id,
@@ -85,5 +86,76 @@ describe('the key of a snapshot', () => {
         expect(musicResumeKey({ ...base, sourceId: 'm2' })).not.toBe(musicResumeKey(base));
         expect(musicResumeKey({ ...base, source: 'Playlist' })).not.toBe(musicResumeKey(base));
         expect(musicResumeKey({ ...base, trackIds: ['a', 'b', 'c', 'd'] })).not.toBe(musicResumeKey(base));
+    });
+});
+
+describe('the place in a song', () => {
+    it('is kept to a tenth of a second, and is the top of the song when the element had none', () => {
+        expect(resumePosition(83.46)).toBe(83.5);
+        expect(resumePosition(Number.NaN)).toBe(0);
+        expect(resumePosition(-1)).toBe(0);
+    });
+
+    it('is where a resumed song starts when the server sends one, else the top of the song', () => {
+        expect(resumeStart(0)).toBeUndefined();
+        expect(resumeStart(undefined)).toBeUndefined();
+        expect(resumeStart(null)).toBeUndefined();
+        expect(resumeStart(12.5)).toBe(12.5);
+    });
+
+    it('is told as a place to resume from, or as where it stopped', () => {
+        expect(resumeHereText(83)).toBe('Resume from 1:23');
+        expect(resumeHereText(0)).toBe('You stopped here');
+    });
+
+    it('changes what counts as a new save by whole seconds', () => {
+        const base = { source: 'Mix' as const, sourceId: 'm1', trackIds: ['a'], index: 0 };
+        expect(musicResumeKey({ ...base, positionSeconds: 10.2 })).toBe(musicResumeKey({ ...base, positionSeconds: 10.4 }));
+        expect(musicResumeKey({ ...base, positionSeconds: 12 })).not.toBe(musicResumeKey({ ...base, positionSeconds: 10 }));
+    });
+});
+
+describe('a point a tile opens', () => {
+    it('is its playlist or smart playlist, and nothing else', () => {
+        expect(resumeListOf({ source: 'Playlist', sourceId: 'p1' })).toEqual({ kind: 'Playlist', id: 'p1' });
+        expect(resumeListOf({ source: 'SmartPlaylist', sourceId: 's1' })).toEqual({ kind: 'SmartPlaylist', id: 's1' });
+        expect(resumeListOf({ source: 'Mix', sourceId: 'm1' })).toBeNull();
+        expect(resumeListOf({ source: 'Album', sourceId: 'a1' })).toBeNull();
+        expect(resumeListOf({ source: 'Playlist', sourceId: null })).toBeNull();
+    });
+});
+
+describe('a mood queue', () => {
+    it('is saved by the mood name and cleared the same way', () => {
+        const song = (id: string) => ({ id, title: id, streamUrl: '', playbackContextType: 'Music', musicSource: { type: 'Mood' as const, id: 'Chill' } });
+
+        expect(musicResumeSnapshot([song('a'), song('b')], 1)).toEqual({ source: 'Mood', sourceName: 'Chill', trackIds: ['a', 'b'], index: 1 });
+    });
+
+    it('opens the mood and the artist its tile is for', () => {
+        expect(resumeListOf({ source: 'Mood', sourceId: 'k1', sourceName: 'Chill' })).toEqual({ kind: 'Mood', id: 'Chill' });
+        expect(resumeListOf({ source: 'Mood', sourceId: 'k1' })).toBeNull();
+        expect(resumeListOf({ source: 'Artist', sourceId: 'ar1' })).toEqual({ kind: 'Artist', id: 'ar1' });
+    });
+
+    it('names the song and the place on the Resume button', () => {
+        expect(resumeButtonText({ trackTitle: 'Airbag', positionSeconds: 83 })).toBe('Resume Airbag · 1:23');
+        expect(resumeButtonText({ trackTitle: 'Airbag', positionSeconds: 0 })).toBe('Resume Airbag');
+    });
+});
+
+describe('the key of a Continue Listening tile', () => {
+    const queue = (source: 'Playlist' | 'Mix' | 'None', sourceId: string | null, id: string): SmartListEntry => ({
+        kind: 'MusicResume',
+        id,
+        title: id,
+        musicResume: { kind: 'Playlist', id, title: id, artworkUrls: [], trackCount: 1, playedAt: '2026-12-14T10:00:00Z', source, sourceId, trackIndex: 0 },
+    });
+
+    it('is the queue it continues, or the episode it plays', () => {
+        expect(continueListeningKey(queue('Playlist', 'p1', 'p1'))).toBe('Playlist-p1');
+        expect(continueListeningKey(queue('None', null, 't9'))).toBe('None-t9');
+        expect(continueListeningKey({ kind: 'PodcastEpisode', id: 'e1', title: 'Episode 1' })).toBe('PodcastEpisode-e1');
+        expect(continueListeningKey(queue('Mix', 'm1', 'm1'))).not.toBe(continueListeningKey(queue('Playlist', 'm1', 'm1')));
     });
 });
