@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { ArtistTrackVM, MusicResumeItemVM } from '../api/Music/musicService';
 
-const mocks = vi.hoisted(() => ({ getResumeQueue: vi.fn(), playQueue: vi.fn(), playMedia: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getResumeQueue: vi.fn(), playQueue: vi.fn() }));
 vi.mock('../api/Music/musicService', () => ({
     musicService: { getResumeQueue: mocks.getResumeQueue, getTrackStreamUrl: (id: string) => `/stream/${id}` },
 }));
-vi.mock('../contexts/usePlayer', () => ({ usePlayer: () => ({ playQueue: mocks.playQueue, playMedia: mocks.playMedia }) }));
+vi.mock('../contexts/usePlayer', () => ({ usePlayer: () => ({ playQueue: mocks.playQueue }) }));
 vi.mock('../utils/serverVault', () => ({ serverVault: { getServer: () => ({ id: 's1', url: 'https://vora.test' }), getActiveServer: () => ({ id: 's1', url: 'https://vora.test' }) } }));
 
 import { useResumeMusic } from './useResumeMusic';
@@ -22,20 +22,6 @@ describe('continuing a queue', () => {
     beforeEach(() => {
         mocks.getResumeQueue.mockReset();
         mocks.playQueue.mockReset();
-        mocks.playMedia.mockReset();
-    });
-
-    it('plays an unfinished podcast episode on from its place, without asking for a queue', async () => {
-        const { result } = renderHook(() => useResumeMusic('s1'));
-        const episode = {
-            id: 'e1', showId: 'sh1', subscriptionId: 'sub1', showTitle: 'Hard Fork', title: 'Episode 1',
-            audioUrl: 'https://cdn.test/1.mp3', durationSeconds: 3600, positionSeconds: 640, isPlayed: false,
-        };
-
-        await expect(result.current(item({ kind: 'PodcastEpisode', id: 'e1', source: 'None', sourceId: null, podcastEpisode: episode }))).resolves.toBe(true);
-
-        expect(mocks.getResumeQueue).not.toHaveBeenCalled();
-        expect(mocks.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1', playbackContextType: 'Podcast', startPosition: 640, streamUrl: 'https://cdn.test/1.mp3' }));
     });
 
     it('plays the saved queue from the saved song, tagged with where it came from', async () => {
@@ -91,8 +77,8 @@ describe('continuing a queue', () => {
         expect(mocks.playQueue).toHaveBeenCalledWith(expect.any(Array), 1, 128.4);
     });
 
-    it('starts a song left in its first seconds from the top', async () => {
-        mocks.getResumeQueue.mockResolvedValue({ source: 'Playlist', sourceId: 'p1', index: 0, positionSeconds: 2, tracks: [track('a', 'One')] });
+    it('starts the song from the top when the server sends no place in it', async () => {
+        mocks.getResumeQueue.mockResolvedValue({ source: 'Playlist', sourceId: 'p1', index: 0, positionSeconds: 0, tracks: [track('a', 'One')] });
         const { result } = renderHook(() => useResumeMusic('s1'));
 
         await result.current(item());

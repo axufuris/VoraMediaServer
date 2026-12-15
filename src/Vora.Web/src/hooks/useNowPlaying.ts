@@ -28,8 +28,9 @@ const PLAYER_BAR_ALLOWANCE = 0.85;
 
 function isComfortablyVisible(element: HTMLElement): boolean {
     const row = element.getBoundingClientRect();
-    const header = element.closest('[data-music-list]')?.querySelector('[data-music-list-header]');
-    const top = header ? header.getBoundingClientRect().bottom : 0;
+    const bar = element.closest('[data-music-list]')?.querySelector('[data-music-list-bar]');
+    const scroller = element.closest('main');
+    const top = Math.max(bar ? bar.getBoundingClientRect().bottom : 0, scroller ? scroller.getBoundingClientRect().top : 0);
     return row.top >= top && row.bottom <= window.innerHeight * PLAYER_BAR_ALLOWANCE;
 }
 
@@ -38,8 +39,8 @@ function prefersReducedMotion(): boolean {
 }
 
 // A ref for the row of the song playing from this list: each time a new song
-// starts, its row is brought into view below the page's fixed header, unless
-// it is already in view.
+// starts, its row is brought into view below the list's bar, unless it is
+// already in view.
 export function useScrollToPlaying(nowPlaying: NowPlaying) {
     const scrolledTo = useRef<string | null>(null);
     const { trackId, fromSource } = nowPlaying;

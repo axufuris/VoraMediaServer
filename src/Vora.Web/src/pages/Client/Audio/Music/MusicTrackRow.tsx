@@ -1,7 +1,8 @@
 import { type ArtistTrackVM } from '../../../../api/Music/musicService';
 import AddToPlaylistButton from '../../../../components/Collections/AddToPlaylistButton';
 import ContentRatingBadge from '../../../../components/Media/ContentRatingBadge';
-import PlayingBars from '../../../../components/Music/PlayingBars';
+import TrackNumber from '../../../../components/Music/TrackNumber';
+import { markedTrackClass, trackMark } from '../../../../utils/trackMark';
 
 // The numbered, immediately playable track row. Written out twice already — in
 // the Top Tracks view and the Mix view — and the artist page's Popular section
@@ -16,15 +17,16 @@ interface MusicTrackRowProps {
 }
 
 export default function MusicTrackRow({ track, position, onPlay, formatDuration, playing }: MusicTrackRowProps) {
+    const mark = playing ? trackMark(true, playing.isPlaying, false) : undefined;
     return (
         <div
             onClick={onPlay}
             ref={playing?.rowRef}
             aria-current={playing ? 'true' : undefined}
-            className={`w-full text-left flex items-center gap-3 p-2 vora-row-interactive border rounded transition-all cursor-pointer group ${playing ? 'border-[var(--vora-accent-500)] bg-[color-mix(in_srgb,var(--vora-accent-500)_10%,transparent)]' : 'border-transparent'}`}
+            className={`w-full text-left flex items-center gap-3 p-2 vora-row-interactive border border-transparent rounded transition-all cursor-pointer group ${markedTrackClass(mark)}`}
         >
             <div className="w-8 flex justify-end text-sm text-[var(--vora-text-muted)] group-hover:text-[var(--vora-accent-text)] tabular-nums">
-                {playing ? <PlayingBars playing={playing.isPlaying} /> : position}
+                <TrackNumber position={position} mark={mark} />
             </div>
             <div className="w-10 h-10 rounded bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
                 {track.albumArtworkUrl
@@ -32,7 +34,7 @@ export default function MusicTrackRow({ track, position, onPlay, formatDuration,
                     : <svg className="w-5 h-5 text-[var(--vora-text-disabled)]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" /></svg>}
             </div>
             <div className="flex-1 min-w-0">
-                <div className={`flex min-w-0 items-center gap-2 text-sm ${playing ? 'font-semibold text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-primary)]'}`}>
+                <div className="vora-track-title flex min-w-0 items-center gap-2 text-sm text-[var(--vora-text-primary)]">
                     <span className="truncate">{track.title}</span>
                     <ContentRatingBadge rating={track.contentRating} />
                 </div>

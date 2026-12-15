@@ -10,7 +10,10 @@ import { useScrollIntoViewOnce } from '../../../hooks/useScrollIntoViewOnce';
 import type { MusicResumePoint } from '../../../hooks/useMusicResumePoint';
 import ResumeHereLabel from '../../../components/Music/ResumeHereLabel';
 import ListPlayButton from '../../../components/Music/ListPlayButton';
-import PlayingBars from '../../../components/Music/PlayingBars';
+import ListStickyBar, { LIST_BAR_BUTTON } from '../../../components/Music/ListStickyBar';
+import { useScrolledPast } from '../../../hooks/useScrolledPast';
+import TrackNumber from '../../../components/Music/TrackNumber';
+import { markedTrackClass, trackMark } from '../../../utils/trackMark';
 import { useNowPlaying, useScrollToPlaying } from '../../../hooks/useNowPlaying';
 
 // A music playlist laid out like an album: its own cover, name and length at
@@ -64,6 +67,7 @@ export default function MusicPlaylistView({
     const scrollToResume = useScrollIntoViewOnce(focusResume);
     const nowPlaying = useNowPlaying({ type: 'Playlist', id: playlist.id });
     const scrollToPlaying = useScrollToPlaying(nowPlaying);
+    const [headerRef, headerGone] = useScrolledPast<HTMLDivElement>();
     const totalSeconds = tracks.reduce((sum, t) => sum + (t.durationSeconds ?? 0), 0);
     const summary = [
         `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}`,
@@ -72,7 +76,16 @@ export default function MusicPlaylistView({
 
     return (
         <div data-music-list="">
-            <div data-music-list-header="" className="mb-10 flex flex-col items-center gap-6 sm:flex-row sm:items-end md:sticky md:top-0 md:z-20 md:mb-6 md:border-b md:border-[var(--vora-border-subtle)] md:bg-[var(--vora-bg-canvas)] md:py-4">
+            <ListStickyBar visible={headerGone && tracks.length > 0} title={playlist.name}>
+                <ListPlayButton
+                    source={{ type: 'Playlist', id: playlist.id }}
+                    resume={resume}
+                    onPlay={() => onPlay(0, false)}
+                    onResume={onResumeQueue}
+                    className={LIST_BAR_BUTTON}
+                />
+            </ListStickyBar>
+            <div ref={headerRef} className="mb-10 flex flex-col items-center gap-6 sm:flex-row sm:items-end">
                 <div className="w-44 shrink-0 sm:w-56">
                     <PlaylistCover imageUrl={playlist.imageUrl} posterUrls={playlist.posterUrls} shape="square" />
                 </div>
@@ -124,6 +137,7 @@ export default function MusicPlaylistView({
                 <ol {...reorderListProps} className="space-y-1">
                     {tracks.map((track, index) => {
                         const isCurrent = track.mediaItemId === nowPlaying.trackId;
+                        const mark = trackMark(isCurrent, nowPlaying.isPlaying, index === resumeIndex);
                         return (
                         <li
                             key={track.id}
@@ -138,8 +152,8 @@ export default function MusicPlaylistView({
                                 if (isCurrent) scrollToPlaying(element);
                             }}
                             onClick={() => { if (index === resumeIndex && onResume) onResume(index); else onPlay(index, false); }}
-                            aria-current={isCurrent || index === resumeIndex ? 'true' : undefined}
-                            className={`vora-row-interactive group flex cursor-pointer items-center gap-3 rounded border p-2 transition-all max-md:gap-2 max-md:px-1 ${index === resumeIndex || isCurrent ? 'border-[var(--vora-accent-500)]' : 'border-transparent'} ${isCurrent ? 'bg-[color-mix(in_srgb,var(--vora-accent-500)_10%,transparent)]' : ''} ${draggedIndex === index ? 'opacity-50' : ''}`}
+                            aria-current={mark ? 'true' : undefined}
+                            className={`vora-row-interactive group flex cursor-pointer items-center gap-3 rounded border border-transparent p-2 transition-all max-md:gap-2 max-md:px-1 ${markedTrackClass(mark)} ${draggedIndex === index ? 'opacity-50' : ''}`}
                         >
                             {canEdit && (
                                 <span
@@ -152,13 +166,13 @@ export default function MusicPlaylistView({
                                 </span>
                             )}
                             <div className="flex w-6 shrink-0 justify-end text-sm tabular-nums text-[var(--vora-text-muted)] group-hover:text-[var(--vora-accent-text)] sm:w-8">
-                                {isCurrent ? <PlayingBars playing={nowPlaying.isPlaying} /> : index + 1}
+                                <TrackNumber position={index + 1} mark={mark} />
                             </div>
                             <div className="h-10 w-10 shrink-0 overflow-hidden rounded border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)]">
                                 {track.albumArtworkUrl && <img src={track.albumArtworkUrl} alt="" className="h-full w-full object-cover" />}
                             </div>
                             <div className="min-w-0 flex-1">
-                                <div className={`flex min-w-0 items-center gap-2 text-sm ${isCurrent ? 'font-semibold text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-primary)]'}`}>
+                                <div className="vora-track-title flex min-w-0 items-center gap-2 text-sm text-[var(--vora-text-primary)]">
                                     <span className="truncate">{track.title}</span>
                                     <ContentRatingBadge rating={track.contentRating} />
                                 </div>

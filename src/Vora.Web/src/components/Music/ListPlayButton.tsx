@@ -1,4 +1,5 @@
 import type { MusicSource } from '../../api/Music/musicService';
+import { PauseIcon, PlayIcon } from '../Client/Primitives/ActionIcons';
 import { usePlayer } from '../../contexts/usePlayer';
 import type { MusicResumePoint } from '../../hooks/useMusicResumePoint';
 import { useNowPlaying } from '../../hooks/useNowPlaying';
@@ -34,9 +35,7 @@ export default function ListPlayButton({ source, resume, onPlay, onResume, playL
 
     return (
         <button type="button" onClick={onClick} disabled={disabled} title={title} className={className}>
-            {state === 'pause'
-                ? <svg className="h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-                : <svg className="h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
+            {state === 'pause' ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
             {label}
         </button>
     );

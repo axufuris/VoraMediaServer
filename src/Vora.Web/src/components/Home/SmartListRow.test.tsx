@@ -128,8 +128,25 @@ describe('SmartListRow', () => {
             const { container } = renderRow(row('ContinueListening', 'Continue Listening'));
             fireEvent.click(await screen.findByRole('button', { name: 'Hide from Continue Listening' }));
 
-            await waitFor(() => expect(mocks.hideMusicResume).toHaveBeenCalledWith(resume));
+            await waitFor(() => expect(mocks.hideMusicResume).toHaveBeenCalledWith(entry));
             await waitFor(() => expect(container).toBeEmptyDOMElement());
+        });
+
+        it('plays a podcast episode left part way on from its place, beside the music', async () => {
+            mocks.getListEntries.mockResolvedValue([{
+                kind: 'PodcastEpisode', id: 'ep-1', title: 'Episode 12', subtitle: 'The Show',
+                podcastEpisode: {
+                    id: 'ep-1', showId: 's1', subscriptionId: 'sub', showTitle: 'The Show', title: 'Episode 12',
+                    audioUrl: 'https://feeds.test/12.mp3', positionSeconds: 300, durationSeconds: 3600, isPlayed: false,
+                },
+            } satisfies SmartListEntry, entry]);
+
+            renderRow(row('ContinueListening', 'Continue Listening'));
+            fireEvent.click(await screen.findByRole('button', { name: /^Episode 12/ }));
+
+            expect(screen.getByText('Karma Police')).toBeInTheDocument();
+            expect(mocks.playMedia).toHaveBeenCalledWith(expect.objectContaining({ streamUrl: 'https://feeds.test/12.mp3', startPosition: 300, playbackContextType: 'Podcast' }));
+            expect(mocks.resumeMusic).not.toHaveBeenCalled();
         });
 
         it('loads the row again when there was nothing left to play', async () => {

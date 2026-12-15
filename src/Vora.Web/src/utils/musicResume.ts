@@ -1,6 +1,6 @@
-import type { MusicResumeItemVM, MusicResumeSave } from '../api/Music/musicService';
+import type { SmartListEntry } from '../api/Collections/smartListService';
+import type { MusicResumeSave } from '../api/Music/musicService';
 import type { PlayableMedia } from '../contexts/usePlayer';
-import { secureImageUrl } from './secureImageUrl';
 
 export const RESUME_MAX_QUEUE = 300;
 export const RESUME_LOOK_BEHIND = 50;
@@ -39,12 +39,11 @@ export function resumePosition(seconds: number): number {
     return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 10) / 10 : 0;
 }
 
-// Below this a resumed song simply starts again: a second or two in is not a
-// place anyone means to come back to.
-export const RESUME_MIN_SECONDS = 3;
-
+// Where a resumed song starts. The server only sends a place inside a song
+// that is worth coming back to (from ten seconds in to ten before its end);
+// anything else starts the song from its beginning.
 export function resumeStart(positionSeconds: number | null | undefined): number | undefined {
-    return positionSeconds && positionSeconds >= RESUME_MIN_SECONDS ? positionSeconds : undefined;
+    return positionSeconds && positionSeconds > 0 ? positionSeconds : undefined;
 }
 
 export type ResumeList = 'Playlist' | 'SmartPlaylist' | 'Artist' | 'Mood';
@@ -77,28 +76,7 @@ export function listPlayState(fromSource: boolean, isPlaying: boolean, hasResume
     return hasResumePoint ? 'resume' : 'play';
 }
 
-export interface ResumeTileArt {
-    imageUrl?: string;
-    uncachedImage: boolean;
-    progressPercent?: number;
-}
-
-// What a Continue Listening tile draws: a podcast episode its own art (often
-// another site's plain-HTTP address, so through the server) with how far in it
-// is; anything else its cover.
-export function resumeTileArt(item: Pick<MusicResumeItemVM, 'artworkUrl' | 'podcastEpisode'>): ResumeTileArt {
-    const episode = item.podcastEpisode;
-    if (!episode) return { imageUrl: item.artworkUrl ?? undefined, uncachedImage: false };
-    const progressPercent = episode.durationSeconds && episode.durationSeconds > 0
-        ? Math.min(100, (episode.positionSeconds / episode.durationSeconds) * 100)
-        : undefined;
-    return {
-        imageUrl: secureImageUrl(episode.artworkUrl || episode.showArtworkUrl, 'poster'),
-        uncachedImage: true,
-        progressPercent,
-    };
-}
-
-export function resumeTileKey(item: Pick<MusicResumeItemVM, 'kind' | 'id' | 'source' | 'sourceId'>): string {
-    return item.kind === 'PodcastEpisode' ? `podcast-${item.id}` : `${item.source}-${item.sourceId ?? item.id}`;
+export function continueListeningKey(entry: SmartListEntry): string {
+    const point = entry.kind === 'MusicResume' ? entry.musicResume : null;
+    return point ? `${point.source}-${point.sourceId ?? entry.id}` : `${entry.kind}-${entry.id}`;
 }

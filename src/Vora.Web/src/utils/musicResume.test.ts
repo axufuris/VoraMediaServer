@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayableMedia } from '../contexts/usePlayer';
-import { musicResumeKey, musicResumeSnapshot, resumeButtonText, resumeHereText, resumeListOf, resumePosition, resumeStart, resumeTileArt, resumeTileKey, resumeWindow, RESUME_MAX_QUEUE } from './musicResume';
-import { secureImageUrl } from './secureImageUrl';
+import type { SmartListEntry } from '../api/Collections/smartListService';
+import { continueListeningKey, musicResumeKey, musicResumeSnapshot, resumeButtonText, resumeHereText, resumeListOf, resumePosition, resumeStart, resumeWindow, RESUME_MAX_QUEUE } from './musicResume';
 
 const song = (id: string, musicSource?: PlayableMedia['musicSource']): PlayableMedia => ({
     id,
@@ -96,15 +96,16 @@ describe('the place in a song', () => {
         expect(resumePosition(-1)).toBe(0);
     });
 
-    it('is where a resumed song starts only once it is a few seconds in', () => {
-        expect(resumeStart(2.9)).toBeUndefined();
+    it('is where a resumed song starts when the server sends one, else the top of the song', () => {
+        expect(resumeStart(0)).toBeUndefined();
         expect(resumeStart(undefined)).toBeUndefined();
-        expect(resumeStart(3)).toBe(3);
+        expect(resumeStart(null)).toBeUndefined();
+        expect(resumeStart(12.5)).toBe(12.5);
     });
 
     it('is told as a place to resume from, or as where it stopped', () => {
         expect(resumeHereText(83)).toBe('Resume from 1:23');
-        expect(resumeHereText(1)).toBe('You stopped here');
+        expect(resumeHereText(0)).toBe('You stopped here');
     });
 
     it('changes what counts as a new save by whole seconds', () => {
@@ -143,21 +144,18 @@ describe('a mood queue', () => {
     });
 });
 
+describe('the key of a Continue Listening tile', () => {
+    const queue = (source: 'Playlist' | 'Mix' | 'None', sourceId: string | null, id: string): SmartListEntry => ({
+        kind: 'MusicResume',
+        id,
+        title: id,
+        musicResume: { kind: 'Playlist', id, title: id, artworkUrls: [], trackCount: 1, playedAt: '2026-12-14T10:00:00Z', source, sourceId, trackIndex: 0 },
+    });
 
-describe('a Continue Listening tile', () => {
-    it('draws a podcast episode through the server with how far in it is, and a queue by its cover', () => {
-        const episode = {
-            id: 'e1', showId: 'sh1', subscriptionId: 'sub1', showTitle: 'Hard Fork', title: 'Episode 1', showArtworkUrl: 'http://cdn.test/show.jpg',
-            audioUrl: 'https://cdn.test/1.mp3', durationSeconds: 2000, positionSeconds: 500, isPlayed: false,
-        };
-
-        const art = resumeTileArt({ artworkUrl: 'http://cdn.test/show.jpg', podcastEpisode: episode });
-        expect(art.uncachedImage).toBe(true);
-        expect(art.progressPercent).toBe(25);
-        expect(art.imageUrl).toBe(secureImageUrl('http://cdn.test/show.jpg', 'poster'));
-
-        expect(resumeTileArt({ artworkUrl: '/cover.jpg', podcastEpisode: null })).toEqual({ imageUrl: '/cover.jpg', uncachedImage: false });
-        expect(resumeTileKey({ kind: 'PodcastEpisode', id: 'e1', source: 'None', sourceId: null })).toBe('podcast-e1');
-        expect(resumeTileKey({ kind: 'Playlist', id: 'p1', source: 'Playlist', sourceId: 'p1' })).toBe('Playlist-p1');
+    it('is the queue it continues, or the episode it plays', () => {
+        expect(continueListeningKey(queue('Playlist', 'p1', 'p1'))).toBe('Playlist-p1');
+        expect(continueListeningKey(queue('None', null, 't9'))).toBe('None-t9');
+        expect(continueListeningKey({ kind: 'PodcastEpisode', id: 'e1', title: 'Episode 1' })).toBe('PodcastEpisode-e1');
+        expect(continueListeningKey(queue('Mix', 'm1', 'm1'))).not.toBe(continueListeningKey(queue('Playlist', 'm1', 'm1')));
     });
 });

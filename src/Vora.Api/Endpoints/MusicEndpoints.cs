@@ -9,6 +9,7 @@ using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Search.ViewModels;
 using Vora.Application.Settings;
+using Vora.Application.SmartLists.ViewModels;
 using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Plugins.Dtos;
@@ -167,6 +168,10 @@ public static class MusicEndpoints
             .RequireAuthorization()
             .WithName("ListMusicResumeItems")
             .Produces<IEnumerable<MusicResumeItemVM>>(StatusCodes.Status200OK);
+        group.MapGet("/continue-listening", GetContinueListeningAsync)
+            .RequireAuthorization()
+            .WithName("ListContinueListening")
+            .Produces<IEnumerable<SmartListEntryVM>>(StatusCodes.Status200OK);
         group.MapGet("/resume/queue", GetResumeQueueAsync)
             .RequireAuthorization()
             .WithName("GetMusicResumeQueue")
@@ -730,6 +735,14 @@ public static class MusicEndpoints
         if (profileId == null) return Results.Forbid();
         var items = await manager.GetItemsAsync(profileId.Value, user.GetPlaylistAccessFilter(), limit ?? MusicResumeManager.DefaultLimit);
         return Results.Ok(items);
+    }
+
+    private static async Task<IResult> GetContinueListeningAsync([FromQuery] int? limit, ClaimsPrincipal user, IContinueListeningManager manager)
+    {
+        var profileId = user.GetProfileId();
+        if (profileId == null) return Results.Forbid();
+        var entries = await manager.GetEntriesAsync(profileId.Value, user.GetPlaylistAccessFilter(), limit ?? MusicResumeManager.DefaultLimit);
+        return Results.Ok(entries);
     }
 
     private static async Task<IResult> GetResumeQueueAsync([FromQuery] MusicPlaySource source, [FromQuery] Guid? sourceId, [FromQuery] string? sourceName, ClaimsPrincipal user, IMusicResumeManager manager)

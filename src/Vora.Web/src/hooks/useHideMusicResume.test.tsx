@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import type { MusicResumeItemVM } from '../api/Music/musicService';
+import type { SmartListEntry } from '../api/Collections/smartListService';
 
 const mocks = vi.hoisted(() => ({ hideResume: vi.fn(), hideEpisode: vi.fn(), confirm: vi.fn(), alert: vi.fn() }));
 vi.mock('../api/Music/musicService', () => ({ musicService: { hideResume: mocks.hideResume } }));
@@ -9,9 +9,9 @@ vi.mock('../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert
 
 import { useHideMusicResume } from './useHideMusicResume';
 
-const item = (overrides: Partial<MusicResumeItemVM> = {}): MusicResumeItemVM => ({
-    kind: 'Playlist', id: 'p1', title: 'Road trip', artworkUrls: [], trackCount: 3, playedAt: '2026-11-19T20:00:00Z',
-    source: 'Playlist', sourceId: 'p1', trackIndex: 1, ...overrides,
+const item = (): SmartListEntry => ({
+    kind: 'MusicResume', id: 'p1', title: 'Road trip',
+    musicResume: { kind: 'Playlist', id: 'p1', title: 'Road trip', artworkUrls: [], trackCount: 3, playedAt: '2026-11-19T20:00:00Z', source: 'Playlist', sourceId: 'p1', trackIndex: 1 },
 });
 
 describe('hiding a Continue Listening tile', () => {
@@ -38,11 +38,23 @@ describe('hiding a Continue Listening tile', () => {
             audioUrl: 'https://cdn.test/1.mp3', positionSeconds: 640, isPlayed: false,
         };
 
-        await expect(result.current(item({ kind: 'PodcastEpisode', id: 'e1', title: 'Episode 1', source: 'None', sourceId: null, podcastEpisode: episode }))).resolves.toBe(true);
+        await expect(result.current({ kind: 'PodcastEpisode', id: 'e1', title: 'Episode 1', podcastEpisode: episode })).resolves.toBe(true);
 
         expect(mocks.hideEpisode).toHaveBeenCalledWith('e1', 's1');
         expect(mocks.hideResume).not.toHaveBeenCalled();
         expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('until you play it again') }));
+    });
+
+    it('clears a mood queue by the key it was saved under', async () => {
+        const { result } = renderHook(() => useHideMusicResume('s1'));
+        const mood: SmartListEntry = {
+            kind: 'MusicResume', id: 'k1', title: 'Chill',
+            musicResume: { kind: 'Mood', id: 'k1', title: 'Chill', artworkUrls: [], trackCount: 3, playedAt: '2026-11-19T20:00:00Z', source: 'Mood', sourceId: 'k1', sourceName: 'Chill', trackIndex: 0 },
+        };
+
+        await expect(result.current(mood)).resolves.toBe(true);
+
+        expect(mocks.hideResume).toHaveBeenCalledWith('Mood', 'k1', 's1');
     });
 
     it('does nothing when the person changes their mind', async () => {

@@ -223,7 +223,7 @@ describe('a playlist the profile stopped listening to', () => {
             tracks: [{ id: 't1', title: 'Song 1', trackNumber: 1, isLiked: false }, { id: 't2', title: 'Song 2', trackNumber: 2, isLiked: false }],
         });
         mocks.getResumeQueue.mockResolvedValue({
-            source: 'SmartPlaylist', sourceId: 's1', index: 0, positionSeconds: 1,
+            source: 'SmartPlaylist', sourceId: 's1', index: 0, positionSeconds: 0,
             tracks: [{ id: 't1', title: 'Song 1', trackNumber: 1, isLiked: false }],
         });
         renderSmart({ playlistId: 's1', savedCopy: false, onLoaded: vi.fn(), onDeleted: vi.fn(), onOpenCopy: vi.fn(), onMissing: vi.fn() });

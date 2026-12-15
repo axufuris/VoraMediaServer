@@ -15,6 +15,8 @@ import PopularityCount from '../../../../components/Media/PopularityCount';
 import { albumCaption } from './musicCaptions';
 import ArtistBiography from './ArtistBiography';
 import ListPlayButton from '../../../../components/Music/ListPlayButton';
+import ListStickyBar, { LIST_BAR_BUTTON } from '../../../../components/Music/ListStickyBar';
+import { useScrolledPast } from '../../../../hooks/useScrolledPast';
 import type { MusicResumePoint } from '../../../../hooks/useMusicResumePoint';
 import { useNowPlaying, useScrollToPlaying } from '../../../../hooks/useNowPlaying';
 
@@ -64,8 +66,21 @@ export default function MusicArtistView({
     const source: MusicSource | undefined = currentArtist ? { type: 'Artist', id: currentArtist.id } : undefined;
     const nowPlaying = useNowPlaying(source);
     const scrollToPlaying = useScrollToPlaying(nowPlaying);
+    const [headerRef, headerGone] = useScrolledPast<HTMLDivElement>();
     return (
         <div data-music-list="">
+            {currentArtist && (
+                <ListStickyBar visible={headerGone && albums.length > 0} title={currentArtist.name}>
+                    <ListPlayButton
+                        source={source}
+                        resume={resume}
+                        onPlay={() => { void playArtist(false); }}
+                        onResume={onResume}
+                        playTitle="Play every track from every album"
+                        className={LIST_BAR_BUTTON}
+                    />
+                </ListStickyBar>
+            )}
             {currentArtist && (() => {
                 // The header is a ~12:1 strip and no artwork is drawn that shape,
                 // so nothing can fill it edge to edge without being wrecked.
@@ -89,7 +104,7 @@ export default function MusicArtistView({
                 const titleImage = currentArtist.clearLogoUrl;
                 const hasArtwork = !!currentArtist.artworkUrl;
                 return (
-                    <div data-music-list-header="" className="relative w-full rounded-lg overflow-hidden mb-6 border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] md:sticky md:top-0 md:z-20" style={{ minHeight: '13rem' }}>
+                    <div ref={headerRef} className="relative w-full rounded-lg overflow-hidden mb-6 border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)]" style={{ minHeight: '13rem' }}>
                         {ambient ? (
                             <img src={ambient} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-40" />
                         ) : (

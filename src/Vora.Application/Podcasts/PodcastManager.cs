@@ -289,8 +289,15 @@ public class PodcastManager : IPodcastManager
             isPlayed = existing?.IsPlayed ?? false;
         }
 
-        await _repository.UpsertStateAsync(profileId, episodeId, clampedPosition, isPlayed);
-        await NotifyContinueListeningAsync(profileId);
+        var saved = await _repository.UpsertStateAsync(profileId, episodeId, clampedPosition, isPlayed);
+        if (await ChangesContinueListeningAsync(profileId, episodeId, saved)) await NotifyContinueListeningAsync(profileId);
+    }
+
+    private async Task<bool> ChangesContinueListeningAsync(Guid profileId, Guid episodeId, PodcastPlaceSaved saved)
+    {
+        if (saved.Before is not { InContinueListening: true } before) return saved.After.InContinueListening;
+        if (!saved.After.InContinueListening) return true;
+        return await _repository.HasContinueListeningSinceAsync(profileId, episodeId, before.LastListenedAt, ContinueListeningMinimumSeconds);
     }
 
     public async Task<List<PodcastFeedEpisodeVM>> GetUnfinishedEpisodesAsync(Guid profileId, int limit)

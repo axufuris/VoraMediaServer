@@ -366,6 +366,15 @@
     50% { opacity: 0.85; }
 }
 
+[data-vora-client] .vora-track-marked {
+    background: color-mix(in srgb, var(--vora-accent-500) 12%, transparent);
+}
+
+[data-vora-client] .vora-track-marked .vora-track-title {
+    color: var(--vora-accent-text);
+    font-weight: 600;
+}
+
 [data-vora-client] .vora-playing-bars {
     display: inline-flex;
     align-items: flex-end;

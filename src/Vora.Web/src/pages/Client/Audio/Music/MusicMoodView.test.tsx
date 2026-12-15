@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import MusicMoodView from './MusicMoodView';
 import BrowseByMoodRow from './BrowseByMoodRow';
 import type { ArtistTrackVM, MoodTracksVM } from '../../../../api/Music/musicService';
@@ -31,6 +31,20 @@ const song = (id: string, title: string): ArtistTrackVM => ({
 });
 
 const page = (tracks: ArtistTrackVM[], totalCount = tracks.length): MoodTracksVM => ({ mood: 'chill', name: 'Chill', totalCount, tracks });
+
+interface FakeEntry { isIntersecting: boolean; boundingClientRect?: { bottom: number }; rootBounds?: { top: number } }
+
+const watchedElements = () => {
+    const watching = new Map<Element, (entries: FakeEntry[]) => void>();
+    class FakeObserver {
+        callback: (entries: FakeEntry[]) => void;
+        constructor(callback: (entries: FakeEntry[]) => void) { this.callback = callback; }
+        observe(element: Element) { watching.set(element, this.callback); }
+        disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    return watching;
+};
 
 const renderMood = (overrides: { isShuffled?: boolean; resume?: { trackId: string; trackTitle: string; positionSeconds: number }; onResume?: () => void } = {}) => {
     const props = {
@@ -132,44 +146,51 @@ describe('MusicMoodView', () => {
         expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
     });
 
-    it('loads further pages until the song playing from this mood is listed, then scrolls to it', async () => {
-        const scrollIntoView = vi.fn();
-        Element.prototype.scrollIntoView = scrollIntoView;
-        const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 5000, 100, 40));
-        mocks.getMoodTracks
-            .mockResolvedValueOnce(page([song('t1', 'Teardrop')], 3))
-            .mockResolvedValueOnce(page([song('t2', 'Roads')], 3))
-            .mockResolvedValueOnce(page([song('t3', 'Glory Box')], 3));
+    it('does not load further pages on its own to find the song playing from this mood', async () => {
+        mocks.getMoodTracks.mockResolvedValueOnce(page([song('t1', 'Teardrop')], 3));
         player.currentMedia = { id: 't3', playbackContextType: 'Music', musicSource: { type: 'Mood', id: 'chill' } };
         player.isPlaying = true;
         renderMood();
 
-        const playing = await screen.findByText('Glory Box');
-        expect(mocks.getMoodTracks).toHaveBeenCalledTimes(3);
-        expect(mocks.getMoodTracks).toHaveBeenLastCalledWith('chill', 2, 100, undefined);
-        expect(playing.closest('[aria-current]')).not.toBeNull();
-        expect(scrollIntoView.mock.contexts.at(-1)).toBe(playing.closest('[aria-current]'));
-        rect.mockRestore();
+        await screen.findByText('Teardrop');
+        await new Promise(done => setTimeout(done, 20));
+        expect(mocks.getMoodTracks).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('button', { name: /Show more/ })).toBeInTheDocument();
     });
 
     it('loads the next page when the end of the list comes into view', async () => {
-        let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
-        class FakeObserver {
-            constructor(callback: (entries: { isIntersecting: boolean }[]) => void) { seen = callback; }
-            observe() {}
-            disconnect() {}
-        }
-        vi.stubGlobal('IntersectionObserver', FakeObserver);
+        const watching = watchedElements();
         mocks.getMoodTracks
             .mockResolvedValueOnce(page([song('t1', 'Teardrop')], 2))
             .mockResolvedValueOnce(page([song('t2', 'Roads')], 2));
         renderMood();
         await screen.findByText('Teardrop');
 
-        seen([{ isIntersecting: true }]);
+        const end = screen.getByRole('button', { name: /Show more/ }).parentElement;
+        act(() => { if (end) watching.get(end)?.([{ isIntersecting: true }]); });
 
         expect(await screen.findByText('Roads')).toBeInTheDocument();
         expect(mocks.getMoodTracks).toHaveBeenLastCalledWith('chill', 1, 100, undefined);
+        vi.unstubAllGlobals();
+    });
+
+    it('keeps the title and the one play button in a slim bar once the header scrolls away', async () => {
+        const watching = watchedElements();
+        mocks.getMoodTracks.mockResolvedValueOnce(page([song('t1', 'Teardrop')]));
+        const { playArtistTrackList } = renderMood();
+        await screen.findByText('Teardrop');
+        expect(document.querySelector('[data-music-list-bar]')).toBeNull();
+
+        const header = screen.getByRole('heading', { name: 'Chill' }).closest('.border-b');
+        act(() => { if (header) watching.get(header)?.([{ isIntersecting: false, boundingClientRect: { bottom: 40 }, rootBounds: { top: 64 } }]); });
+
+        const bar = document.querySelector<HTMLElement>('[data-music-list-bar]');
+        expect(bar).toHaveTextContent('Chill');
+        fireEvent.click(within(bar as HTMLElement).getByRole('button', { name: /Play/ }));
+        expect(playArtistTrackList).toHaveBeenCalledWith([expect.objectContaining({ id: 't1' })], 0, { type: 'Mood', id: 'chill' });
+
+        act(() => { if (header) watching.get(header)?.([{ isIntersecting: true, boundingClientRect: { bottom: 300 }, rootBounds: { top: 64 } }]); });
+        expect(document.querySelector('[data-music-list-bar]')).toBeNull();
         vi.unstubAllGlobals();
     });
 

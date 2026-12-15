@@ -4,10 +4,6 @@ using Vora.Application.Media;
 using Vora.Application.Media.Ai;
 using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.Playlists;
-using Vora.Application.Podcasts;
-using Vora.Application.Podcasts.ViewModels;
-using Vora.Application.Settings;
-using Vora.Domain.Entities.Settings;
 using Vora.Application.Playlists.ViewModels;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
@@ -23,10 +19,6 @@ public class MusicResumeManagerTests
     private readonly ISmartPlaylistRepository _smart = Substitute.For<ISmartPlaylistRepository>();
     private readonly IMusicResumeRepository _points = Substitute.For<IMusicResumeRepository>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
-    private readonly IPodcastManager _podcasts = Substitute.For<IPodcastManager>();
-    private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
-    private readonly ServerSetting _serverSettings = new();
-    private readonly List<PodcastFeedEpisodeVM> _episodes = new();
     private readonly MusicResumeManager _manager;
 
     private readonly Guid _profileId = Guid.NewGuid();
@@ -43,12 +35,7 @@ public class MusicResumeManagerTests
             _music,
             new RecentlyPlayedManager(_music, _mixes, _ai, _playlists, _smart),
             _notifier,
-            _podcasts,
-            _settings,
             NullLogger<MusicResumeManager>.Instance);
-
-        _settings.GetSettingsAsync().Returns(_ => _serverSettings);
-        _podcasts.GetUnfinishedEpisodesAsync(_profileId, Arg.Any<int>()).Returns(_ => _episodes.ToList());
 
         _points.GetAsync(_profileId, Arg.Any<int>()).Returns(_ => _stored.OrderByDescending(p => p.UpdatedAt).ToList());
         _points.GetAsync(_profileId, Arg.Any<MusicPlaySource>(), Arg.Any<Guid>())
@@ -63,10 +50,10 @@ public class MusicResumeManagerTests
             .Returns(call => _playlistRows.Where(p => call.Arg<IReadOnlyCollection<Guid>>().Contains(p.Id)).ToList());
     }
 
-    private Track Song(string title, string album = "Album")
+    private Track Song(string title, string album = "Album", int? seconds = null)
     {
         var albumRow = new Album { Id = Guid.NewGuid(), Title = album, ArtworkUrl = $"/art/{album}.jpg" };
-        var track = new Track { Id = Guid.NewGuid(), Title = title, Artist = "Artist", AlbumId = albumRow.Id, Album = albumRow };
+        var track = new Track { Id = Guid.NewGuid(), Title = title, Artist = "Artist", AlbumId = albumRow.Id, Album = albumRow, DurationSeconds = seconds };
         _tracks.Add(track);
         return track;
     }
@@ -204,7 +191,7 @@ public class MusicResumeManagerTests
     }
 
     [Fact]
-    public async Task A_playlist_point_is_a_playlist_tile_with_the_current_song_under_the_title()
+    public async Task A_playlist_point_is_a_playlist_tile_with_its_own_cover_and_the_current_song_under_the_title()
     {
         var one = Song("One");
         var two = Song("Two", "Nights");
@@ -218,25 +205,12 @@ public class MusicResumeManagerTests
         tile.Title.Should().Be("Road trip");
         tile.Subtitle.Should().Be("Two");
         tile.TrackCount.Should().Be(12);
-        tile.ArtworkUrl.Should().Be("/art/Nights.jpg");
+        tile.ArtworkUrl.Should().Be("/cover.jpg");
         tile.Source.Should().Be(MusicPlaySource.Playlist);
         tile.SourceId.Should().Be(playlist.Id);
         tile.TrackIndex.Should().Be(1);
         tile.PlayedAt.Should().Be(_now.AddMinutes(-5));
         tile.Track.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task A_playlist_tile_keeps_its_own_cover_when_the_current_song_has_no_art()
-    {
-        var song = Song("Bare");
-        song.Album = new Album { Id = Guid.NewGuid(), Title = "Bare" };
-        var playlist = Playlist("Road trip");
-        Point(MusicPlaySource.Playlist, playlist.Id, 0, 5, song);
-
-        var tile = (await _manager.GetItemsAsync(_profileId, PlaylistAccessFilter.Unrestricted, 10)).Single();
-
-        tile.ArtworkUrl.Should().Be("/cover.jpg");
     }
 
     [Fact]
@@ -432,20 +406,6 @@ public class MusicResumeManagerTests
     }
 
     [Fact]
-    public async Task A_tile_names_the_song_it_stopped_on_and_where_in_it()
-    {
-        var one = Song("One");
-        var two = Song("Two");
-        var playlist = Playlist("Road trip");
-        Point(MusicPlaySource.Playlist, playlist.Id, 1, 5, one, two).PositionSeconds = 72.5;
-
-        var tile = (await _manager.GetItemsAsync(_profileId, PlaylistAccessFilter.Unrestricted, 10)).Single();
-
-        tile.TrackId.Should().Be(two.Id);
-        tile.PositionSeconds.Should().Be(72.5);
-    }
-
-    [Fact]
     public async Task The_queue_starts_inside_the_saved_song()
     {
         var one = Song("One");
@@ -457,6 +417,35 @@ public class MusicResumeManagerTests
 
         queue!.Index.Should().Be(1);
         queue.PositionSeconds.Should().Be(95);
+    }
+
+    [Theory]
+    [InlineData(9.9, 1, 0)]
+    [InlineData(10, 1, 10)]
+    [InlineData(190, 1, 190)]
+    [InlineData(190.5, 2, 0)]
+    [InlineData(199, 2, 0)]
+    public async Task The_queue_starts_inside_the_song_only_from_ten_seconds_in_to_ten_seconds_before_its_end(double saved, int index, double place)
+    {
+        var sourceId = Guid.NewGuid();
+        Point(MusicPlaySource.Playlist, sourceId, 1, 1, Song("One", seconds: 200), Song("Two", seconds: 200), Song("Three", seconds: 200)).PositionSeconds = saved;
+
+        var queue = await _manager.GetQueueAsync(_profileId, new MusicAccessFilter(), MusicPlaySource.Playlist, sourceId, null);
+
+        (queue?.Index).Should().Be(index);
+        (queue?.PositionSeconds).Should().Be(place);
+    }
+
+    [Fact]
+    public async Task The_last_song_stopped_near_its_end_starts_again_from_its_beginning()
+    {
+        var sourceId = Guid.NewGuid();
+        Point(MusicPlaySource.Playlist, sourceId, 1, 1, Song("One", seconds: 200), Song("Two", seconds: 200)).PositionSeconds = 195;
+
+        var queue = await _manager.GetQueueAsync(_profileId, new MusicAccessFilter(), MusicPlaySource.Playlist, sourceId, null);
+
+        (queue?.Index).Should().Be(1);
+        (queue?.PositionSeconds).Should().Be(0);
     }
 
     [Fact]
@@ -543,67 +532,5 @@ public class MusicResumeManagerTests
         var queue = await _manager.GetQueueAsync(_profileId, new MusicAccessFilter(), MusicPlaySource.Mood, null, "CHILL");
 
         queue!.Tracks.Select(t => t.Title).Should().Equal("One");
-    }
-
-    private PodcastFeedEpisodeVM Episode(string title, int minutesAgo, double position = 640) =>
-        AddEpisode(new PodcastFeedEpisodeVM
-        {
-            Id = Guid.NewGuid(),
-            ShowId = Guid.NewGuid(),
-            SubscriptionId = Guid.NewGuid(),
-            ShowTitle = "Hard Fork",
-            ShowArtworkUrl = "http://cdn.example/show.jpg",
-            Title = title,
-            AudioUrl = "https://cdn.example/1.mp3",
-            DurationSeconds = 3600,
-            PositionSeconds = position,
-            LastListenedAt = _now.AddMinutes(-minutesAgo)
-        });
-
-    private PodcastFeedEpisodeVM AddEpisode(PodcastFeedEpisodeVM episode)
-    {
-        _episodes.Add(episode);
-        return episode;
-    }
-
-    [Fact]
-    public async Task An_unfinished_podcast_episode_is_a_tile_in_listening_order_with_its_show_under_it()
-    {
-        Point(MusicPlaySource.Playlist, Playlist("Road trip").Id, 0, 10, Song("One"));
-        var episode = Episode("Episode 1", 5);
-        Point(MusicPlaySource.Playlist, Playlist("Older").Id, 0, 20, Song("Two"));
-
-        var tiles = await _manager.GetItemsAsync(_profileId, PlaylistAccessFilter.Unrestricted, 10);
-
-        tiles.Select(t => t.Title).Should().Equal("Episode 1", "Road trip", "Older");
-        var tile = tiles[0];
-        tile.Kind.Should().Be(RecentlyPlayedKind.PodcastEpisode);
-        tile.Id.Should().Be(episode.Id);
-        tile.Subtitle.Should().Be("Hard Fork");
-        tile.ArtworkUrl.Should().Be("http://cdn.example/show.jpg");
-        tile.PositionSeconds.Should().Be(640);
-        tile.PlayedAt.Should().Be(_now.AddMinutes(-5));
-        tile.Source.Should().Be(MusicPlaySource.None);
-        tile.PodcastEpisode.Should().BeSameAs(episode);
-    }
-
-    [Fact]
-    public async Task Episodes_and_queues_share_the_limit()
-    {
-        Episode("A", 1);
-        Episode("B", 3);
-        Point(MusicPlaySource.Playlist, Playlist("Road trip").Id, 0, 2, Song("One"));
-
-        (await _manager.GetItemsAsync(_profileId, PlaylistAccessFilter.Unrestricted, 2)).Select(t => t.Title).Should().Equal("A", "Road trip");
-    }
-
-    [Fact]
-    public async Task No_episodes_are_shown_while_podcasts_are_turned_off()
-    {
-        _serverSettings.EnablePodcasts = false;
-        Episode("A", 1);
-
-        (await _manager.GetItemsAsync(_profileId, PlaylistAccessFilter.Unrestricted, 10)).Should().BeEmpty();
-        await _podcasts.DidNotReceive().GetUnfinishedEpisodesAsync(Arg.Any<Guid>(), Arg.Any<int>());
     }
 }

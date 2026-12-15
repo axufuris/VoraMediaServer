@@ -1,5 +1,5 @@
 import { apiClient, getResponseStatus, sendWhileLeaving } from '../client';
-import type { PodcastFeedEpisodeVM } from '../Podcasts/podcastService';
+import type { SmartListEntry } from '../Collections/smartListService';
 
 // Where an artist, album or song's listener and play figures came from, so the badge beside them names the right service.
 export type PopularitySource = 'ListenBrainz' | 'LastFm';
@@ -128,7 +128,7 @@ export interface MusicSource {
 
 const RECORDED_SOURCES: ReadonlySet<MusicQueueSource> = new Set<MusicPlaySource>(['Album', 'Playlist', 'SmartPlaylist', 'Mix']);
 
-export type RecentlyPlayedKind = 'Track' | 'Playlist' | 'SmartPlaylist' | 'Mix' | 'PodcastEpisode';
+export type RecentlyPlayedKind = 'Track' | 'Playlist' | 'SmartPlaylist' | 'Mix';
 
 export interface RecentlyPlayedItemVM {
     kind: RecentlyPlayedKind;
@@ -152,7 +152,6 @@ export interface MusicResumeTarget {
     source: MusicResumeSource;
     sourceId?: string | null;
     sourceName?: string | null;
-    podcastEpisode?: PodcastFeedEpisodeVM | null;
 }
 
 export interface MusicResumeItemVM extends RecentlyPlayedItemVM {
@@ -160,9 +159,6 @@ export interface MusicResumeItemVM extends RecentlyPlayedItemVM {
     sourceId?: string | null;
     sourceName?: string | null;
     trackIndex: number;
-    trackId?: string;
-    positionSeconds?: number;
-    podcastEpisode?: PodcastFeedEpisodeVM | null;
 }
 
 export interface MusicResumeQueueVM {
@@ -800,10 +796,10 @@ export const musicService = {
 
     // Continue Listening: where each music queue the profile left off stopped,
     // newest first. A server without the endpoint answers an empty list.
-    getResumeItems: async (limit?: number, serverId?: string): Promise<MusicResumeItemVM[]> => {
+    getContinueListening: async (limit?: number, serverId?: string): Promise<SmartListEntry[]> => {
         if (serversWithoutResume.has(resumeKey(serverId))) return [];
         try {
-            const response = await apiClient.get<MusicResumeItemVM[]>(`/music/resume`, { params: limit ? { limit } : undefined, serverId });
+            const response = await apiClient.get<SmartListEntry[]>(`/music/continue-listening`, { params: limit ? { limit } : undefined, serverId });
             return response.data;
         } catch (err: unknown) {
             if (!hasNoResumeEndpoint(err)) throw err;

@@ -11,6 +11,8 @@ public static class MusicResumeLimits
     public const int LookBehind = 50;
     public const double MaxPositionSeconds = 86400;
     public const int MaxSourceName = 128;
+    public const double MinimumPlaceSeconds = 10;
+    public const double EndAllowanceSeconds = 10;
 }
 
 public interface IMusicResumeRepository

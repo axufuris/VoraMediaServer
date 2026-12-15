@@ -359,18 +359,79 @@ public class PodcastManagerTests
         await _notifier.Received(1).NotifyMusicResumeUpdatedAsync(profileId);
     }
 
-    [Fact]
-    public async Task Saving_an_episode_place_tells_the_profiles_devices()
+    private static readonly DateTime LastListened = new(2026, 12, 15, 8, 0, 0, DateTimeKind.Utc);
+
+    private static PodcastEpisodePlace Place(double position, bool played = false, bool hidden = false) => new(position, played, hidden, LastListened);
+
+    private async Task<Guid> SaveAsync(PodcastEpisodePlace? before, PodcastEpisodePlace after, bool somethingNewerSince = false)
     {
         var profileId = Guid.NewGuid();
         var showId = Guid.NewGuid();
         var episode = new PodcastEpisode { PodcastShowId = showId, ExternalGuid = "1", Title = "Episode 1", AudioUrl = "https://cdn/1.mp3" };
         _repo.GetEpisodeByIdAsync(episode.Id).Returns(episode);
         _repo.ProfileSubscribesToShowAsync(profileId, showId).Returns(true);
+        _repo.UpsertStateAsync(profileId, episode.Id, Arg.Any<double>(), Arg.Any<bool>()).Returns(new PodcastPlaceSaved(before, after));
+        _repo.HasContinueListeningSinceAsync(profileId, episode.Id, LastListened, PodcastManager.ContinueListeningMinimumSeconds).Returns(somethingNewerSince);
 
-        await _manager.SaveEpisodeStateAsync(profileId, episode.Id, 120, null);
+        await _manager.SaveEpisodeStateAsync(profileId, episode.Id, after.PositionSeconds, null);
 
-        await _repo.Received(1).UpsertStateAsync(profileId, episode.Id, 120, false);
+        await _repo.Received(1).UpsertStateAsync(profileId, episode.Id, after.PositionSeconds, false);
+        return profileId;
+    }
+
+    [Fact]
+    public async Task Saving_a_place_as_the_episode_passes_thirty_seconds_tells_the_profiles_devices()
+    {
+        var profileId = await SaveAsync(Place(25), Place(35));
+
         await _notifier.Received(1).NotifyMusicResumeUpdatedAsync(profileId);
+    }
+
+    [Fact]
+    public async Task The_first_save_under_thirty_seconds_tells_nobody()
+    {
+        await SaveAsync(null, Place(12));
+
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyMusicResumeUpdatedAsync(default);
+    }
+
+    [Fact]
+    public async Task Listening_on_to_the_episode_already_at_the_front_of_the_row_tells_nobody()
+    {
+        await SaveAsync(Place(600), Place(610));
+
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyMusicResumeUpdatedAsync(default);
+    }
+
+    [Fact]
+    public async Task Coming_back_to_an_episode_after_listening_to_something_else_moves_it_to_the_front_and_tells_the_devices()
+    {
+        var profileId = await SaveAsync(Place(600), Place(610), somethingNewerSince: true);
+
+        await _notifier.Received(1).NotifyMusicResumeUpdatedAsync(profileId);
+    }
+
+    [Fact]
+    public async Task Finishing_an_episode_takes_it_off_the_row_and_tells_the_devices()
+    {
+        var profileId = await SaveAsync(Place(600), Place(3590, played: true));
+
+        await _notifier.Received(1).NotifyMusicResumeUpdatedAsync(profileId);
+    }
+
+    [Fact]
+    public async Task Playing_a_removed_episode_again_puts_it_back_and_tells_the_devices()
+    {
+        var profileId = await SaveAsync(Place(600, hidden: true), Place(610));
+
+        await _notifier.Received(1).NotifyMusicResumeUpdatedAsync(profileId);
+    }
+
+    [Fact]
+    public async Task Saving_a_finished_or_removed_episode_that_stays_off_the_row_tells_nobody()
+    {
+        await SaveAsync(Place(600, hidden: true), Place(600.5, hidden: true));
+
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyMusicResumeUpdatedAsync(default);
     }
 }

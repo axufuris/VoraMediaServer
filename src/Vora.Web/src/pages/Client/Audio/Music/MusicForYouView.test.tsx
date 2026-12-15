@@ -1,9 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import MusicForYouView from './MusicForYouView';
-import type { AlbumVM, ArtistTrackVM, MusicResumeItemVM, RecentlyPlayedItemVM } from '../../../../api/Music/musicService';
+import type { AlbumVM, ArtistTrackVM, RecentlyPlayedItemVM } from '../../../../api/Music/musicService';
+import type { SmartListEntry } from '../../../../api/Collections/smartListService';
 import type { AiPlaylistsVM } from '../../../../api/Music/aiPlaylistService';
 import type { DialogApi } from '../../../../dialogs/useDialog';
+
+const listening = vi.hoisted(() => ({ resume: vi.fn(), hide: vi.fn(), playMedia: vi.fn() }));
+vi.mock('../../../../hooks/useResumeMusic', () => ({ useResumeMusic: () => listening.resume }));
+vi.mock('../../../../hooks/useHideMusicResume', () => ({ useHideMusicResume: () => listening.hide }));
+vi.mock('../../../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: listening.playMedia }) }));
 
 const song = (id: string, title: string, globalListeners?: number | null): ArtistTrackVM => ({
     id,
@@ -60,8 +66,7 @@ const renderForYou = (overrides: Partial<Parameters<typeof MusicForYouView>[0]> 
         aiPlaylists={null}
         updateNav={vi.fn()}
         openPlaylist={vi.fn()}
-        resumeListening={vi.fn()}
-        hideListening={vi.fn()}
+        onContinueListeningChanged={vi.fn()}
         playArtistTrackList={vi.fn()}
         startStationRadio={vi.fn()}
         deleteStation={vi.fn()}
@@ -89,10 +94,21 @@ describe('MusicForYouView song rows', () => {
     });
 });
 
-const resumable = (overrides: Partial<MusicResumeItemVM> = {}): MusicResumeItemVM => ({
-    kind: 'Playlist', id: 'p1', title: 'Road trip', subtitle: 'Karma Police', artworkUrls: [], trackCount: 24, playedAt: '2026-11-19T20:00:00Z',
-    source: 'Playlist', sourceId: 'p1', trackIndex: 2, ...overrides,
+const resumable = (): SmartListEntry => ({
+    kind: 'MusicResume', id: 'p1', title: 'Road trip', subtitle: 'Karma Police',
+    musicResume: {
+        kind: 'Playlist', id: 'p1', title: 'Road trip', subtitle: 'Karma Police', artworkUrls: [], trackCount: 24, playedAt: '2026-11-19T20:00:00Z',
+        source: 'Playlist', sourceId: 'p1', trackIndex: 2,
+    },
 });
+
+const unfinishedEpisode: SmartListEntry = {
+    kind: 'PodcastEpisode', id: 'e1', title: 'Episode 1', subtitle: 'Hard Fork',
+    podcastEpisode: {
+        id: 'e1', showId: 'sh1', subscriptionId: 'sub1', showTitle: 'Hard Fork', title: 'Episode 1',
+        audioUrl: 'https://cdn.test/1.mp3', durationSeconds: 1000, positionSeconds: 250, isPlayed: false,
+    },
+};
 
 describe('MusicForYouView Continue Listening', () => {
     it('is the row above Recently Played, with the song each queue stopped on', () => {
@@ -111,13 +127,22 @@ describe('MusicForYouView Continue Listening', () => {
     });
 
     it('starts the queue that is picked', () => {
-        const resumeListening = vi.fn();
+        listening.resume.mockResolvedValue(true);
         const road = resumable();
-        renderForYou({ continueListening: [road], resumeListening });
+        renderForYou({ continueListening: [road] });
 
         fireEvent.click(screen.getByRole('button', { name: 'Continue Road trip' }));
 
-        expect(resumeListening).toHaveBeenCalledWith(road);
+        expect(listening.resume).toHaveBeenCalledWith(road.musicResume);
+    });
+
+    it('has the podcast episodes left part way beside the music, and plays one on from its place', () => {
+        renderForYou({ continueListening: [unfinishedEpisode, resumable()] });
+
+        expect(screen.getByText('Hard Fork')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /^Episode 1/ }));
+
+        expect(listening.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1', playbackContextType: 'Podcast', startPosition: 250 }));
     });
 
     it('opens a playlist that is picked on the song it stopped on', () => {

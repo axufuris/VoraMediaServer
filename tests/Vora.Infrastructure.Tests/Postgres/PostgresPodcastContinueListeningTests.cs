@@ -1,4 +1,6 @@
+using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Podcasts;
+using Vora.Domain.Enums;
 using Vora.Domain.Entities.Users;
 using Vora.Infrastructure.Persistence.Repositories;
 
@@ -88,5 +90,71 @@ public class PostgresPodcastContinueListeningTests(PostgresDatabase database) : 
 
         await SaveAsync(612);
         (await ListedAsync()).Should().Equal("Episode 1");
+    }
+
+    [Fact]
+    public async Task A_save_reports_the_place_before_and_after_it()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        await using var db = database.NewContext();
+        var account = new User { Email = $"andy-{tag}@example.com", DisplayName = "Andy" };
+        var profile = new UserProfile { Name = "Andy", UserId = account.Id };
+        var show = new PodcastShow { FeedUrl = $"https://feeds.example/{tag}", Title = "Hard Fork " + tag };
+        var episode = new PodcastEpisode { PodcastShowId = show.Id, ExternalGuid = "1", Title = "Episode 1", AudioUrl = "https://cdn.example/1.mp3" };
+        db.AddRange(account, profile, show, episode);
+        await db.SaveChangesAsync(cancellationToken);
+        var repository = new PodcastRepository(db);
+
+        var first = await repository.UpsertStateAsync(profile.Id, episode.Id, 20, false);
+        first.Before.Should().BeNull();
+        first.After.PositionSeconds.Should().Be(20);
+        first.After.InContinueListening.Should().BeFalse();
+
+        await repository.HideFromContinueListeningAsync(profile.Id, episode.Id);
+        db.ChangeTracker.Clear();
+        var second = await repository.UpsertStateAsync(profile.Id, episode.Id, 45, false);
+
+        second.Before.Should().Be(first.After with { Hidden = true, LastListenedAt = second.Before?.LastListenedAt ?? default });
+        second.After.Hidden.Should().BeFalse();
+        second.After.InContinueListening.Should().BeTrue();
+        second.After.LastListenedAt.Should().BeOnOrAfter(first.After.LastListenedAt);
+    }
+
+    [Fact]
+    public async Task Something_newer_in_continue_listening_is_any_newer_music_point_or_other_unfinished_episode()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        await using var db = database.NewContext();
+        var account = new User { Email = $"andy-{tag}@example.com", DisplayName = "Andy" };
+        var profile = new UserProfile { Name = "Andy", UserId = account.Id };
+        var other = new UserProfile { Name = "Kid", UserId = account.Id };
+        var show = new PodcastShow { FeedUrl = $"https://feeds.example/{tag}", Title = "Hard Fork " + tag };
+        PodcastEpisode Episode(string title) => new() { PodcastShowId = show.Id, ExternalGuid = title, Title = title, AudioUrl = $"https://cdn.example/{title}.mp3" };
+        var playing = Episode("playing");
+        var peeked = Episode("peeked");
+        var finished = Episode("finished");
+        var hidden = Episode("hidden");
+        var unfinished = Episode("unfinished");
+        var since = DateTime.UtcNow.AddMinutes(-10);
+        PodcastEpisodeProfileState State(UserProfile owner, PodcastEpisode episode, double position, int minutesAfter, bool played = false, bool hide = false) =>
+            new() { ProfileId = owner.Id, PodcastEpisodeId = episode.Id, PositionSeconds = position, IsPlayed = played, HiddenFromContinueListening = hide, LastListenedAt = since.AddMinutes(minutesAfter) };
+        db.AddRange(account, profile, other, show, playing, peeked, finished, hidden, unfinished,
+            State(profile, playing, 600, 5), State(profile, peeked, 10, 5), State(profile, finished, 3500, 5, played: true),
+            State(profile, hidden, 600, 5, hide: true), State(other, unfinished, 600, 5), State(profile, unfinished, 600, -5),
+            new MusicResumePoint { ProfileId = other.Id, Source = MusicPlaySource.None, TrackIds = new List<Guid> { Guid.NewGuid() }, UpdatedAt = since.AddMinutes(5) },
+            new MusicResumePoint { ProfileId = profile.Id, Source = MusicPlaySource.Album, SourceId = Guid.NewGuid(), TrackIds = new List<Guid> { Guid.NewGuid() }, UpdatedAt = since.AddMinutes(-5) });
+        await db.SaveChangesAsync(cancellationToken);
+        var repository = new PodcastRepository(db);
+
+        (await repository.HasContinueListeningSinceAsync(profile.Id, playing.Id, since, 30)).Should().BeFalse();
+        (await repository.HasContinueListeningSinceAsync(profile.Id, peeked.Id, since, 30)).Should().BeTrue();
+
+        db.Add(new MusicResumePoint { ProfileId = profile.Id, Source = MusicPlaySource.Playlist, SourceId = Guid.NewGuid(), TrackIds = new List<Guid> { Guid.NewGuid() }, UpdatedAt = since.AddMinutes(1) });
+        await db.SaveChangesAsync(cancellationToken);
+        (await repository.HasContinueListeningSinceAsync(profile.Id, playing.Id, since, 30)).Should().BeTrue();
     }
 }
