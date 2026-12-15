@@ -139,6 +139,15 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueSubtitleBackfill):
                 queue.QueueSubtitleBackfill();
                 return true;
+            case nameof(ITaskQueueManager.QueueSyncOnlineMarkers):
+                queue.QueueSyncOnlineMarkers(r.OptionalGuid("libraryId"), r.Text("libraryName"));
+                return true;
+            case nameof(ITaskQueueManager.QueueShareMarkers):
+                queue.QueueShareMarkers();
+                return true;
+            case nameof(ITaskQueueManager.QueueFindMarkersOnPlayback):
+                queue.QueueFindMarkersOnPlayback(r.Guid("mediaItemId"), r.Text("mediaItemName"));
+                return true;
             case nameof(ITaskQueueManager.QueueRefreshMusicPopularity):
                 queue.QueueRefreshMusicPopularity();
                 return true;

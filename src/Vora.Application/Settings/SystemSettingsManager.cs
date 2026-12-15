@@ -117,6 +117,8 @@ public class SystemSettingsManager : ISystemSettingsManager
 
         settings.RunDetections = (DetectionTrigger)request.RunDetections;
         if (TimeSpan.TryParse(request.DetectionScheduleTime, out var dsTime)) settings.DetectionScheduleTime = dsTime;
+        if (TimeSpan.TryParse(request.OnlineMarkersSyncTime, out var omTime)) settings.OnlineMarkersSyncTime = omTime;
+        settings.OnlineMarkersRefreshDays = Math.Clamp(request.OnlineMarkersRefreshDays, 0, 365);
         settings.SilenceThresholdOffsetDb = Math.Clamp(request.SilenceThresholdOffsetDb, -40, 0);
         settings.SilenceMinDurationMovieSec = Math.Clamp(request.SilenceMinDurationMovieSec, 0.2, 10.0);
         settings.SilenceMinDurationEpisodeSec = Math.Clamp(request.SilenceMinDurationEpisodeSec, 0.2, 10.0);

@@ -138,11 +138,14 @@ export interface SeasonDetails {
 
 export type MediaMarkerType = 'Intro' | 'Recap' | 'Preview' | 'Credits' | 'CreditsScene';
 
+export type MediaMarkerOrigin = 'Detected' | 'Online' | 'Manual';
+
 export interface MediaMarker {
     type: MediaMarkerType;
     startSeconds: number;
     endSeconds: number;
     order: number;
+    origin?: MediaMarkerOrigin;
 }
 
 export interface MediaItem {

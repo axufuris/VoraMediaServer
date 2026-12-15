@@ -25,6 +25,7 @@ public class MediaAnalyzerManagerDetectionTests
     public MediaAnalyzerManagerDetectionTests()
     {
         _media = Substitute.For<IMediaRepository>();
+        _media.GetMarkersAsync(Arg.Any<Guid>()).Returns(_ => new List<MediaItemMarker>());
         _analyzer = Substitute.For<IMediaAnalyzerService>();
         _assembler = Substitute.For<IMarkerAssembler>();
         _settings = Substitute.For<ISystemSettingsRepository>();
@@ -55,7 +56,9 @@ public class MediaAnalyzerManagerDetectionTests
             Substitute.For<Vora.Application.Settings.IHardwareCapabilityService>(),
             Substitute.For<Vora.Application.Streaming.ISubtitleExtractionService>(),
             Substitute.For<Vora.Application.Subtitles.IExternalSubtitleScanner>(),
-            _queue, _notifier,
+            _queue,
+            Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
+            _notifier,
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
             scopeFactory,
             Microsoft.Extensions.Options.Options.Create(new Vora.Application.Settings.StoragePathsOptions()),

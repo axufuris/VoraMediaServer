@@ -45,6 +45,7 @@ public sealed class LibraryFileCheckTests : IDisposable
             Substitute.For<Vora.Application.Streaming.ISubtitleExtractionService>(),
             new ExternalSubtitleScanner(NullLogger<ExternalSubtitleScanner>.Instance),
             Substitute.For<ITaskQueueManager>(),
+            Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
             Substitute.For<IClientNotifier>(),
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
             scopes,

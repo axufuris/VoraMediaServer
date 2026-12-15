@@ -33,6 +33,7 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
             Substitute.For<Vora.Application.Streaming.ISubtitleExtractionService>(),
             Substitute.For<Vora.Application.Subtitles.IExternalSubtitleScanner>(),
             Substitute.For<ITaskQueueManager>(),
+            Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
             Substitute.For<IClientNotifier>(),
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
             Substitute.For<Microsoft.Extensions.DependencyInjection.IServiceScopeFactory>(),

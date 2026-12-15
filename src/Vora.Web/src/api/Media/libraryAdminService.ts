@@ -1,5 +1,5 @@
 import { apiClient } from '../client';
-import type { MediaLibrary } from './libraryService';
+import type { MarkerSource, MediaLibrary } from './libraryService';
 
 export type MediaMatchSource = 'tmdb' | 'tvdb' | 'imdb';
 
@@ -67,6 +67,8 @@ export interface CreateLibraryRequest {
     useSeasonTitles: boolean;
     seasonsDisplay: number;
     enableIntroDetection: boolean;
+    markerSource: MarkerSource;
+    findMarkersOnPlayback: boolean;
     localMetadataMode: number;
     preferLocalArtwork: boolean;
 }

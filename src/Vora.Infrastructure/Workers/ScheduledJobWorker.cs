@@ -31,6 +31,7 @@ public class ScheduledJobWorker : BackgroundService
     private readonly DailyScheduleGate _videoThumbnails = new();
     private readonly DailyScheduleGate _trashPurge = new();
     private readonly DailyScheduleGate _musicPopularity = new();
+    private readonly DailyScheduleGate _onlineMarkers = new();
 
     private int _scannerFrequency = 5;
     private bool _overlayLayoutChecked;
@@ -199,6 +200,13 @@ public class ScheduledJobWorker : BackgroundService
             }
 
             _silenceDetection.MarkRan(now);
+        }
+
+        if (_onlineMarkers.IsDue(settings.OnlineMarkersSyncTime, now))
+        {
+            var onlineMarkers = scope.ServiceProvider.GetRequiredService<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>();
+            if (await onlineMarkers.HasDailyWorkAsync()) taskQueue.QueueSyncOnlineMarkers();
+            _onlineMarkers.MarkRan(now);
         }
 
         if (_chronologySync.IsDue(settings.NightlyScanTime, now) && settings.EnableNightlyScan)

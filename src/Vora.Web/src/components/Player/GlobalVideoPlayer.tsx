@@ -21,7 +21,8 @@ import { WebVideoEngine } from './engine/WebVideoEngine';
 import { usePlaybackController } from './usePlaybackController';
 import { useStreamRecovery } from './useStreamRecovery';
 import { useMsSinceShown } from './useMsSinceShown';
-import { SKIP_PROMPT_SHOWN_MS, skipPromptKey, skipPromptVisible } from './playerPromptTiming';
+import { SKIP_PROMPT_SHOWN_MS, skipPromptBottom, skipPromptKey, skipPromptVisible } from './playerPromptTiming';
+import { useElementHeight } from './useElementHeight';
 import { useSkipPromptFocus } from './useSkipPromptFocus';
 
 const chipStyle: React.CSSProperties = {
@@ -106,6 +107,8 @@ export default function GlobalVideoPlayer() {
     const skipShownMs = useMsSinceShown(skipKey, SKIP_PROMPT_SHOWN_MS);
     const skipVisible = !isMinimized && !controller.isEnding && skipPromptVisible(skipShownMs, showControls);
     const skipButtonRef = useRef<HTMLButtonElement>(null);
+    const [bottomControlsRef, bottomControlsHeight] = useElementHeight<HTMLDivElement>();
+    const skipBottom = skipPromptBottom(showControls, bottomControlsHeight);
     useSkipPromptFocus({
         shownKey: skipVisible ? skipKey : null,
         held: showSettings || showSubtitles || showInfo,
@@ -264,14 +267,26 @@ export default function GlobalVideoPlayer() {
             )}
 
             {controller.showSkipCommercial && skipVisible && (
-                <div className="absolute bottom-32 right-12 z-[200] animate-fade-in-up">
-                    <SkipPromptButton ref={skipButtonRef} label="Skip commercial" tone="neutral" onClick={controller.skipCommercial} />
+                <div
+                    data-testid="skip-prompt"
+                    className="pointer-events-none absolute inset-x-0 z-[200] mx-auto flex w-full max-w-screen-2xl justify-end px-8 transition-[bottom] duration-300 max-md:px-4"
+                    style={{ bottom: skipBottom }}
+                >
+                    <div className="max-w-full animate-fade-in-up">
+                        <SkipPromptButton ref={skipButtonRef} label="Skip commercial" tone="neutral" onClick={controller.skipCommercial} />
+                    </div>
                 </div>
             )}
 
             {controller.activeSkipPrompt && !controller.showSkipCommercial && skipVisible && (
-                <div className="absolute bottom-32 right-12 z-[200] animate-fade-in-up">
-                    <SkipPromptButton ref={skipButtonRef} label={controller.activeSkipPrompt.label} tone="accent" onClick={controller.skipToMarker} />
+                <div
+                    data-testid="skip-prompt"
+                    className="pointer-events-none absolute inset-x-0 z-[200] mx-auto flex w-full max-w-screen-2xl justify-end px-8 transition-[bottom] duration-300 max-md:px-4"
+                    style={{ bottom: skipBottom }}
+                >
+                    <div className="max-w-full animate-fade-in-up">
+                        <SkipPromptButton ref={skipButtonRef} label={controller.activeSkipPrompt.label} tone="accent" onClick={controller.skipToMarker} />
+                    </div>
                 </div>
             )}
 
@@ -338,7 +353,7 @@ export default function GlobalVideoPlayer() {
                         </button>
                     </div>
 
-                    <div className="mx-auto w-full max-w-screen-2xl p-8 pb-12 max-md:px-4 max-md:pt-4 max-md:pb-6">
+                    <div ref={bottomControlsRef} className="mx-auto w-full max-w-screen-2xl p-8 pb-12 max-md:px-4 max-md:pt-4 max-md:pb-6">
                         <div className="mb-6 flex items-center gap-4 font-medium tabular-nums max-md:mb-4 max-md:gap-3 max-md:text-sm" style={{ color: 'var(--vora-text-primary)' }}>
                             <span>{formatTime(currentTime)}</span>
                             <VideoSeekBar mediaKey={currentMedia.id} variant="full" currentTime={currentTime} duration={duration} onSeek={seek} onPointAt={showScrubPreview}>

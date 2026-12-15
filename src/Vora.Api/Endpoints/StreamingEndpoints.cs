@@ -114,6 +114,7 @@ public static class StreamingEndpoints
         HttpContext context,
         ClaimsPrincipal user,
         IStreamManager streamManager,
+        Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager onlineMarkers,
         [FromBody] StartStreamRequest req)
     {
         try
@@ -139,6 +140,8 @@ public static class StreamingEndpoints
                 req.Capabilities,
                 req.MediaPartId,
                 context.GetClientAddress());
+
+            await onlineMarkers.FindOnPlaybackIfNeededAsync(result.Session.MediaItemId);
 
             return Results.Ok(new StartStreamResponse
             {

@@ -22,6 +22,7 @@ public class SeasonDetailsRatingsTests
         _repository,
         Substitute.For<IClientNotifier>(),
         Substitute.For<ITaskQueueManager>(),
+        Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
         Substitute.For<ISystemSettingsRepository>(),
         [],
         Options.Create(new StoragePathsOptions()),
