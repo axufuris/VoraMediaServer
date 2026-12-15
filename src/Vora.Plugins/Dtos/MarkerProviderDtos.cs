@@ -15,24 +15,22 @@ public enum MarkerLookupStatus
     Unavailable
 }
 
-public enum MarkerSharing
+public enum EpisodeNumbering
 {
-    Off,
-    HandEdited,
-    HandEditedAndDetected
+    Tvdb,
+    Tmdb
 }
 
 public class MarkerLookupQuery
 {
     public bool IsEpisode { get; set; }
-    public string? TmdbId { get; set; }
-    public string? TvdbId { get; set; }
-    public string? ImdbId { get; set; }
-    public string? TvdbEpisodeId { get; set; }
-    public bool PreferTmdbNumbering { get; set; }
+    public RemoteExternalIdsDto ExternalIds { get; set; } = new();
+    public RemoteExternalIdsDto? EpisodeIds { get; set; }
     public int? Season { get; set; }
     public int? Episode { get; set; }
+    public EpisodeNumbering Numbering { get; set; }
     public TimeSpan? Duration { get; set; }
+    public string? FilePath { get; set; }
 }
 
 public class OnlineSegment

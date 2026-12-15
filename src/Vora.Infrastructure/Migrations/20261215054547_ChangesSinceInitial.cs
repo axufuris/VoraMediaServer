@@ -667,11 +667,38 @@ DELETE FROM ""StreamSessions"" WHERE ""ExtraId"" IS NOT NULL;");
 ALTER TABLE ""MusicResumePoints"" ADD COLUMN IF NOT EXISTS ""PositionSeconds"" double precision NOT NULL DEFAULT 0;
 ALTER TABLE ""MusicResumePoints"" ADD COLUMN IF NOT EXISTS ""SourceName"" character varying(128);
 ALTER TABLE ""PodcastEpisodeProfileStates"" ADD COLUMN IF NOT EXISTS ""HiddenFromContinueListening"" boolean NOT NULL DEFAULT FALSE;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""MarkerSource"" character varying(16) NOT NULL DEFAULT 'ServerDetection';
+ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""FindMarkersOnPlayback"" boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE ""MediaItems"" ADD COLUMN IF NOT EXISTS ""OnlineMarkersCheckedAt"" timestamp with time zone;
+ALTER TABLE ""MediaItemMarkers"" ADD COLUMN IF NOT EXISTS ""SharedAt"" timestamp with time zone;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""OnlineMarkersSyncTime"" interval NOT NULL DEFAULT '03:00:00';
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""OnlineMarkersRefreshDays"" integer NOT NULL DEFAULT 30;
+
+DO $markerorigin$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'MediaItemMarkers' AND column_name = 'Origin') THEN
+        ALTER TABLE ""MediaItemMarkers"" ADD COLUMN ""Origin"" character varying(16) NOT NULL DEFAULT 'Detected';
+        UPDATE ""MediaItemMarkers"" k SET ""Origin"" = 'Manual'
+        FROM ""MediaItems"" m
+        WHERE m.""Id"" = k.""MediaItemId"" AND lower(m.""LockedFields"") LIKE '%""markers""%';
+    END IF;
+END $markerorigin$;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""OnlineMarkersRefreshDays"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""OnlineMarkersSyncTime"";
+ALTER TABLE ""MediaItemMarkers"" DROP COLUMN IF EXISTS ""SharedAt"";
+ALTER TABLE ""MediaItemMarkers"" DROP COLUMN IF EXISTS ""Origin"";
+ALTER TABLE ""MediaItems"" DROP COLUMN IF EXISTS ""OnlineMarkersCheckedAt"";
+ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""FindMarkersOnPlayback"";
+ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""MarkerSource"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""PodcastEpisodeProfileStates"" DROP COLUMN IF EXISTS ""HiddenFromContinueListening"";
 ALTER TABLE ""MusicResumePoints"" DROP COLUMN IF EXISTS ""SourceName"";

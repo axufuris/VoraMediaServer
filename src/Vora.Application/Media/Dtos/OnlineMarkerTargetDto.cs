@@ -1,34 +1,61 @@
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Media.Dtos;
 
-public class OnlineMarkerTargetDto
+public class MarkerTitleDto
 {
-    public Guid MediaItemId { get; set; }
     public bool IsEpisode { get; set; }
-    public bool IsMovie { get; set; }
-    public string? TmdbId { get; set; }
-    public string? TvdbId { get; set; }
-    public string? ImdbId { get; set; }
-    public string? EpisodeTvdbId { get; set; }
+    public RemoteExternalIdsDto ExternalIds { get; set; } = new();
+    public RemoteExternalIdsDto? EpisodeIds { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
     public TimeSpan? Duration { get; set; }
+    public string? FilePath { get; set; }
+    public EpisodeOrdering EpisodeOrder { get; set; }
+}
+
+public class OnlineMarkerTargetDto : MarkerTitleDto
+{
+    public Guid MediaItemId { get; set; }
+    public bool IsMovie { get; set; }
     public MarkerSource MarkerSource { get; set; }
     public bool FindMarkersOnPlayback { get; set; }
-    public EpisodeOrdering EpisodeOrder { get; set; }
+    public bool EnableIntroDetection { get; set; }
+    public bool EnableCreditsDetection { get; set; }
     public LibraryType LibraryType { get; set; }
     public List<string>? LockedFields { get; set; }
     public DateTime? OnlineMarkersCheckedAt { get; set; }
-    public DateTime? MarkersAnalyzedAt { get; set; }
 
     public bool LooksUpOnline =>
-        (IsMovie || IsEpisode) && LibraryType.DetectsMarkers() && MarkerSource is MarkerSource.OnlinePreferred or MarkerSource.OnlineOnly;
+        (IsMovie || IsEpisode)
+        && LibraryType.DetectsMarkers()
+        && MarkerSources.LooksOnline(MarkerSource)
+        && (EnableIntroDetection || EnableCreditsDetection);
 
     public bool AreMarkersLocked =>
         LockedFields != null && LockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+
+    public bool Wants(MarkerType type) => type switch
+    {
+        MarkerType.Intro or MarkerType.Recap => EnableIntroDetection,
+        MarkerType.Credits => EnableCreditsDetection,
+        _ => true,
+    };
+}
+
+public class LibraryMarkerSettingsDto
+{
+    public LibraryType Type { get; set; }
+    public MarkerSource MarkerSource { get; set; }
+    public bool EnableIntroDetection { get; set; }
+    public bool EnableCreditsDetection { get; set; }
+    public bool FindMarkersOnPlayback { get; set; }
+
+    public bool LooksUpOnline =>
+        Type.DetectsMarkers() && MarkerSources.LooksOnline(MarkerSource) && (EnableIntroDetection || EnableCreditsDetection);
 }
 
 public class MarkerShareCandidateDto
@@ -38,14 +65,5 @@ public class MarkerShareCandidateDto
     public MarkerType Type { get; set; }
     public TimeSpan Start { get; set; }
     public TimeSpan End { get; set; }
-    public MarkerOrigin Origin { get; set; }
-    public bool IsEpisode { get; set; }
-    public string? TmdbId { get; set; }
-    public string? TvdbId { get; set; }
-    public string? ImdbId { get; set; }
-    public string? EpisodeTvdbId { get; set; }
-    public int? SeasonNumber { get; set; }
-    public int? EpisodeNumber { get; set; }
-    public TimeSpan? Duration { get; set; }
-    public EpisodeOrdering EpisodeOrder { get; set; }
+    public MarkerTitleDto Title { get; set; } = new();
 }

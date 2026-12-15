@@ -10,11 +10,6 @@ export interface MarkerSourceOption {
 
 export const MARKER_SOURCES: readonly MarkerSourceOption[] = [
     {
-        value: 'Off',
-        label: 'Off',
-        help: 'No markers are looked for, online or on this server. Markers already saved stay until you delete them from Marker coverage.',
-    },
-    {
         value: 'ServerDetection',
         label: 'Detect on this server',
         help: 'Intros and credits come from chapters, audio fingerprints and silence and black frames, using this server’s CPU or GPU. Nothing is sent anywhere.',

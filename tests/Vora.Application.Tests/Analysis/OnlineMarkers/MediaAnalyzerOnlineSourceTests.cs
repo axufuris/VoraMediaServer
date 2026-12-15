@@ -72,6 +72,9 @@ public class MediaAnalyzerOnlineSourceTests
     private static MediaItemMarker Online(MarkerType type, double start, double end) =>
         new() { Type = type, Start = TimeSpan.FromSeconds(start), End = TimeSpan.FromSeconds(end), Origin = MarkerOrigin.Online };
 
+    private static MediaItemMarker HandEdited(MarkerType type, double start, double end) =>
+        new() { Type = type, Start = TimeSpan.FromSeconds(start), End = TimeSpan.FromSeconds(end), Origin = MarkerOrigin.Manual };
+
     [Fact]
     public async Task Online_intro_and_credits_mean_no_decode_at_all()
     {
@@ -115,27 +118,51 @@ public class MediaAnalyzerOnlineSourceTests
     }
 
     [Fact]
-    public async Task Off_skips_the_scheduled_run_but_an_admin_analyze_still_detects()
+    public async Task Server_detection_never_asks_online_and_replaces_detected_and_online_markers()
     {
-        Gate(MarkerSource.Off);
-
-        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
-        await _analyzer.DidNotReceiveWithAnyArgs().ReadChaptersAsync(default!, default);
+        Gate(MarkerSource.ServerDetection);
+        Stored(Online(MarkerType.Intro, 0, 75), new MediaItemMarker { Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(100), End = TimeSpan.FromMinutes(116) });
 
         await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: true, cancellationToken: TestContext.Current.CancellationToken);
-        await _analyzer.Received(1).AnalyzeSilenceDetectionsAsync(File, Arg.Any<SilenceDetectionParameters>(), Arg.Any<CancellationToken>());
+
         await _online.DidNotReceiveWithAnyArgs().LookUpAsync(default, default, default);
+        await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms => ms.All(m => m.Origin == MarkerOrigin.Detected) && ms.Count() == 2));
+    }
+
+    [Theory]
+    [InlineData(MarkerSource.ServerDetection)]
+    [InlineData(MarkerSource.OnlinePreferred)]
+    public async Task A_hand_edited_intro_survives_a_forced_analyze_and_is_not_detected_again(MarkerSource source)
+    {
+        Gate(source);
+        Stored(HandEdited(MarkerType.Intro, 4, 62));
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        _assembler.Received(1).Assemble(Arg.Is<MarkerAssemblerInput>(i => !i.DetectIntro && i.DetectCredits));
+        await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
+            ms.Count() == 2
+            && ms.Single(m => m.Type == MarkerType.Intro).Origin == MarkerOrigin.Manual
+            && ms.Single(m => m.Type == MarkerType.Intro).End == TimeSpan.FromSeconds(62)
+            && ms.Single(m => m.Type == MarkerType.Credits).Origin == MarkerOrigin.Detected));
     }
 
     [Fact]
-    public async Task Server_detection_never_asks_online_and_replaces_every_marker()
+    public async Task An_online_only_season_is_looked_up_and_stamped_analyzed_so_the_nightly_run_leaves_it()
     {
-        Gate(MarkerSource.ServerDetection);
+        var seasonId = Guid.NewGuid();
+        var episodes = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+        _media.GetProjectedAsync(seasonId, Arg.Any<Expression<Func<MediaItem, string>>>()).Returns(nameof(Season));
+        _media.GetEpisodeIdsForSeasonAsync(seasonId).Returns(episodes);
+        _media.GetProjectedAsync(episodes[0], Arg.Any<Expression<Func<MediaItem, MarkerSource?>>>()).Returns(MarkerSource.OnlineOnly);
+        _media.GetSeasonEpisodesToLookUpOnlineAsync(seasonId).Returns(episodes);
 
-        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: true, cancellationToken: TestContext.Current.CancellationToken);
+        await _manager.TriggerMediaItemSilenceDetectionAsync(seasonId, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
 
-        await _online.DidNotReceiveWithAnyArgs().LookUpAsync(default, default, default);
-        await _media.DidNotReceive().GetMarkersAsync(_id);
-        await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms => ms.All(m => m.Origin == MarkerOrigin.Detected) && ms.Count() == 2));
+        await _online.Received(1).LookUpAsync(episodes[0], false, Arg.Any<CancellationToken>());
+        await _online.Received(1).LookUpAsync(episodes[1], false, Arg.Any<CancellationToken>());
+        await _media.Received(1).SetSeasonMarkersAnalyzedAtAsync(seasonId, Arg.Any<DateTime>());
+        await _media.DidNotReceiveWithAnyArgs().GetSeasonFingerprintInputsAsync(default);
+        await _media.DidNotReceiveWithAnyArgs().GetMarkerDetectionGateAsync(default);
     }
 }

@@ -30,6 +30,8 @@ export interface ServerSettings {
     scanIgnoredFolders: string[];
     runDetections: number;
     detectionScheduleTime: string;
+    onlineMarkersSyncTime: string;
+    onlineMarkersRefreshDays: number;
     silenceThresholdOffsetDb: number;
     silenceMinDurationMovieSec: number;
     silenceMinDurationEpisodeSec: number;

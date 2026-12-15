@@ -378,10 +378,9 @@ export default function CreateLibrary() {
                     {showVideoOptions && (
                         <SkipMarkerFields
                             source={library.markerSource}
-                            findOnPlayback={library.findMarkersOnPlayback}
                             serverId={serverId}
                             onSourceChange={source => handleChange('markerSource', source)}
-                            onFindOnPlaybackChange={find => handleChange('findMarkersOnPlayback', find)}
+                            findOnPlaybackSwitch={<Checkbox checked={library.findMarkersOnPlayback} onChange={v => handleChange('findMarkersOnPlayback', v)} label="Look up markers when a title that hasn’t been looked up yet starts playing" />}
                         />
                     )}
 

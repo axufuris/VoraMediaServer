@@ -11,6 +11,7 @@ using Vora.Application.Subtitles;
 using Vora.Domain.Entities.Common;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
 using Vora.Infrastructure.Persistence;
 
 namespace Vora.Infrastructure.Backups.Sections;
@@ -162,11 +163,15 @@ public sealed class MediaEditsBackupSection : IBackupSection
             .ToListAsync(ct))
             .ToLookup(d => d.ItemId);
 
-        var extraIds = uploads.Select(g => g.Key).Concat(downloads.Select(g => g.Key)).Where(id => !items.ContainsKey(id)).Distinct().ToList();
+        var handEditedIds = await _db.MediaItemMarkers.AsNoTracking().Where(k => k.Origin == MarkerOrigin.Manual).Select(k => k.MediaItemId).Distinct().ToListAsync(ct);
+        var extraIds = uploads.Select(g => g.Key).Concat(downloads.Select(g => g.Key)).Concat(handEditedIds).Where(id => !items.ContainsKey(id)).Distinct().ToList();
         foreach (var item in await _db.MediaItems.AsNoTracking().Where(m => extraIds.Contains(m.Id)).ToListAsync(ct)) items[item.Id] = item;
 
         var markerIds = items.Values.Where(m => m.IsLocked(MarkersLock)).Select(m => m.Id).ToList();
-        var markers = (await _db.MediaItemMarkers.AsNoTracking().Where(k => markerIds.Contains(k.MediaItemId)).ToListAsync(ct)).ToLookup(k => k.MediaItemId);
+        var markers = (await _db.MediaItemMarkers.AsNoTracking()
+                .Where(k => markerIds.Contains(k.MediaItemId) || k.Origin == MarkerOrigin.Manual)
+                .ToListAsync(ct))
+            .ToLookup(k => k.MediaItemId);
 
         var files = await FilesAsync(items.Values.ToList(), albums.Select(a => a.Id).ToList(), artists.Select(a => a.Id).ToList(), ct);
 
@@ -182,7 +187,7 @@ public sealed class MediaEditsBackupSection : IBackupSection
                 FileLeadsTo = leadsTo,
                 LockedFields = item.LockedFields,
                 Values = LockedValues(item),
-                Markers = item.IsLocked(MarkersLock) ? markers[item.Id].ToList() : null,
+                Markers = markers.Contains(item.Id) ? markers[item.Id].ToList() : null,
                 UploadedArtwork = uploads.Contains(item.Id) ? uploads[item.Id].ToList() : null,
                 Subtitles = downloads.Contains(item.Id)
                     ? downloads[item.Id].Select(d => new MediaEditSubtitle { PartFilePath = d.FilePath, Track = d.Track }).ToList()
@@ -249,7 +254,7 @@ public sealed class MediaEditsBackupSection : IBackupSection
             entity.LockedFields = entity.LockedFields.Union(record.LockedFields, StringComparer.OrdinalIgnoreCase).ToList();
             if (record.LockedFields.Contains(MediaMatchManager.MatchLock, StringComparer.OrdinalIgnoreCase)) rematched++;
 
-            if (record.Markers != null) await ReplaceMarkersAsync(target, record.Markers, ct);
+            if (record.Markers != null) await ReplaceMarkersAsync(target, record.Markers, record.LockedFields.Contains(MarkersLock, StringComparer.OrdinalIgnoreCase), ct);
             if (record.UploadedArtwork != null) await AddUploadedArtworkAsync(target, record.UploadedArtwork, ct);
             if (record.Subtitles != null) await AddSubtitlesAsync(record.Subtitles, locator, tally, ct);
         }
@@ -272,9 +277,12 @@ public sealed class MediaEditsBackupSection : IBackupSection
         item.LogoUrl = LocalArtworkAddress.Rehome(item.LogoUrl, savedAs, item.Id);
     }
 
-    private async Task ReplaceMarkersAsync(Guid itemId, List<MediaItemMarker> markers, CancellationToken ct)
+    private async Task ReplaceMarkersAsync(Guid itemId, List<MediaItemMarker> markers, bool replacesAll, CancellationToken ct)
     {
-        _db.MediaItemMarkers.RemoveRange(await _db.MediaItemMarkers.Where(k => k.MediaItemId == itemId).ToListAsync(ct));
+        var types = markers.Select(k => k.Type).ToHashSet();
+        var replaced = (await _db.MediaItemMarkers.Where(k => k.MediaItemId == itemId).ToListAsync(ct))
+            .Where(k => replacesAll || types.Contains(k.Type));
+        _db.MediaItemMarkers.RemoveRange(replaced);
         _db.MediaItemMarkers.AddRange(markers.Select(k => new MediaItemMarker
         {
             MediaItemId = itemId,

@@ -3376,6 +3376,12 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<TimeSpan>("NightlyScanTime")
                         .HasColumnType("interval");
 
+                    b.Property<int>("OnlineMarkersRefreshDays")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeSpan>("OnlineMarkersSyncTime")
+                        .HasColumnType("interval");
+
                     b.Property<bool>("PasswordSignInEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

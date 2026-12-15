@@ -29,7 +29,7 @@ public class LibraryManagerTests
         _queue = Substitute.For<ITaskQueueManager>();
         _notifier = Substitute.For<IClientNotifier>();
 
-        _manager = new LibraryManager(_repo, _services, _watcher, _queue, _notifier);
+        _manager = new LibraryManager(_repo, _services, _watcher, _queue, _notifier, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
     }
 
     private IVideoThumbnailManager WireThumbnailManager()
@@ -335,6 +335,54 @@ public class LibraryManagerTests
 
         await _repo.DidNotReceive().ForgetRatingsChecksAsync(Arg.Any<Guid>());
         _queue.DidNotReceive().QueueRefreshLibraryRatings(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTime?>());
+    }
+
+    private Vora.Domain.Entities.Library.MediaLibrary MarkedMovies(MarkerSource source)
+    {
+        var library = new Vora.Domain.Entities.Library.MediaLibrary
+        {
+            Id = Guid.NewGuid(),
+            Name = "Movies",
+            Type = LibraryType.Movie,
+            FolderPaths = new List<string> { "/media/movies" },
+            MarkerSource = source,
+            EnableIntroDetection = true,
+        };
+        _repo.GetForUpdateAsync(library.Id).Returns(library);
+        return library;
+    }
+
+    private Task SaveMarkersAsync(Vora.Domain.Entities.Library.MediaLibrary library, MarkerSource source, bool credits) =>
+        _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest
+        {
+            Name = "Movies", FolderPaths = new List<string> { "/media/movies" },
+            MarkerSource = source, EnableIntroDetection = true, EnableCreditsDetection = credits
+        });
+
+    [Theory]
+    [InlineData(MarkerSource.ServerDetection, MarkerSource.OnlinePreferred, false)]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.OnlinePreferred, true)]
+    public async Task Starting_to_look_online_or_wanting_credits_from_providers_asks_every_title_again(MarkerSource before, MarkerSource after, bool credits)
+    {
+        var library = MarkedMovies(before);
+
+        await SaveMarkersAsync(library, after, credits);
+
+        await _repo.Received(1).ForgetOnlineMarkerChecksAsync(library.Id);
+        _queue.Received(1).QueueSyncOnlineMarkers(library.Id, "Movies");
+    }
+
+    [Theory]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.OnlineOnly, false)]
+    [InlineData(MarkerSource.OnlinePreferred, MarkerSource.ServerDetection, true)]
+    public async Task Saving_an_online_library_with_no_new_kind_or_leaving_online_asks_nothing_again(MarkerSource before, MarkerSource after, bool credits)
+    {
+        var library = MarkedMovies(before);
+
+        await SaveMarkersAsync(library, after, credits);
+
+        await _repo.DidNotReceive().ForgetOnlineMarkerChecksAsync(Arg.Any<Guid>());
+        _queue.DidNotReceiveWithAnyArgs().QueueSyncOnlineMarkers(default, default);
     }
 
     [Fact]

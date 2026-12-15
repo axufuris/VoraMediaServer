@@ -720,7 +720,7 @@ in addition to the keys shown.
 | `imdb_chronology` | IMDB Community Lists | — |
 | `itunes_podcast_discovery` | iTunes Podcast Discovery | — |
 | `opensubtitles_search` | OpenSubtitles | `api_key`, `auth_mode`, `username`, `password`, `default_languages` |
-| `theintrodb_markers` | TheIntroDB (skip markers) | `api_key`, `allow_sharing`, `share_detected`, `priority`, `min_confidence`, `refresh_days`, `sync_time` |
+| `theintrodb_markers` | TheIntroDB (skip markers) | `api_key`, `allow_sharing`, `min_confidence` |
 | `openai_recommendations` | AI Smart Recommendations (holds the AI connection for every AI feature) | `base_url`, `api_key`, `chat_model`, `collections_model`, `music_playlists_model`, `embedding_model`, `schedule_time`, `monthly_token_limit` |
 | `local_imagesharp_overlays` | Vora Native Overlays | `enable_schedule`, `schedule_time` |
 | `local_metadata` | Local Assets (NFO & Images) | — |

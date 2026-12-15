@@ -11,7 +11,7 @@ using Vora.Plugins.Interfaces;
 
 namespace Vora.Plugins.Providers.TheIntroDb;
 
-public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
+public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPluginConnectionTest
 {
     public const string HttpClientName = "TheIntroDb";
     public const string PluginId = "theintrodb_markers";
@@ -20,10 +20,6 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
     public const string ApiKeySetting = "api_key";
     public const string MinimumConfidenceSetting = "min_confidence";
     public const string AllowSharingSetting = "allow_sharing";
-    public const string ShareDetectedSetting = "share_detected";
-    public const string PrioritySetting = "priority";
-    public const string RefreshDaysSetting = "refresh_days";
-    public const string SyncTimeSetting = "sync_time";
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -34,7 +30,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
     public string Id => PluginId;
     public string Name => "TheIntroDB";
     public string Version => "1.0.0";
-    public string Description => "Community intro, recap, credits and preview markers from TheIntroDB.org, looked up by TMDB, TVDB or IMDb id.";
+    public string Description => "Community intro, recap, credits and preview markers from TheIntroDB.org, looked up by TMDB, TVDB or IMDb id. Used only by libraries whose Marker source in Manage Library is set to an online choice.";
     public bool IsSystemPlugin => true;
     public string Type => "SkipMarkers";
     public string DeveloperName => "TheIntroDB";
@@ -57,7 +53,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
             Label = "API Key",
             Type = "password",
             Placeholder = "Optional",
-            Description = "Optional for looking markers up, required for sharing. A key raises the limits from 30 to 120 requests per 10 seconds and from 5,000 to 100,000 lookups a day, and returns your own submissions while they wait for review. Create one at https://theintrodb.org.",
+            Description = "Optional for looking markers up, required for sharing. Without a key TheIntroDB answers 30 requests every 10 seconds and 2,000 title lookups a day; a key raises both and returns your own submissions while they wait for review. Create one at https://theintrodb.org.",
         },
         new PluginSettingDefinitionDto
         {
@@ -65,23 +61,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
             Label = "Allow sharing markers with this provider",
             Type = "boolean",
             DefaultValue = "false",
-            Description = "Sends intros, recaps, credits and previews an admin edits by hand in Edit markers. Needs an API key.",
-        },
-        new PluginSettingDefinitionDto
-        {
-            Key = ShareDetectedSetting,
-            Label = "Automatically share detected intros and credits",
-            Type = "boolean",
-            DefaultValue = "false",
-            Description = "Also sends intros and credits this server found from chapters, audio fingerprints or silence and black frames. Only with sharing allowed.",
-        },
-        new PluginSettingDefinitionDto
-        {
-            Key = PrioritySetting,
-            Label = "Provider priority",
-            Type = "number",
-            DefaultValue = "100",
-            Description = "When several marker providers answer, the lower number is asked first and its markers win.",
+            Description = "Sends the intros, recaps, credits and previews you correct by hand in Edit markers, so other servers get them too. Markers this server detects are never sent. Needs an API key.",
         },
         new PluginSettingDefinitionDto
         {
@@ -91,23 +71,6 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
             DefaultValue = "0",
             Description = "Ignore markers TheIntroDB is less sure of, so another provider or this server's detection can take over. 0 uses all markers.",
         },
-        new PluginSettingDefinitionDto
-        {
-            Key = RefreshDaysSetting,
-            Label = "Refresh after (days)",
-            Type = "number",
-            DefaultValue = "30",
-            Description = "How often the Sync online markers task asks again about a title, to pick up corrected submissions. 0 never asks again.",
-        },
-        new PluginSettingDefinitionDto
-        {
-            Key = SyncTimeSetting,
-            Label = "Sync time",
-            Type = "text",
-            DefaultValue = "03:00",
-            Placeholder = "03:00",
-            Description = "When the daily Sync online markers task runs, in the server's schedule time zone. It fetches missing markers and shares markers waiting to be sent.",
-        },
     ];
 
     public async Task<MarkerLookupResult> FindMarkersAsync(MarkerLookupQuery query, CancellationToken cancellationToken = default)
@@ -116,8 +79,9 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
         if (address == null) return MarkerLookupResult.NotFound();
         if (TheIntroDbRateGate.IsParked(DateTime.UtcNow)) return MarkerLookupResult.Unavailable();
 
-        var apiKey = await GetSettingAsync(ApiKeySetting);
-        var minimumConfidence = ParsePercent(await GetSettingAsync(MinimumConfidenceSetting));
+        var settings = await GetSettingsAsync(ApiKeySetting, MinimumConfidenceSetting);
+        var apiKey = settings[0];
+        var minimumConfidence = ParsePercent(settings[1]);
 
         try
         {
@@ -154,16 +118,15 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
         }
     }
 
-    public async Task<MarkerSharing> GetSharingAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> IsSharingAsync(CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(await GetSettingAsync(ApiKeySetting))) return MarkerSharing.Off;
-        if (!IsOn(await GetSettingAsync(AllowSharingSetting))) return MarkerSharing.Off;
-        return IsOn(await GetSettingAsync(ShareDetectedSetting)) ? MarkerSharing.HandEditedAndDetected : MarkerSharing.HandEdited;
+        var settings = await GetSettingsAsync(AllowSharingSetting, ApiKeySetting);
+        return IsOn(settings[0]) && !string.IsNullOrWhiteSpace(settings[1]);
     }
 
     public async Task<MarkerShareStatus> ShareMarkerAsync(MarkerShareRequest request, CancellationToken cancellationToken = default)
     {
-        var apiKey = await GetSettingAsync(ApiKeySetting);
+        var apiKey = (await GetSettingsAsync(ApiKeySetting))[0];
         if (string.IsNullOrWhiteSpace(apiKey)) return MarkerShareStatus.Unavailable;
 
         var payload = TheIntroDbRequests.Submission(request);
@@ -253,11 +216,13 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IPluginConnectionTest
 
     private static string Shorten(string text) => text.Length > 300 ? text[..300] : text;
 
-    private async Task<string?> GetSettingAsync(string key)
+    private async Task<string?[]> GetSettingsAsync(params string[] keys)
     {
         using var scope = _scopeFactory.CreateScope();
         var settings = scope.ServiceProvider.GetRequiredService<IPluginSettingsProvider>();
-        return await settings.GetSettingAsync(PluginId, key);
+        var values = new string?[keys.Length];
+        for (var i = 0; i < keys.Length; i++) values[i] = await settings.GetSettingAsync(PluginId, keys[i]);
+        return values;
     }
 }
 

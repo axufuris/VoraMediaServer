@@ -16,7 +16,7 @@ Id (Guid), MediaItemId (Guid, FK + cascade), Type (enum string), Start (TimeSpan
 
 ## Detection pipeline
 
-Which of this runs for a library is its **Marker source**: this server only (the default), off, online first, or online only. Online markers from TheIntroDB and the way they merge with detected ones are in `docs/online-markers.md`.
+Which of this runs for a library is its **Marker source**: this server only (the default), online first, or online only. Online markers from TheIntroDB and the way they merge with detected ones are in `docs/online-markers.md`.
 
 `MediaAnalyzerManager.TriggerMediaItemSilenceDetectionAsync` runs the pipeline. Trigger sources: schedule (`DetectionTrigger.OnSchedule` / `OnAdditionAndSchedule`), media-add hook, or an admin "Analyze media" click on the per-item page (always force-runs regardless of the trigger setting).
 
@@ -83,6 +83,8 @@ The post-pass runs as an in-memory pass plus at most N small writes per season �
 Admins can edit markers by hand from the per-item ⋯ menu → "Edit markers" (`MarkerEditorModal`). The modal loads the current markers + lock state, lets you add/edit/delete markers, change types, set start/end as HH:MM:SS, and assign `Order` to `CreditsScene` markers. Saves go through `PUT /api/media/{id}/markers`, which atomically replaces the marker set via `ReplaceMarkersAsync` and fires `MediaAnalysisUpdated` so any open page refreshes live.
 
 The lock mechanism reuses the existing `LockableEntity.LockedFields` list: when `"Markers"` is present, automatic re-analysis skips that item. Specifically `MediaAnalyzerManager.RunMediaItemSilenceDetectionAsync` and `FinalizeSeasonMarkersAsync` both check `AreMarkersLockedAsync` early and bail out, so neither per-item detection nor the season cluster snap can overwrite manual edits. Toggle the lock from the editor — `PUT /api/media/{id}/markers/lock`. Admin "Analyze media" clicks still force-run, but they respect the lock too; admins must unlock first if they really want to re-detect a locked item.
+
+A marker saved from the editor is `Manual` (`MediaItemMarker.Origin`) unless it matches what was there to half a second. Detection keeps `Manual` markers on an unlocked title too, in every library, and decodes only for the kinds they leave open (`OnlineMarkerMerge.KeptFromDetection`), so correcting one intro no longer needs the lock to survive a Re-analyze.
 
 ## Player UX
 

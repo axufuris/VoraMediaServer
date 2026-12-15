@@ -5,15 +5,17 @@ namespace Vora.Application.Tests.Analysis.OnlineMarkers;
 
 public class TheIntroDbRequestsTests
 {
+    private static RemoteExternalIdsDto Ids(string? tmdb = null, string? tvdb = null, string? imdb = null) =>
+        new() { TmdbId = tmdb, TvdbId = tvdb, ImdbId = imdb };
+
     [Fact]
     public void A_movie_is_looked_up_by_its_tmdb_id_with_its_length()
     {
         var address = TheIntroDbRequests.MediaAddress(new MarkerLookupQuery
         {
-            TmdbId = "329865",
-            TvdbId = "123",
-            ImdbId = "tt2543164",
+            ExternalIds = Ids("329865", "123", "tt2543164"),
             Duration = TimeSpan.FromMinutes(116),
+            FilePath = "/media/Movies/Arrival (2016)/Arrival (2016).mkv",
         });
 
         address.Should().Be("media?tmdb_id=329865&duration_ms=6960000&details=true");
@@ -25,9 +27,8 @@ public class TheIntroDbRequestsTests
         var address = TheIntroDbRequests.MediaAddress(new MarkerLookupQuery
         {
             IsEpisode = true,
-            TmdbId = "1399",
-            TvdbId = "121361",
-            TvdbEpisodeId = "3254641",
+            ExternalIds = Ids("1399", "121361"),
+            EpisodeIds = Ids(tvdb: "3254641"),
             Season = 1,
             Episode = 2,
         });
@@ -41,10 +42,9 @@ public class TheIntroDbRequestsTests
         var address = TheIntroDbRequests.MediaAddress(new MarkerLookupQuery
         {
             IsEpisode = true,
-            TmdbId = "1399",
-            TvdbId = "121361",
-            TvdbEpisodeId = "3254641",
-            PreferTmdbNumbering = true,
+            ExternalIds = Ids("1399", "121361"),
+            EpisodeIds = Ids(tvdb: "3254641"),
+            Numbering = EpisodeNumbering.Tmdb,
             Season = 1,
             Episode = 2,
         });
@@ -55,10 +55,10 @@ public class TheIntroDbRequestsTests
     [Fact]
     public void A_title_with_only_an_imdb_id_is_looked_up_by_it_and_one_with_no_id_is_not_looked_up()
     {
-        TheIntroDbRequests.MediaAddress(new MarkerLookupQuery { ImdbId = "tt0111161" })
+        TheIntroDbRequests.MediaAddress(new MarkerLookupQuery { ExternalIds = Ids(imdb: "tt0111161") })
             .Should().Be("media?imdb_id=tt0111161&details=true");
-        TheIntroDbRequests.MediaAddress(new MarkerLookupQuery { TmdbId = "not-a-number" }).Should().BeNull();
-        TheIntroDbRequests.MediaAddress(new MarkerLookupQuery { IsEpisode = true, TmdbId = "1399", Season = 1 }).Should().BeNull();
+        TheIntroDbRequests.MediaAddress(new MarkerLookupQuery { ExternalIds = Ids("not-a-number") }).Should().BeNull();
+        TheIntroDbRequests.MediaAddress(new MarkerLookupQuery { IsEpisode = true, ExternalIds = Ids("1399"), Season = 1 }).Should().BeNull();
     }
 
     [Fact]
@@ -97,7 +97,15 @@ public class TheIntroDbRequestsTests
     [Fact]
     public void A_shared_intro_from_the_start_is_sent_with_no_start_and_credits_to_the_end_with_no_end()
     {
-        var media = new MarkerLookupQuery { IsEpisode = true, TvdbId = "121361", TmdbId = "1399", TvdbEpisodeId = "3254641", Season = 1, Episode = 2, Duration = TimeSpan.FromMinutes(55) };
+        var media = new MarkerLookupQuery
+        {
+            IsEpisode = true,
+            ExternalIds = Ids("1399", "121361"),
+            EpisodeIds = Ids(tvdb: "3254641"),
+            Season = 1,
+            Episode = 2,
+            Duration = TimeSpan.FromMinutes(55),
+        };
 
         var intro = TheIntroDbRequests.Submission(new MarkerShareRequest { Media = media, Segment = new OnlineSegment { Type = OnlineSegmentType.Intro, Start = TimeSpan.Zero, End = TimeSpan.FromSeconds(90) } });
         var credits = TheIntroDbRequests.Submission(new MarkerShareRequest { Media = media, Segment = new OnlineSegment { Type = OnlineSegmentType.Credits, Start = TimeSpan.FromMinutes(53), End = null } });
@@ -114,15 +122,13 @@ public class TheIntroDbRequestsTests
             StartMs = null,
             EndMs = 90_000,
         });
-        credits!.StartMs.Should().Be(3_180_000);
-        credits.EndMs.Should().BeNull();
-        credits.Segment.Should().Be("credits");
+        credits.Should().BeEquivalentTo(new { Segment = "credits", StartMs = 3_180_000L, EndMs = (long?)null });
     }
 
     [Fact]
     public void A_movie_is_shared_by_its_tmdb_id_and_an_intro_with_no_end_is_not_shared()
     {
-        var movie = new MarkerLookupQuery { TmdbId = "329865", TvdbId = "555" };
+        var movie = new MarkerLookupQuery { ExternalIds = Ids("329865", "555") };
 
         TheIntroDbRequests.Submission(new MarkerShareRequest { Media = movie, Segment = new OnlineSegment { Type = OnlineSegmentType.Credits, Start = TimeSpan.FromMinutes(100), End = TimeSpan.FromMinutes(110) } })
             .Should().BeEquivalentTo(new { Type = "movie", TmdbId = 329865L, TvdbId = (long?)null, Season = (int?)null });

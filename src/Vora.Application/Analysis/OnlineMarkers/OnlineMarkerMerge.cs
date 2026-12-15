@@ -62,14 +62,13 @@ public static class OnlineMarkerMerge
 
     public static List<MediaItemMarker> WithDetected(IReadOnlyList<MediaItemMarker> stored, IReadOnlyList<MediaItemMarker> detected, bool keepOnline)
     {
-        if (!keepOnline) return Ordered(detected);
-        var kept = stored.Where(m => m.Origin == MarkerOrigin.Online).ToList();
+        var kept = KeptFromDetection(stored, keepOnline);
         var keptTypes = kept.Select(m => m.Type).ToHashSet();
         return Ordered(kept.Concat(detected.Where(m => !keptTypes.Contains(m.Type))));
     }
 
-    public static bool Has(IEnumerable<MediaItemMarker> markers, MarkerType type, MarkerOrigin origin) =>
-        markers.Any(m => m.Type == type && m.Origin == origin);
+    public static List<MediaItemMarker> KeptFromDetection(IEnumerable<MediaItemMarker> stored, bool keepOnline) =>
+        stored.Where(m => m.Origin == MarkerOrigin.Manual || (keepOnline && m.Origin == MarkerOrigin.Online)).ToList();
 
     private static List<MediaItemMarker> Ordered(IEnumerable<MediaItemMarker> markers) =>
         markers.OrderBy(m => m.Start).ThenBy(m => m.Type).ToList();

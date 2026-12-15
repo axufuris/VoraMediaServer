@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 
 namespace Vora.Plugins.Providers.TheIntroDb;
@@ -6,9 +7,11 @@ public static class TheIntroDbRateGate
 {
     private static readonly TimeSpan AnonymousSpacing = TimeSpan.FromMilliseconds(400);
     private static readonly TimeSpan AuthenticatedSpacing = TimeSpan.FromMilliseconds(100);
-    private static readonly TimeSpan DefaultPark = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan DefaultPark = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan DailyLimitPark = TimeSpan.FromHours(1);
     private static readonly TimeSpan LongestPark = TimeSpan.FromHours(24);
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static readonly string[] DailyLimits = ["X-UsageLimit-SpecificMedia", "X-UsageLimit"];
 
     private static DateTime _lastSentUtc = DateTime.MinValue;
     private static DateTime _parkedUntilUtc = DateTime.MinValue;
@@ -40,10 +43,16 @@ public static class TheIntroDbRateGate
 
     public static TimeSpan ParkFor(HttpResponseHeaders headers)
     {
-        var seconds = Seconds(headers, "X-UsageLimit-Reset") ?? Seconds(headers, "X-RateLimit-Reset");
-        if (seconds is { } s && s > 0) return Clamp(TimeSpan.FromSeconds(s));
         if (headers.RetryAfter?.Delta is { } delta) return Clamp(delta);
         if (headers.RetryAfter?.Date is { } date) return Clamp(date.UtcDateTime - DateTime.UtcNow);
+
+        foreach (var limit in DailyLimits)
+        {
+            if (!Spent(headers, limit)) continue;
+            return Number(headers, limit + "-Reset") is { } reset && reset > 0 ? Clamp(TimeSpan.FromSeconds(reset)) : DailyLimitPark;
+        }
+
+        if (Spent(headers, "X-RateLimit")) return Clamp(TimeSpan.FromSeconds(Number(headers, "X-RateLimit-Reset") ?? 1));
         return DefaultPark;
     }
 
@@ -53,8 +62,10 @@ public static class TheIntroDbRateGate
         _parkedUntilUtc = DateTime.MinValue;
     }
 
-    private static int? Seconds(HttpResponseHeaders headers, string name) =>
-        headers.TryGetValues(name, out var values) && int.TryParse(values.FirstOrDefault(), out var parsed) ? parsed : null;
+    private static bool Spent(HttpResponseHeaders headers, string limit) => Number(headers, limit + "-Remaining") is <= 0;
+
+    private static long? Number(HttpResponseHeaders headers, string name) =>
+        headers.TryGetValues(name, out var values) && long.TryParse(values.FirstOrDefault(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
 
     private static TimeSpan Clamp(TimeSpan value) =>
         value < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : value > LongestPark ? LongestPark : value;

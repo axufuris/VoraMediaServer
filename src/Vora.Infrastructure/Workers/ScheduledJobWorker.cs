@@ -202,10 +202,10 @@ public class ScheduledJobWorker : BackgroundService
             _silenceDetection.MarkRan(now);
         }
 
-        var onlineMarkers = scope.ServiceProvider.GetRequiredService<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>();
-        if (await onlineMarkers.ScheduledSyncTimeAsync() is { } markerSyncTime && _onlineMarkers.IsDue(markerSyncTime, now))
+        if (_onlineMarkers.IsDue(settings.OnlineMarkersSyncTime, now))
         {
-            taskQueue.QueueSyncOnlineMarkers();
+            var onlineMarkers = scope.ServiceProvider.GetRequiredService<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>();
+            if (await onlineMarkers.HasDailyWorkAsync()) taskQueue.QueueSyncOnlineMarkers();
             _onlineMarkers.MarkRan(now);
         }
 

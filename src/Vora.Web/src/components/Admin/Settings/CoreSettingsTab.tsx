@@ -577,6 +577,36 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                 </div>
             </SettingsCard>
 
+            <SettingsCard title="Online Markers">
+                <div className="space-y-4">
+                    <p className="text-sm text-[var(--vora-text-secondary)]">
+                        For libraries whose marker source is online. Marker providers such as TheIntroDB are set up on the Plugins page.
+                    </p>
+                    <div>
+                        <FieldLabel>Daily sync time</FieldLabel>
+                        <input
+                            type="time"
+                            value={serverSettings.onlineMarkersSyncTime}
+                            onChange={e => setServerSettings({ ...serverSettings, onlineMarkersSyncTime: e.target.value })}
+                            className="vora-input w-auto"
+                        />
+                        <FieldHint>When Sync Online Markers looks up titles not asked yet, and titles asked longer ago than the setting below, then sends the markers you corrected by hand to providers that allow sharing.</FieldHint>
+                    </div>
+                    <div>
+                        <FieldLabel>Ask again after (days)</FieldLabel>
+                        <input
+                            type="number"
+                            min={0}
+                            max={365}
+                            value={serverSettings.onlineMarkersRefreshDays}
+                            onChange={e => setServerSettings({ ...serverSettings, onlineMarkersRefreshDays: Math.max(0, parseInt(e.target.value) || 0) })}
+                            className="vora-input w-32"
+                        />
+                        <FieldHint>How long before the sync asks about a title again, to pick up corrected submissions. 0 asks only once.</FieldHint>
+                    </div>
+                </div>
+            </SettingsCard>
+
             <SettingsCard title="Detection Tuning">
                 <div className="space-y-4">
                     <div>

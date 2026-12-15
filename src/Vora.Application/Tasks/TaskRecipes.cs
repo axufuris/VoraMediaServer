@@ -140,7 +140,7 @@ public static class TaskRecipes
                 queue.QueueSubtitleBackfill();
                 return true;
             case nameof(ITaskQueueManager.QueueSyncOnlineMarkers):
-                queue.QueueSyncOnlineMarkers(r.OptionalGuid("libraryId"), r.Text("libraryName"), r.Flag("forceOverride"));
+                queue.QueueSyncOnlineMarkers(r.OptionalGuid("libraryId"), r.Text("libraryName"));
                 return true;
             case nameof(ITaskQueueManager.QueueShareMarkers):
                 queue.QueueShareMarkers();

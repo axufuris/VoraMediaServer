@@ -9,14 +9,13 @@ public static class TheIntroDbRequests
     {
         var identity = Identity(query);
         if (identity == null) return null;
-        if (query.IsEpisode && (query.Season is not { } season || query.Episode is not { } episode)) return null;
-
         var parts = new List<string> { identity };
         if (query.IsEpisode)
         {
-            parts.Add($"season={query.Season!.Value.ToString(CultureInfo.InvariantCulture)}");
-            parts.Add($"episode={query.Episode!.Value.ToString(CultureInfo.InvariantCulture)}");
-            if (identity.StartsWith("tvdb_id=", StringComparison.Ordinal) && Number(query.TvdbEpisodeId) is { } episodeId)
+            if (query.Season is not { } season || query.Episode is not { } episode) return null;
+            parts.Add($"season={season.ToString(CultureInfo.InvariantCulture)}");
+            parts.Add($"episode={episode.ToString(CultureInfo.InvariantCulture)}");
+            if (identity.StartsWith("tvdb_id=", StringComparison.Ordinal) && Number(query.EpisodeIds?.TvdbId) is { } episodeId)
             {
                 parts.Add($"tvdb_episode_id={episodeId.ToString(CultureInfo.InvariantCulture)}");
             }
@@ -44,13 +43,13 @@ public static class TheIntroDbRequests
     public static TheIntroDbSubmission? Submission(MarkerShareRequest request)
     {
         var media = request.Media;
-        var tvdb = Number(media.TvdbId);
-        var tmdb = Number(media.TmdbId);
-        var imdb = string.IsNullOrWhiteSpace(media.ImdbId) ? null : media.ImdbId.Trim();
+        var tvdb = Number(media.ExternalIds.TvdbId);
+        var tmdb = Number(media.ExternalIds.TmdbId);
+        var imdb = string.IsNullOrWhiteSpace(media.ExternalIds.ImdbId) ? null : media.ExternalIds.ImdbId.Trim();
         if (tvdb == null && tmdb == null && imdb == null) return null;
         if (media.IsEpisode && (media.Season == null || media.Episode == null)) return null;
 
-        var useTmdb = tmdb != null && (tvdb == null || media.PreferTmdbNumbering || !media.IsEpisode);
+        var useTmdb = tmdb != null && (tvdb == null || media.Numbering == EpisodeNumbering.Tmdb || !media.IsEpisode);
         var submission = new TheIntroDbSubmission
         {
             Type = media.IsEpisode ? "tv" : "movie",
@@ -60,7 +59,7 @@ public static class TheIntroDbRequests
             ImdbId = tvdb == null && tmdb == null ? imdb : null,
             Season = media.IsEpisode ? media.Season : null,
             Episode = media.IsEpisode ? media.Episode : null,
-            TvdbEpisodeId = media.IsEpisode && !useTmdb && tvdb != null ? Number(media.TvdbEpisodeId) : null,
+            TvdbEpisodeId = media.IsEpisode && !useTmdb && tvdb != null ? Number(media.EpisodeIds?.TvdbId) : null,
             VideoDurationMs = DurationMs(media.Duration),
             StartMs = StartsAtBeginning(request.Segment) ? null : Milliseconds(request.Segment.Start),
             EndMs = Milliseconds(request.Segment.End),
@@ -73,13 +72,14 @@ public static class TheIntroDbRequests
 
     private static string? Identity(MarkerLookupQuery query)
     {
-        var tvdb = Number(query.TvdbId);
-        var tmdb = Number(query.TmdbId);
-        var preferTmdb = tmdb != null && (!query.IsEpisode || query.PreferTmdbNumbering || tvdb == null);
-
-        if (preferTmdb) return $"tmdb_id={tmdb!.Value.ToString(CultureInfo.InvariantCulture)}";
-        if (tvdb != null) return $"tvdb_id={tvdb.Value.ToString(CultureInfo.InvariantCulture)}";
-        if (!string.IsNullOrWhiteSpace(query.ImdbId)) return $"imdb_id={Uri.EscapeDataString(query.ImdbId.Trim())}";
+        var tvdb = Number(query.ExternalIds.TvdbId);
+        var tmdb = Number(query.ExternalIds.TmdbId);
+        if (tmdb is { } tmdbId && (!query.IsEpisode || query.Numbering == EpisodeNumbering.Tmdb || tvdb == null))
+        {
+            return $"tmdb_id={tmdbId.ToString(CultureInfo.InvariantCulture)}";
+        }
+        if (tvdb is { } tvdbId) return $"tvdb_id={tvdbId.ToString(CultureInfo.InvariantCulture)}";
+        if (!string.IsNullOrWhiteSpace(query.ExternalIds.ImdbId)) return $"imdb_id={Uri.EscapeDataString(query.ExternalIds.ImdbId.Trim())}";
         return null;
     }
 
