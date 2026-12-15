@@ -290,7 +290,7 @@ public class RequestManagerTests
     {
         var (_, request) = GivenAPendingMovieRequestAndARadarr(radarrAccepts: true);
 
-        (await _manager.ApproveRequestAsync(request.Id)).Should().BeTrue();
+        (await _manager.ApproveRequestAsync(request.Id, cancellationToken: TestContext.Current.CancellationToken)).Should().BeTrue();
 
         request.Status.Should().Be(RequestStatus.Processing);
         await _clients.Received(1).NotifyRequestQueueChangedAsync();
@@ -301,7 +301,7 @@ public class RequestManagerTests
     {
         var (_, request) = GivenAPendingMovieRequestAndARadarr(radarrAccepts: false);
 
-        (await _manager.ApproveRequestAsync(request.Id)).Should().BeFalse();
+        (await _manager.ApproveRequestAsync(request.Id, cancellationToken: TestContext.Current.CancellationToken)).Should().BeFalse();
 
         request.Status.Should().Be(RequestStatus.Pending);
         await _clients.DidNotReceive().NotifyRequestQueueChangedAsync();
@@ -384,7 +384,7 @@ public class RequestManagerTests
         (await _manager.ApproveRequestAsync(request.Id, cancellationToken: TestContext.Current.CancellationToken)).Should().BeTrue();
 
         request.Status.Should().Be(RequestStatus.Available);
-        await provider.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
+        await provider.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
         await _notifier.Received(1).NotifyRequestAvailableAsync(request, null, Arg.Any<CancellationToken>());
     }
 
@@ -408,7 +408,7 @@ public class RequestManagerTests
         added.Should().NotBeNull();
         (added?.Status).Should().Be(RequestStatus.Processing);
         (added?.AssignedServerId).Should().Be(server.Id);
-        await provider.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
+        await provider.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -464,7 +464,7 @@ public class RequestManagerTests
     public async Task Reconciling_carries_on_when_a_request_server_cannot_be_reached()
     {
         var (provider, request) = GivenAPendingMovieRequestAndARadarr(radarrAccepts: true);
-        provider.HasTitleAsync(default!, default!, default, default, default!, default!, default).ReturnsForAnyArgs<bool>(_ => throw new HttpRequestException("down"));
+        provider.HasTitleAsync(default!, default!, default, default, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs<bool>(_ => throw new HttpRequestException("down"));
         _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { NewServer("Movie") });
         _requests.GetOpenRequestsAsync().Returns(new List<MediaRequest> { request });
 

@@ -33,7 +33,7 @@ public class PasswordSignInServiceTests
 
         result.Outcome.Should().Be(PasswordSignInOutcome.SignedIn);
         result.Method.Should().Be(AuthSignInMethod.Password);
-        await _directory.DidNotReceiveWithAnyArgs().SignInAsync(default!, default!, default);
+        await _directory.DidNotReceiveWithAnyArgs().SignInAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class PasswordSignInServiceTests
 
         result.Should().BeSameAs(PasswordSignInResult.Invalid);
         await _auth.DidNotReceiveWithAnyArgs().LoginAsync(default!, default!);
-        await _directory.DidNotReceiveWithAnyArgs().SignInAsync(default!, default!, default);
+        await _directory.DidNotReceiveWithAnyArgs().SignInAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class PasswordSignInServiceTests
         LocalFails();
 
         (await _service.SignInAsync("sam@example.com", "wrong", TestContext.Current.CancellationToken)).Outcome.Should().Be(PasswordSignInOutcome.InvalidCredentials);
-        await _directory.DidNotReceiveWithAnyArgs().SignInAsync(default!, default!, default);
+        await _directory.DidNotReceiveWithAnyArgs().SignInAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]

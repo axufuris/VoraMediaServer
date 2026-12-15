@@ -69,7 +69,7 @@ public class LdapSignInManagerTests
         var result = await _manager.SignInAsync(name, password, TestContext.Current.CancellationToken);
 
         result.Outcome.Should().Be(LdapSignInOutcome.InvalidCredentials);
-        await _directory.DidNotReceiveWithAnyArgs().AuthenticateAsync(default!, default!, default!, default);
+        await _directory.DidNotReceiveWithAnyArgs().AuthenticateAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class LdapSignInManagerTests
         var result = await _manager.SignInAsync("alice", "wrong", TestContext.Current.CancellationToken);
 
         result.Should().BeSameAs(LdapSignInResult.Invalid);
-        await _signIn.DidNotReceiveWithAnyArgs().SignInAsync(default, default!, default!, default);
+        await _signIn.DidNotReceiveWithAnyArgs().SignInAsync(default, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public class LdapSignInManagerTests
 
         result.Outcome.Should().Be(LdapSignInOutcome.Refused);
         result.Message.Should().Be(LdapSignInManager.MailMissingMessage);
-        await _signIn.DidNotReceiveWithAnyArgs().SignInAsync(default, default!, default!, default);
+        await _signIn.DidNotReceiveWithAnyArgs().SignInAsync(default, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -228,7 +228,7 @@ public class LdapSignInManagerTests
         Enabled(Directory(change: p => p.LdapHost = null), Directory("two", p => p.LdapUserFilter = " "), Directory("three", p => p.LdapUserBaseDn = null));
 
         (await _manager.SignInAsync("alice", "pw", TestContext.Current.CancellationToken)).Outcome.Should().Be(LdapSignInOutcome.InvalidCredentials);
-        await _directory.DidNotReceiveWithAnyArgs().AuthenticateAsync(default!, default!, default!, default);
+        await _directory.DidNotReceiveWithAnyArgs().AuthenticateAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public class LdapSignInManagerTests
         _secrets.Unprotect(Arg.Any<string>()).Returns(_ => throw new CryptographicException("the key was not found"));
 
         (await _manager.SignInAsync("alice", "pw", TestContext.Current.CancellationToken)).Outcome.Should().Be(LdapSignInOutcome.InvalidCredentials);
-        await _directory.DidNotReceiveWithAnyArgs().AuthenticateAsync(default!, default!, default!, default);
+        await _directory.DidNotReceiveWithAnyArgs().AuthenticateAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public class LdapSignInManagerTests
 
         result!.Ok.Should().BeFalse();
         result.Message.Should().Contain("host").And.Contain("search base");
-        await _directory.DidNotReceiveWithAnyArgs().SampleAsync(default!, default);
+        await _directory.DidNotReceiveWithAnyArgs().SampleAsync(default!, TestContext.Current.CancellationToken);
     }
 
     private async Task<Application.Auth.ViewModels.LdapTestResultVM> TestAsync(LdapSampleResult sample, Action<AuthProvider>? change = null)
