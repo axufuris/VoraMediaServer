@@ -646,10 +646,13 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
                 items.Add(movie);
             }
 
+            var unsetUpcoming = new List<TvShow>();
             string[] upcoming = ["[]", "[{\"seasonNumber\":9,\"episodeNumber\":1,\"title\":\"Soon\",\"airDate\":\"2027-01-01\"}]"];
             for (var s = 0; s < 2; s++)
             {
-                var show = new TvShow { Title = $"Show {s} {tag}", LibraryId = tv.Id, UpcomingEpisodesJson = rng.Next(3) == 0 ? null : upcoming[rng.Next(2)], ServerAdminRating = AdminRating() };
+                var unset = rng.Next(3) == 0;
+                var show = new TvShow { Title = $"Show {s} {tag}", LibraryId = tv.Id, UpcomingEpisodesJson = unset ? "[]" : upcoming[rng.Next(2)], ServerAdminRating = AdminRating() };
+                if (unset) unsetUpcoming.Add(show);
                 Decorate(show, 3);
                 items.Add(show);
                 foreach (var number in Enumerable.Range(0, 4).OrderBy(_ => rng.Next()).Take(1 + rng.Next(3)))
@@ -682,6 +685,8 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
             }
 
             db.AddRange(items);
+            foreach (var show in unsetUpcoming)
+                db.Entry(show).Property(nameof(TvShow.UpcomingEpisodesJson)).CurrentValue = null;
             foreach (var item in items.Where(i => i is Movie or Episode && rng.Next(2) == 0))
                 db.Add(new UserMediaState { ProfileId = profile.Id, MediaItemId = item.Id, IsPlayed = rng.Next(2) == 0, ResumePositionSeconds = rng.Next(3) == 0 ? 0 : rng.Next(60, 5000) + 0.125 });
             foreach (var item in items.Where(_ => rng.Next(3) == 0))

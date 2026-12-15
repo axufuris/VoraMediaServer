@@ -51,9 +51,9 @@ public sealed class TranscodeDispatchTests
             File.Exists(Path.Combine(harness.Output, $"{key}_0.ts")).Should().BeTrue();
             File.ReadAllText(Path.Combine(harness.Output, $"{key}.m3u8")).Should().Contain($"{key}_14.ts");
             harness.Transcoder.IsMediaTranscoding(key).Should().BeTrue();
-            harness.Transcoder.GetStatus(key)!.VideoEncoder.Should().Be("libx264");
+            (harness.Transcoder.GetStatus(key)?.VideoEncoder).Should().Be("libx264");
             FFmpegTranscodeService.RunningEncodes(Guid.Empty).Should().HaveSameCount(FFmpegTranscodeService.RunningEncodes(key), "a worker's encode is not one of the server's");
-            await harness.Slots.DidNotReceiveWithAnyArgs().HoldAsync(default);
+            await harness.Slots.DidNotReceiveWithAnyArgs().HoldAsync(TestContext.Current.CancellationToken);
             harness.Slots.DidNotReceiveWithAnyArgs().Assign(default, default, default, default);
             harness.Messages.Should().Contain($"The transcode of {key} goes to transcode worker node-a on a CPU slot.");
             harness.Messages.Should().Contain(message => message.StartsWith($"FFmpeg transcode launched for {key} startSegment=0 on transcode worker node-a with the CPU: ffmpeg -i ", StringComparison.Ordinal));
