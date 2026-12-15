@@ -413,4 +413,26 @@ public class UserManagerTests
         var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input));
         return Convert.ToBase64String(bytes);
     }
+
+    [Fact]
+    public async Task A_client_settings_save_keeps_the_playback_keys_it_leaves_out()
+    {
+        var profileId = Guid.NewGuid();
+        _repo.GetProfileDevicePlaybackPrefsAsync(profileId, "tv").Returns("""{"bitrate":4,"continueWatchingTiles":"Wide"}""");
+
+        await _manager.SaveProfileDeviceSettingsAsync(profileId, "tv", """{"bitrate":8}""", null);
+
+        await _repo.Received(1).SaveProfileDeviceSettingsAsync(profileId, "tv", """{"bitrate":8,"continueWatchingTiles":"Wide"}""", null);
+    }
+
+    [Fact]
+    public async Task A_client_settings_save_without_playback_leaves_the_playback_alone()
+    {
+        var profileId = Guid.NewGuid();
+
+        await _manager.SaveProfileDeviceSettingsAsync(profileId, "tv", null, """{"enabledProviders":[]}""");
+
+        await _repo.DidNotReceive().GetProfileDevicePlaybackPrefsAsync(Arg.Any<Guid>(), Arg.Any<string>());
+        await _repo.Received(1).SaveProfileDeviceSettingsAsync(profileId, "tv", null, """{"enabledProviders":[]}""");
+    }
 }

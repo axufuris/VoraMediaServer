@@ -53,7 +53,9 @@ it('saves a 5.1 override for this profile and device', async () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     const saved = localStorage.getItem('playback_prefs_profile_device');
     expect(saved && JSON.parse(saved).maxAudioChannels).toBe(6);
-    expect(profileDeviceSettingsService.saveClientSettings).toHaveBeenCalledWith('profile', 'device', { playbackPrefs: saved }, 'server');
+    const { continueWatchingTiles, ...pinned } = JSON.parse(saved ?? '{}');
+    expect(continueWatchingTiles).toBe('Posters');
+    expect(profileDeviceSettingsService.saveClientSettings).toHaveBeenCalledWith('profile', 'device', { playbackPrefs: JSON.stringify(pinned) }, 'server');
 });
 
 it('offers the steps, back 10 seconds, forward 30 and 5% until changed', () => {
@@ -78,8 +80,39 @@ it('saves the steps with the other playback settings and keeps the existing ones
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
 
     const saved = JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}');
-    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 10, autoPlayTrailers: true });
-    expect(JSON.parse(vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs ?? '{}')).toEqual(saved);
+    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 10, autoPlayTrailers: true, continueWatchingTiles: 'Posters' });
+    const { continueWatchingTiles, ...pinned } = saved;
+    expect(continueWatchingTiles).toBe('Posters');
+    expect(JSON.parse(vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs ?? '{}')).toEqual(pinned);
+});
+
+it('sends the Continue Watching tiles only once they are picked here, so until then the device follows the server', async () => {
+    localStorage.setItem(StorageKeys.deviceId, 'device');
+    const onSaved = vi.fn();
+    renderTab(<PlaybackTab activeProfileId="profile" serverId="server" onSaved={onSaved} />);
+    expect(screen.getByLabelText('Tiles')).toHaveValue('Posters');
+
+    fireEvent.change(screen.getByLabelText('Tiles'), { target: { value: 'Wide' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+
+    const sent = vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs;
+    expect(JSON.parse(sent ?? '{}').continueWatchingTiles).toBe('Wide');
+    expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}').continueWatchingTiles).toBe('Wide');
+
+    fireEvent.change(screen.getByLabelText('Skip back'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+
+    expect(JSON.parse(vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[1][2].playbackPrefs ?? '{}')).not.toHaveProperty('continueWatchingTiles');
+});
+
+it('shows wide tiles when the server says this device draws them', async () => {
+    localStorage.setItem(StorageKeys.deviceId, 'device');
+    localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, autoPlayTrailers: true, continueWatchingTiles: 'Wide' }));
+    renderTab(<PlaybackTab activeProfileId="profile" onSaved={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByLabelText('Tiles')).toHaveValue('Wide'));
 });
 
 it('saves trailers switched off for this profile and device with the other playback settings', async () => {

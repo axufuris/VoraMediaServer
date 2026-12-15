@@ -185,3 +185,28 @@ describe('HomePage on a second server', () => {
         expect(screen.queryByText('Recently Added Movies & Shows')).toBeNull();
     });
 });
+
+describe('how Continue Watching is drawn on this device', () => {
+    const episode: ContinueWatchingItem = {
+        id: 'e1', title: 'Jinchu', type: 'Episode', tvShowTitle: 'Shogun', seasonNumber: 1, episodeNumber: 3,
+        posterUrl: '/show-poster.jpg', backgroundUrl: '/show-backdrop.jpg', stillUrl: '/still.jpg', resumePositionSeconds: 600, durationSeconds: 3000,
+    };
+
+    it('draws posters on a device that has not been told otherwise', async () => {
+        mocks.getContinueWatching.mockResolvedValue([episode]);
+        render(page(sidebar([])));
+
+        expect((await screen.findByAltText('Shogun')).getAttribute('src')).toBe('/show-poster.jpg');
+    });
+
+    it("draws the episode's own still on a wide tile when this device uses wide tiles", async () => {
+        localStorage.setItem('playback_prefs_profile-1_device-1', JSON.stringify({ continueWatchingTiles: 'Wide' }));
+        mocks.getContinueWatching.mockResolvedValue([episode]);
+        render(page(sidebar([])));
+
+        const art = await screen.findByAltText('Shogun');
+        expect(art.getAttribute('src')).toBe('/still.jpg');
+        expect(art.parentElement?.style.aspectRatio).toBe('16 / 9');
+        expect(screen.getByText('Jinchu')).toBeTruthy();
+    });
+});

@@ -12,8 +12,8 @@ import { useMenuTrigger } from '../../../hooks/useMenuTrigger';
 import type { MenuPoint } from './menuEntries';
 
 export type MediaCardShape = 'poster' | 'still' | 'square' | 'circle';
-export type MediaCardSize = 'xs' | 'sm' | 'md' | 'lg';
-export type MediaCardImageFit = 'cover' | 'contain';
+export type MediaCardSize = 'xs' | 'sm' | 'md' | 'lg' | 'video';
+export type MediaCardImageFit = 'cover' | 'contain' | 'portrait';
 
 export interface MediaCardProps {
     item?: PosterCaptionItem;
@@ -23,7 +23,8 @@ export interface MediaCardProps {
     captionExtra?: ReactNode;
     imageUrl?: string | null;
     // 'contain' draws the whole image inset on the card's surface, for channel
-    // and station logos that a crop would cut in half.
+    // and station logos that a crop would cut in half. 'portrait' draws a
+    // poster at the full height of a wide tile over a blurred copy of itself.
     imageFit?: MediaCardImageFit;
     // Loads imageUrl as-is instead of through the server's resize cache, which
     // only fetches from known artwork hosts. Podcast feeds and IPTV playlists
@@ -83,6 +84,7 @@ const WIDTH_VAR: Record<MediaCardSize, string> = {
     sm: 'var(--vora-card-w-sm)',
     md: 'var(--vora-card-w-md)',
     lg: 'var(--vora-card-w-lg)',
+    video: 'var(--vora-video-w)',
 };
 
 const THUMB_WIDTH: Record<MediaCardShape, number> = {
@@ -91,6 +93,9 @@ const THUMB_WIDTH: Record<MediaCardShape, number> = {
     square: 360,
     circle: 240,
 };
+
+const posterSrc = (imageUrl: string, uncached?: boolean) =>
+    uncached ? secureImageUrl(imageUrl, 'poster') : thumbUrl(imageUrl, THUMB_WIDTH.poster);
 
 // The single media tile used everywhere in the client: home rails, discover
 // rows, library and collection grids, recommendation rows, watchlist, search.
@@ -167,6 +172,18 @@ export default function MediaCard({
             >
                 {mosaic ? (
                     <ArtMosaic urls={mosaic} className="opacity-80 transition-opacity group-hover:opacity-100" />
+                ) : showImage && imageFit === 'portrait' ? (
+                    <>
+                        <img src={posterSrc(imageUrl, uncachedImage)} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
+                        <img
+                            src={posterSrc(imageUrl, uncachedImage)}
+                            alt={displayTitle}
+                            loading="lazy"
+                            decoding="async"
+                            onError={() => setFailedUrl(imageUrl ?? null)}
+                            className="relative h-full w-full object-contain"
+                        />
+                    </>
                 ) : showImage ? (
                     <img
                         src={uncachedImage ? secureImageUrl(imageUrl, imageFit === 'contain' ? 'logo' : 'poster') : thumbUrl(imageUrl, THUMB_WIDTH[shape], imageFit === 'contain' ? 'logo' : shape === 'still' ? 'still' : undefined)}

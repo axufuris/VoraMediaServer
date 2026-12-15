@@ -7,10 +7,12 @@ import { DEFAULT_PLAYER_KEY_STEPS, SKIP_STEP_CHOICES, VOLUME_STEP_CHOICES, readP
 import { BITRATE_CHOICES, RESOLUTION_CHOICES } from '../../../utils/playbackChoices';
 import AudioSubtitleSection from './AudioSubtitleSection';
 import { announcePlaybackPrefsChanged, onPlaybackPrefsChanged } from '../../../utils/playbackPrefsEvents';
-import { readAutoPlayTrailers, serializePlaybackPrefs, storePlaybackPrefs } from '../../../utils/playbackPrefs';
+import { playbackPrefsToSave, readAutoPlayTrailers, readContinueWatchingTiles, storePlaybackPrefs } from '../../../utils/playbackPrefs';
+import type { ContinueWatchingTiles } from '../../../api/Users/profileService';
 import { errorDetail } from '../../../utils/apiError';
 import DesktopPlayerSection from './DesktopPlayerSection';
 import TrailerSection from './TrailerSection';
+import ContinueWatchingSection from './ContinueWatchingSection';
 
 export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { activeProfileId: string, serverId?: string, onSaved: () => void }) {
     const dialog = useDialog();
@@ -21,9 +23,11 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
     const [skipForwardSeconds, setSkipForwardSeconds] = useState(DEFAULT_PLAYER_KEY_STEPS.forwardSeconds);
     const [volumeStepPercent, setVolumeStepPercent] = useState(DEFAULT_PLAYER_KEY_STEPS.volumePercent);
     const [autoPlayTrailers, setAutoPlayTrailers] = useState(true);
+    const [continueWatchingTiles, setContinueWatchingTiles] = useState<ContinueWatchingTiles>('Posters');
     const [detectedAudioChannels, setDetectedAudioChannels] = useState(detectAudioOutputChannels);
     const [saving, setSaving] = useState(false);
     const edited = useRef(false);
+    const tilesPicked = useRef(false);
 
     useEffect(() => {
         const devices = navigator.mediaDevices;
@@ -43,6 +47,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
                 setSkipForwardSeconds(keySteps.forwardSeconds);
                 setVolumeStepPercent(keySteps.volumePercent);
                 setAutoPlayTrailers(readAutoPlayTrailers(activeProfileId, deviceId));
+                setContinueWatchingTiles(readContinueWatchingTiles(activeProfileId, deviceId));
                 try {
                     const parsed = JSON.parse(savedPref);
                     if (parsed.bitrate) setClientBitrateLimit(parsed.bitrate);
@@ -65,12 +70,12 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
 
     const save = async () => {
         const deviceId = localStorage.getItem(StorageKeys.deviceId) || 'unknown';
-        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, skipBackSeconds, skipForwardSeconds, volumeStepPercent, autoPlayTrailers };
+        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, skipBackSeconds, skipForwardSeconds, volumeStepPercent, autoPlayTrailers, continueWatchingTiles };
 
         setSaving(true);
         try {
             if (activeProfileId) {
-                await profileDeviceSettingsService.saveClientSettings(activeProfileId, deviceId, { playbackPrefs: serializePlaybackPrefs(prefs) }, serverId);
+                await profileDeviceSettingsService.saveClientSettings(activeProfileId, deviceId, { playbackPrefs: playbackPrefsToSave(prefs, tilesPicked.current) }, serverId);
             }
         } catch (error: unknown) {
             await dialog.alert(errorDetail(error, 'Could not save your playback settings'));
@@ -81,6 +86,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
 
         storePlaybackPrefs(activeProfileId, deviceId, prefs);
         edited.current = false;
+        tilesPicked.current = false;
         announcePlaybackPrefsChanged();
         onSaved();
     };
@@ -90,6 +96,8 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
             <AudioSubtitleSection serverId={serverId} />
 
             <DesktopPlayerSection />
+
+            <ContinueWatchingSection tiles={continueWatchingTiles} onChange={tiles => { edited.current = true; tilesPicked.current = true; setContinueWatchingTiles(tiles); }} />
 
             <TrailerSection on={autoPlayTrailers} onChange={on => { edited.current = true; setAutoPlayTrailers(on); }} />
 

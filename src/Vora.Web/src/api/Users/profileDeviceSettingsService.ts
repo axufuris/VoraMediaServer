@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { ContinueWatchingTiles } from './profileService';
 
 export interface ClientPlaybackSettings {
     bitrate: number;
@@ -13,6 +14,7 @@ export interface ClientPlaybackSettings {
     soundOnMove: boolean;
     confirmExit: boolean;
     autoPlayTrailers: boolean;
+    continueWatchingTiles?: ContinueWatchingTiles;
 }
 
 export interface ClientSettingsBlobs {

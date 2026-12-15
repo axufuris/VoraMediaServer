@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Vora.Application.Users.ViewModels;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Users;
 
@@ -14,7 +15,8 @@ public sealed record DeviceSettings(
     bool SoundOnNavOpen,
     bool SoundOnMove,
     bool ConfirmExit,
-    bool AutoPlayTrailers)
+    bool AutoPlayTrailers,
+    ContinueWatchingTiles ContinueWatchingTiles)
 {
     public const int LargestBitrateMbps = 1000;
     public const int SmallestResolutionHeight = 144;
@@ -23,7 +25,7 @@ public sealed record DeviceSettings(
     public static readonly IReadOnlyList<int> SkipSteps = new[] { 5, 10, 15, 30 };
     public static readonly IReadOnlyList<int> VolumeSteps = new[] { 2, 5, 10 };
 
-    public static readonly DeviceSettings Shipped = new(0, 0, 10, 30, 5, true, true, true, true, true);
+    public static readonly DeviceSettings Shipped = new(0, 0, 10, 30, 5, true, true, true, true, true, ContinueWatchingTiles.Posters);
 
     public static DeviceSettings From(DeviceSettingsVM settings)
     {
@@ -47,6 +49,10 @@ public sealed record DeviceSettings(
         {
             throw new ArgumentException($"'{settings.VolumeStepPercent}' is not a volume step.", nameof(settings));
         }
+        if (!Enum.IsDefined(settings.ContinueWatchingTiles))
+        {
+            throw new ArgumentException($"'{settings.ContinueWatchingTiles}' is not a Continue Watching tile style.", nameof(settings));
+        }
 
         return new DeviceSettings(
             settings.Bitrate,
@@ -58,7 +64,8 @@ public sealed record DeviceSettings(
             settings.SoundOnNavOpen,
             settings.SoundOnMove,
             settings.ConfirmExit,
-            settings.AutoPlayTrailers);
+            settings.AutoPlayTrailers,
+            settings.ContinueWatchingTiles);
     }
 
     public DeviceSettingsVM ToViewModel() => new()
@@ -72,7 +79,8 @@ public sealed record DeviceSettings(
         SoundOnNavOpen = SoundOnNavOpen,
         SoundOnMove = SoundOnMove,
         ConfirmExit = ConfirmExit,
-        AutoPlayTrailers = AutoPlayTrailers
+        AutoPlayTrailers = AutoPlayTrailers,
+        ContinueWatchingTiles = ContinueWatchingTiles
     };
 }
 
@@ -93,6 +101,7 @@ public sealed class DevicePlaybackBlob
     private const string SoundOnMove = "soundOnMove";
     private const string ConfirmExit = "confirmExit";
     private const string AutoPlayTrailers = "autoPlayTrailers";
+    private const string TileStyle = "continueWatchingTiles";
 
     private readonly JsonObject _json;
 
@@ -101,19 +110,7 @@ public sealed class DevicePlaybackBlob
         _json = json;
     }
 
-    public static DevicePlaybackBlob Parse(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json)) return new DevicePlaybackBlob(new JsonObject());
-
-        try
-        {
-            return new DevicePlaybackBlob(JsonNode.Parse(json) as JsonObject ?? new JsonObject());
-        }
-        catch (JsonException)
-        {
-            return new DevicePlaybackBlob(new JsonObject());
-        }
-    }
+    public static DevicePlaybackBlob Parse(string? json) => new(ObjectOf(json) ?? new JsonObject());
 
     public EffectiveDevicePlayback Effective(DeviceSettings defaults) => new(
         new DeviceSettings(
@@ -126,7 +123,8 @@ public sealed class DevicePlaybackBlob
             BoolOr(SoundOnNavOpen, defaults.SoundOnNavOpen),
             BoolOr(SoundOnMove, defaults.SoundOnMove),
             BoolOr(ConfirmExit, defaults.ConfirmExit),
-            BoolOr(AutoPlayTrailers, defaults.AutoPlayTrailers)),
+            BoolOr(AutoPlayTrailers, defaults.AutoPlayTrailers),
+            TilesOr(TileStyle, defaults.ContinueWatchingTiles)),
         IntOr(MaxAudioChannels, 0));
 
     public DevicePlaybackBlob With(DeviceSettings settings)
@@ -143,10 +141,38 @@ public sealed class DevicePlaybackBlob
         Set(json, SoundOnMove, settings.SoundOnMove);
         Set(json, ConfirmExit, settings.ConfirmExit);
         Set(json, AutoPlayTrailers, settings.AutoPlayTrailers);
+        Set(json, TileStyle, settings.ContinueWatchingTiles.ToString());
         return new DevicePlaybackBlob(json);
     }
 
     public string ToJson() => _json.ToJsonString();
+
+    public string Underneath(string saved)
+    {
+        if (ObjectOf(saved) is not { } incoming) return saved;
+        foreach (var (key, value) in _json)
+        {
+            if (!incoming.Any(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase)))
+            {
+                incoming[key] = value?.DeepClone();
+            }
+        }
+        return incoming.ToJsonString();
+    }
+
+    private static JsonObject? ObjectOf(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+
+        try
+        {
+            return JsonNode.Parse(json) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private int? ChangedOneSkipStep()
     {
@@ -159,6 +185,11 @@ public sealed class DevicePlaybackBlob
 
     private bool BoolOr(string key, bool fallback) =>
         ValueOf(_json, key) is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : fallback;
+
+    private ContinueWatchingTiles TilesOr(string key, ContinueWatchingTiles fallback) =>
+        ValueOf(_json, key) is JsonValue value && value.TryGetValue<string>(out var name)
+            ? Enum.GetValues<ContinueWatchingTiles>().FirstOrDefault(style => string.Equals(style.ToString(), name, StringComparison.OrdinalIgnoreCase), fallback)
+            : fallback;
 
     private static JsonNode? ValueOf(JsonObject json, string key) =>
         json.FirstOrDefault(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase)).Value;

@@ -13,8 +13,8 @@ namespace Vora.Api.Tests;
 
 public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactory>, IAsyncLifetime
 {
-    private const string ShippedDeviceDefaults = """{"device":{"bitrate":0,"maxResolution":0,"skipBackSeconds":10,"skipForwardSeconds":30,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"confirmExit":true,"autoPlayTrailers":true}}""";
-    private const string TwentyMbpsBack30Forward15 = """{"device":{"bitrate":20,"maxResolution":1080,"skipBackSeconds":30,"skipForwardSeconds":15,"volumeStepPercent":2,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":false,"confirmExit":false,"autoPlayTrailers":false}}""";
+    private const string ShippedDeviceDefaults = """{"device":{"bitrate":0,"maxResolution":0,"skipBackSeconds":10,"skipForwardSeconds":30,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"confirmExit":true,"autoPlayTrailers":true,"continueWatchingTiles":"Posters"}}""";
+    private const string TwentyMbpsBack30Forward15 = """{"device":{"bitrate":20,"maxResolution":1080,"skipBackSeconds":30,"skipForwardSeconds":15,"volumeStepPercent":2,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":false,"confirmExit":false,"autoPlayTrailers":false,"continueWatchingTiles":"Wide"}}""";
 
     private readonly VoraApiTestFactory _factory;
 
@@ -84,6 +84,7 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         before.GetProperty("soundOnMove").GetBoolean().Should().BeTrue();
         before.GetProperty("confirmExit").GetBoolean().Should().BeTrue();
         before.GetProperty("autoPlayTrailers").GetBoolean().Should().BeTrue();
+        before.GetProperty("continueWatchingTiles").GetString().Should().Be("Posters");
 
         (await PutAsync(admin, "/api/settings/client-defaults", TwentyMbpsBack30Forward15)).EnsureSuccessStatusCode();
 
@@ -97,6 +98,7 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         after.GetProperty("soundOnMove").GetBoolean().Should().BeFalse();
         after.GetProperty("confirmExit").GetBoolean().Should().BeFalse();
         after.GetProperty("autoPlayTrailers").GetBoolean().Should().BeFalse();
+        after.GetProperty("continueWatchingTiles").GetString().Should().Be("Wide");
         after.GetProperty("maxAudioChannels").GetInt32().Should().Be(0);
     }
 
@@ -240,6 +242,32 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
         tv.GetProperty("autoPlayTrailers").GetBoolean().Should().BeTrue();
         tv.GetProperty("bitrate").GetInt32().Should().Be(4);
         (await PlaybackAsync(owner, seeded, seeded.Phone)).GetProperty("autoPlayTrailers").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_device_keeps_its_tile_style_through_a_save_that_leaves_it_out_and_a_null_hands_it_back_to_the_server()
+    {
+        var seeded = await SeedAsync();
+        using var admin = Client(Guid.NewGuid(), isAdmin: true);
+        using var owner = Client(seeded.AccountId);
+        var settings = $"/api/users/profiles/{seeded.ProfileId}/devices/{seeded.Tv}/settings";
+
+        (await PutAsync(owner, settings, """{"playbackPrefs":"{\"continueWatchingTiles\":\"Wide\"}"}""")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await PutAsync(owner, settings, """{"playbackPrefs":"{\"bitrate\":4,\"confirmExit\":false}"}""")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var kept = await PlaybackAsync(owner, seeded, seeded.Tv);
+        kept.GetProperty("continueWatchingTiles").GetString().Should().Be("Wide");
+        kept.GetProperty("bitrate").GetInt32().Should().Be(4);
+        (await PlaybackAsync(owner, seeded, seeded.Phone)).GetProperty("continueWatchingTiles").GetString().Should().Be("Posters");
+
+        (await PutAsync(owner, settings, """{"playbackPrefs":"{\"continueWatchingTiles\":null}"}""")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await PlaybackAsync(owner, seeded, seeded.Tv)).GetProperty("continueWatchingTiles").GetString().Should().Be("Posters");
+
+        (await PutAsync(admin, "/api/settings/client-defaults", TwentyMbpsBack30Forward15)).EnsureSuccessStatusCode();
+        var following = await PlaybackAsync(owner, seeded, seeded.Tv);
+        following.GetProperty("continueWatchingTiles").GetString().Should().Be("Wide");
+        following.GetProperty("bitrate").GetInt32().Should().Be(4);
+        following.GetProperty("confirmExit").GetBoolean().Should().BeFalse();
     }
 
     [Fact]

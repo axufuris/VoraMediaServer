@@ -10,6 +10,7 @@ using Vora.Application.Streaming.Requests;
 using Vora.Application.Streaming.ViewModels;
 using Vora.Application.Users;
 using Vora.Application.Users.ViewModels;
+using Vora.Domain.Enums;
 
 namespace Vora.Api.Endpoints;
 
@@ -105,6 +106,7 @@ public class ClientPlaybackSettingsDto
     // the same reason as the sounds: a blob from before the field reads as on.
     public bool ConfirmExit { get; set; } = true;
     public bool AutoPlayTrailers { get; set; } = true;
+    public ContinueWatchingTiles ContinueWatchingTiles { get; set; }
 }
 
 public class UpdateNavPrefsDto
@@ -548,7 +550,8 @@ public static class ProfileEndpoints
             SoundOnNavOpen = playback.Settings.SoundOnNavOpen,
             SoundOnMove = playback.Settings.SoundOnMove,
             ConfirmExit = playback.Settings.ConfirmExit,
-            AutoPlayTrailers = playback.Settings.AutoPlayTrailers
+            AutoPlayTrailers = playback.Settings.AutoPlayTrailers,
+            ContinueWatchingTiles = playback.Settings.ContinueWatchingTiles
         });
     }
 

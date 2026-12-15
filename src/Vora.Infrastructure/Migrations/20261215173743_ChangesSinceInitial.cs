@@ -685,11 +685,17 @@ BEGIN
         WHERE m.""Id"" = k.""MediaItemId"" AND lower(m.""LockedFields"") LIKE '%""markers""%';
     END IF;
 END $markerorigin$;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultContinueWatchingTiles"" integer NOT NULL DEFAULT 0;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultContinueWatchingTiles"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""OnlineMarkersRefreshDays"";
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""OnlineMarkersSyncTime"";
