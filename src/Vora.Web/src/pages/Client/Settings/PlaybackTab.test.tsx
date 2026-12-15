@@ -8,7 +8,7 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import { announcePlaybackPrefsChanged } from '../../../utils/playbackPrefsEvents';
 
 vi.mock('../../../api/Users/profileDeviceSettingsService', () => ({
-    profileDeviceSettingsService: { saveClientSettings: vi.fn().mockResolvedValue(undefined) },
+    profileDeviceSettingsService: { saveClientSettings: vi.fn().mockResolvedValue(undefined), getPlaybackSettings: vi.fn().mockRejectedValue(new Error('offline')) },
 }));
 
 vi.mock('../../../api/Users/profileService', () => ({
@@ -105,6 +105,24 @@ it('sends the Continue Watching tiles only once they are picked here, so until t
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
 
     expect(JSON.parse(vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[1][2].playbackPrefs ?? '{}')).not.toHaveProperty('continueWatchingTiles');
+});
+
+it('keeps the server\'s tile style after a save that did not pick one, not the choice it showed before the server answered', async () => {
+    localStorage.setItem(StorageKeys.deviceId, 'device');
+    vi.mocked(profileDeviceSettingsService.getPlaybackSettings).mockResolvedValueOnce({
+        bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5,
+        soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Wide',
+    });
+    const onSaved = vi.fn();
+    renderTab(<PlaybackTab activeProfileId="profile" serverId="server" onSaved={onSaved} />);
+    expect(screen.getByLabelText('Tiles')).toHaveValue('Posters');
+
+    fireEvent.change(screen.getByLabelText('Skip back'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+
+    expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}').continueWatchingTiles).toBe('Wide');
+    expect(screen.getByLabelText('Tiles')).toHaveValue('Wide');
 });
 
 it('shows wide tiles when the server says this device draws them', async () => {

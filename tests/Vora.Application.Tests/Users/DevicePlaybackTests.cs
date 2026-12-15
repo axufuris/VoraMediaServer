@@ -104,10 +104,10 @@ public class DevicePlaybackTests
     }
 
     [Fact]
-    public void An_admin_write_sets_the_eleven_settings_and_keeps_the_audio_layout_pick_and_any_other_key()
+    public void An_admin_write_sets_each_setting_it_changes_and_keeps_the_audio_layout_pick_and_any_other_key()
     {
         var written = DevicePlaybackBlob.Parse("""{"bitrate":4,"maxAudioChannels":6,"somethingElse":"kept"}""")
-            .With(new DeviceSettings(40, 2160, 5, 15, 2, false, true, false, false, false, ContinueWatchingTiles.Wide));
+            .With(new DeviceSettings(40, 2160, 5, 15, 2, true, true, false, true, true, ContinueWatchingTiles.Posters), Defaults);
 
         var json = JsonNode.Parse(written.ToJson())!.AsObject();
         json["bitrate"]!.GetValue<int>().Should().Be(40);
@@ -115,21 +115,33 @@ public class DevicePlaybackTests
         json["skipBackSeconds"]!.GetValue<int>().Should().Be(5);
         json["skipForwardSeconds"]!.GetValue<int>().Should().Be(15);
         json["volumeStepPercent"]!.GetValue<int>().Should().Be(2);
-        json["soundOnClick"]!.GetValue<bool>().Should().BeFalse();
+        json["soundOnClick"]!.GetValue<bool>().Should().BeTrue();
         json["soundOnNavOpen"]!.GetValue<bool>().Should().BeTrue();
         json["soundOnMove"]!.GetValue<bool>().Should().BeFalse();
-        json["confirmExit"]!.GetValue<bool>().Should().BeFalse();
-        json["autoPlayTrailers"]!.GetValue<bool>().Should().BeFalse();
-        json["continueWatchingTiles"]!.GetValue<string>().Should().Be("Wide");
+        json["confirmExit"]!.GetValue<bool>().Should().BeTrue();
+        json["autoPlayTrailers"]!.GetValue<bool>().Should().BeTrue();
+        json["continueWatchingTiles"]!.GetValue<string>().Should().Be("Posters");
         json["maxAudioChannels"]!.GetValue<int>().Should().Be(6);
         json["somethingElse"]!.GetValue<string>().Should().Be("kept");
+    }
+
+    [Fact]
+    public void An_admin_write_leaves_every_setting_it_did_not_change_following_the_server_default()
+    {
+        var blob = DevicePlaybackBlob.Parse("""{"bitrate":4}""");
+        var written = blob.With(blob.Effective(Defaults).Settings with { MaxResolution = 720 }, Defaults);
+
+        JsonNode.Parse(written.ToJson())!.AsObject().Select(property => property.Key).Should().BeEquivalentTo("bitrate", "maxResolution");
+        written.Effective(Defaults with { ContinueWatchingTiles = ContinueWatchingTiles.Posters, SkipBackSeconds = 30 }).Settings
+            .Should().Match<DeviceSettings>(settings =>
+                settings.ContinueWatchingTiles == ContinueWatchingTiles.Posters && settings.SkipBackSeconds == 30 && settings.MaxResolution == 720 && settings.Bitrate == 4);
     }
 
     [Fact]
     public void A_write_drops_the_older_one_step_so_it_can_never_come_back()
     {
         var written = DevicePlaybackBlob.Parse("""{"SeekStepSeconds":15,"bitrate":4}""")
-            .With(DeviceSettings.Shipped with { SkipBackSeconds = 30, SkipForwardSeconds = 5 });
+            .With(DeviceSettings.Shipped with { SkipBackSeconds = 30, SkipForwardSeconds = 5 }, Defaults);
 
         var json = JsonNode.Parse(written.ToJson())!.AsObject();
         json.Select(property => property.Key.ToLowerInvariant()).Should().NotContain("seekstepseconds");
@@ -141,7 +153,7 @@ public class DevicePlaybackTests
     public void An_admin_write_replaces_a_key_written_in_another_case_instead_of_adding_a_second()
     {
         var written = DevicePlaybackBlob.Parse("""{"SkipBackSeconds":30,"SkipForwardSeconds":30,"SoundOnClick":true}""")
-            .With(DeviceSettings.Shipped with { SkipBackSeconds = 5, SoundOnClick = false });
+            .With(DeviceSettings.Shipped with { SkipBackSeconds = 5, SoundOnClick = false }, Defaults);
 
         var json = JsonNode.Parse(written.ToJson())!.AsObject();
         json.Select(property => property.Key.ToLowerInvariant()).Should().OnlyHaveUniqueItems();
@@ -154,7 +166,7 @@ public class DevicePlaybackTests
     {
         var original = DevicePlaybackBlob.Parse("""{"bitrate":4}""");
 
-        original.With(DeviceSettings.Shipped with { Bitrate = 40 });
+        original.With(DeviceSettings.Shipped with { Bitrate = 40 }, Defaults);
 
         original.ToJson().Should().Be("""{"bitrate":4}""");
     }
@@ -241,10 +253,10 @@ public class DevicePlaybackTests
         var old = DevicePlaybackBlob.Parse("""{"bitrate":4,"seekStepSeconds":30,"soundOnClick":false,"soundOnNavOpen":true,"soundOnMove":true}""");
         old.Effective(DeviceSettings.Shipped).Settings.ConfirmExit.Should().BeTrue();
 
-        var off = DevicePlaybackBlob.Parse(old.With(old.Effective(DeviceSettings.Shipped).Settings with { ConfirmExit = false }).ToJson());
+        var off = DevicePlaybackBlob.Parse(old.With(old.Effective(DeviceSettings.Shipped).Settings with { ConfirmExit = false }, DeviceSettings.Shipped).ToJson());
         off.Effective(DeviceSettings.Shipped).Settings.ConfirmExit.Should().BeFalse();
 
-        var rewritten = DevicePlaybackBlob.Parse(off.With(off.Effective(DeviceSettings.Shipped).Settings with { Bitrate = 40 }).ToJson());
+        var rewritten = DevicePlaybackBlob.Parse(off.With(off.Effective(DeviceSettings.Shipped).Settings with { Bitrate = 40 }, DeviceSettings.Shipped).ToJson());
         rewritten.Effective(DeviceSettings.Shipped).Settings.Should().Match<DeviceSettings>(settings =>
             settings.Bitrate == 40 && !settings.ConfirmExit && settings.SkipBackSeconds == 30 && settings.SkipForwardSeconds == 30 && !settings.SoundOnClick);
     }
@@ -263,10 +275,10 @@ public class DevicePlaybackTests
         var old = DevicePlaybackBlob.Parse("""{"bitrate":4,"seekStepSeconds":30,"soundOnClick":false,"confirmExit":false}""");
         old.Effective(DeviceSettings.Shipped).Settings.AutoPlayTrailers.Should().BeTrue();
 
-        var off = DevicePlaybackBlob.Parse(old.With(old.Effective(DeviceSettings.Shipped).Settings with { AutoPlayTrailers = false }).ToJson());
+        var off = DevicePlaybackBlob.Parse(old.With(old.Effective(DeviceSettings.Shipped).Settings with { AutoPlayTrailers = false }, DeviceSettings.Shipped).ToJson());
         off.Effective(DeviceSettings.Shipped).Settings.AutoPlayTrailers.Should().BeFalse();
 
-        var rewritten = DevicePlaybackBlob.Parse(off.With(off.Effective(DeviceSettings.Shipped).Settings with { Bitrate = 40 }).ToJson());
+        var rewritten = DevicePlaybackBlob.Parse(off.With(off.Effective(DeviceSettings.Shipped).Settings with { Bitrate = 40 }, DeviceSettings.Shipped).ToJson());
         rewritten.Effective(DeviceSettings.Shipped).Settings.Should().Match<DeviceSettings>(settings =>
             settings.Bitrate == 40 && !settings.AutoPlayTrailers && !settings.ConfirmExit && settings.SkipBackSeconds == 30);
     }
@@ -361,6 +373,26 @@ public class DevicePlaybackTests
     public void A_client_save_that_is_not_an_object_is_kept_as_it_was_sent(string sent)
     {
         DevicePlaybackBlob.Parse("""{"bitrate":4}""").Underneath(sent).Should().Be(sent);
+    }
+
+    [Fact]
+    public void A_save_from_an_app_that_knows_only_the_one_step_drops_the_two_steps_stored_before_it()
+    {
+        var saved = DevicePlaybackBlob.Parse("""{"skipBackSeconds":5,"SkipForwardSeconds":15,"bitrate":4}""")
+            .Underneath("""{"seekStepSeconds":30,"soundOnClick":false}""");
+
+        DevicePlaybackBlob.Parse(saved).Effective(Defaults).Settings.Should().Match<DeviceSettings>(settings =>
+            settings.SkipBackSeconds == 30 && settings.SkipForwardSeconds == 30 && settings.Bitrate == 4 && !settings.SoundOnClick);
+    }
+
+    [Fact]
+    public void A_save_that_sends_one_of_the_two_steps_keeps_the_other_one_stored()
+    {
+        var saved = DevicePlaybackBlob.Parse("""{"skipBackSeconds":5,"skipForwardSeconds":15}""")
+            .Underneath("""{"seekStepSeconds":30,"skipBackSeconds":10}""");
+
+        DevicePlaybackBlob.Parse(saved).Effective(Defaults).Settings.Should().Match<DeviceSettings>(settings =>
+            settings.SkipBackSeconds == 10 && settings.SkipForwardSeconds == 15);
     }
 
     [Fact]

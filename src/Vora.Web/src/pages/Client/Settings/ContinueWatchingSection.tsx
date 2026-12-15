@@ -1,5 +1,5 @@
 import type { ContinueWatchingTiles } from '../../../api/Users/profileService';
-import { CONTINUE_WATCHING_TILES, continueWatchingTilesOf } from '../../../utils/continueWatchingTiles';
+import { CONTINUE_WATCHING_TILES, continueWatchingTilesDetail, continueWatchingTilesOf } from '../../../utils/continueWatchingTiles';
 
 export default function ContinueWatchingSection({ tiles, onChange }: { tiles: ContinueWatchingTiles; onChange: (tiles: ContinueWatchingTiles) => void }) {
     return (
@@ -12,6 +12,7 @@ export default function ContinueWatchingSection({ tiles, onChange }: { tiles: Co
                 <label htmlFor="playback-continue-watching-tiles" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Tiles</label>
                 <select
                     id="playback-continue-watching-tiles"
+                    aria-describedby="playback-continue-watching-tiles-detail"
                     value={tiles}
                     onChange={e => onChange(continueWatchingTilesOf(e.target.value))}
                     className="w-full cursor-pointer rounded-md p-2.5 text-sm outline-none"
@@ -19,7 +20,7 @@ export default function ContinueWatchingSection({ tiles, onChange }: { tiles: Co
                 >
                     {CONTINUE_WATCHING_TILES.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
                 </select>
-                <p className="mb-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{CONTINUE_WATCHING_TILES.find(choice => choice.value === tiles)?.detail}</p>
+                <p id="playback-continue-watching-tiles-detail" className="mb-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{continueWatchingTilesDetail(tiles)}</p>
             </div>
         </section>
     );

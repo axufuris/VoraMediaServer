@@ -34,9 +34,10 @@ public sealed class ProfileDeviceSettingsManager(IUserRepository users, IClientD
             : request.DeviceIds.Distinct().Select(id => devices.FirstOrDefault(device => device.DeviceId == id)
                 ?? throw new ArgumentException($"'{id}' is not a device this profile has used.", nameof(request))).ToList();
 
+        var deviceDefaults = await defaults.GetDeviceDefaultsAsync();
         var blobs = targets.ToDictionary(
             device => device.DeviceId,
-            device => DevicePlaybackBlob.Parse(device.PlaybackPrefs).With(settings).ToJson());
+            device => DevicePlaybackBlob.Parse(device.PlaybackPrefs).With(settings, deviceDefaults).ToJson());
 
         if (blobs.Count > 0)
         {

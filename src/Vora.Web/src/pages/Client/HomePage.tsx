@@ -82,7 +82,7 @@ function ContinueWatchingRow({ profileId, serverId }: { profileId: string, serve
         }
     };
 
-    if (loading) return <div className="vora-skeleton mx-8 mb-8 h-48" />;
+    if (loading || tiles === null) return <div className="vora-skeleton mx-8 mb-8 h-48" />;
     if (items.length === 0) return null;
 
     return (

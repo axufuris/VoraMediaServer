@@ -49,7 +49,7 @@ function pinnedPlaybackPrefs(prefs: StoredPlaybackPrefs) {
     };
 }
 
-export function serializePlaybackPrefs(prefs: StoredPlaybackPrefs): string {
+export function serializeStoredPlaybackPrefs(prefs: StoredPlaybackPrefs): string {
     return JSON.stringify({ ...pinnedPlaybackPrefs(prefs), continueWatchingTiles: prefs.continueWatchingTiles });
 }
 
@@ -75,20 +75,33 @@ export function readAutoPlayTrailers(profileId: string, deviceId: string): boole
 }
 
 // How Home draws Continue Watching on this device, as the server last sent it.
-// Posters until it says Wide.
-export function readContinueWatchingTiles(profileId: string, deviceId: string): ContinueWatchingTiles {
+// Null until a copy that holds it is stored: nothing yet on this device, or a
+// copy from a build before the setting.
+export function readContinueWatchingTiles(profileId: string, deviceId: string): ContinueWatchingTiles | null {
     try {
         const saved = localStorage.getItem(StorageKeys.playbackPrefs(profileId, deviceId));
         const prefs: { continueWatchingTiles?: string } | null = saved ? JSON.parse(saved) : null;
-        return continueWatchingTilesOf(prefs?.continueWatchingTiles);
+        return prefs?.continueWatchingTiles ? continueWatchingTilesOf(prefs.continueWatchingTiles) : null;
     } catch {
-        return 'Posters';
+        return null;
     }
+}
+
+// The profiles and devices whose settings the server could not be asked for on
+// this visit, so the stored copy (or nothing) is all there is to go on.
+const unreadPlaybackPrefs = new Set<string>();
+
+export function markPlaybackPrefsUnread(profileId: string, deviceId: string): void {
+    unreadPlaybackPrefs.add(StorageKeys.playbackPrefs(profileId, deviceId));
+}
+
+export function playbackPrefsUnread(profileId: string, deviceId: string): boolean {
+    return unreadPlaybackPrefs.has(StorageKeys.playbackPrefs(profileId, deviceId));
 }
 
 export function storePlaybackPrefs(profileId: string, deviceId: string, prefs: StoredPlaybackPrefs): boolean {
     const key = StorageKeys.playbackPrefs(profileId, deviceId);
-    const next = serializePlaybackPrefs(prefs);
+    const next = serializeStoredPlaybackPrefs(prefs);
     if (localStorage.getItem(key) === next) return false;
     localStorage.setItem(key, next);
     return true;

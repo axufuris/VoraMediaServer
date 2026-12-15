@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useContinueWatchingTiles } from './useContinueWatchingTiles';
 import { announcePlaybackPrefsChanged } from '../utils/playbackPrefsEvents';
+import { markPlaybackPrefsUnread } from '../utils/playbackPrefs';
 
 vi.mock('../utils/hardwareScanner', () => ({
     getCurrentProfileDeviceIds: (serverId?: string) => ({ profileId: serverId === 'second' ? 'guest' : 'profile', deviceId: 'device' }),
@@ -14,8 +15,15 @@ describe('useContinueWatchingTiles', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
 
-    it('draws posters until the server says otherwise for this profile on this device', () => {
-        expect(renderHook(() => useContinueWatchingTiles()).result.current).toBe('Posters');
+    it('is unknown on a device with nothing stored until the server answers, and posters when it cannot be asked', () => {
+        const { result } = renderHook(() => useContinueWatchingTiles());
+        expect(result.current).toBeNull();
+
+        act(() => {
+            markPlaybackPrefsUnread('profile', 'device');
+            announcePlaybackPrefsChanged();
+        });
+        expect(result.current).toBe('Posters');
     });
 
     it('follows the style when the server copy arrives or Settings saves it', () => {

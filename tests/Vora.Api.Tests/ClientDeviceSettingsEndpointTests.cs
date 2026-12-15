@@ -317,6 +317,37 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
     }
 
     [Fact]
+    public async Task A_tile_style_the_server_does_not_know_is_refused_for_a_device_and_for_the_defaults()
+    {
+        var seeded = await SeedAsync();
+        using var admin = Client(Guid.NewGuid(), isAdmin: true);
+        const string bad = """{"bitrate":10,"maxResolution":720,"skipBackSeconds":10,"skipForwardSeconds":30,"volumeStepPercent":10,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"continueWatchingTiles":"Huge"}""";
+
+        using var device = await PutAsync(admin, $"/api/users/profiles/{seeded.ProfileId}/device-settings", $$"""{"settings":{{bad}}}""");
+        using var defaults = await PutAsync(admin, "/api/settings/client-defaults", $$"""{"device":{{bad}}}""");
+
+        device.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        defaults.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task An_admin_edit_that_leaves_the_tile_style_alone_keeps_the_device_following_the_server_default()
+    {
+        var seeded = await SeedAsync();
+        using var admin = Client(Guid.NewGuid(), isAdmin: true);
+        using var owner = Client(seeded.AccountId);
+
+        (await PutAsync(admin, $"/api/users/profiles/{seeded.ProfileId}/device-settings",
+            $$$"""{"deviceIds":["{{{seeded.Tv}}}"],"settings":{"bitrate":10,"maxResolution":0,"skipBackSeconds":10,"skipForwardSeconds":30,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"confirmExit":true,"autoPlayTrailers":true,"continueWatchingTiles":"Posters"}}""")).EnsureSuccessStatusCode();
+        (await PutAsync(admin, "/api/settings/client-defaults", TwentyMbpsBack30Forward15)).EnsureSuccessStatusCode();
+
+        var tv = await PlaybackAsync(owner, seeded, seeded.Tv);
+        tv.GetProperty("bitrate").GetInt32().Should().Be(10);
+        tv.GetProperty("continueWatchingTiles").GetString().Should().Be("Wide");
+        tv.GetProperty("skipBackSeconds").GetInt32().Should().Be(30);
+    }
+
+    [Fact]
     public async Task Only_an_admin_reads_or_sets_the_devices_of_a_profile()
     {
         var seeded = await SeedAsync();

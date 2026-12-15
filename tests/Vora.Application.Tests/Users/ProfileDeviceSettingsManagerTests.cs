@@ -114,6 +114,22 @@ public class ProfileDeviceSettingsManagerTests
     }
 
     [Fact]
+    public async Task An_admin_edit_of_one_setting_leaves_the_others_following_the_server_defaults()
+    {
+        var request = new SaveProfileDeviceSettingsRequest
+        {
+            DeviceIds = ["web"],
+            Settings = (ServerDefaults with { Bitrate = 8 }).ToViewModel()
+        };
+
+        await _manager.SaveAsync(_profileId, request);
+
+        JsonNode.Parse(_written!["web"])!.AsObject().Select(property => property.Key).Should().Equal("bitrate");
+        DevicePlaybackBlob.Parse(_written["web"]).Effective(ServerDefaults with { ContinueWatchingTiles = ContinueWatchingTiles.Posters }).Settings
+            .ContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Posters);
+    }
+
+    [Fact]
     public async Task Saving_without_a_list_applies_to_every_device_the_profile_has_used()
     {
         await _manager.SaveAsync(_profileId, Request());

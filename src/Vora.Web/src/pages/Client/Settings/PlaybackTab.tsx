@@ -8,6 +8,7 @@ import { BITRATE_CHOICES, RESOLUTION_CHOICES } from '../../../utils/playbackChoi
 import AudioSubtitleSection from './AudioSubtitleSection';
 import { announcePlaybackPrefsChanged, onPlaybackPrefsChanged } from '../../../utils/playbackPrefsEvents';
 import { playbackPrefsToSave, readAutoPlayTrailers, readContinueWatchingTiles, storePlaybackPrefs } from '../../../utils/playbackPrefs';
+import { continueWatchingTilesOf } from '../../../utils/continueWatchingTiles';
 import type { ContinueWatchingTiles } from '../../../api/Users/profileService';
 import { errorDetail } from '../../../utils/apiError';
 import DesktopPlayerSection from './DesktopPlayerSection';
@@ -47,7 +48,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
                 setSkipForwardSeconds(keySteps.forwardSeconds);
                 setVolumeStepPercent(keySteps.volumePercent);
                 setAutoPlayTrailers(readAutoPlayTrailers(activeProfileId, deviceId));
-                setContinueWatchingTiles(readContinueWatchingTiles(activeProfileId, deviceId));
+                setContinueWatchingTiles(readContinueWatchingTiles(activeProfileId, deviceId) ?? 'Posters');
                 try {
                     const parsed = JSON.parse(savedPref);
                     if (parsed.bitrate) setClientBitrateLimit(parsed.bitrate);
@@ -68,6 +69,17 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
         set(parseInt(event.target.value, 10));
     };
 
+    // A save that did not pick the tile style left the server's copy as it was,
+    // which this page may not have had in hand: keep that, not the choice shown.
+    const tilesOnServer = async (deviceId: string): Promise<ContinueWatchingTiles> => {
+        try {
+            const settings = await profileDeviceSettingsService.getPlaybackSettings(activeProfileId, deviceId, serverId);
+            return continueWatchingTilesOf(settings.continueWatchingTiles);
+        } catch {
+            return readContinueWatchingTiles(activeProfileId, deviceId) ?? continueWatchingTiles;
+        }
+    };
+
     const save = async () => {
         const deviceId = localStorage.getItem(StorageKeys.deviceId) || 'unknown';
         const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, skipBackSeconds, skipForwardSeconds, volumeStepPercent, autoPlayTrailers, continueWatchingTiles };
@@ -84,7 +96,9 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
             setSaving(false);
         }
 
-        storePlaybackPrefs(activeProfileId, deviceId, prefs);
+        const kept = tilesPicked.current ? prefs : { ...prefs, continueWatchingTiles: await tilesOnServer(deviceId) };
+        storePlaybackPrefs(activeProfileId, deviceId, kept);
+        setContinueWatchingTiles(kept.continueWatchingTiles);
         edited.current = false;
         tilesPicked.current = false;
         announcePlaybackPrefsChanged();

@@ -127,21 +127,28 @@ public sealed class DevicePlaybackBlob
             TilesOr(TileStyle, defaults.ContinueWatchingTiles)),
         IntOr(MaxAudioChannels, 0));
 
-    public DevicePlaybackBlob With(DeviceSettings settings)
+    public DevicePlaybackBlob With(DeviceSettings settings, DeviceSettings defaults)
     {
+        var current = Effective(defaults).Settings;
         var json = (JsonObject)_json.DeepClone();
-        Set(json, Bitrate, settings.Bitrate);
-        Set(json, MaxResolution, settings.MaxResolution);
-        Remove(json, OneSkipStepSeconds);
-        Set(json, SkipBackSeconds, settings.SkipBackSeconds);
-        Set(json, SkipForwardSeconds, settings.SkipForwardSeconds);
-        Set(json, VolumeStepPercent, settings.VolumeStepPercent);
-        Set(json, SoundOnClick, settings.SoundOnClick);
-        Set(json, SoundOnNavOpen, settings.SoundOnNavOpen);
-        Set(json, SoundOnMove, settings.SoundOnMove);
-        Set(json, ConfirmExit, settings.ConfirmExit);
-        Set(json, AutoPlayTrailers, settings.AutoPlayTrailers);
-        Set(json, TileStyle, settings.ContinueWatchingTiles.ToString());
+        SetWhenChanged(json, Bitrate, settings.Bitrate, current.Bitrate);
+        SetWhenChanged(json, MaxResolution, settings.MaxResolution, current.MaxResolution);
+        if (settings.SkipBackSeconds != current.SkipBackSeconds || settings.SkipForwardSeconds != current.SkipForwardSeconds)
+        {
+            Remove(json, OneSkipStepSeconds);
+            Set(json, SkipBackSeconds, settings.SkipBackSeconds);
+            Set(json, SkipForwardSeconds, settings.SkipForwardSeconds);
+        }
+        SetWhenChanged(json, VolumeStepPercent, settings.VolumeStepPercent, current.VolumeStepPercent);
+        SetWhenChanged(json, SoundOnClick, settings.SoundOnClick, current.SoundOnClick);
+        SetWhenChanged(json, SoundOnNavOpen, settings.SoundOnNavOpen, current.SoundOnNavOpen);
+        SetWhenChanged(json, SoundOnMove, settings.SoundOnMove, current.SoundOnMove);
+        SetWhenChanged(json, ConfirmExit, settings.ConfirmExit, current.ConfirmExit);
+        SetWhenChanged(json, AutoPlayTrailers, settings.AutoPlayTrailers, current.AutoPlayTrailers);
+        if (settings.ContinueWatchingTiles != current.ContinueWatchingTiles)
+        {
+            Set(json, TileStyle, settings.ContinueWatchingTiles.ToString());
+        }
         return new DevicePlaybackBlob(json);
     }
 
@@ -150,12 +157,11 @@ public sealed class DevicePlaybackBlob
     public string Underneath(string saved)
     {
         if (ObjectOf(saved) is not { } incoming) return saved;
+        var sendsOnlyTheOneStep = Has(incoming, OneSkipStepSeconds) && !Has(incoming, SkipBackSeconds) && !Has(incoming, SkipForwardSeconds);
         foreach (var (key, value) in _json)
         {
-            if (!incoming.Any(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase)))
-            {
-                incoming[key] = value?.DeepClone();
-            }
+            if (Has(incoming, key) || (sendsOnlyTheOneStep && IsSkipStep(key))) continue;
+            incoming[key] = value?.DeepClone();
         }
         return incoming.ToJsonString();
     }
@@ -191,8 +197,24 @@ public sealed class DevicePlaybackBlob
             ? Enum.GetValues<ContinueWatchingTiles>().FirstOrDefault(style => string.Equals(style.ToString(), name, StringComparison.OrdinalIgnoreCase), fallback)
             : fallback;
 
+    private static bool Has(JsonObject json, string key) =>
+        json.Any(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsSkipStep(string key) =>
+        string.Equals(key, SkipBackSeconds, StringComparison.OrdinalIgnoreCase) || string.Equals(key, SkipForwardSeconds, StringComparison.OrdinalIgnoreCase);
+
     private static JsonNode? ValueOf(JsonObject json, string key) =>
         json.FirstOrDefault(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+
+    private static void SetWhenChanged(JsonObject json, string key, int value, int current)
+    {
+        if (value != current) Set(json, key, value);
+    }
+
+    private static void SetWhenChanged(JsonObject json, string key, bool value, bool current)
+    {
+        if (value != current) Set(json, key, value);
+    }
 
     private static void Set(JsonObject json, string key, JsonNode value)
     {
