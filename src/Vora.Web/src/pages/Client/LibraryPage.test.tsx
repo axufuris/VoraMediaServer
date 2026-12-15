@@ -159,3 +159,36 @@ describe('LibraryPage posters', () => {
         expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull();
     });
 });
+
+describe('LibraryPage network filter', () => {
+    const show = (id: string, title: string, networks: string[]): LibraryItem => ({ id, title, type: 'TvShow', libraryId, releaseDate: '2020-01-01', networks });
+
+    it('shows only the titles from the network picked', async () => {
+        mocks.getLibraryById.mockResolvedValue(library('TvShow'));
+        mocks.getLibraryMedia.mockResolvedValue([
+            show('1', 'The Sopranos', ['HBO']),
+            show('2', 'Severance', ['Apple TV+']),
+            show('3', 'Succession', ['HBO', 'Max']),
+        ]);
+
+        renderPage();
+        expect(await screen.findByText('Severance')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Network' }));
+        expect(screen.getByRole('button', { name: 'Apple TV+' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'HBO' }));
+
+        expect(shownTitles(['The Sopranos', 'Severance', 'Succession'])).toEqual(['Succession', 'The Sopranos']);
+    });
+
+    it('offers no network filter where no title has a network', async () => {
+        mocks.getLibraryById.mockResolvedValue(library('Movie'));
+
+        renderPage();
+        expect(await screen.findByText('Wedding')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+        expect(screen.queryByRole('button', { name: 'Network' })).toBeNull();
+    });
+});

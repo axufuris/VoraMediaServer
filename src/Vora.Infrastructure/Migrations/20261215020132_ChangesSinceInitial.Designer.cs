@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261213075750_ChangesSinceInitial")]
+    [Migration("20261215020132_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -3139,7 +3139,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<int>("DeviceDefaultMaxResolution")
                         .HasColumnType("integer");
 
-                    b.Property<int>("DeviceDefaultSeekStepSeconds")
+                    b.Property<int>("DeviceDefaultSkipBackSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeviceDefaultSkipForwardSeconds")
                         .HasColumnType("integer");
 
                     b.Property<bool>("DeviceDefaultSoundOnClick")

@@ -108,14 +108,18 @@ never episodes or tracks:
 | `SmartMediaType` | Members |
 |---|---|
 | `Movies` | films |
-| `Shows` | the `TvShow` itself, matched on the show's own first-air year, genres, content rating, ratings and date added |
+| `Shows` | the `TvShow` itself, matched on the show's own first-air year, genres, network, content rating, ratings and date added |
 | `Mixed` | both ("Movies & shows") |
 
 A **global** collection picks one in the **Match** dropdown (new ones start on
 Movies & shows). A **library** collection gets no choice: it matches its
 library's kind (Movie and Home Video libraries → `Movies`, TV libraries →
 `Shows`). Shows offer every movie field except Duration, which a show doesn't
-have; switching a global collection to Shows drops any Duration rule. A smart
+have, and add **Network** (the show's networks by name, `SHOW_FIELDS` in
+`smartCollectionMedia.ts`), which a film doesn't have; switching a global
+collection to Shows drops any Duration rule, and to Movies any Network rule.
+A collection by network is how a viewer browses a network (issue #452: no
+Networks tab), and a Home row can show it as a collection-based row. A smart
 collection saved without a type (before this existed) still matches films.
 Music has no collections — use a smart playlist. This is collection-only:
 smart *playlists* keep matching episodes for Shows.
@@ -133,7 +137,7 @@ smart *playlists* keep matching episodes for Shows.
 Freshness: smart collections join
 the scheduled content-sync sweep (gated by a stamped `ContentSyncedAt`) and
 re-sync immediately on save; on-scan re-evaluation is a deferred enhancement.
-Use a smart collection for a **genre / decade / rating** grouping and the AI
+Use a smart collection for a **genre / decade / rating / network** grouping and the AI
 List for a **franchise** — the two are complementary.
 
 ## Cloning a collection

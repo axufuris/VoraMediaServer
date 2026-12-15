@@ -45,13 +45,11 @@ public partial class MediaRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task SetTvNetworksAsync(Guid tvShowId, IEnumerable<int> networkIds)
+    public async Task SetTvNetworksAsync(Guid tvShowId, IEnumerable<Network> networks)
     {
         var show = await _context.Set<TvShow>().Include(t => t.Networks).FirstOrDefaultAsync(t => t.Id == tvShowId);
         if (show == null) return;
 
-        var ids = networkIds.ToList();
-        var networks = await _context.Set<Network>().Where(n => ids.Contains(n.Id)).ToListAsync();
         show.Networks.Clear();
         foreach (var n in networks) show.Networks.Add(n);
 

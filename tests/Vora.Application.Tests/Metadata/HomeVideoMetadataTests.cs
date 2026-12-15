@@ -28,7 +28,7 @@ public class HomeVideoMetadataTests
         _imdbRatings.Id.Returns("omdb_imdb");
         _localMedia.FindArtworkAsync(Arg.Any<Guid>()).Returns([]);
         _frames.GetFrameArtworkAsync(Arg.Any<MediaItem>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns([]);
-        _service = new MetadataFetchService([_tmdb, _local], [_imdbRatings], [_tmdbArtwork], _localMedia, _frames);
+        _service = new MetadataFetchService([_tmdb, _local], [_imdbRatings], [_tmdbArtwork], _localMedia, _frames, Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>());
     }
 
     private static Movie Video(LibraryType type, string artworkProviderId = "tmdb_artwork") => new()

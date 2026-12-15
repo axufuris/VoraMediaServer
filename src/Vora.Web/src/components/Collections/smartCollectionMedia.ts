@@ -20,8 +20,9 @@ export interface RuleFieldDef {
 
 // Content-only fields — no profile-scoped ones (watched / my rating / last
 // played), since a collection is shared by every profile. Shows match on the
-// show itself (first-air year, its genres and ratings): no season or episode
-// fields, and no duration, which a show doesn't have.
+// show itself (first-air year, its genres, network and ratings): no season or
+// episode fields, and no duration, which a show doesn't have. A film has no
+// network, so Network is offered only where shows are.
 const TITLE_FIELDS: RuleFieldDef[] = [
     { value: 'Title', label: 'Title', kind: 'string' },
     { value: 'Genre', label: 'Genre', kind: 'string' },
@@ -32,6 +33,12 @@ const TITLE_FIELDS: RuleFieldDef[] = [
     { value: 'DateAdded', label: 'Date Added', kind: 'date' }
 ];
 
+const SHOW_FIELDS: RuleFieldDef[] = [
+    ...TITLE_FIELDS.slice(0, 2),
+    { value: 'Network', label: 'Network', kind: 'string' },
+    ...TITLE_FIELDS.slice(2)
+];
+
 const MOVIE_FIELDS: RuleFieldDef[] = [
     ...TITLE_FIELDS.slice(0, 4),
     { value: 'DurationSeconds', label: 'Duration (seconds)', kind: 'int' },
@@ -39,7 +46,7 @@ const MOVIE_FIELDS: RuleFieldDef[] = [
 ];
 
 export function collectionFieldsFor(media: PlaylistMediaType): RuleFieldDef[] {
-    return media === 'Shows' || media === 'Mixed' ? TITLE_FIELDS : MOVIE_FIELDS;
+    return media === 'Shows' || media === 'Mixed' ? SHOW_FIELDS : MOVIE_FIELDS;
 }
 
 // A library collection matches its library's kind; undefined for a library

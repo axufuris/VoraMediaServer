@@ -22,7 +22,7 @@ public class TimelineSyncTaskTests
     public TimelineSyncTaskTests()
     {
         _queue = new TaskQueueManager(_notifier, Substitute.For<ITaskJournal>());
-        var ordering = new CollectionOrderingService(_repo, Substitute.For<Vora.Application.Media.IMediaRepository>(), new List<IChronologyProvider>(), _notifier, NullLogger<CollectionOrderingService>.Instance);
+        var ordering = new CollectionOrderingService(_repo, Substitute.For<Vora.Application.Media.IMediaRepository>(), new List<IChronologyProvider>(), _notifier, Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>(), NullLogger<CollectionOrderingService>.Instance);
         _services = new ServiceCollection()
             .AddSingleton(ordering)
             .AddSingleton(_admin)

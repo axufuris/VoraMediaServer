@@ -23,7 +23,42 @@ internal static class MediaDetailsOracle
             .Select(Projection)
             .FirstOrDefaultAsync();
         if (vm != null && profileId.HasValue) await AttachAsync(db, vm, profileId.Value);
+        if (vm != null) await WithShowsTrailersAsync(db, vm, profileId);
         return vm;
+    }
+
+    private static async Task WithShowsTrailersAsync(VoraDbContext db, MediaDetailsVM vm, Guid? profileId)
+    {
+        var reached = false;
+        if (vm.Type == "Season" && vm.TvShowId is Guid showId)
+        {
+            var showVideos = await db.Set<MediaVideo>().AsNoTracking().Where(v => v.MediaItemId == showId)
+                .Select(v => new MediaVideoVM { VideoKey = v.VideoKey, Name = v.Name, Site = v.Site, Type = v.Type, IsOfficial = v.IsOfficial, FromShow = true })
+                .ToListAsync();
+            var showExtras = await db.Set<MediaExtra>().AsNoTracking().Where(e => e.MediaItemId == showId)
+                .Select(e => new MediaExtraVM { Id = e.Id, Title = e.Title, ExtraType = e.ExtraType, Container = e.Parts.OrderBy(p => p.PartNumber).ThenBy(p => p.Id).Select(p => p.Container).FirstOrDefault(), FromShow = true })
+                .ToListAsync();
+            vm.Videos.AddRange(showVideos.Where(video => vm.Videos.All(own => own.VideoKey != video.VideoKey)));
+            vm.Extras.AddRange(showExtras);
+
+            if (profileId is Guid profile)
+            {
+                var episodes = await db.Set<Episode>().AsNoTracking()
+                    .Where(e => e.MissingSince == null && e.Season.MissingSince == null && e.Season.TvShowId == showId)
+                    .Select(e => new { e.Id, e.Season.SeasonNumber, Last = e.EndEpisodeNumber ?? e.EpisodeNumber })
+                    .ToListAsync();
+                var states = await db.Set<UserMediaState>().AsNoTracking().Where(s => s.ProfileId == profile).ToListAsync();
+                var finale = episodes
+                    .Where(e => e.SeasonNumber > 0 && e.SeasonNumber < vm.SeasonNumber)
+                    .OrderByDescending(e => e.SeasonNumber).ThenByDescending(e => e.Last)
+                    .FirstOrDefault();
+                reached = episodes.Any(e => e.SeasonNumber >= vm.SeasonNumber && states.Any(s => s.MediaItemId == e.Id && (s.IsPlayed || s.ResumePositionSeconds > 0)))
+                    || (finale != null && states.Any(s => s.MediaItemId == finale.Id && s.IsPlayed));
+            }
+        }
+        var videos = vm.Videos.OrderBy(v => v.FromShow).ThenByDescending(v => v.Type == "Trailer").ThenByDescending(v => v.IsOfficial).ThenBy(v => v.Name, StringComparer.Ordinal).ToList();
+        var extras = vm.Extras.OrderBy(e => e.FromShow).ThenBy(e => e.Title, StringComparer.Ordinal).ToList();
+        vm.TrailerPick = TrailerPicks.For(vm.Type, vm.SeasonNumber, reached, extras, videos);
     }
 
     private static Expression<Func<MediaItem, MediaDetailsVM>> Projection =>

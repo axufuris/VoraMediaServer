@@ -6,6 +6,8 @@ export interface MediaVideo {
     site?: string;
     type?: string;
     isOfficial: boolean;
+    // A season page lists its show's videos after its own; these are the show's.
+    fromShow?: boolean;
 }
 
 export interface MediaExtra {
@@ -14,6 +16,23 @@ export interface MediaExtra {
     extraType: string;
     container?: string | null;
     thumbnailUrl?: string | null;
+    // A season page lists its show's extras after its own; these are the show's.
+    fromShow?: boolean;
+}
+
+// One trailer the Play trailer button can play: a file (an extra) or a link
+// (a video), by id or key into the same page's extras and videos.
+export interface TrailerOption {
+    extraId?: string | null;
+    videoKey?: string | null;
+}
+
+// The server's choice of trailers for a page, by how far the viewer has got
+// into the show: the file played behind the hero (none keeps the image), and
+// the Play trailer button's options, best first. Older servers send none.
+export interface TrailerPick {
+    backdropExtraId?: string | null;
+    button: TrailerOption[];
 }
 
 export interface VideoTrack {
@@ -157,6 +176,7 @@ export interface MediaItem {
     cast?: CastMember[];
     videos?: MediaVideo[];
     extras?: MediaExtra[];
+    trailerPick?: TrailerPick | null;
     lockedFields?: string[];
     episodes?: Episode[];
     tvShowTitle?: string;

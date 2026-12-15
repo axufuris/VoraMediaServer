@@ -1,5 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { StorageKeys } from '../../utils/storageKeys';
+import { announcePlaybackPrefsChanged } from '../../utils/playbackPrefsEvents';
 import PodcastNowPlaying from './PodcastNowPlaying';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 
@@ -32,6 +34,8 @@ const renderPodcast = (overrides: Partial<Parameters<typeof PodcastNowPlaying>[0
 };
 
 describe('podcast now playing', () => {
+    afterEach(() => localStorage.clear());
+
     it('shows the episode and its show', () => {
         renderPodcast();
 
@@ -52,11 +56,33 @@ describe('podcast now playing', () => {
         expect(props.onSkipForward).toHaveBeenCalledWith(30);
     });
 
+    it('skips by the steps this device saved, and follows a change at once', () => {
+        localStorage.setItem(StorageKeys.deviceId, 'device');
+        localStorage.setItem(StorageKeys.playbackPrefs('unknown', 'device'), JSON.stringify({ skipBackSeconds: 5, skipForwardSeconds: 15 }));
+        const props = renderPodcast();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Back 5 seconds' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Forward 15 seconds' }));
+        expect(props.onSkipBack).toHaveBeenCalledWith(5);
+        expect(props.onSkipForward).toHaveBeenCalledWith(15);
+
+        localStorage.setItem(StorageKeys.playbackPrefs('unknown', 'device'), JSON.stringify({ skipBackSeconds: 30, skipForwardSeconds: 30 }));
+        act(() => announcePlaybackPrefsChanged());
+        fireEvent.click(screen.getByRole('button', { name: 'Back 30 seconds' }));
+        expect(props.onSkipBack).toHaveBeenLastCalledWith(30);
+        expect(screen.getByRole('button', { name: 'Forward 30 seconds' })).toBeInTheDocument();
+    });
+
     it('seeks from the position bar', () => {
         const props = renderPodcast();
 
-        fireEvent.change(screen.getByRole('slider', { name: 'Playback position' }), { target: { value: '900' } });
+        const bar = screen.getByRole('slider', { name: 'Playback position' });
+        fireEvent.pointerDown(bar);
+        fireEvent.change(bar, { target: { value: '900' } });
+        expect(props.onSeek).not.toHaveBeenCalled();
+        fireEvent.pointerUp(bar);
 
+        expect(props.onSeek).toHaveBeenCalledTimes(1);
         expect(props.onSeek).toHaveBeenCalledWith(900);
     });
 
@@ -131,7 +157,7 @@ describe('podcast now playing', () => {
 
         expect(props.onTogglePlay).toHaveBeenCalledTimes(1);
         expect(props.onSkipForward).toHaveBeenCalledTimes(1);
-        expect(props.onSkipForward).toHaveBeenCalledWith(10);
+        expect(props.onSkipForward).toHaveBeenCalledWith(30);
         expect(props.onVolumeChange).toHaveBeenCalledWith(0.75);
     });
 });

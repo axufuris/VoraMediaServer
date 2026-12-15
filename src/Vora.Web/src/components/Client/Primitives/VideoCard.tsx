@@ -1,15 +1,20 @@
 import { useState } from 'react';
+import YouTubeMark from './YouTubeMark';
 
 export interface VideoCardProps {
     title: string;
     imageUrl?: string | null;
     label?: string | null;
+    // A second line under the name, quieter: where the video comes from.
+    caption?: string | null;
+    // The video plays from YouTube: its mark goes in the top-right corner.
+    youTube?: boolean;
     onClick: () => void;
 }
 
 // The single 16:9 tile for trailers, teasers and local extras — used by the
 // media details Extras row and the discovery details Trailers row.
-export default function VideoCard({ title, imageUrl, label, onClick }: VideoCardProps) {
+export default function VideoCard({ title, imageUrl, label, caption, youTube = false, onClick }: VideoCardProps) {
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
     const showImage = !!imageUrl && failedUrl !== imageUrl;
 
@@ -72,6 +77,7 @@ export default function VideoCard({ title, imageUrl, label, onClick }: VideoCard
                         {label}
                     </div>
                 )}
+                {youTube && <YouTubeMark className="absolute right-2 top-2.5 h-5 w-auto" />}
             </div>
             <div
                 className="mt-2.5 line-clamp-2 font-semibold transition-colors group-hover:text-[var(--vora-accent-text)]"
@@ -79,6 +85,11 @@ export default function VideoCard({ title, imageUrl, label, onClick }: VideoCard
             >
                 {title}
             </div>
+            {caption && (
+                <div className="mt-0.5 truncate" style={{ color: 'var(--vora-text-muted)', fontSize: 'var(--vora-card-caption-size)' }}>
+                    {caption}
+                </div>
+            )}
         </button>
     );
 }

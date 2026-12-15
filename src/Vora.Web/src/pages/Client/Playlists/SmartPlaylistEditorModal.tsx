@@ -66,6 +66,7 @@ const FIELDS_BY_TYPE: Record<PlaylistMediaType, FieldDef[]> = {
         { value: 'Title', label: 'Episode Title', kind: 'string' },
         { value: 'ShowTitle', label: 'Show', kind: 'string' },
         { value: 'Genre', label: 'Genre', kind: 'string' },
+        { value: 'Network', label: 'Network', kind: 'string' },
         { value: 'ContentRating', label: 'Content Rating', kind: 'string' },
         { value: 'SeasonNumber', label: 'Season #', kind: 'int' },
         { value: 'EpisodeNumber', label: 'Episode #', kind: 'int' },

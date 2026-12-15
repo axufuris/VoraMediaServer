@@ -220,7 +220,8 @@ public class ServerSetting
 
     public int DeviceDefaultBitrate { get; set; }
     public int DeviceDefaultMaxResolution { get; set; }
-    public int DeviceDefaultSeekStepSeconds { get; set; } = 10;
+    public int DeviceDefaultSkipBackSeconds { get; set; } = 10;
+    public int DeviceDefaultSkipForwardSeconds { get; set; } = 30;
     public int DeviceDefaultVolumeStepPercent { get; set; } = 5;
     public bool DeviceDefaultSoundOnClick { get; set; } = true;
     public bool DeviceDefaultSoundOnNavOpen { get; set; } = true;

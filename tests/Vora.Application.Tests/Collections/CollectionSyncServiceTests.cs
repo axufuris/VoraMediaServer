@@ -4,6 +4,7 @@ using Vora.Application.Collections;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.Notifications;
+using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Library;
@@ -28,6 +29,7 @@ public class CollectionSyncServiceTests
     private readonly ITaskQueueManager _taskQueue;
     private readonly IAdminNotificationManager _adminNotifications;
     private readonly ISmartPlaylistEvaluator _smartEvaluator;
+    private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly List<ICollectionSyncProvider> _providers;
     private readonly CollectionSyncService _service;
 
@@ -41,7 +43,7 @@ public class CollectionSyncServiceTests
         _smartEvaluator = Substitute.For<ISmartPlaylistEvaluator>();
         _providers = new List<ICollectionSyncProvider>();
         _service = new CollectionSyncService(_collectionRepo, _mediaRepo, _providers, _smartEvaluator, _notifier, _taskQueue,
-            _adminNotifications, NullLogger<CollectionSyncService>.Instance);
+            _adminNotifications, _settings, NullLogger<CollectionSyncService>.Instance);
     }
 
     [Fact]
@@ -76,13 +78,32 @@ public class CollectionSyncServiceTests
         return library;
     }
 
-    private void Stored(Guid collectionId, bool mirror, HashSet<Guid> existing, HashSet<Guid> excluded)
+    private void Stored(Guid collectionId, bool mirror, HashSet<Guid> existing, HashSet<Guid> excluded, string providerId = "openai_theme", string externalId = "Halloween")
     {
         _collectionRepo.GetProjectedByIdAsync(collectionId, Arg.Any<System.Linq.Expressions.Expression<Func<Collection, CollectionSyncService.SyncTarget>>>(), Arg.Any<bool>(), Arg.Any<List<Guid>?>())
-            .Returns(new CollectionSyncService.SyncTarget(collectionId, "Halloween Movies", "Spooky.", "openai_theme", "Halloween", null, null, mirror, null));
+            .Returns(new CollectionSyncService.SyncTarget(collectionId, "Halloween Movies", "Spooky.", providerId, externalId, null, null, mirror, null));
         _collectionRepo.GetCollectionMediaIdsAsync(collectionId).Returns(existing);
         _collectionRepo.GetExcludedMediaIdsAsync(collectionId).Returns(excluded);
         _collectionRepo.GetManuallyAddedMediaIdsAsync(collectionId).Returns(new HashSet<Guid>());
+    }
+
+    [Fact]
+    public async Task A_list_whose_provider_is_switched_off_is_not_asked_and_keeps_its_titles()
+    {
+        var collectionId = Guid.NewGuid();
+        var provider = Substitute.For<ICollectionSyncProvider>();
+        provider.Id.Returns("mdblist_collection_sync");
+        provider.Name.Returns("MDbList");
+        _providers.Add(provider);
+        _settings.GetPluginSettingAsync("mdblist_collection_sync", "is_enabled").Returns("false");
+        Stored(collectionId, mirror: true, existing: new HashSet<Guid> { Guid.NewGuid() }, excluded: new HashSet<Guid>(), providerId: "mdblist_collection_sync", externalId: "garycrawfordgc/halloween");
+
+        await _service.SyncCollectionContentAsync(collectionId, TestContext.Current.CancellationToken);
+
+        await provider.DidNotReceive().FetchItemsAsync(Arg.Any<string>());
+        await provider.DidNotReceive().GenerateDescriptionAsync(Arg.Any<string>());
+        await _collectionRepo.DidNotReceive().RemoveItemsFromCollectionAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>());
+        await _collectionRepo.DidNotReceive().TouchContentSyncedAtAsync(Arg.Any<Guid>());
     }
 
     [Fact]

@@ -25,6 +25,8 @@ public static class StartupTaskExtensions
         await CheckStorageFoldersAsync(app);
         await SeedPluginSettingsFromEnvironmentAsync(app);
         await MoveLibrariesOffRetiredRatingsProvidersAsync(app);
+        await RefreshSeasonRatingsAsync(app);
+        await RemoveUnwantedLinkedVideosAsync(app);
         await RefreshVoraPosterAddressesAsync(app);
         await PreloadIptvEpgCacheAsync(app);
     }
@@ -54,6 +56,38 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not move libraries off the retired OMDb Rotten Tomatoes ratings provider; pick a new Third Party Rating in each library's settings.");
+        }
+    }
+
+    private static async Task RefreshSeasonRatingsAsync(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<Vora.Application.Metadata.ISeasonRatingsRefresher>().RefreshAllAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not set the seasons' ratings from their own scores; they are set at the next start or at their library's next ratings refresh.");
+        }
+    }
+
+    private static async Task RemoveUnwantedLinkedVideosAsync(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var removed = await scope.ServiceProvider.GetRequiredService<ILibraryRepository>().RemoveUnwantedLinkedVideosAsync();
+            if (removed > 0)
+            {
+                logger.LogInformation("Removed {Count} linked videos that their library's Find extras or Only show trailers setting leaves out.", removed);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not remove the linked videos that their library's extras settings leave out; saving the library's settings removes them.");
         }
     }
 

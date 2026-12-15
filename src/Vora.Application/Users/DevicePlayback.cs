@@ -7,7 +7,8 @@ namespace Vora.Application.Users;
 public sealed record DeviceSettings(
     int Bitrate,
     int MaxResolution,
-    int SeekStepSeconds,
+    int SkipBackSeconds,
+    int SkipForwardSeconds,
     int VolumeStepPercent,
     bool SoundOnClick,
     bool SoundOnNavOpen,
@@ -19,10 +20,10 @@ public sealed record DeviceSettings(
     public const int SmallestResolutionHeight = 144;
     public const int LargestResolutionHeight = 4320;
 
-    public static readonly IReadOnlyList<int> SeekSteps = new[] { 5, 10, 15, 30 };
+    public static readonly IReadOnlyList<int> SkipSteps = new[] { 5, 10, 15, 30 };
     public static readonly IReadOnlyList<int> VolumeSteps = new[] { 2, 5, 10 };
 
-    public static readonly DeviceSettings Shipped = new(0, 0, 10, 5, true, true, true, true, true);
+    public static readonly DeviceSettings Shipped = new(0, 0, 10, 30, 5, true, true, true, true, true);
 
     public static DeviceSettings From(DeviceSettingsVM settings)
     {
@@ -34,9 +35,13 @@ public sealed record DeviceSettings(
         {
             throw new ArgumentException($"A resolution cap is 0 (no cap) or a height from {SmallestResolutionHeight} to {LargestResolutionHeight}.", nameof(settings));
         }
-        if (!SeekSteps.Contains(settings.SeekStepSeconds))
+        if (!SkipSteps.Contains(settings.SkipBackSeconds))
         {
-            throw new ArgumentException($"'{settings.SeekStepSeconds}' is not a skip step.", nameof(settings));
+            throw new ArgumentException($"'{settings.SkipBackSeconds}' is not a skip back step.", nameof(settings));
+        }
+        if (!SkipSteps.Contains(settings.SkipForwardSeconds))
+        {
+            throw new ArgumentException($"'{settings.SkipForwardSeconds}' is not a skip forward step.", nameof(settings));
         }
         if (!VolumeSteps.Contains(settings.VolumeStepPercent))
         {
@@ -46,7 +51,8 @@ public sealed record DeviceSettings(
         return new DeviceSettings(
             settings.Bitrate,
             settings.MaxResolution,
-            settings.SeekStepSeconds,
+            settings.SkipBackSeconds,
+            settings.SkipForwardSeconds,
             settings.VolumeStepPercent,
             settings.SoundOnClick,
             settings.SoundOnNavOpen,
@@ -59,7 +65,8 @@ public sealed record DeviceSettings(
     {
         Bitrate = Bitrate,
         MaxResolution = MaxResolution,
-        SeekStepSeconds = SeekStepSeconds,
+        SkipBackSeconds = SkipBackSeconds,
+        SkipForwardSeconds = SkipForwardSeconds,
         VolumeStepPercent = VolumeStepPercent,
         SoundOnClick = SoundOnClick,
         SoundOnNavOpen = SoundOnNavOpen,
@@ -76,7 +83,10 @@ public sealed class DevicePlaybackBlob
     private const string Bitrate = "bitrate";
     private const string MaxResolution = "maxResolution";
     private const string MaxAudioChannels = "maxAudioChannels";
-    private const string SeekStepSeconds = "seekStepSeconds";
+    private const string SkipBackSeconds = "skipBackSeconds";
+    private const string SkipForwardSeconds = "skipForwardSeconds";
+    private const string OneSkipStepSeconds = "seekStepSeconds";
+    private const int UnchangedOneSkipStep = 10;
     private const string VolumeStepPercent = "volumeStepPercent";
     private const string SoundOnClick = "soundOnClick";
     private const string SoundOnNavOpen = "soundOnNavOpen";
@@ -109,7 +119,8 @@ public sealed class DevicePlaybackBlob
         new DeviceSettings(
             IntOr(Bitrate, defaults.Bitrate),
             IntOr(MaxResolution, defaults.MaxResolution),
-            IntOr(SeekStepSeconds, defaults.SeekStepSeconds),
+            IntOr(SkipBackSeconds, ChangedOneSkipStep() ?? defaults.SkipBackSeconds),
+            IntOr(SkipForwardSeconds, ChangedOneSkipStep() ?? defaults.SkipForwardSeconds),
             IntOr(VolumeStepPercent, defaults.VolumeStepPercent),
             BoolOr(SoundOnClick, defaults.SoundOnClick),
             BoolOr(SoundOnNavOpen, defaults.SoundOnNavOpen),
@@ -123,7 +134,9 @@ public sealed class DevicePlaybackBlob
         var json = (JsonObject)_json.DeepClone();
         Set(json, Bitrate, settings.Bitrate);
         Set(json, MaxResolution, settings.MaxResolution);
-        Set(json, SeekStepSeconds, settings.SeekStepSeconds);
+        Remove(json, OneSkipStepSeconds);
+        Set(json, SkipBackSeconds, settings.SkipBackSeconds);
+        Set(json, SkipForwardSeconds, settings.SkipForwardSeconds);
         Set(json, VolumeStepPercent, settings.VolumeStepPercent);
         Set(json, SoundOnClick, settings.SoundOnClick);
         Set(json, SoundOnNavOpen, settings.SoundOnNavOpen);
@@ -134,6 +147,12 @@ public sealed class DevicePlaybackBlob
     }
 
     public string ToJson() => _json.ToJsonString();
+
+    private int? ChangedOneSkipStep()
+    {
+        var step = IntOr(OneSkipStepSeconds, UnchangedOneSkipStep);
+        return step != UnchangedOneSkipStep && DeviceSettings.SkipSteps.Contains(step) ? step : null;
+    }
 
     private int IntOr(string key, int fallback) =>
         ValueOf(_json, key) is JsonValue value && value.TryGetValue<int>(out var number) ? number : fallback;
@@ -146,11 +165,15 @@ public sealed class DevicePlaybackBlob
 
     private static void Set(JsonObject json, string key, JsonNode value)
     {
+        Remove(json, key);
+        json[key] = value;
+    }
+
+    private static void Remove(JsonObject json, string key)
+    {
         foreach (var existing in json.Where(property => string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase)).Select(property => property.Key).ToList())
         {
             json.Remove(existing);
         }
-
-        json[key] = value;
     }
 }
