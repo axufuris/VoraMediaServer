@@ -158,6 +158,25 @@ public class ClientDeviceSettingsEndpointTests : IClassFixture<VoraApiTestFactor
     }
 
     [Fact]
+    public async Task A_device_on_an_older_app_sending_back_its_step_with_a_bitrate_change_keeps_the_skips_an_admin_set()
+    {
+        var seeded = await SeedAsync();
+        using var admin = Client(Guid.NewGuid(), isAdmin: true);
+        using var owner = Client(seeded.AccountId);
+        (await PutAsync(admin, $"/api/users/profiles/{seeded.ProfileId}/device-settings",
+            $$$"""{"deviceIds":["{{{seeded.Tv}}}"],"settings":{"bitrate":0,"maxResolution":0,"skipBackSeconds":10,"skipForwardSeconds":15,"volumeStepPercent":5,"soundOnClick":true,"soundOnNavOpen":true,"soundOnMove":true,"confirmExit":true,"autoPlayTrailers":true,"continueWatchingTiles":"Posters"}}""")).EnsureSuccessStatusCode();
+
+        var given = (await PlaybackAsync(owner, seeded, seeded.Tv)).GetProperty("seekStepSeconds").GetInt32();
+        using var saved = await PutAsync(owner, $"/api/users/profiles/{seeded.ProfileId}/devices/{seeded.Tv}/settings", $$"""{"playbackPrefs":"{\"bitrate\":8,\"seekStepSeconds\":{{given}}}"}""");
+        saved.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var tv = await PlaybackAsync(owner, seeded, seeded.Tv);
+        tv.GetProperty("bitrate").GetInt32().Should().Be(8);
+        tv.GetProperty("skipBackSeconds").GetInt32().Should().Be(10);
+        tv.GetProperty("skipForwardSeconds").GetInt32().Should().Be(15);
+    }
+
+    [Fact]
     public async Task An_admin_lists_the_profiles_devices_with_what_each_one_uses()
     {
         var seeded = await SeedAsync("""{"bitrate":4,"seekStepSeconds":15}""");

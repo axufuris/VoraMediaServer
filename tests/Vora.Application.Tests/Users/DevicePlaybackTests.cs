@@ -150,6 +150,27 @@ public class DevicePlaybackTests
     }
 
     [Fact]
+    public void An_admin_write_of_one_skip_leaves_the_other_following_the_default()
+    {
+        var written = DevicePlaybackBlob.Parse(null).With(Defaults with { SkipBackSeconds = 30 }, Defaults);
+
+        var json = JsonNode.Parse(written.ToJson())!.AsObject();
+        json.Select(property => property.Key).Should().Equal("skipBackSeconds");
+        DevicePlaybackBlob.Parse(written.ToJson()).Effective(Defaults with { SkipForwardSeconds = 10 }).Settings.SkipForwardSeconds.Should().Be(10);
+    }
+
+    [Fact]
+    public void An_admin_write_of_one_skip_over_the_older_one_step_writes_both_and_drops_it()
+    {
+        var written = DevicePlaybackBlob.Parse("""{"seekStepSeconds":30}""").With(Defaults with { SkipBackSeconds = 5, SkipForwardSeconds = 30 }, Defaults);
+
+        var json = JsonNode.Parse(written.ToJson())!.AsObject();
+        json.Select(property => property.Key).Should().BeEquivalentTo("skipBackSeconds", "skipForwardSeconds");
+        DevicePlaybackBlob.Parse(written.ToJson()).Effective(Defaults).Settings.Should().Match<DeviceSettings>(settings =>
+            settings.SkipBackSeconds == 5 && settings.SkipForwardSeconds == 30);
+    }
+
+    [Fact]
     public void An_admin_write_replaces_a_key_written_in_another_case_instead_of_adding_a_second()
     {
         var written = DevicePlaybackBlob.Parse("""{"SkipBackSeconds":30,"SkipForwardSeconds":30,"SoundOnClick":true}""")
@@ -334,7 +355,7 @@ public class DevicePlaybackTests
     public void A_client_save_keeps_every_key_it_leaves_out()
     {
         var saved = DevicePlaybackBlob.Parse("""{"bitrate":4,"continueWatchingTiles":"Wide","maxAudioChannels":6}""")
-            .Underneath("""{"bitrate":8,"soundOnClick":false}""");
+            .Underneath("""{"bitrate":8,"soundOnClick":false}""", Defaults);
 
         var json = JsonNode.Parse(saved)!.AsObject();
         json["bitrate"]!.GetValue<int>().Should().Be(8);
@@ -347,7 +368,7 @@ public class DevicePlaybackTests
     public void A_key_a_client_save_sends_as_null_goes_back_to_the_server_default()
     {
         var saved = DevicePlaybackBlob.Parse("""{"bitrate":4,"continueWatchingTiles":"Posters"}""")
-            .Underneath("""{"continueWatchingTiles":null}""");
+            .Underneath("""{"continueWatchingTiles":null}""", Defaults);
 
         var effective = DevicePlaybackBlob.Parse(saved).Effective(Defaults).Settings;
         effective.ContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Wide);
@@ -358,7 +379,7 @@ public class DevicePlaybackTests
     public void A_client_save_in_another_case_replaces_the_stored_key_instead_of_adding_a_second()
     {
         var saved = DevicePlaybackBlob.Parse("""{"SoundOnClick":true,"SkipBackSeconds":30}""")
-            .Underneath("""{"soundOnClick":false}""");
+            .Underneath("""{"soundOnClick":false}""", Defaults);
 
         var json = JsonNode.Parse(saved)!.AsObject();
         json.Select(property => property.Key.ToLowerInvariant()).Should().OnlyHaveUniqueItems();
@@ -372,14 +393,14 @@ public class DevicePlaybackTests
     [InlineData("[1,2]")]
     public void A_client_save_that_is_not_an_object_is_kept_as_it_was_sent(string sent)
     {
-        DevicePlaybackBlob.Parse("""{"bitrate":4}""").Underneath(sent).Should().Be(sent);
+        DevicePlaybackBlob.Parse("""{"bitrate":4}""").Underneath(sent, Defaults).Should().Be(sent);
     }
 
     [Fact]
     public void A_save_from_an_app_that_knows_only_the_one_step_drops_the_two_steps_stored_before_it()
     {
         var saved = DevicePlaybackBlob.Parse("""{"skipBackSeconds":5,"SkipForwardSeconds":15,"bitrate":4}""")
-            .Underneath("""{"seekStepSeconds":30,"soundOnClick":false}""");
+            .Underneath("""{"seekStepSeconds":30,"soundOnClick":false}""", Defaults);
 
         DevicePlaybackBlob.Parse(saved).Effective(Defaults).Settings.Should().Match<DeviceSettings>(settings =>
             settings.SkipBackSeconds == 30 && settings.SkipForwardSeconds == 30 && settings.Bitrate == 4 && !settings.SoundOnClick);
@@ -389,15 +410,35 @@ public class DevicePlaybackTests
     public void A_save_that_sends_one_of_the_two_steps_keeps_the_other_one_stored()
     {
         var saved = DevicePlaybackBlob.Parse("""{"skipBackSeconds":5,"skipForwardSeconds":15}""")
-            .Underneath("""{"seekStepSeconds":30,"skipBackSeconds":10}""");
+            .Underneath("""{"seekStepSeconds":30,"skipBackSeconds":10}""", Defaults);
 
         DevicePlaybackBlob.Parse(saved).Effective(Defaults).Settings.Should().Match<DeviceSettings>(settings =>
             settings.SkipBackSeconds == 10 && settings.SkipForwardSeconds == 15);
     }
 
     [Fact]
+    public void An_older_app_sending_back_the_step_it_was_given_keeps_the_two_steps_stored()
+    {
+        var saved = DevicePlaybackBlob.Parse("""{"skipBackSeconds":10,"skipForwardSeconds":15}""")
+            .Underneath("""{"seekStepSeconds":10,"bitrate":8}""", Defaults);
+
+        JsonNode.Parse(saved)!.AsObject().Select(property => property.Key.ToLowerInvariant()).Should().NotContain("seekstepseconds");
+        DevicePlaybackBlob.Parse(saved).Effective(Defaults).Settings.Should().Match<DeviceSettings>(settings =>
+            settings.SkipBackSeconds == 10 && settings.SkipForwardSeconds == 15 && settings.Bitrate == 8);
+    }
+
+    [Fact]
+    public void An_older_app_sending_back_the_default_step_leaves_both_skips_following_the_defaults()
+    {
+        var saved = DevicePlaybackBlob.Parse(null).Underneath("""{"seekStepSeconds":15,"bitrate":8}""", Defaults);
+
+        DevicePlaybackBlob.Parse(saved).Effective(Defaults with { SkipForwardSeconds = 30 }).Settings.Should().Match<DeviceSettings>(settings =>
+            settings.SkipBackSeconds == 15 && settings.SkipForwardSeconds == 30);
+    }
+
+    [Fact]
     public void A_first_client_save_is_kept_as_it_was_sent()
     {
-        DevicePlaybackBlob.Parse(null).Underneath("""{"bitrate":4}""").Should().Be("""{"bitrate":4}""");
+        DevicePlaybackBlob.Parse(null).Underneath("""{"bitrate":4}""", Defaults).Should().Be("""{"bitrate":4}""");
     }
 }

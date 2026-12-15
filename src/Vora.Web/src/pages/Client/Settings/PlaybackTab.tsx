@@ -80,27 +80,30 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
         }
     };
 
+    // A pick made while the save is on its way belongs to the next save.
     const save = async () => {
         const deviceId = localStorage.getItem(StorageKeys.deviceId) || 'unknown';
+        const picked = tilesPicked.current;
+        tilesPicked.current = false;
         const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, skipBackSeconds, skipForwardSeconds, volumeStepPercent, autoPlayTrailers, continueWatchingTiles };
 
         setSaving(true);
         try {
             if (activeProfileId) {
-                await profileDeviceSettingsService.saveClientSettings(activeProfileId, deviceId, { playbackPrefs: playbackPrefsToSave(prefs, tilesPicked.current) }, serverId);
+                await profileDeviceSettingsService.saveClientSettings(activeProfileId, deviceId, { playbackPrefs: playbackPrefsToSave(prefs, picked) }, serverId);
             }
         } catch (error: unknown) {
+            tilesPicked.current ||= picked;
             await dialog.alert(errorDetail(error, 'Could not save your playback settings'));
             return;
         } finally {
             setSaving(false);
         }
 
-        const kept = tilesPicked.current ? prefs : { ...prefs, continueWatchingTiles: await tilesOnServer(deviceId) };
+        const kept = picked ? prefs : { ...prefs, continueWatchingTiles: await tilesOnServer(deviceId) };
         storePlaybackPrefs(activeProfileId, deviceId, kept);
-        setContinueWatchingTiles(kept.continueWatchingTiles);
-        edited.current = false;
-        tilesPicked.current = false;
+        if (!tilesPicked.current) setContinueWatchingTiles(kept.continueWatchingTiles);
+        edited.current = tilesPicked.current;
         announcePlaybackPrefsChanged();
         onSaved();
     };

@@ -125,6 +125,28 @@ it('keeps the server\'s tile style after a save that did not pick one, not the c
     expect(screen.getByLabelText('Tiles')).toHaveValue('Wide');
 });
 
+it('keeps a tile pick made while a save is on its way, and sends it with the next save', async () => {
+    localStorage.setItem(StorageKeys.deviceId, 'device');
+    let finish: (() => void) | undefined;
+    vi.mocked(profileDeviceSettingsService.saveClientSettings).mockImplementationOnce(() => new Promise<void>(resolve => { finish = () => resolve(); }));
+    const onSaved = vi.fn();
+    renderTab(<PlaybackTab activeProfileId="profile" serverId="server" onSaved={onSaved} />);
+
+    fireEvent.change(screen.getByLabelText('Skip back'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
+    await waitFor(() => expect(finish).toBeDefined());
+    fireEvent.change(screen.getByLabelText('Tiles'), { target: { value: 'Wide' } });
+    finish?.();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+
+    expect(screen.getByLabelText('Tiles')).toHaveValue('Wide');
+    expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}').continueWatchingTiles).toBe('Posters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[1][2].playbackPrefs ?? '{}').continueWatchingTiles).toBe('Wide');
+});
+
 it('shows wide tiles when the server says this device draws them', async () => {
     localStorage.setItem(StorageKeys.deviceId, 'device');
     localStorage.setItem('playback_prefs_profile_device', JSON.stringify({ bitrate: 0, maxResolution: 0, maxAudioChannels: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, autoPlayTrailers: true, continueWatchingTiles: 'Wide' }));

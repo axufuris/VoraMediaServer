@@ -22,6 +22,7 @@ public class UserManagerTests
         _images = Substitute.For<IUserProfileImageService>();
         _notifier = Substitute.For<IClientNotifier>();
         _defaults = Substitute.For<IClientDefaultsManager>();
+        _defaults.GetDeviceDefaultsAsync().Returns(DeviceSettings.Shipped);
         _manager = new UserManager(_repo, _images, _notifier, _defaults, NullLogger<UserManager>.Instance);
     }
 

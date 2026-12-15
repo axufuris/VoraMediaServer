@@ -297,7 +297,8 @@ public class UserManager(
     {
         var playback = playbackPrefs is null
             ? null
-            : DevicePlaybackBlob.Parse(await repository.GetProfileDevicePlaybackPrefsAsync(profileId, deviceId)).Underneath(playbackPrefs);
+            : DevicePlaybackBlob.Parse(await repository.GetProfileDevicePlaybackPrefsAsync(profileId, deviceId))
+                .Underneath(playbackPrefs, await clientDefaults.GetDeviceDefaultsAsync());
         await repository.SaveProfileDeviceSettingsAsync(profileId, deviceId, playback, iptvPrefsJson);
     }
 

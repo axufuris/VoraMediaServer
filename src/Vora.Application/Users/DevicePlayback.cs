@@ -133,11 +133,17 @@ public sealed class DevicePlaybackBlob
         var json = (JsonObject)_json.DeepClone();
         SetWhenChanged(json, Bitrate, settings.Bitrate, current.Bitrate);
         SetWhenChanged(json, MaxResolution, settings.MaxResolution, current.MaxResolution);
-        if (settings.SkipBackSeconds != current.SkipBackSeconds || settings.SkipForwardSeconds != current.SkipForwardSeconds)
+        var changesASkip = settings.SkipBackSeconds != current.SkipBackSeconds || settings.SkipForwardSeconds != current.SkipForwardSeconds;
+        if (changesASkip && ChangedOneSkipStep() is not null)
         {
             Remove(json, OneSkipStepSeconds);
             Set(json, SkipBackSeconds, settings.SkipBackSeconds);
             Set(json, SkipForwardSeconds, settings.SkipForwardSeconds);
+        }
+        else
+        {
+            SetWhenChanged(json, SkipBackSeconds, settings.SkipBackSeconds, current.SkipBackSeconds);
+            SetWhenChanged(json, SkipForwardSeconds, settings.SkipForwardSeconds, current.SkipForwardSeconds);
         }
         SetWhenChanged(json, VolumeStepPercent, settings.VolumeStepPercent, current.VolumeStepPercent);
         SetWhenChanged(json, SoundOnClick, settings.SoundOnClick, current.SoundOnClick);
@@ -154,13 +160,16 @@ public sealed class DevicePlaybackBlob
 
     public string ToJson() => _json.ToJsonString();
 
-    public string Underneath(string saved)
+    public string Underneath(string saved, DeviceSettings defaults)
     {
         if (ObjectOf(saved) is not { } incoming) return saved;
-        var sendsOnlyTheOneStep = Has(incoming, OneSkipStepSeconds) && !Has(incoming, SkipBackSeconds) && !Has(incoming, SkipForwardSeconds);
+        var oneStep = Has(incoming, SkipBackSeconds) || Has(incoming, SkipForwardSeconds) ? null : IntIn(incoming, OneSkipStepSeconds);
+        var echoesTheOneStep = oneStep == Effective(defaults).Settings.SkipBackSeconds;
+        if (echoesTheOneStep) Remove(incoming, OneSkipStepSeconds);
+        var changesTheOneStep = oneStep is not null && !echoesTheOneStep;
         foreach (var (key, value) in _json)
         {
-            if (Has(incoming, key) || (sendsOnlyTheOneStep && IsSkipStep(key))) continue;
+            if (Has(incoming, key) || (changesTheOneStep && IsSkipStep(key))) continue;
             incoming[key] = value?.DeepClone();
         }
         return incoming.ToJsonString();
@@ -185,6 +194,9 @@ public sealed class DevicePlaybackBlob
         var step = IntOr(OneSkipStepSeconds, UnchangedOneSkipStep);
         return step != UnchangedOneSkipStep && DeviceSettings.SkipSteps.Contains(step) ? step : null;
     }
+
+    private static int? IntIn(JsonObject json, string key) =>
+        ValueOf(json, key) is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
 
     private int IntOr(string key, int fallback) =>
         ValueOf(_json, key) is JsonValue value && value.TryGetValue<int>(out var number) ? number : fallback;
