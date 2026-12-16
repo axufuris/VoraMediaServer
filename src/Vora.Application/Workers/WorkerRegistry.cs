@@ -20,6 +20,8 @@ public interface IWorkerRegistry
     IReadOnlyList<ConnectedWorker> Connected();
 
     bool IsConnected(string connectionId);
+
+    string ServerVersion { get; }
 }
 
 public sealed record ConnectedWorker(
@@ -44,14 +46,17 @@ public sealed class WorkerRegistry(string serverVersion, TimeProvider clock, ILo
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
+    public string ServerVersion => serverVersion;
+
     public WorkerRegistrationResult Register(string connectionId, WorkerRegistration registration, Action disconnect)
     {
+        if (registration is null) return Refused(registration, WorkerRegistrationResult.Refuse("The worker sent no registration."));
+
+        var versionRefusal = WorkerCompatibility.WhyRefused(TextOf(registration.Version), registration.ProtocolVersion, serverVersion);
+        if (versionRefusal is not null) return Refused(registration, WorkerRegistrationResult.RefuseVersion(versionRefusal, serverVersion));
+
         var refusal = WhyRefused(registration);
-        if (refusal is not null)
-        {
-            logger.LogWarning("Refused transcode worker {Name}: {Reason}", NameOf(registration), refusal);
-            return WorkerRegistrationResult.Refuse(refusal);
-        }
+        if (refusal is not null) return Refused(registration, WorkerRegistrationResult.Refuse(refusal));
 
         var now = clock.GetUtcNow();
         var worker = new ConnectedWorker(
@@ -136,20 +141,14 @@ public sealed class WorkerRegistry(string serverVersion, TimeProvider clock, ILo
 
     public bool IsConnected(string connectionId) => _entries.ContainsKey(connectionId);
 
-    private string? WhyRefused(WorkerRegistration? registration)
+    private WorkerRegistrationResult Refused(WorkerRegistration? registration, WorkerRegistrationResult result)
     {
-        if (registration is null) return "The worker sent no registration.";
+        logger.LogWarning("Refused transcode worker {Name}: {Reason}", NameOf(registration), result.Reason);
+        return result;
+    }
 
-        var workerVersion = TextOf(registration.Version);
-        if (registration.ProtocolVersion != WorkerProtocol.Version)
-        {
-            return $"The worker speaks protocol {registration.ProtocolVersion} and the server protocol {WorkerProtocol.Version} "
-                + $"(worker version {workerVersion}, server version {serverVersion}). Run the worker image of the server's version.";
-        }
-        if (!string.Equals(workerVersion, serverVersion, StringComparison.Ordinal))
-        {
-            return $"The worker is version {workerVersion} and the server is version {serverVersion}. Run the worker image of the server's version.";
-        }
+    private static string? WhyRefused(WorkerRegistration registration)
+    {
         if (string.IsNullOrWhiteSpace(registration.Name)) return "The worker sent no name.";
         if (registration.MaxGpuTranscodes < 0 || registration.MaxCpuTranscodes < 0) return "The worker offered a negative number of transcode slots.";
         return null;

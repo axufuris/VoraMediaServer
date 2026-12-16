@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Vora.Api.Extensions;
 using Vora.Application.Workers;
+using Vora.Transcoding.Workers;
 
 namespace Vora.Api.Hubs;
 
@@ -14,7 +15,8 @@ public sealed class WorkerJoinTokenHandler(
     ILoggerFactory loggerFactory,
     UrlEncoder encoder,
     IOptions<WorkersOptions> workers,
-    WorkerJoinAttempts attempts) : AuthenticationHandler<AuthenticationSchemeOptions>(options, loggerFactory, encoder)
+    WorkerJoinAttempts attempts,
+    IWorkerRegistry registry) : AuthenticationHandler<AuthenticationSchemeOptions>(options, loggerFactory, encoder)
 {
     public const string SchemeName = "TranscodeWorker";
     public const string PolicyName = "TranscodeWorker";
@@ -24,6 +26,7 @@ public sealed class WorkerJoinTokenHandler(
     private const string UnknownAddress = "unknown";
 
     private bool _blocked;
+    private string? _versionRefusal;
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -38,6 +41,17 @@ public sealed class WorkerJoinTokenHandler(
         var presented = PresentedToken();
         if (presented is not null && Matches(presented, workers.Value.JoinToken))
         {
+            var versionRefusal = WorkerCompatibility.WhyRefusedAtConnect(
+                Request.Headers[WorkerProtocol.WorkerVersionHeader].ToString(),
+                Request.Headers[WorkerProtocol.WorkerProtocolHeader].ToString(),
+                registry.ServerVersion);
+            if (versionRefusal is not null)
+            {
+                _versionRefusal = versionRefusal;
+                Logger.LogWarning("Refused a transcode worker from {Address}: {Reason}", address, versionRefusal);
+                return Task.FromResult(AuthenticateResult.NoResult());
+            }
+
             var identity = new ClaimsIdentity([new Claim(ClaimTypes.Role, SchemeName)], SchemeName);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
         }
@@ -61,6 +75,13 @@ public sealed class WorkerJoinTokenHandler(
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        if (_versionRefusal is not null)
+        {
+            Response.StatusCode = StatusCodes.Status409Conflict;
+            Response.Headers[WorkerProtocol.ServerVersionHeader] = registry.ServerVersion;
+            Response.ContentType = "text/plain; charset=utf-8";
+            return Response.WriteAsync(_versionRefusal, Context.RequestAborted);
+        }
         Response.StatusCode = _blocked ? StatusCodes.Status429TooManyRequests : StatusCodes.Status401Unauthorized;
         return Task.CompletedTask;
     }

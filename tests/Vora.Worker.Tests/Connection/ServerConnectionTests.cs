@@ -95,6 +95,35 @@ public class ServerConnectionTests
         _logger.Entries.Should().Contain((LogLevel.Error, "http://vora:8080/ refused the join token. Set Vora__JoinToken to the server's Workers__JoinToken."));
     }
 
+    [Theory]
+    [InlineData("1.5.0", "http://vora:8080/ runs Vora 1.5.0 and this worker is version 1.4.0. Run the worker of the server's version.")]
+    [InlineData(null, "http://vora:8080/ refused this worker's version 1.4.0. Run the worker of the server's version.")]
+    public async Task A_version_refused_at_connect_ends_the_run_without_trying_again(string? serverVersion, string message)
+    {
+        _server.RefusingServerVersion = serverVersion;
+        _server.StartFailure = _ => new HttpRequestException("Response status code does not indicate success.", null, HttpStatusCode.Conflict);
+
+        var exitCode = await Connection().RunAsync(Registration, Ct);
+
+        exitCode.Should().Be(WorkerProgram.Failed);
+        _server.Links.Should().ContainSingle().Which.Registrations.Should().BeEmpty();
+        _logger.Entries.Should().Contain((LogLevel.Error, message));
+    }
+
+    [Fact]
+    public void Only_a_409_carries_the_servers_version_to_the_worker()
+    {
+        using var conflict = new HttpResponseMessage(HttpStatusCode.Conflict);
+        conflict.Headers.Add(WorkerProtocol.ServerVersionHeader, " 1.5.0 ");
+        using var unauthorized = new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        unauthorized.Headers.Add(WorkerProtocol.ServerVersionHeader, "1.5.0");
+        using var bare = new HttpResponseMessage(HttpStatusCode.Conflict);
+
+        ServerVersionCapture.ServerVersionOf(conflict).Should().Be("1.5.0");
+        ServerVersionCapture.ServerVersionOf(unauthorized).Should().BeNull();
+        ServerVersionCapture.ServerVersionOf(bare).Should().BeNull();
+    }
+
     [Fact]
     public async Task A_server_it_cannot_reach_is_tried_again_with_growing_waits_until_it_answers()
     {

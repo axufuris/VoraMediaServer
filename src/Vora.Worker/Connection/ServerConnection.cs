@@ -62,7 +62,7 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
             }
             catch (Exception ex)
             {
-                return ConnectFailed(ex);
+                return ConnectFailed(ex, link, registration);
             }
         }
 
@@ -138,10 +138,23 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
         }
     }
 
-    private SessionEnd ConnectFailed(Exception error)
+    private SessionEnd ConnectFailed(Exception error, IServerLink link, WorkerRegistration registration)
     {
         switch (StatusOf(error))
         {
+            case HttpStatusCode.Conflict when link.RefusingServerVersion is { } serverVersion:
+                logger.LogError(
+                    "{Server} runs Vora {ServerVersion} and this worker is version {WorkerVersion}. Run the worker of the server's version.",
+                    server,
+                    serverVersion,
+                    registration.Version);
+                return SessionEnd.Refused;
+            case HttpStatusCode.Conflict:
+                logger.LogError(
+                    "{Server} refused this worker's version {WorkerVersion}. Run the worker of the server's version.",
+                    server,
+                    registration.Version);
+                return SessionEnd.Refused;
             case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
                 logger.LogError(
                     "{Server} refused the join token. Set Vora__JoinToken to the server's Workers__JoinToken.",

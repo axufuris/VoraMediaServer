@@ -15,6 +15,9 @@ public static class WorkerProtocol
     public const string JobExitedMethod = "JobExited";
     public const string JobsPath = "/api/workers/jobs";
     public const string JobTokenHeader = "X-Vora-Job-Token";
+    public const string WorkerVersionHeader = "X-Vora-Worker-Version";
+    public const string WorkerProtocolHeader = "X-Vora-Worker-Protocol";
+    public const string ServerVersionHeader = "X-Vora-Server-Version";
     public const long MaxSegmentBytes = 1L << 30;
     public const int MissedHeartbeats = 3;
 

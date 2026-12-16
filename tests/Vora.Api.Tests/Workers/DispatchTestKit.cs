@@ -184,6 +184,8 @@ internal sealed class DroppableLink(IServerLink inner) : IServerLink
 
     public Task<Exception?> Closed => inner.Closed;
 
+    public string? RefusingServerVersion => inner.RefusingServerVersion;
+
     public void Receive(IJobHost jobs) => inner.Receive(jobs);
 
     public Task StartAsync(CancellationToken cancellationToken) => inner.StartAsync(cancellationToken);

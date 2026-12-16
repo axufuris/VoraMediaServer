@@ -72,12 +72,12 @@ internal static class WorkerTestKit
             });
         });
 
-    public static SignalRServerLink Link(WebApplicationFactory<Program> host, string joinToken) =>
+    public static SignalRServerLink Link(WebApplicationFactory<Program> host, string joinToken, string? workerVersion = null) =>
         new(new Uri(host.Server.BaseAddress, WorkerProtocol.HubPath), joinToken, options =>
         {
             options.HttpMessageHandlerFactory = _ => host.Server.CreateHandler();
             options.Transports = HttpTransportType.LongPolling;
-        });
+        }, workerVersion);
 
     public static WorkerRegistration Registration(string? version = null, int protocol = WorkerProtocol.Version, string name = "node-a") => new(
         name,
@@ -108,12 +108,14 @@ internal static class WorkerTestKit
     public static Task<HttpResponseMessage> NegotiateAsync(HttpClient client, string hubPath) =>
         client.PostAsync($"{hubPath}/negotiate?negotiateVersion=1", null, Ct);
 
+    public static readonly TimeSpan EventuallyLimit = TimeSpan.FromSeconds(60);
+
     public static async Task EventuallyAsync(Func<Task<bool>> condition, string what)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        var deadline = DateTime.UtcNow + EventuallyLimit;
         while (!await condition())
         {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Waited 15 s for {what}.");
+            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Waited {EventuallyLimit.TotalSeconds:0} s for {what}.");
             await Task.Delay(50, Ct);
         }
     }

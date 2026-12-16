@@ -40,11 +40,13 @@ public sealed record WorkerRegistration(
     int MaxCpuTranscodes,
     IReadOnlyList<string> PathMappings);
 
-public sealed record WorkerRegistrationResult(bool Accepted, Guid? WorkerId, string? Reason)
+public sealed record WorkerRegistrationResult(bool Accepted, Guid? WorkerId, string? Reason, string? ServerVersion = null)
 {
     public static WorkerRegistrationResult Accept(Guid workerId) => new(true, workerId, null);
 
     public static WorkerRegistrationResult Refuse(string reason) => new(false, null, reason);
+
+    public static WorkerRegistrationResult RefuseVersion(string reason, string serverVersion) => new(false, null, reason, serverVersion);
 }
 
 public sealed record WorkerHeartbeat(int RunningJobs);
