@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Vora.Api.Hubs;
 using Vora.Application.Analysis;
+using Vora.Application.Maintenance;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Dtos;
@@ -53,9 +54,9 @@ public static class StreamingAdminEndpoints
     private static string[] SplitCsv(string? csv) =>
         string.IsNullOrWhiteSpace(csv) ? [] : csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static async Task<IResult> GetSystemStatsAsync(IStreamManager streamManager, ISystemMetricRepository metricRepo)
+    private static async Task<IResult> GetSystemStatsAsync(IStreamManager streamManager, ISystemMetricRepository metricRepo, IAppStorageUsage storageUsage)
     {
-        var stats = await streamManager.GetSystemStatsAsync(metricRepo);
+        var stats = await streamManager.GetSystemStatsAsync(metricRepo, storageUsage);
         return Results.Ok(stats);
     }
 

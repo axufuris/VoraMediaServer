@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Vora.Application.Maintenance;
 using Vora.Application.Tasks;
 
@@ -17,12 +18,18 @@ public static class MaintenanceEndpoints
         group.MapPost("/unused-files/remove", RemoveUnusedFiles)
             .WithName("RemoveUnusedFiles")
             .Produces(StatusCodes.Status202Accepted);
+        group.MapGet("/storage-usage", GetStorageUsageAsync)
+            .WithName("GetStorageUsage")
+            .Produces<AppStorageUsageVM>(StatusCodes.Status200OK);
 
         return group;
     }
 
     private static async Task<IResult> ScanUnusedFilesAsync(IUnusedFileManager manager, CancellationToken cancellationToken) =>
         Results.Ok(await manager.ScanAsync(cancellationToken));
+
+    private static async Task<IResult> GetStorageUsageAsync([FromQuery] bool? refresh, IAppStorageUsage storageUsage, CancellationToken cancellationToken) =>
+        Results.Ok(await storageUsage.GetAsync(refresh == true, cancellationToken));
 
     private static IResult RemoveUnusedFiles(ITaskQueueManager taskQueue)
     {

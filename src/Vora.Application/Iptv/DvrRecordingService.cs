@@ -130,7 +130,7 @@ public class DvrRecordingService : IDvrRecordingService
         var settingsRepo = scope.ServiceProvider.GetRequiredService<Vora.Application.Settings.ISystemSettingsRepository>();
         var settings = await settingsRepo.GetSettingsAsync();
 
-        string dvrBaseDir = Vora.Application.Settings.StorageRoots.DvrRecordingFolder(_storagePaths, settings.DvrStoragePath);
+        string dvrBaseDir = Vora.Application.Settings.StorageRoots.IptvDvr(_storagePaths, settings.DvrStoragePath);
         if (!Directory.Exists(dvrBaseDir)) Directory.CreateDirectory(dvrBaseDir);
 
         var activeRec = new ActiveRecording(_logger);

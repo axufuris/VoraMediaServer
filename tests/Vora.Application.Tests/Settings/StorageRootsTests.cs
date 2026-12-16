@@ -156,13 +156,23 @@ public class StorageRootsTests
     }
 
     [Fact]
-    public void Recordings_go_to_the_folder_the_recorder_has_always_used()
+    public void Recordings_go_to_the_folder_chosen_in_settings_then_the_configured_one()
     {
         var paths = new StoragePathsOptions { IptvDvr = Path.Combine(Data, "iptv", "dvr") };
         var chosen = Path.Combine(Root, "chosen-dvr");
 
-        StorageRoots.DvrRecordingFolder(paths, chosen).Should().Be(chosen);
-        StorageRoots.DvrRecordingFolder(paths, " ").Should().Be(paths.IptvDvr);
-        StorageRoots.DvrRecordingFolder(new StoragePathsOptions(), null).Should().Be("/app/data/iptv/dvr");
+        StorageRoots.IptvDvr(paths, chosen, App).Should().Be(chosen);
+        StorageRoots.IptvDvr(paths, " ", App).Should().Be(paths.IptvDvr);
+    }
+
+    [Fact]
+    public void Unset_recordings_go_beside_the_other_data_folders_not_to_a_fixed_path()
+    {
+        var elsewhere = Path.Combine(Root, "config");
+        var paths = new StoragePathsOptions { CustomArtwork = Path.Combine(elsewhere, "custom_artwork"), IptvDvr = " " };
+
+        StorageRoots.IptvDvr(paths, null, App).Should().Be(Path.Combine(elsewhere, "iptv", "dvr"));
+        StorageRoots.IptvDvr(new StoragePathsOptions(), null, App).Should().Be(Path.Combine(App, "data", "iptv", "dvr"));
+        Folders(paths)[nameof(StoragePathsOptions.IptvDvr)].Should().Be(StorageRoots.IptvDvr(paths, null, App));
     }
 }

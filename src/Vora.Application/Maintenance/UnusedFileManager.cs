@@ -1,13 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Vora.Application.Artwork;
-using Vora.Application.Backups;
 using Vora.Application.Posters;
-using Vora.Application.Settings;
-using Vora.Application.Streaming;
-using Vora.Application.Subtitles;
-using Vora.Application.Thumbnails;
 
 namespace Vora.Application.Maintenance;
 
@@ -26,31 +20,19 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
     private const int ExampleCount = 5;
 
     private readonly IStorageReferenceRepository _references;
-    private readonly ISystemSettingsRepository _settings;
-    private readonly IVideoThumbnailStorageService _videoThumbnails;
-    private readonly ISubtitleExtractionService _subtitleCache;
-    private readonly IBackupManager _backups;
+    private readonly IAppStorageFolderResolver _folders;
     private readonly IArtworkThumbnailService _artworkCache;
-    private readonly StoragePathsOptions _paths;
     private readonly ILogger<UnusedFileManager> _logger;
 
     public UnusedFileManager(
         IStorageReferenceRepository references,
-        ISystemSettingsRepository settings,
-        IVideoThumbnailStorageService videoThumbnails,
-        ISubtitleExtractionService subtitleCache,
-        IBackupManager backups,
+        IAppStorageFolderResolver folders,
         IArtworkThumbnailService artworkCache,
-        IOptions<StoragePathsOptions> paths,
         ILogger<UnusedFileManager> logger)
     {
         _references = references;
-        _settings = settings;
-        _videoThumbnails = videoThumbnails;
-        _subtitleCache = subtitleCache;
-        _backups = backups;
+        _folders = folders;
         _artworkCache = artworkCache;
-        _paths = paths.Value;
         _logger = logger;
     }
 
@@ -96,30 +78,24 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
 
     private async Task<List<UnusedGroup>> FindAsync(CancellationToken cancellationToken)
     {
-        var settings = await _settings.GetSettingsAsync();
+        var folders = await _folders.ResolveAsync(cancellationToken);
         var now = DateTime.UtcNow;
         var recentCutoff = now - RecentlyWritten;
         var unfinishedCutoff = now - UnfinishedAfter;
 
-        var artworkRoot = StorageRoots.CustomArtwork(_paths);
-        var profileRoot = StorageRoots.UserImages(_paths);
+        var artworkRoot = folders.CustomArtwork;
+        var profileRoot = folders.UserImages;
         var references = await _references.FindReferencedNamesAsync(
             new[] { ArtworkUrlPrefix, FolderPrefix(artworkRoot), ProfileImageUrlPrefix, FolderPrefix(profileRoot) },
             cancellationToken);
         var partIds = await _references.GetMediaPartIdsAsync(cancellationToken);
-        var subtitleCacheRoot = _subtitleCache.GetCacheDirectory(StreamManager.ResolveTempDirectory(settings));
-
-        var subtitleRoot = SubtitleStorePath.Resolve(_paths);
-        var originalRoot = StorageRoots.OriginalArtworkCache(_paths);
-        var pluginRoot = StorageRoots.Plugins(_paths);
-        var backupRoot = await _backups.GetEffectiveDirectoryAsync(cancellationToken);
-        var recordingRoot = StorageRoots.IptvDvr(_paths, settings.DvrStoragePath);
-        var allRoots = new[]
-        {
-            artworkRoot, profileRoot, _videoThumbnails.RootDirectory, subtitleRoot, originalRoot, pluginRoot, backupRoot, recordingRoot,
-            StreamManager.ResolveTempDirectory(settings), StorageRoots.AudioFingerprints(_paths),
-            StorageRoots.Logs(_paths), StorageRoots.DataProtection(_paths), _paths.EpgCache, _paths.Metadata
-        };
+        var subtitleCacheRoot = folders.SubtitleCache;
+        var thumbnailRoot = folders.VideoThumbnails;
+        var subtitleRoot = folders.Subtitles;
+        var originalRoot = folders.OriginalArtworkCache;
+        var pluginRoot = folders.Plugins;
+        var recordingRoot = folders.Recordings;
+        var allRoots = folders.Roots;
 
         var groups = new List<UnusedGroup>();
         Add(groups, UnusedFileKind.Artwork, artworkRoot, () =>
@@ -128,8 +104,8 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
             UnreferencedTopLevelFiles(profileRoot, ProfileFileName(), Referenced(references, ProfileImageUrlPrefix, FolderPrefix(profileRoot)), recentCutoff));
 
         var itemIds = await _references.GetMediaItemIdsAsync(cancellationToken);
-        Add(groups, UnusedFileKind.ScrubThumbnails, _videoThumbnails.RootDirectory, () =>
-            UnusedThumbnailFolders(_videoThumbnails.RootDirectory, itemIds, partIds, recentCutoff));
+        Add(groups, UnusedFileKind.ScrubThumbnails, thumbnailRoot, () =>
+            UnusedThumbnailFolders(thumbnailRoot, itemIds, partIds, recentCutoff));
 
         var subtitleReferences = await _references.GetSubtitleFileReferencesAsync(cancellationToken);
         Add(groups, UnusedFileKind.DownloadedSubtitles, subtitleRoot, () =>
@@ -146,9 +122,9 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
             Files(pluginRoot, "*.deleted", SearchOption.AllDirectories, recentCutoff));
 
         Add(groups, UnusedFileKind.UnfinishedFiles, string.Empty, () =>
-            Files(Path.Combine(artworkRoot, "imagecache"), "*.tmp", SearchOption.AllDirectories, unfinishedCutoff)
-                .Concat(Files(backupRoot, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
-                .Concat(Files(StorageRoots.AudioFingerprints(_paths), "fp_*.wav", SearchOption.TopDirectoryOnly, unfinishedCutoff))
+            Files(folders.ImageCache, "*.tmp", SearchOption.AllDirectories, unfinishedCutoff)
+                .Concat(Files(folders.Backups, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
+                .Concat(Files(folders.AudioFingerprints, "fp_*.wav", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(subtitleCacheRoot, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff)));
 
         var recordingPaths = await _references.GetRecordingFilePathsAsync(cancellationToken);
@@ -307,9 +283,9 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
         }
     }
 
-    private static IEnumerable<UnusedEntry> Files(string root, string pattern, SearchOption depth, DateTime olderThan)
+    private static IEnumerable<UnusedEntry> Files(string? root, string pattern, SearchOption depth, DateTime olderThan)
     {
-        if (!Directory.Exists(root)) yield break;
+        if (root is null || !Directory.Exists(root)) yield break;
 
         foreach (var path in Directory.EnumerateFiles(root, pattern, depth))
         {

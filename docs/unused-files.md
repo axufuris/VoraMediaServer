@@ -1,8 +1,12 @@
-# Unused files
+# Storage used and unused files
+
+System Settings → Storage has two cards: **Storage used**, what Vora keeps on disk by kind, and **Unused files**, below it. Both find their folders through `AppStorageFolderResolver` (`Vora.Application/Maintenance/AppStorageFolders.cs`), so an unset `StoragePaths` folder is measured and swept where files really go.
+
+## Unused files
 
 Vora names most of what it writes under the data folder after a database id. When a row goes away — an item or library deleted, or the database wiped and the server reinstalled with the data folder kept — the file stays. A few caches tidy themselves (the subtitle cache after a scan, the transcode and timeshift janitors, the 512 MB resized-artwork cap, log retention); nothing else ever compared the folders against the database. **System Settings → Storage → Unused files** does.
 
-## Using it
+### Using it
 
 - **Scan for unused files** (`GET /api/admin/maintenance/unused-files`, admin only) lists, per kind of file, how many files nothing uses, their size, the folder and a few example names. Nothing is deleted.
 - **Remove N files** asks for confirmation, then queues the **Remove Unused Files** task (`POST /api/admin/maintenance/unused-files/remove` → `ITaskQueueManager.QueueUnusedFileRemoval`, resource key `unused-files`, restored after a restart like every other task — `docs/task-resume.md`). The task scans again and deletes what is unused at that moment, so a file put to use since the preview is kept.
@@ -10,7 +14,7 @@ Vora names most of what it writes under the data folder after a database id. Whe
 
 `UnusedFileManager` (`Vora.Application/Maintenance`) does both; `IStorageReferenceRepository` (`StorageReferenceRepository`) answers what the database still points to.
 
-## What counts as unused
+### What counts as unused
 
 | Kind | Folder | Unused when |
 | --- | --- | --- |
@@ -26,7 +30,7 @@ Vora names most of what it writes under the data folder after a database id. Whe
 
 Artwork and profile pictures are referenced by URL from many places — media items, albums, artists, collections, playlists, generated mixes, profiles, settings JSON, saved task recipes — and a hand-written list of columns would delete a file the day someone adds a column. So `FindReferencedNamesAsync` reads every `text`, `varchar`, `char`, `json`, `jsonb` and text-array column of every table in the current schema (`information_schema`), and for each runs `regexp_matches(col::text, '(prefix|…)([A-Za-z0-9_.%/+=~-]+)', 'g')`, filtered by `LIKE ANY` so only rows mentioning a prefix are searched. Prefixes are escaped for both. On QA (330 such columns, 29,580 artwork references) the whole pass takes about 3 seconds. A captured name is also kept URL-decoded and cut at its first `/`, so `x.jpg?v=2`, `x%20y.jpg` and `x.jpg/…` all keep their file.
 
-## Safety rules
+### Safety rules
 
 - Only names Vora itself writes are considered: top-level artwork named `media_…`, `coll_…`, `playlist_…`, `music_…` or `{guid}_overlay_…`, pictures named `profile_…`, `{shard}/{itemId:N}/` for thumbnails and downloaded subtitles, the cache naming for the subtitle cache. Anything else in those folders, dotfiles and unknown subfolders (`imagecache/` included) is left alone.
 - A downloaded-subtitles or original-artwork folder that contains another storage folder (say `StoragePaths:Subtitles` pointed at the data folder itself) is not swept at all (`HoldsOtherStorage`) — those two kinds have no name pattern strict enough to trust in a shared folder.
@@ -36,6 +40,38 @@ Artwork and profile pictures are referenced by URL from many places — media it
 - A file only an old backup points to is unused as far as the database knows. The confirmation says so: restore the backup first to keep it.
 - A folder Vora can't read is logged and that kind stops where the error happened; the other kinds carry on.
 
+## Storage used
+
+`GET /api/admin/maintenance/storage-usage` (admin only, `?refresh=true` to measure again) returns `AppStorageUsageVM`: when it was measured, two totals kept apart — `applicationBytes` (Vora's files, the sum of the rows) and `databaseBytes` (PostgreSQL's `pg_database_size(current_database())` through `IDatabaseSizeReader`, which usually lives in its own volume) — and one row per kind (`AppStorageKind`, sent as a string) with its folder, file count and bytes, largest first. `AppStorageMeasurer` walks the folders; `AppStorageUsage` (a singleton) keeps the result.
+
+| Kind | What it is |
+| --- | --- |
+| `Artwork` | `StoragePaths:CustomArtwork`: posters, backdrops, logos, episode fallback stills, home-video frames, collection, playlist and music art, and anything else in the folder that no other row takes |
+| `PosterOverlays` | top-level files in the same folder with `_overlay_` in the name (the badge renders) |
+| `ResizedArtworkCache` | `CustomArtwork/imagecache`, the resized artwork cache that keeps itself under 512 MB |
+| `OriginalArtworkCache` | `StoragePaths:OriginalArtworkCache`, full-size posters kept to redraw overlays |
+| `ProfilePictures` | `StoragePaths:UserImages` |
+| `ScrubThumbnails` | the scrub-bar sprites and WebVTT (`IVideoThumbnailStorageService.RootDirectory`) |
+| `DownloadedSubtitles` | `SubtitleStorePath.Resolve` |
+| `SubtitleCache` | `{transcode}/subcache` |
+| `LiveTvBuffer` | `{transcode}/timeshift` |
+| `MusicAudioCache` | `{transcode}/audiocache` |
+| `ActiveTranscodes` | the rest of the transcode folder (`TranscoderTempDirectory`, `/transcode` by default): the flat HLS files of streams playing now |
+| `DvrRecordings` | `StorageRoots.IptvDvr` with the `DvrStoragePath` setting, the folder the recorder writes to |
+| `Backups` | `IBackupManager.GetEffectiveDirectoryAsync` (the override if one is set) |
+| `Logs`, `Plugins`, `GuideCache`, `AudioFingerprints`, `EncryptionKeys` | `StoragePaths:Logs`, `Plugins`, `EpgCache`, `AudioFingerprints` and `DataProtection` |
+| `Other` | anything else under the data folder (`StorageRoots.DataFolder`), such as an old `Metadata` folder or stray files |
+
+**Every file counts once, in the most specific folder that holds it.** Each folder above is a root. A walk skips any subfolder that is another root, so `imagecache` is not in Artwork, `subcache` is not in Active transcodes, and Other skips every named folder wherever the settings put them. Two settings on the same folder count it once, for the first kind in `AppStorageMeasurer.Roots`. Folder links (symlinks, junctions) inside a root are not followed. Hidden files count.
+
+A kind whose folder does not exist is left out; an empty folder shows 0. A folder that can't be read is logged (once per kind, with how many and the first) and skipped, and the rest of that kind and the other kinds still count; a backup folder that can't be opened leaves out only Backups. When the database size can't be read `databaseBytes` is null and the page says *Unavailable*.
+
+**Cache.** Walking a big library's thumbnails takes a while, so a measurement is kept for 10 minutes (`AppStorageUsage.FreshFor`). `GET` returns it while fresh and otherwise measures; `?refresh=true` measures at once. Callers at the same time share one measurement, which runs on its own and is not cancelled when one caller goes away.
+
+**Dashboard.** `GET /api/streaming/admin/system-stats` never waits for a walk: it returns the last measurement (`appStorageBytes`, `databaseBytes`, `appStorageMeasuredAt`, all null before the first) and starts a new one in the background when that one is older than 10 minutes. `diskTotalBytes` / `diskFreeBytes` are the drive holding the data folder. The Storage row reads *application total app · database total database · free space on that drive* (`48.2 GB app · 2.0 GB database · 1.2 TB free`), and its tone is the drive's free space: **Critical** under 5% free, **Low** under 15%, otherwise **Healthy**, however much of it is Vora's. The row opens the breakdown in place (fetched only when opened, never in the 5-second poll) with a link to System Settings → Storage (`/admin/settings?tab=storage`).
+
+**Web.** `components/Admin/Storage/AppStorageBreakdown.tsx` is shared by the Storage tab and the Dashboard: a stacked bar (the eight largest kinds in token colours, the rest in `--vora-border-strong`), a row per kind with what it is and whether it comes back, the folder, file count, size and share of the application total; above them the **Application** and **PostgreSQL database** totals side by side, *Measured N minutes ago* and **Refresh**. Labels and descriptions are in `storageKinds.ts`.
+
 ## Tests
 
-`UnusedFileManagerTests` builds every folder in a temp directory and checks each kind, the recent-file and dotfile rules, that a scan deletes nothing, and that recordings are never removed. `PostgresStorageReferenceTests` checks the column search finds references in plain text, `text[]` and JSON columns and cuts query strings. `StorageReferenceRepositoryTests` covers the regex and `LIKE` escaping, and `OriginalArtworkCacheFileNameTests` the cache naming shared with the overlay code. `StorageTab.test.tsx` covers the admin card.
+`UnusedFileManagerTests` builds every folder in a temp directory and checks each kind, the recent-file and dotfile rules, that a scan deletes nothing, and that recordings are never removed. `PostgresStorageReferenceTests` checks the column search finds references in plain text, `text[]` and JSON columns and cuts query strings. `StorageReferenceRepositoryTests` covers the regex and `LIKE` escaping, and `OriginalArtworkCacheFileNameTests` the cache naming shared with the overlay code. `StorageTab.test.tsx` covers the admin card. `AppStorageMeasurerTests` builds the folders in a temp directory and checks the artwork, overlay and resized-cache split, the transcode subfolders, nested and shared folders counted once, Other skipping named folders, missing and empty folders, the database total kept apart from the files, and that an unreadable folder or backup folder stops only its own kind (the permission test runs only as a non-root Unix user). `AppStorageUsageTests` covers the 10-minute cache, refresh, one shared measurement and the Dashboard never waiting. `PostgresDatabaseSizeTests` reads the size from a real database. `AppStorageBreakdown.test.tsx` and `DashboardPage.test.tsx` cover the web side.

@@ -1,0 +1,108 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import DashboardPage from './DashboardPage';
+import type { SystemStats } from '../../api/Streaming/streamingAdminService';
+
+const GB = 1024 * 1024 * 1024;
+
+const mocks = vi.hoisted(() => ({
+    getSystemStats: vi.fn(),
+    getStorageUsage: vi.fn(),
+}));
+
+vi.mock('../../api/Streaming/streamingAdminService', () => ({
+    streamingAdminService: {
+        getNowPlaying: () => Promise.resolve([]),
+        getSystemStats: mocks.getSystemStats,
+        sendCommand: () => Promise.resolve(),
+    },
+}));
+vi.mock('../../api/System/maintenanceService', () => ({
+    maintenanceService: { getStorageUsage: mocks.getStorageUsage },
+}));
+vi.mock('../../api/System/adminNotificationService', () => ({
+    adminNotificationService: { getRecent: () => Promise.resolve([]), markRead: () => Promise.resolve(), clearAll: () => Promise.resolve() },
+}));
+vi.mock('../../api/Media/libraryService', () => ({ libraryService: { getLibraries: () => Promise.resolve([]) } }));
+vi.mock('../../api/System/pluginAdminService', () => ({ pluginAdminService: { getPlugins: () => Promise.resolve([]) } }));
+vi.mock('../../components/Admin/SetupGuide/SetupGuideBanner', () => ({ default: () => null }));
+vi.mock('../../dialogs', () => ({ useDialog: () => ({ confirm: vi.fn(), alert: vi.fn(), prompt: vi.fn() }) }));
+
+const stats: SystemStats = {
+    cpuUsagePercentage: 12,
+    ramUsageGb: 1.5,
+    diskTotalBytes: 2000 * GB,
+    diskFreeBytes: 1200 * GB,
+    appStorageBytes: 48.2 * GB,
+    databaseBytes: 2 * GB,
+    appStorageMeasuredAt: '2026-12-15T12:00:00Z',
+};
+
+const renderPage = () => render(
+    <MemoryRouter initialEntries={['/admin/server/s1']}>
+        <Routes>
+            <Route path="/admin/server/:serverId" element={<DashboardPage />} />
+        </Routes>
+    </MemoryRouter>
+);
+
+describe('Dashboard storage row', () => {
+    beforeEach(() => {
+        mocks.getSystemStats.mockReset().mockResolvedValue(stats);
+        mocks.getStorageUsage.mockReset().mockResolvedValue({
+            measuredAt: new Date().toISOString(),
+            applicationBytes: 48.2 * GB,
+            databaseBytes: 2 * GB,
+            categories: [
+                { kind: 'ScrubThumbnails', folder: '/app/data/video-thumbnails', files: 900, bytes: 48.2 * GB },
+            ],
+        });
+    });
+    afterEach(cleanup);
+
+    it('shows the application and database totals and the free space on the drive, healthy while it has room', async () => {
+        renderPage();
+
+        const row = await screen.findByRole('button', { name: /Storage/ });
+        await waitFor(() => expect(row).toHaveTextContent('48.2 GB app · 2.0 GB database · 1.2 TB free'));
+        expect(row).toHaveTextContent('Healthy');
+        expect(row).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('is low when the drive is nearly full, however little Vora itself uses', async () => {
+        mocks.getSystemStats.mockResolvedValue({ ...stats, appStorageBytes: GB, diskFreeBytes: 60 * GB });
+        renderPage();
+
+        const row = await screen.findByRole('button', { name: /Storage/ });
+        await waitFor(() => expect(row).toHaveTextContent('Critical'));
+    });
+
+    it('fetches the breakdown only when it is opened, and links to the Storage settings', async () => {
+        renderPage();
+        const row = await screen.findByRole('button', { name: /Storage/ });
+        await waitFor(() => expect(row).toHaveTextContent('48.2 GB'));
+        expect(mocks.getStorageUsage).not.toHaveBeenCalled();
+
+        fireEvent.click(row);
+
+        expect(row).toHaveAttribute('aria-expanded', 'true');
+        expect(await screen.findByText('Scrub-bar thumbnails')).toBeInTheDocument();
+        expect(mocks.getStorageUsage).toHaveBeenCalledTimes(1);
+        expect(mocks.getStorageUsage).toHaveBeenCalledWith(false, 's1');
+        expect(screen.getByRole('link', { name: /Storage settings/ })).toHaveAttribute('href', '/admin/server/s1/settings?tab=storage');
+
+        fireEvent.click(row);
+
+        expect(screen.queryByText('Scrub-bar thumbnails')).toBeNull();
+        expect(mocks.getStorageUsage).toHaveBeenCalledTimes(1);
+    });
+
+    it('says it is measuring before the first measurement is in', async () => {
+        mocks.getSystemStats.mockResolvedValue({ ...stats, appStorageBytes: null });
+        renderPage();
+
+        const row = await screen.findByRole('button', { name: /Storage/ });
+        await waitFor(() => expect(row).toHaveTextContent('Measuring… · 2.0 GB database · 1.2 TB free'));
+    });
+});

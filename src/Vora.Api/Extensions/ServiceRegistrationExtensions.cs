@@ -422,6 +422,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMediaDedupeRepository, MediaDedupeRepository>();
         services.AddScoped<IMediaRepository, MediaRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
+        services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
         services.AddScoped<IMusicRepository, MusicRepository>();
         services.AddScoped<IMusicResumeRepository, MusicResumeRepository>();
         services.AddScoped<Vora.Plugins.Interfaces.IMusicBrainzIdCache, Vora.Application.Media.MusicBrainzIdCache>();
@@ -459,6 +460,9 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IActorManager, ActorManager>();
         services.AddScoped<IAdminNotificationManager, AdminNotificationManager>();
         services.AddScoped<Vora.Application.Maintenance.IUnusedFileManager, Vora.Application.Maintenance.UnusedFileManager>();
+        services.AddScoped<Vora.Application.Maintenance.IAppStorageFolderResolver, Vora.Application.Maintenance.AppStorageFolderResolver>();
+        services.AddScoped<Vora.Application.Maintenance.IAppStorageMeasurer, Vora.Application.Maintenance.AppStorageMeasurer>();
+        services.AddSingleton<Vora.Application.Maintenance.IAppStorageUsage, Vora.Application.Maintenance.AppStorageUsage>();
         services.AddScoped<IAiStatsManager, AiStatsManager>();
         services.AddScoped<IAuthManager, AuthManager>();
         services.AddScoped<Vora.Application.Auth.External.IAuthProviderManager, Vora.Application.Auth.External.AuthProviderManager>();

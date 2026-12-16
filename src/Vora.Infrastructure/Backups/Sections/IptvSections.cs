@@ -149,9 +149,7 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
     private async Task<IReadOnlyList<string>> DvrFoldersAsync(CancellationToken ct)
     {
         var configured = await Db.ServerSettings.AsNoTracking().OrderBy(s => s.Id).Select(s => s.DvrStoragePath).FirstOrDefaultAsync(ct);
-        return new[] { StorageRoots.DvrRecordingFolder(_storagePaths, configured), StorageRoots.IptvDvr(_storagePaths, configured) }
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        return new[] { StorageRoots.IptvDvr(_storagePaths, configured) };
     }
 
     private static BackupSkipReason? PointIntoDvrFolder(IptvRecordingSession row, IReadOnlyList<string> dvrFolders)

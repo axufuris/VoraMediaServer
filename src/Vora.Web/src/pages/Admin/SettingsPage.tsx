@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { systemSettingsAdminService, type HardwareCapabilities } from '../../api/System/systemSettingsAdminService';
 import { apiClient } from '../../api/client';
 
@@ -14,14 +14,26 @@ import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 
 type SettingsTabKey = 'core' | 'remote' | 'email' | 'storage';
 
+function isSettingsTab(value: string | null): value is SettingsTabKey {
+    return value === 'core' || value === 'remote' || value === 'email' || value === 'storage';
+}
+
 export default function SettingsPage() {
     const { serverId } = useParams<{ serverId?: string }>();
+    const [searchParams, setSearchParams] = useSearchParams();
     const storageKey = `admin_settings_tab_${serverId || 'global'}`;
     const [activeTab, setActiveTab] = useState<SettingsTabKey>(() => {
+        const asked = searchParams.get('tab');
+        if (isSettingsTab(asked)) return asked;
         const saved = localStorage.getItem(storageKey);
         // A tab that has moved or no longer exists (`requests`, now under External Connections) falls back to the first one.
-        return (saved === 'core' || saved === 'remote' || saved === 'email' || saved === 'storage') ? saved : 'core';
+        return isSettingsTab(saved) ? saved : 'core';
     });
+
+    const changeTab = (tab: SettingsTabKey) => {
+        setActiveTab(tab);
+        if (searchParams.has('tab')) setSearchParams({}, { replace: true });
+    };
     const [scanners, setScanners] = useState<{ id: string, name: string }[]>([]);
     const [hardware, setHardware] = useState<HardwareCapabilities | null>(null);
 
@@ -68,7 +80,7 @@ export default function SettingsPage() {
                         { key: 'storage', label: 'Storage' },
                     ]}
                     activeKey={activeTab}
-                    onChange={k => setActiveTab(k as SettingsTabKey)}
+                    onChange={k => { if (isSettingsTab(k)) changeTab(k); }}
                 />
 
                 {activeTab === 'core' && (
