@@ -4,6 +4,9 @@ internal enum WorkerCommandKind
 {
     SelfTest,
     Run,
+    CheckServer,
+    WriteSettings,
+    InstallService,
     Version,
     Help,
     Invalid
@@ -18,6 +21,9 @@ internal static class WorkerCommandLine
 {
     public const string SelfTest = "self-test";
     public const string Run = "run";
+    public const string CheckServer = "check-server";
+    public const string WriteSettings = "write-settings";
+    public const string InstallService = "install-service";
 
     public const string Usage = """
         Usage: Vora.Worker <command> [options]
@@ -31,6 +37,18 @@ internal static class WorkerCommandLine
                        Vora__ServerUrl and Vora__JoinToken. Exits 0 when stopped, 1
                        when the server refuses this worker, 2 when a setting is
                        missing or wrong.
+
+        Setup commands (the Windows installer runs these):
+          check-server     Connect to the server as the run command would and say
+                           whether it takes this worker (Vora__ServerUrl,
+                           Vora__JoinToken). Exits 0 when it does.
+          write-settings   Merge --Setup:Values=<file> (Key=Value lines) and the
+                           join token in VORA_SETUP_JOIN_TOKEN into the service's
+                           worker.json (--Setup:SettingsFile=<file> to choose).
+          install-service  Create or update the VoraWorker and VoraWorkerUpdate
+                           services (--Setup:Account=<user>, password in
+                           VORA_SETUP_SERVICE_PASSWORD, --Setup:KeepAccount=true,
+                           --Setup:Start=false). Windows only.
 
         Options:
           --json       Print the self-test report as JSON.
@@ -84,6 +102,9 @@ internal static class WorkerCommandLine
             null => WorkerCommand.Invalid("No command given."),
             SelfTest => new WorkerCommand(WorkerCommandKind.SelfTest, json, configuration, null),
             Run => new WorkerCommand(WorkerCommandKind.Run, json, configuration, null),
+            CheckServer => new WorkerCommand(WorkerCommandKind.CheckServer, json, configuration, null),
+            WriteSettings => new WorkerCommand(WorkerCommandKind.WriteSettings, json, configuration, null),
+            InstallService => new WorkerCommand(WorkerCommandKind.InstallService, json, configuration, null),
             _ => WorkerCommand.Invalid($"Unknown command: {command}")
         };
     }

@@ -71,14 +71,28 @@ public class ServerConnectionTests
     {
         const string reason = "The worker is version 1.3.0 and the server is version 1.4.0. Run the worker image of the server's version.";
         _server.Answer = _ => WorkerRegistrationResult.Refuse(reason);
+        var connection = Connection();
 
-        var exitCode = await Connection().RunAsync(Registration, Ct);
+        var exitCode = await connection.RunAsync(Registration, Ct);
 
         exitCode.Should().Be(WorkerProgram.Failed);
         var link = _server.Links.Should().ContainSingle().Subject;
         link.Stopped.Should().BeTrue();
         link.Heartbeats.Should().Be(0);
         _logger.Entries.Should().Contain((LogLevel.Error, $"http://vora:8080/ refused this worker: {reason}"));
+        connection.RefusingServerVersion.Should().BeNull("only a version refusal names the version to follow");
+    }
+
+    [Fact]
+    public async Task A_registration_refused_for_its_version_keeps_the_servers_version_to_follow()
+    {
+        _server.Answer = _ => WorkerRegistrationResult.RefuseVersion("Run the worker of the server's version.", "1.5.0");
+        var connection = Connection();
+
+        var exitCode = await connection.RunAsync(Registration, Ct);
+
+        exitCode.Should().Be(WorkerProgram.Failed);
+        connection.RefusingServerVersion.Should().Be("1.5.0");
     }
 
     [Theory]
@@ -87,10 +101,12 @@ public class ServerConnectionTests
     public async Task A_refused_join_token_ends_the_run_without_trying_again(HttpStatusCode status)
     {
         _server.StartFailure = _ => new HttpRequestException("Response status code does not indicate success.", null, status);
+        var connection = Connection();
 
-        var exitCode = await Connection().RunAsync(Registration, Ct);
+        var exitCode = await connection.RunAsync(Registration, Ct);
 
         exitCode.Should().Be(WorkerProgram.Failed);
+        connection.RefusingServerVersion.Should().BeNull();
         _server.Links.Should().ContainSingle().Which.Registrations.Should().BeEmpty();
         _logger.Entries.Should().Contain((LogLevel.Error, "http://vora:8080/ refused the join token. Set Vora__JoinToken to the server's Workers__JoinToken."));
     }
@@ -102,10 +118,12 @@ public class ServerConnectionTests
     {
         _server.RefusingServerVersion = serverVersion;
         _server.StartFailure = _ => new HttpRequestException("Response status code does not indicate success.", null, HttpStatusCode.Conflict);
+        var connection = Connection();
 
-        var exitCode = await Connection().RunAsync(Registration, Ct);
+        var exitCode = await connection.RunAsync(Registration, Ct);
 
         exitCode.Should().Be(WorkerProgram.Failed);
+        connection.RefusingServerVersion.Should().Be(serverVersion);
         _server.Links.Should().ContainSingle().Which.Registrations.Should().BeEmpty();
         _logger.Entries.Should().Contain((LogLevel.Error, message));
     }

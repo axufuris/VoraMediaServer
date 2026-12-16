@@ -14,6 +14,8 @@ namespace Vora.Worker;
 
 internal static class WorkerHost
 {
+    public const string HttpClientLogCategory = "System.Net.Http.HttpClient";
+
     private static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(5);
 
     public static IHost Build(IReadOnlyList<string> configurationArgs, LogLevel minimumLevel = LogLevel.Warning)
@@ -31,6 +33,7 @@ internal static class WorkerHost
 
         builder.Logging.ClearProviders();
         builder.Logging.SetMinimumLevel(minimumLevel);
+        builder.Logging.AddFilter(HttpClientLogCategory, LogLevel.Warning);
         builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
         builder.Services.Configure<ConsoleLoggerOptions>(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
         if (service && OperatingSystem.IsWindows())

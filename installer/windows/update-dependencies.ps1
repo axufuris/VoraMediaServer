@@ -122,7 +122,7 @@ $inno = [regex]::Matches((Get-Text 'https://jrsoftware.org/isdl.php'), "innosetu
     Sort-Object { Get-VersionKey $_ } -Descending -Unique |
     Select-Object -First 1
 if ($inno) {
-    Set-Dependency 'innoSetup' $inno "https://files.jrsoftware.org/is/$innoMajor/innosetup-$inno.exe"
+    Set-Dependency 'innoSetup' $inno "https://github.com/jrsoftware/issrc/releases/download/is-$($inno.Replace('.', '_'))/innosetup-$inno.exe"
 }
 
 if ($changes.Count -gt 0) {

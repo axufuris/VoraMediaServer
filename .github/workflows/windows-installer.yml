@@ -1,0 +1,121 @@
+name: Windows installers
+
+# Builds the Windows installers for a release and attaches them, with their
+# signed update manifests, to the same GitHub release the Docker images come
+# from. Kept apart from deploy-prod.yml so a Windows failure never holds up
+# Docker.
+on:
+  release:
+    types: [ published ]
+  # On a release tag (gh workflow run windows-installer.yml --ref vX.Y.Z), the
+  # same as a published release, to run it again. On main, a trial build kept
+  # as a workflow artifact: nothing is signed or attached.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref_name }}
+
+env:
+  TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-2025
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Resolve the version
+        id: version
+        run: |
+          if (-not $env:TAG) { $version = "0.0.$env:GITHUB_RUN_NUMBER" }
+          elseif ($env:TAG -match '^v(\d{1,9}\.\d{1,9}\.\d{1,9})$') { $version = $Matches[1] }
+          else { throw "A release tag must be vX.Y.Z, not '$env:TAG'." }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      # Building the bundle downloads about 450 MB and compiles pgvector, so
+      # it is kept until what it is built from changes.
+      - name: Restore the bundle
+        id: bundle
+        uses: actions/cache@v6
+        with:
+          path: installer/windows/out/bundle
+          key: windows-bundle-${{ hashFiles('installer/windows/dependencies.json', 'installer/windows/build-bundle.ps1', 'installer/windows/Bundle.psm1') }}
+
+      - name: Build the bundle
+        if: steps.bundle.outputs.cache-hit != 'true'
+        run: ./installer/windows/build-bundle.ps1
+
+      - name: Check the bundle
+        run: ./installer/windows/test-bundle.ps1
+
+      - name: Build the worker installer
+        run: ./installer/windows/build-worker-installer.ps1 -Version ${{ steps.version.outputs.value }} -Commit $env:GITHUB_SHA
+
+      - name: Keep the installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-installers-${{ steps.version.outputs.value }}
+          path: installer/windows/out/installers/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Sign and attach
+    needs: build
+    if: github.ref_type == 'tag' || github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    # The signing key is this environment's secret, and only v* tags may use it.
+    environment: windows-release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            installer/windows/sign-manifest.ps1
+            src/Vora.Transcoding/Updates/UpdateSignature.cs
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-installers-${{ env.VERSION }}
+          path: out
+
+      # Fails when the key does not match the public key the updater carries.
+      - name: Sign the update manifests
+        env:
+          WINDOWS_UPDATE_SIGNING_KEY: ${{ secrets.WINDOWS_UPDATE_SIGNING_KEY }}
+        run: ./installer/windows/sign-manifest.ps1 -Manifest out/update-manifest-worker.json
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: out
+        run: |
+          $files = @(
+            "Vora-Worker-Setup-$env:VERSION.exe",
+            'update-manifest-worker.json',
+            'update-manifest-worker.json.sig')
+          $sums = foreach ($file in $files) { "$((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant())  $file" }
+          [System.IO.File]::WriteAllLines((Join-Path $PWD 'SHA256SUMS-windows.txt'), [string[]] $sums)
+          $sums
+          gh release upload $env:TAG @files SHA256SUMS-windows.txt --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Attaching the files to the release failed.' }

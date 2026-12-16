@@ -7,6 +7,8 @@ namespace Vora.Worker.Connection;
 
 internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, RunTimings timings, ILogger<ServerConnection> logger, IJobHost? jobs = null)
 {
+    public string? RefusingServerVersion { get; private set; }
+
     private enum SessionEnd
     {
         Stopped,
@@ -85,6 +87,7 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
         if (!result.Accepted)
         {
             logger.LogError("{Server} refused this worker: {Reason}", server, result.Reason ?? "it gave no reason.");
+            RefusingServerVersion = result.ServerVersion;
             await DisconnectAsync(link);
             return SessionEnd.Refused;
         }
@@ -143,6 +146,7 @@ internal sealed class ServerConnection(Uri server, Func<IServerLink> openLink, R
         switch (StatusOf(error))
         {
             case HttpStatusCode.Conflict when link.RefusingServerVersion is { } serverVersion:
+                RefusingServerVersion = serverVersion;
                 logger.LogError(
                     "{Server} runs Vora {ServerVersion} and this worker is version {WorkerVersion}. Run the worker of the server's version.",
                     server,
