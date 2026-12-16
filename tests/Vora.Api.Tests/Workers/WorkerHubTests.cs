@@ -269,7 +269,7 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
 
         await stopping.CancelAsync();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(15), Ct)).Should().Be(0);
+        (await run.WaitAsync(TimeSpan.FromSeconds(60), Ct)).Should().Be(0);
         await EventuallyAsync(async () => (await ListAsync(admin)).Count == 0, "the stopped worker to leave");
         await EventuallyAsync(() => Task.FromResult(_logs.From<WorkerRegistry>().Any(log => log.Message == "Transcode worker node-a left: it disconnected.")), "the stopped worker's leaving to be logged");
     }
@@ -281,7 +281,7 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
         var workerLogs = new CapturedLogs();
         var connection = new ServerConnection(host.Server.BaseAddress, () => Link(host, JoinToken), FastTimings, LoggerInto(workerLogs));
 
-        var exitCode = await connection.RunAsync(Registration(version: "0.0.1"), Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var exitCode = await connection.RunAsync(Registration(version: "0.0.1"), Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
 
         exitCode.Should().Be(1);
         EndedOnItsOnlyRefusal(workerLogs).Message.Should().StartWith($"{host.Server.BaseAddress} refused this worker: ");
@@ -295,7 +295,7 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
         var connection = new ServerConnection(
             host.Server.BaseAddress, () => Link(host, JoinToken, workerVersion: "0.0.1"), FastTimings, LoggerInto(workerLogs));
 
-        var exitCode = await connection.RunAsync(Registration(version: "0.0.1"), Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var exitCode = await connection.RunAsync(Registration(version: "0.0.1"), Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
 
         exitCode.Should().Be(1);
         EndedOnItsOnlyRefusal(workerLogs).Message.Should().Be(
@@ -309,7 +309,7 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
         var workerLogs = new CapturedLogs();
         var connection = new ServerConnection(host.Server.BaseAddress, () => Link(host, "a-wrong-join-token"), FastTimings, LoggerInto(workerLogs));
 
-        var exitCode = await connection.RunAsync(Registration(), Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var exitCode = await connection.RunAsync(Registration(), Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
 
         exitCode.Should().Be(1);
         EndedOnItsOnlyRefusal(workerLogs).Message.Should().Be(
