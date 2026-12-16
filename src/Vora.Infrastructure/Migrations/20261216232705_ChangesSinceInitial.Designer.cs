@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261216014856_ChangesSinceInitial")]
+    [Migration("20261216232705_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -3116,6 +3116,15 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("AutoEnableSubtitlesForForeignAudio")
+                        .HasColumnType("boolean");
+
+                    b.Property<TimeSpan>("AutomaticUpdateWindowEnd")
+                        .HasColumnType("interval");
+
+                    b.Property<TimeSpan>("AutomaticUpdateWindowStart")
+                        .HasColumnType("interval");
+
+                    b.Property<bool>("AutomaticUpdatesEnabled")
                         .HasColumnType("boolean");
 
                     b.Property<int>("BackgroundX264Preset")

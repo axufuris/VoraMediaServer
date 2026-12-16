@@ -6,11 +6,13 @@ using Vora.Application.Backups;
 using Vora.Application.Backups.ViewModels;
 using Vora.Application.Iptv;
 using Vora.Application.Maintenance;
+using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Application.Tasks.ViewModels;
 using Vora.Application.Updates;
 using Vora.Application.Updates.ViewModels;
+using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Streaming;
 using Vora.Transcoding.Updates;
 
@@ -25,6 +27,9 @@ public sealed class ServerUpdateRunnerTests : IDisposable
     private readonly IStreamRepository _streams = Substitute.For<IStreamRepository>();
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly ITaskQueueManager _tasks = Substitute.For<ITaskQueueManager>();
+    private readonly ITimeshiftCoordinator _live = Substitute.For<ITimeshiftCoordinator>();
+    private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
+    private readonly ServerSetting _saved = new();
     private readonly ServerUpdateRunner _runner;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -44,6 +49,8 @@ public sealed class ServerUpdateRunnerTests : IDisposable
             _host, _kit.State, _notifier, _kit.Clock, NullLogger<ServerUpdateRunner>.Instance);
         _streams.GetProjectedActiveStreamsAsync(Arg.Any<TimeSpan>(), Arg.Any<Expression<Func<StreamSession, Guid>>>()).Returns(Task.FromResult<IEnumerable<Guid>>([]));
         _tasks.GetAllTasks().Returns([]);
+        _settings.GetSettingsAsync().Returns(_ => _saved);
+        _settings.GetSettingsForUpdateAsync().Returns(_ => _saved);
     }
 
     public void Dispose() => _kit.Dispose();
@@ -56,7 +63,8 @@ public sealed class ServerUpdateRunnerTests : IDisposable
     }
 
     private ServerUpdateManager Manager() =>
-        new(_kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host, _streams, _iptv, _tasks);
+        new(_kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host,
+            new ServerActivity(_streams, _iptv, _tasks, _live, _kit.Clock), _settings, _notifier);
 
     [Fact]
     public async Task An_update_copies_the_database_backs_up_downloads_then_hands_a_signed_request_to_the_update_service()
@@ -153,12 +161,14 @@ public sealed class ServerUpdateRunnerTests : IDisposable
         await FoundAsync();
         _streams.GetProjectedActiveStreamsAsync(Arg.Any<TimeSpan>(), Arg.Any<Expression<Func<StreamSession, Guid>>>()).Returns(Task.FromResult<IEnumerable<Guid>>([Guid.NewGuid()]));
         _iptv.GetRecordingNowCountAsync().Returns(2);
+        _live.ActiveSessionCount.Returns(3);
         _tasks.GetAllTasks().Returns([new QueuedTaskVM { Status = "Running" }, new QueuedTaskVM { Status = "Pending" }]);
 
         var answer = await Manager().ApplyAsync(new ApplyServerUpdateRequest(), Ct);
 
         answer.Outcome.Should().Be(ServerUpdateOutcome.Busy);
-        (answer.ActiveStreams, answer.Recordings, answer.RunningTasks).Should().Be((1, 2, 1));
+        (answer.ActiveStreams, answer.LiveTvSessions, answer.Recordings, answer.RunningTasks).Should().Be((1, 3, 2, 1));
+        await _iptv.DidNotReceive().GetRecordingsStartingBeforeCountAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>());
         _kit.State.IsUpdating.Should().BeFalse();
     }
 
@@ -200,15 +210,15 @@ public sealed class ServerUpdateRunnerTests : IDisposable
     }
 
     [Fact]
-    public void The_status_says_whether_the_last_update_reached_this_version()
+    public async Task The_status_says_whether_the_last_update_reached_this_version()
     {
         File.WriteAllText(_kit.File(UpdateAttempt.FileName), """{ "from": "1.4.0", "to": "1.5.0", "at": "2026-12-01T03:00:00Z" }""");
-        Manager().GetStatus().LastAttempt.Should().BeEquivalentTo(new ServerUpdateAttemptVM
+        (await Manager().GetStatusAsync()).LastAttempt.Should().BeEquivalentTo(new ServerUpdateAttemptVM
         {
             From = "1.4.0", To = "1.5.0", At = new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.Zero), Succeeded = true
         });
 
         File.WriteAllText(_kit.File(UpdateAttempt.FileName), """{ "from": "1.5.0", "to": "1.6.0", "at": "2026-12-16T20:00:00Z" }""");
-        Manager().GetStatus().LastAttempt?.Succeeded.Should().BeFalse();
+        (await Manager().GetStatusAsync()).LastAttempt?.Succeeded.Should().BeFalse();
     }
 }

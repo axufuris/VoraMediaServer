@@ -103,6 +103,8 @@ internal sealed class ManualClock(DateTimeOffset start) : TimeProvider
 
     public void Advance(TimeSpan by) => _now += by;
 
+    public void Set(DateTimeOffset at) => _now = at;
+
     public override DateTimeOffset GetUtcNow() => _now;
 }
 

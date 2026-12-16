@@ -2398,4 +2398,41 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Set<MediaVideoTrack>().AsNoTracking().SingleAsync(t => t.Id == trackId, cancellationToken)).CodecTag.Should().Be("hev1");
     }
+
+    [Fact]
+    public async Task A_database_on_the_codec_tag_migration_gains_automatic_updates_switched_off_with_a_three_to_five_window()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildCodecTagStateAsync(cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("AutomaticUpdatesEnabled")
+                .And.NotContain("AutomaticUpdateWindowStart").And.NotContain("AutomaticUpdateWindowEnd").And.Contain("LanDiscoveryEnabled");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.AutomaticUpdatesEnabled.Should().BeFalse();
+            settings.AutomaticUpdateWindowStart.Should().Be(TimeSpan.FromHours(3));
+            settings.AutomaticUpdateWindowEnd.Should().Be(TimeSpan.FromHours(5));
+            await after.Database.ExecuteSqlRawAsync(
+                "UPDATE \"ServerSettings\" SET \"AutomaticUpdatesEnabled\" = TRUE, \"AutomaticUpdateWindowStart\" = '23:30:00', \"AutomaticUpdateWindowEnd\" = '01:00:00'",
+                cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        var kept = await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+        (kept.AutomaticUpdatesEnabled, kept.AutomaticUpdateWindowStart, kept.AutomaticUpdateWindowEnd)
+            .Should().Be((true, new TimeSpan(23, 30, 0), TimeSpan.FromHours(1)));
+    }
 }

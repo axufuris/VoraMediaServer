@@ -33,6 +33,7 @@ public interface IIptvRepository
     Task<IptvTunerProfile?> GetTunerProfileByPlaylistIdAsync(Guid playlistId);
     Task<int> GetActiveRecordingCountForPlaylistAsync(Guid playlistId);
     Task<int> GetRecordingNowCountAsync();
+    Task<int> GetRecordingsStartingBeforeCountAsync(DateTime nowUtc, DateTime beforeUtc);
     Task<List<IptvRecordingSession>> GetPendingSessionsOverlappingAsync(Guid playlistId, DateTime windowStart, DateTime windowEnd);
     Task MarkSessionFailedAsync(Guid sessionId, string reason);
     Task UpdateSessionStatusAsync(Guid sessionId, IptvRecordingSessionStatus status, string? outputPath = null, string? errorMessage = null);
