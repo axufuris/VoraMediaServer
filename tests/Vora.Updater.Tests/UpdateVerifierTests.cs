@@ -111,8 +111,8 @@ public sealed class UpdateVerifierTests : IDisposable
         Check(Manifest("1.5.0", UpdateProducts.Worker), Server).Refusal.Should().Be("The manifest is for the worker, not the server.");
         Check(Manifest("1.5.0-beta.1"), Server).Refusal.Should().Be("The manifest's version 1.5.0-beta.1 is not a release version.");
         Check(Manifest("1.5.0") with { File = "Vora-Worker-Setup-1.5.0.exe" }, Server).Refusal
-            .Should().Be("The manifest names Vora-Worker-Setup-1.5.0.exe, not Vora-Setup-1.5.0.exe.");
-        Check(Manifest("1.5.0") with { File = @"..\Vora-Setup-1.5.0.exe" }, Server).Refusal.Should().StartWith("The manifest names");
+            .Should().Be("The manifest names Vora-Worker-Setup-1.5.0.exe, not Vora-Server-Setup-1.5.0.exe.");
+        Check(Manifest("1.5.0") with { File = @"..\Vora-Server-Setup-1.5.0.exe" }, Server).Refusal.Should().StartWith("The manifest names");
         Check(Manifest("1.5.0"), Server with { RunningVersion = "1.4.0-dev" }).Refusal
             .Should().Be("This install is version 1.4.0-dev, not a release, so it is not updated.");
     }
@@ -193,6 +193,6 @@ public sealed class UpdateVerifierTests : IDisposable
         request.ManifestName.Should().Be("update-manifest-worker.json");
         request.SignatureName.Should().Be("update-manifest-worker.json.sig");
         request.InstallerName.Should().Be("Vora-Worker-Setup-1.5.0.exe");
-        new UpdateRequest("server", "1.5.0").InstallerName.Should().Be("Vora-Setup-1.5.0.exe");
+        new UpdateRequest("server", "1.5.0").InstallerName.Should().Be("Vora-Server-Setup-1.5.0.exe");
     }
 }
