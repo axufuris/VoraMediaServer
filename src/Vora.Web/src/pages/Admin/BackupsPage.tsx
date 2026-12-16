@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useWindowsInstall } from '../../hooks/useWindowsInstall';
 import {
     backupsService,
     type BackupSummaryVM,
@@ -479,6 +480,7 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
 
 function SettingsTab({ serverId }: { serverId?: string }) {
     const dialog = useDialog();
+    const windowsInstall = useWindowsInstall(serverId);
     const [settings, setSettings] = useState<BackupSettingsVM | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -642,7 +644,9 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                             className="vora-input text-sm w-full"
                         />
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1">
-                            Must be a path the container can write to. Leave blank to use the default.
+                            {windowsInstall
+                                ? 'Must be a folder the Vora service can write to; a share needs a UNC path and Vora running as a user that can reach it. Leave blank to use the default.'
+                                : 'Must be a path the container can write to. Leave blank to use the default.'}
                         </p>
                     </div>
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { METADATA_LANGUAGES, SCHEDULE_TIME_ZONES, browserTimeZone } from '../../../../utils/serverSettingOptions';
 import HardwareAccelerationPicker from '../../../../components/Admin/Settings/HardwareAccelerationPicker';
 import { deviceLabel } from '../../../../components/Admin/Settings/hardwareAccelerationText';
+import { useWindowsInstall } from '../../../../hooks/useWindowsInstall';
 import type { SetupStepProps } from '../setupContext';
 import type { SetupContent } from '../setupSteps';
 import { ChoiceCard, FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading, SwitchRow } from '../SetupParts';
@@ -42,7 +43,8 @@ export function WelcomeStep({ settings }: SetupStepProps) {
     );
 }
 
-export function ServerStep({ settings, onSettings }: SetupStepProps) {
+export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
+    const windowsInstall = useWindowsInstall(serverId);
     const suggestion = browserTimeZone();
     const zones = suggestion && !SCHEDULE_TIME_ZONES.includes(suggestion) ? [suggestion, ...SCHEDULE_TIME_ZONES] : SCHEDULE_TIME_ZONES;
     return (
@@ -64,7 +66,7 @@ export function ServerStep({ settings, onSettings }: SetupStepProps) {
                 <div>
                     <FieldLabel htmlFor="setup-time-zone">Time zone</FieldLabel>
                     <select id="setup-time-zone" className="vora-input max-w-md cursor-pointer" value={settings.scheduleTimeZone || ''} onChange={e => onSettings({ scheduleTimeZone: e.target.value })}>
-                        <option value="">Server default (container clock)</option>
+                        <option value="">{windowsInstall ? "Server default (this PC's time zone)" : 'Server default (container clock)'}</option>
                         {zones.map(tz => <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>)}
                     </select>
                     {suggestion && settings.scheduleTimeZone !== suggestion && (
@@ -73,7 +75,7 @@ export function ServerStep({ settings, onSettings }: SetupStepProps) {
                             <button type="button" onClick={() => onSettings({ scheduleTimeZone: suggestion })} className="cursor-pointer font-semibold text-[var(--vora-accent-text)] hover:underline">Use it</button>
                         </p>
                     )}
-                    <Hint>Every scheduled time in Vora (nightly scan, intro detection, thumbnails, guide updates) follows this clock. The container clock is usually UTC.</Hint>
+                    <Hint>Every scheduled time in Vora (nightly scan, intro detection, thumbnails, guide updates) follows this clock.{windowsInstall ? '' : ' The container clock is usually UTC.'}</Hint>
                 </div>
             </SetupCard>
         </>
@@ -87,6 +89,7 @@ const PROFILES: { value: number; title: string; description: string; recommended
 ];
 
 export function PlaybackStep({ serverId, settings, onSettings, hardware }: SetupStepProps) {
+    const windowsInstall = useWindowsInstall(serverId);
     const gpus = hardware?.devices ?? [];
     const gpuOn = settings.useHardwareAcceleration && settings.hardwareAccelerationType !== 'Off';
     const gpuType = settings.hardwareAccelerationType === 'Off' ? 'Auto' : settings.hardwareAccelerationType;
@@ -112,7 +115,9 @@ export function PlaybackStep({ serverId, settings, onSettings, hardware }: Setup
                 <SwitchRow
                     id="setup-hw"
                     label="Use the graphics card (hardware acceleration)"
-                    description="Converting video on a GPU is many times faster and keeps the CPU free. It needs a graphics card passed through to the Vora container."
+                    description={windowsInstall
+                        ? 'Converting video on a GPU is many times faster and keeps the CPU free. On Windows, Vora uses an NVIDIA card.'
+                        : 'Converting video on a GPU is many times faster and keeps the CPU free. It needs a graphics card passed through to the Vora container.'}
                     checked={gpuOn}
                     onChange={on => onSettings({ useHardwareAcceleration: on, useHardwareEncoding: on, hardwareAccelerationType: on ? gpuType : settings.hardwareAccelerationType })}
                 />
@@ -120,7 +125,9 @@ export function PlaybackStep({ serverId, settings, onSettings, hardware }: Setup
                     <div className="flex flex-col gap-3 border-t border-dashed border-[var(--vora-border-strong)] pt-4">
                         {hardware && (gpus.length > 0
                             ? <StatusMessage tone="ok">{check(13)} Vora can see: <span className="font-mono">{gpus.map(deviceLabel).join(', ')}</span></StatusMessage>
-                            : <StatusMessage tone="info">Vora can't see a graphics card in its container. Turn this off unless you've passed one through; Vora falls back to the CPU either way.</StatusMessage>)}
+                            : <StatusMessage tone="info">{windowsInstall
+                                ? "Vora can't see an NVIDIA card on this PC. Intel and AMD cards on Windows are coming; until then Vora uses the CPU."
+                                : "Vora can't see a graphics card in its container. Turn this off unless you've passed one through; Vora falls back to the CPU either way."}</StatusMessage>)}
                         <HardwareAccelerationPicker
                             idPrefix="setup-hw"
                             type={gpuType}

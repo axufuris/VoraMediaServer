@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { systemSettingsAdminService, type HardwareCapabilities, type ServerSettings } from '../../../api/System/systemSettingsAdminService';
 import { libraryAdminService } from '../../../api/Media/libraryAdminService';
 import FolderPathInput from '../FolderBrowser/FolderPathInput';
+import { useWindowsInstall } from '../../../hooks/useWindowsInstall';
 import HardwareAccelerationPicker from './HardwareAccelerationPicker';
 import { METADATA_LANGUAGES, SCHEDULE_TIME_ZONES } from '../../../utils/serverSettingOptions';
 
@@ -48,6 +49,7 @@ function Checkbox({ checked, onChange, label, disabled = false }: { checked: boo
 }
 
 export default function CoreSettingsTab({ serverId, scanners, hardware, showModal }: CoreSettingsTabProps) {
+    const windowsInstall = useWindowsInstall(serverId);
     const [serverSettings, setServerSettings] = useState<ServerSettings | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [subtitleBackfillQueued, setSubtitleBackfillQueued] = useState(false);
@@ -406,11 +408,18 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     onChange={e => setServerSettings({ ...serverSettings, scheduleTimeZone: e.target.value })}
                     className="vora-input max-w-md cursor-pointer"
                 >
-                    <option value="">Server default (container clock)</option>
+                    <option value="">{windowsInstall ? "Server default (this PC's time zone)" : 'Server default (container clock)'}</option>
                     {SCHEDULE_TIME_ZONES.map(tz => (
                         <option key={tz} value={tz}>{tz}</option>
                     ))}
                 </select>
+                {windowsInstall ? (
+                <FieldHint>
+                    Which clock every scheduled time below is read against — the nightly scan, intro/credit
+                    detection, thumbnails, IPTV syncs and the poster overlay pass. The server default is this
+                    PC's own time zone, from Windows' date and time settings.
+                </FieldHint>
+                ) : (
                 <FieldHint>
                     Which clock every scheduled time below is read against — the nightly scan, intro/credit
                     detection, thumbnails, IPTV syncs and the poster overlay pass. Leave on the server default
@@ -419,6 +428,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     2am UTC rather than 2am where you are. Setting <code>TZ</code> on the container does the
                     same job; this setting wins when both are present.
                 </FieldHint>
+                )}
             </SettingsCard>
 
             <SettingsCard

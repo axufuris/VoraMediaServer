@@ -4,6 +4,7 @@ export interface ServerVersionVM {
     version: string;
     commit?: string;
     isPrerelease: boolean;
+    windowsInstall?: boolean;
 }
 
 export const versionService = {
