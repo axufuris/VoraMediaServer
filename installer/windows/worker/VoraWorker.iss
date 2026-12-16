@@ -399,11 +399,27 @@ begin
   SetPreviousData(PreviousDataKey, 'Account', ChosenAccount);
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+function ServiceIsRunning(const Name: String): Boolean;
 var
   Code: Integer;
+  Captured: TExecOutput;
+begin
+  Result := False;
+  if not ExecAndCaptureOutput(ExpandConstant('{sys}\sc.exe'), 'query ' + Name, '', SW_HIDE, ewWaitUntilTerminated, Code, Captured) then exit;
+  Result := (Code = 0) and (Pos('STOPPED', JoinLines(Captured.StdOut)) = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code, Waited: Integer;
 begin
   Exec(ExpandConstant('{sys}\net.exe'), 'stop VoraWorker', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Waited := 0;
+  while ServiceIsRunning('VoraWorkerUpdate') and (Waited < 60) do
+  begin
+    Sleep(500);
+    Waited := Waited + 1;
+  end;
   Result := '';
 end;
 

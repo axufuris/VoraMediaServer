@@ -10,6 +10,7 @@ using Vora.Worker.Hosting;
 using Vora.Worker.Jobs;
 using Vora.Worker.SelfTest;
 using Vora.Worker.Setup;
+using Vora.Worker.Updates;
 
 namespace Vora.Worker;
 
@@ -156,7 +157,7 @@ internal static class WorkerProgram
         }
 
         using var signals = new StopSignals();
-        return await ConnectAndServeAsync(host, settings, signals.Token);
+        return (await ConnectAndServeAsync(host, settings, signals.Token)).ExitCode;
     }
 
     [SupportedOSPlatform("windows")]
@@ -175,7 +176,9 @@ internal static class WorkerProgram
         }
         else
         {
-            exitCode = await ConnectAndServeAsync(host, settings, stopping);
+            var served = await ConnectAndServeAsync(host, settings, stopping);
+            exitCode = served.ExitCode;
+            if (served.RefusingServerVersion is { } serverVersion) await FollowServerAsync(host, serverVersion, stopping);
         }
 
         WorkerService.ReportExitCode(host, exitCode);
@@ -183,7 +186,26 @@ internal static class WorkerProgram
         return exitCode;
     }
 
-    private static async Task<int> ConnectAndServeAsync(IHost host, RunSettings settings, CancellationToken stopping)
+    [SupportedOSPlatform("windows")]
+    private static async Task FollowServerAsync(IHost host, string serverVersion, CancellationToken stopping)
+    {
+        using var http = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient();
+        http.Timeout = ServerVersionFollower.DownloadTimeout;
+        var settings = FollowSettings.Read(
+            host.Services.GetRequiredService<IConfiguration>(),
+            new ServicePaths(AppContext.BaseDirectory, WorkerService.DataFolder).Updates,
+            ServicePlan.UpdateService);
+        var follower = new ServerVersionFollower(
+            http,
+            settings,
+            new WindowsUpdateServiceStarter(),
+            WorkerVersion.Current.Version,
+            TimeProvider.System,
+            host.Services.GetRequiredService<ILogger<ServerVersionFollower>>());
+        await follower.FollowAsync(serverVersion, stopping);
+    }
+
+    private static async Task<ServeResult> ConnectAndServeAsync(IHost host, RunSettings settings, CancellationToken stopping)
     {
         var logger = host.Services.GetRequiredService<ILogger<ServerConnection>>();
         logger.LogInformation("{Worker} starting as {Name}.", WorkerVersion.Current.Describe(), settings.WorkerName);
@@ -197,7 +219,7 @@ internal static class WorkerProgram
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
         {
             logger.LogInformation("Stopped before connecting.");
-            return Succeeded;
+            return new ServeResult(Succeeded, null);
         }
 
         var http = host.Services.GetRequiredService<IHttpClientFactory>();
@@ -213,8 +235,11 @@ internal static class WorkerProgram
             RunTimings.Default,
             logger,
             jobs);
-        return await connection.RunAsync(registration, stopping);
+        var exitCode = await connection.RunAsync(registration, stopping);
+        return new ServeResult(exitCode, connection.RefusingServerVersion);
     }
+
+    private sealed record ServeResult(int ExitCode, string? RefusingServerVersion);
 
     private static IDisposable? StartChildProcessGuards(ILogger logger, CancellationToken stopping)
     {
