@@ -423,6 +423,64 @@ public class LibraryManagerTests
         saved?.EnableVideoPreviewThumbnails.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(LibraryType.Movie, MarkerSource.OnlinePreferred, true)]
+    [InlineData(LibraryType.TvShow, MarkerSource.OnlinePreferred, true)]
+    [InlineData(LibraryType.HomeVideo, MarkerSource.ServerDetection, false)]
+    [InlineData(LibraryType.Music, MarkerSource.ServerDetection, false)]
+    public async Task A_new_library_created_without_marker_settings_looks_online_first_for_intros_and_credits_when_it_has_markers(LibraryType type, MarkerSource expected, bool wantsMarkers)
+    {
+        Domain.Entities.Library.MediaLibrary? saved = null;
+        _repo.CreateLibraryAsync(Arg.Do<Domain.Entities.Library.MediaLibrary>(l => saved = l)).Returns(Guid.NewGuid());
+
+        await _manager.CreateLibraryAsync(new CreateLibraryRequest { Name = "New", Type = type });
+
+        saved.Should().NotBeNull();
+        saved?.MarkerSource.Should().Be(expected);
+        saved?.EnableIntroDetection.Should().Be(wantsMarkers);
+        saved?.EnableCreditsDetection.Should().Be(wantsMarkers);
+        saved?.EnablePreviewDetection.Should().BeFalse();
+        saved?.FindMarkersOnPlayback.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(MarkerSource.ServerDetection, null, null, false, false)]
+    [InlineData(MarkerSource.OnlineOnly, null, null, true, true)]
+    [InlineData(MarkerSource.OnlinePreferred, false, null, false, true)]
+    [InlineData(MarkerSource.OnlinePreferred, true, false, true, false)]
+    public async Task A_new_library_ticks_intros_and_credits_it_was_not_told_about_only_for_an_online_source(MarkerSource source, bool? intro, bool? credits, bool introOn, bool creditsOn)
+    {
+        Domain.Entities.Library.MediaLibrary? saved = null;
+        _repo.CreateLibraryAsync(Arg.Do<Domain.Entities.Library.MediaLibrary>(l => saved = l)).Returns(Guid.NewGuid());
+
+        await _manager.CreateLibraryAsync(new CreateLibraryRequest { Name = "New", Type = LibraryType.TvShow, MarkerSource = source, EnableIntroDetection = intro, EnableCreditsDetection = credits });
+
+        saved?.EnableIntroDetection.Should().Be(introOn);
+        saved?.EnableCreditsDetection.Should().Be(creditsOn);
+    }
+
+    [Fact]
+    public void A_create_request_sent_without_a_marker_source_asks_online_first()
+    {
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+
+        var request = System.Text.Json.JsonSerializer.Deserialize<CreateLibraryRequest>("""{ "name": "Films", "type": "Movie", "folderPaths": ["/media/films"] }""", options);
+
+        request?.MarkerSource.Should().Be(MarkerSource.OnlinePreferred);
+    }
+
+    [Fact]
+    public async Task A_new_library_keeps_the_marker_source_it_was_sent()
+    {
+        Domain.Entities.Library.MediaLibrary? saved = null;
+        _repo.CreateLibraryAsync(Arg.Do<Domain.Entities.Library.MediaLibrary>(l => saved = l)).Returns(Guid.NewGuid());
+
+        await _manager.CreateLibraryAsync(new CreateLibraryRequest { Name = "Local", Type = LibraryType.Movie, MarkerSource = MarkerSource.ServerDetection });
+
+        saved?.MarkerSource.Should().Be(MarkerSource.ServerDetection);
+    }
+
     [Fact]
     public async Task A_new_tv_library_reads_episode_names_automatically()
     {

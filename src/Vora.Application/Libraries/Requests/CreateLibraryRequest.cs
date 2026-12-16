@@ -12,7 +12,7 @@ public class CreateLibraryRequest
     public bool FindExtras { get; set; }
     public bool OnlyShowTrailers { get; set; }
     public bool EnableVideoPreviewThumbnails { get; set; }
-    public bool EnableCreditsDetection { get; set; }
+    public bool? EnableCreditsDetection { get; set; }
     public bool EnablePreviewDetection { get; set; }
     public int? MinimumCollectionSize { get; set; }
 
@@ -27,7 +27,7 @@ public class CreateLibraryRequest
     public int EpisodeOrder { get; set; }
     public bool UseSeasonTitles { get; set; }
     public int SeasonsDisplay { get; set; }
-    public bool EnableIntroDetection { get; set; }
-    public Vora.Domain.Enums.MarkerSource MarkerSource { get; set; } = Vora.Domain.Enums.MarkerSource.ServerDetection;
+    public bool? EnableIntroDetection { get; set; }
+    public Vora.Domain.Enums.MarkerSource MarkerSource { get; set; } = Vora.Domain.Enums.MarkerSource.OnlinePreferred;
     public bool FindMarkersOnPlayback { get; set; }
 }

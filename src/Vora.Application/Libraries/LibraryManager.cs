@@ -55,6 +55,9 @@ public class LibraryManager : ILibraryManager
     public async Task<Guid> CreateLibraryAsync(CreateLibraryRequest request)
     {
         var regex = ResolveScannerRegex(request.Type, request.ScannerRegex);
+        var detectsMarkers = request.Type.DetectsMarkers();
+        var markerSource = detectsMarkers ? request.MarkerSource : Domain.Enums.MarkerSource.ServerDetection;
+        var wantsMarkersByDefault = MarkerSources.LooksOnline(markerSource);
 
         var library = new MediaLibrary
         {
@@ -74,8 +77,8 @@ public class LibraryManager : ILibraryManager
             FindExtras = request.FindExtras,
             OnlyShowTrailers = request.OnlyShowTrailers,
             EnableVideoPreviewThumbnails = request.EnableVideoPreviewThumbnails && request.Type.HasVideoContent(),
-            EnableCreditsDetection = request.EnableCreditsDetection && request.Type.DetectsMarkers(),
-            EnablePreviewDetection = request.EnablePreviewDetection && request.Type.DetectsMarkers(),
+            EnableCreditsDetection = (request.EnableCreditsDetection ?? wantsMarkersByDefault) && detectsMarkers,
+            EnablePreviewDetection = request.EnablePreviewDetection && detectsMarkers,
             MinimumCollectionSize = Vora.Application.Collections.CollectionVisibility.Clamp(request.MinimumCollectionSize, Vora.Application.Collections.CollectionVisibility.DefaultMinimum),
             EnableRealTimeWatching = request.EnableRealTimeWatching,
 
@@ -83,10 +86,10 @@ public class LibraryManager : ILibraryManager
             EpisodeOrder = (Domain.Enums.EpisodeOrdering)request.EpisodeOrder,
             UseSeasonTitles = request.UseSeasonTitles,
             SeasonsDisplay = (Domain.Enums.SeasonDisplayMode)request.SeasonsDisplay,
-            EnableIntroDetection = request.EnableIntroDetection && request.Type.DetectsMarkers(),
-            MarkerSource = request.Type.DetectsMarkers() ? request.MarkerSource : Domain.Enums.MarkerSource.ServerDetection,
+            EnableIntroDetection = (request.EnableIntroDetection ?? wantsMarkersByDefault) && detectsMarkers,
+            MarkerSource = markerSource,
         };
-        library.FindMarkersOnPlayback = request.FindMarkersOnPlayback && request.Type.DetectsMarkers() && MarkerSources.LooksOnline(library.MarkerSource);
+        library.FindMarkersOnPlayback = request.FindMarkersOnPlayback && detectsMarkers && MarkerSources.LooksOnline(markerSource);
 
         var id = await _repository.CreateLibraryAsync(library);
         _cache.Remove(OnlineMarkerManager.PlaybackLibrariesCacheKey);

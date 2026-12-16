@@ -278,4 +278,37 @@ public class ConfigurationRestoreTests
         (await target.Db.PodcastSubscriptions.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         result.Warnings.Should().ContainSingle(w => w.StartsWith("1 podcast subscription was skipped because its podcast isn't on this server."));
     }
+
+    [Fact]
+    public async Task A_restored_library_keeps_the_marker_source_it_was_backed_up_with()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        var shows = await source.Db.MediaLibraries.SingleAsync(l => l.Id == source.ShowsLibrary, TestContext.Current.CancellationToken);
+        shows.MarkerSource = Vora.Domain.Enums.MarkerSource.OnlineOnly;
+        await source.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await BackupTestWorld.CopyAsync(new LibraryDefinitionsBackupSection(source.Db), new LibraryDefinitionsBackupSection(target.Db));
+
+        var libraries = await target.Db.MediaLibraries.AsNoTracking().ToDictionaryAsync(l => l.Name, l => l.MarkerSource, TestContext.Current.CancellationToken);
+        libraries["TV Shows"].Should().Be(Vora.Domain.Enums.MarkerSource.OnlineOnly);
+        libraries["Movies"].Should().Be(Vora.Domain.Enums.MarkerSource.ServerDetection);
+    }
+
+    [Fact]
+    public async Task A_library_from_a_backup_older_than_marker_sources_keeps_detecting_on_this_server()
+    {
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        source.Db.MediaLibraries.Add(new MediaLibrary { Name = "Documentaries", Type = Vora.Domain.Enums.LibraryType.Movie, FolderPaths = ["/media/Documentaries"], MarkerSource = Vora.Domain.Enums.MarkerSource.OnlinePreferred });
+        await source.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await BackupTestWorld.CopyAsync(
+            new LibraryDefinitionsBackupSection(source.Db),
+            new LibraryDefinitionsBackupSection(target.Db),
+            archive => archive.Rewrite("library.definitions/libraries.json", rows => System.Text.RegularExpressions.Regex.Replace(rows, "\"MarkerSource\":(\"[A-Za-z]+\"|\\d+),?", "")));
+
+        (await target.Db.MediaLibraries.AsNoTracking().SingleAsync(l => l.Name == "Documentaries", TestContext.Current.CancellationToken))
+            .MarkerSource.Should().Be(Vora.Domain.Enums.MarkerSource.ServerDetection);
+    }
 }

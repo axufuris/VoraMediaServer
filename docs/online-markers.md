@@ -14,9 +14,10 @@ Feature settings belong to the server, never to a provider: whether a provider i
 
 - **Per library** (Manage and Create Library, below the intro and credits switches, `SkipMarkerFields`):
   - **Marker source** (`MediaLibrary.MarkerSource`):
-    - `ServerDetection` (Detect on this server) is the default for every library, new or old. Nothing is sent anywhere.
-    - `OnlinePreferred` (Online first, then this server) asks providers first. The server decodes only for an intro or credits no provider had.
+    - `ServerDetection` (Detect on this server). Nothing is sent anywhere.
+    - `OnlinePreferred` (Online first, then this server) asks providers first. Anything not found, or not asked yet (a rate limit, a provider down), is detected on this server.
     - `OnlineOnly` (Online providers only) asks providers only and never decodes.
+  - **Defaults.** A new movie or TV library starts on `OnlinePreferred`: Create Library preselects it, and `CreateLibraryRequest.MarkerSource` defaults to it, so a library created through the API without the field gets it too. A new library with an online source also has intro and credits ticked, whatever the server-wide detection setting says: Create Library ticks them, and an API create that leaves `enableIntroDetection` / `enableCreditsDetection` out gets them on (with Detect on this server they stay off unless sent). An admin can still untick them. Home video and music libraries are always `ServerDetection` (`DetectsMarkers`). Existing libraries keep what they have; nothing rewrites them. `MediaLibrary.MarkerSource` and the column default stay `ServerDetection`, so a row written before the column existed, and a library restored from a backup made before it, keep detecting on this server. A restored library otherwise keeps the source it was backed up with.
   - The intro and credits switches pick the kinds kept from providers too. A library with both off is never looked up.
   - **Find markers on playback** (`MediaLibrary.FindMarkersOnPlayback`) is shown and saved only with an online source.
   - Turning a library to an online source, or switching on intro or credits in an online library, forgets which of its titles were asked (`ForgetOnlineMarkerChecksAsync`) and queues **Sync Online Markers** for it, since earlier lookups kept only the kinds that were on.
@@ -27,11 +28,15 @@ Feature settings belong to the server, never to a provider: whether a provider i
   - `OnlineMarkersSyncTime` (03:00, in the schedule time zone).
   - `OnlineMarkersRefreshDays` (30, 0–365). 0 asks a title only once.
 - **Per provider** (Plugins page, the generic plugin form). TheIntroDB has:
-  - `is_enabled` (the plugin switch).
+  - `is_enabled` (the plugin switch). On unless an admin switched it off: a plugin with no saved `is_enabled` is on (`PluginSwitch`), so a new server has TheIntroDB on with no key and sharing off, and a server where an admin turned it off (`"false"` saved) keeps it off. Nothing is seeded.
   - `api_key`. Optional for lookups; without one TheIntroDB answers 30 requests per 10 s and 2,000 title lookups a day, and a key raises both. It is required for sharing.
   - `allow_sharing` (off by default).
   - `min_confidence` (percent; TheIntroDB's `confidence` from `details=true`).
   - Each can be seeded from `Vora__PluginSettings__theintrodb_markers__<key>`.
+
+## What is sent
+
+A library with an online source sends TheIntroDB, for each title it looks up, the title's TMDB, TVDB or IMDb id, the season and episode numbers (and TVDB's episode id) and the file's length. File names and paths are never sent, although `MarkerLookupQuery.FilePath` is there for other providers. Without an API key TheIntroDB allows 30 requests per 10 s and 2,000 title lookups a day, so a large library takes days to be asked about in full. In an `OnlinePreferred` library anything not found, or not asked yet, is detected on this server, and the daily sync asks about the rest later. Nothing else goes out unless sharing is on (below). The library form says this under Marker source when an online source is picked.
 
 ## Where a marker came from
 

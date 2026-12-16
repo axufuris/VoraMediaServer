@@ -15,6 +15,7 @@ vi.mock('../../../api/System/pluginAdminService', () => ({
         getMetadataProviders: () => Promise.resolve([]),
         getRatingsProviders: () => Promise.resolve([]),
         getArtworkProviders: () => Promise.resolve([]),
+        getPlugins: () => Promise.resolve([{ id: 'theintrodb_markers', type: 'SkipMarkers', isEnabled: true }]),
     },
 }));
 vi.mock('../../../api/System/systemSettingsAdminService', () => ({
@@ -56,6 +57,34 @@ describe('CreateLibrary intro detection', () => {
 
         await waitFor(() => expect(mocks.createLibrary).toHaveBeenCalledWith(
             expect.objectContaining({ type: 1, enableIntroDetection: false }),
+            undefined,
+        ));
+    });
+
+    it('ticks intro and credits for the online source even when detection is off server-wide', async () => {
+        mocks.getServerSettings.mockResolvedValue({ runDetections: 0, videoThumbnailGeneration: 0 });
+        await renderCreate();
+
+        await waitFor(() => expect(screen.getByLabelText(movieLabel)).toBeChecked());
+        expect(screen.getByLabelText('Enable credits detection')).toBeChecked();
+        fireEvent.change(screen.getByPlaceholderText('e.g. Movies, Kids TV'), { target: { value: 'Films' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+
+        await waitFor(() => expect(mocks.createLibrary).toHaveBeenCalledWith(
+            expect.objectContaining({ markerSource: 'OnlinePreferred', enableIntroDetection: true, enableCreditsDetection: true }),
+            undefined,
+        ));
+    });
+
+    it('starts a new library on online markers first, then this server', async () => {
+        await renderCreate();
+
+        expect(screen.getByLabelText('Marker source')).toHaveValue('OnlinePreferred');
+        fireEvent.change(screen.getByPlaceholderText('e.g. Movies, Kids TV'), { target: { value: 'Films' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+
+        await waitFor(() => expect(mocks.createLibrary).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 1, markerSource: 'OnlinePreferred' }),
             undefined,
         ));
     });

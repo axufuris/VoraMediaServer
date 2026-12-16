@@ -30,7 +30,7 @@ public class TheIntroDbMarkerProvider : IMarkerProvider, IMarkerSharing, IPlugin
     public string Id => PluginId;
     public string Name => "TheIntroDB";
     public string Version => "1.0.0";
-    public string Description => "Community intro, recap, credits and preview markers from TheIntroDB.org, looked up by TMDB, TVDB or IMDb id. Used only by libraries whose Marker source in Manage Library is set to an online choice.";
+    public string Description => "Community intro, recap, credits and preview markers from TheIntroDB.org, looked up by TMDB, TVDB or IMDb id. Used only by libraries whose Marker source in Manage Library is set to an online choice, which new movie and TV libraries start on. A lookup sends the title's ids, season and episode numbers and the file's length, never file names.";
     public bool IsSystemPlugin => true;
     public string Type => "SkipMarkers";
     public string DeveloperName => "TheIntroDB";

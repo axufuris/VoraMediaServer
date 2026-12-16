@@ -38,12 +38,20 @@ describe('SkipMarkerFields', () => {
         expect(screen.getByText(/Nothing is sent anywhere/)).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Plugins' })).not.toBeInTheDocument();
         expect(screen.queryByText('playback switch')).not.toBeInTheDocument();
+        expect(screen.queryByText(/never file names/)).not.toBeInTheDocument();
+    });
+
+    it('says what an online source sends and the limits without a key', () => {
+        renderFields('OnlineOnly');
+
+        expect(screen.getByText(/TMDB, TVDB or IMDb id, the season and episode numbers and the file’s length, never file names/)).toBeInTheDocument();
+        expect(screen.getByText(/30 requests every 10 seconds and 2,000 title lookups a day/)).toBeInTheDocument();
     });
 
     it('points an online source at the Plugins page and shows the playback switch', () => {
         renderFields('OnlinePreferred');
 
-        expect(screen.getByText(/only looks for an intro or credits no provider had/)).toBeInTheDocument();
+        expect(screen.getByText(/Anything not found, or not asked about yet, is detected on this server/)).toBeInTheDocument();
         expect(screen.getByText(/System Settings → Core → Online Markers/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('href', '/admin/plugins');
         expect(screen.getByText('playback switch')).toBeInTheDocument();
