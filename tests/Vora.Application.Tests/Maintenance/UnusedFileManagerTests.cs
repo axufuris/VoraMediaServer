@@ -66,8 +66,8 @@ public sealed class UnusedFileManagerTests : IDisposable
         _references.GetOriginalPosterUrlsAsync(Arg.Any<CancellationToken>()).Returns(_originalPosterUrls);
         _references.GetRecordingFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_recordings);
 
-        _manager = new UnusedFileManager(_references, settings, thumbnails, subtitleCache, backups, _artworkCache,
-            Options.Create(paths), NullLogger<UnusedFileManager>.Instance);
+        var folders = new AppStorageFolderResolver(settings, thumbnails, subtitleCache, backups, Options.Create(paths), NullLogger<AppStorageFolderResolver>.Instance);
+        _manager = new UnusedFileManager(_references, folders, _artworkCache, NullLogger<UnusedFileManager>.Instance);
     }
 
     public void Dispose()

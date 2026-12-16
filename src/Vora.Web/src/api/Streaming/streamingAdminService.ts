@@ -42,8 +42,10 @@ export interface SystemStats {
     cpuUsagePercentage: number;
     ramUsageGb: number;
     diskTotalBytes: number;
-    diskUsedBytes: number;
     diskFreeBytes: number;
+    appStorageBytes?: number | null;
+    databaseBytes?: number | null;
+    appStorageMeasuredAt?: string | null;
 }
 
 export const streamingAdminService = {

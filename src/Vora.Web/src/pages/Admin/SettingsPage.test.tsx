@@ -84,4 +84,17 @@ describe('System Settings tabs', () => {
 
         expect(screen.getByText('Storage tab content')).toBeInTheDocument();
     });
+
+    it('open the tab the address asks for, as the Dashboard storage link does', () => {
+        localStorage.setItem('admin_settings_tab_s1', 'email');
+
+        renderPage('/admin/server/s1/settings?tab=storage');
+
+        expect(screen.getByText('Storage tab content')).toBeInTheDocument();
+        expect(localStorage.getItem('admin_settings_tab_s1')).toBe('storage');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Core' }));
+
+        expect(screen.getByText('Core tab content')).toBeInTheDocument();
+    });
 });

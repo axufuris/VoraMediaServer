@@ -4,13 +4,14 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Vora.Application.Maintenance;
 using Vora.Application.Streaming;
 
 namespace Vora.Infrastructure.Transcoding;
 
 public class FFmpegAudioTranscodeService : IAudioTranscodeService
 {
-    public const string CacheDirectoryName = "audiocache";
+    public const string CacheDirectoryName = AppStorageFolders.AudioCacheFolderName;
     public const long MaxCacheBytes = 1024L * 1024 * 1024;
     public const string PartialExtension = ".tmp";
 

@@ -11,6 +11,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using Vora.Application.Artwork;
 using Vora.Application.FileSystem;
+using Vora.Application.Maintenance;
 using Vora.Application.Net;
 using Vora.Application.Settings;
 
@@ -95,7 +96,7 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
 
         _customArtworkPath = StorageRoots.CustomArtwork(storagePaths.Value);
 
-        _cacheRoot = Path.Combine(_customArtworkPath, "imagecache");
+        _cacheRoot = Path.Combine(_customArtworkPath, AppStorageFolders.ImageCacheFolderName);
         foreach (var folder in KindFolders.Values.Distinct())
         {
             Directory.CreateDirectory(Path.Combine(_cacheRoot, folder));

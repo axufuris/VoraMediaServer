@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import SetupGuideBanner from '../../components/Admin/SetupGuide/SetupGuideBanner';
 import { streamingAdminService, type NowPlayingSession, type SystemStats } from '../../api/Streaming/streamingAdminService';
 import { adminNotificationService, type AdminNotificationVM } from '../../api/System/adminNotificationService';
@@ -14,6 +14,9 @@ import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import StatusDot from '../../components/Admin/Primitives/StatusDot';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { Modal } from '../../components/Common/Modal';
+import AppStorageBreakdown from '../../components/Admin/Storage/AppStorageBreakdown';
+import { FOCUS_CONTRAST_TEXT, FOCUS_FILL, dataDriveHealth, storageSummary, type HealthTone } from '../../components/Admin/Storage/storageKinds';
+import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 
 function formatRelative(iso: string): string {
@@ -465,32 +468,7 @@ export default function DashboardPage() {
                             badge={pluginsHealth.tone === 'ok' ? 'Healthy' : pluginsHealth.tone === 'warn' ? 'Attention' : 'Empty'}
                             onClick={() => navigate(serverId ? `/admin/server/${serverId}/plugins` : '/admin/plugins')}
                         />
-                        {(() => {
-                            if (!stats || stats.diskTotalBytes === 0) {
-                                return (
-                                    <HealthRow
-                                        label="Storage"
-                                        value="—"
-                                        tone="neutral"
-                                        badge="Unavailable"
-                                    />
-                                );
-                            }
-                            const pctUsed = (stats.diskUsedBytes / stats.diskTotalBytes) * 100;
-                            const tone: 'ok' | 'warn' | 'error' =
-                                pctUsed >= 95 ? 'error' :
-                                pctUsed >= 85 ? 'warn' :
-                                'ok';
-                            const badge = tone === 'error' ? 'Critical' : tone === 'warn' ? 'Low' : 'Healthy';
-                            return (
-                                <HealthRow
-                                    label="Storage"
-                                    value={`${formatBytes(stats.diskUsedBytes)} / ${formatBytes(stats.diskTotalBytes)} used · ${pctUsed.toFixed(1)}%`}
-                                    tone={tone}
-                                    badge={badge}
-                                />
-                            );
-                        })()}
+                        <StorageHealthRow stats={stats} serverId={serverId} />
                     </div>
                 </ListCard>
             </div>
@@ -537,15 +515,46 @@ export default function DashboardPage() {
     );
 }
 
-function formatBytes(bytes: number): string {
-    if (bytes <= 0) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-    const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-    const value = bytes / Math.pow(1024, i);
-    return `${value.toFixed(value >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
+function StorageHealthRow({ stats, serverId }: { stats: SystemStats | null; serverId?: string }) {
+    const [open, setOpen] = useState(false);
+    const { tone, badge } = dataDriveHealth(stats);
+    return (
+        <div>
+            <button
+                type="button"
+                onClick={() => setOpen(o => !o)}
+                aria-expanded={open}
+                aria-controls="dashboard-storage-breakdown"
+                className={`group flex w-full items-center justify-between gap-3 px-5 py-3 text-left cursor-pointer hover:bg-[var(--vora-bg-sunken)]/60 transition-colors max-md:px-4 ${FOCUS_FILL}`}
+            >
+                <div className="flex min-w-0 items-center gap-3">
+                    <StatusDot tone={tone} size="md" />
+                    <div className="min-w-0">
+                        <div className={`text-sm font-semibold text-[var(--vora-text-primary)] ${FOCUS_CONTRAST_TEXT}`}>Storage</div>
+                        <div className={`text-xs text-[var(--vora-text-muted)] ${FOCUS_CONTRAST_TEXT}`}>{storageSummary(stats)}</div>
+                    </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                    <HealthBadge tone={tone}>{badge}</HealthBadge>
+                    <svg aria-hidden="true" className={`h-4 w-4 text-[var(--vora-text-muted)] transition-transform ${open ? 'rotate-180' : ''} ${FOCUS_CONTRAST_TEXT}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+            </button>
+            {open && (
+                <div id="dashboard-storage-breakdown" className="space-y-4 border-t border-[var(--vora-border-subtle)] px-5 py-4 max-md:px-4">
+                    <AppStorageBreakdown serverId={serverId} />
+                    <Link
+                        to={resolveAdminPath('/admin/settings?tab=storage', serverId)}
+                        className={`inline-block rounded-[var(--vora-radius-sm)] text-xs font-semibold text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] ${FOCUS_FILL}`}
+                    >
+                        Storage settings and unused files →
+                    </Link>
+                </div>
+            )}
+        </div>
+    );
 }
 
-function HealthRow({ label, value, tone, badge, onClick }: { label: string, value: string, tone: 'ok' | 'warn' | 'error' | 'info' | 'neutral', badge: string, onClick?: () => void }) {
+function HealthRow({ label, value, tone, badge, onClick }: { label: string, value: string, tone: HealthTone, badge: string, onClick?: () => void }) {
     return (
         <div
             onClick={onClick}

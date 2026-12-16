@@ -4,9 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import StorageTab from './StorageTab';
 import type { UnusedFilesReportVM } from '../../../api/System/maintenanceService';
 
-const mocks = vi.hoisted(() => ({ scan: vi.fn(), remove: vi.fn(), confirm: vi.fn(), alert: vi.fn() }));
+const mocks = vi.hoisted(() => ({ scan: vi.fn(), remove: vi.fn(), usage: vi.fn(), confirm: vi.fn(), alert: vi.fn() }));
 vi.mock('../../../api/System/maintenanceService', () => ({
-    maintenanceService: { scanUnusedFiles: mocks.scan, removeUnusedFiles: mocks.remove },
+    maintenanceService: { scanUnusedFiles: mocks.scan, removeUnusedFiles: mocks.remove, getStorageUsage: mocks.usage },
 }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: mocks.alert }) }));
 
@@ -28,8 +28,26 @@ describe('StorageTab', () => {
     beforeEach(() => {
         mocks.scan.mockReset().mockResolvedValue(report);
         mocks.remove.mockReset().mockResolvedValue(undefined);
+        mocks.usage.mockReset().mockResolvedValue({
+            measuredAt: new Date().toISOString(),
+            totalBytes: 5 * 1024 * 1024,
+            fileBytes: 5 * 1024 * 1024,
+            databaseBytes: null,
+            categories: [{ kind: 'Backups', folder: '/app/data/backups', files: 2, bytes: 5 * 1024 * 1024 }],
+        });
         mocks.confirm.mockReset();
         mocks.alert.mockReset();
+    });
+
+    it('shows what Vora uses above the unused files, measured as soon as the tab opens', async () => {
+        renderTab();
+
+        const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+        expect(headings).toEqual(['Storage used', 'Unused files']);
+        expect(await screen.findByText('Backups')).toBeInTheDocument();
+        expect(screen.getByText(/database size unavailable/)).toBeInTheDocument();
+        expect(mocks.usage).toHaveBeenCalledWith(false, undefined);
+        expect(mocks.scan).not.toHaveBeenCalled();
     });
 
     it('lists only the kinds of file it found, with recordings marked as left in place', async () => {

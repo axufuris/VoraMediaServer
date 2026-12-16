@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Devices;
+using Vora.Application.Maintenance;
 using Vora.Application.Settings;
 using Vora.Application.Streaming.Dtos;
 using Vora.Application.Streaming.ViewModels;
@@ -32,7 +33,7 @@ public interface IStreamManager
     Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync();
     Task StopSessionAsync(Guid sessionId);
     Task<string?> GetPlayableFilePathAsync(Guid sessionId);
-    Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo);
+    Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo, IAppStorageUsage storageUsage);
 }
 
 public class StreamManager : IStreamManager
@@ -445,7 +446,7 @@ public class StreamManager : IStreamManager
         return (address, location);
     }
 
-    public async Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo)
+    public async Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo, IAppStorageUsage storageUsage)
     {
         var latestMetric = await metricRepo.GetLatestMetricAsync();
 
@@ -453,12 +454,6 @@ public class StreamManager : IStreamManager
         var ramBytes = Process.GetCurrentProcess().WorkingSet64;
         var ramGb = ramBytes / (1024.0 * 1024.0 * 1024.0);
 
-        // Disk stats for the volume that actually holds Vora's data. In a
-        // container the data path (e.g. /app/data) is a bind mount, so it lives
-        // on a different filesystem than the container root "/". On Linux
-        // Path.GetPathRoot always returns "/", which would report the Docker
-        // vDisk instead — so resolve the mount whose mount point is the longest
-        // prefix of the data path (a bind mount is its own DriveInfo entry).
         long diskTotal = 0;
         long diskFree = 0;
         try
@@ -470,23 +465,21 @@ public class StreamManager : IStreamManager
                 diskFree = dataDrive.AvailableFreeSpace;
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Some platforms / mounts don't expose drive info; report zeros and
-            // let the frontend show "—" rather than crash the whole stats endpoint.
+            _logger?.LogDebug(ex, "Could not read the size of the data drive.");
         }
 
-        // "Used" is Vora's OWN footprint (its data directories), not the whole
-        // volume's used space. The data volume usually shares a disk with the
-        // media libraries, so whole-volume used would count the library content
-        // the admin never asked about here.
+        var storage = storageUsage.LatestAndRefreshIfStale();
         return new SystemStatsVM
         {
             CpuUsagePercentage = Math.Round(cpu, 1),
             RamUsageGb = Math.Round(ramGb, 2),
             DiskTotalBytes = diskTotal,
-            DiskUsedBytes = GetAppStorageUsedBytes(),
             DiskFreeBytes = diskFree,
+            AppStorageBytes = storage?.TotalBytes,
+            DatabaseBytes = storage?.DatabaseBytes,
+            AppStorageMeasuredAt = storage?.MeasuredAt,
         };
     }
 
@@ -536,86 +529,5 @@ public class StreamManager : IStreamManager
         return string.Equals(path, normalized, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(normalized + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(normalized + "/", StringComparison.OrdinalIgnoreCase);
-    }
-
-    // Sizing the data directories walks every file, so cache it — the dashboard
-    // polls these stats often and the footprint barely moves minute to minute.
-    private static readonly TimeSpan AppStorageCacheTtl = TimeSpan.FromMinutes(5);
-    private static readonly object AppStorageLock = new();
-    private static long _cachedAppStorageBytes = -1;
-    private static DateTime _cachedAppStorageAtUtc = DateTime.MinValue;
-
-    private long GetAppStorageUsedBytes()
-    {
-        lock (AppStorageLock)
-        {
-            if (_cachedAppStorageBytes >= 0 && DateTime.UtcNow - _cachedAppStorageAtUtc < AppStorageCacheTtl)
-            {
-                return _cachedAppStorageBytes;
-            }
-        }
-
-        var total = ComputeAppStorageUsedBytes();
-
-        lock (AppStorageLock)
-        {
-            _cachedAppStorageBytes = total;
-            _cachedAppStorageAtUtc = DateTime.UtcNow;
-        }
-        return total;
-    }
-
-    private long ComputeAppStorageUsedBytes()
-    {
-        var roots = new[]
-        {
-            _storagePaths.Metadata,
-            _storagePaths.CustomArtwork,
-            _storagePaths.OriginalArtworkCache,
-            _storagePaths.UserImages,
-            _storagePaths.Plugins,
-            _storagePaths.VideoThumbnails,
-            _storagePaths.Logs,
-            _storagePaths.Backups,
-            _storagePaths.DataProtection,
-            _storagePaths.EpgCache,
-            _storagePaths.IptvDvr,
-        }
-        .Where(p => !string.IsNullOrWhiteSpace(p))
-        .Select(p => Path.GetFullPath(p!))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToList();
-
-        // Drop any path nested under another so a shared base isn't double
-        // counted (Logs/Backups under the data dir, imagecache under CustomArtwork).
-        var topLevel = roots
-            .Where(p => !roots.Any(other => !string.Equals(other, p, StringComparison.OrdinalIgnoreCase) && PathIsUnder(p, other)))
-            .ToList();
-
-        long total = 0;
-        foreach (var root in topLevel)
-        {
-            total += DirectorySizeBytes(root);
-        }
-        return total;
-    }
-
-    private static long DirectorySizeBytes(string path)
-    {
-        if (!Directory.Exists(path)) return 0;
-
-        long sum = 0;
-        try
-        {
-            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
-            {
-                try { sum += new FileInfo(file).Length; }
-                catch { }
-            }
-        }
-        catch
-        {
-        }
-        return sum;
     }
 }
