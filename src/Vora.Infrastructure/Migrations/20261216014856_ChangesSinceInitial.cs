@@ -692,11 +692,17 @@ ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultContinueW
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""ServerId"" uuid NOT NULL DEFAULT gen_random_uuid();
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""LanDiscoveryEnabled"" boolean NOT NULL DEFAULT TRUE;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaVideoTracks"" ADD COLUMN IF NOT EXISTS ""CodecTag"" character varying(8);");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaVideoTracks"" DROP COLUMN IF EXISTS ""CodecTag"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""LanDiscoveryEnabled"";
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""ServerId"";");

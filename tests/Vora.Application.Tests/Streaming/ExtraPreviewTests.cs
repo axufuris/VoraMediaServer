@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
+using Vora.Application.Analysis.Results;
 using Vora.Application.Devices;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
@@ -21,6 +22,7 @@ public class ExtraPreviewTests
     private readonly IBestPathDecisionManager _decisions = Substitute.For<IBestPathDecisionManager>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly IMediaAnalyzerService _analyzer = Substitute.For<IMediaAnalyzerService>();
     private readonly Guid _mediaId = Guid.NewGuid();
     private readonly Guid _extraId = Guid.NewGuid();
     private readonly ClientDevice _device = new() { DeviceId = DeviceId, LastIpAddress = "192.168.1.20", Location = ClientAddress.LocalNetwork };
@@ -49,7 +51,7 @@ public class ExtraPreviewTests
         Substitute.For<ITranscodeService>(),
         Options.Create(new StoragePathsOptions()),
         Substitute.For<IClientLocationResolver>(),
-        Substitute.For<IMediaAnalyzerService>(),
+        _analyzer,
         Substitute.For<IHardwareCapabilityService>(),
         Substitute.For<IWatchlistManager>());
 
@@ -138,5 +140,22 @@ public class ExtraPreviewTests
         var playing = await Manager().GetNowPlayingSessionsAsync();
 
         playing.Select(s => s.SessionId).Should().Equal(movie.SessionId);
+    }
+
+    [Fact]
+    public async Task A_trailer_scanned_before_marks_were_stored_is_read_once_and_judged_by_its_mark()
+    {
+        var track = new TrackStreamInfoDto { Id = Guid.NewGuid(), StreamIndex = 0, Codec = "hevc", Width = 1920, Height = 1080 };
+        var part = new MediaPartStreamInfoDto { Id = Guid.NewGuid(), FilePath = "/movies/Minions/Trailers/trailer.mp4", Container = "mp4", VideoTracks = [track] };
+        _repository.GetExtraStreamInfoAsync(_extraId).Returns(new MediaStreamInfoDto { Id = _extraId, Parts = [part] });
+        _analyzer.ReadVideoStreamsAsync(part.FilePath).Returns([new VideoStreamFacts(0, 1920, 1080, 23.976, null, CodecTag: "hev1")]);
+        Decide(StreamStrategy.Remux);
+
+        var started = await Manager().StartExtraPreviewAsync(_extraId, DeviceId, Guid.NewGuid(), Guid.NewGuid());
+
+        started.Should().NotBeNull();
+        await _repository.Received(1).SaveVideoTrackGeometryAsync(Arg.Is<IReadOnlyCollection<VideoTrackGeometry>>(updates => updates.Single().TrackId == track.Id && updates.Single().CodecTag == "hev1"));
+        var judged = _decisions.ReceivedCalls().Single(call => call.GetMethodInfo().Name == nameof(IBestPathDecisionManager.DetermineBestPathAsync)).GetArguments()[1];
+        judged.Should().BeOfType<MediaStreamInfoDto>().Which.Parts[0].VideoTracks[0].CodecTag.Should().Be("hev1");
     }
 }

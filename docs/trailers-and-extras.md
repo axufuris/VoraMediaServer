@@ -158,6 +158,7 @@ A movie's or show's pick is its own file, then its own link. A scope's file is i
 - **Web and Desktop**: the details page shows the item's linked videos and local extras in one row (`MediaExtrasRow`, `VideoCard`). A local trailer can play once in place of the hero's backdrop (`useBackdropTrailer`, `docs/frontend-client-ui.md`); a linked video never does.
 - **Every client's season page** shows the season's own trailer and extras, and on the TV apps they follow the season picked on the page.
 - **A season page lists its show's trailers and extras after its own** on every client, from the server's answer (see Which trailer plays). A one-season show opens straight on its season, so without this a trailer at the top of its show folder was only on the show page behind the Show pill.
+- **Apple players and local trailers in MP4**: a trailer whose HEVC the MP4 marks `hev1` (common in downloaded trailers) is copied into HLS for an iPhone, iPad, Mac or Apple TV rather than served as the file, which their player refuses; it is not transcoded, so it still plays as a backdrop preview. Extras store that mark when they are scanned like any title (`MediaVideoTrack.CodecTag`); an extra scanned before the column existed is read once when it is next played (`docs/streaming.md`).
 - **Roku** can't play YouTube, so on Roku only local trailers and extras play. Local files are the way to give a Roku viewer a trailer.
 - **A linked video from YouTube carries YouTube's mark** (its red play button) in the top-right corner of its tile on every client that lists linked videos (web and Desktop `YouTubeMark` in `VideoCard`, Android, Apple TV, iPhone and iPad), so it can be told from a file in the library at a glance. Local extras and other sites get no mark.
 
@@ -178,3 +179,4 @@ A movie's or show's pick is its own file, then its own link. A scope's file is i
 | A season's lists with the show's, `reachedSeason` from the finale, and the pick against Postgres | `tests/Vora.Infrastructure.Tests/Postgres/PostgresMediaDetailsTests.cs` |
 | Home tiles by the same rule, with and without a profile | `tests/Vora.Infrastructure.Tests/Postgres/PostgresTitleTrailerTests.cs` |
 | The Extras row's order and its From the show line | `src/Vora.Web/src/components/Media/MediaExtrasRow.test.tsx` |
+| An `hev1` trailer read on its first preview and judged by its mark | `tests/Vora.Application.Tests/Streaming/ExtraPreviewTests.cs` |

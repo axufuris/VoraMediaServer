@@ -6,6 +6,8 @@ public sealed record MatrixClient(string Name, string DeviceType, string[] Video
 {
     public bool IsBrowser => DeviceType == "Browser";
 
+    public bool IsApple => DeviceType is "iPhone" or "iPad" or "Mac" or "Apple TV";
+
     public bool HlsCarries(string videoCodec) => (HlsVideo ?? (IsBrowser ? ["h264"] : ["h264", "hevc", "mpeg2video"])).Contains(videoCodec);
 
     public int OlderSingleValue(int pick) => pick > 0 ? Math.Min(pick, Speakers) : Speakers;
@@ -17,7 +19,7 @@ public sealed record MatrixClient(string Name, string DeviceType, string[] Video
 
 public sealed record MatrixTrack(string Label, string Codec, int Channels, bool IsDefault = false, string Language = "eng", bool Commentary = false);
 
-public sealed record MatrixVersion(string Label, string VideoCodec, int Height, string Container, int Kbps, MatrixTrack[] Tracks, string? Hdr = null, int BitDepth = 8, int? DvProfile = null)
+public sealed record MatrixVersion(string Label, string VideoCodec, int Height, string Container, int Kbps, MatrixTrack[] Tracks, string? Hdr = null, int BitDepth = 8, int? DvProfile = null, string? SampleEntry = null)
 {
     public MatrixTrack Default => Tracks.FirstOrDefault(track => track.IsDefault) ?? Tracks[0];
 
@@ -28,6 +30,8 @@ public sealed record MatrixVersion(string Label, string VideoCodec, int Height, 
     public int DolbyVisionProfile => DvProfile ?? (Hdr == "DoVi" ? 5 : 8);
 
     public bool EveryPlayerStartsOnDefault => Default == First;
+
+    public bool AppleRefuses(MatrixClient client) => client.IsApple && Container is "mp4" or "m4v" or "mov" && VideoCodec == "hevc" && SampleEntry is "hev1";
 
     public MatrixTrack PlainPlayerStartsOn(MatrixClient client) => client.IsBrowser && Container == "mkv" ? First : Default;
 }

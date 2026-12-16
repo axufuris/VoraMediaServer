@@ -83,7 +83,7 @@ public static class MatrixRunner
     private static MediaPartStreamInfoDto PartFor(MatrixVersion version, MatrixSituation situation) => new()
     {
         Id = Guid.NewGuid(), Container = version.Container, Resolution = version.Height >= 2160 ? "2160p" : $"{version.Height}p", OverallBitrate = version.Kbps * 1000L,
-        VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), Codec = version.VideoCodec, IsDefault = true, HdrType = version.Hdr, DolbyVisionProfile = version.DvProfile, BitDepth = version.BitDepth }],
+        VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), Codec = version.VideoCodec, IsDefault = true, HdrType = version.Hdr, DolbyVisionProfile = version.DvProfile, BitDepth = version.BitDepth, CodecTag = version.SampleEntry }],
         AudioTracks = [],
         SubtitleTracks =
         [

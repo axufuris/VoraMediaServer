@@ -71,6 +71,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
 
             var videoCodec = videoTrack.Codec?.ToLower() ?? "";
             var container = part.Container?.ToLower() ?? "";
+            bool appleRefusesSampleEntry = HevcSampleEntry.AppleRefuses(client.DeviceType, container, videoCodec, videoTrack.CodecTag);
 
             var sourceSize = OutputSize.Source(videoTrack.Width, videoTrack.Height, part.Resolution);
             var clientBox = OutputSize.ClientBox(requestedMaxWidth, requestedMaxResolution);
@@ -178,7 +179,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                 bool needsAudioTranscode = audioCodecUnsupported || needsAudioDownmix;
                 bool containerUnsupported = !string.IsNullOrEmpty(container) && !ContainerFamily.PlaysIn(client.SupportedContainers, container);
                 bool serverDeliversTrack = !clientSwitchesTracks && !(isPrimaryAudio && everyPlayerStartsOnPrimary);
-                bool needsRemux = containerUnsupported || serverDeliversTrack;
+                bool needsRemux = containerUnsupported || serverDeliversTrack || appleRefusesSampleEntry;
 
                 var reasons = new List<string>();
 
@@ -212,7 +213,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     Exact = wish.VersionExact(part, videoTrack) && wish.AudioExact(audioTrack),
                     Family = wish.VersionFamily(part) && wish.AudioFamily(audioTrack),
                     VideoUntouched = !videoConvertsForItself,
-                    AudioUntouched = !needsAudioTranscode && !videoReencodedForHls,
+                    AudioUntouched = !needsAudioTranscode && !videoReencodedForHls && !dolbyVisionLostInHls,
                     Decision = new StreamDecisionDto
                     {
                         SelectedMediaPartId = part.Id,
@@ -297,6 +298,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     option.Decision.TargetAudioCodec = audioCodec;
                     option.Decision.TargetContainer = "hls";
                     if (containerUnsupported) reasons.Add($"Remux: Container '{container}' unsupported. Copying streams to HLS.");
+                    if (appleRefusesSampleEntry) reasons.Add($"Remux: Apple players refuse HEVC marked '{videoTrack.CodecTag}' in MP4. Copying it to HLS, marked 'hvc1'.");
                     if (serverDeliversTrack) reasons.Add("Audio Direct Stream: Copying the selected track to HLS because this client cannot switch tracks.");
                     currentScore += AudioPlayback.RemuxPenalty;
                 }

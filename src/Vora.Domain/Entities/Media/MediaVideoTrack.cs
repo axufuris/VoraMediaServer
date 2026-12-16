@@ -6,6 +6,7 @@ public class MediaVideoTrack
 
     public int StreamIndex { get; set; }
     public string? Codec { get; set; }
+    public string? CodecTag { get; set; }
     public string? Profile { get; set; }
     public string? HdrType { get; set; }
     public int? DolbyVisionProfile { get; set; }

@@ -39,6 +39,7 @@ public static class MatrixCatalog
         new("Roku with a 5.1 receiver", "Roku", ["h264", "hevc", "vp9"], ["aac", "ac3", "eac3", "dts", "flac", "mp3"], ["mp4", "mkv", "hls"], 6, 2160, Hdr10, 10, SwitchesTracks: true),
         new("Roku on TV speakers", "Roku", ["h264", "hevc", "vp9"], ["aac", "ac3", "eac3", "mp3"], ["mp4", "mkv", "hls"], 2, 2160, DolbyVision, 10, SwitchesTracks: true, DvProfiles: [5, 8]),
         new("Android TV on a Dolby Vision TV whose decoder plays profile 7", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, DolbyVision, 10, SwitchesTracks: true, DvProfiles: [5, 7, 8]),
+        new("Apple TV 4K with a 5.1 receiver", "Apple TV", ["h264", "hevc"], ["aac", "ac3", "eac3", "mp3", "flac"], ["mp4", "m4v", "mov", "hls"], 6, 2160, DolbyVision, 10, HlsVideo: HlsWithHevc, DvProfiles: [5, 8]),
         new("Older Android TV app with a 5.1 soundbar", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, Hdr10, 10, OldApp: true),
     ];
 
@@ -111,7 +112,8 @@ public static class MatrixCatalog
             yield return new($"1080p H.264 AVI with {label}", [new("1080p", "h264", 1080, "avi", 8000, tracks)]);
             yield return new($"1080p HEVC MKV with {label}", [new("1080p", "hevc", 1080, "mkv", 6000, tracks)]);
             yield return new($"1080p HEVC 10-bit MKV with {label}", [new("1080p", "hevc", 1080, "mkv", 6000, tracks, BitDepth: 10)]);
-            yield return new($"1080p HEVC MP4 with {label}", [new("1080p", "hevc", 1080, "mp4", 6000, tracks)]);
+            yield return new($"1080p HEVC MP4 with {label}", [new("1080p", "hevc", 1080, "mp4", 6000, tracks, SampleEntry: "hvc1")]);
+            yield return new($"1080p HEVC MP4 marked hev1 with {label}", [new("1080p", "hevc", 1080, "mp4", 6000, tracks, SampleEntry: "hev1")]);
             yield return new($"1080p AV1 MKV with {label}", [new("1080p", "av1", 1080, "mkv", 4000, tracks)]);
             yield return new($"4K HEVC MKV with {label}", [new("4K", "hevc", 2160, "mkv", 50000, tracks)]);
             yield return new($"4K HEVC HDR10 MKV with {label}", [new("4K", "hevc", 2160, "mkv", 60000, tracks, "HDR10", 10)]);
