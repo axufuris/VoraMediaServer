@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Vora.Infrastructure.Processes;
 using Vora.Infrastructure.Settings;
+using Vora.Transcoding;
 
 namespace Vora.Worker.SelfTest;
 
@@ -27,7 +28,7 @@ internal static class FfmpegCommand
     {
         var startInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

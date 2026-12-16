@@ -1,9 +1,10 @@
-using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Vora.Application.Media;
 using Vora.Infrastructure.Processes;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Analysis;
 
@@ -50,7 +51,7 @@ public static class CoverImageStreams
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = ToolPaths.Ffprobe,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true

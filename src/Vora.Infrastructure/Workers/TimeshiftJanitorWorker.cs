@@ -2,12 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Iptv;
+using Vora.Application.Settings;
 
 namespace Vora.Infrastructure.Workers;
 
 public class TimeshiftJanitorWorker : BackgroundService
 {
-    private const string DefaultTranscodeDirectory = "/transcode";
 
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan MaxIdleDuration = TimeSpan.FromMinutes(2);
@@ -90,9 +90,7 @@ public class TimeshiftJanitorWorker : BackgroundService
         var repository = scope.ServiceProvider.GetRequiredService<IIptvRepository>();
         var settings = await repository.GetServerSettingsAsync();
 
-        var tempDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory)
-            ? DefaultTranscodeDirectory
-            : settings.TranscoderTempDirectory;
+        var tempDir = TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
         var timeshiftRoot = Path.Combine(tempDir, TimeshiftCoordinator.TimeshiftSubdirectory);
 
         return (timeshiftRoot, LiveSessionLifetime.Of(settings));

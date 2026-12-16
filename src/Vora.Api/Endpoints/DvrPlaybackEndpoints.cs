@@ -87,7 +87,7 @@ public static class DvrPlaybackEndpoints
         }
 
         var settings = await settingsRepo.GetSettingsAsync();
-        var tempDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) ? "/transcode" : settings.TranscoderTempDirectory;
+        var tempDir = TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
         var path = SafePathResolver.ResolveContainedSubPath(tempDir, "timeshift", sessionKey.ToString(), sessionId, fileName);
 
         if (path == null || !File.Exists(path))

@@ -40,7 +40,6 @@ public class StreamManager : IStreamManager
 {
     public const string PlayTokenScope = "play";
     public const string HlsTokenScope = "hls";
-    public const string DefaultTranscodeTempDirectory = "/transcode";
     public static readonly TimeSpan PlayTokenTtl = TimeSpan.FromHours(4);
     public static readonly TimeSpan HlsTokenTtl = TimeSpan.FromHours(4);
     public const int UploadFloorKbps = 1_500;
@@ -418,7 +417,7 @@ public class StreamManager : IStreamManager
     }
 
     public static string ResolveTempDirectory(ServerSetting settings) =>
-        string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) ? DefaultTranscodeTempDirectory : settings.TranscoderTempDirectory;
+        TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
 
     public async Task<string?> GetPlayableFilePathAsync(Guid sessionId)
     {

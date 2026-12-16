@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Vora.Transcoding;
 
 namespace Vora.Application.Iptv;
 
@@ -73,7 +74,7 @@ public sealed class FfmpegSegmentRemuxer : ILiveSegmentRemuxer
     {
         using var process = new Process
         {
-            StartInfo = new ProcessStartInfo("ffmpeg")
+            StartInfo = new ProcessStartInfo(ToolPaths.Ffmpeg)
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,

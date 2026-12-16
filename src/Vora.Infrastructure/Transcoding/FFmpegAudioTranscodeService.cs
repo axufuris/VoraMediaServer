@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Maintenance;
 using Vora.Application.Streaming;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Transcoding;
 
@@ -111,7 +112,7 @@ public class FFmpegAudioTranscodeService : IAudioTranscodeService
 
         var psi = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true

@@ -81,6 +81,7 @@ public static class ServiceRegistrationExtensions
 
     public static WebApplicationBuilder AddVoraServices(this WebApplicationBuilder builder)
     {
+        builder.Configuration.AddVoraConfigFile();
         builder.AddVoraLogging();
         builder.Services.AddVoraSwagger();
         builder.Services.AddVoraOptions(builder.Configuration);
@@ -252,7 +253,7 @@ public static class ServiceRegistrationExtensions
         var storagePaths = ReadStoragePaths(configuration);
 
         var backupsDir = Vora.Application.Settings.StorageRoots.Backups(storagePaths);
-        Directory.CreateDirectory(backupsDir);
+        Vora.Application.Settings.StorageFolderCheck.TryCreate(backupsDir);
 
         var dpDir = Vora.Application.Settings.StorageRoots.DataProtection(storagePaths);
 
@@ -328,7 +329,7 @@ public static class ServiceRegistrationExtensions
     {
         var storagePaths = ReadStoragePaths(builder.Configuration);
         var logDir = Vora.Application.Settings.StorageRoots.Logs(storagePaths);
-        Directory.CreateDirectory(logDir);
+        Vora.Application.Settings.StorageFolderCheck.TryCreate(logDir);
 
         var bufferCapacity = builder.Configuration.GetValue<int?>("Logging:Vora:BufferCapacity") ?? 10_000;
         var retentionDays = builder.Configuration.GetValue<int?>("Logging:Vora:RetentionDays") ?? 14;
@@ -826,7 +827,7 @@ public static class ServiceRegistrationExtensions
         var storagePaths = ReadStoragePaths(configuration);
         var keyPath = Vora.Application.Settings.StorageRoots.DataProtection(storagePaths);
 
-        Directory.CreateDirectory(keyPath);
+        Vora.Application.Settings.StorageFolderCheck.TryCreate(keyPath);
 
         services.AddDataProtection()
             .SetApplicationName("Vora")

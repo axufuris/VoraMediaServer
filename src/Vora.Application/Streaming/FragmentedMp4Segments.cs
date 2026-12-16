@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
 
@@ -75,7 +76,7 @@ public static class FragmentedMp4Segments
         try
         {
             var audioIsAac = string.Equals(await AudioCodecAsync(transportStream, logger, cancellationToken), "aac", StringComparison.OrdinalIgnoreCase);
-            if (!await RunAsync("ffmpeg", Arguments(transportStream, workDirectory, audioIsAac), logger, cancellationToken)) return false;
+            if (!await RunAsync(ToolPaths.Ffmpeg, Arguments(transportStream, workDirectory, audioIsAac), logger, cancellationToken)) return false;
 
             var producedSegment = Path.Combine(workDirectory, "segment0.m4s");
             var producedInit = Path.Combine(workDirectory, "init.mp4");
@@ -120,7 +121,7 @@ public static class FragmentedMp4Segments
 
     private static async Task<string?> AudioCodecAsync(string transportStreamPath, ILogger logger, CancellationToken cancellationToken)
     {
-        var info = new ProcessStartInfo { FileName = "ffprobe", RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+        var info = new ProcessStartInfo { FileName = ToolPaths.Ffprobe, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var argument in new[] { "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", transportStreamPath })
         {
             info.ArgumentList.Add(argument);

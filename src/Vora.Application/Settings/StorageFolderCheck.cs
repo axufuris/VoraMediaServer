@@ -4,6 +4,19 @@ public sealed record StorageFolderProblem(string Setting, string Folder, string 
 
 public static class StorageFolderCheck
 {
+    public static bool TryCreate(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static IReadOnlyList<StorageFolderProblem> FindUnwritable(IEnumerable<(string Setting, string Folder)> folders)
     {
         var problems = new List<StorageFolderProblem>();

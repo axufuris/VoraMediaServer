@@ -1,12 +1,13 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using Vora.Application.Analysis;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Enums;
+using Vora.Transcoding;
 
 namespace Vora.Application.Iptv;
 
@@ -260,7 +261,7 @@ public class DvrRecordingService : IDvrRecordingService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardInput = input.Joined,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
