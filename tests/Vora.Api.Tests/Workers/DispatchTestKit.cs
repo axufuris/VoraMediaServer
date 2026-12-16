@@ -180,7 +180,13 @@ internal sealed class RecordingJobs(JobRunner runner) : IJobHost
 
 internal sealed class DroppableLink(IServerLink inner) : IServerLink
 {
-    public Task DropAsync() => inner.StopAsync(CancellationToken.None);
+    public bool Dropped { get; private set; }
+
+    public Task DropAsync()
+    {
+        Dropped = true;
+        return inner.StopAsync(CancellationToken.None);
+    }
 
     public Task<Exception?> Closed => inner.Closed;
 

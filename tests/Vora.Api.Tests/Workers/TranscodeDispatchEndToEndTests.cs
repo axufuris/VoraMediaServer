@@ -228,12 +228,12 @@ public sealed class TranscodeDispatchEndToEndTests(VoraApiTestFactory factory, D
         SkipWithoutFfmpeg();
         Assert.SkipUnless(Ffmpeg.IsJellyfin(), Ffmpeg.JellyfinSkipReason);
         await using var host = Host(dispatch: true);
-        DroppableLink? firstLink = null;
-        await using var node = Worker(host, "node-a", openLink: attempt =>
+        DroppableLink? joinedLink = null;
+        await using var node = Worker(host, "node-a", openLink: _ =>
         {
-            if (attempt > 1) return Link(host, "a-join-token-that-ends-the-worker");
-            firstLink = new DroppableLink(Link(host, JoinToken));
-            return firstLink;
+            if (joinedLink is { Dropped: true }) return Link(host, "a-join-token-that-ends-the-worker");
+            joinedLink = new DroppableLink(Link(host, JoinToken));
+            return joinedLink;
         });
         await RegisteredAsync(host, 1);
         var transcoder = host.Services.GetRequiredService<ITranscodeService>();
@@ -255,7 +255,7 @@ public sealed class TranscodeDispatchEndToEndTests(VoraApiTestFactory factory, D
             var resumeAt = FirstMissing(_transcode, key);
             resumeAt.Should().BeInRange(8, DispatchClip.Segments - 2, "the worker is paused part way through");
 
-            await (firstLink ?? throw new InvalidOperationException("The worker never connected.")).DropAsync();
+            await (joinedLink ?? throw new InvalidOperationException("The worker never connected.")).DropAsync();
 
             await EventuallyAsync(() => Task.FromResult(Messages.Contains($"The transcode of {key} moves from transcode worker node-a to this server from segment {resumeAt}.")), "the session to move to the server");
             (await node.Run.WaitAsync(TimeSpan.FromSeconds(30), Ct)).Should().Be(1, "the second connection's wrong token ends the worker");

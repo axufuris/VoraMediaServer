@@ -11,6 +11,17 @@ on:
   # same as a published release, to run it again. On main, a trial build kept
   # as a workflow artifact: nothing is signed or attached.
   workflow_dispatch:
+  # A trial build on main whenever what the dependency bundle is built from
+  # changes, so the bundle is cached on main. A pull request's Windows job can
+  # read main's cache but never another pull request's, and without it every
+  # pull request downloads the bundle again (comskip's one host is not always
+  # reachable from GitHub's runners).
+  push:
+    branches: [ main ]
+    paths:
+      - installer/windows/dependencies.json
+      - installer/windows/build-bundle.ps1
+      - installer/windows/Bundle.psm1
 
 permissions:
   contents: read
