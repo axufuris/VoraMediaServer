@@ -1,8 +1,12 @@
+using System.Runtime.Versioning;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Vora.Transcoding.Hosting;
 using Vora.Transcoding.Workers;
 using Vora.Worker.Connection;
+using Vora.Worker.Hosting;
 using Vora.Worker.Jobs;
 using Vora.Worker.SelfTest;
 
@@ -57,6 +61,11 @@ internal static class WorkerProgram
     private static async Task<int> ServeAsync(WorkerCommand command, TextWriter errors)
     {
         using var host = WorkerHost.Build(command.Configuration, LogLevel.Information);
+        if (WorkerService.IsRunningAsService && OperatingSystem.IsWindows())
+        {
+            return await ServeAsServiceAsync(host);
+        }
+
         var reading = RunSettings.Read(host.Services.GetRequiredService<IConfiguration>(), Environment.MachineName);
         if (reading.Settings is not { } settings)
         {
@@ -65,15 +74,45 @@ internal static class WorkerProgram
         }
 
         using var signals = new StopSignals();
+        return await ConnectAndServeAsync(host, settings, signals.Token);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static async Task<int> ServeAsServiceAsync(IHost host)
+    {
+        await host.StartAsync();
+        var logger = host.Services.GetRequiredService<ILogger<ServerConnection>>();
+        var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+
+        int exitCode;
+        var reading = RunSettings.Read(host.Services.GetRequiredService<IConfiguration>(), Environment.MachineName);
+        if (reading.Settings is not { } settings)
+        {
+            logger.LogError("{Guidance}Fix {File} (or run the worker's Settings from the Start menu), then start the VoraWorker service.", RunSettings.Guidance(reading.Problems), WorkerService.SettingsFile);
+            exitCode = Succeeded;
+        }
+        else
+        {
+            exitCode = await ConnectAndServeAsync(host, settings, stopping);
+        }
+
+        WorkerService.ReportExitCode(host, exitCode);
+        await host.StopAsync();
+        return exitCode;
+    }
+
+    private static async Task<int> ConnectAndServeAsync(IHost host, RunSettings settings, CancellationToken stopping)
+    {
         var logger = host.Services.GetRequiredService<ILogger<ServerConnection>>();
         logger.LogInformation("{Worker} starting as {Name}.", WorkerVersion.Current.Describe(), settings.WorkerName);
+        using var keepAwake = StartChildProcessGuards(logger, stopping);
 
         WorkerRegistration registration;
         try
         {
-            registration = await host.Services.GetRequiredService<RegistrationBuilder>().DetectAsync(settings, signals.Token);
+            registration = await host.Services.GetRequiredService<RegistrationBuilder>().DetectAsync(settings, stopping);
         }
-        catch (OperationCanceledException) when (signals.Stopped)
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
         {
             logger.LogInformation("Stopped before connecting.");
             return Succeeded;
@@ -92,7 +131,29 @@ internal static class WorkerProgram
             RunTimings.Default,
             logger,
             jobs);
-        return await connection.RunAsync(registration, signals.Token);
+        return await connection.RunAsync(registration, stopping);
+    }
+
+    private static IDisposable? StartChildProcessGuards(ILogger logger, CancellationToken stopping)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        foreach (var leftover in ChildProcessJob.EndLeftoverTools(AppContext.BaseDirectory))
+        {
+            logger.LogWarning("Ended {Process}, left running by an earlier run of the worker.", leftover);
+        }
+
+        if (!ChildProcessJob.Enter())
+        {
+            logger.LogWarning("Could not put the worker in a Windows job object, so a transcode may keep running if the worker stops unexpectedly.");
+        }
+
+        var blocker = new SleepBlocker(KeepAwake.Reason);
+        _ = KeepAwake.RunAsync(blocker, _ => Task.FromResult(ChildProcessJob.ActiveChildren() > 0), KeepAwake.Interval, logger, stopping);
+        return blocker;
     }
 
     public static JobRunnerSettings JobRunnerSettingsFor(RunSettings settings, WorkerSettings worker, WorkerRegistration registration) => new(

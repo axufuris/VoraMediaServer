@@ -54,6 +54,7 @@ public class LibraryManager : ILibraryManager
 
     public async Task<Guid> CreateLibraryAsync(CreateLibraryRequest request)
     {
+        request.FolderPaths = LibraryFolders.Normalize(request.FolderPaths);
         var regex = ResolveScannerRegex(request.Type, request.ScannerRegex);
         var detectsMarkers = request.Type.DetectsMarkers();
         var markerSource = detectsMarkers ? request.MarkerSource : Domain.Enums.MarkerSource.ServerDetection;
@@ -174,7 +175,7 @@ public class LibraryManager : ILibraryManager
         if (library == null) throw new InvalidOperationException("Library not found");
 
         var previousPaths = (library.FolderPaths ?? new List<string>()).ToList();
-        var newPaths = request.FolderPaths ?? new List<string>();
+        var newPaths = LibraryFolders.Normalize(request.FolderPaths ?? new List<string>());
 
         var addedPaths = newPaths.Except(previousPaths, StringComparer.OrdinalIgnoreCase).ToList();
         var removedPaths = previousPaths.Except(newPaths, StringComparer.OrdinalIgnoreCase).ToList();

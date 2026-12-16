@@ -140,7 +140,7 @@ public class FileSystemBrowserService : IFileSystemBrowserService
             }
 
             var normalized = NormalizePath(root.Path);
-            if (IsDriveRoot(normalized))
+            if (IsDriveRoot(normalized) && !OperatingSystem.IsWindows())
             {
                 _logger.LogWarning("Refusing to allow drive root {Path} as a filesystem browser root. Configure a specific media folder instead.", normalized);
                 continue;
@@ -164,6 +164,11 @@ public class FileSystemBrowserService : IFileSystemBrowserService
 
     private List<FileSystemRootVM> DiscoverMountRoots()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return BrowsableDrives.OnThisMachine();
+        }
+
         const string mountInfoPath = "/proc/self/mountinfo";
         var results = new List<FileSystemRootVM>();
 
@@ -291,9 +296,11 @@ public class FileSystemBrowserService : IFileSystemBrowserService
         return false;
     }
 
+    private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     private static bool IsPathAtOrUnder(string candidate, string root)
     {
-        if (string.Equals(candidate, root, StringComparison.Ordinal))
+        if (string.Equals(candidate, root, PathComparison))
         {
             return true;
         }
@@ -302,7 +309,7 @@ public class FileSystemBrowserService : IFileSystemBrowserService
             ? root
             : root + Path.DirectorySeparatorChar;
 
-        return candidate.StartsWith(prefix, StringComparison.Ordinal);
+        return candidate.StartsWith(prefix, PathComparison);
     }
 
     private static bool IsRootPath(string path, FileSystemRootVM? matchedRoot)
@@ -311,6 +318,6 @@ public class FileSystemBrowserService : IFileSystemBrowserService
         {
             return false;
         }
-        return string.Equals(path, matchedRoot.Path, StringComparison.Ordinal);
+        return string.Equals(path, matchedRoot.Path, PathComparison);
     }
 }
