@@ -39,8 +39,12 @@ public static class SystemEndpoints
         return routes;
     }
 
-    private static IResult GetVersion() =>
-        Results.Ok(ServerVersion.Read(typeof(SystemEndpoints).Assembly));
+    private static IResult GetVersion(ServerInstall install)
+    {
+        var version = ServerVersion.Read(typeof(SystemEndpoints).Assembly);
+        version.WindowsInstall = install.WindowsInstall;
+        return Results.Ok(version);
+    }
 
     private static IResult GetUpdate(IServerUpdateManager manager) =>
         manager.CanUpdate ? Results.Ok(manager.GetStatus()) : Results.NotFound();

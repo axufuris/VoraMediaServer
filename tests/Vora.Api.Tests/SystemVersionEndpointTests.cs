@@ -37,5 +37,6 @@ public class SystemVersionEndpointTests : IClassFixture<VoraApiTestFactory>
 
         version.Version.Should().NotBeNullOrWhiteSpace();
         version.Version.Should().NotBe("unknown");
+        version.WindowsInstall.Should().BeFalse("only the Windows installer's config file says Vora:Install:Kind is WindowsInstaller");
     }
 }

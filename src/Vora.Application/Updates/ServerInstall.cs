@@ -11,6 +11,8 @@ public sealed record ServerInstall(bool CanUpdate, bool BundledDatabase, string 
     public static readonly Uri DefaultLatestRelease = new("https://api.github.com/repos/axufuris/VoraMediaServer/releases/latest");
     public static readonly Uri DefaultSource = new("https://github.com/axufuris/VoraMediaServer/releases/download/");
 
+    public bool WindowsInstall { get; init; }
+
     public static ServerInstall Read(IConfiguration configuration, bool windows)
     {
         var install = configuration.GetSection("Vora:Install");
@@ -23,7 +25,10 @@ public sealed record ServerInstall(bool CanUpdate, bool BundledDatabase, string 
             updates,
             AddressFrom(configuration[LatestReleaseKey]) ?? DefaultLatestRelease,
             source.AbsoluteUri.EndsWith('/') ? source : new Uri(source.AbsoluteUri + "/"),
-            UpdateSignature.VoraPublicKey);
+            UpdateSignature.VoraPublicKey)
+        {
+            WindowsInstall = windows && installedByUs
+        };
     }
 
     public Uri ReleaseFiles(string version) => new(Source, $"v{version}/");

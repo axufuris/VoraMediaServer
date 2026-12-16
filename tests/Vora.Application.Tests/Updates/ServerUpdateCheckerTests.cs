@@ -136,6 +136,7 @@ public sealed class ServerUpdateCheckerTests : IDisposable
         var install = ServerInstall.Read(configuration, windows);
 
         install.CanUpdate.Should().Be(expected);
+        install.WindowsInstall.Should().Be(expected);
         install.BundledDatabase.Should().BeTrue();
         install.UpdatesFolder.Should().Be(folder);
     }

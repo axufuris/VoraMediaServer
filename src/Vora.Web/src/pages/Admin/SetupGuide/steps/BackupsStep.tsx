@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { backupsService, type BackupCadence, type BackupSettingsVM, type DayOfWeekName } from '../../../../api/System/backupsService';
 import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
+import { useWindowsInstall } from '../../../../hooks/useWindowsInstall';
 import type { SetupStepProps } from '../setupContext';
 import { useStepSaver } from '../setupSaver';
 import { FieldLabel, Hint, SetupCard, StatusMessage, StepHeading, SwitchRow, WhyNote } from '../SetupParts';
@@ -17,6 +18,7 @@ const DAYS: DayOfWeekName[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thur
 const pad = (value: number) => String(value).padStart(2, '0');
 
 export function BackupsStep({ serverId }: SetupStepProps) {
+    const windowsInstall = useWindowsInstall(serverId);
     const [backup, setBackup] = useState<BackupSettingsVM | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
     const [dirty, setDirty] = useState(false);
@@ -99,7 +101,9 @@ export function BackupsStep({ serverId }: SetupStepProps) {
                         )}
                     </SetupCard>
                     <WhyNote>
-                        Backups are saved to <span className="font-mono text-[var(--vora-text-primary)]">{backup.effectiveDirectory}</span> inside the container. Make sure that folder is on a mounted volume, or the backups disappear when the container is rebuilt.
+                        Backups are saved to <span className="font-mono text-[var(--vora-text-primary)]">{backup.effectiveDirectory}</span>{windowsInstall
+                            ? '. Copy them to another drive or computer now and then: a backup on the same disk is lost with the disk.'
+                            : ' inside the container. Make sure that folder is on a mounted volume, or the backups disappear when the container is rebuilt.'}
                     </WhyNote>
                     <Hint>
                         Choose what goes into each backup, make one now or restore one under <Link to={resolveAdminPath('/admin/backups', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Backup & Restore</Link>. Times follow the time zone set in Your server.
