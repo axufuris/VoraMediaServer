@@ -15,7 +15,7 @@ namespace Vora.Application.Tests.Subtitles;
 // have no sidecar.
 public class SubtitlePreExtractionTests
 {
-    private const string TempDir = "/transcode";
+    private const string TempDir = "/data/transcode";
 
     private static readonly Guid ItemId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid PartId = Guid.Parse("22222222-2222-2222-2222-222222222222");

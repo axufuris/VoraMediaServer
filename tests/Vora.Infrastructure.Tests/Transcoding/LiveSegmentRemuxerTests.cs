@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Iptv;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Tests.Transcoding;
 
@@ -40,7 +41,7 @@ public sealed class LiveSegmentRemuxerTests : IDisposable
             "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4",
             "-var_stream_map", "v:0,agroup:aud a:0,agroup:aud", "-master_pl_name", "master.m3u8",
             "-hls_fmp4_init_filename", "init.mp4",
-            "-hls_segment_filename", Path.Combine(_root, "stream_%v", "seg_%d.m4s"), Path.Combine(_root, "stream_%v", "index.m3u8"));
+            "-hls_segment_filename", MuxerPath.For(Path.Combine(_root, "stream_%v", "seg_%d.m4s")), MuxerPath.For(Path.Combine(_root, "stream_%v", "index.m3u8")));
 
         var video = new LiveSegmentPart(await File.ReadAllBytesAsync(Path.Combine(_root, "stream_0", "seg_2.m4s"), cancellationToken), await File.ReadAllBytesAsync(Path.Combine(_root, "stream_0", "init_0.mp4"), cancellationToken));
         var audio = new LiveSegmentPart(await File.ReadAllBytesAsync(Path.Combine(_root, "stream_1", "seg_2.m4s"), cancellationToken), await File.ReadAllBytesAsync(Path.Combine(_root, "stream_1", "init_1.mp4"), cancellationToken));

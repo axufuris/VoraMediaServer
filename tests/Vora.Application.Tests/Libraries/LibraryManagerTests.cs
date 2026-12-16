@@ -143,13 +143,13 @@ public class LibraryManagerTests
         {
             Name = "Watched",
             Type = LibraryType.TvShow,
-            FolderPaths = new List<string> { "/media/shows" },
+            FolderPaths = new List<string> { NativeFolder("/media/shows") },
             EnableRealTimeWatching = true
         };
 
         await _manager.CreateLibraryAsync(request);
 
-        _watcher.Received(1).StartWatching(libraryId, Arg.Is<IEnumerable<string>>(p => p.Contains("/media/shows")));
+        _watcher.Received(1).StartWatching(libraryId, Arg.Is<IEnumerable<string>>(p => p.Contains(NativeFolder("/media/shows"))));
     }
 
     [Fact]
@@ -667,6 +667,9 @@ public class LibraryManagerTests
         _queue.DidNotReceive().QueueLocalMetadataSync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<DateTime?>());
     }
 
+    private static string NativeFolder(string linuxFolder) =>
+        OperatingSystem.IsWindows() ? "D:" + linuxFolder.Replace('/', '\\') : linuxFolder;
+
     private async Task<Vora.Domain.Entities.Library.MediaLibrary> SaveExtrasAsync(
         bool findExtrasBefore, bool onlyTrailersBefore, bool findExtras, bool onlyTrailers, LibraryType type = LibraryType.Movie, int removed = 0)
     {
@@ -675,7 +678,7 @@ public class LibraryManagerTests
             Id = Guid.NewGuid(),
             Name = "Movies",
             Type = type,
-            FolderPaths = new List<string> { "/media/movies" },
+            FolderPaths = new List<string> { NativeFolder("/media/movies") },
             FindExtras = findExtrasBefore,
             OnlyShowTrailers = onlyTrailersBefore
         };
@@ -684,7 +687,7 @@ public class LibraryManagerTests
 
         await _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest
         {
-            Name = "Movies", FolderPaths = new List<string> { "/media/movies" }, FindExtras = findExtras, OnlyShowTrailers = onlyTrailers
+            Name = "Movies", FolderPaths = new List<string> { NativeFolder("/media/movies") }, FindExtras = findExtras, OnlyShowTrailers = onlyTrailers
         });
         return library;
     }

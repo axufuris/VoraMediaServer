@@ -11,6 +11,7 @@ using Vora.Api.Tests.Infra;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Enums;
+using Vora.Infrastructure.Transcoding;
 using Vora.Transcoding.Workers;
 using worker::Vora.Worker.Connection;
 using worker::Vora.Worker.Jobs;
@@ -25,7 +26,7 @@ internal static class Ffmpeg
     public static bool IsAvailable() => Version() is not null && Run("ffprobe", ["-version"]).ExitCode == 0;
 
     public static bool IsJellyfin() =>
-        File.Exists("/usr/lib/jellyfin-ffmpeg/ffmpeg") && Version()?.Contains("Jellyfin", StringComparison.OrdinalIgnoreCase) == true;
+        HostEnvironmentDetector.HasJellyfinFfmpeg && Version()?.Contains("Jellyfin", StringComparison.OrdinalIgnoreCase) == true;
 
     public static void MakeClip(string path, int seconds)
     {

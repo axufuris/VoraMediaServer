@@ -48,7 +48,7 @@ public class ServerSettingsVM
     public int InternetUploadSpeedMbps { get; set; } = 1000;
     public int MaxRemoteStreamBitrateMbps { get; set; }
     public int TranscodeQuality { get; set; }
-    public string TranscoderTempDirectory { get; set; } = "/transcode";
+    public string TranscoderTempDirectory { get; set; } = TranscodeFolder.Default;
     public int BackgroundX264Preset { get; set; } = 2;
     public bool EnableHdrToneMapping { get; set; } = true;
     public bool PreserveHdrInTranscodes { get; set; } = true;

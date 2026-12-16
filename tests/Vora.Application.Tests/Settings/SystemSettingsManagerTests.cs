@@ -178,7 +178,7 @@ public class SystemSettingsManagerTests
 
         await Build().UpdateServerSettingsAsync(req);
 
-        settings.TranscoderTempDirectory.Should().Be("/transcode");
+        settings.TranscoderTempDirectory.Should().Be(TranscodeFolder.Default);
     }
 
     [Fact]
