@@ -84,7 +84,7 @@ public sealed class ServerUpdateChecker(
 
         var page = Uri.TryCreate(release.HtmlUrl, UriKind.Absolute, out var html) && html.Scheme == Uri.UriSchemeHttps
             ? html.AbsoluteUri
-            : install.ReleasePage(version);
+            : null;
         return new UpdateCheck(now, new FoundUpdate(version, page, verified, manifest.Bytes, signature.Bytes), null, newTag);
     }
 

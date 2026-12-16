@@ -17,7 +17,7 @@ internal sealed class UpdateTestKit : IDisposable
     {
         Folder = Path.Combine(Path.GetTempPath(), "vora-update-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Folder);
-        Install = new ServerInstall(true, bundledDatabase, Folder, ServerInstall.DefaultRepository, _key.ExportSubjectPublicKeyInfoPem());
+        Install = new ServerInstall(true, bundledDatabase, Folder, ServerInstall.DefaultLatestRelease, ServerInstall.DefaultSource, _key.ExportSubjectPublicKeyInfoPem());
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(GitHub, disposeHandler: false));
         HttpFactory = factory;

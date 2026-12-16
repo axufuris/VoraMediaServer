@@ -141,17 +141,32 @@ public sealed class ServerUpdateCheckerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, "axufuris/VoraMediaServer")]
-    [InlineData("someone/vora-fork", "someone/vora-fork")]
-    [InlineData("https://evil.example/x", "axufuris/VoraMediaServer")]
-    [InlineData("../../x", "axufuris/VoraMediaServer")]
-    public void The_repository_can_be_moved_only_to_another_github_repository(string? configured, string expected)
+    [InlineData(null, null, "https://api.github.com/repos/axufuris/VoraMediaServer/releases/latest", "https://github.com/axufuris/VoraMediaServer/releases/download/v1.6.0/")]
+    [InlineData("http://127.0.0.1:18200/latest", "http://127.0.0.1:18200/download", "http://127.0.0.1:18200/latest", "http://127.0.0.1:18200/download/v1.6.0/")]
+    [InlineData("not an address", "file:///C:/releases/", "https://api.github.com/repos/axufuris/VoraMediaServer/releases/latest", "https://github.com/axufuris/VoraMediaServer/releases/download/v1.6.0/")]
+    public void Where_releases_come_from_can_be_moved_in_the_config_file(string? latest, string? source, string expectedLatest, string expectedFiles)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            [ServerInstall.RepositoryKey] = configured
+            [ServerInstall.LatestReleaseKey] = latest,
+            [ServerInstall.SourceKey] = source
         }).Build();
 
-        ServerInstall.Read(configuration, windows: true).Repository.Should().Be(expected);
+        var install = ServerInstall.Read(configuration, windows: true);
+
+        install.LatestRelease.Should().Be(new Uri(expectedLatest));
+        install.ReleaseFiles("1.6.0").Should().Be(new Uri(expectedFiles));
+    }
+
+    [Fact]
+    public async Task A_release_page_that_is_not_https_is_left_out()
+    {
+        _kit.Release("1.6.0");
+        _kit.GitHub.Latest = _kit.GitHub.Latest?.Replace("https://github.com", "javascript://github.com", StringComparison.Ordinal);
+
+        var check = await _kit.Checker.CheckAsync(Ct);
+
+        check.Found?.ReleasePage.Should().BeNull();
+        check.Found?.Version.Should().Be("1.6.0");
     }
 }

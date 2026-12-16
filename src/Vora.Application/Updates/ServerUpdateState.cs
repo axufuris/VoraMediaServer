@@ -2,7 +2,7 @@ using Vora.Transcoding.Updates;
 
 namespace Vora.Application.Updates;
 
-public sealed record FoundUpdate(string Version, string ReleasePage, UpdateManifest Manifest, byte[] ManifestBytes, byte[] Signature);
+public sealed record FoundUpdate(string Version, string? ReleasePage, UpdateManifest Manifest, byte[] ManifestBytes, byte[] Signature);
 
 public sealed record UpdateCheck(DateTimeOffset At, FoundUpdate? Found, string? Problem, string? ETag);
 
