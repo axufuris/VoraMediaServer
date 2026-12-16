@@ -62,7 +62,6 @@ Each one is a no-op unless the worker runs as a Windows service or on Windows. T
 | `JobRunner` | while a job runs, `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` so the PC does not sleep mid-stream; cleared when the last job ends |
 | `WorkerRegistrationResult`, `SignalRServerLink`, `WorkerJoinTokenHandler`, `ServerConnection` | the `ServerVersion` field, the version header checked at connect, and the follow-the-server update |
 | `JobInputs.Map` | on Windows, the mapped path's separators become `\` |
-| `WorkerCommandLine.Usage` | today it says `run` does "no transcodes yet", which has not been true since step 4; fix it with the rest |
 
 The GPU work (`GpuDeviceDiscovery`, `HostEnvironmentDetector`, `HardwareArguments`, `HardwareProbe`) is in [`windows-hardware.md`](windows-hardware.md) and lands once for both.
 
