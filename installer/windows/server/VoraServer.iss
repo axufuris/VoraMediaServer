@@ -7,6 +7,9 @@
 #ifndef SetupDir
   #error Pass /DSetupDir=<published Vora.ServerSetup>
 #endif
+#ifndef UpdaterDir
+  #error Pass /DUpdaterDir=<published updater>
+#endif
 #ifndef ToolsDir
   #error Pass /DToolsDir=<bundle tools>
 #endif
@@ -64,6 +67,7 @@ Type: filesandordirs; Name: "{app}\wwwroot"
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SetupDir}\*"; DestDir: "{app}\setup"; Flags: ignoreversion recursesubdirs
 Source: "{#SetupDir}\Vora.ServerSetup.exe"; Flags: dontcopy
+Source: "{#UpdaterDir}\*"; DestDir: "{app}\updater"; Flags: ignoreversion recursesubdirs
 Source: "{#ToolsDir}\ffmpeg.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#ToolsDir}\ffprobe.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#ToolsDir}\fpcalc.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
@@ -323,12 +327,28 @@ begin
   SetPreviousData(PreviousDataKey, 'Account', ChosenAccount);
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+function ServiceIsRunning(const Name: String): Boolean;
 var
   Code: Integer;
+  Captured: TExecOutput;
+begin
+  Result := False;
+  if not ExecAndCaptureOutput(ExpandConstant('{sys}\sc.exe'), 'query ' + Name, '', SW_HIDE, ewWaitUntilTerminated, Code, Captured) then exit;
+  Result := (Code = 0) and (Pos('STOPPED', JoinLines(Captured.StdOut)) = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code, Waited: Integer;
 begin
   Exec(ExpandConstant('{sys}\net.exe'), 'stop Vora', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\net.exe'), 'stop VoraPostgres', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Waited := 0;
+  while ServiceIsRunning('VoraUpdate') and (Waited < 60) do
+  begin
+    Sleep(500);
+    Waited := Waited + 1;
+  end;
   Result := '';
 end;
 

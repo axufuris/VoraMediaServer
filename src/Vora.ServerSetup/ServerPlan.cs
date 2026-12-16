@@ -7,6 +7,7 @@ internal static class ServerPlan
 {
     public const string ServerService = "Vora";
     public const string DatabaseService = "VoraPostgres";
+    public const string UpdateService = "VoraUpdate";
     public const string HttpRule = "Vora (HTTP)";
     public const string DiscoveryRule = "Vora (LAN discovery)";
     public const int DiscoveryPort = 7360;
@@ -47,6 +48,20 @@ internal static class ServerPlan
             ToolCommand.Sc("failure", ServerService, "reset=", "86400", "actions=", Recovery),
             ToolCommand.Sc("failureflag", ServerService, "1"),
             ToolCommand.Sc("sidtype", ServerService, "unrestricted")
+        ];
+    }
+
+    public static IReadOnlyList<ToolCommand> Updater(ServerLayout layout, bool exists)
+    {
+        var binary = $"\"{layout.UpdaterExe}\" --product server --updates \"{layout.Updates}\" --service";
+        const string name = "Vora Update";
+        return
+        [
+            exists
+                ? ToolCommand.Sc("config", UpdateService, "binPath=", binary, "start=", "demand", "obj=", "LocalSystem", "DisplayName=", name)
+                : ToolCommand.Sc("create", UpdateService, "binPath=", binary, "start=", "demand", "obj=", "LocalSystem", "DisplayName=", name),
+            ToolCommand.Sc("description", UpdateService, "Installs a signed Vora update when an administrator applies one in Vora."),
+            ToolCommand.Sc("sdset", UpdateService, ServiceSecurity.StartableBy(ServiceSecurity.ServiceSid(ServerService)))
         ];
     }
 
@@ -121,6 +136,7 @@ internal static class ServerPlan
     [
         ToolCommand.Sc("delete", ServerService).Accepting(ServiceSecurity.DoesNotExist),
         ToolCommand.Sc("delete", DatabaseService).Accepting(ServiceSecurity.DoesNotExist),
+        ToolCommand.Sc("delete", UpdateService).Accepting(ServiceSecurity.DoesNotExist),
         .. RemoveFirewall()
     ];
 }
