@@ -6,6 +6,7 @@ using Vora.Application.Iptv;
 using Vora.Application.Iptv.ViewModels;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
+using Vora.Transcoding;
 
 namespace Vora.Api.Endpoints;
 
@@ -104,6 +105,8 @@ public static class DvrPlaybackEndpoints
             context.Response.Headers.Append("Cache-Control", "no-cache, no-store, must-revalidate");
             context.Response.Headers.Append("Pragma", "no-cache");
             context.Response.Headers.Append("Expires", "0");
+            var playlist = await PlaylistFile.ReadAsync(path, context.RequestAborted);
+            return playlist == null ? Results.NotFound() : Results.Bytes(playlist, contentType);
         }
 
         return Results.File(path, contentType, enableRangeProcessing: true);
