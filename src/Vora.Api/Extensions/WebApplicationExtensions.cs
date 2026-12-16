@@ -30,6 +30,7 @@ public static class WebApplicationExtensions
         }
 
         app.UseVoraForwardedHeaders();
+        app.UseMiddleware<LocalAddressMiddleware>();
 
         if (!app.Environment.IsDevelopment())
         {

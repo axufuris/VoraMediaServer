@@ -1518,6 +1518,8 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Id).HasMaxLength(64);
             entity.Property(e => e.ServerName).HasMaxLength(128);
             entity.Property(e => e.PasswordSignInEnabled).HasDefaultValue(true);
+            entity.Property(e => e.ServerId).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(e => e.LanDiscoveryEnabled).HasDefaultValue(true);
             entity.Property(e => e.PublicBaseUrl).HasMaxLength(256);
             entity.Property(e => e.FolderWatcherProviderId).HasMaxLength(64);
             entity.Property(e => e.LocalMediaScannerProviderId).HasMaxLength(64);

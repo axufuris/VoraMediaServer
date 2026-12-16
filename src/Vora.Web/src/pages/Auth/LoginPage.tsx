@@ -7,7 +7,10 @@ import { externalSignInService, type SignInProvider, type SignInProviders } from
 import SignInProviderButtons, { OrDivider } from '../../components/Auth/SignInProviderButtons';
 import BrowserSignIn from '../../components/Auth/BrowserSignIn';
 import { canOpenInBrowser } from '../../desktop/desktopBrowser';
-import { storeAccountSession } from '../../utils/signInSession';
+import { pathAfterAccountSignIn, storeAccountSession } from '../../utils/signInSession';
+import { peekPostSignIn } from '../../utils/postSignInRedirect';
+import { isLinkPath, linkCodeOf } from '../../utils/voraAppLink';
+import TvSignInNotice from '../../components/Auth/TvSignInNotice';
 import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
 import { pendingSignInHandle } from '../../utils/externalSignInMessages';
@@ -44,7 +47,7 @@ export default function LoginPage() {
         if (accountToken && profileToken) {
             navigate('/', { replace: true });
         } else if (accountToken) {
-            navigate('/profiles', { replace: true });
+            navigate(pathAfterAccountSignIn(), { replace: true });
         }
     }, [navigate]);
 
@@ -98,7 +101,7 @@ export default function LoginPage() {
             localStorage.setItem(StorageKeys.accountToken, accessToken);
             localStorage.setItem(StorageKeys.userId, userId);
 
-            navigate('/profiles');
+            navigate(pathAfterAccountSignIn());
         } catch (err) {
             sessionStorage.removeItem(SessionKeys.pendingServerUrl);
             sessionStorage.removeItem(SessionKeys.pendingUserToken);
@@ -158,10 +161,11 @@ export default function LoginPage() {
     };
 
     const inDesktop = canOpenInBrowser();
+    const [linkingTo] = useState(() => peekPostSignIn());
 
     const signedInInBrowser = (auth: AuthResponse) => {
         storeAccountSession(serverUrl, serverName ?? undefined, auth);
-        navigate('/profiles');
+        navigate(pathAfterAccountSignIn());
     };
 
     const providerButtons = inDesktop
@@ -183,6 +187,7 @@ export default function LoginPage() {
 
     return (
         <AuthLayout title="Vora" subtitle={serverName || 'Sign in'}>
+            {isLinkPath(linkingTo) && <TvSignInNotice serverUrl={serverUrl} code={linkCodeOf(linkingTo)} />}
             {!passwordAllowed && (
                 <div className="space-y-5">
                     <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--vora-text-primary)' }}>Sign In</h2>

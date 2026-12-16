@@ -135,6 +135,52 @@ public class DevicePairingStoreTests
     }
 
     [Fact]
+    public void Opening_a_code_marks_it_opened_and_keeps_it_alive_ten_minutes_from_then()
+    {
+        var issued = _store.Create(Tv);
+        _clock.Advance(TimeSpan.FromMinutes(9));
+
+        _store.Open(issued.UserCode).Should().NotBeNull();
+        _clock.Advance(TimeSpan.FromMinutes(9));
+        var polled = _store.Poll(issued.DeviceCode);
+
+        polled.Status.Should().Be(DevicePairingPollStatus.Pending);
+        polled.Opened.Should().BeTrue();
+        polled.ExpiresInSeconds.Should().Be(60);
+        _store.FindPending(issued.UserCode).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Opening_a_code_twice_does_not_push_the_deadline_back_further()
+    {
+        var issued = _store.Create(Tv);
+        _store.Open(issued.UserCode);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        _store.Open(issued.UserCode);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        _store.Poll(issued.DeviceCode).ExpiresInSeconds.Should().Be(300);
+    }
+
+    [Fact]
+    public void Opening_a_code_that_matches_nothing_finds_nothing()
+    {
+        _store.Open("BCDFGHJK").Should().BeNull();
+    }
+
+    [Fact]
+    public void A_cancelled_pairing_is_gone()
+    {
+        var issued = _store.Create(Tv);
+
+        _store.Cancel(issued.DeviceCode).Should().BeTrue();
+
+        _store.FindPending(issued.UserCode).Should().BeNull();
+        _store.Poll(issued.DeviceCode).Status.Should().Be(DevicePairingPollStatus.Expired);
+        _store.Cancel(issued.DeviceCode).Should().BeFalse();
+    }
+
+    [Fact]
     public void While_nobody_has_answered_polling_says_pending()
     {
         var issued = _store.Create(Tv);
@@ -143,6 +189,8 @@ public class DevicePairingStoreTests
 
         polled.Status.Should().Be(DevicePairingPollStatus.Pending);
         polled.IntervalSeconds.Should().Be(5);
+        polled.Opened.Should().BeFalse();
+        polled.ExpiresInSeconds.Should().Be(600);
     }
 
     [Fact]

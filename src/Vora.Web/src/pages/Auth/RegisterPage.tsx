@@ -6,7 +6,7 @@ import { externalSignInService, type SignInProvider, type SignInProviders } from
 import SignInProviderButtons, { OrDivider } from '../../components/Auth/SignInProviderButtons';
 import BrowserSignIn from '../../components/Auth/BrowserSignIn';
 import { canOpenInBrowser, openInBrowser } from '../../desktop/desktopBrowser';
-import { storeAccountSession } from '../../utils/signInSession';
+import { pathAfterAccountSignIn, storeAccountSession } from '../../utils/signInSession';
 import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
 
@@ -79,7 +79,7 @@ export default function RegisterPage() {
             localStorage.setItem(StorageKeys.accountToken, res.accessToken);
             localStorage.setItem(StorageKeys.userId, res.userId);
 
-            navigate('/profiles');
+            navigate(pathAfterAccountSignIn());
         } catch (err: unknown) {
             if (isAxiosError(err)) {
                 setError(err.response?.data?.message || 'Failed to create account.');
@@ -182,7 +182,7 @@ export default function RegisterPage() {
 
     const signedInInBrowser = (auth: AuthResponse) => {
         storeAccountSession(serverUrl, serverName ?? undefined, auth);
-        navigate('/profiles');
+        navigate(pathAfterAccountSignIn());
     };
 
     if (browserProvider) {

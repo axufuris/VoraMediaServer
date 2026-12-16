@@ -6,4 +6,5 @@ public class SetupStatusVM
     public required int RegistrationMode { get; set; }
     public required string ServerName { get; set; }
     public required bool EmailEnabled { get; set; }
+    public required Guid ServerId { get; set; }
 }

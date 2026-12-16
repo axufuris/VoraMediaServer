@@ -101,7 +101,7 @@ public class DevicePairingManagerTests
     {
         var pairing = await StartAsync();
 
-        var result = await _manager.LookupAsync(pairing.UserCode, _user.Id, "192.168.0.7");
+        var result = await _manager.LookupAsync(pairing.UserCode, _user.Id);
 
         result.Outcome.Should().Be(DevicePairingLookupOutcome.Found);
         result.Request.Should().NotBeNull();
@@ -109,17 +109,34 @@ public class DevicePairingManagerTests
         result.Request.DeviceName.Should().Be("Living Room");
         result.Request.OperatingSystem.Should().Be("Roku OS");
         result.Request.UserCode.Should().Be(pairing.UserCode);
-        result.Request.SameNetwork.Should().BeTrue();
     }
 
     [Fact]
-    public async Task A_device_on_another_network_is_flagged_so_the_page_can_warn()
+    public async Task Once_the_page_opens_the_code_the_device_is_told_and_given_ten_more_minutes()
     {
-        var pairing = await StartAsync(Tv with { IpAddress = "203.0.113.9" });
+        var pairing = await StartAsync();
+        _clock.Advance(TimeSpan.FromMinutes(8));
+        (await _manager.PollAsync(pairing.DeviceCode)).Opened.Should().BeFalse();
 
-        var result = await _manager.LookupAsync(pairing.UserCode, _user.Id, "198.51.100.4");
+        await _manager.LookupAsync(pairing.UserCode, _user.Id);
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        var polled = await _manager.PollAsync(pairing.DeviceCode);
 
-        result.Request!.SameNetwork.Should().BeFalse();
+        polled.Status.Should().Be("pending");
+        polled.Opened.Should().BeTrue();
+        polled.ExpiresInSeconds.Should().Be(595);
+    }
+
+    [Fact]
+    public async Task A_cancelled_pairing_can_no_longer_be_approved()
+    {
+        var pairing = await StartAsync();
+
+        _manager.Cancel(pairing.DeviceCode).Should().BeTrue();
+
+        (await _manager.DecideAsync(pairing.UserCode, _user.Id, approve: true)).Should().Be(DevicePairingDecideOutcome.NotFound);
+        (await _manager.PollAsync(pairing.DeviceCode)).Status.Should().Be("expired");
+        _manager.Cancel(null).Should().BeFalse();
     }
 
     [Fact]
@@ -127,7 +144,7 @@ public class DevicePairingManagerTests
     {
         var pairing = await StartAsync();
 
-        var result = await _manager.LookupAsync(pairing.UserCode.Replace("-", string.Empty).ToLowerInvariant(), _user.Id, null);
+        var result = await _manager.LookupAsync(pairing.UserCode.Replace("-", string.Empty).ToLowerInvariant(), _user.Id);
 
         result.Outcome.Should().Be(DevicePairingLookupOutcome.Found);
     }
@@ -139,10 +156,10 @@ public class DevicePairingManagerTests
 
         for (var i = 0; i < DevicePairingStore.MaxWrongCodes; i++)
         {
-            (await _manager.LookupAsync("BCDFGHJK", _user.Id, null)).Outcome.Should().Be(DevicePairingLookupOutcome.NotFound);
+            (await _manager.LookupAsync("BCDFGHJK", _user.Id)).Outcome.Should().Be(DevicePairingLookupOutcome.NotFound);
         }
 
-        (await _manager.LookupAsync(pairing.UserCode, _user.Id, null)).Outcome.Should().Be(DevicePairingLookupOutcome.LockedOut);
+        (await _manager.LookupAsync(pairing.UserCode, _user.Id)).Outcome.Should().Be(DevicePairingLookupOutcome.LockedOut);
         (await _manager.DecideAsync(pairing.UserCode, _user.Id, approve: true)).Should().Be(DevicePairingDecideOutcome.LockedOut);
     }
 

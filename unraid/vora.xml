@@ -22,6 +22,7 @@
   <DonateLink/>
   <Requires>Requires a PostgreSQL server with the pgvector extension (install the pgvector app from Community Applications) on the same custom Docker network.</Requires>
   <Config Name="WebUI Port" Target="8080" Default="8080" Mode="tcp" Description="Web UI / API port" Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="TV App Discovery" Target="7360" Default="7360" Mode="udp" Description="Lets Vora TV apps on your network find this server when signing in. Optional." Type="Port" Display="always" Required="false" Mask="false">7360</Config>
   <Config Name="App Data" Target="/app/data" Default="/mnt/user/appdata/vora" Mode="rw" Description="Persistent data: config, artwork, plugins, logs, backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/vora</Config>
   <Config Name="Transcode" Target="/transcode" Default="/mnt/user/appdata/vora-transcode" Mode="rw" Description="Transcoder scratch (HLS segments, IPTV timeshift); a fast local disk or cache pool is recommended" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/vora-transcode</Config>
   <Config Name="Movies" Target="/media/movies" Default="/mnt/user/media/movies" Mode="ro" Description="Movies library (read-only)" Type="Path" Display="always" Required="false" Mask="false">/mnt/user/media/movies</Config>

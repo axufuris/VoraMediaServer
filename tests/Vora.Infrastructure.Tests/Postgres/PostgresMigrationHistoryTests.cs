@@ -2327,4 +2327,35 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Wide);
     }
+
+    [Fact]
+    public async Task A_database_on_the_continue_watching_tiles_migration_gets_a_server_id_and_lets_apps_on_its_network_find_it()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildContinueWatchingTilesStateAsync(cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("ServerId").And.NotContain("LanDiscoveryEnabled").And.Contain("DeviceDefaultContinueWatchingTiles");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.ServerId.Should().NotBe(Guid.Empty);
+            settings.LanDiscoveryEnabled.Should().BeTrue();
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"LanDiscoveryEnabled\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).LanDiscoveryEnabled.Should().BeFalse();
+    }
 }

@@ -7,8 +7,10 @@ public interface IDevicePairingStore
 {
     DevicePairingIssued Create(DevicePairingDevice device);
     DevicePairingSnapshot? FindPending(string userCode);
+    DevicePairingSnapshot? Open(string userCode);
     DevicePairingDecision Decide(string userCode, Guid accountId, bool approve);
     DevicePairingPolled Poll(string deviceCode);
+    bool Cancel(string deviceCode);
     bool IsLockedOut(Guid accountId);
     void RecordWrongCode(Guid accountId);
     void ClearWrongCodes(Guid accountId);
@@ -17,6 +19,7 @@ public interface IDevicePairingStore
 public sealed class DevicePairingStore(TimeProvider clock) : IDevicePairingStore
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan LifetimeOnceOpened = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan WrongCodeWindow = TimeSpan.FromMinutes(10);
     public const int StartIntervalSeconds = 5;
     public const int MaxWrongCodes = 5;
@@ -39,7 +42,8 @@ public sealed class DevicePairingStore(TimeProvider clock) : IDevicePairingStore
         public required string UserCode { get; init; }
         public required DevicePairingDevice Device { get; init; }
         public required DateTimeOffset CreatedAt { get; init; }
-        public required DateTimeOffset ExpiresAt { get; init; }
+        public required DateTimeOffset ExpiresAt { get; set; }
+        public DateTimeOffset? OpenedAt { get; set; }
         public State State { get; set; } = State.Pending;
         public Guid? ApprovedBy { get; set; }
         public DateTimeOffset? LastPolledAt { get; set; }
@@ -92,7 +96,43 @@ public sealed class DevicePairingStore(TimeProvider clock) : IDevicePairingStore
         lock (_gate)
         {
             var record = Find(userCode);
-            return record is { State: State.Pending } ? new DevicePairingSnapshot(record.UserCode, record.Device, record.CreatedAt, record.ExpiresAt) : null;
+            return record is { State: State.Pending } ? Snapshot(record) : null;
+        }
+    }
+
+    public DevicePairingSnapshot? Open(string userCode)
+    {
+        lock (_gate)
+        {
+            var record = Find(userCode);
+            if (record is not { State: State.Pending })
+            {
+                return null;
+            }
+
+            var now = clock.GetUtcNow();
+            record.OpenedAt ??= now;
+            var openedDeadline = now.Add(LifetimeOnceOpened);
+            if (openedDeadline > record.ExpiresAt)
+            {
+                record.ExpiresAt = openedDeadline;
+            }
+
+            return Snapshot(record);
+        }
+    }
+
+    public bool Cancel(string deviceCode)
+    {
+        lock (_gate)
+        {
+            if (string.IsNullOrWhiteSpace(deviceCode) || !_byDeviceCode.TryGetValue(Hash(deviceCode), out var record))
+            {
+                return false;
+            }
+
+            Remove(record);
+            return true;
         }
     }
 
@@ -124,13 +164,13 @@ public sealed class DevicePairingStore(TimeProvider clock) : IDevicePairingStore
             var now = clock.GetUtcNow();
             if (string.IsNullOrWhiteSpace(deviceCode) || !_byDeviceCode.TryGetValue(Hash(deviceCode), out var record))
             {
-                return new DevicePairingPolled(DevicePairingPollStatus.Expired, StartIntervalSeconds, null, null);
+                return Ended(DevicePairingPollStatus.Expired, StartIntervalSeconds);
             }
 
             if (record.ExpiresAt <= now)
             {
                 Remove(record);
-                return new DevicePairingPolled(DevicePairingPollStatus.Expired, StartIntervalSeconds, null, null);
+                return Ended(DevicePairingPollStatus.Expired, StartIntervalSeconds);
             }
 
             var tooSoon = record.LastPolledAt is { } last && now - last + PollTolerance < TimeSpan.FromSeconds(record.IntervalSeconds);
@@ -138,19 +178,19 @@ public sealed class DevicePairingStore(TimeProvider clock) : IDevicePairingStore
             if (tooSoon)
             {
                 record.IntervalSeconds = Math.Min(record.IntervalSeconds + IntervalStepSeconds, MaxIntervalSeconds);
-                return new DevicePairingPolled(DevicePairingPollStatus.SlowDown, record.IntervalSeconds, null, null);
+                return Waiting(DevicePairingPollStatus.SlowDown, record, now);
             }
 
             switch (record.State)
             {
                 case State.Approved:
                     Remove(record);
-                    return new DevicePairingPolled(DevicePairingPollStatus.Approved, record.IntervalSeconds, record.ApprovedBy, record.Device);
+                    return new DevicePairingPolled(DevicePairingPollStatus.Approved, record.IntervalSeconds, record.ApprovedBy, record.Device, true, null);
                 case State.Denied:
                     Remove(record);
-                    return new DevicePairingPolled(DevicePairingPollStatus.Denied, record.IntervalSeconds, null, null);
+                    return Ended(DevicePairingPollStatus.Denied, record.IntervalSeconds);
                 default:
-                    return new DevicePairingPolled(DevicePairingPollStatus.Pending, record.IntervalSeconds, null, null);
+                    return Waiting(DevicePairingPollStatus.Pending, record, now);
             }
         }
     }
@@ -189,6 +229,15 @@ public sealed class DevicePairingStore(TimeProvider clock) : IDevicePairingStore
             _wrongCodes.Remove(accountId);
         }
     }
+
+    private static DevicePairingSnapshot Snapshot(Record record) =>
+        new(record.UserCode, record.Device, record.CreatedAt, record.ExpiresAt);
+
+    private static DevicePairingPolled Ended(DevicePairingPollStatus status, int intervalSeconds) =>
+        new(status, intervalSeconds, null, null, false, null);
+
+    private static DevicePairingPolled Waiting(DevicePairingPollStatus status, Record record, DateTimeOffset now) =>
+        new(status, record.IntervalSeconds, null, null, record.OpenedAt is not null, (int)Math.Ceiling((record.ExpiresAt - now).TotalSeconds));
 
     private Record? Find(string userCode)
     {

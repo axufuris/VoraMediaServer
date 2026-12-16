@@ -3310,6 +3310,11 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<TimeSpan>("IptvSyncTime")
                         .HasColumnType("interval");
 
+                    b.Property<bool>("LanDiscoveryEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<int>("LiveTvX264Preset")
                         .HasColumnType("integer");
 
@@ -3422,6 +3427,11 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("ScheduleTimeZone")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid>("ServerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<string>("ServerName")
                         .IsRequired()

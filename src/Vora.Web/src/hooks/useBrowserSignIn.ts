@@ -84,6 +84,7 @@ export function useBrowserSignIn(serverUrl: string, onApproved: (auth: AuthRespo
     const run = useRef(0);
     const watcher = useRef<(() => void) | null>(null);
     const completeUrl = useRef('');
+    const waitingCode = useRef<string | null>(null);
     const approved = useRef(onApproved);
 
     useEffect(() => {
@@ -96,10 +97,20 @@ export function useBrowserSignIn(serverUrl: string, onApproved: (auth: AuthRespo
         watcher.current = null;
     }, []);
 
-    useEffect(() => stop, [stop]);
+    const withdraw = useCallback(() => {
+        const deviceCode = waitingCode.current;
+        waitingCode.current = null;
+        if (deviceCode) void devicePairingService.cancel(serverUrl, deviceCode).catch(() => undefined);
+    }, [serverUrl]);
+
+    useEffect(() => () => {
+        stop();
+        withdraw();
+    }, [stop, withdraw]);
 
     const start = useCallback(() => {
         stop();
+        withdraw();
         const id = run.current;
         setState({ phase: 'starting' });
         void (async () => {
@@ -107,11 +118,13 @@ export function useBrowserSignIn(serverUrl: string, onApproved: (auth: AuthRespo
                 const pairing = await devicePairingService.start(serverUrl);
                 if (id !== run.current) return;
                 completeUrl.current = pairing.verificationUrlComplete;
+                waitingCode.current = pairing.deviceCode;
                 const opened = await openInBrowser(pairing.verificationUrlComplete);
                 if (id !== run.current) return;
                 setState({ phase: 'waiting', userCode: pairing.userCode, verificationUrl: pairing.verificationUrl, browserOpened: opened });
                 watcher.current = watchPairing(serverUrl, pairing.deviceCode, Math.min(Math.max(pairing.intervalSeconds, 1), MAX_INTERVAL_SECONDS), outcome => {
                     stop();
+                    waitingCode.current = null;
                     if (outcome.kind === 'approved') {
                         const auth = outcome.auth;
                         if (auth?.accessToken && auth.userId) approved.current(auth);
@@ -129,12 +142,13 @@ export function useBrowserSignIn(serverUrl: string, onApproved: (auth: AuthRespo
                 setState({ phase: 'failed', message: startFailure(error) });
             }
         })();
-    }, [serverUrl, stop]);
+    }, [serverUrl, stop, withdraw]);
 
     const cancel = useCallback(() => {
         stop();
+        withdraw();
         setState({ phase: 'idle' });
-    }, [stop]);
+    }, [stop, withdraw]);
 
     const reopen = useCallback(() => {
         const id = run.current;

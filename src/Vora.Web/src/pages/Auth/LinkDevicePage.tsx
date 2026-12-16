@@ -10,6 +10,7 @@ import { clearPostSignIn, rememberPostSignIn } from '../../utils/postSignInRedir
 import { resolveReason } from '../../utils/apiError';
 import { formatDateTime } from '../../utils/serverTime';
 import { LINK_CODE_LENGTH, formatLinkCode, isCompleteLinkCode, normalizeLinkCode } from '../../utils/linkCode';
+import { hasPendingAccountSession } from '../../utils/signInSession';
 
 type Phase = 'enter' | 'looking' | 'confirm' | 'deciding' | 'approved' | 'denied';
 
@@ -29,7 +30,7 @@ export default function LinkDevicePage() {
 
     const hasServer = serverVault.getServers().length > 0;
     const hasProfile = !!localStorage.getItem(StorageKeys.profileToken);
-    const ready = hasServer && hasProfile;
+    const ready = (hasServer && hasProfile) || hasPendingAccountSession();
     const addressCode = searchParams.get('code');
     const codeFromAddress = addressCode && isCompleteLinkCode(addressCode) ? normalizeLinkCode(addressCode) : null;
 
@@ -105,8 +106,7 @@ export default function LinkDevicePage() {
         setPhase('enter');
     };
 
-    if (!hasServer) return <Navigate to="/login" replace />;
-    if (!hasProfile) return <Navigate to="/profiles" replace />;
+    if (!ready) return <Navigate to={hasServer ? '/profiles' : '/login'} replace />;
 
     const deviceName = request?.deviceName ?? 'this device';
     const errorBox = error && (
@@ -165,14 +165,6 @@ export default function LinkDevicePage() {
                         <Detail label="Asked" value={formatDateTime(request.requestedAt)} />
                         <Detail label="Code" value={request.userCode} />
                     </dl>
-                    {!request.sameNetwork && (
-                        <div
-                            className="text-sm font-medium p-3 rounded"
-                            style={{ color: 'var(--vora-warning-text)', background: 'var(--vora-warning-soft)', border: '1px solid var(--vora-warning-500)' }}
-                        >
-                            This device is not on the same network as this browser. Only approve it if it is yours and you started the sign-in yourself.
-                        </div>
-                    )}
                     {errorBox}
                     <div className="flex gap-3 max-md:flex-col-reverse">
                         <button type="button" disabled={phase === 'deciding'} onClick={() => void decide(false)} className="vora-button-secondary flex-1 cursor-pointer disabled:opacity-50">

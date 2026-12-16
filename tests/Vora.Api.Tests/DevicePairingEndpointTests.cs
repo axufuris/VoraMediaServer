@@ -290,6 +290,43 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     }
 
     [Fact]
+    public async Task The_device_hears_when_its_code_is_opened_on_a_phone()
+    {
+        using var host = Host();
+        var tv = Tv(host);
+        var user = await AddUserAsync(host);
+        var pairing = await StartAsync(tv);
+        var deviceCode = pairing["deviceCode"]!.GetValue<string>();
+        (await PollAsync(tv, deviceCode))["opened"]!.GetValue<bool>().Should().BeFalse();
+
+        using var lookup = await Browser(host, user).GetAsync($"/api/auth/device/lookup?userCode={pairing["userCode"]!.GetValue<string>()}", TestContext.Current.CancellationToken);
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        var polled = await PollAsync(tv, deviceCode);
+
+        polled["status"]!.GetValue<string>().Should().Be("pending");
+        polled["opened"]!.GetValue<bool>().Should().BeTrue();
+        polled["expiresInSeconds"]!.GetValue<int>().Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task A_device_can_cancel_its_pairing_and_the_code_stops_working()
+    {
+        using var host = Host();
+        var tv = Tv(host);
+        var user = await AddUserAsync(host);
+        var pairing = await StartAsync(tv);
+        var deviceCode = pairing["deviceCode"]!.GetValue<string>();
+
+        using var cancel = await tv.PostAsJsonAsync("/api/auth/device/cancel", new { deviceCode }, TestContext.Current.CancellationToken);
+        using var unknown = await tv.PostAsJsonAsync("/api/auth/device/cancel", new { deviceCode = "not-a-real-code" }, TestContext.Current.CancellationToken);
+        using var approval = await Browser(host, user).PostAsJsonAsync("/api/auth/device/approve", new { userCode = pairing["userCode"]!.GetValue<string>() }, TestContext.Current.CancellationToken);
+
+        cancel.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        unknown.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        approval.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task An_unknown_device_code_has_expired()
     {
         using var host = Host();

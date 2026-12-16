@@ -13,7 +13,8 @@ public interface IDevicePairingManager
 {
     Task<DevicePairingStartResult> StartAsync(DevicePairingDevice device, string requestOrigin);
     Task<DevicePairingPollVM> PollAsync(string? deviceCode);
-    Task<DevicePairingLookupResult> LookupAsync(string? userCode, Guid accountId, string? approverIp);
+    bool Cancel(string? deviceCode);
+    Task<DevicePairingLookupResult> LookupAsync(string? userCode, Guid accountId);
     Task<DevicePairingDecideOutcome> DecideAsync(string? userCode, Guid accountId, bool approve);
 }
 
@@ -55,9 +56,9 @@ public sealed class DevicePairingManager(
         switch (polled.Status)
         {
             case DevicePairingPollStatus.Pending:
-                return new DevicePairingPollVM { Status = "pending", IntervalSeconds = polled.IntervalSeconds };
+                return Waiting("pending", polled);
             case DevicePairingPollStatus.SlowDown:
-                return new DevicePairingPollVM { Status = "slow_down", IntervalSeconds = polled.IntervalSeconds };
+                return Waiting("slow_down", polled);
             case DevicePairingPollStatus.Expired:
                 return new DevicePairingPollVM { Status = "expired" };
             case DevicePairingPollStatus.Denied:
@@ -67,7 +68,9 @@ public sealed class DevicePairingManager(
         return await DeliverAsync(polled);
     }
 
-    public async Task<DevicePairingLookupResult> LookupAsync(string? userCode, Guid accountId, string? approverIp)
+    public bool Cancel(string? deviceCode) => store.Cancel(deviceCode ?? string.Empty);
+
+    public async Task<DevicePairingLookupResult> LookupAsync(string? userCode, Guid accountId)
     {
         if (store.IsLockedOut(accountId))
         {
@@ -75,7 +78,7 @@ public sealed class DevicePairingManager(
         }
 
         var normalized = DevicePairingCode.Normalize(userCode);
-        var snapshot = normalized is null ? null : store.FindPending(normalized);
+        var snapshot = normalized is null ? null : store.Open(normalized);
         if (snapshot is null)
         {
             store.RecordWrongCode(accountId);
@@ -85,9 +88,6 @@ public sealed class DevicePairingManager(
         var device = snapshot.Device;
         var requestIp = device.IpAddress;
         var location = string.IsNullOrWhiteSpace(requestIp) ? ClientAddress.UnknownLocation : await locations.ResolveAsync(requestIp, ClientAddress.UnknownLocation);
-        var sameNetwork = !string.IsNullOrWhiteSpace(requestIp)
-            && !string.IsNullOrWhiteSpace(approverIp)
-            && (string.Equals(requestIp, approverIp, StringComparison.OrdinalIgnoreCase) || (ClientAddress.IsLocal(requestIp) && ClientAddress.IsLocal(approverIp)));
 
         return new DevicePairingLookupResult(DevicePairingLookupOutcome.Found, new DevicePairingRequestVM
         {
@@ -97,7 +97,6 @@ public sealed class DevicePairingManager(
             DeviceType = device.DeviceType ?? DeviceIdentity.UnknownType,
             OperatingSystem = device.OperatingSystem ?? DeviceIdentity.UnknownOperatingSystem,
             Location = location,
-            SameNetwork = sameNetwork,
             RequestedAt = snapshot.CreatedAt,
             ExpiresAt = snapshot.ExpiresAt
         });
@@ -151,6 +150,14 @@ public sealed class DevicePairingManager(
         logger.LogInformation("User {UserId} {Decision} a device sign-in", user.Id, approve ? "approved" : "denied");
         return approve ? DevicePairingDecideOutcome.Approved : DevicePairingDecideOutcome.Denied;
     }
+
+    private static DevicePairingPollVM Waiting(string status, DevicePairingPolled polled) => new()
+    {
+        Status = status,
+        IntervalSeconds = polled.IntervalSeconds,
+        Opened = polled.Opened,
+        ExpiresInSeconds = polled.ExpiresInSeconds
+    };
 
     private async Task<DevicePairingPollVM> DeliverAsync(DevicePairingPolled polled)
     {
