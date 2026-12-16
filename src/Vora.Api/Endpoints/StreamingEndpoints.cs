@@ -9,6 +9,7 @@ using Vora.Application.Streaming.Requests;
 using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Transcoding;
+using Vora.Transcoding;
 
 namespace Vora.Api.Endpoints;
 
@@ -645,6 +646,12 @@ public static class StreamingEndpoints
         if (servedMediaItemId.HasValue)
         {
             transcodeService.NotifySegmentServed(servedMediaItemId.Value, servedSegmentIndex);
+        }
+
+        if (ext == ".m3u8")
+        {
+            var playlist = await PlaylistFile.ReadAsync(path, ct);
+            return playlist == null ? Results.NotFound() : Results.Bytes(playlist, contentType);
         }
 
         return Results.File(path, contentType, enableRangeProcessing: true);
