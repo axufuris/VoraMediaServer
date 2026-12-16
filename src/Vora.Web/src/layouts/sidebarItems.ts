@@ -19,6 +19,15 @@ export function isLibraryUnpinned(items: NavItem[], library: { id: string }): bo
     return entry !== undefined && !entry.isPinned;
 }
 
+export function inSidebarOrder<T extends { id: string }>(items: NavItem[], libraries: T[], fallback: (a: T, b: T) => number): T[] {
+    const place = new Map(items.filter(item => item.type === 'library').map((item, index) => [item.id, index]));
+    return [...libraries].sort((a, b) => {
+        const left = place.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+        const right = place.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+        return left !== right ? left - right : fallback(a, b);
+    });
+}
+
 export function unpinnedLibraryIds(items: NavItem[], serverId: string | undefined): string[] {
     return items
         .filter(item => item.type === 'library' && !item.isPinned && item.serverId === serverId)

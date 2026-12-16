@@ -8,7 +8,7 @@ import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import { StorageKeys } from '../../../utils/storageKeys';
 import LibraryCollectionGrid from '../../../components/Collections/LibraryCollectionGrid';
 import { withHiddenByAdmin } from '../../../components/Collections/hiddenByAdmin';
-import { isLibraryUnpinned, useSidebarItems } from '../../../layouts/sidebarItems';
+import { inSidebarOrder, isLibraryUnpinned, useSidebarItems } from '../../../layouts/sidebarItems';
 
 export default function CollectionsPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -55,12 +55,8 @@ export default function CollectionsPage() {
             if (t === 'tvshow' || t === 'show' || t === 'tv') return 1;
             return 2;
         };
-        return [...(shownLibraries ?? [])].sort((a, b) => {
-            const diff = rank(a.type) - rank(b.type);
-            if (diff !== 0) return diff;
-            return a.name.localeCompare(b.name);
-        });
-    }, [shownLibraries]);
+        return inSidebarOrder(sidebar.items, shownLibraries ?? [], (a, b) => rank(a.type) - rank(b.type) || a.name.localeCompare(b.name));
+    }, [shownLibraries, sidebar.items]);
 
     const fetchCollections = useCallback(async () => {
         if (!tabKnown) return;
