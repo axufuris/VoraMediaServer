@@ -7,6 +7,8 @@ internal interface IServerLink : IJobReports, IAsyncDisposable
 {
     Task<Exception?> Closed { get; }
 
+    string? RefusingServerVersion { get; }
+
     void Receive(IJobHost jobs);
 
     Task StartAsync(CancellationToken cancellationToken);

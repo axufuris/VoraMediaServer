@@ -313,7 +313,7 @@ public sealed class JobRunnerTests : IDisposable
     public async Task The_mapped_file_is_read_when_it_has_the_servers_size_and_the_server_is_asked_otherwise()
     {
         SourceFile("worker-movie.mkv", size: 16);
-        var workerCopy = $"{_root}/worker-movie.mkv";
+        var workerCopy = Path.Combine(_root, "worker-movie.mkv");
         var processes = new ScriptedProcesses(_ => new Script(Segments: 1));
         var runner = Runner(processes, mappings: [$"/srv/media => {_root}"]);
         var same = Job("/srv/media/worker-movie.mkv", 16);

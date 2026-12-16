@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.Connections.Client;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -12,13 +13,18 @@ internal sealed class SignalRServerLink : IServerLink
     private readonly HubConnection _connection;
     private readonly TaskCompletionSource<Exception?> _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public SignalRServerLink(Uri hubUrl, string joinToken, Action<HttpConnectionOptions>? configure = null)
+    public SignalRServerLink(Uri hubUrl, string joinToken, Action<HttpConnectionOptions>? configure = null, string? workerVersion = null)
     {
         _connection = new HubConnectionBuilder()
             .WithUrl(hubUrl, options =>
             {
                 options.AccessTokenProvider = () => Task.FromResult<string?>(joinToken);
+                options.Headers[WorkerProtocol.WorkerVersionHeader] = workerVersion ?? WorkerVersion.Current.Version;
+                options.Headers[WorkerProtocol.WorkerProtocolHeader] = WorkerProtocol.Version.ToString(CultureInfo.InvariantCulture);
                 configure?.Invoke(options);
+                var configured = options.HttpMessageHandlerFactory;
+                options.HttpMessageHandlerFactory = handler =>
+                    new ServerVersionCapture(configured is null ? handler : configured(handler), version => RefusingServerVersion = version);
             })
             .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
             .Build();
@@ -30,6 +36,8 @@ internal sealed class SignalRServerLink : IServerLink
     }
 
     public Task<Exception?> Closed => _closed.Task;
+
+    public string? RefusingServerVersion { get; private set; }
 
     public void Receive(IJobHost jobs)
     {
