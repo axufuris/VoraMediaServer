@@ -152,8 +152,9 @@ internal sealed class UpdateRun(UpdaterOptions options, IInstallerLauncher launc
             var older = new DirectoryInfo(options.WorkRoot).GetDirectories()
                 .Where(folder => !string.Equals(folder.FullName, Path.GetFullPath(current), StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(folder => folder.Name, StringComparer.Ordinal)
-                .Skip(UpdaterOptions.KeptRuns - 1);
-            foreach (var folder in older) folder.Delete(recursive: true);
+                .ToList();
+            foreach (var folder in older.Skip(UpdaterOptions.KeptRuns - 1)) folder.Delete(recursive: true);
+            foreach (var installer in older.Take(UpdaterOptions.KeptRuns - 1).SelectMany(folder => folder.GetFiles("*.exe"))) installer.Delete();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

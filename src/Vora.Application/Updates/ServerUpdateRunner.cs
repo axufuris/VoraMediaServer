@@ -139,7 +139,7 @@ public sealed class ServerUpdateRunner(
 
     private async Task StageAsync(FoundUpdate update, string stage)
     {
-        logger.LogWarning("Updating to Vora {Version}: {Stage}.", update.Version, stage);
+        logger.LogInformation("Updating to Vora {Version}: {Stage}.", update.Version, stage);
         state.Report(new UpdateProgress(update.Version, stage, null));
         await notifier.NotifyServerUpdateChangedAsync();
     }

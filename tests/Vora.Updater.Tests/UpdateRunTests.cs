@@ -201,6 +201,23 @@ public sealed class UpdateRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Earlier_update_folders_keep_their_logs_but_not_their_installers()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            StageWorker("1.5.0");
+            (await Run(UpdateProducts.Worker).Run.RunAsync(Ct)).Should().Be(UpdateRun.Started);
+            File.WriteAllText(Path.Combine(WorkRoot, $"20261216-18{i:00}00-000-1.5.0", UpdateRun.InstallLogName), "log");
+            _clock.Now = _clock.Now.AddMinutes(1);
+        }
+
+        var earlier = Path.Combine(WorkRoot, "20261216-180000-000-1.5.0");
+        File.Exists(Path.Combine(earlier, "Vora-Worker-Setup-1.5.0.exe")).Should().BeFalse();
+        File.Exists(Path.Combine(earlier, UpdateRun.InstallLogName)).Should().BeTrue();
+        File.Exists(Path.Combine(WorkRoot, "20261216-180100-000-1.5.0", "Vora-Worker-Setup-1.5.0.exe")).Should().BeTrue("the running update's installer stays");
+    }
+
+    [Fact]
     public void The_installer_runs_silently_without_a_restart_and_logs_to_the_given_file()
     {
         ProcessInstallerLauncher.Arguments(@"C:\Windows\SystemTemp\VoraUpdate\x\install.log").Should().Equal(
