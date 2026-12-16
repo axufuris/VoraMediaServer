@@ -1,6 +1,6 @@
 # File names on Windows (audit)
 
-**Status: audit done 2026-12-01. The backup items and `SafeFileName` landed in #383 (2026-12-02); the name fixes are the next PR; the rest waits as noted.** Part of [`windows-installer.md`](windows-installer.md). Vora has only ever run on Linux, where a name can hold almost any character. This is every place the server builds a file, folder, zip-entry or download name, and what would break on Windows. Most of the fixes help Docker too, and they should go in **before** any Windows code.
+**Status: audit done 2026-12-01; every fix that helps Docker too merged on 2026-12-02 (#383 backups and `SafeFileName`, #385 portable names, #387 the side bugs, the folder-walk cycle guard and NFO sharing); re-checked against the code 2026-12-15.** What is left is listed under *Still open* and waits for the installer. Part of [`windows-installer.md`](windows-installer.md). Vora has only ever run on Linux, where a name can hold almost any character. This is every place the server builds a file, folder, zip-entry or download name, and what would break on Windows. Most of the fixes help Docker too, and they should go in **before** any Windows code.
 
 **How it was done.** Two read-only passes over `src/` (about 50 files write to disk; 111 `Path.Combine` calls): `Vora.Application` + `Vora.Api` + `Vora.Domain`, then `Vora.Infrastructure` + `Vora.Plugins`. Findings marked **verified** were re-read in the code afterwards; the rest are as the audit reported them and need a second look when fixed.
 
@@ -21,11 +21,13 @@
 - Control characters 0-31 are removed; trailing dots and spaces trimmed; a reserved name before the first dot (`Con.Air`) gets U+2024 for that dot, which looks identical; never empty.
 - Capped by UTF-8 bytes (a lookalike is 3 bytes), ending in `…` when cut.
 - Where a user gave the name, keep it visible: an uploaded backup is stored as `vora-backup-<stamp>-uploaded-<their name>.zip` and listed by their name; DVR files keep spaces and add ` (2)` only on a clash; plugin uploads are stored safely, never refused for their name.
-- Landed in #383 with the backup fixes; uploaded backups already work this way. The DVR, plugin, collection-artwork and delete-by-URL fixes follow in the next PR.
+- Landed in #383; the DVR, plugin, collection-artwork, delete-by-URL and original-artwork-cache names went through it in #385. No `GetInvalidFileNameChars` or `GetInvalidPathChars` call is left in `src/`.
 - Tests: the cases above, plus a source-scan test that fails when `GetInvalidFileNameChars` or `GetInvalidPathChars` appears outside the helper.
-- `SafePathResolver` also rejects `:`, control characters and reserved names (it rejects `/`, `\`, `..` and rooted names today, and checks containment with an ordinal prefix).
+- **Still open, with the installer:** `SafePathResolver` also rejecting `:`, control characters and reserved names on Windows (it rejects `/`, `\`, `..` and rooted names today, and checks containment with an ordinal prefix). Not in Docker: recordings made on Linux have `:` in their names and are served through it.
 
-## Fix before Windows (names that break or travel badly)
+## Fixed before Windows in #385 (names that break or travel badly)
+
+Kept as the record of what was found. The original-artwork cache took `SafeFileName` with a byte cap rather than the SHA-256 name first suggested; every delete-by-URL site now resolves through `SafePathResolver.ResolveContainedFilePath`.
 
 | Where | What happens | Fix |
 |---|---|---|
@@ -36,9 +38,9 @@
 | Delete-by-URL: `ArtworkService.cs:178` (**verified**), `CollectionArtworkService.cs:118`, `MediaManager.cs:340`, `MetadataMappingService.cs:678`, `PosterOverlayManager.cs:335, 432` | `url.Split('/').Last()` then `Path.Combine`, no containment check. On Windows a stored `..\..\x.jpg` leaves the folder. The URLs come from the database, admin-edited posters and a restored backup. | all through `SafePathResolver.ResolveContainedFilePath` (`UserProfileImageService` and `PlaylistImageStore` already do) |
 | `PosterOverlayManager.cs:346-373` | Original-artwork cache file named from the flattened URL path: no length cap, a name that is `nul` is a device, a trailing dot is lost. | SHA-256 name plus extension, as `MediaIngestionService.cs:623` does |
 
-## Backup restore trusts the zip (fixed in #383)
+## Backup restore trusts the zip (#383)
 
-The backup endpoints are admin-only, so none of this needs an outside attacker, but a restore takes names and paths straight from the zip. These matter on Docker too.
+The backup endpoints are admin-only, so none of this needs an outside attacker, but a restore takes names and paths straight from the zip. These matter on Docker too. The first four rows are fixed (#383; restore now warns about library folders this server cannot see). **The last row is still open**: parts are still matched by `FilePath` with `StringComparer.Ordinal` (`MediaEditSections.cs:488`), which only matters once a backup moves between Linux and Windows.
 
 | Where | Problem | Fix |
 |---|---|---|
@@ -51,6 +53,8 @@ The backup endpoints are admin-only, so none of this needs an outside attacker, 
 Good news: the DataProtection keys are not DPAPI-bound, so they move between hosts, and the zip entry names are constants that are never extracted to disk (no zip-slip).
 
 ## Fix alongside
+
+Done: the culture fixes (#385), backup pruning by the name's stamp (#383), the folder walk's cycle guard and NFO sharing (#387). Open: `MediaDedupeManager.cs:502` still ranks copies by creation time, the case and separator comparisons, the webhook fallback, skipping system folders, and sharing flags and delete retries at the other sites. See *Still open* at the end.
 
 - **Dates in names use the current culture.** `BackupManager.cs:94`, `LogFileSink.cs:137, 151` (**verified**), `DvrRecordingService.cs:138`, `LogManager.cs:50`. Docker runs invariant; Windows uses the OS culture, and a Thai or Arabic setting writes a non-Gregorian year into `vora-2569....log` and `TryParseExact(..., null, ...)` then misreads it. `LocalImageSharpOverlayProvider.cs:161-173` hashes decimals and file times the same way, so overlays regenerate per culture. Use `CultureInfo.InvariantCulture`.
 - **Backups are pruned by `CreationTimeUtc`** (`BackupManager.cs:489`, **verified**; also `:193`, `MediaDedupeManager.cs:502`). Windows resets creation time on copy, so the newest backup can be pruned after a move. Use the UTC stamp in the name.
@@ -83,8 +87,16 @@ Not Windows-specific and not run: `SubtitleSearchManager.cs:93-106` deleted the 
 
 ## Order
 
-1. #383 (merged): backup-restore validation, upload names, pruning, `SafeFileName`.
-2. Next: the DVR, plugin, collection-artwork, delete-by-URL and original-artwork-cache names, the culture fixes, and a source-scan test that keeps `GetInvalidFileNameChars` out of the code.
-3. Then: the two side bugs, a loop guard for the folder walk, and sharing flags on readers.
+1. #383 (merged 2026-12-02): backup-restore validation, upload names, pruning, `SafeFileName`.
+2. #385 (merged 2026-12-02): the DVR, plugin, collection-artwork, delete-by-URL and original-artwork-cache names, the culture fixes, and the source-scan test.
+3. #387 (merged 2026-12-02): the two side bugs, the cycle guard for the folder walk, and sharing flags on the NFO reader.
 
-Windows-only checks wait for the installer: `SafePathResolver` refusing `:` (recordings made on Linux have `:` in their names and are served through it), case-insensitive path comparisons, skipping `System Volume Information` and `$RECYCLE.BIN` (on Linux, skipping hidden or symlinked folders would break libraries), the webhook fallback check.
+## Still open
+
+Each is Windows-only, so it lands with the installer's runtime step ([`windows-installer.md`](windows-installer.md), *Order of work* step 4), behind `OperatingSystem.IsWindows()`, and Docker does not change:
+- `SafePathResolver` refusing `:` and reserved names (recordings made on Linux have `:` in their names and are served through it).
+- Case-insensitive path comparisons, and `\` / `/` treated alike, in the places listed under *Case and separators* and in the restore's part matching.
+- Skipping `System Volume Information`, `$RECYCLE.BIN` and other hidden system folders in the folder walk (on Linux, skipping hidden or symlinked folders would break libraries).
+- The webhook fallback's containment check.
+- `FileShare.ReadWrite | Delete` on the remaining readers and a short retry on deletes (*File locking*).
+- Duplicate ranking by the file's modified time rather than its creation time on Windows (`MediaDedupeManager.cs:502`), since Windows resets creation time on copy. Linux keeps creation time, so Docker's ranking does not move.

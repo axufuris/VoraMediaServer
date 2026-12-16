@@ -2,7 +2,7 @@
 
 **Status: approved 2026-12-02, built in four steps, all four built; nothing ships switched on.** With no workers configured, or `Workers__Dispatch` off, the server behaves exactly as before. A worker can test a machine (*Try the self-test*), connect to a server and register (*Try a worker against a server*), and, with dispatch on, run the server's playback transcodes (*Try dispatch*). **The user-facing setup** (what to put in the server's and each worker's variables, `docker run`, compose, Unraid fields, media access, reverse proxies) is in the README under *Optional: transcode workers*; keep the two in step when a setting changes. The worker image's first release is the one after 1.4.0.
 
-The server can hand playback transcodes to **workers**: other machines with a GPU (mini PCs in a Kubernetes cluster, or any PC running Docker), so two streams that need transcoding can run on two machines. Docker first: nothing in the server is Kubernetes-specific.
+The server can hand playback transcodes to **workers**: other machines with a GPU (mini PCs in a Kubernetes cluster, or any PC running Docker), so two streams that need transcoding can run on two machines. Docker first: nothing in the server is Kubernetes-specific. A native Windows worker (a service with its own installer, no Docker Desktop) is planned in [`windows-worker.md`](windows-worker.md).
 
 ```
 clients ──HLS──▶ Vora server ◀── outbound connection ── worker (node A, iGPU)

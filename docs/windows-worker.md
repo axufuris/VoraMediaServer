@@ -1,0 +1,83 @@
+# Windows transcode worker installer (planned)
+
+**Status: planned, not built.** Part of [`windows-installer.md`](windows-installer.md). Written 2026-12-15 against the worker as it is on `main` ([`distributed-transcoding.md`](distributed-transcoding.md)). Nothing here is in the code yet.
+
+A Windows PC with a GPU (a gaming PC beside an Unraid or Linux server, say) runs the transcode worker as a Windows service instead of through Docker Desktop and WSL2. It does exactly what the worker image does: dials out to a Vora server, runs the transcodes the server sends it, uploads the segments. The server can be a Docker install or a Windows install; the server cannot tell the difference.
+
+## Why it comes first
+
+The worker is the smaller half of the Windows work and tests the riskiest part of it:
+- **No database, no web app, no storage folders, no inbound port.** It needs only ffmpeg, its settings and a temp folder.
+- **The same GPU code.** GPU discovery, the hardware tests and the ffmpeg arguments live in `Vora.Transcoding`, which the server and the worker share. The Windows branches in [`windows-hardware.md`](windows-hardware.md) are written once and serve both; the worker's `self-test` proves them on a machine without a server install.
+- **The same installer, release and update plumbing**, at a fraction of the size.
+
+So the order of work builds the shared pieces with the worker as their first user, then the server installer on top (see *Order of work* in [`windows-installer.md`](windows-installer.md)).
+
+## What the installer lays down
+
+`Vora-Worker-Setup-X.Y.Z.exe`, Inno Setup, a separate product from the server installer (its own AppId), so a PC can hold either or both.
+
+| Where | What |
+|---|---|
+| `C:\Program Files\Vora Worker\` | the self-contained `win-x64` publish of `Vora.Worker` (with its `.exe` host), `tools\` (`ffmpeg.exe`, `ffprobe.exe` from the same jellyfin-ffmpeg build the server bundles), `updater\`. Read-only to the service. |
+| `C:\ProgramData\Vora Worker\` | `worker.json` (settings, below), `logs\`, `temp\` (the worker's `Vora:TempDirectory`), `updates\`. ACL: SYSTEM, Administrators, the service account. |
+
+- **`VoraWorkerUpdate`** service: manual start, Local System, startable only by the `VoraWorker` account; runs only to install a verified update.
+- **`VoraWorker` service:** runs `Vora.Worker.exe run`; automatic (delayed) start; recovery restarts after 5 s, 30 s, 60 s, except when it exits 2 (a bad setting), which it reports in the Event Log and stops on, since a restart cannot fix it.
+- **No firewall rule.** The worker only makes outbound connections (the SignalR hub, segment uploads, sources over HTTP); Windows allows outbound by default. Say so on the finish page, because people will look for a port to open.
+- Start Menu: Worker settings (re-runs the settings pages), View logs, Run the self-test (opens a console with `self-test`). Add/Remove Programs entry. Uninstall removes the service and program files and keeps `ProgramData\Vora Worker` unless *Delete settings and logs* is ticked.
+
+## The setup pages
+
+1. **Server:** the server's address (`http://192.168.1.10:8080` or its HTTPS address) and the join token (masked; the server's `Workers__JoinToken`). **Check** calls the hub with the token and shows the answer the worker would get: joined, wrong token, wrong version (fine, see *Updates*), or unreachable.
+2. **This PC:** worker name (default: the computer name), GPU transcode slots (default 2), CPU transcode slots (default 0). **Test this PC** runs `Vora.Worker.exe self-test --json` and lists the GPUs that passed, so the user sees NVENC (or Quick Sync, AMF) working before finishing. A PC with no GPU that passes gets a warning: with 0 CPU slots it will never take a job.
+3. **Media:** *Read media from the server over the network* (default; no setup, works under any account) or *Read media from a share this PC can reach* with path mappings (`/media => \\nas\media`, one per line) and a named account with rights on the share. The worker already falls back to HTTP when a mapped file is missing or a different size (`JobInputs.Resolve`), so a wrong mapping costs speed, never playback. `JobInputs.Map` keeps the rest of the server's path as it came (`\\nas\media` + `/movies/x.mkv`); Windows and ffmpeg accept the mixed separators, but turn them into `\` on Windows so the log shows a path people recognise.
+4. **Run as:** the built-in service account (`NT SERVICE\VoraWorker`, default) or a named user (needed only for share access; the installer grants *Log on as a service*).
+
+The pages write `worker.json`; the join token is in it, which is why the folder's ACL leaves out ordinary users.
+
+## Updates: follow the server
+
+A worker must be **exactly** the server's version: `WorkerRegistry.WhyRefused` compares the version strings ordinally and refuses any difference. So a Windows worker does not look for "the latest release". It updates to whatever version its server runs:
+
+1. The server's refusal carries its version in a new field, `WorkerRegistrationResult.ServerVersion` (nullable; older workers ignore it, the protocol number does not change). The worker only acts on a refusal from a server that accepted its join token, so a stranger's server cannot steer it.
+   - **The version check must not depend on the registration parsing.** Both sides of the hub use `JsonStringEnumConverter`, so a registration holding an enum value the other side lacks (a new `Amf` accelerator, say) fails to deserialize **before** `WhyRefused` runs, and the worker gets a hub error instead of a version refusal it can act on. So the worker also sends its version and protocol in a connect header (`X-Vora-Worker-Version`), and the server compares them where it checks the join token, refusing with its own version before any message is read. The registration check stays as the second line.
+2. On a version refusal, the worker downloads `update-manifest-worker.json`, its signature and `Vora-Worker-Setup-<that version>.exe` from the release tagged `v<that version>` in the configured repository, checks the signature and the installer's size and SHA-256 (same key and format as [`windows-updates.md`](windows-updates.md)), and starts `VoraWorkerUpdate`, the worker's on-demand update service, which checks it again and installs it ([`windows-updates.md`](windows-updates.md), *The update service*). A downgrade is allowed here, because a server restored to an older version needs matching workers; it is still only ever a release our key signed.
+3. The new worker starts and registers. A server update therefore takes Windows workers down for a minute or two; the server runs transcodes itself meanwhile, as it does when no worker is free.
+
+Automatic, not one click: a worker on another version does nothing useful. An admin can turn it off (`Vora:FollowServerVersion=false` in `worker.json`); the worker then logs the refusal and exits 1 as it does today, and the service's recovery starts it again a minute later. Docker workers are unchanged: `docker pull` the image of the server's version.
+
+## Changes to the worker's code
+
+Each one is a no-op unless the worker runs as a Windows service or on Windows. The Docker image's behaviour does not change.
+
+| Where | Change |
+|---|---|
+| `Vora.Worker.csproj` | `Microsoft.Extensions.Hosting.WindowsServices` (see *Effect on Docker*) |
+| `WorkerProgram` / `WorkerHost` | when `WindowsServiceHelpers.IsWindowsService()`: run `run` inside the host with `AddWindowsService()`, the service stop cancelling the same token `StopSignals` cancels today, and the exit code (0, 1, 2) passed back to the service control manager. The console and Docker path keep `StopSignals` (SIGINT, SIGTERM) as is. |
+| `WorkerHost.Build` | as a service, add `C:\ProgramData\Vora Worker\worker.json` as a configuration file (keys as today: `Vora:ServerUrl`, `Vora:JoinToken`, …) and a daily rolling file log in `logs\` (14 days). Console logging stays for Docker. |
+| `WorkerSettings.TempDirectoryFrom` | unchanged; the installer sets `Vora:TempDirectory` because a service's `Path.GetTempPath()` is a system folder |
+| `LocalTranscodeExecutor`, `FfmpegCommand`, `HardwareProbe`, `SegmentProbe`, `SourceDuration` | ffmpeg and ffprobe through one `ToolPaths` helper: the bare names on Linux (today's behaviour), `tools\ffmpeg.exe` beside the app on Windows. Not a `PATH` change: Windows searches System32 and the app folder before `PATH`, so a stray `ffmpeg.exe` could win. |
+| `WorkerProgram` start | on Windows the process puts itself in a job object with `KILL_ON_JOB_CLOSE`, so every ffmpeg it starts dies with it (no change at the call sites; `LocalTranscodeRun.Stop` already kills the tree when the worker itself stops a job); then it ends any `ffmpeg.exe` still running from its own `tools\` |
+| `JobRunner` | while a job runs, `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` so the PC does not sleep mid-stream; cleared when the last job ends |
+| `WorkerRegistrationResult`, `SignalRServerLink`, `WorkerJoinTokenHandler`, `ServerConnection` | the `ServerVersion` field, the version header checked at connect, and the follow-the-server update |
+| `JobInputs.Map` | on Windows, the mapped path's separators become `\` |
+| `WorkerCommandLine.Usage` | today it says `run` does "no transcodes yet", which has not been true since step 4; fix it with the rest |
+
+The GPU work (`GpuDeviceDiscovery`, `HostEnvironmentDetector`, `HardwareArguments`, `HardwareProbe`) is in [`windows-hardware.md`](windows-hardware.md) and lands once for both.
+
+## Effect on Docker
+
+- The worker and server images get the same files they get today, plus the `Microsoft.Extensions.Hosting.WindowsServices` assemblies (well under 1 MB) that Linux never loads. If even that is unwanted, the reference can be made conditional on a `win-*` runtime identifier; that costs a compile symbol and leaves the service code out of the Linux CI build, so the default is to include it.
+- No change to the entrypoint, the environment variables, the exit codes or the logs of a Docker worker.
+- The new `ServerVersion` field is optional on the wire: an old worker talking to a new server, and a new worker talking to an old server, both behave as today.
+- The connect header moves a version refusal earlier for Docker workers too. They see the same reason and exit 1 as now; a header missing (an older worker) falls through to the registration check, so nothing is refused that is accepted today.
+
+## Testing
+
+On clean VMs and on real GPUs: install, Check and Test pages with right and wrong values; NVIDIA, Intel and AMD each passing `self-test` **as a service** (session 0) under the built-in account and a named user; a job reading media over HTTP and over a mapped UNC share; stopping the service mid-job (the server takes the stream over, as `docker stop` does today); a killed `Vora.Worker.exe` leaving no ffmpeg behind; a server update pulling the worker along; a server restored to an older version pulling it back; sleep blocked while a job runs and allowed after; uninstall and reinstall keeping settings. Exit criterion per vendor, as for the server: Test hardware passes as a service and an SDR and an HDR film transcode on the worker with a seek and a failover.
+
+## Open questions
+
+- A *pause while I'm gaming* switch (a tray icon or a schedule) for a PC that is also someone's desktop; the server already moves a stream when a worker drops.
+- Whether the Check button should also try a test upload, since a reverse proxy's body-size limit is the commonest failure ([`distributed-transcoding.md`](distributed-transcoding.md), reverse proxies).
