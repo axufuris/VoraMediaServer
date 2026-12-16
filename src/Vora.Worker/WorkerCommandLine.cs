@@ -26,8 +26,8 @@ internal static class WorkerCommandLine
           self-test    Find the GPUs, run the hardware tests and a test transcode on the
                        CPU and on each GPU that passed, and print a report. Exits 0 when
                        at least the CPU transcode works.
-          run          Test the GPUs, connect to a Vora server, register and send a
-                       heartbeat every 5 s until stopped (no transcodes yet). Needs
+          run          Test the GPUs, connect to a Vora server, register, and run the
+                       transcodes the server sends until stopped. Needs
                        Vora__ServerUrl and Vora__JoinToken. Exits 0 when stopped, 1
                        when the server refuses this worker, 2 when a setting is
                        missing or wrong.
