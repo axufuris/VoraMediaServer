@@ -19,6 +19,7 @@ import {
 } from './usePlayer';
 import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlaybackTransport';
 import { useMusicResumeSaver } from './useMusicResumeSaver';
+import { useMediaSession } from './useMediaSession';
 import type { EngineSnapshot, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 interface PendingPlay {
@@ -922,6 +923,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const getAudioAnalyser = useCallback(() => audioAnalyserRef.current, []);
+
+    useMediaSession({
+        currentMedia,
+        isPlaying,
+        currentTime,
+        duration,
+        canGoNext: hasNext || (repeatMode === 'all' && queue.length > 0),
+        togglePlayPause,
+        seek,
+        skipForward,
+        skipBackward,
+        nextTrack,
+        previousTrack,
+    });
 
     const contextValue = useMemo<PlayerContextType>(() => ({
         currentMedia,
