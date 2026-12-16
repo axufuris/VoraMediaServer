@@ -70,3 +70,22 @@ describe('the Cmd-K palette and External Connections', () => {
         expect(screen.getByTestId('where')).toHaveTextContent('/admin/server/s1/external-connections');
     });
 });
+
+describe('the Cmd-K palette and the device defaults', () => {
+    it.each([
+        ['continue watching'],
+        ['wide'],
+        ['tiles'],
+        ['trailers'],
+        ['skip forward'],
+        ['volume'],
+        ['sounds'],
+        ['bitrate'],
+    ])('finds Client Defaults for "%s"', text => {
+        renderPalette();
+
+        search(text);
+
+        expect(screen.getByRole('button', { name: /Client Defaults/ })).toBeInTheDocument();
+    });
+});
