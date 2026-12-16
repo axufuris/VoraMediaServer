@@ -169,7 +169,8 @@ The same PC, elevated, `Vora-Server-Setup-1.4.1.exe` built locally by `build-ser
 - **Silent upgrade** over it: the same secrets (compared by a hash), port, database and rules; served at once.
 - **Uninstall keeping data**, then **reinstall**: the services, rules and program folder gone, `ProgramData\Vora` kept; the reinstall used the kept config and database, with the same secrets.
 - **Uninstall with `/DELETEDATA=1`:** nothing left, neither services, rules, listeners nor folders.
-- **Not run here:** the pages by hand, *my own PostgreSQL*, a user account, Public networks, port 8080 taken, a clean VM, upgrading from an earlier release (there is none yet).
+- **The page checks, by the helper alone:** `check-database` passed a pgvector container and refused plain PostgreSQL (no pgvector), a wrong password, nothing listening and a string that is not a connection string, each with its reason and exit 4; `check-port` refused a port another program held dual-stack (exit 3) and passed a free one. The first port check bound a socket to test, which Windows let through beside a dual-stack listener; it now reads the active TCP listeners.
+- **Not run here:** the pages by hand, installing onto *my own PostgreSQL*, a user account, Public networks, a clean VM, upgrading from an earlier release (there is none yet).
 
 ## Known gaps and open questions
 
