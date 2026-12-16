@@ -13,6 +13,7 @@ import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathI
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
+import { looksOnline } from '../../../components/Admin/Libraries/markerSources';
 
 const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
@@ -66,14 +67,14 @@ export default function CreateLibrary() {
         findExtras: true,
         onlyShowTrailers: false,
         enableVideoPreviewThumbnails: false,
-        enableCreditsDetection: false,
+        enableCreditsDetection: true,
         enablePreviewDetection: false,
         minimumCollectionSize: 3,
         episodeSorting: 0,
         episodeOrder: 0,
         useSeasonTitles: true,
         seasonsDisplay: 0,
-        enableIntroDetection: false,
+        enableIntroDetection: true,
         markerSource: 'OnlinePreferred',
         findMarkersOnPlayback: false,
         localMetadataMode: 0,
@@ -113,8 +114,8 @@ export default function CreateLibrary() {
             .then(settings => setLibrary(prev => ({
                 ...prev,
                 enableVideoPreviewThumbnails: settings.videoThumbnailGeneration > 0,
-                enableIntroDetection: settings.runDetections > 0,
-                enableCreditsDetection: settings.runDetections > 0,
+                enableIntroDetection: settings.runDetections > 0 || looksOnline(prev.markerSource),
+                enableCreditsDetection: settings.runDetections > 0 || looksOnline(prev.markerSource),
             })))
             .catch(() => { });
     }, [serverId]);

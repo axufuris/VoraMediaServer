@@ -61,6 +61,21 @@ describe('CreateLibrary intro detection', () => {
         ));
     });
 
+    it('ticks intro and credits for the online source even when detection is off server-wide', async () => {
+        mocks.getServerSettings.mockResolvedValue({ runDetections: 0, videoThumbnailGeneration: 0 });
+        await renderCreate();
+
+        await waitFor(() => expect(screen.getByLabelText(movieLabel)).toBeChecked());
+        expect(screen.getByLabelText('Enable credits detection')).toBeChecked();
+        fireEvent.change(screen.getByPlaceholderText('e.g. Movies, Kids TV'), { target: { value: 'Films' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+
+        await waitFor(() => expect(mocks.createLibrary).toHaveBeenCalledWith(
+            expect.objectContaining({ markerSource: 'OnlinePreferred', enableIntroDetection: true, enableCreditsDetection: true }),
+            undefined,
+        ));
+    });
+
     it('starts a new library on online markers first, then this server', async () => {
         await renderCreate();
 
