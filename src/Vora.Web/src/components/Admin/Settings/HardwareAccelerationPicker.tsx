@@ -5,7 +5,7 @@ import {
     type HardwareCapabilities,
     type HardwareTestResult,
 } from '../../../api/System/systemSettingsAdminService';
-import { HARDWARE_ACCELERATION_TYPES, autoLabel, devicesFor, deviceLabel } from './hardwareAccelerationText';
+import { autoLabel, devicesFor, deviceLabel, typesFor } from './hardwareAccelerationText';
 
 const LABEL = 'mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]';
 
@@ -25,7 +25,7 @@ export default function HardwareAccelerationPicker({ idPrefix, type, device, har
     const allDevices = hardware?.devices ?? [];
     const devices = devicesFor(type, allDevices);
     const deviceListed = device === 'Auto' || devices.some(d => d.id === device);
-    const types = HARDWARE_ACCELERATION_TYPES.filter(t => allowOff || t.value !== 'Off');
+    const types = typesFor(hardware, type).filter(t => allowOff || t.value !== 'Off');
 
     const changeType = (value: string) => {
         const next = types.find(t => t.value === value)?.value ?? 'Auto';

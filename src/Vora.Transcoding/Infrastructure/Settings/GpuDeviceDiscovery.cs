@@ -21,13 +21,31 @@ internal static partial class GpuDeviceDiscovery
 
     public const string RockchipDevice = "/dev/mpp_service";
 
-    public static IReadOnlyList<GpuDevice> Discover()
+    public static IReadOnlyList<GpuDevice> Discover() => OperatingSystem.IsWindows() ? DiscoverOnWindows() : DiscoverOnLinux();
+
+    private static IReadOnlyList<GpuDevice> DiscoverOnWindows()
+    {
+        var system = Environment.SystemDirectory;
+        var nvidiaSmi = Path.Combine(system, "nvidia-smi.exe");
+        return Safely(() => FindNvidiaGpusOnWindows(
+            RunNvidiaSmi(File.Exists(nvidiaSmi) ? nvidiaSmi : "nvidia-smi"),
+            File.Exists(Path.Combine(system, "nvcuda.dll"))));
+    }
+
+    public static IReadOnlyList<GpuDevice> FindNvidiaGpusOnWindows(string nvidiaSmiOutput, bool hasCudaDriver)
+    {
+        var named = ParseNvidiaSmi(nvidiaSmiOutput);
+        if (named.Count > 0) return named;
+        return hasCudaDriver ? [new GpuDevice("0", "NVIDIA GPU", GpuVendor.Nvidia)] : [];
+    }
+
+    private static IReadOnlyList<GpuDevice> DiscoverOnLinux()
     {
         var rockchip = Safely(() => FindRockchip(RockchipDevice));
         var renderNodes = Safely(() => FindRenderNodes("/dev/dri", "/sys/class/drm"));
         if (rockchip.Count > 0) renderNodes = renderNodes.Where(node => node.Vendor != GpuVendor.Unknown).ToList();
 
-        return [.. Safely(() => FindNvidiaGpus("/dev", RunNvidiaSmi(), CudaDriverPaths.Any(File.Exists))), .. rockchip, .. renderNodes];
+        return [.. Safely(() => FindNvidiaGpus("/dev", RunNvidiaSmi("nvidia-smi"), CudaDriverPaths.Any(File.Exists))), .. rockchip, .. renderNodes];
     }
 
     public static IReadOnlyList<GpuDevice> FindRockchip(string mppService) =>
@@ -123,13 +141,13 @@ internal static partial class GpuDeviceDiscovery
         _ => "Unknown"
     };
 
-    private static string RunNvidiaSmi()
+    private static string RunNvidiaSmi(string fileName)
     {
         try
         {
             var startInfo = new ProcessStartInfo
             {
-                FileName = "nvidia-smi",
+                FileName = fileName,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,

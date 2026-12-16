@@ -1,6 +1,6 @@
 # Windows installer (planned)
 
-**Status: being built; no installer yet.** Written 2026-12-01; reviewed against the code and re-planned on 2026-12-15 (the worker installer added, the update hand-off and service accounts redesigned, stale code references fixed). Steps 1 to 4 of *Order of work* are done (2026-12-16): the server and the worker run as Windows services when someone sets them up by hand, but there is nothing to download and install yet. Companion docs: [`windows-worker.md`](windows-worker.md) (transcode worker installer), [`windows-hardware.md`](windows-hardware.md) (GPU transcoding, shared by both), [`windows-updates.md`](windows-updates.md) (self-update), [`windows-file-names.md`](windows-file-names.md) (file-name audit, done).
+**Status: being built; no installer yet.** Written 2026-12-01; reviewed against the code and re-planned on 2026-12-15 (the worker installer added, the update hand-off and service accounts redesigned, stale code references fixed). Steps 1 to 5 of *Order of work* are done (2026-12-16): the server and the worker run as Windows services when someone sets them up by hand, but there is nothing to download and install yet. Companion docs: [`windows-worker.md`](windows-worker.md) (transcode worker installer), [`windows-hardware.md`](windows-hardware.md) (GPU transcoding, shared by both), [`windows-updates.md`](windows-updates.md) (self-update), [`windows-file-names.md`](windows-file-names.md) (file-name audit, done).
 
 A native Windows install of the server with its own database, and of the transcode worker, for people who will not run Docker. It is a second way to run Vora, not a replacement for the first. Linux keeps Docker; a native Linux package is a later, separate project.
 
@@ -118,12 +118,12 @@ Each step is its own PR on `main` and merges before the next starts (no stacked 
 2. ~~File-name fixes~~ from [`windows-file-names.md`](windows-file-names.md): **done** (#383, #385, #387).
 3. ~~The no-behaviour-change seam~~: `TranscodeFolder`, `ToolPaths`, the config-file hook, the DB wait, guarded folder creation, tests pinning Linux. **Done** (#480).
 4. ~~Windows runtime, shared~~: service hosting and the content root for server and worker, the job object, keep-awake while transcoding, folder browser, watcher, library path normalising. **Done**; tested as services below.
-5. NVIDIA on Windows in `Vora.Transcoding`, `Amf = 6`, host-supported types in the hardware settings ([`windows-hardware.md`](windows-hardware.md)).
+5. ~~NVIDIA on Windows~~ in `Vora.Transcoding` and host-supported types in the hardware settings ([`windows-hardware.md`](windows-hardware.md)). **Done**, proved on an RTX 5080; `Amf = 6` and DXGI moved to step 10.
 6. Dependency bundle, `windows-dependencies.yml`, the Windows PR job.
 7. **Worker installer**, the release workflow, the signing key, the update service and follow-the-server ([`windows-worker.md`](windows-worker.md)).
 8. Server installer.
 9. Server updates ([`windows-updates.md`](windows-updates.md)).
-10. Intel and AMD on real hardware; drop the beta label when the exit criteria pass.
+10. Intel and AMD: DXGI discovery and the adapter kind, `Amf = 6`, the Quick Sync and AMF pipelines, added to Windows' supported types; proved on real hardware; drop the beta label when the exit criteria pass.
 11. Docs, the site's Install page, README, setup guide wording, release notes.
 
 ## Spike results (2026-12-16)

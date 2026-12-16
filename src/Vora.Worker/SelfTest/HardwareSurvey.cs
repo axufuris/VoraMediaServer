@@ -14,7 +14,7 @@ internal sealed record HardwareSurvey(IReadOnlyList<GpuDevice> Gpus, IReadOnlyLi
 
     public static async Task<HardwareSurvey> RunAsync(IMachine machine, ILogger logger, CancellationToken cancellationToken)
     {
-        var resolver = new HardwareResolver(logger, machine.DiscoverGpus, machine.RunProbeAsync);
+        var resolver = new HardwareResolver(logger, machine.DiscoverGpus, machine.RunProbeAsync, HardwareHosts.Current);
 
         var tests = new List<HardwareTestReport>();
         foreach (var candidate in resolver.DetectionCandidates(AutoDevice))

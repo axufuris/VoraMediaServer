@@ -44,7 +44,7 @@ vi.mock('../../../api/System/systemSettingsAdminService', () => ({
     systemSettingsAdminService: {
         getServerSettings: mocks.getServerSettings,
         updateServerSettings: mocks.updateServerSettings,
-        getHardware: () => Promise.resolve({ devices: [{ id: '/dev/dri/renderD128', name: 'Intel GPU', vendor: 'Intel' }], detected: 'QuickSync', detectedDevice: '/dev/dri/renderD128' }),
+        getHardware: () => Promise.resolve({ devices: [{ id: '/dev/dri/renderD128', name: 'Intel GPU', vendor: 'Intel' }], detected: 'QuickSync', detectedDevice: '/dev/dri/renderD128', types: ['Auto', 'Nvidia', 'QuickSync', 'Vaapi', 'Rockchip', 'Off'] }),
         getPluginSettings: mocks.getPluginSettings,
         updatePluginSettings: mocks.updatePluginSettings,
         testPluginConnection: mocks.testPluginConnection,

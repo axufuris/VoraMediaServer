@@ -95,6 +95,21 @@ public class GpuDeviceDiscoveryTests : IDisposable
         GpuDeviceDiscovery.FindNvidiaGpus(Dev, string.Empty, hasCudaDriver: false).Should().BeEmpty();
     }
 
+    [Fact]
+    public void Windows_names_nvidia_gpus_from_nvidia_smi()
+    {
+        GpuDeviceDiscovery.FindNvidiaGpusOnWindows("0, NVIDIA GeForce RTX 5080\r\n", hasCudaDriver: true)
+            .Should().Equal(new GpuDevice("0", "NVIDIA GeForce RTX 5080", GpuVendor.Nvidia));
+    }
+
+    [Fact]
+    public void Windows_falls_back_to_one_gpu_when_only_the_cuda_driver_is_found()
+    {
+        GpuDeviceDiscovery.FindNvidiaGpusOnWindows(string.Empty, hasCudaDriver: true)
+            .Should().Equal(new GpuDevice("0", "NVIDIA GPU", GpuVendor.Nvidia));
+        GpuDeviceDiscovery.FindNvidiaGpusOnWindows(string.Empty, hasCudaDriver: false).Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("0x8086", GpuVendor.Intel)]
     [InlineData("0x1002\n", GpuVendor.Amd)]
