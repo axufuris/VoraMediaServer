@@ -795,12 +795,16 @@ export const musicService = {
     },
 
     // Continue Listening: where each music queue the profile left off stopped,
-    // newest first. A server without the endpoint answers an empty list.
-    getContinueListening: async (limit?: number, serverId?: string): Promise<SmartListEntry[]> => {
+    // newest first, and with podcasts on, the episodes left part way. The Music
+    // page asks for music alone; an older server that sends episodes anyway has
+    // them left out here. A server without the endpoint answers an empty list.
+    getContinueListening: async (limit?: number, serverId?: string, options?: { podcasts?: boolean }): Promise<SmartListEntry[]> => {
         if (serversWithoutResume.has(resumeKey(serverId))) return [];
+        const podcasts = options?.podcasts ?? true;
         try {
-            const response = await apiClient.get<SmartListEntry[]>(`/music/continue-listening`, { params: limit ? { limit } : undefined, serverId });
-            return response.data;
+            const params = { ...(limit ? { limit } : {}), ...(podcasts ? {} : { podcasts: false }) };
+            const response = await apiClient.get<SmartListEntry[]>(`/music/continue-listening`, { params, serverId });
+            return podcasts ? response.data : response.data.filter(entry => entry.kind !== 'PodcastEpisode');
         } catch (err: unknown) {
             if (!hasNoResumeEndpoint(err)) throw err;
             serversWithoutResume.add(resumeKey(serverId));

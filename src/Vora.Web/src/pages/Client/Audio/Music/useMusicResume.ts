@@ -5,14 +5,15 @@ import { useSignalREvent } from '../../../../hooks/useSignalREvent';
 
 export const MUSIC_RESUME_LIMIT = 10;
 
-// The Continue Listening row's songs and podcast episodes, the same row Home
-// shows. They load with the page and reload when the server says the row
-// changed for this profile, here or on another device.
+// The Music page's Continue Listening: the music queues left part way, without
+// the podcast episodes Home's row mixes in (they have the Podcasts page). They
+// load with the page and reload when the server says the row changed for this
+// profile, here or on another device.
 export function useMusicResume(serverId?: string) {
     const [items, setItems] = useState<SmartListEntry[]>([]);
 
     const reload = useCallback(() => {
-        musicService.getContinueListening(MUSIC_RESUME_LIMIT, serverId)
+        musicService.getContinueListening(MUSIC_RESUME_LIMIT, serverId, { podcasts: false })
             .then(setItems)
             .catch(err => console.error('Failed to load Continue Listening', err));
     }, [serverId]);

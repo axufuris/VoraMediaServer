@@ -20,6 +20,15 @@ describe('Continue Listening calls', () => {
         expect(mocks.get).toHaveBeenCalledWith('/music/continue-listening', { params: { limit: 10 }, serverId: 'server-a' });
     });
 
+    it('asks for music alone for the Music page and drops episodes an older server sends', async () => {
+        mocks.get.mockResolvedValue({ data: [{ kind: 'MusicResume', id: 'p1' }, { kind: 'PodcastEpisode', id: 'e1' }] });
+
+        const entries = await musicService.getContinueListening(10, 'server-a', { podcasts: false });
+
+        expect(mocks.get).toHaveBeenCalledWith('/music/continue-listening', { params: { limit: 10, podcasts: false }, serverId: 'server-a' });
+        expect(entries.map(e => e.id)).toEqual(['p1']);
+    });
+
     it('asks for the queue to play by source and id', async () => {
         mocks.get.mockResolvedValue({ data: { source: 'Mix', sourceId: 'm1', index: 1, tracks: [] } });
 

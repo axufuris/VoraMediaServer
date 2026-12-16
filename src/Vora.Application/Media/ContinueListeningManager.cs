@@ -9,7 +9,7 @@ namespace Vora.Application.Media;
 
 public interface IContinueListeningManager
 {
-    Task<List<SmartListEntryVM>> GetEntriesAsync(Guid profileId, PlaylistAccessFilter access, int limit);
+    Task<List<SmartListEntryVM>> GetEntriesAsync(Guid profileId, PlaylistAccessFilter access, int limit, bool includePodcasts = true);
 }
 
 public class ContinueListeningManager(
@@ -17,11 +17,11 @@ public class ContinueListeningManager(
     IPodcastManager podcasts,
     ISystemSettingsRepository settings) : IContinueListeningManager
 {
-    public async Task<List<SmartListEntryVM>> GetEntriesAsync(Guid profileId, PlaylistAccessFilter access, int limit)
+    public async Task<List<SmartListEntryVM>> GetEntriesAsync(Guid profileId, PlaylistAccessFilter access, int limit, bool includePodcasts = true)
     {
         var take = Math.Clamp(limit, 1, MusicResumeManager.MaxLimit);
         var songs = (await music.GetItemsAsync(profileId, access, take)).Select(Song);
-        var episodes = (await settings.GetSettingsAsync()).EnablePodcasts
+        var episodes = includePodcasts && (await settings.GetSettingsAsync()).EnablePodcasts
             ? (await podcasts.GetUnfinishedEpisodesAsync(profileId, take)).Select(Episode)
             : [];
 

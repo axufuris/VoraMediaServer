@@ -31,7 +31,7 @@ describe('useMusicResume', () => {
         const { result } = renderHook(() => useMusicResume('s1'));
 
         await waitFor(() => expect(result.current.items).toEqual([playlist]));
-        expect(getContinueListening).toHaveBeenCalledWith(MUSIC_RESUME_LIMIT, 's1');
+        expect(getContinueListening).toHaveBeenCalledWith(MUSIC_RESUME_LIMIT, 's1', { podcasts: false });
     });
 
     it('reloads when the server says the row changed for the profile', async () => {
