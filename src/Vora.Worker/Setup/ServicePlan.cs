@@ -7,15 +7,17 @@ namespace Vora.Worker.Setup;
 
 internal sealed record ServicePaths(string AppFolder, string DataFolder)
 {
-    public string WorkerExe => Path.Combine(AppFolder, "Vora.Worker.exe");
+    public string WorkerExe => Join(AppFolder, "Vora.Worker.exe");
 
-    public string UpdaterExe => Path.Combine(AppFolder, "updater", "Vora.Updater.exe");
+    public string UpdaterExe => Join(Join(AppFolder, "updater"), "Vora.Updater.exe");
 
-    public string Updates => Path.Combine(DataFolder, "updates");
+    public string Updates => Join(DataFolder, "updates");
 
-    public string Logs => Path.Combine(DataFolder, "logs");
+    public string Logs => Join(DataFolder, "logs");
 
-    public string Temp => Path.Combine(DataFolder, "temp");
+    public string Temp => Join(DataFolder, "temp");
+
+    private static string Join(string folder, string name) => folder.TrimEnd('\\', '/') + @"\" + name;
 }
 
 internal sealed record ToolCommand(string Tool, IReadOnlyList<string> Arguments, IReadOnlyList<int> AcceptedExitCodes)
