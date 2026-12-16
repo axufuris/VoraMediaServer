@@ -19,13 +19,28 @@ public class JobInputsTests
     {
         IReadOnlyList<string> mappings = ["/data => /mnt/data", "/data/tv/ => /mnt/tv", "broken line"];
 
-        JobInputs.Map(serverPath, mappings).Should().Be(expected);
+        JobInputs.Map(serverPath, mappings, windows: false).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(@"/media => \\nas\media", @"\\nas\media\movies\a.mkv")]
+    [InlineData("/media => //nas/media", @"\\nas\media\movies\a.mkv")]
+    [InlineData("/media => D:/Media", @"D:\Media\movies\a.mkv")]
+    public void On_windows_a_mapped_path_uses_backslashes(string mapping, string expected)
+    {
+        JobInputs.Map("/media/movies/a.mkv", [mapping], windows: true).Should().Be(expected);
+    }
+
+    [Fact]
+    public void On_windows_a_path_no_mapping_covers_is_left_as_the_server_sent_it()
+    {
+        JobInputs.Map("/media/movies/a.mkv", ["/data => D:/Data"], windows: true).Should().Be("/media/movies/a.mkv");
     }
 
     [Fact]
     public void A_file_of_the_servers_size_is_read_in_place()
     {
-        var input = JobInputs.Resolve(new JobInput("/data/a.mkv", 100, "/api/workers/jobs/x/source"), ["/data => /mnt"], _ => 100, Address);
+        var input = JobInputs.Resolve(new JobInput("/data/a.mkv", 100, "/api/workers/jobs/x/source"), ["/data => /mnt"], _ => 100, Address, windows: false);
 
         input.Should().Be(new ResolvedInput("/mnt/a.mkv", false, "/mnt/a.mkv on this worker"));
     }

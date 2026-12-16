@@ -9,9 +9,12 @@ internal static class JobInputs
     private const string MappingSeparator = "=>";
     private static readonly char[] Separators = ['/', '\\'];
 
-    public static ResolvedInput Resolve(JobInput source, IReadOnlyList<string> mappings, Func<string, long?> sizeOf, Func<string, Uri> serverAddress)
+    public static ResolvedInput Resolve(JobInput source, IReadOnlyList<string> mappings, Func<string, long?> sizeOf, Func<string, Uri> serverAddress) =>
+        Resolve(source, mappings, sizeOf, serverAddress, OperatingSystem.IsWindows());
+
+    public static ResolvedInput Resolve(JobInput source, IReadOnlyList<string> mappings, Func<string, long?> sizeOf, Func<string, Uri> serverAddress, bool windows)
     {
-        var local = Map(source.ServerPath, mappings);
+        var local = Map(source.ServerPath, mappings, windows);
         var size = source.SizeBytes >= 0 ? sizeOf(local) : null;
         if (size is { } found && found == source.SizeBytes)
         {
@@ -22,7 +25,15 @@ internal static class JobInputs
         return new ResolvedInput(serverAddress(source.Url).AbsoluteUri, true, $"the server over HTTP ({why})");
     }
 
-    public static string Map(string serverPath, IReadOnlyList<string> mappings)
+    public static string Map(string serverPath, IReadOnlyList<string> mappings) => Map(serverPath, mappings, OperatingSystem.IsWindows());
+
+    public static string Map(string serverPath, IReadOnlyList<string> mappings, bool windows)
+    {
+        var mapped = MapPrefix(serverPath, mappings);
+        return windows && mapped is not null ? mapped.Replace('/', '\\') : mapped ?? serverPath;
+    }
+
+    private static string? MapPrefix(string serverPath, IReadOnlyList<string> mappings)
     {
         string? bestFrom = null;
         string? bestTo = null;
@@ -39,7 +50,7 @@ internal static class JobInputs
                 bestTo = to;
             }
         }
-        return bestFrom is null || bestTo is null ? serverPath : bestTo + serverPath[bestFrom.Length..];
+        return bestFrom is null || bestTo is null ? null : bestTo + serverPath[bestFrom.Length..];
     }
 
     public static long? SizeOnDisk(string path)

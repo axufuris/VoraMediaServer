@@ -98,7 +98,7 @@ public class WorkerRegistryTests
     {
         var result = Register("c1", Registration(version: version));
 
-        result.Should().Be(WorkerRegistrationResult.Refuse(reason));
+        result.Should().Be(WorkerRegistrationResult.RefuseVersion(reason, ServerVersionText));
         _registry.List().Should().BeEmpty();
         _logger.Entries.Should().Equal((LogLevel.Warning, $"Refused transcode worker node-a: {reason}"));
     }

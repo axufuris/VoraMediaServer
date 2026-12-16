@@ -72,12 +72,12 @@ internal static class WorkerTestKit
             });
         });
 
-    public static SignalRServerLink Link(WebApplicationFactory<Program> host, string joinToken) =>
+    public static SignalRServerLink Link(WebApplicationFactory<Program> host, string joinToken, string? workerVersion = null) =>
         new(new Uri(host.Server.BaseAddress, WorkerProtocol.HubPath), joinToken, options =>
         {
             options.HttpMessageHandlerFactory = _ => host.Server.CreateHandler();
             options.Transports = HttpTransportType.LongPolling;
-        });
+        }, workerVersion);
 
     public static WorkerRegistration Registration(string? version = null, int protocol = WorkerProtocol.Version, string name = "node-a") => new(
         name,

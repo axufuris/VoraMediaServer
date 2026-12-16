@@ -16,6 +16,8 @@ internal sealed class FakeServer
 
     public Func<int, bool> HeartbeatFails { get; set; } = _ => false;
 
+    public string? RefusingServerVersion { get; set; }
+
     public IReadOnlyList<FakeLink> Links
     {
         get { lock (_links) return _links.ToList(); }
@@ -56,6 +58,8 @@ internal sealed class FakeLink(FakeServer server, int index) : IServerLink
     }
 
     public Task<Exception?> Closed => _closed.Task;
+
+    public string? RefusingServerVersion => server.RefusingServerVersion;
 
     public IJobHost? Jobs { get; private set; }
 
