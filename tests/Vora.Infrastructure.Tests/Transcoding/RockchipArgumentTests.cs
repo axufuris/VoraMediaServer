@@ -147,5 +147,5 @@ public class RockchipArgumentTests
             var command = string.Join(" ", args);
             runs.Add(command);
             return Task.FromResult(new ProbeOutcome(works(command), works(command) ? string.Empty : "mpp init failed", TimeSpan.FromSeconds(0.5)));
-        });
+        }, Vora.Transcoding.HardwareHost.Linux);
 }

@@ -18,18 +18,23 @@ internal sealed class HardwareResolver
     public HardwareResolver(
         ILogger logger,
         Func<IReadOnlyList<GpuDevice>> discover,
-        Func<IReadOnlyList<string>, CancellationToken, Task<ProbeOutcome>> runFfmpeg)
+        Func<IReadOnlyList<string>, CancellationToken, Task<ProbeOutcome>> runFfmpeg,
+        HardwareHost host)
     {
         _logger = logger;
         _devices = new Lazy<IReadOnlyList<GpuDevice>>(discover);
         _runFfmpeg = runFfmpeg;
+        Host = host;
     }
+
+    public HardwareHost Host { get; }
 
     public IReadOnlyList<GpuDevice> Devices => _devices.Value;
 
     public async Task<HardwareAccelerator?> ResolveAsync(HardwareAccelerationType type, string device, CancellationToken cancellationToken)
     {
         device = Normalize(device);
+        type = Host.Drivable(type);
         if (type == HardwareAccelerationType.Auto) return await DetectAsync(device, cancellationToken);
 
         var target = Target(type, device);

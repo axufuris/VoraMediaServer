@@ -76,6 +76,8 @@ public static class HostEnvironmentDetector
 
     private static bool DetectJellyfinFfmpeg()
     {
+        if (System.OperatingSystem.IsWindows()) return IsJellyfinBuild(FfmpegVersionOutput(Vora.Transcoding.ToolPaths.Ffmpeg));
+
         try
         {
             // The jellyfin-ffmpeg7 apt package installs into
@@ -87,6 +89,44 @@ public static class HostEnvironmentDetector
         catch
         {
             return false;
+        }
+    }
+
+    public static bool IsJellyfinBuild(string ffmpegVersionOutput) =>
+        ffmpegVersionOutput.Contains("-Jellyfin", System.StringComparison.OrdinalIgnoreCase);
+
+    private static string FfmpegVersionOutput(string ffmpeg)
+    {
+        try
+        {
+            var startInfo = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = ffmpeg,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add("-hide_banner");
+            startInfo.ArgumentList.Add("-version");
+            using var process = System.Diagnostics.Process.Start(startInfo);
+            if (process is null) return string.Empty;
+            var output = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(System.TimeSpan.FromSeconds(10)))
+            {
+                process.Kill(entireProcessTree: true);
+                return string.Empty;
+            }
+            return output.GetAwaiter().GetResult();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return string.Empty;
+        }
+        catch (System.InvalidOperationException)
+        {
+            return string.Empty;
         }
     }
 

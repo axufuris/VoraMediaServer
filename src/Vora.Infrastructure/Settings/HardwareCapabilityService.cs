@@ -12,21 +12,25 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
 {
     private const string RenderNodeHint = " Check that /dev/dri is passed into the container.";
     private const string RockchipHint = " Check that /dev/mpp_service, /dev/rga, /dev/dri and /dev/dma_heap are passed into the container.";
+    private const string NvidiaDriverHint = " Check that the NVIDIA graphics driver is installed.";
 
     private readonly HardwareResolver _resolver;
 
     public HardwareCapabilityService(ILogger<HardwareCapabilityService> logger)
-        : this(logger, GpuDeviceDiscovery.Discover, ProbeOutcome.RunFfmpegAsync)
+        : this(logger, GpuDeviceDiscovery.Discover, ProbeOutcome.RunFfmpegAsync, HardwareHosts.Current)
     {
     }
 
     internal HardwareCapabilityService(
         ILogger<HardwareCapabilityService> logger,
         Func<IReadOnlyList<GpuDevice>> discover,
-        Func<IReadOnlyList<string>, CancellationToken, Task<ProbeOutcome>> runFfmpeg)
+        Func<IReadOnlyList<string>, CancellationToken, Task<ProbeOutcome>> runFfmpeg,
+        HardwareHost host)
     {
-        _resolver = new HardwareResolver(logger, discover, runFfmpeg);
+        _resolver = new HardwareResolver(logger, discover, runFfmpeg, host);
     }
+
+    private HardwareHost Host => _resolver.Host;
 
     public async Task<HardwareCapabilitiesVM> GetCapabilitiesAsync(CancellationToken cancellationToken = default)
     {
@@ -35,7 +39,8 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
         {
             Devices = _resolver.Devices.Select(d => new HardwareDeviceVM { Id = d.Id, Name = d.Name, Vendor = d.Vendor }).ToList(),
             Detected = detected?.Type,
-            DetectedDevice = detected?.Device
+            DetectedDevice = detected?.Device,
+            Types = Host.SupportedTypes().ToList()
         };
     }
 
@@ -50,12 +55,17 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
             return new HardwareTestResultVM { Message = "Hardware acceleration is off, so Vora transcodes on the CPU." };
         }
 
+        if (!Host.Supports(type))
+        {
+            return new HardwareTestResultVM { Type = type, Message = $"{HardwareArguments.Label(type)} isn't available when Vora runs on {HostName}, so Vora uses Auto instead. Pick Auto or another type." };
+        }
+
         if (type == HardwareAccelerationType.Auto)
         {
             var found = await _resolver.DetectAgainAsync(device, cancellationToken);
             if (found is null)
             {
-                var hint = _resolver.Devices.Count == 0 ? " No GPU is visible inside the container." : string.Empty;
+                var hint = _resolver.Devices.Count == 0 ? NoGpuHint : string.Empty;
                 return new HardwareTestResultVM { Message = $"Vora didn't find a GPU it can use, so it transcodes on the CPU.{hint}" };
             }
             var picked = await _resolver.ProbeAsync(new HardwareProbe(found.Type, found.Device), fresh: false);
@@ -84,6 +94,12 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
         return Passed(resolved, outcome, prefix: string.Empty);
     }
 
+    private string HostName => Host == HardwareHost.Windows ? "Windows" : "Linux";
+
+    private string NoGpuHint => Host == HardwareHost.Windows
+        ? " On Windows, Vora uses NVIDIA graphics cards, and none was found." + NvidiaDriverHint
+        : " No GPU is visible inside the container.";
+
     private static HardwareTestResultVM Passed(HardwareAccelerator hardware, ProbeOutcome outcome, string prefix)
     {
         var seconds = outcome.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
@@ -104,9 +120,9 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
         };
     }
 
-    private static string HintFor(HardwareAccelerationType type) => type switch
+    private string HintFor(HardwareAccelerationType type) => type switch
     {
-        HardwareAccelerationType.Nvidia => string.Empty,
+        HardwareAccelerationType.Nvidia => Host == HardwareHost.Windows ? NvidiaDriverHint : string.Empty,
         HardwareAccelerationType.Rockchip => RockchipHint,
         _ => RenderNodeHint
     };

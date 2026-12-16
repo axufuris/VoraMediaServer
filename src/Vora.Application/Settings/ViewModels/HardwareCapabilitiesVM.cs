@@ -7,6 +7,7 @@ public class HardwareCapabilitiesVM
     public List<HardwareDeviceVM> Devices { get; set; } = new();
     public HardwareAccelerationType? Detected { get; set; }
     public string? DetectedDevice { get; set; }
+    public List<HardwareAccelerationType> Types { get; set; } = new();
 }
 
 public class HardwareDeviceVM

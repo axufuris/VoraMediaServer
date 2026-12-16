@@ -38,6 +38,9 @@ Each place that encodes keeps its own record of what it is running and reports i
 
 - **NVIDIA**: `nvidia-smi --query-gpu=index,name`; failing that the `/dev/nvidiaN` nodes; failing that a single GPU `0` when `libcuda.so.1` is present (WSL2 has neither `nvidia-smi` nor `/dev/nvidia0`, only `/dev/dxg` and the driver library).
 - **Intel and AMD**: each `/dev/dri/renderD*`, named by the PCI vendor in `/sys/class/drm/<node>/device/vendor` (`0x8086` Intel, `0x1002` AMD). NVIDIA render nodes are left out: VAAPI can't drive them and CUDA wants an index, not a path.
+- **On Windows** (a native install, [`windows-hardware.md`](windows-hardware.md)): NVIDIA only, from `nvidia-smi.exe` in `System32` (else on `PATH`), failing that a single GPU `0` when `nvcuda.dll` is in `System32`. Intel and AMD come with their Windows pipelines.
+
+**What a host can drive** (`HardwareHost`, `HardwareHosts.SupportedTypes`): Linux, so Docker, offers Auto, NVIDIA, Quick Sync, VAAPI, Rockchip and Off; Windows offers Auto, NVIDIA and Off. `GET /api/settings/hardware` returns the list as `types`. A saved type the host can't drive (a Linux backup restored on Windows) resolves as Auto (`HardwareHosts.Drivable`), and **Test hardware** says so. The host is passed into `HardwareResolver` and `HardwareCapabilityService`, never read in the argument code, so tests pin both hosts on any OS.
 
 `HardwareCapabilityService` then **test-encodes a 2-second `testsrc2` clip** (`HardwareProbe`) rather than trusting what exists. A probe proves the driver loads and the container user can open the device, which is what actually fails in the field.
 
@@ -134,7 +137,7 @@ jellyfin-ffmpeg ships the Intel (`iHD`, `i965`) and AMD (`radeonsi`) VA-API driv
 
 ## Admin UI
 
-System Settings → Core → Transcoding and the Setup Guide's Playback step share `HardwareAccelerationPicker`: a type select whose Auto option says what was detected (`GET /api/settings/hardware`), a device select filtered to what the chosen type can drive, each GPU named by maker, and **Test hardware**, which tests the unsaved choice. The Setup Guide leaves Off out because its switch covers it.
+System Settings → Core → Transcoding and the Setup Guide's Playback step share `HardwareAccelerationPicker`: a type select whose Auto option says what was detected (`GET /api/settings/hardware`), only the types the host can drive (`types`; a saved type it can't drive stays listed, marked as not available with Auto used), a device select filtered to what the chosen type can drive, each GPU named by maker, and **Test hardware**, which tests the unsaved choice. The Setup Guide leaves Off out because its switch covers it.
 
 ## Testing on real hardware
 

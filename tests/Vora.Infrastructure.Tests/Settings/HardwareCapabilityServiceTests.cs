@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Settings;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Tests.Settings;
 
@@ -17,13 +18,15 @@ public class HardwareCapabilityServiceTests
     private readonly List<string> _runs = new();
     private Func<string, bool> _works = _ => true;
 
-    private HardwareCapabilityService Service(params GpuDevice[] devices) =>
+    private HardwareCapabilityService Service(params GpuDevice[] devices) => ServiceOn(HardwareHost.Linux, devices);
+
+    private HardwareCapabilityService ServiceOn(HardwareHost host, params GpuDevice[] devices) =>
         new(NullLogger<HardwareCapabilityService>.Instance, () => devices, (args, _) =>
         {
             var command = string.Join(" ", args);
             _runs.Add(command);
             return Task.FromResult(new ProbeOutcome(_works(command), _works(command) ? string.Empty : "Device creation failed: -22.", TimeSpan.FromSeconds(0.5)));
-        });
+        }, host);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -197,5 +200,65 @@ public class HardwareCapabilityServiceTests
             (IntelNode, "Intel GPU", GpuVendor.Intel));
         capabilities.Detected.Should().Be(HardwareAccelerationType.Nvidia);
         capabilities.DetectedDevice.Should().BeNull();
+        capabilities.Types.Should().Equal(
+            HardwareAccelerationType.Auto, HardwareAccelerationType.Nvidia, HardwareAccelerationType.QuickSync,
+            HardwareAccelerationType.Vaapi, HardwareAccelerationType.Rockchip, HardwareAccelerationType.Off);
+    }
+
+    [Fact]
+    public async Task Windows_offers_auto_nvidia_and_off()
+    {
+        var capabilities = await ServiceOn(HardwareHost.Windows, NvidiaGpu).GetCapabilitiesAsync(Ct);
+
+        capabilities.Types.Should().Equal(HardwareAccelerationType.Auto, HardwareAccelerationType.Nvidia, HardwareAccelerationType.Off);
+        capabilities.Detected.Should().Be(HardwareAccelerationType.Nvidia);
+    }
+
+    [Theory]
+    [InlineData(HardwareAccelerationType.Vaapi)]
+    [InlineData(HardwareAccelerationType.QuickSync)]
+    [InlineData(HardwareAccelerationType.Rockchip)]
+    public async Task A_saved_type_windows_cannot_drive_resolves_as_auto(HardwareAccelerationType saved)
+    {
+        var resolved = await ServiceOn(HardwareHost.Windows, NvidiaGpu).ResolveAsync(saved, "Auto", Ct);
+
+        resolved.Should().Be(new HardwareAccelerator(HardwareAccelerationType.Nvidia, null, GpuVendor.Nvidia, EncodesHdr: true));
+        _runs.Should().OnlyContain(run => run.Contains("nvenc"));
+    }
+
+    [Fact]
+    public async Task Testing_a_type_windows_cannot_drive_says_auto_is_used()
+    {
+        var result = await ServiceOn(HardwareHost.Windows, NvidiaGpu).TestAsync(HardwareAccelerationType.Vaapi, "Auto", Ct);
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Be("VAAPI isn't available when Vora runs on Windows, so Vora uses Auto instead. Pick Auto or another type.");
+        _runs.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Testing_auto_on_windows_without_any_gpu_points_at_the_nvidia_driver()
+    {
+        var result = await ServiceOn(HardwareHost.Windows).TestAsync(HardwareAccelerationType.Auto, "Auto", Ct);
+
+        result.Message.Should().Be("Vora didn't find a GPU it can use, so it transcodes on the CPU. On Windows, Vora uses NVIDIA graphics cards, and none was found. Check that the NVIDIA graphics driver is installed.");
+    }
+
+    [Fact]
+    public async Task A_failing_nvidia_test_on_windows_points_at_the_driver()
+    {
+        _works = _ => false;
+
+        var result = await ServiceOn(HardwareHost.Windows, NvidiaGpu).TestAsync(HardwareAccelerationType.Nvidia, "Auto", Ct);
+
+        result.Message.Should().EndWith(" Check that the NVIDIA graphics driver is installed.");
+    }
+
+    [Fact]
+    public async Task Linux_still_drives_every_saved_type()
+    {
+        var resolved = await Service(NvidiaGpu, IntelGpu).ResolveAsync(HardwareAccelerationType.Vaapi, "Auto", Ct);
+
+        resolved!.Type.Should().Be(HardwareAccelerationType.Vaapi);
     }
 }

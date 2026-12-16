@@ -27,6 +27,13 @@ const VENDORS_FOR: Record<HardwareAccelerationType, GpuVendor[]> = {
     Off: [],
 };
 
+export const typesFor = (hardware: HardwareCapabilities | null, current: HardwareAccelerationType): { value: HardwareAccelerationType; label: string }[] => {
+    if (!hardware) return HARDWARE_ACCELERATION_TYPES;
+    return HARDWARE_ACCELERATION_TYPES
+        .filter(t => hardware.types.includes(t.value) || t.value === current)
+        .map(t => (hardware.types.includes(t.value) ? t : { ...t, label: `${t.label} (not available on this server, Auto is used)` }));
+};
+
 export const devicesFor = (type: HardwareAccelerationType, devices: HardwareDevice[]): HardwareDevice[] =>
     devices.filter(d => VENDORS_FOR[type].includes(d.vendor));
 

@@ -17,6 +17,7 @@ const hardware: HardwareCapabilities = {
     ],
     detected: 'QuickSync',
     detectedDevice: '/dev/dri/renderD128',
+    types: ['Auto', 'Nvidia', 'QuickSync', 'Vaapi', 'Rockchip', 'Off'],
 };
 
 function Harness({ initialType = 'Auto', initialDevice = 'Auto', allowOff = true, caps = hardware }: { initialType?: HardwareAccelerationType; initialDevice?: string; allowOff?: boolean; caps?: HardwareCapabilities | null }) {
@@ -35,7 +36,27 @@ function Harness({ initialType = 'Auto', initialDevice = 'Auto', allowOff = true
 
 const optionLabels = (select: HTMLElement) => within(select).getAllByRole('option').map(o => o.textContent);
 
+const windowsHardware: HardwareCapabilities = {
+    devices: [{ id: '0', name: 'NVIDIA GeForce RTX 5080', vendor: 'Nvidia' }],
+    detected: 'Nvidia',
+    detectedDevice: null,
+    types: ['Auto', 'Nvidia', 'Off'],
+};
+
 describe('HardwareAccelerationPicker', () => {
+    it('offers only the types the server can drive', () => {
+        render(<Harness caps={windowsHardware} />);
+
+        expect(optionLabels(screen.getByLabelText('Hardware acceleration'))).toEqual(['Auto (detected: NVIDIA)', 'NVIDIA (NVENC)', 'Off']);
+    });
+
+    it('keeps a saved type the server cannot drive and says Auto is used', () => {
+        render(<Harness caps={windowsHardware} initialType="Vaapi" />);
+
+        expect(optionLabels(screen.getByLabelText('Hardware acceleration'))).toEqual(['Auto (detected: NVIDIA)', 'NVIDIA (NVENC)', 'VAAPI (Intel or AMD) (not available on this server, Auto is used)', 'Off']);
+        expect(screen.getByLabelText('Hardware acceleration')).toHaveValue('Vaapi');
+    });
+
     beforeEach(() => {
         mocks.testHardware.mockReset();
     });
@@ -48,7 +69,7 @@ describe('HardwareAccelerationPicker', () => {
     });
 
     it('offers a Rockchip board only to the Rockchip choice and Auto', () => {
-        render(<Harness caps={{ devices: [{ id: '/dev/mpp_service', name: 'Rockchip video processor', vendor: 'Rockchip' }], detected: 'Rockchip', detectedDevice: '/dev/mpp_service' }} />);
+        render(<Harness caps={{ devices: [{ id: '/dev/mpp_service', name: 'Rockchip video processor', vendor: 'Rockchip' }], detected: 'Rockchip', detectedDevice: '/dev/mpp_service', types: ['Auto', 'Nvidia', 'QuickSync', 'Vaapi', 'Rockchip', 'Off'] }} />);
 
         expect(screen.getByRole('option', { name: 'Auto (detected: Rockchip)' })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText('Hardware acceleration'), { target: { value: 'Rockchip' } });
@@ -58,7 +79,7 @@ describe('HardwareAccelerationPicker', () => {
     });
 
     it('says Auto uses the cpu when no gpu passed the test', () => {
-        render(<Harness caps={{ devices: [], detected: null, detectedDevice: null }} />);
+        render(<Harness caps={{ devices: [], detected: null, detectedDevice: null, types: ['Auto', 'Nvidia', 'QuickSync', 'Vaapi', 'Rockchip', 'Off'] }} />);
 
         expect(screen.getByRole('option', { name: 'Auto (no GPU found, uses the CPU)' })).toBeInTheDocument();
     });

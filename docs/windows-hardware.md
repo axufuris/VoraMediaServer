@@ -1,6 +1,6 @@
-# Windows hardware transcoding (planned)
+# Windows hardware transcoding
 
-**Status: planned, not built.** Part of [`windows-installer.md`](windows-installer.md); reviewed against the code on 2026-12-15. Goal: a Windows install, server or [transcode worker](windows-worker.md), does what Docker does today (see [`hardware-acceleration.md`](hardware-acceleration.md)): GPU decode, scale, tone map and encode on NVIDIA, Intel and AMD, with the CPU as the fallback.
+**Status: NVIDIA built (step 5, 2026-12-16); Intel and AMD planned (step 10).** Part of [`windows-installer.md`](windows-installer.md); reviewed against the code on 2026-12-15. Goal: a Windows install, server or [transcode worker](windows-worker.md), does what Docker does today (see [`hardware-acceleration.md`](hardware-acceleration.md)): GPU decode, scale, tone map and encode on NVIDIA, Intel and AMD, with the CPU as the fallback.
 
 **One piece of work for both.** GPU discovery, the hardware tests and the ffmpeg arguments moved into `Vora.Transcoding` (shared by the server and `Vora.Worker`) when transcode workers were built. Every Windows branch below lands once and serves both; the worker's `self-test` is the quickest way to prove it on a machine.
 
@@ -10,6 +10,15 @@
 - **The OS is passed in, not read in the argument code.** The argument builders take the host the way they already take `TranscodeHost` (`TranscodeArgumentScenarios`), so the Windows argument lists are pinned by tests that run on Linux CI beside `TranscodeArgumentTests`, `HdrKeepingArgumentTests` and `RockchipArgumentTests` (all in `tests/Vora.Infrastructure.Tests/Transcoding/`). Only discovery and the host detector ask `OperatingSystem.IsWindows()`.
 - The failure path stays: a GPU transcode that exits with an error restarts on the CPU (`RetryOnCpuAsync`), or on a worker moves off it (`MoveOffWorkerAsync`).
 - Filter and flag names below come from ffmpeg's documented Windows options and are **not yet proven** on the bundled build. The spike confirms each one.
+
+## Done in step 5 (NVIDIA)
+
+- `GpuDeviceDiscovery.Discover` branches on the OS: on Windows, `nvidia-smi.exe` from `System32` (else `PATH`), failing that one GPU `0` when `nvcuda.dll` is in `System32` (`FindNvidiaGpusOnWindows`). No render nodes or Rockchip are looked for.
+- `HostEnvironmentDetector.DetectJellyfinFfmpeg` on Windows runs `ToolPaths.Ffmpeg -version` and looks for `-Jellyfin` in the version (`IsJellyfinBuild`), so GPU tone mapping and the pause/resume throttle stay on.
+- `HardwareHost` (Linux, Windows) and `HardwareHosts.SupportedTypes`: Windows offers **Auto, NVIDIA, Off**. `GET /api/settings/hardware` returns `types`, the picker shows only those (a saved type outside them stays listed as not available), and `HardwareResolver` resolves a saved type the host can't drive as Auto (`Drivable`). Test hardware says so, and the Windows messages point at the NVIDIA driver instead of the container.
+- **Proved natively on Andy's RTX 5080** with jellyfin-ffmpeg 7.1.4-3 (`portable_win64-clang-gpl`, the 7.x line the Docker image uses) in the worker's `tools\`: `Vora.Worker.exe self-test` found the GPU through `nvidia-smi`, saw jellyfin-ffmpeg, passed the H.264 and 10-bit HEVC probes (0.3 s, 0.2 s) and an NVENC test transcode at 25.6x. Vora's CUDA HDR chain (`scale_cuda=…:format=p010le,tonemap_cuda=tonemap=hable:format=nv12:peak=1000`, `h264_nvenc`) turned a 4K HDR10 (PQ, BT.2020) clip into 1080p BT.709 at 2.15x. Writing `p` and `u` to ffmpeg's piped stdin paused (no frames in 3 s) and resumed the encode, so `TranscodeThrottle` works on Windows.
+
+**Moved to step 10, with the pipelines that use them:** `Amf = 6` and the adapter kind on `GpuDevice` (`Dxgi`), and DXGI discovery. Adding them now would offer a type, and list adapters, that nothing can drive yet. Windows NVIDIA ids are CUDA indexes, so `IsCudaIndex` is still right until DXGI adapters appear.
 
 ## What carries over
 

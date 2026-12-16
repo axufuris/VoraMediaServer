@@ -13,6 +13,7 @@ export interface HardwareCapabilities {
     devices: HardwareDevice[];
     detected: HardwareAccelerationType | null;
     detectedDevice: string | null;
+    types: HardwareAccelerationType[];
 }
 
 export interface HardwareTestResult {
