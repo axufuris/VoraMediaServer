@@ -9,6 +9,7 @@ vi.mock('../../components/Admin/Settings/CoreSettingsTab', () => ({ default: () 
 vi.mock('../../components/Admin/Settings/RemoteAccessTab', () => ({ default: () => <p>Remote Access tab content</p> }));
 vi.mock('../../components/Admin/Settings/EmailTab', () => ({ default: () => <p>Email tab content</p> }));
 vi.mock('../../components/Admin/Settings/StorageTab', () => ({ default: () => <p>Storage tab content</p> }));
+vi.mock('../../components/Admin/Settings/ServerUpdateCard', () => ({ default: () => null }));
 
 const renderPage = (path = '/admin/settings') => render(
     <MemoryRouter initialEntries={[path]}>

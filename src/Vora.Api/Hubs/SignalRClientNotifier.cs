@@ -100,6 +100,9 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
     public Task NotifyBackupCreatedAsync(string fileName) =>
         hubContext.Clients.Group(VoraHub.AdminGroupName).SendAsync("BackupCreated", fileName);
 
+    public Task NotifyServerUpdateChangedAsync() =>
+        hubContext.Clients.Group(VoraHub.AdminGroupName).SendAsync("ServerUpdateChanged");
+
     public Task NotifyBackupRestoredAsync(string fileName, IReadOnlyList<string> restoredSectionKeys) =>
         hubContext.Clients.Group(VoraHub.AdminGroupName).SendAsync("BackupRestored", new { fileName, sectionKeys = restoredSectionKeys });
 

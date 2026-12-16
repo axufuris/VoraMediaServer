@@ -6,4 +6,5 @@ public static class VoraRateLimitPolicies
     public const string AuthBurst = "auth-burst";
     public const string AuthPoll = "auth-poll";
     public const string WebhookReceive = "webhook-receive";
+    public const string UpdateActions = "update-actions";
 }

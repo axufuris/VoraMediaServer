@@ -66,6 +66,7 @@ internal static class ServerConfig
         }
 
         install["Kind"] = InstallKind;
+        install["UpdatesFolder"] = layout.Updates;
         return new PreparedConfig(document.ToJsonString(Indented), bundled);
     }
 

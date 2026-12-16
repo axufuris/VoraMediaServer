@@ -53,6 +53,7 @@ export const VORA_EVENTS = {
     ClientTemplateConfigurationChanged: 'ClientTemplateConfigurationChanged',
     BackupCreated: 'BackupCreated',
     BackupRestored: 'BackupRestored',
+    ServerUpdateChanged: 'ServerUpdateChanged',
     LibraryMigrationUpdated: 'LibraryMigrationUpdated',
 } as const;
 

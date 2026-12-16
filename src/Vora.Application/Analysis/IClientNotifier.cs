@@ -36,6 +36,7 @@ public interface IClientNotifier
     Task NotifyClientTemplateConfigurationChangedAsync();
     Task NotifyClientTemplateChangedForProfileAsync(Guid profileId);
     Task NotifyBackupCreatedAsync(string fileName);
+    Task NotifyServerUpdateChangedAsync();
     Task NotifyBackupRestoredAsync(string fileName, IReadOnlyList<string> restoredSectionKeys);
     Task NotifyLibraryMigrationUpdatedAsync(Guid accountId, LibraryMigrationJobVM job);
 }
