@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Vora.Api.Tests.Infra;
+using Vora.Application.Settings;
 using Vora.Application.Settings.ViewModels;
 using Vora.Domain.Enums;
 
@@ -122,7 +123,7 @@ public class SettingsRoundTripTests : IClassFixture<VoraApiTestFactory>
         await client.PutAsJsonAsync("/api/settings/server", current, Json, TestContext.Current.CancellationToken);
         var refreshed = await client.GetFromJsonAsync<ServerSettingsVM>("/api/settings/server", Json, TestContext.Current.CancellationToken);
 
-        refreshed!.TranscoderTempDirectory.Should().Be("/transcode");
+        refreshed!.TranscoderTempDirectory.Should().Be(TranscodeFolder.Default);
     }
 
     [Fact]

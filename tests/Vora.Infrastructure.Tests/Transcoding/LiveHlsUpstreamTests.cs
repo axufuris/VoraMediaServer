@@ -13,6 +13,7 @@ using Vora.Application.Users.ViewModels;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Settings;
 using Vora.Infrastructure.Transcoding;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Tests.Transcoding;
 
@@ -308,7 +309,7 @@ public sealed class LiveHlsUpstreamTests : IAsyncDisposable
             .. timing,
             "-f", "hls", "-hls_time", SegmentSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4",
             "-var_stream_map", "v:0,agroup:aud a:0,agroup:aud", "-master_pl_name", "master.m3u8",
-            "-hls_segment_filename", Path.Combine(media, clip, "stream_%v", "seg_%d.m4s"), Path.Combine(media, clip, "stream_%v", "index.m3u8")
+            "-hls_segment_filename", MuxerPath.For(Path.Combine(media, clip, "stream_%v", "seg_%d.m4s")), MuxerPath.For(Path.Combine(media, clip, "stream_%v", "index.m3u8"))
         ]);
 
     private string SplitPlaylist(int stream)

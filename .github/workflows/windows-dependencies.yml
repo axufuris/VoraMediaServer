@@ -1,0 +1,100 @@
+name: Windows dependencies
+
+# Looks for new releases of what the Windows installers bundle
+# (installer/windows/dependencies.json: PostgreSQL, pgvector, jellyfin-ffmpeg,
+# comskip, fpcalc, the Visual C++ runtime and Inno Setup). Dependabot cannot
+# read a downloaded zip, so this does its job: when something is newer it pins
+# the new version with its SHA-256, builds and checks the bundle, runs every
+# test against it, pushes the windows-dependencies branch and opens or updates
+# an issue with a link to open the pull request. It does not open the pull
+# request itself: one opened with the workflow's token runs no checks, and
+# Backend and Web are required on main.
+on:
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: windows-dependencies
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update:
+    name: Look for updates
+    runs-on: windows-2025
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
+      BRANCH: windows-dependencies
+      ISSUE_TITLE: Windows dependency updates
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Look for new releases
+        id: update
+        run: ./installer/windows/update-dependencies.ps1 -Summary "$env:RUNNER_TEMP/changes.md"
+
+      - name: Setup .NET
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the bundle
+        id: build
+        if: steps.update.outputs.changed == 'true'
+        run: ./installer/windows/build-bundle.ps1
+
+      - name: Check the bundle
+        id: check
+        if: steps.update.outputs.changed == 'true'
+        run: ./installer/windows/test-bundle.ps1
+
+      - name: Test against the new bundle
+        id: tests
+        if: steps.update.outputs.changed == 'true'
+        run: ./installer/windows/test-server.ps1 -Configuration Release
+
+      - name: Push the branch and report
+        if: always() && steps.update.outputs.changed == 'true'
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          CHECK: ${{ steps.check.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMPARE_URL: ${{ github.server_url }}/${{ github.repository }}/compare/main...windows-dependencies?expand=1
+        run: |
+          $changes = Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/changes.md"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --force-create $env:BRANCH
+          git add installer/windows/dependencies.json
+          git commit --quiet --message 'Update the Windows dependencies' --message $changes
+          git push --force origin $env:BRANCH
+          if ($LASTEXITCODE -ne 0) { throw 'Pushing the branch failed.' }
+
+          $passed = $env:BUILD -eq 'success' -and $env:CHECK -eq 'success' -and $env:TESTS -eq 'success'
+          $result = if ($passed) { 'The bundle built, passed its checks, and every test passed against it.' } else { "Something failed (bundle build: $env:BUILD, bundle checks: $env:CHECK, tests: $env:TESTS). Read the run before opening the pull request." }
+          $body = @"
+          New versions of what the Windows installers bundle are pinned on the ``$env:BRANCH`` branch:
+
+          $changes
+          $result ([run]($env:RUN_URL))
+
+          [Open the pull request]($env:COMPARE_URL). Opened by a person, it runs the usual checks. The next weekly run updates this issue while the branch is still waiting.
+          "@
+
+          $existing = gh issue list --state open --search "in:title `"$env:ISSUE_TITLE`"" --json number,title --jq ".[] | select(.title == `"$env:ISSUE_TITLE`") | .number" | Select-Object -First 1
+          if ($existing) {
+            gh issue edit $existing --body $body
+          } else {
+            gh issue create --title $env:ISSUE_TITLE --body $body
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Reporting the update failed.' }

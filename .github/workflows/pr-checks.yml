@@ -110,6 +110,48 @@ jobs:
       - name: Build
         run: npm run build
 
+  # The Windows install (docs/windows-installer.md). GitHub runs service
+  # containers on Linux only, so this starts the PostgreSQL the Windows
+  # installers bundle and runs every test against it and the bundled
+  # jellyfin-ffmpeg, which tests the bundle too. Not a required check: it
+  # becomes one once it has been reliably green, so a Windows runner having a
+  # bad day never blocks a Docker fix.
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    env:
+      SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
+      BUILD_CONFIGURATION: ${{ secrets.SIXLABORS_LICENSE_KEY != '' && 'Release' || 'Debug' }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      # Building the bundle downloads about 450 MB and compiles pgvector, so
+      # it is kept until what it is built from changes.
+      - name: Restore the bundle
+        id: bundle
+        uses: actions/cache@v6
+        with:
+          path: installer/windows/out/bundle
+          key: windows-bundle-${{ hashFiles('installer/windows/dependencies.json', 'installer/windows/build-bundle.ps1', 'installer/windows/Bundle.psm1') }}
+
+      - name: Build the bundle
+        if: steps.bundle.outputs.cache-hit != 'true'
+        run: ./installer/windows/build-bundle.ps1
+
+      - name: Check the bundle
+        run: ./installer/windows/test-bundle.ps1
+
+      - name: Test
+        run: ./installer/windows/test-server.ps1 -Configuration $env:BUILD_CONFIGURATION
+
   worker:
     name: Transcode worker
     runs-on: ubuntu-24.04

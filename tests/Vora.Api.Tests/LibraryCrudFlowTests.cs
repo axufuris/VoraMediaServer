@@ -7,6 +7,8 @@ namespace Vora.Api.Tests;
 
 public class LibraryCrudFlowTests : IClassFixture<VoraApiTestFactory>
 {
+    private static readonly string RoundTripFolder = OperatingSystem.IsWindows() ? @"D:\Media\round-trip" : "/media/round-trip";
+
     private readonly VoraApiTestFactory _factory;
 
     public LibraryCrudFlowTests(VoraApiTestFactory factory)
@@ -36,7 +38,7 @@ public class LibraryCrudFlowTests : IClassFixture<VoraApiTestFactory>
         {
             name = "Round Trip Library " + Guid.NewGuid().ToString("N")[..8],
             type = "Movie",
-            folderPaths = new[] { "/media/round-trip" }
+            folderPaths = new[] { RoundTripFolder }
         },
         TestContext.Current.CancellationToken);
         create.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -58,7 +60,7 @@ public class LibraryCrudFlowTests : IClassFixture<VoraApiTestFactory>
         var details = await get.Content.ReadFromJsonAsync<LibraryDetails>(TestContext.Current.CancellationToken);
         details.Should().NotBeNull();
         details!.Id.Should().Be(created.Id);
-        details.FolderPaths.Should().Contain("/media/round-trip");
+        details.FolderPaths.Should().Contain(RoundTripFolder);
     }
 
     [Fact]

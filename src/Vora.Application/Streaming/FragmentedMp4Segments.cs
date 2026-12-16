@@ -40,8 +40,8 @@ public static class FragmentedMp4Segments
             "-hls_segment_type", "fmp4",
             "-hls_segment_options", "movflags=+frag_discont+skip_sidx:use_editlist=0:avoid_negative_ts=disabled",
             "-hls_fmp4_init_filename", "init.mp4",
-            "-hls_segment_filename", Path.Combine(workDirectory, "segment%d.m4s"),
-            Path.Combine(workDirectory, "index.m3u8"),
+            "-hls_segment_filename", MuxerPath.For(Path.Combine(workDirectory, "segment%d.m4s")),
+            MuxerPath.For(Path.Combine(workDirectory, "index.m3u8")),
         ]);
         return arguments;
     }
