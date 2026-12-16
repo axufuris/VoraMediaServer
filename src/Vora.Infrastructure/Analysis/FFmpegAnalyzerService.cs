@@ -760,10 +760,15 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
             tailStart > headEnd)
         {
             _logger.LogInformation(
-                "Running windowed silence+black detection on {FilePath} ({Head}, tail {TailStart}s–end; threshold {Threshold} dB / {SilenceMin}s, black {BlackMin}s).",
-                filePath, parameters.SkipHeadWindow ? "head skipped" : $"head 0–{headEnd}s", tailStart, parameters.NoiseThresholdDb, parameters.MinSilenceDurationSec, parameters.MinBlackFrameDurationSec);
+                "Running windowed silence+black detection on {FilePath} ({Head}, {Tail}; threshold {Threshold} dB / {SilenceMin}s, black {BlackMin}s).",
+                filePath,
+                parameters.SkipHeadWindow ? "head skipped" : $"head 0–{headEnd}s",
+                parameters.SkipTailWindow ? "tail skipped" : $"tail {tailStart}s–end",
+                parameters.NoiseThresholdDb, parameters.MinSilenceDurationSec, parameters.MinBlackFrameDurationSec);
 
-            var tail = await RunDetectionPassAsync(filePath, parameters, ignoreCoverImages, seekSeconds: tailStart, limitSeconds: null, samplePicture: true, cancellationToken);
+            var tail = parameters.SkipTailWindow
+                ? (Silence: new List<DetectedInterval>(), Black: new List<DetectedInterval>(), Pictures: new List<PictureSample>())
+                : await RunDetectionPassAsync(filePath, parameters, ignoreCoverImages, seekSeconds: tailStart, limitSeconds: null, samplePicture: true, cancellationToken);
             result.PictureSamples = tail.Pictures;
 
             if (parameters.SkipHeadWindow)
