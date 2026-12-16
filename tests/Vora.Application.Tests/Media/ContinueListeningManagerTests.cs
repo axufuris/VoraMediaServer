@@ -139,6 +139,17 @@ public class ContinueListeningManagerTests
     }
 
     [Fact]
+    public async Task The_music_pages_row_leaves_episodes_to_the_podcasts_page()
+    {
+        Episode("A", 1);
+        Queue("Road trip", 2);
+        Queue("Older", 3);
+
+        (await _manager.GetEntriesAsync(_profileId, PlaylistAccessFilter.Unrestricted, 2, includePodcasts: false)).Select(e => e.Title).Should().Equal("Road trip", "Older");
+        await _podcasts.DidNotReceive().GetUnfinishedEpisodesAsync(Arg.Any<Guid>(), Arg.Any<int>());
+    }
+
+    [Fact]
     public async Task No_episodes_are_shown_while_podcasts_are_turned_off()
     {
         _serverSettings.EnablePodcasts = false;
