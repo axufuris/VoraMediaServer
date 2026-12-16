@@ -278,44 +278,27 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
     public async Task The_workers_own_connection_gives_up_at_once_on_a_version_the_server_refuses()
     {
         await using var host = Host();
-        var opened = 0;
-        var connection = new ServerConnection(
-            host.Server.BaseAddress,
-            () =>
-            {
-                Interlocked.Increment(ref opened);
-                return Link(host, JoinToken);
-            },
-            FastTimings,
-            NullLogger<ServerConnection>.Instance);
+        var workerLogs = new CapturedLogs();
+        var connection = new ServerConnection(host.Server.BaseAddress, () => Link(host, JoinToken), FastTimings, LoggerInto(workerLogs));
 
         var exitCode = await connection.RunAsync(Registration(version: "0.0.1"), Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
 
         exitCode.Should().Be(1);
-        opened.Should().Be(1);
+        EndedOnItsOnlyRefusal(workerLogs).Message.Should().StartWith($"{host.Server.BaseAddress} refused this worker: ");
     }
 
     [Fact]
     public async Task The_workers_own_connection_gives_up_at_once_when_the_server_refuses_its_version_at_connect()
     {
         await using var host = Host();
-        var opened = 0;
         var workerLogs = new CapturedLogs();
         var connection = new ServerConnection(
-            host.Server.BaseAddress,
-            () =>
-            {
-                Interlocked.Increment(ref opened);
-                return Link(host, JoinToken, workerVersion: "0.0.1");
-            },
-            FastTimings,
-            new Logger<ServerConnection>(new LoggerFactory([workerLogs])));
+            host.Server.BaseAddress, () => Link(host, JoinToken, workerVersion: "0.0.1"), FastTimings, LoggerInto(workerLogs));
 
         var exitCode = await connection.RunAsync(Registration(version: "0.0.1"), Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
 
         exitCode.Should().Be(1);
-        opened.Should().Be(1);
-        workerLogs.Entries.Should().ContainSingle(log => log.Level == LogLevel.Error).Which.Message.Should().Be(
+        EndedOnItsOnlyRefusal(workerLogs).Message.Should().Be(
             $"{host.Server.BaseAddress} runs Vora {ServerVersionText} and this worker is version 0.0.1. Run the worker of the server's version.");
     }
 
@@ -323,20 +306,22 @@ public sealed class WorkerHubTests(VoraApiTestFactory factory) : IClassFixture<V
     public async Task The_workers_own_connection_gives_up_at_once_on_a_join_token_the_server_refuses()
     {
         await using var host = Host();
-        var opened = 0;
-        var connection = new ServerConnection(
-            host.Server.BaseAddress,
-            () =>
-            {
-                Interlocked.Increment(ref opened);
-                return Link(host, "a-wrong-join-token");
-            },
-            FastTimings,
-            NullLogger<ServerConnection>.Instance);
+        var workerLogs = new CapturedLogs();
+        var connection = new ServerConnection(host.Server.BaseAddress, () => Link(host, "a-wrong-join-token"), FastTimings, LoggerInto(workerLogs));
 
         var exitCode = await connection.RunAsync(Registration(), Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
 
         exitCode.Should().Be(1);
-        opened.Should().Be(1);
+        EndedOnItsOnlyRefusal(workerLogs).Message.Should().Be(
+            $"{host.Server.BaseAddress} refused the join token. Set Vora__JoinToken to the server's Workers__JoinToken.");
+    }
+
+    private static ILogger<ServerConnection> LoggerInto(CapturedLogs logs) => new Logger<ServerConnection>(new LoggerFactory([logs]));
+
+    private static CapturedLog EndedOnItsOnlyRefusal(CapturedLogs logs)
+    {
+        var refusal = logs.Entries.Should().ContainSingle(log => log.Level == LogLevel.Error).Which;
+        logs.Entries.Last(log => log.Level >= LogLevel.Information).Should().Be(refusal, "nothing is tried after a refusal");
+        return refusal;
     }
 }
