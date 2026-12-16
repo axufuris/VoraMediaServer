@@ -115,4 +115,21 @@ function Invoke-Tool {
     [pscustomobject] @{ ExitCode = $process.ExitCode; Output = $stdout.Result + $stderr.Result }
 }
 
-Export-ModuleMember -Function Read-Dependencies, Get-Sha256, Get-VerifiedDownload, Expand-ZipEntries, Find-VcVars, Get-PeMachine, Invoke-Tool
+function Install-InnoSetup {
+    param(
+        [Parameter(Mandatory)] $Dependency,
+        [Parameter(Mandatory)] [string] $ToolsFolder,
+        [Parameter(Mandatory)] [string] $Downloads
+    )
+    $inno = Join-Path $ToolsFolder "inno-$($Dependency.version)"
+    $iscc = Join-Path $inno 'ISCC.exe'
+    if (-not (Test-Path -LiteralPath $iscc)) {
+        $setup = Get-VerifiedDownload 'Inno Setup' $Dependency $Downloads
+        Write-Host "Installing Inno Setup $($Dependency.version) for this user into $inno"
+        $installed = Invoke-Tool $setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', '/NOICONS', "/DIR=$inno") -TimeoutSeconds 300
+        if ($installed.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $iscc)) { throw "Installing Inno Setup failed ($($installed.ExitCode)): $($installed.Output)" }
+    }
+    $iscc
+}
+
+Export-ModuleMember -Function Read-Dependencies, Get-Sha256, Get-VerifiedDownload, Expand-ZipEntries, Find-VcVars, Get-PeMachine, Invoke-Tool, Install-InnoSetup

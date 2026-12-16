@@ -27,6 +27,9 @@ jobs:
     runs-on: windows-2025
     outputs:
       version: ${{ steps.version.outputs.value }}
+    # The server's Release build checks the ImageSharp licence when it compiles.
+    env:
+      SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
     defaults:
       run:
         shell: pwsh
@@ -46,6 +49,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: src/Vora.Web/package-lock.json
+
       # Building the bundle downloads about 450 MB and compiles pgvector, so
       # it is kept until what it is built from changes.
       - name: Restore the bundle
@@ -64,6 +74,9 @@ jobs:
 
       - name: Build the worker installer
         run: ./installer/windows/build-worker-installer.ps1 -Version ${{ steps.version.outputs.value }} -Commit $env:GITHUB_SHA
+
+      - name: Build the server installer
+        run: ./installer/windows/build-server-installer.ps1 -Version ${{ steps.version.outputs.value }} -Commit $env:GITHUB_SHA
 
       - name: Keep the installers
         uses: actions/upload-artifact@v7
@@ -103,7 +116,7 @@ jobs:
       - name: Sign the update manifests
         env:
           WINDOWS_UPDATE_SIGNING_KEY: ${{ secrets.WINDOWS_UPDATE_SIGNING_KEY }}
-        run: ./installer/windows/sign-manifest.ps1 -Manifest out/update-manifest-worker.json
+        run: ./installer/windows/sign-manifest.ps1 -Manifest out/update-manifest-server.json, out/update-manifest-worker.json
 
       - name: Attach to the release
         env:
@@ -111,6 +124,9 @@ jobs:
         working-directory: out
         run: |
           $files = @(
+            "Vora-Server-Setup-$env:VERSION.exe",
+            'update-manifest-server.json',
+            'update-manifest-server.json.sig',
             "Vora-Worker-Setup-$env:VERSION.exe",
             'update-manifest-worker.json',
             'update-manifest-worker.json.sig')

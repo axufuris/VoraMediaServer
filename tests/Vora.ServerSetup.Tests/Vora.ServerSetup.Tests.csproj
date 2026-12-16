@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vora.ServerSetup\Vora.ServerSetup.csproj" />
+    <ProjectReference Include="..\..\src\Vora.Application\Vora.Application.csproj" />
+  </ItemGroup>
+
+</Project>

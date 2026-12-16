@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Vora.Transcoding.Hosting.Setup;
 using Vora.Transcoding.Workers;
 using Vora.Worker.Connection;
 using Vora.Worker.Setup;
@@ -155,14 +156,14 @@ public sealed class SetupCommandTests : IDisposable
     [InlineData("trustedinstaller", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464")]
     public void A_service_sid_is_derived_from_the_service_name(string name, string sid)
     {
-        ServicePlan.ServiceSid(name).Should().Be(sid);
+        ServiceSecurity.ServiceSid(name).Should().Be(sid);
     }
 
     [Fact]
     public void A_first_install_creates_both_services_and_an_upgrade_reconfigures_them()
     {
         var paths = new ServicePaths(@"C:\Program Files\Vora Worker", @"C:\ProgramData\Vora Worker");
-        var workerSid = ServicePlan.ServiceSid("VoraWorker");
+        var workerSid = ServiceSecurity.ServiceSid("VoraWorker");
 
         var fresh = ServicePlan.Services(paths, workerExists: false, updateExists: false);
         fresh[0].Arguments.Should().Equal(
@@ -191,7 +192,7 @@ public sealed class SetupCommandTests : IDisposable
 
         folders[0].Arguments.Should().Equal(
             @"C:\ProgramData\Vora Worker", "/inheritance:r", "/grant:r",
-            "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", $"*{ServicePlan.ServiceSid("VoraWorker")}:(OI)(CI)M", "*S-1-5-21-1-2-3-1001:(OI)(CI)M", "/Q");
+            "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", $"*{ServiceSecurity.ServiceSid("VoraWorker")}:(OI)(CI)M", "*S-1-5-21-1-2-3-1001:(OI)(CI)M", "/Q");
         folders[1].Arguments.Should().Equal(@"C:\ProgramData\Vora Worker\logs", "/grant", "*S-1-5-32-545:(OI)(CI)RX", "/Q");
         ServicePlan.Folders(paths, null)[0].Arguments.Should().HaveCount(7);
         ServicePlan.StartWorker().AcceptedExitCodes.Should().Equal(0, 1056);

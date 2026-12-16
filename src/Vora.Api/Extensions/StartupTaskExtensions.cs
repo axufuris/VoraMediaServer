@@ -16,31 +16,41 @@ public static class StartupTaskExtensions
 {
     public static async Task RunVoraStartupTasksAsync(this WebApplication app)
     {
-        if (app.Environment.IsEnvironment("Testing"))
+        if (VoraHostOptions.StartupTasksRunAtHostStart)
         {
             return;
         }
 
-        EnterChildProcessJob(app);
-        await MigrateDatabaseAsync(app);
-        await EnsureServerSettingsAsync(app);
-        await CheckStorageFoldersAsync(app);
-        await SeedPluginSettingsFromEnvironmentAsync(app);
-        await MoveLibrariesOffRetiredRatingsProvidersAsync(app);
-        await RefreshSeasonRatingsAsync(app);
-        await RemoveUnwantedLinkedVideosAsync(app);
-        await RefreshVoraPosterAddressesAsync(app);
-        await PreloadIptvEpgCacheAsync(app);
+        await RunAsync(app.Services, app.Environment);
     }
 
-    private static void EnterChildProcessJob(WebApplication app)
+    internal static async Task RunAsync(IServiceProvider services, IHostEnvironment environment)
+    {
+        if (environment.IsEnvironment("Testing"))
+        {
+            return;
+        }
+
+        EnterChildProcessJob(services);
+        await MigrateDatabaseAsync(services);
+        await EnsureServerSettingsAsync(services);
+        await CheckStorageFoldersAsync(services);
+        await SeedPluginSettingsFromEnvironmentAsync(services);
+        await MoveLibrariesOffRetiredRatingsProvidersAsync(services);
+        await RefreshSeasonRatingsAsync(services);
+        await RemoveUnwantedLinkedVideosAsync(services);
+        await RefreshVoraPosterAddressesAsync(services);
+        await PreloadIptvEpgCacheAsync(services);
+    }
+
+    private static void EnterChildProcessJob(IServiceProvider services)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        var logger = app.Services.GetRequiredService<ILogger<Program>>();
+        var logger = services.GetRequiredService<ILogger<Program>>();
         foreach (var leftover in ChildProcessJob.EndLeftoverTools(AppContext.BaseDirectory))
         {
             logger.LogWarning("Ended {Process}, left running by an earlier run of Vora.", leftover);
@@ -52,9 +62,9 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task RefreshVoraPosterAddressesAsync(WebApplication app)
+    private static async Task RefreshVoraPosterAddressesAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         try
         {
@@ -66,9 +76,9 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task MoveLibrariesOffRetiredRatingsProvidersAsync(WebApplication app)
+    private static async Task MoveLibrariesOffRetiredRatingsProvidersAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         try
         {
@@ -80,9 +90,9 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task RefreshSeasonRatingsAsync(WebApplication app)
+    private static async Task RefreshSeasonRatingsAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         try
         {
@@ -94,9 +104,9 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task RemoveUnwantedLinkedVideosAsync(WebApplication app)
+    private static async Task RemoveUnwantedLinkedVideosAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         try
         {
@@ -112,15 +122,15 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task EnsureServerSettingsAsync(WebApplication app)
+    private static async Task EnsureServerSettingsAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISystemSettingsRepository>().GetSettingsForUpdateAsync();
     }
 
-    private static async Task CheckStorageFoldersAsync(WebApplication app)
+    private static async Task CheckStorageFoldersAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         try
         {
@@ -153,9 +163,9 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task SeedPluginSettingsFromEnvironmentAsync(WebApplication app)
+    private static async Task SeedPluginSettingsFromEnvironmentAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         try
         {
@@ -168,9 +178,9 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task MigrateDatabaseAsync(WebApplication app)
+    private static async Task MigrateDatabaseAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
         try
@@ -235,9 +245,9 @@ public static class StartupTaskExtensions
     // the same library — which is what put two "Scan Library" tasks in the queue
     // on every restart.
 
-    private static async Task PreloadIptvEpgCacheAsync(WebApplication app)
+    private static async Task PreloadIptvEpgCacheAsync(IServiceProvider services)
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var epgService = scope.ServiceProvider.GetRequiredService<IIptvEpgService>();
         await epgService.LoadCacheIntoMemoryAsync();
     }

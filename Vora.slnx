@@ -13,6 +13,7 @@
       <Build />
       <Deploy />
     </Project>
+    <Project Path="src/Vora.ServerSetup/Vora.ServerSetup.csproj" />
     <Project Path="src/Vora.Updater/Vora.Updater.csproj" />
     <Project Path="src/Vora.Worker/Vora.Worker.csproj" />
   </Folder>
@@ -21,6 +22,7 @@
     <Project Path="tests/Vora.Application.Tests/Vora.Application.Tests.csproj" />
     <Project Path="tests/Vora.Domain.Tests/Vora.Domain.Tests.csproj" />
     <Project Path="tests/Vora.Infrastructure.Tests/Vora.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Vora.ServerSetup.Tests/Vora.ServerSetup.Tests.csproj" />
     <Project Path="tests/Vora.Updater.Tests/Vora.Updater.Tests.csproj" />
     <Project Path="tests/Vora.Worker.Tests/Vora.Worker.Tests.csproj" />
   </Folder>

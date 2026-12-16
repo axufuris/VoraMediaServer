@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 
-namespace Vora.Worker.Setup;
+namespace Vora.Transcoding.Hosting.Setup;
 
 [SupportedOSPlatform("windows")]
 internal static class ServiceAccounts
@@ -11,7 +11,29 @@ internal static class ServiceAccounts
     public const string ServiceLogonRight = "SeServiceLogonRight";
 
     private const uint ScManagerConnect = 0x0001;
+    private const uint ServiceQueryStatus = 0x0004;
     private const uint ServiceChangeConfig = 0x0002;
+
+    public static bool Exists(string serviceName)
+    {
+        var manager = OpenSCManagerW(null, null, ScManagerConnect);
+        if (manager == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+        try
+        {
+            var service = OpenServiceW(manager, serviceName, ServiceQueryStatus);
+            if (service != IntPtr.Zero)
+            {
+                CloseServiceHandle(service);
+                return true;
+            }
+            var error = Marshal.GetLastWin32Error();
+            return error == ServiceSecurity.DoesNotExist ? false : throw new Win32Exception(error);
+        }
+        finally
+        {
+            CloseServiceHandle(manager);
+        }
+    }
     private const uint ServiceNoChange = 0xFFFFFFFF;
     private const uint PolicyCreateAccount = 0x00000010;
     private const uint PolicyLookupNames = 0x00000800;

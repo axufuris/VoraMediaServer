@@ -22,19 +22,12 @@ foreach ($tool in @('ffmpeg.exe', 'ffprobe.exe')) {
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $deps = Read-Dependencies $Dependencies
 $stage = Join-Path ([System.IO.Path]::GetDirectoryName($Output)) 'worker-stage'
-foreach ($folder in @($stage, $Output)) {
-    if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
-    New-Item -ItemType Directory -Path $folder | Out-Null
-}
+if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+New-Item -ItemType Directory -Path $stage | Out-Null
+New-Item -ItemType Directory -Path $Output -Force | Out-Null
+Remove-Item -Path (Join-Path $Output 'Vora-Worker-Setup-*.exe'), (Join-Path $Output 'update-manifest-worker.json') -ErrorAction SilentlyContinue
 
-$inno = Join-Path ([System.IO.Path]::GetDirectoryName($Output)) "tools\inno-$($deps.innoSetup.version)"
-$iscc = Join-Path $inno 'ISCC.exe'
-if (-not (Test-Path -LiteralPath $iscc)) {
-    $setup = Get-VerifiedDownload 'Inno Setup' $deps.innoSetup $Downloads
-    Write-Host "Installing Inno Setup $($deps.innoSetup.version) for this user into $inno"
-    $installed = Invoke-Tool $setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', '/NOICONS', "/DIR=$inno") -TimeoutSeconds 300
-    if ($installed.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $iscc)) { throw "Installing Inno Setup failed ($($installed.ExitCode)): $($installed.Output)" }
-}
+$iscc = Install-InnoSetup $deps.innoSetup (Join-Path ([System.IO.Path]::GetDirectoryName($Output)) 'tools') $Downloads
 
 $publish = @('-c', 'Release', '-r', 'win-x64', '--self-contained', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
     '-p:DebugType=none', "-p:Version=$Version", '--nologo', '-v', 'q')
