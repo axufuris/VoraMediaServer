@@ -1,6 +1,6 @@
 # Windows self-update (planned)
 
-**Status: planned, not built.** Part of [`windows-installer.md`](windows-installer.md); reviewed against the code and redesigned on 2026-12-15 (the hand-off to the installer, the backup, the worker). A Windows server can find a new release, show it in Admin, and apply it with one click; automatic updating is an opt-in setting. A Windows [transcode worker](windows-worker.md) updates itself to its server's version. Docker has none of this: it keeps `docker pull`, and the feature is absent there, not just hidden.
+**Status: being built.** The signed manifest and the update service are built (step 7b); nothing downloads or offers an update yet. Part of [`windows-installer.md`](windows-installer.md); reviewed against the code and redesigned on 2026-12-15 (the hand-off to the installer, the backup, the worker). A Windows server can find a new release, show it in Admin, and apply it with one click; automatic updating is an opt-in setting. A Windows [transcode worker](windows-worker.md) updates itself to its server's version. Docker has none of this: it keeps `docker pull`, and the feature is absent there, not just hidden.
 
 ## Decisions
 
@@ -23,7 +23,7 @@
    3. Check free disk space for the download, the snapshot and the install, with room to spare.
    4. **Snapshot the database**: `pg_dump --format=custom` of Vora's database with the bundled `pg_dump.exe` into `updates\`, plus a normal Vora backup (`BackupManager.CreateBackupAsync`). The Vora backup alone is not enough: it holds configuration and user data by design and leaves out media rows and derived data ([`backups.md`](backups.md)), so it cannot undo a failed migration. With *Use my own PostgreSQL* the dump is skipped and the card says the admin's own database backups are the safety net. No snapshot, no update.
    5. Download the installer, manifest and signature to `updates\`, check the installer's size and SHA-256 against the signed manifest.
-   6. Write `updates\request.json` (product, version, file names) and start the `VoraUpdate` service. Tell the admin pages *Updating…* over SignalR (a new `IClientNotifier` method to the admin group on `VoraHub`).
+   6. Write `updates\request.json` (`UpdateRequest`: product and version only; the file names follow from them, `UpdateProducts`) and start the `VoraUpdate` service. Tell the admin pages *Updating…* over SignalR (a new `IClientNotifier` method to the admin group on `VoraHub`).
 4. **After.** The new service writes `update-result.json` (version, time, success). Admin shows it on the next load, and how many Docker workers are now on the old version (Windows workers follow by themselves).
 
 ## The update service
@@ -31,9 +31,12 @@
 A service cannot replace its own files while it runs, and the `Vora` account (a virtual account by default) has no right to run anything as an administrator. So each installer registers an update service of its own, **`VoraUpdate`** for the server and **`VoraWorkerUpdate`** for the worker (the same program from each product's `updater\` folder, so uninstalling one product never breaks the other): manual start, Local System, its service DACL allowing only its product's service account to start it. It is not running between updates.
 
 When started it:
-1. Reads `request.json`, copies the manifest, signature and installer into `updates\verified\` (ACL: SYSTEM and Administrators only), and checks the **copy**: the signature against its own built-in key, the product, the version rules and the SHA-256. Checking the copy closes the gap between check and use, since the service account can write `updates\`. A request that fails any check is logged and dropped.
-2. Starts the installer from `verified\` with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<updates\install.log>`, detached, and stops. It runs outside the server's job object, so stopping the server cannot take the installer down.
-3. The installer stops `Vora`, then `VoraPostgres` (its binaries are replaced too and Windows will not replace a running file), replaces the program files including `updater\`, keeps `ProgramData\Vora`, and starts `VoraPostgres`, then `Vora`. Migrations run on start, as in Docker.
+**Built (step 7b):** `src/Vora.Updater` (`Vora.Updater.exe --product server|worker --updates <folder> --service`), on the shared checks in `Vora.Transcoding/Updates`. Proved as a service under Local System on Windows 11: a signed request installed, a changed installer refused with exit code 1.
+
+1. Reads `request.json` and deletes it, so a request is used once. The request must name the updater's own product.
+2. Copies the manifest, signature and installer into a fresh folder under `C:\Windows\SystemTemp\VoraUpdate\` (`VoraWorkerUpdate\` for the worker; `<UTC stamp>-<version>`), and checks the **copy**: the signature against its own built-in key, the product, the version rules and the SHA-256 (`UpdateVerifier`). Only the first 64 KB of a manifest or signature are read, and an installer is never copied past the size the signed manifest gives. The folder is created with an ACL of SYSTEM and Administrators only (`SecureFolder`), inside Local System's own temp folder, because the service account can write `updates\` and could otherwise swap a file or plant a link between the check and the start. A request that fails any check is logged and dropped; the last three folders are kept.
+3. Starts the installer from that folder with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<that folder>\install.log`, detached, and stops with exit code 0 (1 for a refusal, which the service control manager records). It runs outside the server's job object, so stopping the server cannot take the installer down. Its own log is `updater.log` beside those folders. Both logs sit with the copies, out of the service account's reach, for the same reason.
+4. The installer stops `Vora`, then `VoraPostgres` (its binaries are replaced too and Windows will not replace a running file), replaces the program files including `updater\`, keeps `ProgramData\Vora`, and starts `VoraPostgres`, then `Vora`. Migrations run on start, as in Docker.
 
 A file the service downloads has no mark of the web, so SmartScreen does not prompt. The unsigned installer is not an obstacle to updating.
 
@@ -43,9 +46,10 @@ A worker must run exactly its server's version, so it does not check GitHub for 
 
 ## The signature
 
-- CI writes one manifest per product per release, `update-manifest-server.json` and `update-manifest-worker.json`: `{ product, version, file, size, sha256, notes, minFrom }`, and signs each with an **ECDSA P-256 / SHA-256** key held as a protected-environment secret of the release workflow. `openssl dgst -sha256 -sign` makes the signature; .NET verifies it with `ECDsa.VerifyData(..., DSASignatureFormat.Rfc3279DerSequence)`, which needs no extra package.
+- CI writes one manifest per product per release, `update-manifest-server.json` and `update-manifest-worker.json`: `{ product, version, file, size, sha256, notes, minFrom }`, and signs each with an **ECDSA P-256 / SHA-256** key. The private key is the secret `WINDOWS_UPDATE_SIGNING_KEY` (PKCS#8 PEM) of the repository's `windows-release` environment, which only `v*` tags can deploy from; Andy holds a copy offline. `openssl dgst -sha256 -sign` makes the signature (`<manifest>.sig`, DER); .NET verifies it with `ECDsa.VerifyData(..., DSASignatureFormat.Rfc3279DerSequence)`, which needs no extra package (`UpdateSignature`; a test checks a manifest `openssl dgst` signed).
+- The manifest is checked by `UpdateVerifier`: signature, then product, a plain `X.Y.Z` version (`ReleaseVersion`; no pre-releases), the installer named as its product's pattern (`Vora-Setup-X.Y.Z.exe`, `Vora-Worker-Setup-X.Y.Z.exe`), then newer than the install and `minFrom` for the server, or exactly the version asked for the worker; size and SHA-256 of the installer last.
 - Signing the manifest, not just the file, is what stops a replayed old release, a swapped file name or a worker installer fed to the server. `minFrom` lets a release say "update through 1.6 first" when a migration needs it.
-- The public key is a constant in the server, the worker and the update service. A new key is introduced by a release the old key signed. If the private key is ever exposed, ship a release signed by the old key that carries the new one, and revoke the secret.
+- The public key is a constant (`UpdateSignature.VoraPublicKey` in `Vora.Transcoding`) the server, the worker and the update service share. A new key is introduced by a release the old key signed. If the private key is ever exposed, ship a release signed by the old key that carries the new one, and revoke the secret.
 - Each side downloads from one fixed repository and asset-name pattern. No endpoint accepts a URL. A fork changes both the repository and the key; they are settings for that and for tests, in the config file only the installer and administrators can write.
 - Why it matters: the update service runs the installer as Local System. A checksum from the same release catches a corrupt download but not a compromised release.
 
