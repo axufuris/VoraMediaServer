@@ -82,6 +82,29 @@ afterEach(() => {
 });
 
 describe('CollectionsPage library tabs', () => {
+    it('puts the library tabs in the order of the sidebar, after Global', async () => {
+        mocks.getLibraries.mockResolvedValue([...libraries, library('family', 'Family', 'Movie')]);
+        renderPage(sidebar([
+            libraryEntry('movies', 'Movies', true),
+            libraryEntry('shows', 'Shows', true),
+            libraryEntry('family', 'Family', true),
+            libraryEntry('test-movies', 'Test Movies', true),
+            musicEntry(true),
+        ]));
+
+        await screen.findByRole('button', { name: 'Family' });
+
+        expect(tabNames()).toEqual(['Global', 'Movies', 'Shows', 'Family', 'Test Movies']);
+    });
+
+    it('puts libraries the sidebar does not list after it, movies before shows', async () => {
+        mocks.getLibraries.mockResolvedValue([...libraries, library('family', 'Family', 'Movie')]);
+        renderPage(sidebar([libraryEntry('shows', 'Shows', true), musicEntry(true)]));
+
+        await screen.findByRole('button', { name: 'Family' });
+
+        expect(tabNames()).toEqual(['Global', 'Shows', 'Family', 'Movies', 'Test Movies']);
+    });
     it('leaves out a library the profile unpinned from the sidebar', async () => {
         renderPage(sidebar([
             libraryEntry('movies', 'Movies', true),
