@@ -1,6 +1,6 @@
-# Windows transcode worker installer (planned)
+# Windows transcode worker installer
 
-**Status: being built; no installer yet.** Part of [`windows-installer.md`](windows-installer.md). Written 2026-12-15 against the worker as it is on `main` ([`distributed-transcoding.md`](distributed-transcoding.md)). The rows marked **Done** under *Changes to the worker's code* are in the code: the worker runs as a Windows service set up by hand. The installer, its pages and the updates are not built.
+**Status: the installer is built (step 7c); following the server's version (step 7d) is not.** Part of [`windows-installer.md`](windows-installer.md). Written 2026-12-15 against the worker as it is on `main` ([`distributed-transcoding.md`](distributed-transcoding.md)). The rows marked **Done** under *Changes to the worker's code* are in the code. `installer/windows/build-worker-installer.ps1 -Version X.Y.Z` builds `out\installers\Vora-Worker-Setup-X.Y.Z.exe` and its unsigned `update-manifest-worker.json` from `installer/windows/worker/VoraWorker.iss`.
 
 A Windows PC with a GPU (a gaming PC beside an Unraid or Linux server, say) runs the transcode worker as a Windows service instead of through Docker Desktop and WSL2. It does exactly what the worker image does: dials out to a Vora server, runs the transcodes the server sends it, uploads the segments. The server can be a Docker install or a Windows install; the server cannot tell the difference.
 
@@ -19,22 +19,28 @@ So the order of work builds the shared pieces with the worker as their first use
 
 | Where | What |
 |---|---|
-| `C:\Program Files\Vora Worker\` | the self-contained `win-x64` publish of `Vora.Worker` (with its `.exe` host), `tools\` (`ffmpeg.exe`, `ffprobe.exe` from the same jellyfin-ffmpeg build the server bundles), `updater\`. Read-only to the service. |
-| `C:\ProgramData\Vora Worker\` | `worker.json` (settings, below), `logs\`, `temp\` (the worker's `Vora:TempDirectory`), `updates\`. ACL: SYSTEM, Administrators, the service account. |
+| `C:\Program Files\Vora Worker\` | single-file self-contained `win-x64` publishes of `Vora.Worker.exe` and `updater\Vora.Updater.exe`, `tools\` (`ffmpeg.exe`, `ffprobe.exe` from the same jellyfin-ffmpeg build the server bundles), `licenses\` (Vora's AGPL, third-party notices with the ffmpeg source), and `setup\Vora-Worker-Setup.exe`, a copy of the installer for the Start Menu's settings entry. Read-only to the service. |
+| `C:\ProgramData\Vora Worker\` | `worker.json` (settings, below), `logs\`, `temp\` (the worker's `Vora:TempDirectory`), `updates\`. Inheritance cut; SYSTEM and Administrators full, `NT SERVICE\VoraWorker` modify (and the named user, if one runs it); `logs\` also readable by Users. |
 
-- **`VoraWorkerUpdate`** service: manual start, Local System, startable only by the `VoraWorker` account; runs only to install a verified update.
-- **`VoraWorker` service:** runs `Vora.Worker.exe run`; automatic (delayed) start; recovery restarts after 5 s, 30 s, 60 s. A bad setting is not a crash: the worker writes the reason and the file to fix to the Event Log and stops with exit 0, so recovery does not restart it (a restart cannot fix it). Started from a console it still exits 2, as in Docker.
-- **No firewall rule.** The worker only makes outbound connections (the SignalR hub, segment uploads, sources over HTTP); Windows allows outbound by default. Say so on the finish page, because people will look for a port to open.
-- Start Menu: Worker settings (re-runs the settings pages), View logs, Run the self-test (opens a console with `self-test`). Add/Remove Programs entry. Uninstall removes the service and program files and keeps `ProgramData\Vora Worker` unless *Delete settings and logs* is ticked.
+- **`VoraWorkerUpdate`** service: manual start, Local System, its security descriptor adds start and query for the `VoraWorker` service SID only (`UpdateServiceSecurity`); runs only to install a verified update.
+- **`VoraWorker` service:** runs `Vora.Worker.exe run`; automatic (delayed) start; recovery restarts after 5 s, 30 s, 60 s, reset after a day, also on a non-zero exit (`failureflag 1`); `sidtype unrestricted`, so its SID is in the token even under a named user and the ACLs above hold. A bad setting is not a crash: the worker writes the reason and the file to fix to the Event Log and stops with exit 0, so recovery does not restart it (a restart cannot fix it). Started from a console it still exits 2, as in Docker.
+- **No firewall rule.** The worker only makes outbound connections (the SignalR hub, segment uploads, sources over HTTP); Windows allows outbound by default. The finish page says so, because people will look for a port to open.
+- Start Menu: *Vora Worker settings* (runs the installer copy again: the pages come back with the saved values, a blank token keeps the saved one), *Vora Worker logs*, *Vora Worker self-test* (a console with `self-test`). Add/Remove Programs entry. Uninstall stops and deletes both services and the program files; an interactive uninstall asks whether to delete `ProgramData\Vora Worker` too (default no), a silent one keeps it.
+
+The installer does its work through the worker itself, so the logic is C# with tests rather than Pascal: `Vora.Worker.exe check-server` (the Check button), `write-settings` (merges `Key=Value` lines into `worker.json`'s `Vora` section, keeping other keys; the token from `VORA_SETUP_JOIN_TOKEN`, blank keeps the saved one; validated with the worker's own `RunSettings.Read` before a staged file replaces the old one) and `install-service` (creates or reconfigures both services, the account, *Log on as a service* for a named user through `LsaAddAccountRights`, the folder ACLs, then starts the worker). See `src/Vora.Worker/Setup/`.
 
 ## The setup pages
 
-1. **Server:** the server's address (`http://192.168.1.10:8080` or its HTTPS address) and the join token (masked; the server's `Workers__JoinToken`). **Check** calls the hub with the token and shows the answer the worker would get: joined, wrong token, wrong version (fine, see *Updates*), or unreachable.
-2. **This PC:** worker name (default: the computer name), GPU transcode slots (default 2), CPU transcode slots (default 0). **Test this PC** runs `Vora.Worker.exe self-test --json` and lists the GPUs that passed, so the user sees NVENC (or Quick Sync, AMF) working before finishing. A PC with no GPU that passes gets a warning: with 0 CPU slots it will never take a job.
-3. **Media:** *Read media from the server over the network* (default; no setup, works under any account) or *Read media from a share this PC can reach* with path mappings (`/media => \\nas\media`, one per line) and a named account with rights on the share. The worker already falls back to HTTP when a mapped file is missing or a different size (`JobInputs.Resolve`), so a wrong mapping costs speed, never playback. `JobInputs.Map` joins the mapping's target and the rest of the server's path and, on Windows, turns every `/` of a mapped path into `\` (`/media => //nas/media` and `/media => \\nas\media` both give `\\nas\media\movies\x.mkv`), so the log shows a path people recognise; a path no mapping covers is left as the server sent it.
+1. **Server:** the server's address (`http://192.168.1.10:8080` or its HTTPS address) and the join token (masked; the server's `Workers__JoinToken`). **Check** runs `check-server`, which registers with no GPUs and no slots and leaves at once (`ServerCheck`, 20 s limit), and shows the answer the worker would get: joined, wrong token, another version (fine, see *Updates*), transcode workers off on the server (a 404 from the hub), unreachable, or too many tries.
+2. **This PC:** worker name (default: the computer name), GPU transcode slots (default 2), CPU transcode slots (default 0). **Test this PC** runs `Vora.Worker.exe self-test` and shows its report, so the user sees NVENC (or Quick Sync, AMF) pass before finishing.
+3. **Media:** *From the server over the network* (default; no setup, works under any account) or *From a share this PC can reach* with path mappings (`/media => \\nas\media`, one per line), usually with a named account on page 4. The worker already falls back to HTTP when a mapped file is missing or a different size (`JobInputs.Resolve`), so a wrong mapping costs speed, never playback. `JobInputs.Map` joins the mapping's target and the rest of the server's path and, on Windows, turns every `/` of a mapped path into `\` (`/media => //nas/media` and `/media => \\nas\media` both give `\\nas\media\movies\x.mkv`), so the log shows a path people recognise; a path no mapping covers is left as the server sent it.
 4. **Run as:** the built-in service account (`NT SERVICE\VoraWorker`, default) or a named user (needed only for share access; the installer grants *Log on as a service*).
 
-The pages write `worker.json`; the join token is in it, which is why the folder's ACL leaves out ordinary users.
+The pages write `worker.json`; the join token is in it, which is why the folder's ACL leaves out ordinary users. Setup remembers the pages' values for the next run, never the token or the password.
+
+### Silent install
+
+`Vora-Worker-Setup-X.Y.Z.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SERVER=http://192.168.1.10:8080 /NAME=GAMING-PC /GPU=2 /CPU=0`, with the join token in the environment variable `VORA_SETUP_JOIN_TOKEN`. The token is not a parameter because Inno Setup writes its whole command line into its log. A silent run skips the pages' checks; `write-settings` refuses bad values, and the log says why. Without `/SERVER=` a silent run keeps the settings and the service account it finds, which is how an update installs; on a PC with no settings it sets the services up without starting the worker. A silent run always uses the built-in account on a new install.
 
 ## Updates: follow the server
 
@@ -62,6 +68,7 @@ Each one is a no-op unless the worker runs as a Windows service or on Windows. T
 | keep-awake | **Done (step 4):** not in `JobRunner` but the shared `KeepAwake` loop: every 30 s, a power request keeps the PC from sleeping on its idle timer while the job object has children, and is released when it has none (`SleepBlocker`; see the keep-awake row in [`windows-installer.md`](windows-installer.md)) |
 | `WorkerRegistrationResult`, `SignalRServerLink`, `WorkerJoinTokenHandler`, `ServerConnection` | **Done (step 7a):** the `ServerVersion` field, the version headers checked at connect (409 + `X-Vora-Server-Version`), the worker logging both versions and exiting 1. Still to come: the follow-the-server update |
 | `JobInputs.Map` | **Done (step 7a):** on Windows, a mapped path's separators become `\` |
+| `WorkerCommandLine`, `Setup/` | **Done (step 7c):** the `check-server`, `write-settings` and `install-service` commands the installer runs (`ServerCheck`, `SettingsWriter`, `ServicePlan`, `ServiceAccounts`, `ServiceInstaller`), tested in `Vora.Worker.Tests/Setup` and `Vora.Api.Tests/Workers/ServerCheckTests` |
 
 The GPU work (`GpuDeviceDiscovery`, `HostEnvironmentDetector`, `HardwareArguments`, `HardwareProbe`) is in [`windows-hardware.md`](windows-hardware.md) and lands once for both.
 
@@ -75,6 +82,8 @@ The GPU work (`GpuDeviceDiscovery`, `HostEnvironmentDetector`, `HardwareArgument
 ## Testing
 
 On clean VMs and on real GPUs: install, Check and Test pages with right and wrong values; NVIDIA, Intel and AMD each passing `self-test` **as a service** (session 0) under the built-in account and a named user; a job reading media over HTTP and over a mapped UNC share; stopping the service mid-job (the server takes the stream over, as `docker stop` does today); a killed `Vora.Worker.exe` leaving no ffmpeg behind; a server update pulling the worker along; a server restored to an older version pulling it back; sleep blocked while a job runs and allowed after; uninstall and reinstall keeping settings. Exit criterion per vendor, as for the server: Test hardware passes as a service and an SDR and an HDR film transcode on the worker with a seek and a failover.
+
+Tested on the development PC (Windows 11, RTX 5080) on 2026-12-16 against a local server from the QA image: a silent install with `/SERVER=` joined as `NT SERVICE\VoraWorker` from session 0 with NVENC and 10-bit HEVC passing; the services, recovery, SID type, update service descriptor and folder ACLs as above; a silent re-run kept the account and restarted the worker; a silent install with no settings left the worker stopped; uninstall removed both services and the program files and kept `ProgramData`. Not yet tried: the pages by hand, a named user, a share, Intel or AMD, a clean VM.
 
 ## Open questions
 
