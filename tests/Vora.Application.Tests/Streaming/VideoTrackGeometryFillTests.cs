@@ -76,4 +76,65 @@ public class VideoTrackGeometryFillTests
         VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(4, 3840, 1540, 24, null), new VideoStreamFacts(0, null, null, null, null)]).Should().BeEmpty();
         part.VideoTracks[0].Width.Should().BeNull();
     }
+
+    private static MediaPartStreamInfoDto Trailer(string container, string codec = "hevc", string? codecTag = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        FilePath = $"/movies/minions-trailer.{container}",
+        Container = container,
+        VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), StreamIndex = 0, Codec = codec, CodecTag = codecTag, Width = 1920, Height = 1080 }],
+    };
+
+    [Fact]
+    public void An_hevc_track_in_mp4_scanned_before_marks_were_stored_is_read_again()
+    {
+        VideoTrackGeometryFill.IsMissing(Trailer("mp4")).Should().BeTrue();
+        VideoTrackGeometryFill.IsMissing(Trailer("m4v")).Should().BeTrue();
+        VideoTrackGeometryFill.IsMissing(Trailer("mov")).Should().BeTrue();
+        VideoTrackGeometryFill.IsMissing(Trailer("mp4", codecTag: "hev1")).Should().BeFalse();
+        VideoTrackGeometryFill.IsMissing(Trailer("mp4", codecTag: "")).Should().BeFalse();
+        VideoTrackGeometryFill.IsMissing(Trailer("mkv")).Should().BeFalse();
+        VideoTrackGeometryFill.IsMissing(Trailer("mp4", codec: "h264")).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Stores_the_mark_the_probe_found()
+    {
+        var part = Trailer("mp4");
+
+        var updates = VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, 1920, 1080, 23.976, null, CodecTag: "hev1")]);
+
+        var track = part.VideoTracks[0];
+        updates.Should().Equal(new VideoTrackGeometry(track.Id, 1920, 1080, 23.976, null, null, "hev1"));
+        track.CodecTag.Should().Be("hev1");
+        VideoTrackGeometryFill.IsMissing(part).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_track_the_probe_found_no_mark_on_is_not_read_again_on_every_play()
+    {
+        var part = Trailer("mp4");
+
+        VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, 1920, 1080, 23.976, null)]).Single().CodecTag.Should().BeEmpty();
+        VideoTrackGeometryFill.IsMissing(part).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Stores_the_mark_even_when_the_probe_could_not_read_the_size()
+    {
+        var part = Trailer("mp4");
+
+        var updates = VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, null, null, null, null, CodecTag: "hev1")]);
+
+        updates.Single().Should().Be(new VideoTrackGeometry(part.VideoTracks[0].Id, 1920, 1080, null, null, null, "hev1"));
+    }
+
+    [Fact]
+    public void Keeps_a_mark_already_stored()
+    {
+        var part = Trailer("mp4", codecTag: "hvc1");
+        part.VideoTracks[0].Width = null;
+
+        VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, 1920, 1080, 24, null, CodecTag: "hev1")]).Single().CodecTag.Should().Be("hvc1");
+    }
 }

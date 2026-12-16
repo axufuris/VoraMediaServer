@@ -107,6 +107,8 @@ public static class MatrixRules
             (s, o) => s.Situation.GpuKeepsHdr && o.VideoConverted && o.Version.Hdr == "HDR10" && !s.Situation.BurnsSubtitleIn
                 && s.Client.ShowsHdr("HDR10") && s.Client.Video.Contains("hevc") && s.Client.HlsCarries("hevc") && s.Client.BitDepth >= 10
                 && o.OutputHdr != "HDR10"),
+        Rule("An Apple player is never sent HEVC marked hev1 in MP4 as the file, which its player refuses",
+            (s, o) => o.Strategy == StreamStrategy.DirectPlay && o.Version.AppleRefuses(s.Client)),
         Rule("No choice between different kinds of outcome is decided by fewer than ten points",
             (_, o) => o.Margin < KnifeEdge),
     ];
@@ -209,6 +211,7 @@ public static class MatrixRules
 
     private static bool NeedsServerStream(MatrixVersion version, MatrixTrack track, MatrixScenario s) =>
         !s.Client.Containers.Contains(version.Container)
+        || version.AppleRefuses(s.Client)
         || (!s.Client.SwitchesTracks && !(track == version.Default && version.EveryPlayerStartsOnDefault));
 
     private static bool AudioMustConvert(MatrixVersion version, MatrixTrack track, MatrixScenario s) =>

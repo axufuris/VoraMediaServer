@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261216010115_ChangesSinceInitial")]
+    [Migration("20261216014856_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -2319,6 +2319,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("Codec")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<string>("CodecTag")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
 
                     b.Property<int?>("DolbyVisionProfile")
                         .HasColumnType("integer");

@@ -300,7 +300,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             }
 
             var incomingVideo = analysis.VideoTracks.Select(v => new MediaVideoTrack
-            { StreamIndex = v.StreamIndex, Codec = v.Codec, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
+            { StreamIndex = v.StreamIndex, Codec = v.Codec, CodecTag = v.CodecTag, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
 
             var probedBefore = part.LastAnalyzedAt != null || part.Duration != null;
             if (probedBefore && PartTimeline.Unchanged(part, analysis.Duration, incomingVideo))

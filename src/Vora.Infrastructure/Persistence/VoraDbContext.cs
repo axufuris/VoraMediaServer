@@ -467,6 +467,7 @@ public class VoraDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Codec).HasMaxLength(32);
+            entity.Property(e => e.CodecTag).HasMaxLength(8);
             entity.Property(e => e.Profile).HasMaxLength(64);
             entity.Property(e => e.HdrType).HasMaxLength(32);
         });

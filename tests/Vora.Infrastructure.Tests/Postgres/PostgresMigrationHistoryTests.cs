@@ -2358,4 +2358,44 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).LanDiscoveryEnabled.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task A_database_on_the_server_id_migration_gains_the_sample_entry_of_its_video_tracks_left_to_be_read_on_play()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var trackId = Guid.NewGuid();
+        await legacy.BuildServerIdStateAsync(async db =>
+        {
+            var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"] };
+            var movie = new Movie { Title = "Minions", LibraryId = library.Id };
+            var part = new MediaPart { FilePath = "/movies/minions-trailer.mp4", Container = "mp4", MediaItemId = movie.Id };
+            var track = new MediaVideoTrack { Id = trackId, MediaPartId = part.Id, Codec = "hevc", Width = 1920, Height = 1080 };
+            db.AddRange(library, movie, part, track);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "MediaVideoTracks", cancellationToken)).Should().NotContain("CodecTag").And.Contain("DolbyVisionProfile");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            var track = await after.Set<MediaVideoTrack>().AsNoTracking().SingleAsync(t => t.Id == trackId, cancellationToken);
+            track.CodecTag.Should().BeNull();
+            track.Width.Should().Be(1920);
+            await after.Database.ExecuteSqlAsync($"UPDATE \"MediaVideoTracks\" SET \"CodecTag\" = 'hev1' WHERE \"Id\" = {trackId}", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<MediaVideoTrack>().AsNoTracking().SingleAsync(t => t.Id == trackId, cancellationToken)).CodecTag.Should().Be("hev1");
+    }
 }

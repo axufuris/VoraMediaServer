@@ -168,7 +168,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
                 var index = stream.TryGetProperty("index", out var indexProperty) ? indexProperty.GetInt32() : 0;
                 if (roles.IsCoverImage(index)) continue;
                 var geometry = VideoGeometry.Read(stream);
-                facts.Add(new VideoStreamFacts(index, geometry.Width, geometry.Height, geometry.FrameRate, HdrClassifier.Classify(stream), HdrClassifier.DolbyVisionProfile(stream)));
+                facts.Add(new VideoStreamFacts(index, geometry.Width, geometry.Height, geometry.FrameRate, HdrClassifier.Classify(stream), HdrClassifier.DolbyVisionProfile(stream), SampleEntryTag.Read(stream)));
             }
             return facts;
         }
@@ -612,6 +612,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
 
                         videoTrack.HdrType = HdrClassifier.Classify(stream);
                         videoTrack.DolbyVisionProfile = HdrClassifier.DolbyVisionProfile(stream);
+                        videoTrack.CodecTag = SampleEntryTag.Read(stream) ?? string.Empty;
                         var geometry = VideoGeometry.Read(stream);
                         videoTrack.Width = geometry.Width;
                         videoTrack.Height = geometry.Height;
