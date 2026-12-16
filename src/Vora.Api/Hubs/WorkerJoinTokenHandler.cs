@@ -5,6 +5,7 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Vora.Api.Extensions;
+using Vora.Application.Logging;
 using Vora.Application.Workers;
 using Vora.Transcoding.Workers;
 
@@ -48,7 +49,7 @@ public sealed class WorkerJoinTokenHandler(
             if (versionRefusal is not null)
             {
                 _versionRefusal = versionRefusal;
-                Logger.LogWarning("Refused a transcode worker from {Address}: {Reason}", address, versionRefusal);
+                Logger.LogWarning("Refused a transcode worker from {Address}: {Reason}", address, LogValue.SingleLine(versionRefusal));
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
 
