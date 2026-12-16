@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Vora.Infrastructure.Processes;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Transcoding;
 
@@ -13,7 +14,7 @@ internal static class SourceDuration
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = ToolPaths.Ffprobe,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true

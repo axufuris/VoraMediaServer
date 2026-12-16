@@ -6,6 +6,7 @@ using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Infrastructure.Analysis;
 using Vora.Infrastructure.Processes;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Transcoding;
 
@@ -39,7 +40,7 @@ public sealed class TimeshiftVideo : ITimeshiftVideo
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = ToolPaths.Ffprobe,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true

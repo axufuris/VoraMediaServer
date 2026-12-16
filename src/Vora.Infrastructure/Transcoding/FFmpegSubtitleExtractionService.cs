@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Streaming;
 using Vora.Application.Subtitles;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Transcoding;
 
@@ -493,7 +494,7 @@ public class FFmpegSubtitleExtractionService : ISubtitleExtractionService
     {
         var startInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true

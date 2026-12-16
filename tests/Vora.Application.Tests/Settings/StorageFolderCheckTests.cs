@@ -52,4 +52,22 @@ public sealed class StorageFolderCheckTests : IDisposable
         problem.Folder.Should().Be(folder);
         problem.Reason.Should().NotBeNullOrWhiteSpace();
     }
+
+    [Fact]
+    public void TryCreate_makes_the_folder()
+    {
+        var folder = Path.Combine(_root, "logs", "today");
+
+        StorageFolderCheck.TryCreate(folder).Should().BeTrue();
+        Directory.Exists(folder).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TryCreate_reports_a_folder_it_cannot_make_instead_of_throwing()
+    {
+        var file = Path.Combine(_root, "a-file");
+        File.WriteAllText(file, "");
+
+        StorageFolderCheck.TryCreate(Path.Combine(file, "logs")).Should().BeFalse();
+    }
 }

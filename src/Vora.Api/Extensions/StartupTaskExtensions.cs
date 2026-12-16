@@ -156,6 +156,12 @@ public static class StartupTaskExtensions
         {
             var db = scope.ServiceProvider.GetRequiredService<VoraDbContext>();
 
+            await DatabaseStartupWait.UntilReachableAsync(
+                ct => db.Database.CanConnectAsync(ct),
+                DatabaseStartupWait.Limit,
+                DatabaseStartupWait.Interval,
+                () => logger.LogWarning("The database is not accepting connections yet. Waiting up to {Seconds} seconds for it before migrating.", (int)DatabaseStartupWait.Limit.TotalSeconds));
+
             // EF works out what to apply by reading __EFMigrationsHistory. On a
             // database that has never been migrated that table does not exist,
             // so the read fails and EF logs it at Error before going on to

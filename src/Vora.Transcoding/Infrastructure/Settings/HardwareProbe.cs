@@ -4,6 +4,7 @@ using Vora.Application.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Processes;
 using Vora.Infrastructure.Transcoding;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Settings;
 
@@ -52,7 +53,7 @@ internal sealed record ProbeOutcome(bool Success, string Detail, TimeSpan Elapse
     {
         var startInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true

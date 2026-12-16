@@ -1,12 +1,14 @@
-using Microsoft.Extensions.Logging;
 using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Vora.Application.Iptv.Dtos;
 using Vora.Application.Iptv.ViewModels;
+using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Application.Users;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Enums;
+using Vora.Transcoding;
 
 namespace Vora.Application.Iptv;
 
@@ -42,7 +44,6 @@ public class IptvManager : IIptvManager
 {
     public const string HttpClientName = "IptvHttpClient";
 
-    private const string DefaultTranscodeDirectory = "/transcode";
     private const string TimeshiftSubdirectory = TimeshiftCoordinator.TimeshiftSubdirectory;
     private const string PlaylistFileName = "index.m3u8";
     private const string SegmentFilePattern = "seg_%03d.ts";
@@ -854,7 +855,7 @@ public class IptvManager : IIptvManager
     private async Task<string> PrepareTimeshiftDirectoryAsync(Guid profileId)
     {
         var settings = await _repository.GetServerSettingsAsync();
-        var tempDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) ? DefaultTranscodeDirectory : settings.TranscoderTempDirectory;
+        var tempDir = TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
 
         var baseProfilePath = Path.Combine(tempDir, TimeshiftSubdirectory, profileId.ToString());
         Directory.CreateDirectory(baseProfilePath);
@@ -911,7 +912,7 @@ public class IptvManager : IIptvManager
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = "ffmpeg",
+                FileName = ToolPaths.Ffmpeg,
                 RedirectStandardInput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,

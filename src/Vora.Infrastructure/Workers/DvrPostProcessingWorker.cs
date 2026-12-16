@@ -1,9 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Iptv;
 using Vora.Application.Settings;
@@ -13,6 +13,7 @@ using Vora.Domain.Entities.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Processes;
 using Vora.Infrastructure.Transcoding;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Workers;
 
@@ -235,7 +236,7 @@ public class DvrPostProcessingWorker : BackgroundService
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -307,7 +308,7 @@ public class DvrPostProcessingWorker : BackgroundService
     {
         var comskipInfo = new ProcessStartInfo
         {
-            FileName = "comskip",
+            FileName = ToolPaths.Comskip,
             CreateNoWindow = true,
             UseShellExecute = false,
             WorkingDirectory = Path.GetDirectoryName(videoPath)

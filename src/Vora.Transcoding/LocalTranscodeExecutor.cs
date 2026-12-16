@@ -36,7 +36,7 @@ internal sealed class LocalTranscodeRun : ITranscodeRun
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = "ffmpeg",
+                FileName = ToolPaths.Ffmpeg,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,

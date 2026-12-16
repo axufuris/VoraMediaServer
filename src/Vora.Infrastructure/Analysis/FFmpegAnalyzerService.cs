@@ -1,14 +1,15 @@
-using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.Results;
 using Vora.Application.Settings;
 using Vora.Application.Subtitles;
 using Vora.Infrastructure.Processes;
 using Vora.Infrastructure.Transcoding;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Analysis;
 
@@ -61,7 +62,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = ToolPaths.Ffprobe,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -184,7 +185,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
 
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -239,7 +240,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
 
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = ToolPaths.Ffprobe,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -306,7 +307,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -384,7 +385,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -421,7 +422,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "fpcalc",
+            FileName = ToolPaths.Fpcalc,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -538,7 +539,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
 
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = ToolPaths.Ffprobe,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -675,7 +676,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = ToolPaths.Ffprobe,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true
@@ -835,7 +836,7 @@ public class FFmpegAnalyzerService : IMediaAnalyzerService
 
         var processInfo = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = ToolPaths.Ffmpeg,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true

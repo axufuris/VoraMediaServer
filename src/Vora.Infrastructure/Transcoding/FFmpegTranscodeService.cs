@@ -74,7 +74,7 @@ public class FFmpegTranscodeService : ITranscodeService
             await RecheckDynamicRangeAsync(sourceFilePath, decision, cancellationToken);
         }
 
-        var targetDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) ? outputDirectory : settings.TranscoderTempDirectory;
+        var targetDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) ? outputDirectory : TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
         if (!Directory.Exists(targetDir)) Directory.CreateDirectory(targetDir);
 
         var outputFileName = $"{decision.MediaItemId}.m3u8";
@@ -379,9 +379,7 @@ public class FFmpegTranscodeService : ITranscodeService
                 using var scope = _serviceProvider.CreateScope();
                 var settingsRepo = scope.ServiceProvider.GetRequiredService<ISystemSettingsRepository>();
                 var settings = await settingsRepo.GetSettingsAsync();
-                targetDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory)
-                    ? "/transcode"
-                    : settings.TranscoderTempDirectory;
+                targetDir = TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
             }
             await StopProcessAndCleanFilesAsync(mediaItemId, targetDir);
         }

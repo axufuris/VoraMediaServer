@@ -154,7 +154,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.MaxRemoteStreamBitrateMbps = request.MaxRemoteStreamBitrateMbps;
         settings.StreamingProfile = (StreamingProfile)request.StreamingProfile;
         settings.TranscodeQuality = request.TranscodeQuality;
-        settings.TranscoderTempDirectory = string.IsNullOrWhiteSpace(request.TranscoderTempDirectory) ? "/transcode" : request.TranscoderTempDirectory;
+        settings.TranscoderTempDirectory = string.IsNullOrWhiteSpace(request.TranscoderTempDirectory) ? TranscodeFolder.Default : request.TranscoderTempDirectory;
         settings.BackgroundX264Preset = request.BackgroundX264Preset;
         settings.EnableHdrToneMapping = request.EnableHdrToneMapping;
         settings.PreserveHdrInTranscodes = request.PreserveHdrInTranscodes;

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.Extensions.Hosting;
+using Vora.Application.Settings;
 
 namespace Vora.Application.Logging;
 
@@ -45,7 +46,7 @@ public sealed class LogFileSink : IHostedService, IDisposable
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(_options.Directory);
+        StorageFolderCheck.TryCreate(_options.Directory);
         _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _worker = Task.Run(() => RunAsync(_cts.Token));
         return Task.CompletedTask;

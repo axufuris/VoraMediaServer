@@ -8,7 +8,6 @@ namespace Vora.Infrastructure.Workers;
 
 public class TranscodeJanitorWorker : BackgroundService
 {
-    private const string DefaultTranscodeDirectory = "/transcode";
 
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan MaxIdleDuration = TimeSpan.FromMinutes(5);
@@ -62,9 +61,7 @@ public class TranscodeJanitorWorker : BackgroundService
         var settings = await settingsRepo.GetSettingsAsync();
         if (cancellationToken.IsCancellationRequested) return;
 
-        var tempDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory)
-            ? DefaultTranscodeDirectory
-            : settings.TranscoderTempDirectory;
+        var tempDir = TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
 
         await _transcodeService.ReapOrphanedTranscodeFilesAsync(tempDir, OrphanMaxAge);
     }

@@ -137,7 +137,7 @@ public class ServerSettingsVM
             InternetUploadSpeedMbps = s.InternetUploadSpeedMbps,
             MaxRemoteStreamBitrateMbps = s.MaxRemoteStreamBitrateMbps,
             TranscodeQuality = s.TranscodeQuality,
-            TranscoderTempDirectory = s.TranscoderTempDirectory,
+            TranscoderTempDirectory = OperatingSystem.IsWindows() ? TranscodeFolder.Resolve(s.TranscoderTempDirectory) : s.TranscoderTempDirectory,
             BackgroundX264Preset = s.BackgroundX264Preset,
             EnableHdrToneMapping = s.EnableHdrToneMapping,
             PreserveHdrInTranscodes = s.PreserveHdrInTranscodes,
