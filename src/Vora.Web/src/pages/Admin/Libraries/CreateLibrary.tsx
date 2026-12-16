@@ -74,7 +74,7 @@ export default function CreateLibrary() {
         useSeasonTitles: true,
         seasonsDisplay: 0,
         enableIntroDetection: false,
-        markerSource: 'ServerDetection',
+        markerSource: 'OnlinePreferred',
         findMarkersOnPlayback: false,
         localMetadataMode: 0,
         preferLocalArtwork: false,

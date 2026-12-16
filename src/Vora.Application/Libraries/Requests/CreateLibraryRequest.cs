@@ -28,6 +28,6 @@ public class CreateLibraryRequest
     public bool UseSeasonTitles { get; set; }
     public int SeasonsDisplay { get; set; }
     public bool EnableIntroDetection { get; set; }
-    public Vora.Domain.Enums.MarkerSource MarkerSource { get; set; } = Vora.Domain.Enums.MarkerSource.ServerDetection;
+    public Vora.Domain.Enums.MarkerSource MarkerSource { get; set; } = Vora.Domain.Enums.MarkerSource.OnlinePreferred;
     public bool FindMarkersOnPlayback { get; set; }
 }

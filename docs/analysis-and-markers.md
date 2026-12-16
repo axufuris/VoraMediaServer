@@ -16,7 +16,7 @@ Id (Guid), MediaItemId (Guid, FK + cascade), Type (enum string), Start (TimeSpan
 
 ## Detection pipeline
 
-Which of this runs for a library is its **Marker source**: this server only (the default), online first, or online only. Online markers from TheIntroDB and the way they merge with detected ones are in `docs/online-markers.md`.
+Which of this runs for a library is its **Marker source**: this server only, online first (the default for a new movie or TV library), or online only. Online markers from TheIntroDB and the way they merge with detected ones are in `docs/online-markers.md`.
 
 `MediaAnalyzerManager.TriggerMediaItemSilenceDetectionAsync` runs the pipeline. Trigger sources: schedule (`DetectionTrigger.OnSchedule` / `OnAdditionAndSchedule`), media-add hook, or an admin "Analyze media" click on the per-item page (always force-runs regardless of the trigger setting).
 

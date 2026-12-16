@@ -423,6 +423,45 @@ public class LibraryManagerTests
         saved?.EnableVideoPreviewThumbnails.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(LibraryType.Movie, MarkerSource.OnlinePreferred)]
+    [InlineData(LibraryType.TvShow, MarkerSource.OnlinePreferred)]
+    [InlineData(LibraryType.HomeVideo, MarkerSource.ServerDetection)]
+    [InlineData(LibraryType.Music, MarkerSource.ServerDetection)]
+    public async Task A_new_library_created_without_a_marker_source_looks_online_first_when_it_has_markers(LibraryType type, MarkerSource expected)
+    {
+        Domain.Entities.Library.MediaLibrary? saved = null;
+        _repo.CreateLibraryAsync(Arg.Do<Domain.Entities.Library.MediaLibrary>(l => saved = l)).Returns(Guid.NewGuid());
+
+        await _manager.CreateLibraryAsync(new CreateLibraryRequest { Name = "New", Type = type });
+
+        saved.Should().NotBeNull();
+        saved?.MarkerSource.Should().Be(expected);
+        saved?.FindMarkersOnPlayback.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_create_request_sent_without_a_marker_source_asks_online_first()
+    {
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+
+        var request = System.Text.Json.JsonSerializer.Deserialize<CreateLibraryRequest>("""{ "name": "Films", "type": "Movie", "folderPaths": ["/media/films"] }""", options);
+
+        request?.MarkerSource.Should().Be(MarkerSource.OnlinePreferred);
+    }
+
+    [Fact]
+    public async Task A_new_library_keeps_the_marker_source_it_was_sent()
+    {
+        Domain.Entities.Library.MediaLibrary? saved = null;
+        _repo.CreateLibraryAsync(Arg.Do<Domain.Entities.Library.MediaLibrary>(l => saved = l)).Returns(Guid.NewGuid());
+
+        await _manager.CreateLibraryAsync(new CreateLibraryRequest { Name = "Local", Type = LibraryType.Movie, MarkerSource = MarkerSource.ServerDetection });
+
+        saved?.MarkerSource.Should().Be(MarkerSource.ServerDetection);
+    }
+
     [Fact]
     public async Task A_new_tv_library_reads_episode_names_automatically()
     {

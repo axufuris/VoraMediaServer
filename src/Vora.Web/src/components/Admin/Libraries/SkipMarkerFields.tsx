@@ -54,6 +54,11 @@ export default function SkipMarkerFields({ source, serverId, onSourceChange, fin
                         </>
                     )}
                 </p>
+                {online && (
+                    <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">
+                        TheIntroDB is sent the title’s TMDB, TVDB or IMDb id, the season and episode numbers and the file’s length, never file names. Without an API key it allows 30 requests every 10 seconds and 2,000 title lookups a day.
+                    </p>
+                )}
                 {online && providerOn === false && (
                     <p role="alert" className="text-xs font-semibold text-[var(--vora-warning-text)] mt-1.5">
                         No marker provider is turned on, so this library gets no online markers. Turn one on on the {pluginsLink} page.

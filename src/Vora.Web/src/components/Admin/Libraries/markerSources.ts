@@ -17,7 +17,7 @@ export const MARKER_SOURCES: readonly MarkerSourceOption[] = [
     {
         value: 'OnlinePreferred',
         label: 'Online first, then this server',
-        help: 'Markers from marker providers such as TheIntroDB come first. This server only looks for an intro or credits no provider had.',
+        help: 'Markers from marker providers such as TheIntroDB come first. Anything not found, or not asked about yet, is detected on this server.',
     },
     {
         value: 'OnlineOnly',
