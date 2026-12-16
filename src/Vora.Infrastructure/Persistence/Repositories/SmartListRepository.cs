@@ -73,7 +73,7 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
         List<Guid>? popularOrder = null;
         if (sortBy == SmartListSortBy.Popular)
         {
-            popularOrder = await query.Select(m => m.Id).Take(maxItems).ToListAsync();
+            popularOrder = await PopularOrderAsync(query, maxItems);
             query = context.MediaItems.AsNoTracking().Where(m => popularOrder.Contains(m.Id));
         }
 
@@ -340,6 +340,41 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
             context.Set<Episode>().Any(e => e.Season.TvShowId == m.Id && userSessions.Any(s => s.MediaItemId == e.Id)));
     }
 
+    private async Task<List<Guid>> PopularOrderAsync(IQueryable<MediaItem> query, int maxItems)
+    {
+        var viewers = await ViewersPerTitle().ToDictionaryAsync(v => v.TitleId, v => v.Viewers);
+        var viewedIds = viewers.Keys.ToList();
+        var viewed = await query
+            .Where(m => viewedIds.Contains(m.Id))
+            .Select(m => new { m.Id, m.ThirdPartyRating1 })
+            .ToListAsync();
+
+        var order = viewed
+            .OrderByDescending(m => viewers[m.Id])
+            .ThenByDescending(m => m.ThirdPartyRating1.HasValue)
+            .ThenByDescending(m => m.ThirdPartyRating1)
+            .ThenBy(m => m.Id)
+            .Select(m => m.Id)
+            .Take(maxItems)
+            .ToList();
+
+        if (order.Count < maxItems)
+        {
+            order.AddRange(await ByRating(query.Where(m => !viewedIds.Contains(m.Id)))
+                .Select(m => m.Id)
+                .Take(maxItems - order.Count)
+                .ToListAsync());
+        }
+
+        return order;
+    }
+
+    private static IQueryable<MediaItem> ByRating(IQueryable<MediaItem> query) =>
+        query
+            .OrderByDescending(m => m.ThirdPartyRating1.HasValue)
+            .ThenByDescending(m => m.ThirdPartyRating1)
+            .ThenBy(m => m.Id);
+
     private IQueryable<TitleViewers> ViewersPerTitle() =>
         context.StreamSessions
             .Where(s => s.ExtraId == null && s.UserProfileId != null)
@@ -369,14 +404,7 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
             case SmartListSortBy.TitleAsc:
                 return query.OrderBy(m => m.SortTitle ?? m.Title).ThenBy(m => m.Id);
             case SmartListSortBy.Popular:
-                return query
-                    .GroupJoin(ViewersPerTitle(), m => m.Id, v => v.TitleId, (m, v) => new { Item = m, Viewers = v })
-                    .SelectMany(x => x.Viewers.Select(v => (int?)v.Viewers).DefaultIfEmpty(), (x, viewers) => new { x.Item, Viewers = viewers ?? 0 })
-                    .OrderByDescending(x => x.Viewers)
-                    .ThenByDescending(x => x.Item.ThirdPartyRating1.HasValue)
-                    .ThenByDescending(x => x.Item.ThirdPartyRating1)
-                    .ThenBy(x => x.Item.Id)
-                    .Select(x => x.Item);
+                return ByRating(query);
             case SmartListSortBy.MostWatched:
                 if (!profileId.HasValue) return query.OrderByDescending(m => m.LastContentAddedAt ?? m.AddedAt);
                 var pid = profileId.Value;
