@@ -21,6 +21,8 @@ public class SilenceDetectionParameters
     // tail (credits/preview). Ignored on a single full-file pass.
     public bool SkipHeadWindow { get; set; }
 
+    public bool SkipTailWindow { get; set; }
+
     public HardwareAccelerator? HardwareDecoder { get; set; }
 }
 

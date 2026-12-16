@@ -688,6 +688,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             HeadWindowEndSeconds = decodeBeforeIntro && knownIntro is { } intro && headEnd is { } end ? Math.Min(end, intro.Start.TotalSeconds) : headEnd,
             TailWindowStartSeconds = tailStart,
             SkipHeadWindow = !detectIntro || (useFingerprintIntro && !decodeBeforeIntro),
+            SkipTailWindow = !detectCredits,
             HardwareDecoder = settings.UseHardwareAcceleration && settings.AnalyzeUseHardwareDecode
                 ? await _hardware.ResolveAsync(settings.HardwareAccelerationType, settings.HardwareTranscodingDevice, cancellationToken)
                 : null

@@ -249,6 +249,16 @@ public class OnlineMarkerManager : IOnlineMarkerManager
         var online = OnlineMarkerMerge.FromSegments(segments, target.Duration).Where(m => target.Wants(m.Type)).ToList();
         if (online.Count == 0 && unavailable) return OnlineMarkerOutcome.Unavailable;
 
+        var title = Path.GetFileName(target.FilePath) ?? mediaItemId.ToString();
+        if (online.Count > 0)
+        {
+            _logger.LogInformation("Online markers for {Title}: {Types}.", title, string.Join(", ", online.Select(m => m.Type)));
+        }
+        else
+        {
+            _logger.LogInformation("No online markers for {Title}.", title);
+        }
+
         if (online.Count > 0)
         {
             var stored = await _mediaRepository.GetMarkersAsync(mediaItemId);

@@ -97,12 +97,24 @@ public class MediaAnalyzerOnlineSourceTests
         await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
 
         _assembler.Received(1).Assemble(Arg.Is<MarkerAssemblerInput>(i => !i.DetectIntro && i.DetectCredits));
-        await _analyzer.Received(1).AnalyzeSilenceDetectionsAsync(File, Arg.Is<SilenceDetectionParameters>(p => p.SkipHeadWindow), Arg.Any<CancellationToken>());
+        await _analyzer.Received(1).AnalyzeSilenceDetectionsAsync(File, Arg.Is<SilenceDetectionParameters>(p => p.SkipHeadWindow && !p.SkipTailWindow), Arg.Any<CancellationToken>());
         await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
             ms.Count() == 2
             && ms.Single(m => m.Type == MarkerType.Intro).Origin == MarkerOrigin.Online
             && ms.Single(m => m.Type == MarkerType.Intro).End == TimeSpan.FromSeconds(75)
             && ms.Single(m => m.Type == MarkerType.Credits).Origin == MarkerOrigin.Detected));
+    }
+
+    [Fact]
+    public async Task Online_credits_mean_only_the_opening_is_decoded()
+    {
+        Gate(MarkerSource.OnlinePreferred);
+        Stored(Online(MarkerType.Credits, 6500, 6960));
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        _assembler.Received(1).Assemble(Arg.Is<MarkerAssemblerInput>(i => i.DetectIntro && !i.DetectCredits));
+        await _analyzer.Received(1).AnalyzeSilenceDetectionsAsync(File, Arg.Is<SilenceDetectionParameters>(p => !p.SkipHeadWindow && p.SkipTailWindow), Arg.Any<CancellationToken>());
     }
 
     [Fact]
