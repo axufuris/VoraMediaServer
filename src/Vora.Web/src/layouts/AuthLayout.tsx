@@ -33,16 +33,21 @@ export default function AuthLayout({ title, subtitle, children }: AuthLayoutProp
                 }}
             >
                 <div className="text-center mb-8 flex flex-col items-center">
-                    <svg width="48" height="48" viewBox="0 0 64 64" className="mb-3" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="auth-v" x1="0.1" y1="0" x2="0.55" y2="1">
-                                <stop offset="0" stopColor="var(--vora-accent-text)" />
-                                <stop offset="1" stopColor="var(--vora-accent-500)" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M6 8 L18 8 L32 40 L46 8 L58 8 L32 60 Z" fill="url(#auth-v)" />
-                    </svg>
-                    <h1 className="text-3xl font-bold tracking-wider mb-2" style={{ color: 'var(--vora-accent-text)' }}>{title}</h1>
+                    <div className="flex items-center mb-3" role="img" aria-label="Vora">
+                        <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true">
+                            <defs>
+                                <linearGradient id="auth-v" x1="0.1" y1="0" x2="0.55" y2="1">
+                                    <stop offset="0" stopColor="var(--vora-accent-text)" />
+                                    <stop offset="1" stopColor="var(--vora-accent-500)" />
+                                </linearGradient>
+                            </defs>
+                            <path d="M6 8 L18 8 L32 40 L46 8 L58 8 L32 60 Z" fill="url(#auth-v)" />
+                        </svg>
+                        <span aria-hidden="true" className="text-4xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.02em' }}>ora</span>
+                    </div>
+                    {title === 'Vora'
+                        ? <h1 className="sr-only">Vora</h1>
+                        : <h1 className="text-2xl font-bold mb-2" style={{ color: 'var(--vora-text-primary)' }}>{title}</h1>}
                     <p className="text-sm" style={{ color: 'var(--vora-text-muted)' }}>{subtitle}</p>
                 </div>
                 {children}
