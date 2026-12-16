@@ -71,7 +71,7 @@ function AutomaticUpdates({ status, serverId, onSaved }: AutomaticUpdatesProps) 
         try {
             const answer = await serverUpdateService.saveAutomatic(draft, serverId);
             if (answer) onSaved(answer);
-        } catch (err: unknown) {
+        } catch (err) {
             await dialog.alert({ title: 'Automatic updates were not saved', message: errorDetail(err, 'The server refused the settings') });
         } finally {
             setSaving(false);
