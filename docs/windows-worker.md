@@ -1,6 +1,6 @@
 # Windows transcode worker installer (planned)
 
-**Status: planned, not built.** Part of [`windows-installer.md`](windows-installer.md). Written 2026-12-15 against the worker as it is on `main` ([`distributed-transcoding.md`](distributed-transcoding.md)). Nothing here is in the code yet.
+**Status: being built; no installer yet.** Part of [`windows-installer.md`](windows-installer.md). Written 2026-12-15 against the worker as it is on `main` ([`distributed-transcoding.md`](distributed-transcoding.md)). The rows marked **Done** under *Changes to the worker's code* are in the code: the worker runs as a Windows service set up by hand. The installer, its pages and the updates are not built.
 
 A Windows PC with a GPU (a gaming PC beside an Unraid or Linux server, say) runs the transcode worker as a Windows service instead of through Docker Desktop and WSL2. It does exactly what the worker image does: dials out to a Vora server, runs the transcodes the server sends it, uploads the segments. The server can be a Docker install or a Windows install; the server cannot tell the difference.
 
@@ -23,7 +23,7 @@ So the order of work builds the shared pieces with the worker as their first use
 | `C:\ProgramData\Vora Worker\` | `worker.json` (settings, below), `logs\`, `temp\` (the worker's `Vora:TempDirectory`), `updates\`. ACL: SYSTEM, Administrators, the service account. |
 
 - **`VoraWorkerUpdate`** service: manual start, Local System, startable only by the `VoraWorker` account; runs only to install a verified update.
-- **`VoraWorker` service:** runs `Vora.Worker.exe run`; automatic (delayed) start; recovery restarts after 5 s, 30 s, 60 s, except when it exits 2 (a bad setting), which it reports in the Event Log and stops on, since a restart cannot fix it.
+- **`VoraWorker` service:** runs `Vora.Worker.exe run`; automatic (delayed) start; recovery restarts after 5 s, 30 s, 60 s. A bad setting is not a crash: the worker writes the reason and the file to fix to the Event Log and stops with exit 0, so recovery does not restart it (a restart cannot fix it). Started from a console it still exits 2, as in Docker.
 - **No firewall rule.** The worker only makes outbound connections (the SignalR hub, segment uploads, sources over HTTP); Windows allows outbound by default. Say so on the finish page, because people will look for a port to open.
 - Start Menu: Worker settings (re-runs the settings pages), View logs, Run the self-test (opens a console with `self-test`). Add/Remove Programs entry. Uninstall removes the service and program files and keeps `ProgramData\Vora Worker` unless *Delete settings and logs* is ticked.
 
@@ -53,13 +53,13 @@ Each one is a no-op unless the worker runs as a Windows service or on Windows. T
 
 | Where | Change |
 |---|---|
-| `Vora.Worker.csproj` | `Microsoft.Extensions.Hosting.WindowsServices` (see *Effect on Docker*) |
-| `WorkerProgram` / `WorkerHost` | when `WindowsServiceHelpers.IsWindowsService()`: run `run` inside the host with `AddWindowsService()`, the service stop cancelling the same token `StopSignals` cancels today, and the exit code (0, 1, 2) passed back to the service control manager. The console and Docker path keep `StopSignals` (SIGINT, SIGTERM) as is. |
-| `WorkerHost.Build` | as a service, add `C:\ProgramData\Vora Worker\worker.json` as a configuration file (keys as today: `Vora:ServerUrl`, `Vora:JoinToken`, …) and a daily rolling file log in `logs\` (14 days). Console logging stays for Docker. |
+| `Vora.Worker.csproj` | **Done (step 4):** `Microsoft.Extensions.Hosting.WindowsServices` (see *Effect on Docker*) |
+| `WorkerProgram` / `WorkerHost` | **Done (step 4):** when `WindowsServiceHelpers.IsWindowsService()` (`WorkerService.IsRunningAsService`): the content root is the app folder, the host runs with `AddWindowsService()` (service name `VoraWorker`), the service stop cancels the connection through `ApplicationStopping`, and the exit code is passed back to the service control manager (`ServiceBase.ExitCode`); bad settings stop it with 0, see the service above. The console and Docker path keep `StopSignals` (SIGINT, SIGTERM) and their exit codes as they were. |
+| `WorkerHost.Build` | **Done (step 4):** as a service, `C:\ProgramData\Vora Worker\worker.json` is read as a configuration file if it is there (keys as today: `Vora:ServerUrl`, `Vora:JoinToken`, …; environment variables still override it), logs go to `logs\vora-worker-yyyy-MM-dd.log` (dated in UTC, 14 days kept, `DailyFileLoggerProvider`), and warnings and errors also go to the Event Log under the source `VoraWorker`. Console logging stays for Docker. |
 | `WorkerSettings.TempDirectoryFrom` | unchanged; the installer sets `Vora:TempDirectory` because a service's `Path.GetTempPath()` is a system folder |
-| `LocalTranscodeExecutor`, `FfmpegCommand`, `HardwareProbe`, `SegmentProbe`, `SourceDuration` | ffmpeg and ffprobe through one `ToolPaths` helper: the bare names on Linux (today's behaviour), `tools\ffmpeg.exe` beside the app on Windows. Not a `PATH` change: Windows searches System32 and the app folder before `PATH`, so a stray `ffmpeg.exe` could win. |
-| `WorkerProgram` start | on Windows the process puts itself in a job object with `KILL_ON_JOB_CLOSE`, so every ffmpeg it starts dies with it (no change at the call sites; `LocalTranscodeRun.Stop` already kills the tree when the worker itself stops a job); then it ends any `ffmpeg.exe` still running from its own `tools\` |
-| `JobRunner` | while a job runs, `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` so the PC does not sleep mid-stream; cleared when the last job ends |
+| `LocalTranscodeExecutor`, `FfmpegCommand`, `HardwareProbe`, `SegmentProbe`, `SourceDuration` | **Done (step 3):** ffmpeg and ffprobe through one `ToolPaths` helper: the bare names on Linux (today's behaviour), `tools\ffmpeg.exe` beside the app on Windows. Not a `PATH` change: Windows searches System32 and the app folder before `PATH`, so a stray `ffmpeg.exe` could win. |
+| `WorkerProgram` start | **Done (step 4):** on Windows, before connecting, it ends any ffmpeg or ffprobe still running from its own `tools\`, then puts itself in a job object with `KILL_ON_JOB_CLOSE` (`ChildProcessJob`, shared with the server), so every ffmpeg it starts dies with it (no change at the call sites; `LocalTranscodeRun.Stop` already kills the tree when the worker itself stops a job) |
+| keep-awake | **Done (step 4):** not in `JobRunner` but the shared `KeepAwake` loop: every 30 s, a power request keeps the PC from sleeping on its idle timer while the job object has children, and is released when it has none (`SleepBlocker`; see the keep-awake row in [`windows-installer.md`](windows-installer.md)) |
 | `WorkerRegistrationResult`, `SignalRServerLink`, `WorkerJoinTokenHandler`, `ServerConnection` | the `ServerVersion` field, the version header checked at connect, and the follow-the-server update |
 | `JobInputs.Map` | on Windows, the mapped path's separators become `\` |
 

@@ -17,15 +17,22 @@ public class NativeFolderWatcherProvider : IFolderWatcherProvider, IDisposable
 
     public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => Enumerable.Empty<PluginSettingDefinitionDto>();
 
+    public const int WindowsBufferSize = 64 * 1024;
+    public static readonly TimeSpan CatchUpDelay = TimeSpan.FromSeconds(5);
+
     private readonly ILogger<NativeFolderWatcherProvider> _logger;
     private readonly ConcurrentDictionary<Guid, List<FileSystemWatcher>> _watchers = new();
+    private readonly ConcurrentDictionary<Guid, byte> _catchingUp = new();
 
     public NativeFolderWatcherProvider(ILogger<NativeFolderWatcherProvider> logger)
     {
         _logger = logger;
     }
 
-    public void StartWatching(Guid libraryId, IEnumerable<string> directories, int pollingInterval, Func<string, Task> onFileAdded, Func<string, Task> onFileDeleted)
+    public void StartWatching(Guid libraryId, IEnumerable<string> directories, int pollingInterval, Func<string, Task> onFileAdded, Func<string, Task> onFileDeleted) =>
+        StartWatching(libraryId, directories, pollingInterval, onFileAdded, onFileDeleted, () => Task.CompletedTask);
+
+    public void StartWatching(Guid libraryId, IEnumerable<string> directories, int pollingInterval, Func<string, Task> onFileAdded, Func<string, Task> onFileDeleted, Func<Task> onChangesMissed)
     {
         if (_watchers.ContainsKey(libraryId)) return;
 
@@ -44,11 +51,47 @@ public class NativeFolderWatcherProvider : IFolderWatcherProvider, IDisposable
             watcher.Created += async (s, e) => await SafeInvokeAsync(onFileAdded, e.FullPath, "Created");
             watcher.Renamed += async (s, e) => await SafeInvokeAsync(onFileAdded, e.FullPath, "Renamed");
             watcher.Deleted += async (s, e) => await SafeInvokeAsync(onFileDeleted, e.FullPath, "Deleted");
+            if (OperatingSystem.IsWindows())
+            {
+                watcher.InternalBufferSize = WindowsBufferSize;
+                watcher.Error += (s, e) => OnChangesMissed(libraryId, watcher, e.GetException(), onChangesMissed);
+            }
 
             libraryWatchers.Add(watcher);
         }
 
         if (libraryWatchers.Any()) _watchers.TryAdd(libraryId, libraryWatchers);
+    }
+
+    private void OnChangesMissed(Guid libraryId, FileSystemWatcher watcher, Exception error, Func<Task> onChangesMissed)
+    {
+        _logger.LogWarning(error, "The folder watcher for {Folder} missed changes; checking the library against its folders.", watcher.Path);
+        try
+        {
+            watcher.EnableRaisingEvents = true;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or ObjectDisposedException)
+        {
+            _logger.LogWarning(ex, "The folder watcher for {Folder} could not restart; the next library scan will pick up changes.", watcher.Path);
+        }
+
+        if (!_catchingUp.TryAdd(libraryId, 0)) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(CatchUpDelay);
+                await onChangesMissed();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Checking library {LibraryId} after missed folder changes failed.", libraryId);
+            }
+            finally
+            {
+                _catchingUp.TryRemove(libraryId, out _);
+            }
+        });
     }
 
     private async Task SafeInvokeAsync(Func<string, Task> handler, string path, string changeType)

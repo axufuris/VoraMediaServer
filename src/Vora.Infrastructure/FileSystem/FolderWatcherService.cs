@@ -61,7 +61,8 @@ public class FolderWatcherService : IFolderWatcherService
                     directoryPaths,
                     interval,
                     async (filePath) => await ProcessFileAddedAsync(libraryId, filePath),
-                    async (filePath) => await ProcessFileDeletedAsync(libraryId, filePath)
+                    async (filePath) => await ProcessFileDeletedAsync(libraryId, filePath),
+                    () => ReconcileLibraryAsync(libraryId, directoryPaths)
                 );
 
                 _activeWatchers.TryAdd(libraryId, provider);

@@ -6,9 +6,12 @@ using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.IdentityModel.Tokens;
 using Polly;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Threading.RateLimiting;
 using Vora.Api.Hubs;
@@ -82,6 +85,7 @@ public static class ServiceRegistrationExtensions
     public static WebApplicationBuilder AddVoraServices(this WebApplicationBuilder builder)
     {
         builder.Configuration.AddVoraConfigFile();
+        builder.AddVoraWindowsHosting();
         builder.AddVoraLogging();
         builder.Services.AddVoraSwagger();
         builder.Services.AddVoraOptions(builder.Configuration);
@@ -323,6 +327,28 @@ public static class ServiceRegistrationExtensions
 
         services.AddHostedService<BackupScheduleWorker>();
         return services;
+    }
+
+    private static WebApplicationBuilder AddVoraWindowsHosting(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddWindowsService(options => options.ServiceName = VoraHostOptions.WindowsServiceName);
+        if (OperatingSystem.IsWindows())
+        {
+            AddWindowsOnlyServices(builder);
+        }
+
+        return builder;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void AddWindowsOnlyServices(WebApplicationBuilder builder)
+    {
+        if (WindowsServiceHelpers.IsWindowsService())
+        {
+            builder.Services.Configure<EventLogSettings>(settings => settings.SourceName = VoraHostOptions.WindowsServiceName);
+        }
+
+        builder.Services.AddHostedService<WindowsKeepAwakeWorker>();
     }
 
     private static WebApplicationBuilder AddVoraLogging(this WebApplicationBuilder builder)

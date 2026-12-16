@@ -8,6 +8,7 @@ using Vora.Application.Settings;
 using Vora.Application.Watchers;
 using Vora.Infrastructure.FileSystem;
 using Vora.Infrastructure.Persistence;
+using Vora.Transcoding.Hosting;
 
 namespace Vora.Api.Extensions;
 
@@ -20,6 +21,7 @@ public static class StartupTaskExtensions
             return;
         }
 
+        EnterChildProcessJob(app);
         await MigrateDatabaseAsync(app);
         await EnsureServerSettingsAsync(app);
         await CheckStorageFoldersAsync(app);
@@ -29,6 +31,25 @@ public static class StartupTaskExtensions
         await RemoveUnwantedLinkedVideosAsync(app);
         await RefreshVoraPosterAddressesAsync(app);
         await PreloadIptvEpgCacheAsync(app);
+    }
+
+    private static void EnterChildProcessJob(WebApplication app)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var logger = app.Services.GetRequiredService<ILogger<Program>>();
+        foreach (var leftover in ChildProcessJob.EndLeftoverTools(AppContext.BaseDirectory))
+        {
+            logger.LogWarning("Ended {Process}, left running by an earlier run of Vora.", leftover);
+        }
+
+        if (!ChildProcessJob.Enter())
+        {
+            logger.LogWarning("Could not put Vora in a Windows job object, so a transcode may keep running if Vora stops unexpectedly.");
+        }
     }
 
     private static async Task RefreshVoraPosterAddressesAsync(WebApplication app)
