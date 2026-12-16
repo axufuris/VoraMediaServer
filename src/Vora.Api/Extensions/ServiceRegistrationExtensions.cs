@@ -332,12 +332,23 @@ public static class ServiceRegistrationExtensions
     private static WebApplicationBuilder AddVoraWindowsHosting(this WebApplicationBuilder builder)
     {
         builder.Services.AddWindowsService(options => options.ServiceName = VoraHostOptions.WindowsServiceName);
+        if (VoraHostOptions.StartupTasksRunAtHostStart)
+        {
+            builder.Services.AddStartupTasksAtHostStart();
+        }
+
         if (OperatingSystem.IsWindows())
         {
             AddWindowsOnlyServices(builder);
         }
 
         return builder;
+    }
+
+    public static IServiceCollection AddStartupTasksAtHostStart(this IServiceCollection services)
+    {
+        services.Insert(0, ServiceDescriptor.Singleton<IHostedService, StartupTasksAtHostStart>());
+        return services;
     }
 
     [SupportedOSPlatform("windows")]
