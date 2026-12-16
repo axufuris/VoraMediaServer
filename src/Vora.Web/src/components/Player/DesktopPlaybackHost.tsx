@@ -98,6 +98,9 @@ export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBri
             case 'cancel-up-next':
                 controller.cancelAutoPlay();
                 return;
+            case 'dismiss-up-next':
+                controller.dismissUpNext();
+                return;
             case 'select-audio':
                 void controller.selectAudio(intent.id);
                 return;

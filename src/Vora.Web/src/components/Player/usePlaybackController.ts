@@ -136,6 +136,7 @@ export function usePlaybackController(engine: PlaybackEngine) {
         minimumCreditsSceneSeconds: 15
     });
     const [autoPlayCancelledFor, setAutoPlayCancelledFor] = useState<string | null>(null);
+    const [upNextDismissedFor, setUpNextDismissedFor] = useState<string | null>(null);
     const { finished, markFinished, clearFinished } = usePlaybackFinished(videoRef, currentMedia?.sessionId ?? currentMedia?.id);
     const finishedRef = useRef({ finished, markFinished, clearFinished });
     useEffect(() => {
@@ -345,8 +346,15 @@ export function usePlaybackController(engine: PlaybackEngine) {
         currentTime,
         duration,
         finished,
+        dismissedUntilFinished: !!currentMedia && upNextDismissedFor === currentMedia.id,
         onEnterEnding: refreshUpNext,
     });
+
+    const canDismissUpNext = isEnding && !finished;
+
+    const dismissUpNext = () => {
+        if (currentMedia && canDismissUpNext) setUpNextDismissedFor(currentMedia.id);
+    };
 
     const thumbnailsEligible = currentMedia?.playbackContextType !== 'LiveTv' && currentMedia?.playbackContextType !== 'Dvr';
     // Thumbnails are per media part (different cuts get their own sprite). Resolve
@@ -575,6 +583,8 @@ export function usePlaybackController(engine: PlaybackEngine) {
         skipCommercial,
         isEnding,
         finished,
+        canDismissUpNext,
+        dismissUpNext,
         autoPlayNext,
         cancelAutoPlay,
         playNext,

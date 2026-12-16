@@ -1,4 +1,4 @@
-export const DESKTOP_BRIDGE_VERSION = 4;
+export const DESKTOP_BRIDGE_VERSION = 5;
 
 export type DesktopChannel = 'qa' | 'prod';
 
@@ -91,7 +91,7 @@ export interface PlayerChromeState {
     markers: { kind: MarkerKind; start: number; end: number }[];
     skip: { label: string } | null;
     skipSeconds: { back: number; forward: number };
-    upNext: { title: string; subtitle: string | null; countdownSeconds: number | null } | null;
+    upNext: { title: string; subtitle: string | null; countdownSeconds: number | null; dismissible: boolean } | null;
     audio: TrackOption[];
     subtitles: TrackOption[];
     quality: { options: { id: string; label: string; selected: boolean }[]; currentLabel: string };
@@ -107,6 +107,7 @@ export type ChromeIntent =
     | { type: 'play-next' }
     | { type: 'play-previous' }
     | { type: 'cancel-up-next' }
+    | { type: 'dismiss-up-next' }
     | { type: 'select-audio'; id: string }
     | { type: 'select-subtitle'; id: string | null }
     | { type: 'select-quality'; id: string }

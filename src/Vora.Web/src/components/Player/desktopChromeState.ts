@@ -13,7 +13,7 @@ export type ChromeTheme = PlayerChromeState['theme'];
 export type ChromeStatus = { status: 'loading' | 'playing' } | { status: 'error'; message: string };
 
 export type ChromeSource = Pick<PlaybackController,
-    'currentMedia' | 'mediaDetails' | 'upNextData' | 'visibleMarkers' | 'activeSkipPrompt' | 'showSkipCommercial' | 'isEnding'
+    'currentMedia' | 'mediaDetails' | 'upNextData' | 'visibleMarkers' | 'activeSkipPrompt' | 'showSkipCommercial' | 'isEnding' | 'canDismissUpNext'
     | 'autoPlayNext' | 'isEpisode' | 'playingAudioId' | 'effectiveSubtitleId' | 'activeStreamPart' | 'display'>;
 
 const THEME_TOKENS: Record<keyof ChromeTheme, string> = {
@@ -139,6 +139,7 @@ export function buildChromeState({ controller, theme, status, output, countdown,
                 title: nextItem.title,
                 subtitle: episodeLine(nextItem),
                 countdownSeconds: countingDown ? (countdown.starting ? 0 : Math.ceil(countdown.secondsLeft)) : null,
+                dismissible: controller.canDismissUpNext,
             }
             : null,
         audio: audioOptions(controller),

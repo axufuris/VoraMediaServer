@@ -161,7 +161,11 @@ function renderController(engine: PlaybackEngine, state: PlayerState) {
         current.state = { ...current.state, time: { ...current.state.time, currentTime } };
         view.rerender();
     };
-    return { ...view, at };
+    const play = (media: PlayableMedia) => {
+        current.state = { ...current.state, player: { ...current.state.player, currentMedia: media, sessionId: media.sessionId ?? null } };
+        view.rerender();
+    };
+    return { ...view, at, play };
 }
 
 const intro: MediaMarker = { type: 'Intro', startSeconds: 60, endSeconds: 150, order: 0 };
@@ -322,5 +326,44 @@ describe('the playback controller', () => {
         act(() => events.emit({ type: 'ended' }));
 
         expect(view.result.current.finished).toBe(true);
+    });
+
+    it('takes the video back to full screen until the item finishes, then shows Up Next again', () => {
+        const { engine, events } = fakeEngine('web', false);
+        const view = renderController(engine, playerState(episode));
+        view.at(2690);
+        expect(view.result.current.isEnding).toBe(true);
+        expect(view.result.current.canDismissUpNext).toBe(true);
+
+        act(() => view.result.current.dismissUpNext());
+        expect(view.result.current.isEnding).toBe(false);
+        expect(view.result.current.autoPlayNext).toBe(true);
+
+        view.at(2600);
+        view.at(2695);
+        expect(view.result.current.isEnding).toBe(false);
+
+        act(() => events.emit({ type: 'ended' }));
+        expect(view.result.current.isEnding).toBe(true);
+        expect(view.result.current.canDismissUpNext).toBe(false);
+
+        act(() => view.result.current.dismissUpNext());
+        expect(view.result.current.isEnding).toBe(true);
+    });
+
+    it('shows Up Next near the end of the next item after the last one was taken back to full screen', () => {
+        const { engine } = fakeEngine('web', false);
+        const view = renderController(engine, playerState(episode));
+        view.at(2690);
+        act(() => view.result.current.dismissUpNext());
+        expect(view.result.current.isEnding).toBe(false);
+
+        const second: PlayableMedia = { ...episode, id: 'episode-2', sessionId: 'session-2', streamUrl: '/api/streaming/play/session-2?t=signed', startPosition: 0 };
+        view.play(second);
+        view.at(0);
+        expect(view.result.current.isEnding).toBe(false);
+        view.at(2690);
+
+        expect(view.result.current.isEnding).toBe(true);
     });
 });

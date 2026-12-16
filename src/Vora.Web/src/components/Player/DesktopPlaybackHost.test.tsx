@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
 import { PlaybackTransportContext } from '../../contexts/usePlaybackTransport';
 import { fakeDesktopBridge, type FakeDesktopBridge } from '../../test/fakeDesktopBridge';
+import { mediaService } from '../../api/Media/mediaService';
 import { getDesktopPlaybackState, loadDesktopPlayback, releaseBuiltInPlayer } from '../../desktop/desktopPlayback';
 import type { PlaybackTransport } from './engine/PlaybackEngine';
 import DesktopPlaybackHost, { CHROME_STATE_INTERVAL_MS } from './DesktopPlaybackHost';
@@ -55,7 +56,7 @@ function player(): PlayerContextType {
     };
 }
 
-function renderHost(fake: FakeDesktopBridge, context: PlayerContextType = player()) {
+function renderHost(fake: FakeDesktopBridge, context: PlayerContextType = player(), currentTime = 130) {
     const attached: PlaybackTransport[] = [];
     const attachTransport = vi.fn((transport: PlaybackTransport) => {
         attached.push(transport);
@@ -64,7 +65,7 @@ function renderHost(fake: FakeDesktopBridge, context: PlayerContextType = player
     const view = render(
         <MemoryRouter>
             <PlayerContext.Provider value={context}>
-                <PlayerTimeContext.Provider value={{ currentTime: 130, duration: 7200 }}>
+                <PlayerTimeContext.Provider value={{ currentTime, duration: 7200 }}>
                     <PlaybackTransportContext.Provider value={{ attachTransport }}>
                         <DesktopPlaybackHost bridge={fake.bridge} />
                     </PlaybackTransportContext.Provider>
@@ -117,6 +118,21 @@ describe('the desktop playback host', () => {
         expect(context.togglePlayPause).toHaveBeenCalled();
         expect(context.seek).toHaveBeenCalledWith(900);
         expect(context.closePlayer).toHaveBeenCalled();
+    });
+
+    it('hides Up Next until the end when the viewer keeps watching from the mpv chrome', async () => {
+        vi.mocked(mediaService.getUpNext).mockResolvedValue({
+            nextItem: { id: 'sequel', title: 'Sequel', type: 'Movie' },
+            relatedLists: [],
+        });
+        const fake = fakeDesktopBridge();
+        renderHost(fake, player(), 7195);
+        const lastState = () => vi.mocked(fake.bridge.player.setChromeState).mock.calls.at(-1)?.[0];
+        await waitFor(() => expect(lastState()?.upNext).toMatchObject({ title: 'Sequel', dismissible: true }));
+
+        act(() => fake.emit({ type: 'intent', intent: { type: 'dismiss-up-next' } }));
+
+        await waitFor(() => expect(lastState()?.upNext).toBeNull());
     });
 
     it('offers the built-in player when mpv cannot start, and restarts the session there', async () => {

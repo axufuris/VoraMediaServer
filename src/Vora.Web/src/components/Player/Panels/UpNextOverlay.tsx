@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { UpNextItemVM, UpNextResultVM } from '../../../api/Media/mediaService';
 import MediaCard from '../../Client/Primitives/MediaCard';
 import MediaRow from '../../Client/Primitives/MediaRow';
@@ -67,6 +68,16 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
     const nextItem = upNextData?.nextItem;
     const countingDown = autoPlay && !!nextItem;
     const countdown = useUpNextAutoPlay({ countingDown, finished, secondsLeft, nextItem, onPlayNext });
+    const columnRef = useRef<HTMLDivElement>(null);
+    const tookFocusRef = useRef(false);
+
+    useEffect(() => {
+        if (tookFocusRef.current) return;
+        const first = columnRef.current?.querySelector<HTMLElement>('[data-nav-id]');
+        if (!first) return;
+        tookFocusRef.current = true;
+        first.focus({ preventScroll: true });
+    }, [upNextData]);
 
     return (
         <div
@@ -89,7 +100,7 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
             {/* The column scrolls, so it clips; the room on its left (and on
                 both sides on a phone, where it has no padding) lets a focused
                 card's outline in the rows show whole. */}
-            <div className="ml-auto flex h-full w-[calc(60%+0.25rem)] flex-col overflow-y-auto pl-1 pr-4 pt-20 max-md:-mx-1 max-md:w-[calc(100%+0.5rem)] max-md:px-1 max-md:pt-32">
+            <div ref={columnRef} className="ml-auto flex h-full w-[calc(60%+0.25rem)] flex-col overflow-y-auto pl-1 pr-4 pt-20 max-md:-mx-1 max-md:w-[calc(100%+0.5rem)] max-md:px-1 max-md:pt-32">
                 {upNextData?.nextItem && (
                     <div className="mb-12 max-md:mb-8">
                         <div className={HEADING_ROW} style={HEADING_RULE}>

@@ -19,15 +19,16 @@ const upNext: UpNextResultVM = {
 
 // Stands in for the player: the same inputs the real one passes, and the
 // overlay it renders when the hook says the item is ending.
-function Player({ mediaId, currentTime, duration, eligible = true, finished = false, onEnterEnding }: {
+function Player({ mediaId, currentTime, duration, eligible = true, finished = false, dismissedUntilFinished = false, onEnterEnding }: {
     mediaId: string;
     currentTime: number;
     duration: number;
     eligible?: boolean;
     finished?: boolean;
+    dismissedUntilFinished?: boolean;
     onEnterEnding?: () => void;
 }) {
-    const isEnding = useUpNextEnding({ mediaId, eligible, currentTime, duration, finished, onEnterEnding });
+    const isEnding = useUpNextEnding({ mediaId, eligible, currentTime, duration, finished, dismissedUntilFinished, onEnterEnding });
     if (!isEnding) return <div>playing</div>;
     return (
         <UpNextOverlay
@@ -88,6 +89,21 @@ describe('useUpNextEnding', () => {
         render(<Player mediaId="ep-1" currentTime={70} duration={100} finished />);
 
         expect(overlay()).toBeInTheDocument();
+    });
+
+    it('stays shut in the last stretch once the video went back to full screen, and opens at the finish', () => {
+        const onEnterEnding = vi.fn();
+        const { rerender } = render(<Player mediaId="ep-1" currentTime={90} duration={100} dismissedUntilFinished onEnterEnding={onEnterEnding} />);
+        expect(overlay()).toBeNull();
+
+        rerender(<Player mediaId="ep-1" currentTime={60} duration={100} dismissedUntilFinished onEnterEnding={onEnterEnding} />);
+        rerender(<Player mediaId="ep-1" currentTime={99} duration={100} dismissedUntilFinished onEnterEnding={onEnterEnding} />);
+        expect(overlay()).toBeNull();
+        expect(onEnterEnding).not.toHaveBeenCalled();
+
+        rerender(<Player mediaId="ep-1" currentTime={100} duration={100} dismissedUntilFinished finished onEnterEnding={onEnterEnding} />);
+        expect(overlay()).toBeInTheDocument();
+        expect(onEnterEnding).toHaveBeenCalledTimes(1);
     });
 
     it('stays shut for live TV, extras and a minimised player', () => {
