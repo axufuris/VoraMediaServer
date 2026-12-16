@@ -37,6 +37,7 @@ public class ServerConfigTests
         Text(json, "Jwt", "SecretKey").Should().Be(Convert.ToBase64String(Bytes(64)));
         Text(json, "Vora", "Install", "Kind").Should().Be("WindowsInstaller");
         Text(json, "Vora", "Install", "Database").Should().Be("Bundled");
+        Text(json, "Vora", "Install", "UpdatesFolder").Should().Be(Layout.Updates);
     }
 
     [Fact]

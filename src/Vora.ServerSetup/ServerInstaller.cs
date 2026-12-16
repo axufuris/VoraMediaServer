@@ -44,6 +44,7 @@ internal sealed class ServerInstaller(ServerLayout layout, TextWriter output)
             if (bundled) RunAll(ServerPlan.Database(layout, ServiceAccounts.Exists(ServerPlan.DatabaseService)));
             var serverExists = ServiceAccounts.Exists(ServerPlan.ServerService);
             RunAll(ServerPlan.Server(layout, serverExists, bundled));
+            RunAll(ServerPlan.Updater(layout, ServiceAccounts.Exists(ServerPlan.UpdateService)));
             tools.Run(ServerPlan.SetEnvironment(layout, httpPort));
 
             var userSid = request.Account is { Length: > 0 } account ? ServiceAccounts.SidOf(account) : null;

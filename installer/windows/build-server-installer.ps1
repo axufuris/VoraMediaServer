@@ -54,6 +54,9 @@ $setup = Join-Path $stage 'setup'
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the server failed.' }
 & dotnet publish (Join-Path $repo 'src\Vora.ServerSetup\Vora.ServerSetup.csproj') @common '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' -o $setup
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the setup helper failed.' }
+$updater = Join-Path $stage 'updater'
+& dotnet publish (Join-Path $repo 'src\Vora.Updater\Vora.Updater.csproj') @common '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' -o $updater
+if ($LASTEXITCODE -ne 0) { throw 'Publishing the updater failed.' }
 
 $serverExe = Join-Path $app 'Vora.Api.exe'
 $productVersion = (Get-Item -LiteralPath $serverExe).VersionInfo.ProductVersion
@@ -90,6 +93,7 @@ $compiled = Invoke-Tool $iscc @(
     "/DAppVersion=$Version",
     "/DAppDir=$app",
     "/DSetupDir=$setup",
+    "/DUpdaterDir=$updater",
     "/DToolsDir=$(Join-Path $Bundle 'tools')",
     "/DPostgresDir=$(Join-Path $Bundle 'postgres')",
     "/DRedistFile=$(Join-Path $Bundle 'redist\VC_redist.x64.exe')",

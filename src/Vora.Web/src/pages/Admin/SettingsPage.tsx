@@ -7,6 +7,7 @@ import CoreSettingsTab from '../../components/Admin/Settings/CoreSettingsTab';
 import RemoteAccessTab from '../../components/Admin/Settings/RemoteAccessTab';
 import EmailTab from '../../components/Admin/Settings/EmailTab';
 import StorageTab from '../../components/Admin/Settings/StorageTab';
+import ServerUpdateCard from '../../components/Admin/Settings/ServerUpdateCard';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import { useNoticeModal } from '../../components/Admin/Primitives/NoticeModal';
 import FeatureTabs from '../../components/Admin/Features/FeatureTabs';
@@ -71,6 +72,8 @@ export default function SettingsPage() {
                     </div>
                     <Link to={resolveAdminPath('/admin/setup', serverId)} className="vora-button-secondary shrink-0 text-sm">Run setup guide</Link>
                 </section>
+
+                <ServerUpdateCard serverId={serverId} />
 
                 <FeatureTabs
                     tabs={[

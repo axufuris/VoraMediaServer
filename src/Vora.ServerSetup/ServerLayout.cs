@@ -26,6 +26,8 @@ internal sealed record ServerLayout(string AppFolder, string DataRoot)
 
     public string ServerExe => Join(AppFolder, "Vora.Api.exe");
 
+    public string UpdaterExe => Join(Join(AppFolder, "updater"), "Vora.Updater.exe");
+
     public string PostgresBin => Join(Join(AppFolder, "postgres"), "bin");
 
     public string InitDb => Join(PostgresBin, "initdb.exe");

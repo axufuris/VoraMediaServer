@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -53,9 +52,6 @@ internal sealed class ServerVersionFollower(
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(30);
 
-    private const int MaxSmallFileBytes = 64 * 1024;
-    private const long MaxInstallerBytes = 1024L * 1024 * 1024;
-    private const int CopyBufferBytes = 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<FollowOutcome> FollowAsync(string serverVersion, CancellationToken cancellationToken)
@@ -107,19 +103,14 @@ internal sealed class ServerVersionFollower(
 
         Directory.CreateDirectory(settings.UpdatesFolder);
         var installer = Path.Combine(settings.UpdatesFolder, manifest.File);
-        if (!File.Exists(installer) || await UpdateVerifier.WhyFileRefusedAsync(installer, manifest, cancellationToken) is not null)
+        var refusal = await UpdateDownloads.EnsureInstallerAsync(http, new Uri(release, manifest.File), manifest, installer, cancellationToken);
+        if (refusal is not null)
         {
-            var refusal = await DownloadInstallerAsync(new Uri(release, manifest.File), manifest, installer, cancellationToken);
-            if (refusal is not null)
-            {
-                logger.LogError("The worker {Version} installer was refused: {Reason}", request.Version, refusal);
-                return FollowOutcome.Refused;
-            }
+            logger.LogError("The worker {Version} installer was refused: {Reason}", request.Version, refusal);
+            return FollowOutcome.Refused;
         }
 
-        await File.WriteAllBytesAsync(Path.Combine(settings.UpdatesFolder, request.ManifestName), manifestBytes, cancellationToken);
-        await File.WriteAllBytesAsync(Path.Combine(settings.UpdatesFolder, request.SignatureName), signature, cancellationToken);
-        await File.WriteAllBytesAsync(Path.Combine(settings.UpdatesFolder, UpdateRequest.FileName), request.ToJson(), cancellationToken);
+        await UpdateDownloads.WriteRequestAsync(settings.UpdatesFolder, request, manifestBytes, signature, cancellationToken);
         await File.WriteAllBytesAsync(
             Path.Combine(settings.UpdatesFolder, AttemptFileName),
             JsonSerializer.SerializeToUtf8Bytes(new FollowAttempt(request.Version, clock.GetUtcNow()), Json),
@@ -134,60 +125,14 @@ internal sealed class ServerVersionFollower(
 
     private async Task<byte[]?> DownloadSmallAsync(Uri address, CancellationToken cancellationToken)
     {
-        using var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        var fetched = await UpdateDownloads.SmallFileAsync(http, address, cancellationToken);
+        if (fetched.Bytes is null)
         {
             logger.LogError(
                 "{Address} answered {Status}: the release has no Windows worker installer, or it is not published yet.",
-                address, (int)response.StatusCode);
-            return null;
+                address, (int)fetched.Status);
         }
-        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var copy = new MemoryStream();
-        var buffer = new byte[16 * 1024];
-        int read;
-        while ((read = await body.ReadAsync(buffer, cancellationToken)) > 0)
-        {
-            if (copy.Length + read > MaxSmallFileBytes) throw new InvalidOperationException($"{address} is larger than {MaxSmallFileBytes} bytes.");
-            copy.Write(buffer, 0, read);
-        }
-        return copy.ToArray();
-    }
-
-    private async Task<string?> DownloadInstallerAsync(Uri address, UpdateManifest manifest, string destination, CancellationToken cancellationToken)
-    {
-        if (manifest.Size > MaxInstallerBytes) return $"the manifest gives {manifest.Size} bytes, more than an installer can be.";
-        var partial = destination + ".part";
-        using (var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-        {
-            if (response.StatusCode != HttpStatusCode.OK) return $"{address} answered {(int)response.StatusCode}.";
-            await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-            await using var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, CopyBufferBytes, useAsync: true);
-            var buffer = new byte[CopyBufferBytes];
-            long copied = 0;
-            int read;
-            while ((read = await body.ReadAsync(buffer, cancellationToken)) > 0)
-            {
-                copied += read;
-                if (copied > manifest.Size) break;
-                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            }
-            if (copied > manifest.Size)
-            {
-                await output.DisposeAsync();
-                File.Delete(partial);
-                return $"{address} is larger than the {manifest.Size} bytes the manifest gives.";
-            }
-        }
-
-        var refusal = await UpdateVerifier.WhyFileRefusedAsync(partial, manifest, cancellationToken);
-        if (refusal is not null)
-        {
-            File.Delete(partial);
-            return refusal;
-        }
-        File.Move(partial, destination, overwrite: true);
-        return null;
+        return fetched.Bytes;
     }
 
     private FollowAttempt? LastAttempt()

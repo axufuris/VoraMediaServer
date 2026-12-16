@@ -26,6 +26,7 @@ using Vora.Application.Calendar;
 using Vora.Application.Collections;
 using Vora.Application.Devices;
 using Vora.Application.Discovery;
+using Vora.Application.Updates;
 using Vora.Application.Watchlist;
 using Vora.Application.Email;
 using Vora.Application.FileSystem;
@@ -101,6 +102,7 @@ public static class ServiceRegistrationExtensions
         builder.Services.AddVoraBackups(builder.Configuration);
         builder.Services.AddVoraAuthenticationAndAuthorization(builder.Configuration, builder.Environment);
         builder.Services.AddVoraTranscodeWorkers(builder.Configuration);
+        builder.Services.AddVoraServerUpdates();
         builder.Services.AddVoraCors(builder.Configuration);
         builder.Services.AddVoraJsonOptions();
         builder.Services.AddVoraRateLimiting();
@@ -154,6 +156,27 @@ public static class ServiceRegistrationExtensions
         return services;
     }
 
+    private static IServiceCollection AddVoraServerUpdates(this IServiceCollection services)
+    {
+        var version = ServerVersion.Read(typeof(WorkerHub).Assembly).Version;
+        services.AddSingleton(provider => ServerInstall.Read(provider.GetRequiredService<IConfiguration>(), OperatingSystem.IsWindows()));
+        services.AddSingleton(new RunningServerVersion(version));
+        services.AddSingleton<ServerUpdateState>();
+        services.AddSingleton<ServerUpdateChecker>();
+        services.AddSingleton<ServerUpdateRunner>();
+        services.AddSingleton<IServerUpdateHost>(provider => OperatingSystem.IsWindows()
+            ? new Vora.Infrastructure.Updates.WindowsServerUpdateHost(provider.GetRequiredService<IConfiguration>())
+            : new Vora.Infrastructure.Updates.UnavailableServerUpdateHost());
+        services.AddScoped<IServerUpdateManager, ServerUpdateManager>();
+        services.AddHostedService<ServerUpdateCheckWorker>();
+        services.AddHttpClient(ServerUpdateChecker.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(30);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"Vora/{version} ( https://github.com/axufuris/VoraMediaServer )");
+        });
+        return services;
+    }
+
     private static IServiceCollection AddVoraRateLimiting(this IServiceCollection services)
     {
         services.AddRateLimiter(options =>
@@ -188,6 +211,17 @@ public static class ServiceRegistrationExtensions
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 600,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
+            options.AddPolicy(VoraRateLimitPolicies.UpdateActions, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: GetClientPartitionKey(httpContext),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                         AutoReplenishment = true

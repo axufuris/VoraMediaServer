@@ -34,6 +34,19 @@ public class ServerPlanTests
     }
 
     [Fact]
+    public void The_update_service_runs_the_updater_as_local_system_and_only_the_server_may_start_it()
+    {
+        var create = ServerPlan.Updater(Layout, exists: false);
+
+        create[0].Arguments.Should().Equal(
+            "create", "VoraUpdate",
+            "binPath=", @"""C:\Program Files\Vora\updater\Vora.Updater.exe"" --product server --updates ""C:\ProgramData\Vora\updates"" --service",
+            "start=", "demand", "obj=", "LocalSystem", "DisplayName=", "Vora Update");
+        ServerPlan.Updater(Layout, exists: true)[0].Arguments[0].Should().Be("config");
+        create[2].Arguments.Should().Equal("sdset", "VoraUpdate", ServiceSecurity.StartableBy(ServiceSecurity.ServiceSid("Vora")));
+    }
+
+    [Fact]
     public void The_service_environment_carries_the_port_the_temp_folder_and_the_config_file()
     {
         ServerPlan.Environment(Layout, 8096).Should().Equal(
@@ -87,13 +100,13 @@ public class ServerPlanTests
     }
 
     [Fact]
-    public void Uninstalling_stops_the_server_before_its_database_and_deletes_both_even_when_they_are_gone()
+    public void Uninstalling_stops_the_server_before_its_database_and_deletes_all_three_even_when_they_are_gone()
     {
         var remove = ServerPlan.Remove();
 
         ServerPlan.StopOrder.Should().Equal("Vora", "VoraPostgres");
-        remove.Take(2).Select(command => string.Join(' ', command.Arguments)).Should().Equal("delete Vora", "delete VoraPostgres");
-        remove.Take(2).Should().OnlyContain(command => command.AcceptedExitCodes.Contains(1060));
+        remove.Take(3).Select(command => string.Join(' ', command.Arguments)).Should().Equal("delete Vora", "delete VoraPostgres", "delete VoraUpdate");
+        remove.Take(3).Should().OnlyContain(command => command.AcceptedExitCodes.Contains(1060));
         remove.Should().Contain(command => command.Tool == "netsh.exe" && command.Arguments.Contains("name=Vora (HTTP)"));
     }
 
