@@ -137,7 +137,7 @@ interface PlayerChromeState {
   statusText: string | null;
   markers: { kind: 'Intro' | 'Recap' | 'Preview' | 'Credits' | 'CreditsScene'; start: number; end: number }[];
   skip: { label: string } | null; skipSeconds: { back: number; forward: number };  // "Skip Intro" etc., visible now; the device's skip steps
-  upNext: { title: string; subtitle: string | null; countdownSeconds: number | null } | null;
+  upNext: { title: string; subtitle: string | null; countdownSeconds: number | null; dismissible: boolean } | null;
   audio: TrackOption[]; subtitles: TrackOption[];  // TrackOption = { id, label, detail, selected }
   quality: { options: { id: string; label: string; selected: boolean }[]; currentLabel: string };
   info: { label: string; value: string }[];        // Info panel rows (strategy, codecs, HDR, bitrate…)
@@ -146,7 +146,7 @@ interface PlayerChromeState {
 
 type ChromeIntent =
   | { type: 'toggle-pause' } | { type: 'seek'; to: number } | { type: 'skip-marker' }
-  | { type: 'play-next' } | { type: 'play-previous' } | { type: 'cancel-up-next' }
+  | { type: 'play-next' } | { type: 'play-previous' } | { type: 'cancel-up-next' } | { type: 'dismiss-up-next' }
   | { type: 'select-audio'; id: string } | { type: 'select-subtitle'; id: string | null }
   | { type: 'select-quality'; id: string } | { type: 'exit' };
 ```

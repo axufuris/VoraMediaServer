@@ -24,6 +24,7 @@ import { useMsSinceShown } from './useMsSinceShown';
 import { SKIP_PROMPT_SHOWN_MS, skipPromptBottom, skipPromptKey, skipPromptVisible } from './playerPromptTiming';
 import { useElementHeight } from './useElementHeight';
 import { useSkipPromptFocus } from './useSkipPromptFocus';
+import { useSpatialNavigation } from '../../hooks/useSpatialNavigation';
 
 const chipStyle: React.CSSProperties = {
     background: 'color-mix(in srgb, var(--vora-bg-canvas) 72%, transparent)',
@@ -91,6 +92,9 @@ export default function GlobalVideoPlayer() {
         closePlayer,
     });
     const { upNextData, isEpisode, thumbnails, display, activeSubtitleTrack, visibleMarkers } = controller;
+    const upNextShowing = controller.isEnding && !isMinimized;
+    const tileIsButton = upNextShowing && controller.canDismissUpNext;
+    useSpatialNavigation(playerContainerRef, upNextShowing);
 
     const [showSettings, setShowSettings] = useState(false);
     const [showSubtitles, setShowSubtitles] = useState(false);
@@ -121,6 +125,7 @@ export default function GlobalVideoPlayer() {
     const keyIndicator = usePlayerKeyboard({
         enabled: !!currentMedia && !isMinimized && !showSettings && !showSubtitles && !showInfo,
         canSeek: true,
+        plainArrows: !upNextShowing,
         volume,
         isPlaying,
         onPlayPause: togglePlayPause,
@@ -158,6 +163,22 @@ export default function GlobalVideoPlayer() {
         await controller.applyStreams();
     };
 
+    const watchFullScreen = () => {
+        controller.dismissUpNext();
+        playerContainerRef.current?.focus({ preventScroll: true });
+    };
+
+    const handleVideoBoxClick = () => {
+        if (isMinimized) setMinimized(false);
+        else if (tileIsButton) watchFullScreen();
+    };
+
+    const handleTileKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        watchFullScreen();
+    };
+
     const handleSelectSubtitle = (subtitleTrackId: string) =>
         controller.selectSubtitle(subtitleTrackId, { onStreamRestart: () => setShowSubtitles(false) });
 
@@ -172,18 +193,32 @@ export default function GlobalVideoPlayer() {
             style={isMinimized ? { borderTop: '1px solid var(--vora-border-subtle)' } : undefined}
         >
 
-            <video
-                key={currentMedia.sessionId}
-                ref={videoRef}
-                onClick={() => { if (isMinimized) setMinimized(false); }}
-                className={`absolute bg-[var(--vora-bg-canvas)] transition-all duration-700 ease-in-out
-                    ${isMinimized ? 'bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md object-cover shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3' :
-                        controller.isEnding ? 'left-20 top-38 z-20 aspect-video w-96 cursor-pointer rounded-xl object-cover shadow-[var(--vora-shadow-overlay)] max-md:left-4 max-md:top-4 max-md:w-40' :
-                            'absolute left-0 top-0 z-0 h-[100vh] w-full object-contain'}`}
-                style={controller.isEnding && !isMinimized ? { border: '1px solid var(--vora-border-strong)' } : undefined}
-            />
+            <div
+                role={tileIsButton ? 'button' : undefined}
+                tabIndex={tileIsButton ? 0 : undefined}
+                aria-label={tileIsButton ? `Watch ${currentMedia.title} full screen` : undefined}
+                onClick={handleVideoBoxClick}
+                onKeyDown={tileIsButton ? handleTileKeyDown : undefined}
+                className={`absolute transition-[left,top,bottom,width,height] duration-700 ease-in-out ${isMinimized
+                    ? 'bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-[var(--vora-radius-md)] shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3'
+                    : upNextShowing
+                        ? 'left-20 top-38 z-20 aspect-video w-96 rounded-[var(--vora-radius-md)] shadow-[var(--vora-shadow-overlay)] max-md:left-4 max-md:top-4 max-md:w-40'
+                        : 'left-0 top-0 z-0 h-[100vh] w-full'}
+                    ${tileIsButton ? 'group/tile cursor-pointer' : ''}`}
+            >
+                <div
+                    className={`absolute inset-0 ${isMinimized || upNextShowing ? 'isolate overflow-hidden rounded-[var(--vora-radius-md)] [clip-path:inset(0_round_var(--vora-radius-md))]' : ''}
+                        ${upNextShowing ? 'border border-[var(--vora-border-strong)] group-hover/tile:border-[var(--vora-accent-500)]' : ''}`}
+                >
+                    <video
+                        key={currentMedia.sessionId}
+                        ref={videoRef}
+                        className={`block h-full w-full bg-[var(--vora-bg-canvas)] ${isMinimized || upNextShowing ? 'object-cover' : 'object-contain'}`}
+                    />
+                </div>
+            </div>
 
-            {controller.isEnding && !isMinimized && (
+            {upNextShowing && (
                 <UpNextOverlay
                     currentMedia={{ title: currentMedia.title, subtitle: currentMedia.subtitle }}
                     upNextData={controller.upNextData}

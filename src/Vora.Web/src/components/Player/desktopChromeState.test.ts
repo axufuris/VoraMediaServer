@@ -23,6 +23,7 @@ function controller(overrides: Partial<ChromeSource> = {}): ChromeSource {
         activeSkipPrompt: null,
         showSkipCommercial: false,
         isEnding: false,
+        canDismissUpNext: false,
         autoPlayNext: true,
         isEpisode: true,
         playingAudioId: 'audio-en',
@@ -59,10 +60,10 @@ describe('the state the Vora player chrome draws', () => {
         const skipping = controller({ activeSkipPrompt: { label: 'Skip Intro', target: 150, kind: 'intro' } });
         expect(buildChromeState({ controller: skipping, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 900, starting: false }, skips }).skip).toEqual({ label: 'Skip Intro' });
 
-        const ending = controller({ activeSkipPrompt: { label: 'Skip Credits', target: 2698, kind: 'credits-to-end' }, isEnding: true });
+        const ending = controller({ activeSkipPrompt: { label: 'Skip Credits', target: 2698, kind: 'credits-to-end' }, isEnding: true, canDismissUpNext: true });
         const state = buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 11.2, starting: false }, skips });
         expect(state.skip).toBeNull();
-        expect(state.upNext).toEqual({ title: 'Second', subtitle: 'S1 E2 - The Show', countdownSeconds: 12 });
+        expect(state.upNext).toEqual({ title: 'Second', subtitle: 'S1 E2 - The Show', countdownSeconds: 12, dismissible: true });
     });
 
     it('counts to zero only when the next episode is starting', () => {
@@ -70,6 +71,14 @@ describe('the state the Vora player chrome draws', () => {
 
         expect(buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 7.4, starting: false }, skips }).upNext?.countdownSeconds).toBe(8);
         expect(buildChromeState({ controller: ending, theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 0, starting: true }, skips }).upNext?.countdownSeconds).toBe(0);
+    });
+
+    it('offers to keep watching only while the episode is still playing', () => {
+        const playing = buildChromeState({ controller: controller({ isEnding: true, canDismissUpNext: true }), theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 9, starting: false }, skips });
+        const finished = buildChromeState({ controller: controller({ isEnding: true, canDismissUpNext: false }), theme, status: { status: 'playing' }, output: null, countdown: { secondsLeft: 0, starting: false }, skips });
+
+        expect(playing.upNext?.dismissible).toBe(true);
+        expect(finished.upNext?.dismissible).toBe(false);
     });
 
     it('drops the countdown when autoplay is off', () => {

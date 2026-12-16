@@ -13,6 +13,7 @@ interface UpNextEndingOptions {
     // The item has finished (`usePlaybackFinished`), even if the clock stopped
     // short of the end because the stream did.
     finished?: boolean;
+    dismissedUntilFinished?: boolean;
     // Called once each time the last stretch begins, to refresh what comes next.
     onEnterEnding?: () => void;
 }
@@ -24,10 +25,11 @@ interface UpNextEndingOptions {
 // The flag it replaces was shared with the up-next fetch that runs when an item
 // starts. That fetch set the flag first, so the ending branch behind
 // `!flag.current` never ran and the overlay never appeared.
-export function useUpNextEnding({ mediaId, eligible, currentTime, duration, finished = false, onEnterEnding }: UpNextEndingOptions): boolean {
+export function useUpNextEnding({ mediaId, eligible, currentTime, duration, finished = false, dismissedUntilFinished = false, onEnterEnding }: UpNextEndingOptions): boolean {
     // Past the end (remaining <= 0) still counts: the overlay has to stay up
     // while the item finishes, which is exactly when the next one matters.
-    const isEnding = eligible && (finished || (duration > 0 && currentTime >= duration - EndingThresholdSeconds));
+    const inLastStretch = duration > 0 && currentTime >= duration - EndingThresholdSeconds;
+    const isEnding = eligible && (finished || (!dismissedUntilFinished && inLastStretch));
 
     const refreshedRef = useRef(false);
 
