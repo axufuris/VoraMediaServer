@@ -1,6 +1,6 @@
 import { apiClient } from '../client';
 
-export type HardwareAccelerationType = 'Auto' | 'Nvidia' | 'QuickSync' | 'Vaapi' | 'Rockchip' | 'Off';
+export type HardwareAccelerationType = 'Auto' | 'Nvidia' | 'QuickSync' | 'Vaapi' | 'Rockchip' | 'Amf' | 'Off';
 export type GpuVendor = 'Unknown' | 'Intel' | 'Amd' | 'Nvidia' | 'Rockchip';
 
 export interface HardwareDevice {

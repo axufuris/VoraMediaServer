@@ -1,96 +1,80 @@
 # Windows hardware transcoding
 
-**Status: NVIDIA built (step 5, 2026-12-16); Intel and AMD planned (step 10).** Part of [`windows-installer.md`](windows-installer.md); reviewed against the code on 2026-12-15. Goal: a Windows install, server or [transcode worker](windows-worker.md), does what Docker does today (see [`hardware-acceleration.md`](hardware-acceleration.md)): GPU decode, scale, tone map and encode on NVIDIA, Intel and AMD, with the CPU as the fallback.
+**Status: built (2026-12-16).** NVIDIA in step 5, Intel Quick Sync and AMD AMF in step 10 of [`windows-installer.md`](windows-installer.md). Quick Sync is proved on an Intel UHD 770, also from session 0 as a service; **AMF is beta**: built and pinned by argument tests, waiting for testers with AMD hardware. A Windows install, server or [transcode worker](windows-worker.md), does what Docker does (see [`hardware-acceleration.md`](hardware-acceleration.md)): GPU decode, scale, tone map and encode on NVIDIA, Intel and AMD, with the CPU as the fallback.
 
-**One piece of work for both.** GPU discovery, the hardware tests and the ffmpeg arguments moved into `Vora.Transcoding` (shared by the server and `Vora.Worker`) when transcode workers were built. Every Windows branch below lands once and serves both; the worker's `self-test` is the quickest way to prove it on a machine.
+**One piece of work for both.** GPU discovery, the hardware tests and the ffmpeg arguments live in `Vora.Transcoding`, shared by the server and `Vora.Worker`. The worker's `self-test` is the quickest way to prove a machine.
 
 ## Rules
 
-- `HardwareArguments` stays the **only** place flags are built, and the resolved accelerator picks them (`CLAUDE.md`: never hard-code `-hwaccel cuda`). The Linux branches are not edited.
-- **The OS is passed in, not read in the argument code.** The argument builders take the host the way they already take `TranscodeHost` (`TranscodeArgumentScenarios`), so the Windows argument lists are pinned by tests that run on Linux CI beside `TranscodeArgumentTests`, `HdrKeepingArgumentTests` and `RockchipArgumentTests` (all in `tests/Vora.Infrastructure.Tests/Transcoding/`). Only discovery and the host detector ask `OperatingSystem.IsWindows()`.
-- The failure path stays: a GPU transcode that exits with an error restarts on the CPU (`RetryOnCpuAsync`), or on a worker moves off it (`MoveOffWorkerAsync`).
-- Filter and flag names below come from ffmpeg's documented Windows options and are **not yet proven** on the bundled build. The spike confirms each one.
+- `HardwareArguments` stays the **only** place device and decode flags are built, and the resolved accelerator picks them (`CLAUDE.md`: never hard-code `-hwaccel cuda`). The Linux branches were not edited.
+- **Windows is told apart by the device, not by the OS.** An Intel or AMD accelerator on Windows carries a Direct3D adapter id, `dxgi:<index>` (`DxgiAdapter`, `HardwareAccelerator.OnDirect3D` / `QuickSyncOnWindows`); a Linux one carries a render node. So the argument code never asks `OperatingSystem.IsWindows()`, the Windows argument lists are pinned by tests that run on Linux CI (`WindowsGpuArgumentTests`), and a worker's accelerator crosses the hub unchanged (`WorkerAccelerator` already carries the device). Only discovery asks the OS.
+- The failure path stays: a GPU transcode that exits with an error restarts on the CPU (`RetryOnCpuAsync`), or on a worker moves off it.
 
-## Done in step 5 (NVIDIA)
+## Discovery
 
-- `GpuDeviceDiscovery.Discover` branches on the OS: on Windows, `nvidia-smi.exe` from `System32` (else `PATH`), failing that one GPU `0` when `nvcuda.dll` is in `System32` (`FindNvidiaGpusOnWindows`). No render nodes or Rockchip are looked for.
-- `HostEnvironmentDetector.DetectJellyfinFfmpeg` on Windows runs `ToolPaths.Ffmpeg -version` and looks for `-Jellyfin` in the version (`IsJellyfinBuild`), so GPU tone mapping and the pause/resume throttle stay on.
-- `HardwareHost` (Linux, Windows) and `HardwareHosts.SupportedTypes`: Windows offers **Auto, NVIDIA, Off**. `GET /api/settings/hardware` returns `types`, the picker shows only those (a saved type outside them stays listed as not available), and `HardwareResolver` resolves a saved type the host can't drive as Auto (`Drivable`). Test hardware says so, and the Windows messages point at the NVIDIA driver instead of the container.
-- **Proved natively on Andy's RTX 5080** with jellyfin-ffmpeg 7.1.4-3 (`portable_win64-clang-gpl`, the 7.x line the Docker image uses) in the worker's `tools\`: `Vora.Worker.exe self-test` found the GPU through `nvidia-smi`, saw jellyfin-ffmpeg, passed the H.264 and 10-bit HEVC probes (0.3 s, 0.2 s) and an NVENC test transcode at 25.6x. Vora's CUDA HDR chain (`scale_cuda=…:format=p010le,tonemap_cuda=tonemap=hable:format=nv12:peak=1000`, `h264_nvenc`) turned a 4K HDR10 (PQ, BT.2020) clip into 1080p BT.709 at 2.15x. Writing `p` and `u` to ffmpeg's piped stdin paused (no frames in 3 s) and resumed the encode, so `TranscodeThrottle` works on Windows.
+`GpuDeviceDiscovery.Discover` on Windows:
 
-**Moved to step 10, with the pipelines that use them:** `Amf = 6` and the adapter kind on `GpuDevice` (`Dxgi`), and DXGI discovery. Adding them now would offer a type, and list adapters, that nothing can drive yet. Windows NVIDIA ids are CUDA indexes, so `IsCudaIndex` is still right until DXGI adapters appear.
+- **NVIDIA:** `nvidia-smi.exe` from `System32` (else `PATH`), failing that one GPU `0` when `nvcuda.dll` is in `System32` (`FindNvidiaGpusOnWindows`). Ids are CUDA indexes, as on Linux.
+- **Intel and AMD:** `DxgiAdapters` calls `CreateDXGIFactory1` and walks `IDXGIFactory1::EnumAdapters1` / `IDXGIAdapter1::GetDesc1` through P/Invoke and the COM vtable (slots 12 and 10; the description's vendor id at byte 256, flags at 304). Software adapters (flag 2), the *Microsoft Basic Render Driver* (`0x1414`) and NVIDIA are left out. Each adapter becomes `GpuDevice("dxgi:<index>", <adapter name>, Intel | Amd)`. DXGI, not WMI, because the index **is** the one ffmpeg's `d3d11va` device takes.
+- **The index depends on the session.** On Andy's PC the UHD 770 is `dxgi:1` in the desktop session (the RTX 5080 drives the screen) and `dxgi:0` from session 0. The server's device list and its ffmpeg runs come from the same service, so they agree; leave the device on Auto unless the PC has two Intel or two AMD adapters.
+- A native failure (`DllNotFoundException`, `EntryPointNotFoundException`, `SEHException`) means no adapters, never a crash.
 
-## What carries over
-
-NVIDIA is platform-neutral already: `-hwaccel cuda`, `scale_cuda`, `tonemap_cuda` (jellyfin-ffmpeg), `h264_nvenc` / `hevc_nvenc`, `-gpu N`. The jellyfin-ffmpeg Windows build lists D3D11VA, AMF, oneVPL and NVENC in its configure flags; confirm against the exact build we bundle (`ffmpeg -hide_banner -hwaccels` and `-encoders` in the dependency workflow, so a bump that drops one fails CI).
-
-Linux-only pieces that need a Windows branch (all under `src/Vora.Transcoding/` unless noted):
-
-| Where | Today | Windows |
-|---|---|---|
-| `Infrastructure/Settings/GpuDeviceDiscovery.Discover` | `nvidia-smi`, `/dev/nvidia*`, `libcuda.so.1`, `/dev/dri/renderD*` + `/sys/class/drm` vendor files, `/dev/mpp_service` (Rockchip) | NVIDIA: `nvidia-smi` from `System32` or `PATH`, `nvcuda.dll` as the driver check. Intel and AMD: **DXGI** adapter enumeration (`IDXGIFactory1::EnumAdapters1` through P/Invoke: vendor id `0x8086` / `0x1002`, name, LUID). DXGI, not WMI, because ffmpeg's `d3d11va`, `qsv` and `amf` device index **is** the DXGI adapter index; WMI's order is not, and `System.Management` would add a package. Skip the *Microsoft Basic Render Driver*. Rockchip: none. |
-| `GpuDevice.IsRenderNode` (`/dev/dri/` prefix) and `HardwareResolver.IsRenderNode` / `IsCudaIndex` | an all-digit id is taken for a CUDA index | add an adapter kind to `GpuDevice` (`Cuda`, `RenderNode`, `Rockchip`, `Dxgi`) and decide by kind, not by the id's shape. `IsCudaIndex` is the one that would send Windows adapter `"1"` to `-hwaccel cuda`. The web's `deviceLabel` (`hardwareAccelerationText.ts`, `startsWith('/dev/')`) shows the adapter name instead. |
-| `Infrastructure/Transcoding/HostEnvironmentDetector.DetectJellyfinFfmpeg` | `/usr/lib/jellyfin-ffmpeg/ffmpeg` exists | the bundled `tools\ffmpeg.exe` exists and `-version` says jellyfin. Missing it turns off GPU tone mapping **and** the stdin pause/resume throttle (`FFmpegTranscodeService`: `pausable = host.HasJellyfinFfmpeg`), so a Windows server would transcode flat out. |
-| `HostEnvironmentDetector.DetectNvidiaVulkanIcd`, `IsWsl2` | `libGLX_nvidia.so.0`, `/proc/version` | false on Windows; see HDR |
-| `src/Vora.Infrastructure/Settings/HardwareCapabilityService` messages | "Check that /dev/dri is passed into the container", the Rockchip `/dev/mpp_service, /dev/rga, /dev/dri and /dev/dma_heap` hint, "No GPU is visible inside the container", "No {vendor} GPU is visible inside the container" | wording per OS: "No Intel GPU was found. Many PCs turn the Intel graphics off when a graphics card is fitted; check the firmware settings." and so on |
-| `Infrastructure/Settings/HardwareProbe`, `Infrastructure/Transcoding/HardwareArguments` (`InitDevices`, `Decode`, `DownloadScaled`, `VulkanTonemap`) | Intel and AMD are a VAAPI device (`-init_hw_device vaapi=va:/dev/dri/...`, `scale_vaapi`); Rockchip has `rkmpp` branches | new Windows pipelines below |
-| `PlaybackArguments.RateArguments` | NVENC, QSV, VAAPI (Rockchip shares it) | an AMF case |
-| ffmpeg by bare name (`LocalTranscodeExecutor`, `HardwareProbe`, `SegmentProbe`, `SourceDuration`, the worker's `FfmpegCommand`) | `"ffmpeg"` / `"ffprobe"` from `PATH` | one `ToolPaths` helper, bare names on Linux, `tools\*.exe` on Windows (see [`windows-installer.md`](windows-installer.md)) |
-| `LocalTranscodeRun.Stop` | `Process.Kill(entireProcessTree: true)` | unchanged, plus the job object below for when the service itself dies |
+`HardwareResolver`: Auto tries NVIDIA, then each Intel adapter as Quick Sync, then each AMD adapter as AMF (after the Linux candidates, which never exist on Windows). A `dxgi:N` device setting is tried as it is. Choosing Quick Sync picks the first Intel adapter, AMF the first AMD one. `HardwareHosts`: Windows offers **Auto, NVIDIA, Quick Sync, AMF, Off**; `Vaapi` and `Rockchip` are never offered there, `Amf` never on Linux, and a saved type the host can't drive resolves as Auto.
 
 ## Intel (Quick Sync)
 
-Linux decodes and scales through VAAPI and maps to QSV only for the encoder. VAAPI does not exist on Windows, so this is a **new pipeline**, not a port.
-- Device: `-init_hw_device d3d11va=dx:<DXGI index> -init_hw_device qsv=qs@dx`, so the adapter is the one discovery found.
-- Decode `-hwaccel qsv` keeping frames on the GPU; scale with `vpp_qsv` (or `scale_qsv`); encode `h264_qsv` / `hevc_qsv` with the same `-forced_idr 1`, `-b:v` / `-maxrate` / `-rc_init_occupancy` rules as Linux (`RateArguments`'s QSV case already exists).
-- Tone mapping: `vpp_qsv` tone mapping or OpenCL; confirm on hardware, else CPU.
-- Probe: the usual 2-second `testsrc2` clip, `format=nv12,hwupload` into `h264_qsv`; a second probe for 10-bit HEVC (`HardwareProbe.Hdr10Bit` → `EncodesHdr`).
-- Gotcha: many desktops disable the Intel iGPU in firmware when a discrete GPU is fitted, so QSV is simply absent. The Test hardware message says so.
+VAAPI does not exist on Windows, so this is its own pipeline, proved piece by piece on the UHD 770 with the bundled jellyfin-ffmpeg 7.1.4:
 
-## AMD (AMF)
+| | Arguments |
+|---|---|
+| Devices | `-init_hw_device d3d11va=dx:<index> -init_hw_device qsv=qs@dx -filter_hw_device qs` |
+| Decode, frames kept on the GPU | `-hwaccel qsv -hwaccel_output_format qsv -hwaccel_device qs` |
+| Decode for CPU filters (burn-in, thumbnails, a CPU encode) | `-hwaccel d3d11va -hwaccel_device dx`, frames come back to memory. `-hwaccel qsv` without an output format still hands out GPU frames and breaks CPU filters. |
+| Scale | `vpp_qsv=w=W:h=H:format=nv12` (`p010` when keeping HDR); `ScaleTarget.QuickSync` writes `w=-1` for a height-only size, because `vpp_qsv` refuses `-2` |
+| HDR to SDR | `vpp_qsv=…:format=nv12:tonemap=1`, as bright as the CPU's `zscale` + hable chain (`WindowsQuickSyncFileTests` holds them within 25 luma levels). `tonemap_opencl` was tried and shifted blue to cyan. |
+| Keep HDR | `vpp_qsv=…:format=p010` into `hevc_qsv -profile:v main10` with the HDR10/HLG flags |
+| Burn-in | CPU overlay, then `format=nv12` into `h264_qsv` |
+| Marker scan download | `vpp_qsv=w=-1:h=H:format=nv12,hwdownload,format=nv12` |
+| Encoders, rate control | `h264_qsv` / `hevc_qsv` with Linux's presets, `-forced_idr 1` and `RateArguments`' Quick Sync case |
+| Test hardware | `testsrc2` through `format=nv12,hwupload=extra_hw_frames=64,format=qsv` into `h264_qsv`; `p010le` into `hevc_qsv` for the 10-bit test |
 
-- Encoders `h264_amf` / `hevc_amf` with their own rate-control flags (`-rc`, `-quality`, `-usage`); a new `RateArguments` case.
-- Decode `-hwaccel d3d11va -hwaccel_device <DXGI index>`. Scale on the GPU only if the bundled ffmpeg has a D3D11 or AMF scaler (`scale_d3d11` is newer than most builds; check); otherwise download, scale on the CPU and upload. Decode and encode still run on the GPU, which is where the cost is.
-- Probe: `testsrc2` into `h264_amf`, then 10-bit `hevc_amf` (`-profile:v main10` from `p010`).
+Live TV (`TimeshiftVideoArgumentsBuilder`) and DVR (`DvrPostProcessingWorker`) feed `format=nv12` frames from memory to the same encoders, on the adapter the device flags name. Many desktops switch the Intel graphics off in firmware when a graphics card is fitted; **Test hardware** says to check that.
 
-## NVIDIA
+## AMD (AMF, beta)
 
-Mostly as is. Verify on Windows: `-hwaccel cuda -hwaccel_output_format cuda`, `scale_cuda`, `tonemap_cuda`, `-gpu N`, `-forced-idr 1`, 10-bit HEVC. Fix `DetectJellyfinFfmpeg` (above). GeForce session limits are the same as on Linux (`MaxGpuTranscodes`). On a PC with two NVIDIA cards, check that `nvidia-smi`'s index and CUDA's agree (CUDA orders fastest first unless `CUDA_DEVICE_ORDER=PCI_BUS_ID`); Linux has the same question.
+- Devices `-init_hw_device d3d11va=dx:<index> -filter_hw_device dx`, so the encoder opens on that adapter; decode `-hwaccel d3d11va -hwaccel_device dx` into memory (`HardwareArguments.KeepsFramesOnGpu` is false for AMF). The bundled ffmpeg has no `scale_d3d11` or AMF scaler, so scaling, tone mapping and burn-in run on the CPU between a GPU decode and a GPU encode, which is where the cost is.
+- Encoders `h264_amf` / `hevc_amf` with `-usage transcoding -quality balanced` (speed / quality follow the transcode quality setting). HEVC adds `-header_insertion_mode idr -gops_per_idr 1` so every HLS segment starts with its headers. No bitrate cap: `-rc cqp -qp_i 23 -qp_p 23`; with one: `-rc vbr_peak -b:v <target> -maxrate <cap> -bufsize <2x cap>`.
+- HDR tone maps on the CPU: an AMF encoder counts as unable to tone-map on the GPU, so `HdrTonemapQuality` / `HdrTranscodeDownscale` Auto pick the CPU choices (1080p). **Keep HDR** feeds `format=p010le` to `hevc_amf -profile:v main10`, when the 10-bit test passed.
+- Test hardware: `testsrc2` as `nv12` into `h264_amf`, then `p010le` into `hevc_amf -profile:v main10`. Live TV and DVR use the same encoders with `-rc cqp`.
+- Playback info names the decoder *Direct3D 11* and the encoder *AMD AMF*.
 
 ## HDR
 
-| | Target | Fallback |
+| | Tone mapping | Keep HDR |
 |---|---|---|
-| NVIDIA | `tonemap_cuda` on the GPU | CPU `zscale` chain (exists) |
-| Intel | GPU tone mapping if `vpp_qsv` or OpenCL works | CPU tone map, GPU decode and encode |
-| AMD | none planned: mapping D3D11 frames into Vulkan for `libplacebo` is not something ffmpeg does on Windows today | CPU tone map, GPU decode and encode |
-
-The CPU fallback already exists (it is what WSL2 uses) and `HdrTonemapQuality` / `HdrTranscodeDownscale` Auto follow it. **Keep HDR** needs a 10-bit HEVC encoder per vendor, probed by `Hdr10Bit`. The first beta may ship Intel and AMD tone mapping on the CPU.
+| NVIDIA | `tonemap_cuda` on the GPU | `hevc_nvenc` main10 |
+| Intel | `vpp_qsv tonemap=1` on the GPU | `hevc_qsv` main10 from `p010` |
+| AMD | CPU `zscale` chain, GPU decode and encode | `hevc_amf` main10 from `p010le` |
 
 ## Settings and clients
 
-- Add `Amf = 6` to `HardwareAccelerationType`. **Not 5: `Rockchip = 5` took it.** The column is an integer, so existing values never move; at the HTTP boundary it is a string (`JsonStringEnumConverter`). Windows Intel reuses `QuickSync`: the type says which encoder, the OS decides the plumbing.
-- **Offer only what the host can drive.** Today `HardwareAccelerationPicker` shows a fixed list (`HARDWARE_ACCELERATION_TYPES`) on every host, and a type with no device only fails at Test. Add the types this host supports to `GET /api/settings/hardware` (Linux: today's list, so nothing changes in Docker; Windows: Auto, NVIDIA, Quick Sync, AMF, Off) and show those. `Vaapi` and `Rockchip` are never offered on Windows, `Amf` never on Linux. A stored value the host cannot drive (a restored Linux backup) resolves as Auto, as `SystemSettingsManager` already does for unknown values.
-- The web's type is a closed string union (`systemSettingsAdminService.ts`) used as `Record` keys in `hardwareAccelerationText.ts`, the picker, `CoreSettingsTab` and the Setup Guide's `BasicsSteps`; add `Amf` to each. No committed OpenAPI spec or native client model uses the type; run the sync in [`clients/openapi-codegen.md`](clients/openapi-codegen.md) anyway.
-- **The worker hub.** `WorkerAccelerator.Type` crosses the worker hub with a strict string-enum converter, so a registration carrying `Amf` cannot be read by a server that lacks it. Versions must match anyway; [`windows-worker.md`](windows-worker.md) moves the version check to the connection so that refusal still arrives.
-- Update [`hardware-acceleration.md`](hardware-acceleration.md) and the `CLAUDE.md` line "Quick Sync and VAAPI can only be proven on real Intel/AMD hardware".
+- `HardwareAccelerationType.Amf = 6` (`Rockchip = 5` took 5). The column is an integer, so existing values never move; at the HTTP boundary it is a string. Windows Intel reuses `QuickSync`: the type says which encoder, the device says the plumbing.
+- The web: `Amf` in the `HardwareAccelerationType` union, *AMD AMF (beta)* in the picker with only AMD adapters under it, adapters shown as *Intel(R) UHD Graphics 770 · adapter 1* (`deviceLabel`), and the Setup Guide and Core settings wording naming NVIDIA, Intel and AMD on a Windows install.
+- The worker hub reads `WorkerAccelerator.Type` with a strict string-enum converter, so a worker sending `Amf` needs a server that knows it; versions must match anyway, and the connect check refuses a mismatched worker with the reason.
 
 ## Running as a service
 
-A service has no desktop session. NVENC from a service is common; **QSV, AMF and D3D11 from session 0 must be proven on each vendor**, under the built-in service account and under a named user. Remote Desktop sessions can hide the real GPU; do not test through RDP.
-
-## Process hygiene
-
-An orphaned `ffmpeg.exe` keeps a GPU encode session (and an NVENC slot) and holds its files. `LocalTranscodeRun.Stop` already kills the process tree when Vora stops it; what it cannot cover is the service process dying. So every ffmpeg child, on the server and on a worker, goes into one Windows job object with `KILL_ON_JOB_CLOSE`, and at startup Vora ends any `ffmpeg.exe` that runs from its own `tools\` folder. Linux needs neither, because the container's process tree dies with it.
+A service has no desktop session. Proved on Andy's PC with the worker's `self-test` (GPU list, both Quick Sync tests, a Quick Sync HLS transcode, 3 of 3 segments): as `SYSTEM` from a scheduled task, and as a real Windows service under the virtual account `NT SERVICE\VoraQsvTest`. NVENC passed the same way in step 4. AMF from session 0 is for the testers. Remote Desktop sessions can hide the real GPU; do not test through RDP.
 
 ## Testing
 
-Argument pins run on Linux CI. The rest needs hardware, as in *Testing on real hardware* in [`hardware-acceleration.md`](hardware-acceleration.md): **Test hardware** (or the worker's `self-test`), an HDR file, and the `Hardware test:` and `FFmpeg transcode launched` log lines.
+- **Argument pins, every OS:** `WindowsGpuArgumentTests` (both pipelines, scale, HDR both ways, burn-in, decode-only, Live TV, DVR, the marker scan and thumbnails, the probes, Playback info, DXGI filtering, `dxgi:` parsing, Auto order and the Test hardware messages), beside `TranscodeArgumentTests`, `HdrKeepingArgumentTests` and `RockchipArgumentTests`.
+- **Real Intel hardware:** `WindowsQuickSyncFileTests` runs the arguments Vora builds through jellyfin-ffmpeg on the first Intel adapter DXGI reports, and is skipped elsewhere (CI's Windows runner has no GPU): SDR scale, HDR tone map against the CPU, HDR10 kept as Main 10, a burned-in PGS subtitle, the marker scan and thumbnail decodes, Live TV and a DVR recording, and both hardware tests.
 
 | Vendor | Machine | Status |
 |---|---|---|
-| NVIDIA | Andy's PC, RTX 5080 (already runs the worker image through WSL2) | |
-| Intel | iGPU, 7th generation or newer for HEVC 10-bit | needed |
-| AMD | a recent Radeon and an AMD iGPU | needed |
+| NVIDIA | Andy's PC, RTX 5080 | proved (step 5), also from session 0 |
+| Intel | Andy's PC, UHD 770 (12th/13th generation iGPU) | proved (step 10): file tests, worker self-test as a user, as `SYSTEM` and as a virtual service account |
+| AMD | a recent Radeon and an AMD iGPU | **testers** |
 
-Exit criteria for dropping the beta label: each vendor passes Test hardware as a service, plays an SDR and an HDR file with direct play, transcode and burned-in subtitles, and recovers from a killed ffmpeg.
+Exit criteria for dropping AMF's beta label: on an AMD PC, Test hardware passes as a service, an SDR and an HDR file play transcoded and with burned-in subtitles, and a killed ffmpeg recovers on the CPU.

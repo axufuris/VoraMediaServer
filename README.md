@@ -480,9 +480,9 @@ over that connection, so use HTTPS for anything outside your home
 network.
 
 **Where it runs.** Linux with Docker and any NVIDIA, Intel or AMD GPU.
-Windows with an NVIDIA card, through the worker installer below or
-Docker Desktop (Intel and AMD GPUs aren't reachable from Docker on
-Windows). Docker on macOS has no GPU.
+Windows with an NVIDIA card, Intel graphics (Quick Sync) or an AMD card
+(AMF, beta) through the worker installer below; Docker Desktop on Windows
+reaches NVIDIA cards only. Docker on macOS has no GPU.
 On Kubernetes, run one worker per GPU node as a DaemonSet; see
 [`docs/distributed-transcoding.md`](docs/distributed-transcoding.md).
 Stopping or updating a worker moves its streams to the server or another
@@ -536,9 +536,31 @@ not anyone is signed in.
 | `C:\ProgramData\Vora\data` | artwork, thumbnails, subtitles, backups (`data\backups`), logs (`data\logs`) |
 | `C:\ProgramData\Vora\postgres-data` | the database |
 
-**GPU transcoding** works on NVIDIA cards (leave hardware acceleration
-on Auto). Intel Quick Sync and AMD on Windows are coming; until then
-those PCs transcode on the CPU.
+**GPU transcoding** works on NVIDIA cards, Intel graphics (Quick Sync)
+and AMD cards (AMF, beta: tested by testers rather than by us). Leave
+hardware acceleration on Auto: it tries NVIDIA, then Intel, then AMD, and
+uses the first that passes a 2-second test encode. Intel graphics are
+often switched off in the PC's firmware settings when a graphics card is
+fitted; turn them on there if you want Quick Sync beside the card.
+
+**Keep the PC awake.** A sleeping PC can't stream, and a recording
+scheduled while it sleeps is missed: Vora keeps Windows from sleeping on
+its idle timer while it streams, records or transcodes, but it can't wake
+a PC that is already asleep. On a PC that serves Vora, set **Settings →
+System → Power & battery → Screen, sleep & hibernate timeouts → When
+plugged in, put my device to sleep after** to **Never** (or run
+`powercfg /change standby-timeout-ac 0` and `powercfg /change
+hibernate-timeout-ac 0` as administrator). Closing a laptop's lid still
+sleeps unless you change what the lid does.
+
+**Antivirus.** Microsoft Defender scans every file Vora writes, which slows
+transcoding and the database. Excluding the folders that only hold Vora's
+own working files is safe and helps; leave your media and
+`C:\Program Files\Vora` scanned. In PowerShell as administrator:
+
+```powershell
+Add-MpPreference -ExclusionPath "C:\ProgramData\Vora\transcode", "C:\ProgramData\Vora\temp", "C:\ProgramData\Vora\postgres-data"
+```
 
 **Transcode workers** are set in the config file rather than environment
 variables: add `"Workers": { "Enabled": true, "JoinToken": "…",

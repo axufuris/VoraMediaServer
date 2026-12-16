@@ -12,6 +12,8 @@ internal readonly record struct ScaleTarget(int Width, int Height)
 
     public string Sized => Width > 0 ? $"w={Width}:h={Height}" : $"w=-2:h={Height}";
 
+    public string QuickSync => Width > 0 ? $"w={Width}:h={Height}" : $"w=-1:h={Height}";
+
     public static ScaleTarget? For(PlaybackDecisionVM decision, bool downscaleForHdr)
     {
         if (decision.OutputWidth > 0 && decision.OutputHeight > 0)

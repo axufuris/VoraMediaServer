@@ -291,7 +291,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 label="Hardware encoding"
                             />
                         </div>
-                        <FieldHint>Auto tests NVIDIA, then Intel Quick Sync, then VAAPI, and uses the first that works. If the GPU can't start a stream, Vora retries it on the CPU.</FieldHint>
+                        <FieldHint>Auto tests NVIDIA, then Intel Quick Sync, then {windowsInstall ? 'AMD AMF' : 'VAAPI'}, and uses the first that works. If the GPU can't start a stream, Vora retries it on the CPU.</FieldHint>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

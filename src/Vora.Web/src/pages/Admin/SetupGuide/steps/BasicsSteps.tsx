@@ -116,7 +116,7 @@ export function PlaybackStep({ serverId, settings, onSettings, hardware }: Setup
                     id="setup-hw"
                     label="Use the graphics card (hardware acceleration)"
                     description={windowsInstall
-                        ? 'Converting video on a GPU is many times faster and keeps the CPU free. On Windows, Vora uses an NVIDIA card.'
+                        ? 'Converting video on a GPU is many times faster and keeps the CPU free. On Windows, Vora uses NVIDIA, Intel Quick Sync or AMD graphics.'
                         : 'Converting video on a GPU is many times faster and keeps the CPU free. It needs a graphics card passed through to the Vora container.'}
                     checked={gpuOn}
                     onChange={on => onSettings({ useHardwareAcceleration: on, useHardwareEncoding: on, hardwareAccelerationType: on ? gpuType : settings.hardwareAccelerationType })}
@@ -126,7 +126,7 @@ export function PlaybackStep({ serverId, settings, onSettings, hardware }: Setup
                         {hardware && (gpus.length > 0
                             ? <StatusMessage tone="ok">{check(13)} Vora can see: <span className="font-mono">{gpus.map(deviceLabel).join(', ')}</span></StatusMessage>
                             : <StatusMessage tone="info">{windowsInstall
-                                ? "Vora can't see an NVIDIA card on this PC. Intel and AMD cards on Windows are coming; until then Vora uses the CPU."
+                                ? "Vora can't see an NVIDIA, Intel or AMD GPU on this PC, so it uses the CPU. Check that the graphics driver is installed."
                                 : "Vora can't see a graphics card in its container. Turn this off unless you've passed one through; Vora falls back to the CPU either way."}</StatusMessage>)}
                         <HardwareAccelerationPicker
                             idPrefix="setup-hw"

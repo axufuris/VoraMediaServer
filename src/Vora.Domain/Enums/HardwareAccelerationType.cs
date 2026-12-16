@@ -7,5 +7,6 @@ public enum HardwareAccelerationType
     QuickSync = 2,
     Vaapi = 3,
     Off = 4,
-    Rockchip = 5
+    Rockchip = 5,
+    Amf = 6
 }

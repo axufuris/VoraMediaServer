@@ -31,6 +31,7 @@ internal sealed partial record TranscodeSummary(
         "qsv" => "Intel Quick Sync",
         "vaapi" => "VAAPI",
         "rkmpp" => "Rockchip",
+        "d3d11va" => "Direct3D 11",
         _ => HardwareDecode
     };
 
@@ -94,6 +95,8 @@ internal sealed partial record TranscodeSummary(
 
         if (filters.Contains("tonemap_vaapi", StringComparison.Ordinal)) return "VAAPI (GPU)";
 
+        if (QuickSyncToneMap().IsMatch(filters)) return "Quick Sync (GPU)";
+
         var opencl = OpenCl().Match(filters);
         if (opencl.Success) return $"{opencl.Groups["algorithm"].Value} (GPU, OpenCL)";
 
@@ -102,6 +105,9 @@ internal sealed partial record TranscodeSummary(
 
         return ZscaleToSdr().IsMatch(filters) ? "zscale (CPU)" : null;
     }
+
+    [GeneratedRegex(@"vpp_qsv=[^,;\[]*\btonemap=1")]
+    private static partial Regex QuickSyncToneMap();
 
     [GeneratedRegex(@"zscale=[^,;\[]*\bt=bt709")]
     private static partial Regex ZscaleToSdr();

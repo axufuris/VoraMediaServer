@@ -50,6 +50,25 @@ describe('HardwareAccelerationPicker', () => {
         expect(optionLabels(screen.getByLabelText('Hardware acceleration'))).toEqual(['Auto (detected: NVIDIA)', 'NVIDIA (NVENC)', 'Off']);
     });
 
+    it('offers intel quick sync and amd amf on windows with each adapter by number', () => {
+        const windowsPc: HardwareCapabilities = {
+            devices: [
+                { id: 'dxgi:1', name: 'Intel(R) UHD Graphics 770', vendor: 'Intel' },
+                { id: 'dxgi:2', name: 'AMD Radeon RX 7600', vendor: 'Amd' },
+            ],
+            detected: 'QuickSync',
+            detectedDevice: 'dxgi:1',
+            types: ['Auto', 'Nvidia', 'QuickSync', 'Amf', 'Off'],
+        };
+        render(<Harness caps={windowsPc} />);
+
+        expect(optionLabels(screen.getByLabelText('Hardware acceleration'))).toEqual(['Auto (detected: Intel Quick Sync)', 'NVIDIA (NVENC)', 'Intel Quick Sync', 'AMD AMF (beta)', 'Off']);
+        fireEvent.change(screen.getByLabelText('Hardware acceleration'), { target: { value: 'Amf' } });
+        expect(optionLabels(screen.getByLabelText('Device'))).toEqual(['Auto', 'AMD Radeon RX 7600 · adapter 2']);
+        fireEvent.change(screen.getByLabelText('Hardware acceleration'), { target: { value: 'QuickSync' } });
+        expect(optionLabels(screen.getByLabelText('Device'))).toEqual(['Auto', 'Intel(R) UHD Graphics 770 · adapter 1']);
+    });
+
     it('keeps a saved type the server cannot drive and says Auto is used', () => {
         render(<Harness caps={windowsHardware} initialType="Vaapi" />);
 
