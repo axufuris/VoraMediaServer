@@ -99,6 +99,7 @@ public class SystemSettingsManager : ISystemSettingsManager
                               settings.FolderWatcherPollingInterval != request.FolderWatcherPollingInterval;
 
         settings.ServerName = request.ServerName;
+        settings.LanDiscoveryEnabled = request.LanDiscoveryEnabled;
 
         // An unknown id is rejected rather than stored: a typo here would
         // silently move every scheduled job back to the container's clock.

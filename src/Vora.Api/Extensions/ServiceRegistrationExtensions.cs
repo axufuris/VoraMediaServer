@@ -467,6 +467,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Auth.External.IExternalSignInCodeStore, Vora.Application.Auth.External.ExternalSignInCodeStore>();
         services.AddSingleton<Vora.Application.Auth.Pairing.IDevicePairingStore, Vora.Application.Auth.Pairing.DevicePairingStore>();
         services.AddScoped<Vora.Application.Auth.Pairing.IDevicePairingManager, Vora.Application.Auth.Pairing.DevicePairingManager>();
+        services.AddSingleton<Vora.Application.Net.ILocalAddressBook, Vora.Application.Net.LocalAddressBook>();
+        services.AddScoped<Vora.Application.Net.ILanDiscoveryManager, Vora.Application.Net.LanDiscoveryManager>();
         services.AddSingleton<Vora.Application.Auth.External.Oidc.IOidcLoginStateStore, Vora.Application.Auth.External.Oidc.OidcLoginStateStore>();
         services.AddSingleton<Vora.Application.Auth.External.Oidc.IExternalPendingStore, Vora.Application.Auth.External.Oidc.ExternalPendingStore>();
         services.AddScoped<Vora.Application.Auth.External.Oidc.IOidcProviderClient, Vora.Application.Auth.External.Oidc.OidcProviderClient>();
@@ -672,6 +674,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService<TaskProcessingWorker>();
         services.AddHostedService<TimeshiftJanitorWorker>();
         services.AddHostedService<LiveSessionWatchdogWorker>();
+        services.AddHostedService<LanDiscoveryResponder>();
         services.AddHostedService<TranscodeJanitorWorker>();
         services.AddHostedService<TranscodeThrottleWorker>();
         return services;

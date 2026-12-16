@@ -6,6 +6,8 @@ public class ServerSetting
 {
     public string Id { get; set; } = "GLOBAL_SETTINGS";
     public string ServerName { get; set; } = "Vora Server";
+    public Guid ServerId { get; set; } = Guid.NewGuid();
+    public bool LanDiscoveryEnabled { get; set; } = true;
 
     public SetupGuideStatus SetupGuideStatus { get; set; } = SetupGuideStatus.NotStarted;
     public string? SetupGuideStep { get; set; }

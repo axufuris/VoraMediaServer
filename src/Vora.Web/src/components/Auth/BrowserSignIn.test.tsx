@@ -7,11 +7,12 @@ import type { VoraDesktopBridge } from '../../desktop/desktopBridge';
 const mocks = vi.hoisted(() => ({
     start: vi.fn<() => Promise<DevicePairingStart>>(),
     poll: vi.fn<(baseUrl: string, deviceCode: string) => Promise<DevicePairingPoll>>(),
+    cancel: vi.fn<(baseUrl: string, deviceCode: string) => Promise<void>>(),
     openExternal: vi.fn<(url: string) => Promise<boolean>>(),
 }));
 
 vi.mock('../../api/Auth/devicePairingService', () => ({
-    devicePairingService: { start: mocks.start, poll: mocks.poll },
+    devicePairingService: { start: mocks.start, poll: mocks.poll, cancel: mocks.cancel },
 }));
 
 const pairing = (overrides: Partial<DevicePairingStart> = {}): DevicePairingStart => ({
@@ -43,6 +44,7 @@ describe('BrowserSignIn', () => {
         mocks.start.mockResolvedValue(pairing());
         mocks.poll.mockResolvedValue({ status: 'pending' });
         mocks.openExternal.mockResolvedValue(true);
+        mocks.cancel.mockResolvedValue();
         window.voraDesktop = { openExternal: mocks.openExternal } as unknown as VoraDesktopBridge;
     });
 
@@ -132,7 +134,18 @@ describe('BrowserSignIn', () => {
         await wait(30000);
 
         expect(mocks.poll).not.toHaveBeenCalled();
+        expect(mocks.cancel).toHaveBeenCalledWith('https://vora.test', 'device-secret');
         expect(screen.getByRole('button', { name: 'Sign in with your browser' })).toBeInTheDocument();
+    });
+
+    it('does not cancel a pairing that already ended', async () => {
+        await begin();
+        mocks.poll.mockResolvedValueOnce({ status: 'denied' });
+        await wait(5000);
+
+        cleanup();
+
+        expect(mocks.cancel).not.toHaveBeenCalled();
     });
 
     it('opens the approval page again on request', async () => {
@@ -188,5 +201,6 @@ describe('BrowserSignIn', () => {
         await wait(30000);
 
         expect(mocks.poll).not.toHaveBeenCalled();
+        expect(mocks.cancel).toHaveBeenCalledWith('https://vora.test', 'device-secret');
     });
 });

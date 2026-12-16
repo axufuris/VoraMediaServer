@@ -28,7 +28,6 @@ const livingRoom: DevicePairingRequest = {
     deviceType: 'TV',
     operatingSystem: 'Roku OS',
     location: 'Local Network',
-    sameNetwork: true,
     requestedAt: '2026-11-18T12:00:00Z',
     expiresAt: '2026-11-18T12:10:00Z',
 };
@@ -130,14 +129,28 @@ describe('LinkDevicePage', () => {
         expect(lookup).toHaveBeenCalledWith('BCDFGHJK');
     });
 
-    it('warns when the device is on another network', async () => {
+    it('shows a device on another network without a warning, since a TV far from the phone is normal', async () => {
         signIn();
-        lookup.mockResolvedValue({ ...livingRoom, sameNetwork: false, location: 'Austin, TX, US' });
+        lookup.mockResolvedValue({ ...livingRoom, location: 'Austin, TX, US' });
 
         renderAt('/link?code=BCDFGHJK');
 
-        expect(await screen.findByText(/not on the same network as this browser/)).toBeInTheDocument();
-        expect(screen.getByText('Austin, TX, US')).toBeInTheDocument();
+        expect(await screen.findByText('Austin, TX, US')).toBeInTheDocument();
+        expect(screen.queryByText(/same network/)).not.toBeInTheDocument();
+    });
+
+    it('approves straight after signing in, before any profile is picked', async () => {
+        sessionStorage.setItem(SessionKeys.pendingServerUrl, 'https://vora.example.com');
+        sessionStorage.setItem(SessionKeys.pendingUserToken, 'account-token');
+        lookup.mockResolvedValue(livingRoom);
+        approve.mockResolvedValue({ status: 'approved' });
+        const user = userEvent.setup();
+
+        renderAt('/link?code=BCDFGHJK');
+        await user.click(await screen.findByRole('button', { name: 'Approve' }));
+
+        expect(await screen.findByRole('heading', { name: 'Living Room is signed in' })).toBeInTheDocument();
+        expect(approve).toHaveBeenCalledWith('BCDFGHJK');
     });
 
     it('denies a device and says it was not signed in', async () => {

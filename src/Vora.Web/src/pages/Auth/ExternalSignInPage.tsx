@@ -10,7 +10,7 @@ import {
 import AuthLayout from '../../layouts/AuthLayout';
 import { resolveReason } from '../../utils/apiError';
 import { externalErrorMessage, refusalMessage } from '../../utils/externalSignInMessages';
-import { storeAccountSession } from '../../utils/signInSession';
+import { pathAfterAccountSignIn, storeAccountSession } from '../../utils/signInSession';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -64,7 +64,7 @@ export default function ExternalSignInPage() {
             }
             const status = await authService.probeServer(serverUrl).catch(() => null);
             storeAccountSession(serverUrl, status?.serverName, auth);
-            navigate('/profiles', { replace: true });
+            navigate(pathAfterAccountSignIn(), { replace: true });
         } catch {
             setView({ kind: 'failed', message: 'That sign-in link has expired or was already used. Start again from the sign-in page.' });
         }

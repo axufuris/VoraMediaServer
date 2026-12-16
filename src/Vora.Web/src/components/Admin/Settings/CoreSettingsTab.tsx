@@ -161,6 +161,19 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     placeholder="Vora Server"
                 />
                 <FieldHint>The display name of this server across client applications.</FieldHint>
+                <div className="mt-6">
+                    <Checkbox
+                        checked={serverSettings.lanDiscoveryEnabled ?? true}
+                        onChange={v => setServerSettings({ ...serverSettings, lanDiscoveryEnabled: v })}
+                        label="Let Vora apps on this network find the server"
+                    />
+                    <FieldHint>
+                        A TV app signing in lists the Vora servers on its network, so nobody has to type an address.
+                        The server answers those apps on UDP port 7360, and only apps on your own network. In Docker,
+                        publish 7360/udp (or use host networking) for apps to find it. Apps can still be given the
+                        address by hand when this is off.
+                    </FieldHint>
+                </div>
             </SettingsCard>
 
             <SettingsCard title="Metadata Language">

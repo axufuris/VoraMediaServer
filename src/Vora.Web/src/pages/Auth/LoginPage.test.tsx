@@ -4,6 +4,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import LoginPage from './LoginPage';
 import { StorageKeys } from '../../utils/storageKeys';
+import { rememberPostSignIn } from '../../utils/postSignInRedirect';
 import type { SignInProviders } from '../../api/Auth/externalSignInService';
 import type { DevicePairingPoll, DevicePairingStart } from '../../api/Auth/devicePairingService';
 import type { VoraDesktopBridge } from '../../desktop/desktopBridge';
@@ -334,5 +335,63 @@ describe('LoginPage with a directory', () => {
         expect(await screen.findByLabelText('Email or username')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Continue with Authentik' })).toBeInTheDocument();
         expect(screen.getByRole('separator', { name: 'or' })).toBeInTheDocument();
+    });
+});
+
+describe('LoginPage signing in a TV', () => {
+    const originalLocation = window.location;
+
+    function Where() {
+        const location = useLocation();
+        return <p data-testid="where">{location.pathname}{location.search}</p>;
+    }
+
+    const renderRoutes = () => render(
+        <MemoryRouter initialEntries={['/login']}>
+            <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/link" element={<Where />} />
+                <Route path="/profiles" element={<Where />} />
+            </Routes>
+        </MemoryRouter>,
+    );
+
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+        Object.values(mocks).forEach(m => m.mockReset());
+        mocks.probeServer.mockResolvedValue({ isClaimed: true, registrationMode: 1, serverName: 'Home', emailEnabled: false });
+        mocks.getProviders.mockResolvedValue(providers({ providers: [] }));
+        Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, origin: 'http://vora.test', assign: mocks.assign } });
+    });
+
+    afterEach(() => {
+        cleanup();
+        Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    });
+
+    it('says a TV is being signed in and goes back to approve it after signing in', async () => {
+        rememberPostSignIn('/link?code=BCDFGHJK');
+        mocks.loginToServer.mockResolvedValue({ accessToken: 'token', userId: 'u1', displayName: 'Alice', isAdmin: false });
+        renderRoutes();
+
+        expect(await screen.findByText('Signing in your TV.')).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alice@example.com' } });
+        fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+        expect(await screen.findByTestId('where')).toHaveTextContent('/link?code=BCDFGHJK');
+    });
+
+    it('goes on to choose a profile when nothing else was waiting', async () => {
+        mocks.loginToServer.mockResolvedValue({ accessToken: 'token', userId: 'u1', displayName: 'Alice', isAdmin: false });
+        renderRoutes();
+
+        fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'alice@example.com' } });
+        fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+        expect(await screen.findByTestId('where')).toHaveTextContent('/profiles');
+        expect(screen.queryByText('Signing in your TV.')).not.toBeInTheDocument();
     });
 });

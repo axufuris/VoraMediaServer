@@ -142,7 +142,8 @@ public static class AuthEndpoints
             IsClaimed = status.IsClaimed,
             RegistrationMode = (int)status.Mode,
             ServerName = settings.ServerName,
-            EmailEnabled = serverSettings.EmailEnabled
+            EmailEnabled = serverSettings.EmailEnabled,
+            ServerId = serverSettings.ServerId
         });
     }
 

@@ -24,6 +24,7 @@ export interface HardwareTestResult {
 
 export interface ServerSettings {
     serverName: string;
+    lanDiscoveryEnabled: boolean;
     scheduleTimeZone: string;
     enableNightlyScan: boolean;
     nightlyScanTime: string;

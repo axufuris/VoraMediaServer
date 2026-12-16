@@ -688,11 +688,19 @@ END $markerorigin$;");
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultContinueWatchingTiles"" integer NOT NULL DEFAULT 0;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""ServerId"" uuid NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""LanDiscoveryEnabled"" boolean NOT NULL DEFAULT TRUE;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""LanDiscoveryEnabled"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""ServerId"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultContinueWatchingTiles"";");
 

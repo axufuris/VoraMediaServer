@@ -37,6 +37,11 @@ public static class DevicePairingEndpoints
             .Produces<DevicePairingPollVM>(StatusCodes.Status200OK)
             .AllowAnonymous()
             .RequireRateLimiting(VoraRateLimitPolicies.AuthPoll);
+        group.MapPost("/cancel", Cancel)
+            .WithName("CancelDevicePairing")
+            .Produces(StatusCodes.Status204NoContent)
+            .AllowAnonymous()
+            .RequireRateLimiting(VoraRateLimitPolicies.AuthPoll);
         group.MapGet("/lookup", LookupAsync)
             .WithName("LookUpDevicePairing")
             .Produces<DevicePairingRequestVM>(StatusCodes.Status200OK)
@@ -85,7 +90,13 @@ public static class DevicePairingEndpoints
     private static async Task<IResult> PollAsync([FromBody] DevicePairingPollRequestDto request, IDevicePairingManager manager) =>
         Results.Ok(await manager.PollAsync(request.DeviceCode));
 
-    private static async Task<IResult> LookupAsync([FromQuery] string? userCode, ClaimsPrincipal user, IDevicePairingManager manager, HttpContext httpContext)
+    private static IResult Cancel([FromBody] DevicePairingPollRequestDto request, IDevicePairingManager manager)
+    {
+        manager.Cancel(request.DeviceCode);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> LookupAsync([FromQuery] string? userCode, ClaimsPrincipal user, IDevicePairingManager manager)
     {
         var accountId = user.GetAccountId();
         if (accountId is null)
@@ -93,7 +104,7 @@ public static class DevicePairingEndpoints
             return Results.Unauthorized();
         }
 
-        var result = await manager.LookupAsync(userCode, accountId.Value, httpContext.GetClientAddress());
+        var result = await manager.LookupAsync(userCode, accountId.Value);
         return result.Outcome switch
         {
             DevicePairingLookupOutcome.Found => Results.Ok(result.Request),

@@ -31,7 +31,7 @@ public enum DevicePairingPollStatus
     Expired
 }
 
-public sealed record DevicePairingPolled(DevicePairingPollStatus Status, int IntervalSeconds, Guid? ApprovedBy, DevicePairingDevice? Device);
+public sealed record DevicePairingPolled(DevicePairingPollStatus Status, int IntervalSeconds, Guid? ApprovedBy, DevicePairingDevice? Device, bool Opened, int? ExpiresInSeconds);
 
 public enum DevicePairingStartOutcome
 {
@@ -75,6 +75,8 @@ public sealed class DevicePairingPollVM
 {
     public required string Status { get; set; }
     public int? IntervalSeconds { get; set; }
+    public bool? Opened { get; set; }
+    public int? ExpiresInSeconds { get; set; }
     public AuthResponseDto? Auth { get; set; }
 }
 
@@ -86,7 +88,6 @@ public sealed class DevicePairingRequestVM
     public required string DeviceType { get; set; }
     public required string OperatingSystem { get; set; }
     public required string Location { get; set; }
-    public required bool SameNetwork { get; set; }
     public required DateTimeOffset RequestedAt { get; set; }
     public required DateTimeOffset ExpiresAt { get; set; }
 }

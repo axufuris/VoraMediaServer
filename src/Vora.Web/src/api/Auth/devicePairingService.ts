@@ -8,7 +8,6 @@ export interface DevicePairingRequest {
     deviceType: string;
     operatingSystem: string;
     location: string;
-    sameNetwork: boolean;
     requestedAt: string;
     expiresAt: string;
 }
@@ -31,6 +30,8 @@ export type DevicePairingPollStatus = 'pending' | 'slow_down' | 'approved' | 'de
 export interface DevicePairingPoll {
     status: DevicePairingPollStatus;
     intervalSeconds?: number | null;
+    opened?: boolean | null;
+    expiresInSeconds?: number | null;
     auth?: (AuthResponse & { refreshToken?: string | null }) | null;
 }
 
@@ -43,6 +44,10 @@ export const devicePairingService = {
     poll: async (baseUrl: string, deviceCode: string): Promise<DevicePairingPoll> => {
         const response = await createDirectClient(baseUrl).post<DevicePairingPoll>('/auth/device/poll', { deviceCode });
         return response.data;
+    },
+
+    cancel: async (baseUrl: string, deviceCode: string): Promise<void> => {
+        await createDirectClient(baseUrl).post('/auth/device/cancel', { deviceCode });
     },
 
     lookup: async (userCode: string, serverId?: string): Promise<DevicePairingRequest> => {

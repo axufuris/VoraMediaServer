@@ -108,6 +108,7 @@ docker run -d \
   --name vora \
   --restart unless-stopped \
   -p 8080:8080 \
+  -p 7360:7360/udp \
   -e PUID=99 \
   -e PGID=100 \
   -e ASPNETCORE_HTTP_PORTS=8080 \
@@ -220,6 +221,7 @@ services:
       - postgres
     ports:
       - "8080:8080"
+      - "7360:7360/udp"
     environment:
       PUID: 99
       PGID: 100
