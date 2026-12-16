@@ -20,8 +20,7 @@ public enum AppStorageKind
     GuideCache,
     AudioFingerprints,
     EncryptionKeys,
-    Other,
-    Database
+    Other
 }
 
 public sealed class AppStorageCategoryVM
@@ -35,8 +34,7 @@ public sealed class AppStorageCategoryVM
 public sealed class AppStorageUsageVM
 {
     public DateTime MeasuredAt { get; set; }
-    public long TotalBytes { get; set; }
-    public long FileBytes { get; set; }
+    public long ApplicationBytes { get; set; }
     public long? DatabaseBytes { get; set; }
     public List<AppStorageCategoryVM> Categories { get; set; } = new();
 }

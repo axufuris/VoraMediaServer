@@ -47,8 +47,7 @@ export type AppStorageKind =
     | 'GuideCache'
     | 'AudioFingerprints'
     | 'EncryptionKeys'
-    | 'Other'
-    | 'Database';
+    | 'Other';
 
 export interface AppStorageCategoryVM {
     kind: AppStorageKind;
@@ -59,8 +58,7 @@ export interface AppStorageCategoryVM {
 
 export interface AppStorageUsageVM {
     measuredAt: string;
-    totalBytes: number;
-    fileBytes: number;
+    applicationBytes: number;
     databaseBytes?: number | null;
     categories: AppStorageCategoryVM[];
 }

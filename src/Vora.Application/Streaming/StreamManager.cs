@@ -477,7 +477,7 @@ public class StreamManager : IStreamManager
             RamUsageGb = Math.Round(ramGb, 2),
             DiskTotalBytes = diskTotal,
             DiskFreeBytes = diskFree,
-            AppStorageBytes = storage?.TotalBytes,
+            AppStorageBytes = storage?.ApplicationBytes,
             DatabaseBytes = storage?.DatabaseBytes,
             AppStorageMeasuredAt = storage?.MeasuredAt,
         };

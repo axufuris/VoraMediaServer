@@ -111,8 +111,8 @@ public sealed class AppStorageMeasurerTests : IDisposable
         Kind(usage, AppStorageKind.ScrubThumbnails).Bytes.Should().Be(92);
         Kind(usage, AppStorageKind.Backups).Bytes.Should().Be(93);
         Kind(usage, AppStorageKind.Artwork).Bytes.Should().Be(94);
-        usage.FileBytes.Should().Be(36 + 50 + 60 + 70 + 80 + 90 + 91 + 92 + 93 + 94);
-        usage.Categories.Where(c => c.Kind != AppStorageKind.Database).Sum(c => c.Bytes).Should().Be(usage.FileBytes);
+        usage.ApplicationBytes.Should().Be(36 + 50 + 60 + 70 + 80 + 90 + 91 + 92 + 93 + 94);
+        usage.Categories.Sum(c => c.Bytes).Should().Be(usage.ApplicationBytes);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class AppStorageMeasurerTests : IDisposable
 
         Kind(usage, AppStorageKind.Artwork).Bytes.Should().Be(10);
         Kind(usage, AppStorageKind.Logs).Bytes.Should().Be(25);
-        usage.FileBytes.Should().Be(35);
+        usage.ApplicationBytes.Should().Be(35);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class AppStorageMeasurerTests : IDisposable
         var usage = await Measurer().MeasureAsync(TestContext.Current.CancellationToken);
 
         usage.Categories.Where(c => c.Bytes == 40).Should().ContainSingle();
-        usage.FileBytes.Should().Be(40);
+        usage.ApplicationBytes.Should().Be(40);
     }
 
     [Fact]
@@ -171,22 +171,21 @@ public sealed class AppStorageMeasurerTests : IDisposable
     }
 
     [Fact]
-    public async Task The_database_is_its_own_row_in_the_total_and_left_out_when_it_cannot_be_read()
+    public async Task The_database_is_a_total_of_its_own_apart_from_the_application_and_null_when_it_cannot_be_read()
     {
         Write(Path.Combine(Artwork, "media_1.jpg"), 10);
 
         var usage = await Measurer().MeasureAsync(TestContext.Current.CancellationToken);
 
-        usage.Categories[0].Should().BeEquivalentTo(new { Kind = AppStorageKind.Database, Folder = (string?)null, Bytes = 5_000L });
         usage.DatabaseBytes.Should().Be(5_000);
-        usage.TotalBytes.Should().Be(5_010);
+        usage.ApplicationBytes.Should().Be(10);
+        usage.Categories.Sum(c => c.Bytes).Should().Be(10);
 
         _database.GetSizeBytesAsync(Arg.Any<CancellationToken>()).Returns<long>(_ => throw new InvalidOperationException("no database"));
         var withoutDatabase = await Measurer().MeasureAsync(TestContext.Current.CancellationToken);
 
         withoutDatabase.DatabaseBytes.Should().BeNull();
-        withoutDatabase.Categories.Should().NotContain(c => c.Kind == AppStorageKind.Database);
-        withoutDatabase.TotalBytes.Should().Be(10);
+        withoutDatabase.ApplicationBytes.Should().Be(10);
     }
 
     [Fact]

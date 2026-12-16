@@ -26,7 +26,6 @@ export const STORAGE_KIND_TEXT: Record<AppStorageKind, { label: string; detail: 
     AudioFingerprints: { label: 'Audio fingerprints', detail: 'Working files for finding intros by their sound. Temporary.' },
     EncryptionKeys: { label: 'Encryption keys', detail: 'Keys that protect saved passwords such as the email and IPTV logins. Never delete these.' },
     Other: { label: 'Other files', detail: 'Anything else in the data folder that none of the rows above covers.' },
-    Database: { label: 'Database', detail: 'Libraries, watch history, users and settings, kept by PostgreSQL rather than in the data folder.' },
 };
 
 export const SEGMENT_COLOURS = [
@@ -77,6 +76,8 @@ export function dataDriveHealth(stats: SystemStats | null): { tone: HealthTone; 
 
 export function storageSummary(stats: SystemStats | null): string {
     if (!stats) return '—';
-    const used = stats.appStorageBytes == null ? 'Measuring…' : formatBytes(stats.appStorageBytes);
-    return stats.diskTotalBytes > 0 ? `${used} · ${formatBytes(stats.diskFreeBytes)} free` : used;
+    const parts = [stats.appStorageBytes == null ? 'Measuring…' : `${formatBytes(stats.appStorageBytes)} app`];
+    if (stats.databaseBytes != null) parts.push(`${formatBytes(stats.databaseBytes)} database`);
+    if (stats.diskTotalBytes > 0) parts.push(`${formatBytes(stats.diskFreeBytes)} free`);
+    return parts.join(' · ');
 }

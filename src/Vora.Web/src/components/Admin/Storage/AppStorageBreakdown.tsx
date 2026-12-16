@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { maintenanceService, type AppStorageCategoryVM, type AppStorageUsageVM } from '../../../api/System/maintenanceService';
 import { formatBytes } from '../../../utils/formatBytes';
-import HealthBadge from '../Primitives/HealthBadge';
 import { FOCUS_FILL, STORAGE_KIND_TEXT, fileCount, measuredAgo, segmentColour, shareText } from './storageKinds';
 
 interface AppStorageBreakdownProps {
@@ -36,7 +35,7 @@ export default function AppStorageBreakdown({ serverId }: AppStorageBreakdownPro
 
     const used = usage?.categories.filter(c => c.bytes > 0) ?? [];
     const empty = usage?.categories.filter(c => c.bytes <= 0) ?? [];
-    const total = usage?.totalBytes ?? 0;
+    const total = usage?.applicationBytes ?? 0;
 
     return (
         <div aria-busy={loading}>
@@ -44,11 +43,15 @@ export default function AppStorageBreakdown({ serverId }: AppStorageBreakdownPro
                 <div className="min-w-0">
                     {usage ? (
                         <>
-                            <div className="text-2xl font-semibold tabular-nums text-[var(--vora-text-primary)]">{formatBytes(total)}</div>
-                            <div className="text-xs text-[var(--vora-text-muted)]">
-                                {measuredAgo(usage.measuredAt, Date.now())}
-                                {usage.databaseBytes == null && ' · database size unavailable'}
+                            <div className="flex flex-wrap gap-x-10 gap-y-3">
+                                <StorageTotal label="Application" detail="Vora’s files, broken down below" value={formatBytes(total)} />
+                                <StorageTotal
+                                    label="PostgreSQL database"
+                                    detail="Libraries, watch history, users and settings"
+                                    value={usage.databaseBytes == null ? 'Unavailable' : formatBytes(usage.databaseBytes)}
+                                />
                             </div>
+                            <div className="mt-2 text-xs text-[var(--vora-text-muted)]">{measuredAgo(usage.measuredAt, Date.now())}</div>
                         </>
                     ) : failed ? (
                         <p role="alert" className="text-sm text-[var(--vora-text-secondary)]">Vora couldn’t measure its folders. Try again in a moment.</p>
@@ -98,17 +101,23 @@ export default function AppStorageBreakdown({ serverId }: AppStorageBreakdownPro
     );
 }
 
+function StorageTotal({ label, detail, value }: { label: string; detail: string; value: string }) {
+    return (
+        <div data-total={label}>
+            <div className="text-xs font-medium uppercase tracking-wide text-[var(--vora-text-muted)]">{label}</div>
+            <div className="text-2xl font-semibold tabular-nums text-[var(--vora-text-primary)]">{value}</div>
+            <div className="text-xs text-[var(--vora-text-muted)]">{detail}</div>
+        </div>
+    );
+}
+
 function CategoryRow({ category, total, colour }: { category: AppStorageCategoryVM; total: number; colour: string }) {
     const text = STORAGE_KIND_TEXT[category.kind];
-    const isDatabase = category.kind === 'Database';
     return (
         <li data-kind={category.kind} className="flex items-start gap-3 px-4 py-3 max-md:flex-wrap max-md:px-3">
             <span aria-hidden="true" className="mt-1.5 h-3 w-3 shrink-0 rounded-[var(--vora-radius-sm)]" style={{ background: colour }} />
             <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--vora-text-primary)]">
-                    <span>{text.label}</span>
-                    {isDatabase && <HealthBadge tone="info" showDot={false}>PostgreSQL</HealthBadge>}
-                </div>
+                <div className="text-sm font-medium text-[var(--vora-text-primary)]">{text.label}</div>
                 <div className="text-xs text-[var(--vora-text-muted)]">{text.detail}</div>
                 {category.folder && (
                     <div className="mt-1 truncate font-mono text-xs text-[var(--vora-text-disabled)]" title={category.folder}>{category.folder}</div>
@@ -117,7 +126,7 @@ function CategoryRow({ category, total, colour }: { category: AppStorageCategory
             <div className="shrink-0 text-right text-sm tabular-nums max-md:ml-6 max-md:w-full max-md:text-left">
                 <div className="text-[var(--vora-text-primary)]">{formatBytes(category.bytes)}</div>
                 <div className="text-xs text-[var(--vora-text-muted)]">
-                    {isDatabase ? 'database' : fileCount(category.files)} · {shareText(category.bytes, total)}
+                    {fileCount(category.files)} · {shareText(category.bytes, total)}
                 </div>
             </div>
         </li>

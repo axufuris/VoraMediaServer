@@ -52,22 +52,20 @@ describe('Dashboard storage row', () => {
         mocks.getSystemStats.mockReset().mockResolvedValue(stats);
         mocks.getStorageUsage.mockReset().mockResolvedValue({
             measuredAt: new Date().toISOString(),
-            totalBytes: 48.2 * GB,
-            fileBytes: 46.2 * GB,
+            applicationBytes: 48.2 * GB,
             databaseBytes: 2 * GB,
             categories: [
-                { kind: 'ScrubThumbnails', folder: '/app/data/video-thumbnails', files: 900, bytes: 46.2 * GB },
-                { kind: 'Database', folder: null, files: 0, bytes: 2 * GB },
+                { kind: 'ScrubThumbnails', folder: '/app/data/video-thumbnails', files: 900, bytes: 48.2 * GB },
             ],
         });
     });
     afterEach(cleanup);
 
-    it('shows Vora’s total and the free space on its drive, healthy while the drive has room', async () => {
+    it('shows the application and database totals and the free space on the drive, healthy while it has room', async () => {
         renderPage();
 
         const row = await screen.findByRole('button', { name: /Storage/ });
-        await waitFor(() => expect(row).toHaveTextContent('48.2 GB · 1.2 TB free'));
+        await waitFor(() => expect(row).toHaveTextContent('48.2 GB app · 2.0 GB database · 1.2 TB free'));
         expect(row).toHaveTextContent('Healthy');
         expect(row).toHaveAttribute('aria-expanded', 'false');
     });
@@ -105,6 +103,6 @@ describe('Dashboard storage row', () => {
         renderPage();
 
         const row = await screen.findByRole('button', { name: /Storage/ });
-        await waitFor(() => expect(row).toHaveTextContent('Measuring… · 1.2 TB free'));
+        await waitFor(() => expect(row).toHaveTextContent('Measuring… · 2.0 GB database · 1.2 TB free'));
     });
 });

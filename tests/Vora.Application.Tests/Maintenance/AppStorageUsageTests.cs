@@ -92,7 +92,7 @@ public sealed class AppStorageUsageTests
 
         _measurer.Fail = false;
         var usage = await _usage.GetAsync(cancellationToken: TestContext.Current.CancellationToken);
-        usage.TotalBytes.Should().Be(2);
+        usage.ApplicationBytes.Should().Be(2);
     }
 
     private sealed class CountingMeasurer : IAppStorageMeasurer
@@ -108,7 +108,7 @@ public sealed class AppStorageUsageTests
             var call = Interlocked.Increment(ref _calls);
             if (Hold is { } hold) await hold.Task;
             if (Fail) throw new IOException("disk gone");
-            return new AppStorageUsageVM { TotalBytes = call };
+            return new AppStorageUsageVM { ApplicationBytes = call };
         }
     }
 

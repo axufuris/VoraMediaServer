@@ -35,17 +35,10 @@ public sealed class AppStorageMeasurer : IAppStorageMeasurer
         var folders = await _folders.ResolveAsync(cancellationToken);
         var categories = MeasureFolders(Roots(folders), cancellationToken);
         var databaseBytes = await DatabaseBytesAsync(cancellationToken);
-        if (databaseBytes is long bytes)
-        {
-            categories.Add(new AppStorageCategoryVM { Kind = AppStorageKind.Database, Bytes = bytes });
-        }
-
-        var fileBytes = categories.Where(c => c.Kind != AppStorageKind.Database).Sum(c => c.Bytes);
         return new AppStorageUsageVM
         {
-            FileBytes = fileBytes,
+            ApplicationBytes = categories.Sum(c => c.Bytes),
             DatabaseBytes = databaseBytes,
-            TotalBytes = fileBytes + (databaseBytes ?? 0),
             Categories = categories.OrderByDescending(c => c.Bytes).ThenBy(c => c.Kind).ToList()
         };
     }

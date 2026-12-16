@@ -30,8 +30,7 @@ describe('StorageTab', () => {
         mocks.remove.mockReset().mockResolvedValue(undefined);
         mocks.usage.mockReset().mockResolvedValue({
             measuredAt: new Date().toISOString(),
-            totalBytes: 5 * 1024 * 1024,
-            fileBytes: 5 * 1024 * 1024,
+            applicationBytes: 5 * 1024 * 1024,
             databaseBytes: null,
             categories: [{ kind: 'Backups', folder: '/app/data/backups', files: 2, bytes: 5 * 1024 * 1024 }],
         });
@@ -45,7 +44,7 @@ describe('StorageTab', () => {
         const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
         expect(headings).toEqual(['Storage used', 'Unused files']);
         expect(await screen.findByText('Backups')).toBeInTheDocument();
-        expect(screen.getByText(/database size unavailable/)).toBeInTheDocument();
+        expect(screen.getByText('Unavailable')).toBeInTheDocument();
         expect(mocks.usage).toHaveBeenCalledWith(false, undefined);
         expect(mocks.scan).not.toHaveBeenCalled();
     });
