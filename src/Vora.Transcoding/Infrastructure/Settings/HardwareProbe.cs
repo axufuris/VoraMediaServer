@@ -15,14 +15,16 @@ internal sealed record HardwareProbe(HardwareAccelerationType Type, string? Devi
     public List<string> Arguments()
     {
         var hardware = new HardwareAccelerator(Type, Device, GpuVendor.Unknown);
+        var quickSyncUpload = hardware.QuickSyncOnWindows ? "hwupload=extra_hw_frames=64,format=qsv" : "hwupload,hwmap=derive_device=qsv,format=qsv";
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error" };
         args.AddRange(HardwareArguments.InitDevices(hardware, withVulkan: VulkanTonemap));
         args.AddRange(["-f", "lavfi", "-i", TestClip, "-t", "2"]);
-        args.AddRange(Hdr10Bit ? HdrEncode() : Type switch
+        args.AddRange(Hdr10Bit ? HdrEncode(quickSyncUpload) : Type switch
         {
             HardwareAccelerationType.Nvidia when Device is { } gpu => ["-c:v", "h264_nvenc", "-gpu", gpu],
             HardwareAccelerationType.Nvidia => ["-c:v", "h264_nvenc"],
-            HardwareAccelerationType.QuickSync => ["-vf", "format=nv12,hwupload,hwmap=derive_device=qsv,format=qsv", "-c:v", "h264_qsv"],
+            HardwareAccelerationType.QuickSync => ["-vf", $"format=nv12,{quickSyncUpload}", "-c:v", "h264_qsv"],
+            HardwareAccelerationType.Amf => ["-vf", "format=nv12", "-c:v", "h264_amf", "-usage", "transcoding"],
             HardwareAccelerationType.Rockchip => ["-vf", "format=nv12,hwupload,scale_rkrga=w=640:h=360:format=nv12", "-c:v", "h264_rkmpp"],
             _ when VulkanTonemap => ["-vf", $"format=p010le,hwupload,{HardwareArguments.VulkanTonemap("hable")}", "-c:v", "h264_vaapi"],
             _ => ["-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi"]
@@ -31,12 +33,13 @@ internal sealed record HardwareProbe(HardwareAccelerationType Type, string? Devi
         return args;
     }
 
-    private List<string> HdrEncode()
+    private List<string> HdrEncode(string quickSyncUpload)
     {
         var encode = Type switch
         {
             HardwareAccelerationType.Nvidia => new List<string> { "-vf", "format=p010le", "-c:v", "hevc_nvenc" },
-            HardwareAccelerationType.QuickSync => ["-vf", "format=p010le,hwupload,hwmap=derive_device=qsv,format=qsv", "-c:v", "hevc_qsv"],
+            HardwareAccelerationType.QuickSync => ["-vf", $"format=p010le,{quickSyncUpload}", "-c:v", "hevc_qsv"],
+            HardwareAccelerationType.Amf => ["-vf", "format=p010le", "-c:v", "hevc_amf", "-usage", "transcoding"],
             _ => ["-vf", "format=p010le,hwupload", "-c:v", "hevc_vaapi"]
         };
         encode.AddRange(["-profile:v", "main10"]);

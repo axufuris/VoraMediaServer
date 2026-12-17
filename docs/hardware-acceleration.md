@@ -4,7 +4,7 @@ Which GPU decodes and encodes video, how Vora finds it, and what happens when it
 
 ## The setting
 
-`ServerSetting.HardwareAccelerationType` (`Auto`, `Nvidia`, `QuickSync`, `Vaapi`, `Rockchip`, `Off`; stored as an integer, sent as a string) picks the kind of GPU. `HardwareTranscodingDevice` picks which one: `Auto`, a CUDA index (`"0"`) for NVIDIA, or a render node (`/dev/dri/renderD128`) for Intel and AMD. The older switches still apply on top:
+`ServerSetting.HardwareAccelerationType` (`Auto`, `Nvidia`, `QuickSync`, `Vaapi`, `Rockchip`, `Amf`, `Off`; stored as an integer, sent as a string) picks the kind of GPU. `HardwareTranscodingDevice` picks which one: `Auto`, a CUDA index (`"0"`) for NVIDIA, a render node (`/dev/dri/renderD128`) for Intel and AMD on Linux, or a Direct3D adapter (`dxgi:1`, `DxgiAdapter`) for Intel and AMD on Windows. The older switches still apply on top:
 
 | Switch | Gates |
 |---|---|
@@ -38,9 +38,9 @@ Each place that encodes keeps its own record of what it is running and reports i
 
 - **NVIDIA**: `nvidia-smi --query-gpu=index,name`; failing that the `/dev/nvidiaN` nodes; failing that a single GPU `0` when `libcuda.so.1` is present (WSL2 has neither `nvidia-smi` nor `/dev/nvidia0`, only `/dev/dxg` and the driver library).
 - **Intel and AMD**: each `/dev/dri/renderD*`, named by the PCI vendor in `/sys/class/drm/<node>/device/vendor` (`0x8086` Intel, `0x1002` AMD). NVIDIA render nodes are left out: VAAPI can't drive them and CUDA wants an index, not a path.
-- **On Windows** (a native install, [`windows-hardware.md`](windows-hardware.md)): NVIDIA only, from `nvidia-smi.exe` in `System32` (else on `PATH`), failing that a single GPU `0` when `nvcuda.dll` is in `System32`. Intel and AMD come with their Windows pipelines.
+- **On Windows** (a native install, [`windows-hardware.md`](windows-hardware.md)): NVIDIA from `nvidia-smi.exe` in `System32` (else on `PATH`), failing that a single GPU `0` when `nvcuda.dll` is in `System32`; Intel and AMD from DXGI (`DxgiAdapters`: `IDXGIFactory1::EnumAdapters1`, vendor `0x8086` / `0x1002`, software adapters and NVIDIA left out), named by the adapter, with `dxgi:<index>` ids, the index ffmpeg's `d3d11va` device takes.
 
-**What a host can drive** (`HardwareHost`, `HardwareHosts.SupportedTypes`): Linux, so Docker, offers Auto, NVIDIA, Quick Sync, VAAPI, Rockchip and Off; Windows offers Auto, NVIDIA and Off. `GET /api/settings/hardware` returns the list as `types`. A saved type the host can't drive (a Linux backup restored on Windows) resolves as Auto (`HardwareHosts.Drivable`), and **Test hardware** says so. The host is passed into `HardwareResolver` and `HardwareCapabilityService`, never read in the argument code, so tests pin both hosts on any OS.
+**What a host can drive** (`HardwareHost`, `HardwareHosts.SupportedTypes`): Linux, so Docker, offers Auto, NVIDIA, Quick Sync, VAAPI, Rockchip and Off; Windows offers Auto, NVIDIA, Quick Sync, AMF and Off. `GET /api/settings/hardware` returns the list as `types`. A saved type the host can't drive (a Linux backup restored on Windows) resolves as Auto (`HardwareHosts.Drivable`), and **Test hardware** says so. The host is passed into `HardwareResolver` and `HardwareCapabilityService`, never read in the argument code, so tests pin both hosts on any OS.
 
 `HardwareCapabilityService` then **test-encodes a 2-second `testsrc2` clip** (`HardwareProbe`) rather than trusting what exists. A probe proves the driver loads and the container user can open the device, which is what actually fails in the field.
 

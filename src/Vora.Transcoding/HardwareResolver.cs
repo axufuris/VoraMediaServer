@@ -66,6 +66,7 @@ internal sealed class HardwareResolver
         if (IsCudaIndex(device)) return [new HardwareAccelerator(HardwareAccelerationType.Nvidia, device, GpuVendor.Nvidia)];
         if (IsRockchip(device)) return Devices.Where(d => d.Vendor == GpuVendor.Rockchip).Select(Rockchip).ToList();
         if (IsRenderNode(device)) return NodeCandidates(Node(device));
+        if (DxgiAdapter.Is(device)) return [Direct3D(Adapter(device))];
 
         var candidates = new List<HardwareAccelerator>();
         if (Devices.Any(d => d.Vendor == GpuVendor.Nvidia))
@@ -77,6 +78,8 @@ internal sealed class HardwareResolver
             .Select(node => new HardwareAccelerator(HardwareAccelerationType.QuickSync, node.Id, node.Vendor)));
         candidates.AddRange(Devices.Where(d => d.IsRenderNode)
             .Select(node => new HardwareAccelerator(HardwareAccelerationType.Vaapi, node.Id, node.Vendor)));
+        candidates.AddRange(Devices.Where(d => d.IsDxgiAdapter && d.Vendor == GpuVendor.Intel).Select(Direct3D));
+        candidates.AddRange(Devices.Where(d => d.IsDxgiAdapter && d.Vendor == GpuVendor.Amd).Select(Direct3D));
         return candidates;
     }
 
@@ -93,14 +96,21 @@ internal sealed class HardwareResolver
 
     private static HardwareAccelerator Rockchip(GpuDevice device) => new(HardwareAccelerationType.Rockchip, device.Id, GpuVendor.Rockchip);
 
+    private static HardwareAccelerator Direct3D(GpuDevice adapter) => adapter.Vendor == GpuVendor.Amd
+        ? new HardwareAccelerator(HardwareAccelerationType.Amf, adapter.Id, adapter.Vendor)
+        : new HardwareAccelerator(HardwareAccelerationType.QuickSync, adapter.Id, adapter.Vendor);
+
     public HardwareAccelerator? Target(HardwareAccelerationType type, string device) => type switch
     {
         HardwareAccelerationType.Rockchip => Devices.FirstOrDefault(d => d.Vendor == GpuVendor.Rockchip) is { } rockchip
             ? Rockchip(rockchip)
             : null,
         HardwareAccelerationType.Nvidia => new HardwareAccelerator(HardwareAccelerationType.Nvidia, IsCudaIndex(device) ? device : null, GpuVendor.Nvidia),
-        HardwareAccelerationType.QuickSync => PickRenderNode(device, GpuVendor.Intel) is { } intel
+        HardwareAccelerationType.QuickSync => (PickAdapter(device, GpuVendor.Intel) ?? PickRenderNode(device, GpuVendor.Intel)) is { } intel
             ? new HardwareAccelerator(HardwareAccelerationType.QuickSync, intel.Id, intel.Vendor)
+            : null,
+        HardwareAccelerationType.Amf => PickAdapter(device, GpuVendor.Amd) is { } amd
+            ? new HardwareAccelerator(HardwareAccelerationType.Amf, amd.Id, amd.Vendor)
             : null,
         HardwareAccelerationType.Vaapi => PickRenderNode(device, GpuVendor.Intel, GpuVendor.Amd) is { } node
             ? new HardwareAccelerator(HardwareAccelerationType.Vaapi, node.Id, node.Vendor)
@@ -114,6 +124,15 @@ internal sealed class HardwareResolver
         return Devices.FirstOrDefault(d => d.IsRenderNode && vendors.Contains(d.Vendor))
             ?? Devices.FirstOrDefault(d => d.IsRenderNode && d.Vendor == GpuVendor.Unknown);
     }
+
+    private GpuDevice? PickAdapter(string device, GpuVendor vendor)
+    {
+        if (DxgiAdapter.Is(device)) return Adapter(device);
+        return Devices.FirstOrDefault(d => d.IsDxgiAdapter && d.Vendor == vendor);
+    }
+
+    private GpuDevice Adapter(string id) =>
+        Devices.FirstOrDefault(d => d.Id == id) ?? new GpuDevice(id, "GPU", GpuVendor.Unknown);
 
     private GpuDevice Node(string path) =>
         Devices.FirstOrDefault(d => d.Id == path) ?? new GpuDevice(path, "GPU", GpuVendor.Unknown);

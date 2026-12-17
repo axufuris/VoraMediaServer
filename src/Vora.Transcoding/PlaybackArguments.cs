@@ -33,7 +33,7 @@ internal static class PlaybackArguments
         bool burnIn = encodingVideo && decision.RequiresSubtitleBurnIn;
         var decoder = encodingVideo ? hardware?.Accelerator : null;
         var encoder = encodingVideo && hardware is { Encode: true } ? hardware.Accelerator : null;
-        var gpuPipeline = burnIn ? null : encoder;
+        var gpuPipeline = burnIn || encoder is null || !HardwareArguments.KeepsFramesOnGpu(encoder) ? null : encoder;
         if (decoder is { Type: HardwareAccelerationType.Rockchip } && gpuPipeline is null) decoder = null;
 
         bool wantsHdr = encodingVideo && isHdrSource && KeepsDynamicRange(decision.OutputHdrType);
@@ -41,9 +41,10 @@ internal static class PlaybackArguments
         bool needsTonemap = encodingVideo && options.EnableHdrToneMapping && isHdrSource && !keepsHdr;
         bool encodeHevc = decision.TargetVideoCodec == VideoCodec.Hevc && (!wantsHdr || keepsHdr);
 
-        bool canTonemapOnGpu = gpuPipeline is { Type: not HardwareAccelerationType.Nvidia }
+        bool encoderTakesGpuFrames = encoder is null || HardwareArguments.KeepsFramesOnGpu(encoder);
+        bool canTonemapOnGpu = encoderTakesGpuFrames && (gpuPipeline is { Type: not HardwareAccelerationType.Nvidia }
             ? gpuPipeline.TonemapsOnGpu
-            : host.CanUseGpuHdrTonemap;
+            : host.CanUseGpuHdrTonemap);
         var resolvedTonemapQuality = ResolveTonemapQuality(options.HdrTonemapQuality, canTonemapOnGpu);
         var resolvedDownscale = ResolveDownscaleMode(options.HdrTranscodeDownscale, canTonemapOnGpu);
         bool downscaleForHdr = needsTonemap && resolvedDownscale == "Always";
@@ -79,7 +80,7 @@ internal static class PlaybackArguments
         if (burnIn)
         {
             Flag("-filter_complex");
-            args.Add(BurnInGraph(decision, externalSubtitle is not null, CpuFilters(options, needsTonemap, scale), UploadFilters(encoder)));
+            args.Add(BurnInGraph(decision, externalSubtitle is not null, CpuFilters(options, needsTonemap, scale), UploadFilters(encoder, keepsHdr)));
             Flag("-map [v]");
         }
         else if (decision.SelectedVideoStreamIndex.HasValue)
@@ -121,7 +122,7 @@ internal static class PlaybackArguments
             {
                 var filters = gpuPipeline is not null
                     ? GpuFilters(gpuPipeline, options, host, needsTonemap, isHdrSource, encodeHevc, scale, resolvedTonemapQuality)
-                    : [.. CpuFilters(options, needsTonemap, scale), .. UploadFilters(encoder)];
+                    : [.. CpuFilters(options, needsTonemap, scale), .. UploadFilters(encoder, keepsHdr)];
                 if (filters.Count > 0)
                 {
                     Flag("-vf"); args.Add(string.Join(",", filters));
@@ -228,6 +229,8 @@ internal static class PlaybackArguments
                 var qsv = new List<string> { "-c:v", encodeHevc ? "hevc_qsv" : "h264_qsv", "-preset", qsvPreset, "-forced_idr", "1" };
                 if (decision.BandwidthKbps <= 0) qsv.AddRange(["-global_quality", "23"]);
                 return qsv;
+            case HardwareAccelerationType.Amf:
+                return AmfArguments(encodeHevc, options, decision);
             case HardwareAccelerationType.Rockchip:
                 var rkmpp = new List<string> { "-c:v", encodeHevc ? "hevc_rkmpp" : "h264_rkmpp" };
                 if (decision.BandwidthKbps <= 0) rkmpp.AddRange(["-rc_mode", "CQP", "-qp_init", "23"]);
@@ -235,6 +238,15 @@ internal static class PlaybackArguments
             default:
                 return ["-c:v", encodeHevc ? "hevc_vaapi" : "h264_vaapi"];
         }
+    }
+
+    private static List<string> AmfArguments(bool encodeHevc, TranscodeOptions options, PlaybackDecisionVM decision)
+    {
+        var quality = options.TranscodeQuality switch { 1 => "speed", 2 or 3 => "quality", _ => "balanced" };
+        var amf = new List<string> { "-c:v", encodeHevc ? "hevc_amf" : "h264_amf", "-usage", "transcoding", "-quality", quality };
+        if (encodeHevc) amf.AddRange(["-header_insertion_mode", "idr", "-gops_per_idr", "1"]);
+        if (decision.BandwidthKbps <= 0) amf.AddRange(["-rc", "cqp", "-qp_i", "23", "-qp_p", "23"]);
+        return amf;
     }
 
     public static List<string> RateArguments(HardwareAccelerator? encoder, int maxKbps, bool encodeHevc)
@@ -247,6 +259,8 @@ internal static class PlaybackArguments
             case HardwareAccelerationType.QuickSync:
                 if (!encodeHevc) target = Math.Max(target, QuickSyncMinimumH264Kbps);
                 return ["-b:v", Kbps(target), "-maxrate", Kbps(Math.Max(maxKbps, target + 1)), "-rc_init_occupancy", Kbps(target * 2), "-bufsize", Kbps(target * 4)];
+            case HardwareAccelerationType.Amf:
+                return ["-rc", "vbr_peak", "-b:v", Kbps(target), "-maxrate", Kbps(maxKbps), "-bufsize", Kbps(maxKbps * 2)];
             case HardwareAccelerationType.Vaapi or HardwareAccelerationType.Rockchip:
                 return ["-rc_mode", "VBR", "-b:v", Kbps(target), "-maxrate", Kbps(maxKbps), "-bufsize", Kbps(maxKbps * 2)];
             default:
@@ -283,6 +297,14 @@ internal static class PlaybackArguments
             {
                 chain.Add($"scale_rkrga={sizing}format=nv12");
             }
+            return chain;
+        }
+
+        if (gpu.QuickSyncOnWindows)
+        {
+            var sizing = scale is { } qsv ? $"{qsv.QuickSync}:" : string.Empty;
+            var format = needsTonemap || !(encodeHevc && isHdrSource) ? "nv12" : "p010";
+            chain.Add(needsTonemap ? $"vpp_qsv={sizing}format={format}:tonemap=1" : $"vpp_qsv={sizing}format={format}");
             return chain;
         }
 
@@ -344,10 +366,11 @@ internal static class PlaybackArguments
         return chain;
     }
 
-    private static List<string> UploadFilters(HardwareAccelerator? encoder) => encoder?.Type switch
+    private static List<string> UploadFilters(HardwareAccelerator? encoder, bool keepsHdr) => encoder?.Type switch
     {
         HardwareAccelerationType.Vaapi => ["format=nv12", "hwupload"],
         HardwareAccelerationType.QuickSync or HardwareAccelerationType.Rockchip => ["format=nv12"],
+        HardwareAccelerationType.Amf => [keepsHdr ? "format=p010le" : "format=nv12"],
         _ => []
     };
 

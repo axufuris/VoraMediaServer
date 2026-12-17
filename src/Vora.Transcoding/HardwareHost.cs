@@ -24,6 +24,8 @@ public static class HardwareHosts
     [
         HardwareAccelerationType.Auto,
         HardwareAccelerationType.Nvidia,
+        HardwareAccelerationType.QuickSync,
+        HardwareAccelerationType.Amf,
         HardwareAccelerationType.Off,
     ];
 
