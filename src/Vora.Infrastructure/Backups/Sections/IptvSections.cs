@@ -128,6 +128,7 @@ public sealed class DvrRecordingsBackupSection : EntityTableBackupSection<IptvRe
         var restorable = new List<IptvRecordingSession>();
         foreach (var row in rows)
         {
+            row.OutputFilePath = reader.Paths.MapOrNull(row.OutputFilePath);
             if (!scheduleIds.Contains(row.ScheduleId))
             {
                 tally.Skip(Noun, BackupSkipReason.MissingRecordingSchedule);

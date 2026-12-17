@@ -33,6 +33,19 @@ export interface BackupManifestVM {
     reason: string;
     totalSizeBytes: number;
     sections: BackupSectionVM[];
+    folders?: BackupFolderVM[];
+}
+
+export interface BackupFolderVM {
+    path: string;
+    usedBy: string[];
+    existsHere: boolean;
+    suggested?: string | null;
+}
+
+export interface BackupPathMapping {
+    from: string;
+    to: string;
 }
 
 export interface AvailableSectionVM {
@@ -92,6 +105,7 @@ export interface RestoreBackupResult {
 export interface RestoreBackupRequest {
     sectionKeys: string[];
     acknowledgeAdminLoss: boolean;
+    pathMappings: BackupPathMapping[];
 }
 
 export const backupsService = {

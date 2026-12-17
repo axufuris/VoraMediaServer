@@ -13,6 +13,8 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
     private const string RenderNodeHint = " Check that /dev/dri is passed into the container.";
     private const string RockchipHint = " Check that /dev/mpp_service, /dev/rga, /dev/dri and /dev/dma_heap are passed into the container.";
     private const string NvidiaDriverHint = " Check that the NVIDIA graphics driver is installed.";
+    private const string IntelDriverHint = " Check that the Intel graphics driver is installed and the Intel graphics is turned on in the PC's firmware settings.";
+    private const string AmdDriverHint = " Check that the AMD Software (Adrenalin) graphics driver is installed.";
 
     private readonly HardwareResolver _resolver;
 
@@ -75,7 +77,8 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
         var target = _resolver.Target(type, device);
         if (target is null)
         {
-            return new HardwareTestResultVM { Type = type, Message = $"No {VendorFor(type)} GPU is visible inside the container.{HintFor(type)}" };
+            var where = Host == HardwareHost.Windows ? "was found on this PC" : "is visible inside the container";
+            return new HardwareTestResultVM { Type = type, Message = $"No {VendorFor(type)} GPU {where}.{HintFor(type)}" };
         }
 
         var outcome = await _resolver.ProbeAsync(new HardwareProbe(target.Type, target.Device), fresh: true).WaitAsync(cancellationToken);
@@ -97,7 +100,7 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
     private string HostName => Host == HardwareHost.Windows ? "Windows" : "Linux";
 
     private string NoGpuHint => Host == HardwareHost.Windows
-        ? " On Windows, Vora uses NVIDIA graphics cards, and none was found." + NvidiaDriverHint
+        ? " On Windows, Vora uses NVIDIA, Intel or AMD graphics, and none was found. Check that the graphics driver is installed."
         : " No GPU is visible inside the container.";
 
     private static HardwareTestResultVM Passed(HardwareAccelerator hardware, ProbeOutcome outcome, string prefix)
@@ -124,6 +127,8 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
     {
         HardwareAccelerationType.Nvidia => Host == HardwareHost.Windows ? NvidiaDriverHint : string.Empty,
         HardwareAccelerationType.Rockchip => RockchipHint,
+        HardwareAccelerationType.QuickSync when Host == HardwareHost.Windows => IntelDriverHint,
+        HardwareAccelerationType.Amf => AmdDriverHint,
         _ => RenderNodeHint
     };
 
@@ -132,6 +137,7 @@ public sealed class HardwareCapabilityService : IHardwareCapabilityService
         HardwareAccelerationType.Rockchip => "Rockchip",
         HardwareAccelerationType.Nvidia => "NVIDIA",
         HardwareAccelerationType.QuickSync => "Intel",
+        HardwareAccelerationType.Amf => "AMD",
         _ => "Intel or AMD"
     };
 }

@@ -520,6 +520,48 @@ public class LibraryManagerTests
         library.ScannerRegex.Should().Be(kept);
     }
 
+    private Vora.Application.Notifications.IAdminNotificationManager WireNotifications(Guid libraryId, params string[] folders)
+    {
+        _repo.GetProjectedByIdAsync(libraryId, Arg.Any<System.Linq.Expressions.Expression<Func<Domain.Entities.Library.MediaLibrary, LibraryFolderList>>>())
+            .Returns(new LibraryFolderList("Movies", folders.ToList()));
+        var alerts = Substitute.For<Vora.Application.Notifications.IAdminNotificationManager>();
+        var scope = Substitute.For<IServiceScope>();
+        var scopeProvider = Substitute.For<IServiceProvider>();
+        var factory = Substitute.For<IServiceScopeFactory>();
+        scopeProvider.GetService(typeof(Vora.Application.Notifications.IAdminNotificationManager)).Returns(alerts);
+        scope.ServiceProvider.Returns(scopeProvider);
+        factory.CreateScope().Returns(scope);
+        _services.GetService(typeof(IServiceScopeFactory)).Returns(factory);
+        return alerts;
+    }
+
+    [Fact]
+    public async Task A_scan_raises_one_notice_for_the_folders_vora_cannot_open()
+    {
+        var libraryId = Guid.NewGuid();
+        var alerts = WireNotifications(libraryId, @"D:\Movies", @"\\nas\movies");
+
+        await _manager.ReportUnreachableFoldersAsync(libraryId, folder => folder.StartsWith('D'), windows: true, TestContext.Current.CancellationToken);
+
+        await alerts.Received(1).RaiseAsync(
+            AdminNotificationSeverity.Warning,
+            "A library folder can't be opened",
+            Arg.Is<string>(message => message.Contains(@"""\\nas\movies"", a folder of Movies") && message.Contains("Run as")),
+            Arg.Is<string>(context => context.Contains("unreachable-library-folders") && context.Contains(libraryId.ToString())),
+            true);
+    }
+
+    [Fact]
+    public async Task A_scan_with_every_folder_open_raises_nothing()
+    {
+        var libraryId = Guid.NewGuid();
+        var alerts = WireNotifications(libraryId, @"D:\Movies");
+
+        await _manager.ReportUnreachableFoldersAsync(libraryId, _ => true, windows: true, TestContext.Current.CancellationToken);
+
+        await alerts.DidNotReceive().RaiseAsync(Arg.Any<AdminNotificationSeverity>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>());
+    }
+
     [Fact]
     public async Task A_tv_library_on_a_built_in_pattern_shows_as_automatic()
     {

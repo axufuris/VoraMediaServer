@@ -16,8 +16,11 @@ internal static class ServerSetupProgram
           Vora.ServerSetup check-database
           Vora.ServerSetup install [--app <folder>] [--http-port <n>] [--account <user>] [--keep-account] [--public] [--no-start]
           Vora.ServerSetup uninstall
+          Vora.ServerSetup restore-snapshot [--file <copy.dump>] [--no-start]
         A --account password is read from VORA_SETUP_SERVICE_PASSWORD, and a PostgreSQL server of
         your own from VORA_SETUP_CONNECTION_STRING (without it, install sets up Vora's own database).
+        restore-snapshot puts back the copy of Vora's own database an update saved in updates\
+        (the newest unless --file names one), with Vora stopped while it runs.
         """;
 
     public static async Task<int> Main(string[] args)
@@ -49,6 +52,8 @@ internal static class ServerSetupProgram
                 return installer.Install(new ServerInstallRequest(options.Port, options.Account, password, options.KeepAccount, options.PublicNetworks, options.Start, ownDatabase));
             case "uninstall":
                 return installer.Uninstall();
+            case "restore-snapshot":
+                return installer.RestoreSnapshot(options.File, options.Start);
             default:
                 Console.Error.WriteLine(UsageText);
                 return Usage;
@@ -86,7 +91,7 @@ internal static class ServerSetupProgram
         Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd('\\', '/')) ?? AppContext.BaseDirectory;
 }
 
-internal sealed record SetupOptions(string Command, string? AppFolder, int? Port, string? Account, bool KeepAccount, bool PublicNetworks, bool Start)
+internal sealed record SetupOptions(string Command, string? AppFolder, int? Port, string? Account, bool KeepAccount, bool PublicNetworks, bool Start, string? File = null)
 {
     public static SetupOptions? Parse(IReadOnlyList<string> args)
     {
@@ -114,6 +119,9 @@ internal sealed record SetupOptions(string Command, string? AppFolder, int? Port
                     break;
                 case "--no-start":
                     options = options with { Start = false };
+                    break;
+                case "--file" when i + 1 < args.Count:
+                    options = options with { File = args[++i].Trim() is { Length: > 0 } file ? file : null };
                     break;
                 default:
                     return null;

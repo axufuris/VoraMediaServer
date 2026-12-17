@@ -7,6 +7,28 @@ export interface ServerUpdateAttemptVM {
     succeeded: boolean;
 }
 
+export type AutomaticUpdateOutcome = 'Installing' | 'Installed' | 'Failed';
+
+export interface AutomaticUpdateAttemptVM {
+    version: string;
+    at: string;
+    outcome: AutomaticUpdateOutcome;
+    failure?: string | null;
+}
+
+export interface AutomaticUpdateVM {
+    enabled: boolean;
+    windowStart: string;
+    windowEnd: string;
+    lastAttempt?: AutomaticUpdateAttemptVM | null;
+}
+
+export interface AutomaticUpdateSettings {
+    enabled: boolean;
+    windowStart: string;
+    windowEnd: string;
+}
+
 export interface ServerUpdateStatusVM {
     currentVersion: string;
     availableVersion?: string | null;
@@ -20,6 +42,7 @@ export interface ServerUpdateStatusVM {
     failure?: string | null;
     lastAttempt?: ServerUpdateAttemptVM | null;
     updateLogFolder: string;
+    automatic: AutomaticUpdateVM;
 }
 
 export type ServerUpdateOutcome = 'Started' | 'Busy' | 'NoUpdate' | 'AlreadyUpdating';
@@ -27,6 +50,7 @@ export type ServerUpdateOutcome = 'Started' | 'Busy' | 'NoUpdate' | 'AlreadyUpda
 export interface ServerUpdateApplyVM {
     outcome: ServerUpdateOutcome;
     activeStreams: number;
+    liveTvSessions: number;
     recordings: number;
     runningTasks: number;
     status: ServerUpdateStatusVM;
@@ -50,4 +74,7 @@ export const serverUpdateService = {
 
     apply: (confirmBusy: boolean, serverId?: string): Promise<ServerUpdateApplyVM | null> =>
         unlessMissing(async () => (await apiClient.post<ServerUpdateApplyVM>('/system/update/apply', { confirmBusy }, { serverId })).data),
+
+    saveAutomatic: (settings: AutomaticUpdateSettings, serverId?: string): Promise<ServerUpdateStatusVM | null> =>
+        unlessMissing(async () => (await apiClient.put<ServerUpdateStatusVM>('/system/update/automatic', settings, { serverId })).data),
 };

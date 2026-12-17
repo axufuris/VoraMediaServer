@@ -19,7 +19,7 @@ public static class SystemEndpoints
 
         var update = group.MapGroup("/update").RequireAuthorization("AdminOnly");
 
-        update.MapGet("/", GetUpdate)
+        update.MapGet("/", GetUpdateAsync)
             .WithName("GetServerUpdate")
             .Produces<ServerUpdateStatusVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
@@ -36,18 +36,37 @@ public static class SystemEndpoints
             .Produces<ServerUpdateApplyVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        update.MapPut("/automatic", SaveAutomaticUpdateAsync)
+            .WithName("SaveAutomaticServerUpdate")
+            .Produces<ServerUpdateStatusVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+
         return routes;
     }
 
-    private static IResult GetVersion() =>
-        Results.Ok(ServerVersion.Read(typeof(SystemEndpoints).Assembly));
+    private static IResult GetVersion(ServerInstall install)
+    {
+        var version = ServerVersion.Read(typeof(SystemEndpoints).Assembly);
+        version.WindowsInstall = install.WindowsInstall;
+        return Results.Ok(version);
+    }
 
-    private static IResult GetUpdate(IServerUpdateManager manager) =>
-        manager.CanUpdate ? Results.Ok(manager.GetStatus()) : Results.NotFound();
+    private static async Task<IResult> GetUpdateAsync(IServerUpdateManager manager) =>
+        manager.CanUpdate ? Results.Ok(await manager.GetStatusAsync()) : Results.NotFound();
 
     private static async Task<IResult> CheckUpdateAsync(IServerUpdateManager manager, CancellationToken cancellationToken) =>
         manager.CanUpdate ? Results.Ok(await manager.CheckAsync(cancellationToken)) : Results.NotFound();
 
     private static async Task<IResult> ApplyUpdateAsync(ApplyServerUpdateRequest request, IServerUpdateManager manager, CancellationToken cancellationToken) =>
         manager.CanUpdate ? Results.Ok(await manager.ApplyAsync(request, cancellationToken)) : Results.NotFound();
+
+    private static async Task<IResult> SaveAutomaticUpdateAsync(AutomaticUpdateSettingsRequest request, IServerUpdateManager manager)
+    {
+        if (!manager.CanUpdate) return Results.NotFound();
+        var status = await manager.SaveAutomaticAsync(request);
+        return status is null
+            ? Results.Problem(detail: "The window needs a start and an end time as HH:mm, and they cannot be the same.", statusCode: StatusCodes.Status400BadRequest)
+            : Results.Ok(status);
+    }
 }

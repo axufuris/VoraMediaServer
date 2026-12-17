@@ -6,6 +6,7 @@ export const HARDWARE_ACCELERATION_TYPES: { value: HardwareAccelerationType; lab
     { value: 'QuickSync', label: 'Intel Quick Sync' },
     { value: 'Vaapi', label: 'VAAPI (Intel or AMD)' },
     { value: 'Rockchip', label: 'Rockchip (RKMPP)' },
+    { value: 'Amf', label: 'AMD AMF (beta)' },
     { value: 'Off', label: 'Off' },
 ];
 
@@ -15,6 +16,7 @@ const DETECTED: Record<HardwareAccelerationType, string> = {
     QuickSync: 'Intel Quick Sync',
     Vaapi: 'VAAPI',
     Rockchip: 'Rockchip',
+    Amf: 'AMD AMF',
     Off: 'Off',
 };
 
@@ -24,6 +26,7 @@ const VENDORS_FOR: Record<HardwareAccelerationType, GpuVendor[]> = {
     QuickSync: ['Intel', 'Unknown'],
     Vaapi: ['Intel', 'Amd', 'Unknown'],
     Rockchip: ['Rockchip'],
+    Amf: ['Amd'],
     Off: [],
 };
 
@@ -37,8 +40,13 @@ export const typesFor = (hardware: HardwareCapabilities | null, current: Hardwar
 export const devicesFor = (type: HardwareAccelerationType, devices: HardwareDevice[]): HardwareDevice[] =>
     devices.filter(d => VENDORS_FOR[type].includes(d.vendor));
 
-export const deviceLabel = (device: HardwareDevice): string =>
-    device.id.startsWith('/dev/') ? `${device.name} · ${device.id}` : `${device.name} · GPU ${device.id}`;
+const DXGI_PREFIX = 'dxgi:';
+
+export const deviceLabel = (device: HardwareDevice): string => {
+    if (device.id.startsWith('/dev/')) return `${device.name} · ${device.id}`;
+    if (device.id.startsWith(DXGI_PREFIX)) return `${device.name} · adapter ${device.id.slice(DXGI_PREFIX.length)}`;
+    return `${device.name} · GPU ${device.id}`;
+};
 
 export const autoLabel = (hardware: HardwareCapabilities | null): string => {
     if (!hardware) return 'Auto';

@@ -148,7 +148,7 @@ public class ExtraPreviewTests
         var track = new TrackStreamInfoDto { Id = Guid.NewGuid(), StreamIndex = 0, Codec = "hevc", Width = 1920, Height = 1080 };
         var part = new MediaPartStreamInfoDto { Id = Guid.NewGuid(), FilePath = "/movies/Minions/Trailers/trailer.mp4", Container = "mp4", VideoTracks = [track] };
         _repository.GetExtraStreamInfoAsync(_extraId).Returns(new MediaStreamInfoDto { Id = _extraId, Parts = [part] });
-        _analyzer.ReadVideoStreamsAsync(part.FilePath).Returns([new VideoStreamFacts(0, 1920, 1080, 23.976, null, CodecTag: "hev1")]);
+        _analyzer.ReadVideoStreamsAsync(part.FilePath, Arg.Any<CancellationToken>()).Returns([new VideoStreamFacts(0, 1920, 1080, 23.976, null, CodecTag: "hev1")]);
         Decide(StreamStrategy.Remux);
 
         var started = await Manager().StartExtraPreviewAsync(_extraId, DeviceId, Guid.NewGuid(), Guid.NewGuid());

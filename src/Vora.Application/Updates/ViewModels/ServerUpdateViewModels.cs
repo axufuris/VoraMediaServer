@@ -14,6 +14,37 @@ public sealed class ServerUpdateStatusVM
     public string? Failure { get; set; }
     public ServerUpdateAttemptVM? LastAttempt { get; set; }
     public string UpdateLogFolder { get; set; } = string.Empty;
+    public AutomaticUpdateVM Automatic { get; set; } = new();
+}
+
+public sealed class AutomaticUpdateVM
+{
+    public bool Enabled { get; set; }
+    public string WindowStart { get; set; } = "03:00";
+    public string WindowEnd { get; set; } = "05:00";
+    public AutomaticUpdateAttemptVM? LastAttempt { get; set; }
+}
+
+public enum AutomaticUpdateOutcome
+{
+    Installing,
+    Installed,
+    Failed
+}
+
+public sealed class AutomaticUpdateAttemptVM
+{
+    public string Version { get; set; } = string.Empty;
+    public DateTimeOffset At { get; set; }
+    public AutomaticUpdateOutcome Outcome { get; set; }
+    public string? Failure { get; set; }
+}
+
+public sealed class AutomaticUpdateSettingsRequest
+{
+    public bool Enabled { get; set; }
+    public string WindowStart { get; set; } = "03:00";
+    public string WindowEnd { get; set; } = "05:00";
 }
 
 public sealed class ServerUpdateAttemptVM
@@ -41,6 +72,7 @@ public sealed class ServerUpdateApplyVM
 {
     public ServerUpdateOutcome Outcome { get; set; }
     public int ActiveStreams { get; set; }
+    public int LiveTvSessions { get; set; }
     public int Recordings { get; set; }
     public int RunningTasks { get; set; }
     public ServerUpdateStatusVM Status { get; set; } = new();

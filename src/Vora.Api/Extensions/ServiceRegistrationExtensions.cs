@@ -167,8 +167,11 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IServerUpdateHost>(provider => OperatingSystem.IsWindows()
             ? new Vora.Infrastructure.Updates.WindowsServerUpdateHost(provider.GetRequiredService<IConfiguration>())
             : new Vora.Infrastructure.Updates.UnavailableServerUpdateHost());
+        services.AddSingleton<AutomaticServerUpdater>();
+        services.AddScoped<IServerActivity, ServerActivity>();
         services.AddScoped<IServerUpdateManager, ServerUpdateManager>();
         services.AddHostedService<ServerUpdateCheckWorker>();
+        services.AddHostedService<AutomaticServerUpdateWorker>();
         services.AddHttpClient(ServerUpdateChecker.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromMinutes(30);
@@ -463,7 +466,7 @@ public static class ServiceRegistrationExtensions
         return services;
     }
 
-    private static IServiceCollection AddVoraDatabase(this IServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection AddVoraDatabase(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContextPool<VoraDbContext>(options =>
             options.UseNpgsql(

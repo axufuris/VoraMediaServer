@@ -7,10 +7,13 @@ public sealed class ZipBackupReader : IBackupReader, IDisposable
 {
     private readonly ZipArchive _archive;
 
-    public ZipBackupReader(Stream input)
+    public ZipBackupReader(Stream input, BackupPathMap? paths = null)
     {
         _archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
+        Paths = paths ?? BackupPathMap.None;
     }
+
+    public BackupPathMap Paths { get; }
 
     public void BeginSection(string sectionKey) { }
     public void EndSection() { }

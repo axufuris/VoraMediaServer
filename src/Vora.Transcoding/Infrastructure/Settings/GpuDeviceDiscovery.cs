@@ -8,6 +8,8 @@ namespace Vora.Infrastructure.Settings;
 internal sealed record GpuDevice(string Id, string Name, GpuVendor Vendor)
 {
     public bool IsRenderNode => Id.StartsWith("/dev/dri/", StringComparison.Ordinal);
+
+    public bool IsDxgiAdapter => DxgiAdapter.Is(Id);
 }
 
 internal static partial class GpuDeviceDiscovery
@@ -27,9 +29,10 @@ internal static partial class GpuDeviceDiscovery
     {
         var system = Environment.SystemDirectory;
         var nvidiaSmi = Path.Combine(system, "nvidia-smi.exe");
-        return Safely(() => FindNvidiaGpusOnWindows(
+        var nvidia = Safely(() => FindNvidiaGpusOnWindows(
             RunNvidiaSmi(File.Exists(nvidiaSmi) ? nvidiaSmi : "nvidia-smi"),
             File.Exists(Path.Combine(system, "nvcuda.dll"))));
+        return [.. nvidia, .. SafelyNative(DxgiAdapters.Discover)];
     }
 
     public static IReadOnlyList<GpuDevice> FindNvidiaGpusOnWindows(string nvidiaSmiOutput, bool hasCudaDriver)
@@ -50,6 +53,26 @@ internal static partial class GpuDeviceDiscovery
 
     public static IReadOnlyList<GpuDevice> FindRockchip(string mppService) =>
         File.Exists(mppService) ? [new GpuDevice(mppService, "Rockchip video processor", GpuVendor.Rockchip)] : [];
+
+    private static IReadOnlyList<GpuDevice> SafelyNative(Func<IReadOnlyList<GpuDevice>> find)
+    {
+        try
+        {
+            return find();
+        }
+        catch (DllNotFoundException)
+        {
+            return [];
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return [];
+        }
+        catch (System.Runtime.InteropServices.SEHException)
+        {
+            return [];
+        }
+    }
 
     private static IReadOnlyList<GpuDevice> Safely(Func<IReadOnlyList<GpuDevice>> find)
     {

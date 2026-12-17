@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useWindowsInstall } from '../../hooks/useWindowsInstall';
 import {
     backupsService,
     type BackupSummaryVM,
@@ -16,6 +17,8 @@ import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import BackupSectionPicker from '../../components/Admin/Backups/BackupSectionPicker';
 import RestoreResultView from '../../components/Admin/Backups/RestoreResultView';
+import BackupFolderMapping from '../../components/Admin/Backups/BackupFolderMapping';
+import { folderMappings, initialFolderTargets, type FolderTargets } from '../../components/Admin/Backups/backupFolders';
 import { formatBackupSize, formatRowCount, groupBackupSections } from '../../components/Admin/Backups/backupSections';
 
 type TabId = 'backups' | 'settings';
@@ -280,6 +283,7 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
     const [typedConfirm, setTypedConfirm] = useState('');
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<RestoreBackupResult | null>(null);
+    const [folderTargets, setFolderTargets] = useState<FolderTargets>({});
 
     useEffect(() => {
         (async () => {
@@ -290,6 +294,7 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
                 const initial: Record<string, boolean> = {};
                 m.sections.forEach(s => { initial[s.key] = !s.requiresExplicitConfirm; });
                 setSelected(initial);
+                setFolderTargets(initialFolderTargets(m.folders ?? []));
             } catch (err) {
                 console.error('Failed to load manifest', err);
                 await dialog.alert('Failed to load backup manifest.');
@@ -321,7 +326,8 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
                 manifest.fileName,
                 {
                     sectionKeys: manifest.sections.filter(s => selected[s.key]).map(s => s.key),
-                    acknowledgeAdminLoss
+                    acknowledgeAdminLoss,
+                    pathMappings: folderMappings(manifest.folders ?? [], folderTargets)
                 },
                 serverId
             );
@@ -366,6 +372,12 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
                             <p className="text-xs text-[var(--vora-text-muted)]">
                                 Rows that point at a title, song, profile or device this server doesn't have are matched to this server's copy when possible and skipped otherwise. On a rebuilt server, scan the libraries before restoring watch history, ratings or playlists.
                             </p>
+
+                            <BackupFolderMapping
+                                folders={manifest.folders ?? []}
+                                targets={folderTargets}
+                                onChange={(path, target) => setFolderTargets(prev => ({ ...prev, [path]: target }))}
+                            />
 
                             {grouped.map(({ group, label, sections }) => (
                                 <div key={group}>
@@ -479,6 +491,7 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
 
 function SettingsTab({ serverId }: { serverId?: string }) {
     const dialog = useDialog();
+    const windowsInstall = useWindowsInstall(serverId);
     const [settings, setSettings] = useState<BackupSettingsVM | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -642,7 +655,9 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                             className="vora-input text-sm w-full"
                         />
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1">
-                            Must be a path the container can write to. Leave blank to use the default.
+                            {windowsInstall
+                                ? 'Must be a folder the Vora service can write to; a share needs a UNC path and Vora running as a user that can reach it. Leave blank to use the default.'
+                                : 'Must be a path the container can write to. Leave blank to use the default.'}
                         </p>
                     </div>
 

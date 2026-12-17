@@ -14,7 +14,9 @@ internal sealed class MemoryBackupArchive : IBackupWriter, IBackupReader
 {
     private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
 
-    public IReadOnlyCollection<string> Paths => _files.Keys;
+    public IReadOnlyCollection<string> Files => _files.Keys;
+
+    public BackupPathMap Paths { get; set; } = BackupPathMap.None;
 
     public void Remove(string path) => _files.Remove(path);
 
@@ -158,9 +160,10 @@ internal sealed class BackupTestWorld : IDisposable
     public static async Task<(MemoryBackupArchive Archive, BackupSectionImportResult Result)> CopyAsync(
         IBackupSection from,
         IBackupSection to,
-        Action<MemoryBackupArchive>? tamper = null)
+        Action<MemoryBackupArchive>? tamper = null,
+        BackupPathMap? paths = null)
     {
-        var archive = new MemoryBackupArchive();
+        var archive = new MemoryBackupArchive { Paths = paths ?? BackupPathMap.None };
         await from.WriteAsync(archive, TestContext.Current.CancellationToken);
         tamper?.Invoke(archive);
         var result = await to.ReadAsync(archive, TestContext.Current.CancellationToken);

@@ -24,6 +24,9 @@ profiles, plugins, and scheduled visual templates.
   An optional, smaller **transcode worker** image lets other machines'
   GPUs take playback transcodes (see
   [Optional: transcode workers](#optional-transcode-workers))
+- **Windows:** an installer for the server (with its own PostgreSQL) and
+  one for the transcode worker, both run as Windows services (see
+  [Windows installer](#windows-installer))
 
 ## Running Vora
 
@@ -46,6 +49,10 @@ The sections below walk through each piece on a single Linux host using
 Docker, with an Unraid-specific walkthrough at the end. The same
 pattern works on TrueNAS Scale or any host with Docker installed; tweak
 volume paths to match your system.
+
+On a Windows PC you can skip Docker: **[the Windows installer](#windows-installer)**
+sets up Vora and its own PostgreSQL as Windows services, and updates
+itself from the admin pages.
 
 ### 1. Set up PostgreSQL with `pgvector`
 
@@ -473,12 +480,141 @@ over that connection, so use HTTPS for anything outside your home
 network.
 
 **Where it runs.** Linux with Docker and any NVIDIA, Intel or AMD GPU.
-Windows with Docker Desktop for an NVIDIA card (Intel and AMD GPUs
-aren't reachable from Docker on Windows). Docker on macOS has no GPU.
+Windows with an NVIDIA card, Intel graphics (Quick Sync) or an AMD card
+(AMF, beta) through the worker installer below; Docker Desktop on Windows
+reaches NVIDIA cards only. Docker on macOS has no GPU.
 On Kubernetes, run one worker per GPU node as a DaemonSet; see
 [`docs/distributed-transcoding.md`](docs/distributed-transcoding.md).
 Stopping or updating a worker moves its streams to the server or another
 worker; nothing needs to be drained by hand.
+
+**A Windows worker without Docker.** Run `Vora-Worker-Setup-X.Y.Z.exe`
+from the server's release on GitHub, with the same version as the server.
+Its pages ask for the server's address and join token (**Check** tries
+them), a name and how many GPU and CPU transcodes to run (**Test this
+PC** runs the self-test), how it reads your media (over the network from
+the server, or from a share with `server path => \\nas\share` mappings)
+and which account runs it (the built-in one, or a user that can reach
+the share). It runs as the `VoraWorker` service, opens no ports, and
+installs the server's version by itself when the server is updated.
+Silent install: `Vora-Worker-Setup-X.Y.Z.exe /VERYSILENT /SUPPRESSMSGBOXES
+/SERVER=http://192.168.1.10:8080 /NAME=gaming-pc /GPU=2 /CPU=0`, with the
+join token in the environment variable `VORA_SETUP_JOIN_TOKEN` (never on
+the command line). Details in [`docs/windows-worker.md`](docs/windows-worker.md).
+
+### Windows installer
+
+Windows 11 version 23H2 or later, or Windows Server 2019 or later, 64-bit.
+The installer arrives in the first release after 1.4.0: download
+`Vora-Server-Setup-X.Y.Z.exe` from the release's assets on
+[GitHub](https://github.com/axufuris/VoraMediaServer/releases). It isn't
+code-signed yet, so Windows SmartScreen may ask first: **More info → Run
+anyway**.
+
+It asks three things:
+
+- **Network**: the port for the web app (8080 unless it is taken), and
+  whether to allow connections when the PC is on a *Public* network
+  (off; home and work networks are allowed).
+- **Database**: Vora's own PostgreSQL, installed and looked after for you
+  (the usual choice), or your own PostgreSQL 13 or later with `pgvector`,
+  by connection string.
+- **Run as**: the built-in service account, or a Windows user. Choose a
+  user only when your media is on another computer: the built-in account
+  can't sign in to a NAS. Add those libraries by UNC path
+  (`\\nas\media\movies`); a mapped drive letter like `Z:` is invisible
+  to a service. When a scan can't open a library folder, a notice in the
+  admin pages names the folder and says what to change.
+
+Then open `http://localhost:8080` (or the port you chose) and create the
+admin account, as on Docker. Vora starts with Windows and runs whether or
+not anyone is signed in.
+
+| Where | What |
+| --- | --- |
+| `C:\Program Files\Vora` | the program, FFmpeg and PostgreSQL |
+| `C:\ProgramData\Vora\config\appsettings.json` | settings; restart the `Vora` service after editing |
+| `C:\ProgramData\Vora\data` | artwork, thumbnails, subtitles, backups (`data\backups`), logs (`data\logs`) |
+| `C:\ProgramData\Vora\postgres-data` | the database |
+
+**GPU transcoding** works on NVIDIA cards, Intel graphics (Quick Sync)
+and AMD cards (AMF, beta: tested by testers rather than by us). Leave
+hardware acceleration on Auto: it tries NVIDIA, then Intel, then AMD, and
+uses the first that passes a 2-second test encode. Intel graphics are
+often switched off in the PC's firmware settings when a graphics card is
+fitted; turn them on there if you want Quick Sync beside the card.
+
+**Keep the PC awake.** A sleeping PC can't stream, and a recording
+scheduled while it sleeps is missed: Vora keeps Windows from sleeping on
+its idle timer while it streams, records or transcodes, but it can't wake
+a PC that is already asleep. On a PC that serves Vora, set **Settings →
+System → Power & battery → Screen, sleep & hibernate timeouts → When
+plugged in, put my device to sleep after** to **Never** (or run
+`powercfg /change standby-timeout-ac 0` and `powercfg /change
+hibernate-timeout-ac 0` as administrator). Closing a laptop's lid still
+sleeps unless you change what the lid does.
+
+**Antivirus.** Microsoft Defender scans every file Vora writes, which slows
+transcoding and the database. Excluding the folders that only hold Vora's
+own working files is safe and helps; leave your media and
+`C:\Program Files\Vora` scanned. In PowerShell as administrator:
+
+```powershell
+Add-MpPreference -ExclusionPath "C:\ProgramData\Vora\transcode", "C:\ProgramData\Vora\temp", "C:\ProgramData\Vora\postgres-data"
+```
+
+**Transcode workers** are set in the config file rather than environment
+variables: add `"Workers": { "Enabled": true, "JoinToken": "…",
+"Dispatch": true }` beside the `"Vora"` section, then restart the `Vora`
+service.
+
+**Updating.** When a new release is out, the admin sidebar's version gets
+a dot and **System Settings** shows **Update to X.Y.Z**. One click checks
+the release's signature, saves a copy of the database and a backup,
+downloads the installer, and installs it; Vora restarts by itself a few
+minutes later. If streams, recordings or tasks are running it asks first.
+The update's logs are in `C:\Windows\SystemTemp\VoraUpdate`. Running a
+newer installer by hand also upgrades and keeps your settings and data,
+but saves no copy of the database first.
+
+**Install updates automatically** on the same card lets Vora install a new
+release by itself in a nightly window (03:00 to 05:00 unless you change
+it) when nothing is playing, recording or about to record. It is off by
+default, and a release that failed to install is never tried again
+automatically.
+
+**If Vora doesn't come back after an update**, put the database back and
+reinstall the release you had. In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Vora\setup\Vora.ServerSetup.exe" restore-snapshot --no-start
+```
+
+That restores the copy the update saved (Vora stays stopped). Then run the
+previous release's `Vora-Server-Setup-X.Y.Z.exe` from
+[GitHub](https://github.com/axufuris/VoraMediaServer/releases); it starts
+Vora. See [`docs/windows-updates.md`](docs/windows-updates.md).
+
+**Moving from Docker.** Make a backup on the Docker server (Admin →
+Backup & Restore), install Vora on Windows, create your libraries with the
+same names and types and scan them, then upload the backup there and
+restore it. The restore lists the backup's folders (`/media/Movies` and
+the like) with where each one is on this PC, filled in from your library
+with the same name; check them before restoring, so the libraries keep
+their Windows folders and hand edits find their files. See
+[`docs/backups.md`](docs/backups.md).
+
+**Silent install:** `Vora-Server-Setup-X.Y.Z.exe /VERYSILENT
+/SUPPRESSMSGBOXES /PORT=8080`; add `/PUBLIC=1` for Public networks, and
+`/ACCOUNT=DOMAIN\user` with the password in the environment variable
+`VORA_SETUP_SERVICE_PASSWORD`. To use your own PostgreSQL, put its
+connection string in `VORA_SETUP_CONNECTION_STRING` first.
+
+**Uninstall** from Settings → Apps. It asks whether to delete your data
+in `C:\ProgramData\Vora` too (no by default, so a reinstall picks up where
+you left off). Silently: `"C:\Program Files\Vora\unins000.exe" /VERYSILENT`
+keeps the data, and `/DELETEDATA=1` removes it. Either way the update's
+working folder in `C:\Windows\SystemTemp\VoraUpdate` goes too.
 
 ### Unraid
 
@@ -902,6 +1038,12 @@ admin sidebar shows it at the bottom. Include that version in any bug report.
    anything that isn't stable.
 3. `deploy-prod.yml` then runs the test suite, builds the image with the tag
    baked in as its version, and pushes it to GHCR.
+4. `windows-installer.yml` builds the Windows server and worker installers
+   for the same tag, signs their update manifests with the
+   `windows-release` environment's key, and attaches them to the release
+   with `SHA256SUMS-windows.txt`. Windows servers are offered the update
+   only once these are attached, and never for a pre-release. If it fails,
+   run it again with `gh workflow run windows-installer.yml --ref vX.Y.Z`.
 
 The version comes from the tag, not from a file in the tree: the workflow
 passes it to the build, and `Directory.Build.props` only supplies the fallback

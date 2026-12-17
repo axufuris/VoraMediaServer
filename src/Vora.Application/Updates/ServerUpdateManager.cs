@@ -1,16 +1,17 @@
-using Vora.Application.Iptv;
-using Vora.Application.Streaming;
-using Vora.Application.Tasks;
+using Vora.Application.Analysis;
+using Vora.Application.Settings;
 using Vora.Application.Updates.ViewModels;
+using Vora.Domain.Entities.Settings;
 
 namespace Vora.Application.Updates;
 
 public interface IServerUpdateManager
 {
     bool CanUpdate { get; }
-    ServerUpdateStatusVM GetStatus();
+    Task<ServerUpdateStatusVM> GetStatusAsync();
     Task<ServerUpdateStatusVM> CheckAsync(CancellationToken cancellationToken);
     Task<ServerUpdateApplyVM> ApplyAsync(ApplyServerUpdateRequest request, CancellationToken cancellationToken);
+    Task<ServerUpdateStatusVM?> SaveAutomaticAsync(AutomaticUpdateSettingsRequest request);
 }
 
 public sealed class ServerUpdateManager(
@@ -20,15 +21,13 @@ public sealed class ServerUpdateManager(
     ServerUpdateChecker checker,
     ServerUpdateRunner runner,
     IServerUpdateHost host,
-    IStreamRepository streams,
-    IIptvRepository iptv,
-    ITaskQueueManager tasks) : IServerUpdateManager
+    IServerActivity activity,
+    ISystemSettingsRepository settings,
+    IClientNotifier notifier) : IServerUpdateManager
 {
-    public static readonly TimeSpan PlayingWithin = TimeSpan.FromMinutes(2);
-
     public bool CanUpdate => install.CanUpdate;
 
-    public ServerUpdateStatusVM GetStatus()
+    public async Task<ServerUpdateStatusVM> GetStatusAsync()
     {
         var check = state.LastCheck;
         var progress = state.Progress;
@@ -52,35 +51,81 @@ public sealed class ServerUpdateManager(
                 At = attempt.At,
                 Succeeded = string.Equals(attempt.To, running.Version, StringComparison.Ordinal)
             },
-            UpdateLogFolder = host.UpdateLogFolder
+            UpdateLogFolder = host.UpdateLogFolder,
+            Automatic = Automatic(await settings.GetSettingsAsync())
         };
     }
 
     public async Task<ServerUpdateStatusVM> CheckAsync(CancellationToken cancellationToken)
     {
         if (!state.IsUpdating) await checker.CheckAsync(cancellationToken);
-        return GetStatus();
+        return await GetStatusAsync();
     }
 
     public async Task<ServerUpdateApplyVM> ApplyAsync(ApplyServerUpdateRequest request, CancellationToken cancellationToken)
     {
-        if (state.IsUpdating) return Answer(ServerUpdateOutcome.AlreadyUpdating);
-        if (state.LastCheck?.Found is not { } update) return Answer(ServerUpdateOutcome.NoUpdate);
+        if (state.IsUpdating) return await AnswerAsync(ServerUpdateOutcome.AlreadyUpdating);
+        if (state.LastCheck?.Found is not { } update) return await AnswerAsync(ServerUpdateOutcome.NoUpdate);
 
-        var activeStreams = (await streams.GetProjectedActiveStreamsAsync(PlayingWithin, session => session.Id)).Count();
-        var recordings = await iptv.GetRecordingNowCountAsync();
-        var runningTasks = tasks.GetAllTasks().Count(task => task.Status is "Running" or "Cancelling");
-        if (!request.ConfirmBusy && activeStreams + recordings + runningTasks > 0)
+        var now = await activity.CountAsync(null);
+        if (!request.ConfirmBusy && now.Busy)
         {
-            var busy = Answer(ServerUpdateOutcome.Busy);
-            busy.ActiveStreams = activeStreams;
-            busy.Recordings = recordings;
-            busy.RunningTasks = runningTasks;
+            var busy = await AnswerAsync(ServerUpdateOutcome.Busy);
+            busy.ActiveStreams = now.ActiveStreams;
+            busy.LiveTvSessions = now.LiveTvSessions;
+            busy.Recordings = now.Recordings;
+            busy.RunningTasks = now.RunningTasks;
             return busy;
         }
 
-        return Answer(runner.TryStart(update) ? ServerUpdateOutcome.Started : ServerUpdateOutcome.AlreadyUpdating);
+        return await AnswerAsync(runner.TryStart(update) ? ServerUpdateOutcome.Started : ServerUpdateOutcome.AlreadyUpdating);
     }
 
-    private ServerUpdateApplyVM Answer(ServerUpdateOutcome outcome) => new() { Outcome = outcome, Status = GetStatus() };
+    public async Task<ServerUpdateStatusVM?> SaveAutomaticAsync(AutomaticUpdateSettingsRequest request)
+    {
+        if (AutomaticUpdateWindow.ParseClock(request.WindowStart) is not { } start
+            || AutomaticUpdateWindow.ParseClock(request.WindowEnd) is not { } end
+            || !new AutomaticUpdateWindow(start, end).IsValid)
+        {
+            return null;
+        }
+
+        var saved = await settings.GetSettingsForUpdateAsync();
+        saved.AutomaticUpdatesEnabled = request.Enabled;
+        saved.AutomaticUpdateWindowStart = start;
+        saved.AutomaticUpdateWindowEnd = end;
+        await settings.SaveChangesAsync();
+        await notifier.NotifyServerUpdateChangedAsync();
+        return await GetStatusAsync();
+    }
+
+    private AutomaticUpdateVM Automatic(ServerSetting saved)
+    {
+        var record = AutomaticUpdateRecord.Read(install.UpdatesFolder);
+        return new AutomaticUpdateVM
+        {
+            Enabled = saved.AutomaticUpdatesEnabled,
+            WindowStart = AutomaticUpdateWindow.Clock(saved.AutomaticUpdateWindowStart),
+            WindowEnd = AutomaticUpdateWindow.Clock(saved.AutomaticUpdateWindowEnd),
+            LastAttempt = record is null ? null : new AutomaticUpdateAttemptVM
+            {
+                Version = record.Version,
+                At = record.At,
+                Outcome = OutcomeOf(record),
+                Failure = record.ReachedBy(running.Version) ? null : record.Failure ?? FailureFromThisRun(record)
+            }
+        };
+    }
+
+    private AutomaticUpdateOutcome OutcomeOf(AutomaticUpdateRecord record)
+    {
+        if (record.ReachedBy(running.Version)) return AutomaticUpdateOutcome.Installed;
+        return state.IsUpdating && state.Progress?.Version == record.Version ? AutomaticUpdateOutcome.Installing : AutomaticUpdateOutcome.Failed;
+    }
+
+    private string? FailureFromThisRun(AutomaticUpdateRecord record) =>
+        state.Progress is { } progress && progress.Version == record.Version ? progress.Failure : null;
+
+    private async Task<ServerUpdateApplyVM> AnswerAsync(ServerUpdateOutcome outcome) =>
+        new() { Outcome = outcome, Status = await GetStatusAsync() };
 }

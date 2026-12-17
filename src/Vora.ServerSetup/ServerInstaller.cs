@@ -68,6 +68,48 @@ internal sealed class ServerInstaller(ServerLayout layout, TextWriter output)
         }
     }
 
+    public int RestoreSnapshot(string? chosen, bool start)
+    {
+        try
+        {
+            var login = ServerConfig.BundledLoginIn(File.Exists(layout.ConfigFile) ? File.ReadAllText(layout.ConfigFile) : null);
+            if (login is null)
+            {
+                output.WriteLine("Vora's own database is not installed on this PC, so there is no copy of it to restore. Restore your PostgreSQL server from its own backups.");
+                return ServerSetupProgram.Failed;
+            }
+            var snapshot = chosen is null ? DatabaseSnapshots.Newest(layout.Updates) : Path.GetFullPath(chosen);
+            if (snapshot is null || !File.Exists(snapshot))
+            {
+                output.WriteLine(chosen is null ? $"There is no copy of the database in {layout.Updates}." : $"{chosen} was not found.");
+                return ServerSetupProgram.Failed;
+            }
+
+            output.WriteLine($"Restoring the database from {snapshot}.");
+            if (!Stop(ServerPlan.ServerService)) return ServerSetupProgram.Failed;
+            if (!Running(ServerPlan.DatabaseService)) return ServerSetupProgram.Failed;
+            var problem = DatabaseSnapshots.Restore(layout, login, snapshot);
+            if (problem is not null)
+            {
+                output.WriteLine($"Restoring the database failed: {problem} Vora is left stopped; run this again, or restore another copy with --file.");
+                return ServerSetupProgram.Failed;
+            }
+            if (!start)
+            {
+                output.WriteLine("The database is restored. Vora is left stopped: install the release you want to run, and it starts Vora.");
+                return ServerSetupProgram.Succeeded;
+            }
+            tools.Run(ServerPlan.Start(ServerPlan.ServerService));
+            output.WriteLine("The database is restored, and Vora is starting.");
+            return ServerSetupProgram.Succeeded;
+        }
+        catch (Exception ex) when (ex is ServiceSetupException or Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            output.WriteLine($"Restoring the database failed: {ex.Message}");
+            return ServerSetupProgram.Failed;
+        }
+    }
+
     public int Uninstall()
     {
         var failed = false;
@@ -107,6 +149,26 @@ internal sealed class ServerInstaller(ServerLayout layout, TextWriter output)
         catch (Exception ex) when (ex is InvalidOperationException or System.ServiceProcess.TimeoutException)
         {
             output.WriteLine($"{name} did not stop: {ex.Message}");
+            return false;
+        }
+    }
+
+    private bool Running(string name)
+    {
+        using var service = new ServiceController(name);
+        try
+        {
+            if (service.Status != ServiceControllerStatus.Running)
+            {
+                if (service.Status == ServiceControllerStatus.Stopped) service.Start();
+                service.WaitForStatus(ServiceControllerStatus.Running, StopTimeout);
+            }
+            output.WriteLine($"{name} is running.");
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ServiceProcess.TimeoutException)
+        {
+            output.WriteLine($"{name} did not start: {ex.Message}");
             return false;
         }
     }

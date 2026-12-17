@@ -11,6 +11,7 @@ using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Transcoding;
+using Vora.Transcoding;
 
 namespace Vora.Infrastructure.Tests.Transcoding;
 
@@ -70,9 +71,9 @@ public sealed class LiveRemuxTests : IAsyncDisposable
             _requests.Should().Contain(r => r.Contains("User-Agent: RemuxAgent/1.0", StringComparison.Ordinal) && r.Contains("Referer: https://portal.example.com/", StringComparison.Ordinal));
         }
 
-        await WaitForEndAsync(session, cancellationToken);
+        var playlist = await WaitForTheWindowToRollAsync(session, cancellationToken);
         Directory.GetFiles(session, "seg_*.ts").Length.Should().BeLessThanOrEqualTo(IptvManager.LiveRemuxWindowSegments + 1);
-        (await File.ReadAllTextAsync(Path.Combine(session, "index.m3u8"), cancellationToken)).Split("#EXTINF").Length.Should().Be(IptvManager.LiveRemuxWindowSegments + 1);
+        playlist.Split("#EXTINF").Length.Should().Be(IptvManager.LiveRemuxWindowSegments + 1);
 
         await Manager().StopTimeshiftSessionAsync(_viewer);
 
@@ -224,15 +225,18 @@ public sealed class LiveRemuxTests : IAsyncDisposable
         return Path.Combine(_root, TimeshiftCoordinator.TimeshiftSubdirectory, parts[^3], parts[^2]);
     }
 
-    private static async Task WaitForEndAsync(string session, CancellationToken cancellationToken)
+    private static async Task<string> WaitForTheWindowToRollAsync(string session, CancellationToken cancellationToken)
     {
-        var playlist = Path.Combine(session, "index.m3u8");
-        var until = DateTime.UtcNow.AddSeconds(30);
+        var path = Path.Combine(session, "index.m3u8");
+        var until = DateTime.UtcNow.AddSeconds(45);
+        var playlist = "";
         while (DateTime.UtcNow < until)
         {
-            if (File.Exists(playlist) && (await File.ReadAllTextAsync(playlist, cancellationToken)).Contains("#EXT-X-ENDLIST", StringComparison.Ordinal)) return;
+            playlist = Encoding.UTF8.GetString(await PlaylistFile.ReadAsync(path, cancellationToken) ?? []);
+            if (playlist.Contains("#EXT-X-MEDIA-SEQUENCE:", StringComparison.Ordinal) && !playlist.Contains("#EXT-X-MEDIA-SEQUENCE:0\n", StringComparison.Ordinal)) return playlist;
             await Task.Delay(250, cancellationToken);
         }
+        return playlist;
     }
 
     private async Task<string> SampleAsync(CancellationToken cancellationToken)

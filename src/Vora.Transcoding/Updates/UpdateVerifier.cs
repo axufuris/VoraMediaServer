@@ -59,7 +59,7 @@ public static class UpdateVerifier
 
     public static async Task<string?> WhyFileRefusedAsync(string path, UpdateManifest manifest, CancellationToken cancellationToken)
     {
-        var name = Path.GetFileName(path);
+        var name = manifest.File;
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (file.Length != manifest.Size) return $"{name} is {file.Length} bytes, not the {manifest.Size} the manifest gives.";
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));

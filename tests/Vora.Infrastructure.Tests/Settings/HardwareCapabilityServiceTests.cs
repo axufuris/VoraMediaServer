@@ -206,17 +206,16 @@ public class HardwareCapabilityServiceTests
     }
 
     [Fact]
-    public async Task Windows_offers_auto_nvidia_and_off()
+    public async Task Windows_offers_auto_nvidia_intel_amd_and_off()
     {
         var capabilities = await ServiceOn(HardwareHost.Windows, NvidiaGpu).GetCapabilitiesAsync(Ct);
 
-        capabilities.Types.Should().Equal(HardwareAccelerationType.Auto, HardwareAccelerationType.Nvidia, HardwareAccelerationType.Off);
+        capabilities.Types.Should().Equal(HardwareAccelerationType.Auto, HardwareAccelerationType.Nvidia, HardwareAccelerationType.QuickSync, HardwareAccelerationType.Amf, HardwareAccelerationType.Off);
         capabilities.Detected.Should().Be(HardwareAccelerationType.Nvidia);
     }
 
     [Theory]
     [InlineData(HardwareAccelerationType.Vaapi)]
-    [InlineData(HardwareAccelerationType.QuickSync)]
     [InlineData(HardwareAccelerationType.Rockchip)]
     public async Task A_saved_type_windows_cannot_drive_resolves_as_auto(HardwareAccelerationType saved)
     {
@@ -241,7 +240,7 @@ public class HardwareCapabilityServiceTests
     {
         var result = await ServiceOn(HardwareHost.Windows).TestAsync(HardwareAccelerationType.Auto, "Auto", Ct);
 
-        result.Message.Should().Be("Vora didn't find a GPU it can use, so it transcodes on the CPU. On Windows, Vora uses NVIDIA graphics cards, and none was found. Check that the NVIDIA graphics driver is installed.");
+        result.Message.Should().Be("Vora didn't find a GPU it can use, so it transcodes on the CPU. On Windows, Vora uses NVIDIA, Intel or AMD graphics, and none was found. Check that the graphics driver is installed.");
     }
 
     [Fact]

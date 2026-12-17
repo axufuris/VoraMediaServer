@@ -213,7 +213,7 @@ public class DvrPostProcessingWorker : BackgroundService
         var videoFilter = encoder?.Type switch
         {
             HardwareAccelerationType.Vaapi => $"{DeinterlaceFilter},format=nv12,hwupload",
-            HardwareAccelerationType.Rockchip => $"{DeinterlaceFilter},format=nv12",
+            HardwareAccelerationType.Rockchip or HardwareAccelerationType.Amf => $"{DeinterlaceFilter},format=nv12",
             _ => DeinterlaceFilter
         };
         args.AddRange(["-i", inputPath, "-vf", videoFilter]);
@@ -224,6 +224,7 @@ public class DvrPostProcessingWorker : BackgroundService
             HardwareAccelerationType.QuickSync => ["-c:v", useHevc ? "hevc_qsv" : "h264_qsv", "-preset", qsvPreset, "-global_quality", "28"],
             HardwareAccelerationType.Vaapi => ["-c:v", useHevc ? "hevc_vaapi" : "h264_vaapi", "-qp", "28"],
             HardwareAccelerationType.Rockchip => ["-c:v", useHevc ? "hevc_rkmpp" : "h264_rkmpp", "-rc_mode", "CQP", "-qp_init", "28"],
+            HardwareAccelerationType.Amf => ["-c:v", useHevc ? "hevc_amf" : "h264_amf", "-usage", "transcoding", "-quality", "balanced", "-rc", "cqp", "-qp_i", "28", "-qp_p", "28"],
             _ => ["-c:v", useHevc ? "libx265" : "libx264", "-preset", preset, "-crf", "23"]
         });
         // Stereo, as timeshift: a 5.1(side) source would otherwise be written

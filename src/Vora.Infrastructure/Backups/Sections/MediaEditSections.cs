@@ -46,6 +46,7 @@ public sealed class LibraryDefinitionsBackupSection : IBackupSection
         foreach (var library in libraries)
         {
             library.MediaItems = new List<MediaItem>();
+            library.FolderPaths = reader.Paths.MapAll(library.FolderPaths ?? new List<string>());
             var match = existing.FirstOrDefault(l => l.Type == library.Type && string.Equals(l.Name, library.Name, StringComparison.OrdinalIgnoreCase));
             if (match != null)
             {
@@ -213,6 +214,7 @@ public sealed class MediaEditsBackupSection : IBackupSection
     {
         var records = await reader.ReadJsonAsync<List<MediaEditRecord>>($"{Key}/edits.json", ct);
         if (records == null) return new BackupSectionImportResult();
+        MapFiles(records, reader.Paths);
 
         var tally = new BackupSkipTally();
         var resolver = await _references.ReadResolverAsync(reader, Key, References(records), ct);
@@ -312,6 +314,16 @@ public sealed class MediaEditsBackupSection : IBackupSection
                 ProviderId = image.ProviderId,
                 IsUserUploaded = true
             });
+        }
+    }
+
+    private static void MapFiles(List<MediaEditRecord> records, BackupPathMap paths)
+    {
+        if (paths.IsEmpty) return;
+        foreach (var record in records)
+        {
+            record.FilePath = paths.MapOrNull(record.FilePath);
+            foreach (var subtitle in record.Subtitles ?? new List<MediaEditSubtitle>()) subtitle.PartFilePath = paths.Map(subtitle.PartFilePath);
         }
     }
 

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Backups.ViewModels;
 using Vora.Application.FileSystem;
+using Vora.Application.Libraries;
 using Vora.Application.Watchers;
 
 namespace Vora.Application.Backups;
@@ -303,8 +304,17 @@ public sealed class BackupManager : IBackupManager
                 DestructiveWarning = s.DestructiveWarning,
                 SizeBytes = s.SizeBytes,
                 ItemCount = s.ItemCount
-            }).ToList()
+            }).ToList(),
+            Folders = await BackupFolders.ReadAsync(reader, await LibraryFoldersHereAsync(), Directory.Exists, ct)
         };
+    }
+
+    private async Task<IReadOnlyList<LibraryFoldersHere>> LibraryFoldersHereAsync()
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var libraries = scope.ServiceProvider.GetService<ILibraryRepository>();
+        if (libraries == null) return Array.Empty<LibraryFoldersHere>();
+        return (await libraries.GetAllLibrariesAsync()).Select(l => new LibraryFoldersHere(l.Name, l.Type, l.FolderPaths)).ToList();
     }
 
     public async Task<RestoreBackupResult> RestoreBackupAsync(string fileName, RestoreBackupRequest request, Guid? currentAdminUserId, CancellationToken ct = default)
@@ -316,7 +326,7 @@ public sealed class BackupManager : IBackupManager
         }
 
         await using var fs = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var reader = new ZipBackupReader(fs);
+        using var reader = new ZipBackupReader(fs, new BackupPathMap(request.PathMappings));
         var manifest = reader.ReadManifest();
         if (manifest == null)
         {

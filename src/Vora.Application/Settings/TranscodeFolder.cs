@@ -16,8 +16,12 @@ public static class TranscodeFolder
     {
         if (string.IsNullOrWhiteSpace(configured)) return DefaultFor(windows, programData);
         if (windows && configured == LinuxDefault) return DefaultFor(windows, programData);
+        if (!windows && IsWindowsPath(configured)) return LinuxDefault;
         return configured;
     }
+
+    private static bool IsWindowsPath(string path) =>
+        (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':') || path.StartsWith(@"\\", StringComparison.Ordinal);
 
     private static string WindowsProgramData() =>
         OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) : string.Empty;

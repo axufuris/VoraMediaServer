@@ -24,15 +24,16 @@ public sealed class ServerUpdateRunner(
     public const string SnapshotPattern = "vora-*.dump";
     public static readonly TimeSpan InstallDeadline = TimeSpan.FromMinutes(10);
 
-    public bool TryStart(FoundUpdate update)
+    public bool TryStart(FoundUpdate update, bool automatic = false)
     {
         if (!state.TryBegin()) return false;
         state.Report(new UpdateProgress(update.Version, "Getting ready", null));
-        _ = Task.Run(() => RunAsync(update));
+        if (automatic) RecordAutomatic(new AutomaticUpdateRecord(update.Version, clock.GetUtcNow(), null));
+        _ = Task.Run(() => RunAsync(update, automatic));
         return true;
     }
 
-    public async Task RunAsync(FoundUpdate update)
+    public async Task RunAsync(FoundUpdate update, bool automatic = false)
     {
         string? failure;
         try
@@ -51,6 +52,7 @@ public sealed class ServerUpdateRunner(
         }
 
         logger.LogError("Updating to Vora {Version} stopped: {Reason}", update.Version, failure);
+        if (automatic) RecordAutomatic(new AutomaticUpdateRecord(update.Version, clock.GetUtcNow(), failure));
         state.Report(new UpdateProgress(update.Version, state.Progress?.Stage ?? "Getting ready", failure));
         state.End();
         await notifier.NotifyServerUpdateChangedAsync();
@@ -134,6 +136,18 @@ public sealed class ServerUpdateRunner(
             {
                 logger.LogWarning("Could not delete {File} from an earlier update: {Reason}", path, ex.Message);
             }
+        }
+    }
+
+    private void RecordAutomatic(AutomaticUpdateRecord record)
+    {
+        try
+        {
+            record.Write(install.UpdatesFolder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not record the automatic update to Vora {Version}: {Reason}", record.Version, ex.Message);
         }
     }
 

@@ -3115,6 +3115,15 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("AutoEnableSubtitlesForForeignAudio")
                         .HasColumnType("boolean");
 
+                    b.Property<TimeSpan>("AutomaticUpdateWindowEnd")
+                        .HasColumnType("interval");
+
+                    b.Property<TimeSpan>("AutomaticUpdateWindowStart")
+                        .HasColumnType("interval");
+
+                    b.Property<bool>("AutomaticUpdatesEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("BackgroundX264Preset")
                         .HasColumnType("integer");
 

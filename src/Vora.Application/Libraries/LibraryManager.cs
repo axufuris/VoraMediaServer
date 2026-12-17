@@ -1,11 +1,14 @@
+using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Libraries.Requests;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
+using Vora.Application.Notifications;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Application.Watchers;
@@ -24,6 +27,7 @@ public interface ILibraryManager
     Task<MediaLibraryVM?> GetLibraryByIdAsync(Guid id);
     Task UpdateLibraryAsync(Guid id, UpdateLibraryRequest request);
     Task TriggerLibraryFolderAndFileScanAsync(Guid libraryId, CancellationToken cancellationToken = default);
+    Task ReportUnreachableFoldersAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<List<ScanUnit>> DiscoverScanUnitsAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<Guid?> ScanAndEnrichUnitAsync(Guid libraryId, LibraryType libraryType, IReadOnlyList<string> filePaths, bool forceOverride, DateTime? fullyRefreshedBefore = null, CancellationToken cancellationToken = default);
     Task<ScanFileResult> TriggerFileScanAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default);
@@ -348,6 +352,30 @@ public class LibraryManager : ILibraryManager
             await scanner.ScanHomeVideoLibraryAsync(library.Id);
 
         await notifier.NotifyLibraryUpdatedAsync(library.Id);
+    }
+
+    public Task ReportUnreachableFoldersAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
+        ReportUnreachableFoldersAsync(libraryId, LibraryFolders.CanOpen, OperatingSystem.IsWindows(), cancellationToken);
+
+    internal async Task ReportUnreachableFoldersAsync(Guid libraryId, Func<string, bool> canOpen, bool windows, CancellationToken cancellationToken)
+    {
+        var library = await _repository.GetProjectedByIdAsync(libraryId, l => new LibraryFolderList(l.Name, l.FolderPaths));
+        if (library == null) return;
+
+        var unreachable = LibraryFolders.Unreachable(library.FolderPaths, canOpen);
+        if (unreachable.Count == 0) return;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        using var scope = _serviceProvider.CreateScope();
+        scope.ServiceProvider.GetService<ILogger<LibraryManager>>()?.LogWarning("Library {Library} has {Count} folder(s) Vora can't open: {Folders}", library.Name, unreachable.Count, string.Join(", ", unreachable));
+
+        var context = JsonSerializer.Serialize(new { kind = "unreachable-library-folders", libraryId });
+        await scope.ServiceProvider.GetRequiredService<IAdminNotificationManager>().RaiseAsync(
+            AdminNotificationSeverity.Warning,
+            "A library folder can't be opened",
+            LibraryFolders.UnreachableMessage(library.Name, unreachable, windows),
+            context,
+            deduplicateByContext: true);
     }
 
     public async Task<List<ScanUnit>> DiscoverScanUnitsAsync(Guid libraryId, CancellationToken cancellationToken = default)

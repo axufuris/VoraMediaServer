@@ -342,6 +342,11 @@ public class IptvRepository : IIptvRepository
         return await _context.IptvRecordingSessions.CountAsync(s => s.Status == IptvRecordingSessionStatus.Recording);
     }
 
+    public async Task<int> GetRecordingsStartingBeforeCountAsync(DateTime nowUtc, DateTime beforeUtc)
+    {
+        return await _context.IptvRecordingSessions.CountAsync(s => s.Status == IptvRecordingSessionStatus.Pending && s.StartTime < beforeUtc && s.EndTime > nowUtc);
+    }
+
     public async Task<List<IptvRecordingSession>> GetPendingSessionsOverlappingAsync(Guid playlistId, DateTime windowStart, DateTime windowEnd)
     {
         return await _context.IptvRecordingSessions
