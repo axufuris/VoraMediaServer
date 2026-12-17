@@ -10,10 +10,6 @@ using Vora.Infrastructure.Persistence;
 
 namespace Vora.Api.Tests;
 
-// Startup's migration step, wired the way the server wires it: a pooled context
-// built from the configured connection string, password included. The 1.4.10
-// clean-machine install probed with the context's own string, which EF hands back
-// without the password, so it waited 60 seconds and then crashed on 3D000.
 public class MigrateDatabaseTests
 {
     private const string ServerVariable = "VORA_TEST_POSTGRES";

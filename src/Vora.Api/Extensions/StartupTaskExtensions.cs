@@ -187,8 +187,6 @@ public static class StartupTaskExtensions
         {
             var db = scope.ServiceProvider.GetRequiredService<VoraDbContext>();
             var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-            // The configured string, not db.Database.GetConnectionString(): EF returns
-            // that one without the password, and the probe then can't sign in.
             var connectionString = VoraConnectionString.WithJitOff(configuration.GetConnectionString("DefaultConnection"));
             var reach = DatabaseReach.Unreachable;
             ExceptionDispatchInfo? refused = null;
