@@ -36,7 +36,7 @@ public class RemoteAccessManager(
             settings.ManuallySpecifyPublicPort,
             settings.PublicPort > 0 ? settings.PublicPort : DefaultPublicPort,
             settings.ExternalUrl,
-            forceUpdate: false);
+            forceUpdate: false, failedProbe: LogLevel.Debug);
     }
 
     public async Task<RemoteAccessStatusVM> ApplySettingsAsync(UpdateRemoteAccessRequest request)
@@ -50,7 +50,7 @@ public class RemoteAccessManager(
             settings.RemoteAccessExternalUrl = string.IsNullOrWhiteSpace(request.ExternalUrl) ? null : request.ExternalUrl.Trim();
             await settingsRepo.SaveChangesAsync();
 
-            return await CheckAndMapPortAsync(settings.EnableRemoteAccess, settings.ManuallySpecifyPublicPort, settings.PublicPort, settings.RemoteAccessExternalUrl, forceUpdate: true);
+            return await CheckAndMapPortAsync(settings.EnableRemoteAccess, settings.ManuallySpecifyPublicPort, settings.PublicPort, settings.RemoteAccessExternalUrl, forceUpdate: true, failedProbe: LogLevel.Warning);
         }
         catch (Exception ex)
         {
@@ -72,10 +72,11 @@ public class RemoteAccessManager(
             settings.ManuallySpecifyPublicPort,
             settings.PublicPort > 0 ? settings.PublicPort : DefaultPublicPort,
             settings.ExternalUrl,
-            forceUpdate: true);
+            forceUpdate: true,
+            failedProbe: LogLevel.Information);
     }
 
-    private async Task<RemoteAccessStatusVM> CheckAndMapPortAsync(bool isEnabled, bool manualPort, int publicPort, string? externalUrl, bool forceUpdate)
+    private async Task<RemoteAccessStatusVM> CheckAndMapPortAsync(bool isEnabled, bool manualPort, int publicPort, string? externalUrl, bool forceUpdate, LogLevel failedProbe)
     {
         var normalizedUrl = NormalizeExternalUrl(externalUrl);
         var status = new RemoteAccessStatusVM
@@ -84,7 +85,7 @@ public class RemoteAccessManager(
             ManuallySpecifyPort = manualPort,
             PublicPort = publicPort,
             LocalIp = GetLocalIpAddress(),
-            LocalPort = config.GetValue("InternalPort", DefaultLocalPort),
+            LocalPort = LocalPortFor(config),
             ExternalUrl = normalizedUrl
         };
 
@@ -98,7 +99,7 @@ public class RemoteAccessManager(
         {
             status.PublicIp = await GetPublicIpFallbackAsync();
             status.AccessUrl = normalizedUrl;
-            await ProbeAsync(status, applied: forceUpdate);
+            await ProbeAsync(status, failedProbe);
             return status;
         }
 
@@ -131,21 +132,20 @@ public class RemoteAccessManager(
         if (!string.IsNullOrWhiteSpace(status.PublicIp))
         {
             status.AccessUrl = $"http://{status.PublicIp}:{status.PublicPort}";
-            await ProbeAsync(status, applied: forceUpdate);
+            await ProbeAsync(status, failedProbe);
         }
 
         return status;
     }
 
-    private async Task ProbeAsync(RemoteAccessStatusVM status, bool applied)
+    private async Task ProbeAsync(RemoteAccessStatusVM status, LogLevel failedProbe)
     {
         var result = await reachabilityProbe.CheckAsync(status.AccessUrl);
         status.Reachable = result.Reachable;
         status.ReachabilityProblem = result.Problem;
         if (result.Reachable) return;
 
-        var level = applied ? LogLevel.Warning : LogLevel.Debug;
-        logger.Log(level, "Vora couldn't reach its public address {Url} from inside the server: {Problem} People outside may still reach it; this only tests the server's own view.", status.AccessUrl, result.Problem);
+        logger.Log(failedProbe, "Vora couldn't reach its public address {Url} from inside the server: {Problem} People outside may still reach it; this only tests the server's own view.", status.AccessUrl, result.Problem);
     }
 
     private static string? NormalizeExternalUrl(string? url)
@@ -185,6 +185,13 @@ public class RemoteAccessManager(
         var discoverer = new NatDiscoverer();
         using var cts = new CancellationTokenSource(timeoutMs);
         return await discoverer.DiscoverDeviceAsync(PortMapper.Upnp | PortMapper.Pmp, cts);
+    }
+
+    public static int LocalPortFor(IConfiguration config)
+    {
+        var configured = config.GetValue<int?>("InternalPort");
+        if (configured is > 0 and < 65536) return configured.Value;
+        return ListeningPort.Http(config) ?? DefaultLocalPort;
     }
 
     private static string GetLocalIpAddress()
