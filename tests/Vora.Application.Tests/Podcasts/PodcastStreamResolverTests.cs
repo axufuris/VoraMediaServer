@@ -121,6 +121,105 @@ public class PodcastStreamResolverTests
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task A_tracker_that_fails_is_skipped_for_the_address_it_wraps(HttpStatusCode status)
+    {
+        _web.Redirect(Enclosure, Tracker2);
+        _web.Serve(Tracker2, status);
+        _web.Redirect(Host, File);
+        _web.Serve(File);
+
+        var url = await Resolver().ResolveAsync(Enclosure, null, TestContext.Current.CancellationToken);
+
+        url.Should().Be(File);
+        _web.Requests.Select(r => r.RequestUri!.AbsoluteUri).Should().Equal(Enclosure, Tracker2, Host, File);
+    }
+
+    [Fact]
+    public async Task An_enclosure_on_a_tracker_that_cannot_be_reached_starts_from_the_address_it_wraps()
+    {
+        _web.Redirect(Tracker2, Host);
+        _web.Redirect(Host, File);
+        _web.Serve(File);
+
+        var url = await Resolver().ResolveAsync(Enclosure, null, TestContext.Current.CancellationToken);
+
+        url.Should().Be(File);
+        _web.Requests.Select(r => r.RequestUri!.Host).Should().Equal("dts.podtrac.example", "pscrb.example", "traffic.libsyn.example", "delivery-edge.libsyn.example");
+    }
+
+    [Fact]
+    public async Task The_boyscast_chain_plays_with_arttrk_down()
+    {
+        const string arttrk = "https://arttrk.example/p/ADCT2/prfx.byspotify.example/e/traffic.libsyn.example/secure/dfe727e4/bc_ep379_final.mp3?dest-id=4724197";
+        const string spotify = "https://prfx.byspotify.example/e/traffic.libsyn.example/secure/dfe727e4/bc_ep379_final.mp3?dest-id=4724197";
+        const string libsyn = "https://traffic.libsyn.example/secure/dfe727e4/bc_ep379_final.mp3?dest-id=4724197";
+        _web.Redirect("https://dts.podtrac.example/redirect.mp3/mgln.example/e/35/arttrk.example/p/ADCT2/prfx.byspotify.example/e/traffic.libsyn.example/secure/dfe727e4/bc_ep379_final.mp3?dest-id=4724197", "https://mgln.example/e/35/arttrk.example/p/ADCT2/prfx.byspotify.example/e/traffic.libsyn.example/secure/dfe727e4/bc_ep379_final.mp3?dest-id=4724197");
+        _web.Redirect("https://mgln.example/e/35/arttrk.example/p/ADCT2/prfx.byspotify.example/e/traffic.libsyn.example/secure/dfe727e4/bc_ep379_final.mp3?dest-id=4724197", arttrk);
+        _web.Serve(arttrk, HttpStatusCode.ServiceUnavailable);
+        _web.Redirect(spotify, libsyn);
+        _web.Redirect(libsyn, File);
+        _web.Serve(File);
+
+        var url = await Resolver().ResolveAsync("https://dts.podtrac.example/redirect.mp3/mgln.example/e/35/arttrk.example/p/ADCT2/prfx.byspotify.example/e/traffic.libsyn.example/secure/dfe727e4/bc_ep379_final.mp3?dest-id=4724197", null, TestContext.Current.CancellationToken);
+
+        url.Should().Be(File);
+    }
+
+    [Fact]
+    public async Task A_wrapped_address_written_with_its_scheme_is_read_with_it()
+    {
+        const string tracker = "https://op3.example/e/http://cdn.example/show/ep1.mp3";
+        _web.Serve(tracker, HttpStatusCode.BadGateway);
+        _web.Serve("http://cdn.example/show/ep1.mp3", HttpStatusCode.OK);
+
+        var url = await Resolver().ResolveAsync(tracker, null, TestContext.Current.CancellationToken);
+
+        url.Should().Be("http://cdn.example/show/ep1.mp3");
+    }
+
+    [Fact]
+    public async Task A_wrapped_address_that_does_not_resolve_is_passed_over_for_the_next()
+    {
+        const string tracker = "https://tracker.example/redirect.aac/broken.example/x/cdn.example/show/ep1.mp3";
+        _dns["broken.example"] = [];
+        _web.Serve(tracker, HttpStatusCode.ServiceUnavailable);
+        _web.Serve("https://cdn.example/show/ep1.mp3", HttpStatusCode.OK);
+
+        var url = await Resolver().ResolveAsync(tracker, null, TestContext.Current.CancellationToken);
+
+        url.Should().Be("https://cdn.example/show/ep1.mp3");
+    }
+
+    [Fact]
+    public async Task An_address_wrapped_by_a_failing_tracker_is_held_to_the_same_network_rules()
+    {
+        const string tracker = "https://tracker.example/p/router.lan/admin/reboot";
+        _dns["router.lan"] = [IPAddress.Parse("192.168.0.1")];
+        _web.Serve(tracker, HttpStatusCode.ServiceUnavailable);
+        _web.Serve("https://router.lan/admin/reboot", HttpStatusCode.OK);
+
+        var url = await Resolver().ResolveAsync(tracker, null, TestContext.Current.CancellationToken);
+
+        url.Should().BeNull();
+        _web.Requests.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("https://cdn.example/shows/ep1.mp3", null)]
+    [InlineData("https://cdn.example/redirect.mp3/host.example/ep1.mp3", "https://host.example/ep1.mp3")]
+    [InlineData("https://cdn.example/p/host.example/ep1.mp3?x=1", "https://host.example/ep1.mp3?x=1")]
+    [InlineData("https://cdn.example/p/host.example", null)]
+    [InlineData("https://cdn.example/p/1.2.3.4/ep1.mp3", null)]
+    [InlineData("https://cdn.example/e,pg=abc/host.example:8443/ep1.mp3", null)]
+    public void What_a_tracker_wraps(string hop, string? first)
+    {
+        PodcastStreamResolver.WrappedAddresses(new Uri(hop)).Select(u => u.AbsoluteUri).FirstOrDefault().Should().Be(first);
+    }
+
+    [Theory]
     [InlineData("http://192.168.0.1/admin")]
     [InlineData("http://127.0.0.1:8080/api/admin/users")]
     [InlineData("http://router.lan/admin")]
