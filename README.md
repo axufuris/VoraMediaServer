@@ -355,8 +355,8 @@ the stream carries on from the server (or another worker) after a short
 pause. Live TV, DVR, scrub-bar thumbnails and intro/credit detection stay
 on the server. Workers are off unless you turn them on.
 
-Workers arrive in the first release after 1.4.0. Until then they are only
-in the `:qa` builds, and the worker's `:latest` tag doesn't exist yet.
+Workers need Vora 1.5.0 or later, and each worker runs the image of its
+server's version.
 
 **1. On the server**, add three variables and restart the container:
 
@@ -505,7 +505,7 @@ the command line). Details in [`docs/windows-worker.md`](docs/windows-worker.md)
 ### Windows installer
 
 Windows 11 version 23H2 or later, or Windows Server 2019 or later, 64-bit.
-The installer arrives in the first release after 1.4.0: download
+Every release from 1.5.0 on carries the installer: download
 `Vora-Server-Setup-X.Y.Z.exe` from the release's assets on
 [GitHub](https://github.com/axufuris/VoraMediaServer/releases). It isn't
 code-signed yet, so Windows SmartScreen may ask first: **More info → Run
