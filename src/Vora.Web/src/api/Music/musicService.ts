@@ -102,6 +102,7 @@ export interface TrackVM {
     contentRating?: string;
     contentRatingSource?: MusicContentRatingSource;
     albumId?: string;
+    albumTitle?: string | null;
     albumArtworkUrl?: string | null;
     isLiked: boolean;
     serverAdminRating?: number;

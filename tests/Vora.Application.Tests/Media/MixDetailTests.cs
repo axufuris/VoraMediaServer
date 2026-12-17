@@ -39,5 +39,6 @@ public class MixDetailTests
 
         detail.Should().NotBeNull();
         detail?.Tracks.Select(t => t.AlbumArtworkUrl).Should().Equal("/so-far-so-good.jpg", "/mmlp2.jpg", "/bunt.jpg");
+        detail?.Tracks.Select(t => t.AlbumTitle).Should().Equal("So Far So Good", "The Marshall Mathers LP2", "Spaces");
     }
 }

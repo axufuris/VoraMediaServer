@@ -6,6 +6,8 @@ export interface PlayableMedia {
     id: string;
     title: string;
     subtitle?: string;
+    artist?: string;
+    album?: string;
     posterUrl?: string;
     backgroundUrl?: string;
     streamUrl: string;

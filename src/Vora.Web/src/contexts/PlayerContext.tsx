@@ -6,6 +6,7 @@ import { serverVault } from '../utils/serverVault';
 import { audioQualityStore, crossfadeStore, eqPresetStore, EQ_PRESETS } from '../utils/audioQuality';
 import { StorageKeys } from '../utils/storageKeys';
 import { usesNowPlayingScreen } from '../utils/nowPlayingScreen';
+import { songCredits, songCreditsOf, trackSubtitle } from '../utils/trackSubtitle';
 import { safeMediaUrl } from '../utils/safeUrl';
 import { playQualifies } from '../utils/playQualification';
 import { useDialog } from '../dialogs';
@@ -19,6 +20,7 @@ import {
 } from './usePlayer';
 import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlaybackTransport';
 import { useMusicResumeSaver } from './useMusicResumeSaver';
+import { useMediaSession } from './useMediaSession';
 import type { EngineSnapshot, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 interface PendingPlay {
@@ -149,13 +151,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (currentMedia?.playbackContextType !== 'Music' || !currentMedia.id) return;
         if (!isPlaying) return;
 
+        const credits = songCreditsOf({ subtitle: currentMedia.subtitle, artist: currentMedia.artist, album: currentMedia.album });
         const sendBeat = () => {
             const video = videoRef.current;
             musicService.playbackHeartbeat({
                 trackId: currentMedia.id,
                 trackTitle: currentMedia.title,
-                artist: currentMedia.subtitle?.split(' — ')[0] ?? undefined,
-                albumTitle: currentMedia.subtitle?.split(' — ')[1] ?? undefined,
+                artist: credits.artist || undefined,
+                albumTitle: credits.album || undefined,
                 albumArtworkUrl: currentMedia.posterUrl,
                 durationSeconds: video?.duration && isFinite(video.duration) ? Math.floor(video.duration) : undefined,
                 currentTimeSeconds: video?.currentTime
@@ -165,7 +168,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         sendBeat();
         const interval = setInterval(sendBeat, 10000);
         return () => clearInterval(interval);
-    }, [currentMedia?.id, currentMedia?.serverId, currentMedia?.playbackContextType, currentMedia?.title, currentMedia?.subtitle, currentMedia?.posterUrl, isPlaying]);
+    }, [currentMedia?.id, currentMedia?.serverId, currentMedia?.playbackContextType, currentMedia?.title, currentMedia?.subtitle, currentMedia?.artist, currentMedia?.album, currentMedia?.posterUrl, isPlaying]);
 
     useEffect(() => {
         return () => {
@@ -652,7 +655,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 const newItems: PlayableMedia[] = result.tracks.map(t => ({
                     id: t.id,
                     title: t.title,
-                    subtitle: t.artist ?? '',
+                    subtitle: trackSubtitle(t.artist, t.albumTitle),
+                    ...songCredits(t.artist, t.albumTitle),
+                    posterUrl: t.albumArtworkUrl ?? undefined,
                     streamUrl: musicService.getTrackStreamUrl(t.id, baseUrl, audioQualityStore.get()),
                     serverId,
                     container: 'audio',
@@ -922,6 +927,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const getAudioAnalyser = useCallback(() => audioAnalyserRef.current, []);
+
+    useMediaSession({
+        currentMedia,
+        isPlaying,
+        currentTime,
+        duration,
+        canGoNext: hasNext || (repeatMode === 'all' && queue.length > 0),
+        togglePlayPause,
+        seek,
+        skipForward,
+        skipBackward,
+        nextTrack,
+        previousTrack,
+    });
 
     const contextValue = useMemo<PlayerContextType>(() => ({
         currentMedia,

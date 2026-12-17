@@ -3,6 +3,7 @@ import AddToPlaylistButton from '../../../../components/Collections/AddToPlaylis
 import { type PlayableMedia } from '../../../../contexts/usePlayer';
 import { serverVault } from '../../../../utils/serverVault';
 import { audioQualityStore } from '../../../../utils/audioQuality';
+import { songCredits, trackSubtitle } from '../../../../utils/trackSubtitle';
 import { ShuffleIcon } from '../../../../components/Client/Primitives/ActionIcons';
 
 interface MusicLikesViewProps {
@@ -32,7 +33,8 @@ export default function MusicLikesView({
         return likedTracks.map(t => ({
             id: t.id,
             title: t.title,
-            subtitle: t.albumTitle ?? 'Liked Songs',
+            subtitle: trackSubtitle(t.artist, t.albumTitle) || 'Liked Songs',
+            ...songCredits(t.artist, t.albumTitle),
             posterUrl: t.albumArtworkUrl,
             streamUrl: musicService.getTrackStreamUrl(t.id, baseUrl, audioQualityStore.get()),
             serverId: server?.id,
