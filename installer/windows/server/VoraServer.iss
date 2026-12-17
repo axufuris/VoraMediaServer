@@ -418,6 +418,12 @@ begin
   SetUpServer;
 end;
 
+procedure RemoveUpdateWorkFolders(const Name: String);
+begin
+  DelTree(ExpandConstant('{win}\SystemTemp\') + Name, True, True, True);
+  DelTree(ExpandConstant('{win}\Temp\') + Name, True, True, True);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Output: String;
@@ -430,6 +436,7 @@ begin
   end
   else if CurUninstallStep = usPostUninstall then
   begin
+    RemoveUpdateWorkFolders('VoraUpdate');
     if UninstallSilent then
       DeleteData := ExpandConstant('{param:DeleteData|0}') = '1'
     else

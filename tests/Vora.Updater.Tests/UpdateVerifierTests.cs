@@ -169,11 +169,11 @@ public sealed class UpdateVerifierTests : IDisposable
             installer[0] ^= 1;
             await File.WriteAllBytesAsync(path, installer, TestContext.Current.CancellationToken);
             (await UpdateVerifier.WhyFileRefusedAsync(path, manifest, TestContext.Current.CancellationToken))
-                .Should().Be($"The SHA-256 of {Path.GetFileName(path)} does not match the manifest.");
+                .Should().Be($"The SHA-256 of {manifest.File} does not match the manifest.");
 
             await File.WriteAllBytesAsync(path, [.. installer, 0], TestContext.Current.CancellationToken);
             (await UpdateVerifier.WhyFileRefusedAsync(path, manifest, TestContext.Current.CancellationToken))
-                .Should().Be($"{Path.GetFileName(path)} is {installer.Length + 1} bytes, not the {installer.Length} the manifest gives.");
+                .Should().Be($"{manifest.File} is {installer.Length + 1} bytes, not the {installer.Length} the manifest gives.");
         }
         finally
         {
