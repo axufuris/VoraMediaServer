@@ -21,6 +21,7 @@ public interface ITimeshiftCoordinator : IEncodeSource
 {
     bool TryRegister(Guid sessionKey, Process process, string sessionPath, LiveSessionKind kind = LiveSessionKind.Timeshift, RunningEncode? encode = null, LiveSessionShare? share = null);
     bool IsActive(Guid sessionKey);
+    int ActiveSessionCount { get; }
     LiveSessionKind? KindOf(Guid sessionKey);
     void Heartbeat(Guid sessionKey);
     Task StopAsync(Guid sessionKey);
@@ -84,6 +85,14 @@ public class TimeshiftCoordinator : ITimeshiftCoordinator
     public bool IsActive(Guid sessionKey)
     {
         lock (_sync) return _sessions.ContainsKey(sessionKey);
+    }
+
+    public int ActiveSessionCount
+    {
+        get
+        {
+            lock (_sync) return _sessions.Count;
+        }
     }
 
     public IReadOnlyList<RunningEncode> RunningEncodes(Guid except)

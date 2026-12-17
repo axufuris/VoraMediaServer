@@ -9,6 +9,10 @@ public class ServerSetting
     public Guid ServerId { get; set; } = Guid.NewGuid();
     public bool LanDiscoveryEnabled { get; set; } = true;
 
+    public bool AutomaticUpdatesEnabled { get; set; }
+    public TimeSpan AutomaticUpdateWindowStart { get; set; } = new(3, 0, 0);
+    public TimeSpan AutomaticUpdateWindowEnd { get; set; } = new(5, 0, 0);
+
     public SetupGuideStatus SetupGuideStatus { get; set; } = SetupGuideStatus.NotStarted;
     public string? SetupGuideStep { get; set; }
     public SetupGuideContent SetupGuideContent { get; set; } = SetupGuideContent.MoviesAndShows | SetupGuideContent.Music;

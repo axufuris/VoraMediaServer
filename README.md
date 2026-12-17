@@ -575,7 +575,24 @@ minutes later. If streams, recordings or tasks are running it asks first.
 The update's logs are in `C:\Windows\SystemTemp\VoraUpdate`. Running a
 newer installer by hand also upgrades and keeps your settings and data,
 but saves no copy of the database first.
-See [`docs/windows-updates.md`](docs/windows-updates.md).
+
+**Install updates automatically** on the same card lets Vora install a new
+release by itself in a nightly window (03:00 to 05:00 unless you change
+it) when nothing is playing, recording or about to record. It is off by
+default, and a release that failed to install is never tried again
+automatically.
+
+**If Vora doesn't come back after an update**, put the database back and
+reinstall the release you had. In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Vora\setup\Vora.ServerSetup.exe" restore-snapshot --no-start
+```
+
+That restores the copy the update saved (Vora stays stopped). Then run the
+previous release's `Vora-Server-Setup-X.Y.Z.exe` from
+[GitHub](https://github.com/axufuris/VoraMediaServer/releases); it starts
+Vora. See [`docs/windows-updates.md`](docs/windows-updates.md).
 
 **Silent install:** `Vora-Server-Setup-X.Y.Z.exe /VERYSILENT
 /SUPPRESSMSGBOXES /PORT=8080`; add `/PUBLIC=1` for Public networks, and
@@ -586,7 +603,8 @@ connection string in `VORA_SETUP_CONNECTION_STRING` first.
 **Uninstall** from Settings → Apps. It asks whether to delete your data
 in `C:\ProgramData\Vora` too (no by default, so a reinstall picks up where
 you left off). Silently: `"C:\Program Files\Vora\unins000.exe" /VERYSILENT`
-keeps the data, and `/DELETEDATA=1` removes it.
+keeps the data, and `/DELETEDATA=1` removes it. Either way the update's
+working folder in `C:\Windows\SystemTemp\VoraUpdate` goes too.
 
 ### Unraid
 

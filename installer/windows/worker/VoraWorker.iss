@@ -488,9 +488,21 @@ begin
     InstallServices(WizardSilent, ChosenAccount, True);
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+procedure RemoveUpdateWorkFolders(const Name: String);
 begin
-  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
-    if MsgBox('Delete the worker''s settings and logs in ' + ExpandConstant('{#DataDir}') + ' too?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-      DelTree(ExpandConstant('{#DataDir}'), True, True, True);
+  DelTree(ExpandConstant('{win}\SystemTemp\') + Name, True, True, True);
+  DelTree(ExpandConstant('{win}\Temp\') + Name, True, True, True);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DeleteData: Boolean;
+begin
+  if CurUninstallStep <> usPostUninstall then exit;
+  RemoveUpdateWorkFolders('VoraWorkerUpdate');
+  if UninstallSilent then
+    DeleteData := ExpandConstant('{param:DeleteData|0}') = '1'
+  else
+    DeleteData := MsgBox('Delete the worker''s settings and logs in ' + ExpandConstant('{#DataDir}') + ' too?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  if DeleteData then DelTree(ExpandConstant('{#DataDir}'), True, True, True);
 end;
