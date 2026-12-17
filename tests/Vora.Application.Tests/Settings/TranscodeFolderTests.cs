@@ -25,6 +25,15 @@ public class TranscodeFolderTests
     }
 
     [Theory]
+    [InlineData(@"C:\ProgramData\Vora\transcode")]
+    [InlineData(@"D:\Transcode")]
+    [InlineData(@"\\nas\scratch")]
+    public void Linux_ignores_a_windows_folder_a_restored_backup_brought(string configured)
+    {
+        TranscodeFolder.Resolve(configured, windows: false, programData: string.Empty).Should().Be("/transcode");
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("/transcode")]

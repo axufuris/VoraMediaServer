@@ -25,6 +25,7 @@ public interface IBackupWriter
 
 public interface IBackupReader
 {
+    BackupPathMap Paths { get; }
     Task<T?> ReadJsonAsync<T>(string path, CancellationToken ct);
     Task<byte[]?> ReadBytesAsync(string path, CancellationToken ct);
     void BeginSection(string sectionKey);

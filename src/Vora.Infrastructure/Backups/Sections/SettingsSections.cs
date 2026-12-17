@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Backups;
+using Vora.Application.Webhooks;
 using Vora.Domain.Entities.Notifications;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Users;
@@ -17,6 +18,17 @@ public sealed class ServerSettingsBackupSection : EntityTableBackupSection<Serve
     public override string DisplayName => "Server Settings";
     public override BackupSectionGroup Group => BackupSectionGroup.Settings;
     protected override DbSet<ServerSetting> Set(VoraDbContext db) => db.ServerSettings;
+
+    protected override Task<List<ServerSetting>> PrepareRowsAsync(IBackupReader reader, List<ServerSetting> rows, BackupSkipTally tally, CancellationToken ct)
+    {
+        foreach (var row in rows)
+        {
+            row.DvrStoragePath = reader.Paths.MapOrNull(row.DvrStoragePath);
+            row.TranscoderTempDirectory = reader.Paths.Map(row.TranscoderTempDirectory);
+            row.BackupConfigurationJson = BackupFolders.MapBackupsFolder(row.BackupConfigurationJson, reader.Paths);
+        }
+        return Task.FromResult(rows);
+    }
 }
 
 public sealed class AuthProvidersBackupSection : EntityTableBackupSection<AuthProvider>
@@ -41,6 +53,18 @@ public sealed class WebhookConnectionsBackupSection : EntityTableBackupSection<W
     public override string? DestructiveWarning =>
         "Replaces the Radarr, Sonarr, Lidarr and custom webhook connections. Connections that are not in the backup are removed. Their secrets only decrypt with the matching DataProtection keys; without them, regenerate each secret and update the app.";
     protected override DbSet<WebhookConnection> Set(VoraDbContext db) => db.WebhookConnections;
+
+    protected override Task<List<WebhookConnection>> PrepareRowsAsync(IBackupReader reader, List<WebhookConnection> rows, BackupSkipTally tally, CancellationToken ct)
+    {
+        if (reader.Paths.IsEmpty) return Task.FromResult(rows);
+        foreach (var row in rows)
+        {
+            var mappings = MediaWebhookPathMappings.Parse(row.PathMappings);
+            if (mappings.All(m => reader.Paths.Map(m.To) == m.To)) continue;
+            row.PathMappings = string.Join('\n', mappings.Select(m => $"{m.From} => {reader.Paths.Map(m.To)}"));
+        }
+        return Task.FromResult(rows);
+    }
 }
 
 public sealed class PluginSettingsBackupSection : EntityTableBackupSection<PluginSettingValue>

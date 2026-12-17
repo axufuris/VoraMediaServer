@@ -594,6 +594,15 @@ previous release's `Vora-Server-Setup-X.Y.Z.exe` from
 [GitHub](https://github.com/axufuris/VoraMediaServer/releases); it starts
 Vora. See [`docs/windows-updates.md`](docs/windows-updates.md).
 
+**Moving from Docker.** Make a backup on the Docker server (Admin →
+Backup & Restore), install Vora on Windows, create your libraries with the
+same names and types and scan them, then upload the backup there and
+restore it. The restore lists the backup's folders (`/media/Movies` and
+the like) with where each one is on this PC, filled in from your library
+with the same name; check them before restoring, so the libraries keep
+their Windows folders and hand edits find their files. See
+[`docs/backups.md`](docs/backups.md).
+
 **Silent install:** `Vora-Server-Setup-X.Y.Z.exe /VERYSILENT
 /SUPPRESSMSGBOXES /PORT=8080`; add `/PUBLIC=1` for Public networks, and
 `/ACCOUNT=DOMAIN\user` with the password in the environment variable
