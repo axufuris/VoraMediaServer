@@ -654,7 +654,8 @@ public static class StreamingEndpoints
             return playlist == null ? Results.NotFound() : Results.Bytes(playlist, contentType);
         }
 
-        return Results.File(path, contentType, enableRangeProcessing: true);
+        var segment = await SegmentFile.OpenAsync(path, ct);
+        return segment == null ? Results.NotFound() : Results.Stream(segment, contentType, enableRangeProcessing: true);
     }
 
     // The subtitle-relative ordinal counts the CONTAINER's subtitle streams, so
