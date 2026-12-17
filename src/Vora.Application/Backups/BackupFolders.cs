@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Vora.Application.Backups.ViewModels;
-using Vora.Application.Settings;
 using Vora.Domain.Enums;
 
 namespace Vora.Application.Backups;
@@ -35,10 +34,6 @@ public static class BackupFolders
         if (settings != null)
         {
             if (!string.IsNullOrWhiteSpace(settings.DvrStoragePath)) Add(folders, settings.DvrStoragePath, "DVR recordings", null);
-            if (!string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) && settings.TranscoderTempDirectory != TranscodeFolder.LinuxDefault)
-            {
-                Add(folders, settings.TranscoderTempDirectory, "Transcode folder", null);
-            }
             if (BackupsFolderIn(settings.BackupConfigurationJson) is { } backups) Add(folders, backups, "Backups folder", null);
         }
 
@@ -115,7 +110,6 @@ public static class BackupFolders
     private sealed class SettingsRow
     {
         public string? DvrStoragePath { get; set; }
-        public string? TranscoderTempDirectory { get; set; }
         public string? BackupConfigurationJson { get; set; }
     }
 }

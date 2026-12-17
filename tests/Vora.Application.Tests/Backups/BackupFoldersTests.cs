@@ -37,7 +37,6 @@ public class BackupFoldersTests
             new
             {
                 DvrStoragePath = "/recordings",
-                TranscoderTempDirectory = "/transcode",
                 BackupConfigurationJson = JsonSerializer.Serialize(new BackupSettings { OverrideDirectory = "/backups" })
             }
         })

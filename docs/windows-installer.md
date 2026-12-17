@@ -19,7 +19,7 @@ In: Windows x64 on Windows 11 (23H2 and later) and Windows Server 2019, 2022 and
 
 **Windows 10 is out.** .NET 10's support list ([supported-os.md](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md)) names only Windows 10 Enterprise LTSC and IoT editions, not 22H2 Home or Pro, and consumer Windows 10 left support in 2025. The installer refuses older than build 22631 on client Windows, with a message; LTSC users can be added later if anyone asks.
 
-Out: ARM64; Authenticode signing; a tray app; built-in HTTPS (use a reverse proxy, as in Docker); moving a Docker install in place (a backup made on Docker restores by identity, see *Known gaps*); native Linux packages.
+Out: ARM64; Authenticode signing; a tray app; built-in HTTPS (use a reverse proxy, as in Docker); moving a Docker install in place (a backup made on Docker restores, with its folders mapped onto this PC's, see *Known gaps*); native Linux packages.
 
 ## What the server installer lays down
 
@@ -174,7 +174,7 @@ The same PC, elevated, `Vora-Server-Setup-1.4.1.exe` built locally by `build-ser
 
 ## Known gaps and open questions
 
-- **Docker to Windows.** A backup restores by identity, but the "found by file first" step fails because paths differ (`/media/movies/x.mkv` against `D:\Movies\x.mkv`), and restore warns about library folders it cannot see. Test it; a path-prefix remap at restore may be worth adding.
+- **Docker to Windows: done (2026-12-17).** Paths differ (`/media/movies/x.mkv` against `D:\Movies\x.mkv`), so a Docker backup restored as written pointed same-named libraries at folders Windows can't see and skipped edits found only by their file. The restore now takes folder mappings, which the Restore drawer fills in from this server's libraries with the same names ([`backups.md`](backups.md), *Moving to another server: folder mapping*).
 - **Sleep.** A PC that sleeps stops DVR and streams. The keep-awake power request (step 4) stops the idle timer while Vora is busy, but a scheduled recording on a PC that is already asleep does not wake it. The README's *Windows installer* section tells users to set sleep to Never when plugged in.
 - **SmartScreen.** An unsigned download from a browser shows *Windows protected your PC*; the Install page must show the *More info → Run anyway* step. Updates the service downloads carry no mark of the web and do not prompt. Free code signing for open-source projects (SignPath Foundation, for one) is worth a look later; it does not change this plan.
 - **AMD tone mapping** runs on the CPU (decode and encode stay on the GPU); Intel tone-maps on the GPU in `vpp_qsv`.
