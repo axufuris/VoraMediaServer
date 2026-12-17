@@ -184,6 +184,7 @@ public class MusicRecommendationManager : IMusicRecommendationManager
             ContentRating = t.ContentRating,
             ContentRatingSource = MusicContentRating.SourceOf(t),
             AlbumId = t.AlbumId,
+            AlbumTitle = t.Album?.Title,
             AlbumArtworkUrl = AlbumCoverArt.For(t.Album),
             IsLiked = likedIds.Contains(t.Id),
             GlobalListeners = t.GlobalListeners,
@@ -586,6 +587,7 @@ public class MusicRecommendationManager : IMusicRecommendationManager
                 var album = await _musicRepo.GetAlbumByIdAsync(track.AlbumId.Value, MusicAccessFilter.Unrestricted);
                 if (album != null)
                 {
+                    track.Album ??= album;
                     seedArtistId = album.ArtistId;
                     if (!string.IsNullOrWhiteSpace(album.Genre)) seedGenres.Add(album.Genre);
                     if (seedGenres.Count == 0 && seedArtistId.HasValue)
@@ -768,6 +770,8 @@ public class MusicRecommendationManager : IMusicRecommendationManager
         DurationSeconds = t.DurationSeconds,
         ContentRating = t.ContentRating,
         AlbumId = t.AlbumId,
+        AlbumTitle = t.Album?.Title,
+        AlbumArtworkUrl = AlbumCoverArt.For(t.Album),
         IsLiked = false,
         LockedFields = t.LockedFields ?? new List<string>()
     };

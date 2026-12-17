@@ -3,6 +3,9 @@ import { renderHook } from '@testing-library/react';
 import { useMediaSession, type MediaSessionControls } from './useMediaSession';
 import type { PlayableMedia } from './usePlayer';
 import { mediaSessionDetailsFor, positionStateFor } from '../utils/mediaSessionMetadata';
+import { serverVault } from '../utils/serverVault';
+
+const albumThumb = '/api/artwork/thumb?w=500&kind=poster&src=' + encodeURIComponent('/api/artwork/custom/album.jpg');
 
 class FakeMetadata {
     title: string;
@@ -50,6 +53,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     Reflect.deleteProperty(navigator, 'mediaSession');
 });
@@ -58,6 +62,8 @@ const song: PlayableMedia = {
     id: 'song',
     title: 'Call You Mine',
     subtitle: 'The Chainsmokers — World War Joy',
+    artist: 'The Chainsmokers',
+    album: 'World War Joy',
     posterUrl: '/api/artwork/custom/album.jpg',
     streamUrl: '/song',
     playbackContextType: 'Music',
@@ -87,14 +93,45 @@ function press(action: MediaSessionAction, details: Partial<MediaSessionActionDe
 }
 
 describe('useMediaSession', () => {
-    it('shows the song with its artist, album and artwork', () => {
+    it('shows the song with its artist, album and a resized copy of its artwork', () => {
         renderHook(() => useMediaSession(controls()));
 
         expect(session.metadata?.title).toBe('Call You Mine');
         expect(session.metadata?.artist).toBe('The Chainsmokers');
         expect(session.metadata?.album).toBe('World War Joy');
-        expect(session.metadata?.artwork[0].src).toBe(new URL('/api/artwork/custom/album.jpg', document.baseURI).href);
+        expect(session.metadata?.artwork[0].src).toBe(new URL(albumThumb, document.baseURI).href);
         expect(session.playbackState).toBe('playing');
+    });
+
+    it('names the artist of a liked song, not the list it was played from', () => {
+        renderHook(() => useMediaSession(controls({ currentMedia: { ...song, subtitle: 'Liked Songs', artist: '', album: '' } })));
+
+        expect(session.metadata?.artist).toBe('');
+        expect(session.metadata?.album).toBe('');
+    });
+
+    it('keeps a dash inside an artist name', () => {
+        renderHook(() => useMediaSession(controls({ currentMedia: { ...song, subtitle: 'Artist — Band — Album', artist: 'Artist — Band', album: 'Album' } })));
+
+        expect(session.metadata?.artist).toBe('Artist — Band');
+        expect(session.metadata?.album).toBe('Album');
+    });
+
+    it("loads a song's artwork from the server the song is on", () => {
+        vi.spyOn(serverVault, 'getServer').mockReturnValue({ id: 'home', name: 'Home', url: 'https://home.example:8096/', token: 't', profileId: 'p', isAdmin: false });
+
+        renderHook(() => useMediaSession(controls({ currentMedia: { ...song, serverId: 'home' } })));
+
+        expect(session.metadata?.artwork[0].src).toBe('https://home.example:8096' + albumThumb);
+    });
+
+    it('updates the artwork when the next song has its own cover', () => {
+        const { rerender } = renderHook((c: MediaSessionControls) => useMediaSession(c), { initialProps: controls() });
+
+        rerender(controls({ currentMedia: { ...song, id: 'next', title: 'Next', posterUrl: 'https://coverartarchive.org/next.jpg' } }));
+
+        expect(session.metadata?.title).toBe('Next');
+        expect(session.metadata?.artwork[0].src).toBe('https://coverartarchive.org/next.jpg');
     });
 
     it('sends Next and Previous from the lock screen or Bluetooth to the queue', () => {
@@ -179,13 +216,43 @@ describe('useMediaSession', () => {
 });
 
 describe('mediaSessionDetailsFor', () => {
-    it('leaves the album empty when the song has only an artist', () => {
-        expect(mediaSessionDetailsFor({ title: 'Song', subtitle: 'Artist', playbackContextType: 'Music' }, 'https://vora.example/')).toEqual({
+    const page = 'https://vora.example/music';
+
+    it('reads the artist and album from a song built without them', () => {
+        expect(mediaSessionDetailsFor({ title: 'Song', subtitle: 'Artist — Album', playbackContextType: 'Music' }, undefined, page)).toEqual({
             title: 'Song',
             artist: 'Artist',
-            album: '',
+            album: 'Album',
             artworkUrl: undefined,
         });
+    });
+
+    it('leaves the album empty when the song has only an artist', () => {
+        expect(mediaSessionDetailsFor({ title: 'Song', subtitle: 'Artist', playbackContextType: 'Music' }, undefined, page).album).toBe('');
+    });
+
+    it('puts a podcast show or station name in the artist line, whatever dashes it holds', () => {
+        expect(mediaSessionDetailsFor({ title: 'Episode 4', subtitle: 'Hard Fork — The New York Times', artist: 'ignored', playbackContextType: 'Podcast' }, undefined, page))
+            .toMatchObject({ artist: 'Hard Fork — The New York Times', album: '' });
+    });
+
+    it.each(['custom', 'local', 'vora'])('asks for a 500 px copy of %s artwork', folder => {
+        const source = '/api/artwork/' + folder + '/a.jpg';
+        expect(mediaSessionDetailsFor({ title: 'Song', posterUrl: source, playbackContextType: 'Music' }, 'https://vora.example', page).artworkUrl)
+            .toBe('https://vora.example/api/artwork/thumb?w=500&kind=poster&src=' + encodeURIComponent(source));
+    });
+
+    it('leaves an address already sized by the server, and outside artwork, as they are', () => {
+        const secured = '/api/artwork/thumb?w=360&kind=poster&src=' + encodeURIComponent('http://feeds.example/show.jpg');
+        expect(mediaSessionDetailsFor({ title: 'Episode', posterUrl: secured, playbackContextType: 'Podcast' }, 'https://vora.example/', page).artworkUrl)
+            .toBe('https://vora.example' + secured);
+        expect(mediaSessionDetailsFor({ title: 'Song', posterUrl: 'https://img.example/a.jpg', playbackContextType: 'Music' }, 'https://vora.example', page).artworkUrl)
+            .toBe('https://img.example/a.jpg');
+    });
+
+    it('resolves artwork against the page when the song has no server address', () => {
+        expect(mediaSessionDetailsFor({ title: 'Song', posterUrl: '/api/artwork/custom/a.jpg', playbackContextType: 'Music' }, '', page).artworkUrl)
+            .toBe('https://vora.example/api/artwork/thumb?w=500&kind=poster&src=' + encodeURIComponent('/api/artwork/custom/a.jpg'));
     });
 });
 

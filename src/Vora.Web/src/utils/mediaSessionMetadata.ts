@@ -1,6 +1,12 @@
 import type { PlayableMedia } from '../contexts/usePlayer';
+import { thumbUrl } from './thumbnails';
+import { songCreditsOf } from './trackSubtitle';
 
 export const MEDIA_SESSION_CONTEXTS: readonly string[] = ['Music', 'Podcast', 'LiveRadio'];
+
+export const MEDIA_SESSION_ARTWORK_WIDTH = 500;
+
+const SERVER_ARTWORK = /^\/api\/artwork\/(custom|local|vora)\//;
 
 export interface MediaSessionDetails {
     title: string;
@@ -17,23 +23,27 @@ export function isSeekableInMediaSession(media: PlayableMedia): boolean {
     return media.playbackContextType !== 'LiveRadio';
 }
 
-export type MediaSessionSource = Pick<PlayableMedia, 'title' | 'subtitle' | 'posterUrl' | 'playbackContextType'>;
+export type MediaSessionSource = Pick<PlayableMedia, 'title' | 'subtitle' | 'artist' | 'album' | 'posterUrl' | 'playbackContextType'>;
 
-export function mediaSessionDetailsFor(media: MediaSessionSource, baseUrl: string): MediaSessionDetails {
-    const parts = (media.subtitle ?? '').split(' — ').map(part => part.trim()).filter(part => part.length > 0);
-    const isMusic = media.playbackContextType === 'Music';
+export function mediaSessionDetailsFor(media: MediaSessionSource, serverUrl: string | undefined, pageUrl: string): MediaSessionDetails {
+    const credits = media.playbackContextType === 'Music'
+        ? songCreditsOf(media)
+        : { artist: media.subtitle ?? '', album: '' };
     return {
         title: media.title,
-        artist: isMusic ? (parts[0] ?? '') : (media.subtitle ?? ''),
-        album: isMusic ? parts.slice(1).join(' — ') : '',
-        artworkUrl: absoluteUrl(media.posterUrl, baseUrl),
+        artist: credits.artist,
+        album: credits.album,
+        artworkUrl: artworkAddress(media.posterUrl, serverUrl, pageUrl),
     };
 }
 
-function absoluteUrl(url: string | undefined, baseUrl: string): string | undefined {
+function artworkAddress(url: string | undefined, serverUrl: string | undefined, pageUrl: string): string | undefined {
     if (!url) return undefined;
+    const sized = SERVER_ARTWORK.test(url) ? thumbUrl(url, MEDIA_SESSION_ARTWORK_WIDTH, 'poster') ?? url : url;
+    const server = serverUrl?.replace(/\/+$/, '');
+    if (server && sized.startsWith('/') && !sized.startsWith('//')) return server + sized;
     try {
-        return new URL(url, baseUrl).href;
+        return new URL(sized, pageUrl).href;
     } catch {
         return undefined;
     }

@@ -9,6 +9,7 @@ import { streamingService } from '../../../api/Streaming/streamingService';
 import { serverVault } from '../../../utils/serverVault';
 import { useDialog } from '../../../dialogs';
 import { audioQualityStore } from '../../../utils/audioQuality';
+import { songCredits, trackSubtitle } from '../../../utils/trackSubtitle';
 import CinematicBackdrop from '../../../components/Client/Primitives/CinematicBackdrop';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { isAxiosError } from 'axios';
@@ -197,7 +198,8 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
         return playlist.items.filter(i => i.type === 'Track').map(t => ({
             id: t.mediaItemId,
             title: t.title,
-            subtitle: t.artistName && t.albumTitle ? `${t.artistName} — ${t.albumTitle}` : (t.albumTitle ?? playlist.name),
+            subtitle: trackSubtitle(t.artistName, t.albumTitle) || playlist.name,
+            ...songCredits(t.artistName, t.albumTitle),
             posterUrl: t.albumArtworkUrl,
             streamUrl: musicService.getTrackStreamUrl(t.mediaItemId, baseUrl, audioQualityStore.get()),
             serverId: server?.id,

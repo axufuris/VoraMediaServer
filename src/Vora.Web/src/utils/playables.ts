@@ -8,7 +8,7 @@ import type { PlayableMedia } from '../contexts/usePlayer';
 import { audioQualityStore } from './audioQuality';
 import { serverVault } from './serverVault';
 import { secureImageUrl } from './secureImageUrl';
-import { trackSubtitle } from './trackSubtitle';
+import { songCredits, trackSubtitle } from './trackSubtitle';
 
 const resolveServer = (serverId?: string) => (serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer());
 
@@ -49,6 +49,7 @@ export function trackPlayable(track: LibraryItem, serverId?: string): PlayableMe
         id: track.id,
         title: track.title,
         subtitle: track.artist ?? '',
+        ...songCredits(track.artist),
         posterUrl: track.posterUrl,
         streamUrl: musicService.getTrackStreamUrl(track.id, baseUrl, audioQualityStore.get()),
         serverId: server?.id,
@@ -64,6 +65,7 @@ export function artistTrackPlayable(track: ArtistTrackVM, serverId?: string, sou
         id: track.id,
         title: track.title,
         subtitle: trackSubtitle(artistName ?? track.artist, track.albumTitle),
+        ...songCredits(artistName ?? track.artist, track.albumTitle),
         posterUrl: track.albumArtworkUrl,
         streamUrl: musicService.getTrackStreamUrl(track.id, baseUrl, audioQualityStore.get()),
         serverId: server?.id,

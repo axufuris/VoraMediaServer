@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { PlayableMedia } from './usePlayer';
 import { usePlayerKeySteps } from '../hooks/usePlayerKeySteps';
+import { serverVault } from '../utils/serverVault';
 import {
     controlsMediaSession,
     isSeekableInMediaSession,
@@ -64,6 +65,9 @@ export function useMediaSession(controls: MediaSessionControls) {
     const active = controlsMediaSession(currentMedia) ? currentMedia : null;
     const title = active?.title;
     const subtitle = active?.subtitle;
+    const artist = active?.artist;
+    const album = active?.album;
+    const serverId = active?.serverId;
     const posterUrl = active?.posterUrl;
     const contextType = active?.playbackContextType;
     const seekable = active ? isSeekableInMediaSession(active) : false;
@@ -72,14 +76,16 @@ export function useMediaSession(controls: MediaSessionControls) {
     useEffect(() => {
         const session = mediaSession();
         if (!session || title === undefined || typeof MediaMetadata === 'undefined') return;
-        const details = mediaSessionDetailsFor({ title, subtitle, posterUrl, playbackContextType: contextType }, document.baseURI);
+        const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
+        const serverUrl = server?.url || (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/api\/?$/, '');
+        const details = mediaSessionDetailsFor({ title, subtitle, artist, album, posterUrl, playbackContextType: contextType }, serverUrl, document.baseURI);
         session.metadata = new MediaMetadata({
             title: details.title,
             artist: details.artist,
             album: details.album,
             artwork: details.artworkUrl ? [{ src: details.artworkUrl }] : [],
         });
-    }, [title, subtitle, posterUrl, contextType]);
+    }, [title, subtitle, artist, album, posterUrl, contextType, serverId]);
 
     useEffect(() => {
         const session = mediaSession();

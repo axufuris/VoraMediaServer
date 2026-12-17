@@ -10,6 +10,7 @@ import { musicService, type ArtistTrackVM } from '../../../api/Music/musicServic
 import { usePlayer, type PlayableMedia } from '../../../contexts/usePlayer';
 import { serverVault } from '../../../utils/serverVault';
 import { audioQualityStore } from '../../../utils/audioQuality';
+import { songCredits, trackSubtitle } from '../../../utils/trackSubtitle';
 import { useDialog } from '../../../dialogs';
 import SmartPlaylistEditorModal from './SmartPlaylistEditorModal';
 import { PlaylistSharingControls, PlaylistUnavailable, SavedCopyBanner, type SavedCopyState } from './PlaylistSharing';
@@ -112,7 +113,8 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
         return list.map(t => ({
             id: t.id,
             title: t.title,
-            subtitle: t.artist ?? '',
+            subtitle: trackSubtitle(t.artist, t.albumTitle),
+            ...songCredits(t.artist, t.albumTitle),
             posterUrl: t.albumArtworkUrl,
             streamUrl: musicService.getTrackStreamUrl(t.id, baseUrl, audioQualityStore.get()),
             serverId: server?.id,

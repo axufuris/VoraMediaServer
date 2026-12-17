@@ -39,7 +39,7 @@ import { useResumeMusic } from '../../../hooks/useResumeMusic';
 import { useMusicResumePoint } from '../../../hooks/useMusicResumePoint';
 import MusicArtistsGrid from './Music/MusicArtistsGrid';
 import MusicAlbumsView from './Music/MusicAlbumsView';
-import { trackSubtitle } from '../../../utils/trackSubtitle';
+import { songCredits, trackSubtitle } from '../../../utils/trackSubtitle';
 import { albumCover } from '../../../utils/albumCover';
 
 const NAV_STORAGE_KEY = SessionKeys.musicNavState;
@@ -343,7 +343,9 @@ export default function MusicTab() {
             const items: PlayableMedia[] = queue.tracks.map(t => ({
                 id: t.id,
                 title: t.title,
-                subtitle: t.artist ?? '',
+                subtitle: trackSubtitle(t.artist, t.albumTitle),
+                ...songCredits(t.artist, t.albumTitle),
+                posterUrl: t.albumArtworkUrl ?? undefined,
                 streamUrl: musicService.getTrackStreamUrl(t.id, baseUrl, audioQualityStore.get()),
                 serverId: server?.id,
                 container: 'audio',
@@ -623,6 +625,7 @@ export default function MusicTab() {
             id: track.id,
             title: track.title,
             subtitle: trackSubtitle(album.artistName, album.title),
+            ...songCredits(album.artistName, album.title),
             posterUrl: albumCover(album),
             streamUrl: musicService.getTrackStreamUrl(track.id, baseUrl, audioQualityStore.get()),
             serverId: server?.id,
@@ -646,7 +649,8 @@ export default function MusicTab() {
         return {
             id: track.id,
             title: track.title,
-            subtitle: track.artist ?? '',
+            subtitle: trackSubtitle(track.artist, track.albumTitle),
+            ...songCredits(track.artist, track.albumTitle),
             posterUrl: track.albumArtworkUrl ?? currentMix?.artworkUrl,
             streamUrl: musicService.getTrackStreamUrl(track.id, baseUrl, audioQualityStore.get()),
             serverId: server?.id,
@@ -669,6 +673,7 @@ export default function MusicTab() {
             id: t.id,
             title: t.title,
             subtitle: trackSubtitle(artistName ?? t.artist, t.albumTitle),
+            ...songCredits(artistName ?? t.artist, t.albumTitle),
             posterUrl: t.albumArtworkUrl,
             streamUrl: musicService.getTrackStreamUrl(t.id, baseUrl, audioQualityStore.get()),
             serverId: server?.id,
