@@ -33,6 +33,15 @@ public sealed class BackupManifestVM
     public string Reason { get; set; } = string.Empty;
     public long TotalSizeBytes { get; set; }
     public List<BackupSectionVM> Sections { get; set; } = new();
+    public List<BackupFolderVM> Folders { get; set; } = new();
+}
+
+public sealed class BackupFolderVM
+{
+    public string Path { get; set; } = string.Empty;
+    public List<string> UsedBy { get; set; } = new();
+    public bool ExistsHere { get; set; }
+    public string? Suggested { get; set; }
 }
 
 public sealed class BackupSettingsVM
@@ -62,6 +71,7 @@ public sealed class RestoreBackupRequest
 {
     public List<string> SectionKeys { get; set; } = new();
     public bool AcknowledgeAdminLoss { get; set; }
+    public List<BackupPathMapping> PathMappings { get; set; } = new();
 }
 
 public sealed class RestoreBackupResult
