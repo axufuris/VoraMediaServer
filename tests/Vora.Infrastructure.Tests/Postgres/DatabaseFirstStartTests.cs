@@ -81,6 +81,32 @@ public class DatabaseFirstStartTests
     }
 
     [Fact]
+    public async Task The_contexts_own_connection_string_has_no_password_so_the_probe_takes_the_configured_one()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var ct = TestContext.Current.CancellationToken;
+        var configured = NewDatabase();
+        await using var db = Context(configured, new RecordingProvider());
+
+        var fromContext = db.Database.GetConnectionString();
+
+        new NpgsqlConnectionStringBuilder(fromContext).Password.Should().BeNullOrEmpty();
+        await FluentActions.Awaiting(() => VoraDatabase.ReachAsync(fromContext, ct)).Should().ThrowAsync<NpgsqlException>();
+        (await VoraDatabase.ReachAsync(configured, ct)).Should().Be(DatabaseReach.Missing);
+    }
+
+    [Fact]
+    public async Task A_wrong_password_is_thrown_at_once_instead_of_waited_for()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var wrong = new NpgsqlConnectionStringBuilder(NewDatabase()) { Password = "not-the-password" }.ConnectionString;
+
+        var thrown = await FluentActions.Awaiting(() => VoraDatabase.ReachAsync(wrong, TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<PostgresException>();
+        thrown.Which.SqlState.Should().Be(PostgresErrorCodes.InvalidPassword);
+    }
+
+    [Fact]
     public async Task A_server_that_does_not_answer_is_unreachable()
     {
         var closed = new NpgsqlConnectionStringBuilder { Host = "127.0.0.1", Port = 1, Database = "vora", Username = "vora", Password = "x", Timeout = 2 }.ConnectionString;

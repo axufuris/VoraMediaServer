@@ -16,6 +16,11 @@ public enum DatabaseReach
 
 public static class VoraDatabase
 {
+    // Takes the configured connection string, never the DbContext's: EF hands that
+    // one back without its password, so a probe with it fails to sign in.
+    // A server that is down, still starting or full (a transient failure) is waited
+    // for. Anything else, such as a wrong or missing password, is thrown: waiting
+    // won't change it.
     public static async Task<DatabaseReach> ReachAsync(string? connectionString, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(connectionString)) return DatabaseReach.Unreachable;
@@ -30,7 +35,7 @@ public static class VoraDatabase
         {
             return DatabaseReach.Missing;
         }
-        catch (Exception ex) when (ex is NpgsqlException or SocketException or TimeoutException or IOException)
+        catch (Exception ex) when (ex is NpgsqlException { IsTransient: true } or SocketException or TimeoutException or IOException)
         {
             return DatabaseReach.Unreachable;
         }

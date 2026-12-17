@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+using System.Runtime.ExceptionServices;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Vora.Application.Iptv;
 using Vora.Application.Libraries;
 using Vora.Application.Plugins;
@@ -176,7 +178,7 @@ public static class StartupTaskExtensions
         }
     }
 
-    private static async Task MigrateDatabaseAsync(IServiceProvider services)
+    internal static async Task MigrateDatabaseAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
@@ -184,14 +186,38 @@ public static class StartupTaskExtensions
         try
         {
             var db = scope.ServiceProvider.GetRequiredService<VoraDbContext>();
-            var connectionString = db.Database.GetConnectionString();
+            var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+            // The configured string, not db.Database.GetConnectionString(): EF returns
+            // that one without the password, and the probe then can't sign in.
+            var connectionString = VoraConnectionString.WithJitOff(configuration.GetConnectionString("DefaultConnection"));
             var reach = DatabaseReach.Unreachable;
+            ExceptionDispatchInfo? refused = null;
 
-            await DatabaseStartupWait.UntilReachableAsync(
-                async ct => (reach = await VoraDatabase.ReachAsync(connectionString, ct)) != DatabaseReach.Unreachable,
+            var reached = await DatabaseStartupWait.UntilReachableAsync(
+                async ct =>
+                {
+                    try
+                    {
+                        reach = await VoraDatabase.ReachAsync(connectionString, ct);
+                    }
+                    catch (NpgsqlException ex)
+                    {
+                        refused = ExceptionDispatchInfo.Capture(ex);
+                        return true;
+                    }
+                    return reach != DatabaseReach.Unreachable;
+                },
                 DatabaseStartupWait.Limit,
                 DatabaseStartupWait.Interval,
                 () => logger.LogWarning("The database server is not accepting connections yet. Waiting up to {Seconds} seconds for it before migrating.", (int)DatabaseStartupWait.Limit.TotalSeconds));
+
+            refused?.Throw();
+            if (!reached)
+            {
+                var server = new NpgsqlConnectionStringBuilder(connectionString);
+                throw new InvalidOperationException(
+                    $"The database server at {server.Host}:{server.Port} did not accept connections within {(int)DatabaseStartupWait.Limit.TotalSeconds} seconds.");
+            }
 
             if (reach == DatabaseReach.Missing)
             {

@@ -466,7 +466,7 @@ public static class ServiceRegistrationExtensions
         return services;
     }
 
-    private static IServiceCollection AddVoraDatabase(this IServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection AddVoraDatabase(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContextPool<VoraDbContext>(options =>
             options.UseNpgsql(
