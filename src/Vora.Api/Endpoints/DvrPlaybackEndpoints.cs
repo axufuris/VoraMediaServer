@@ -109,6 +109,7 @@ public static class DvrPlaybackEndpoints
             return playlist == null ? Results.NotFound() : Results.Bytes(playlist, contentType);
         }
 
-        return Results.File(path, contentType, enableRangeProcessing: true);
+        var segment = await SegmentFile.OpenAsync(path, context.RequestAborted);
+        return segment == null ? Results.NotFound() : Results.Stream(segment, contentType, enableRangeProcessing: true);
     }
 }
