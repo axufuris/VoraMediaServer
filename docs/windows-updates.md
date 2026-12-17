@@ -1,6 +1,6 @@
 # Windows self-update
 
-**Status: built (step 9), with automatic mode.** A Windows server finds a new release, shows it in System Settings and installs it with one click; proved end to end on Windows 11 on 2026-12-16 (1.4.1 to 1.4.2 from a local release source, data kept, the dump, backup and logs where this page says). An admin can also let it install updates by itself in a nightly window when nothing is busy (*Automatic mode*, below); that mode is covered by unit tests and has not yet installed a release on a real install. A Windows [transcode worker](windows-worker.md) updates itself to its server's version. Docker has none of this: it keeps `docker pull`, and the feature is absent there, not just hidden. Part of [`windows-installer.md`](windows-installer.md).
+**Status: built (step 9), with automatic mode.** A Windows server finds a new release, shows it in System Settings and installs it with one click; proved end to end on Windows 11 on 2026-12-16 (1.4.1 to 1.4.2 from a local release source, data kept, the dump, backup and logs where this page says). An admin can also let it install updates by itself in a nightly window when nothing is busy (*Automatic mode*, below), proved on the same PC the same day with a stream holding it off, then installing on the first idle tick. A Windows [transcode worker](windows-worker.md) updates itself to its server's version. Docker has none of this: it keeps `docker pull`, and the feature is absent there, not just hidden. Part of [`windows-installer.md`](windows-installer.md).
 
 ## Decisions
 
@@ -85,13 +85,25 @@ Automatic mode's settings are in the database (*Automatic mode*, above). The res
 
 ## Rollback by hand
 
-Not automated: stop `Vora`, run the previous release's installer (from its GitHub release page), then restore the snapshot in `updates\` with the bundled `postgres\bin\pg_restore.exe --clean`. The snapshot stays until the next update.
+Not automated, but two steps, as an administrator:
+
+1. `& "C:\Program Files\Vora\setup\Vora.ServerSetup.exe" restore-snapshot --no-start`, run from the version that failed, which is still the one in `Program Files`. It stops `Vora`, starts `VoraPostgres` if needed, and recreates the `vora` database from the newest `vora-*.dump` in `updates\` (`--file <path>` picks another) with the bundled `pg_restore --clean --create --if-exists --exit-on-error`, connected to `postgres` as the bundled database's owner with the password from the config file in `PGPASSWORD`. `--create` drops the whole database first, so tables the newer version added go too; a plain `--clean` would leave them for the next update's migrations to trip over. `--no-start` leaves `Vora` stopped, so the failed version never runs on the restored database (without it, `Vora` starts). With *Use my own PostgreSQL* there is no copy: restore your server from its own backups.
+2. Run the previous release's installer (from its GitHub release page). Installing an older release over a newer one keeps the settings and data, and it starts `Vora`.
+
+The older server then reads `attempt.json` and shows the attempt as failed, and automatic mode does not try that version again. `DatabaseSnapshots` and `ServerInstaller.RestoreSnapshot` in `Vora.ServerSetup`. The snapshot stays until the next update.
 
 ## Tests
 
 - Unit: `UpdateVerifierTests` and `UpdateRunTests` (manifest, signature, products, versions, `minFrom`, hash and size, the request used once, refusals, kept folders), `ServerUpdateCheckerTests` and `ServerUpdateRunnerTests` (the GitHub answers, ETag, missing manifest, refused manifest, free space, snapshot and download failures, the files cleared, the attempt), `ServerConfigTests` and `ServerPlanTests` (the `UpdatesFolder` key, the `VoraUpdate` service and its DACL), `AutomaticServerUpdaterTests` (the window in and out, across midnight and in the server's time zone, each busy reason and the recording look-ahead, giving up for the day, a failed version not tried again, one install at a time, the card's settings and last attempt), `ServerUpdateEndpointTests` (the automatic settings saved, refused and absent), `ServerUpdateCard.test.tsx`.
 - On Windows 11, 2026-12-16: 1.4.1 installed silently, the config pointed at a local release source, Check found 1.4.2, Update ran every stage, `VoraUpdate` verified and installed it, the server came back as 1.4.2 with its data and reported the attempt as succeeded; the uninstall left no service, folder or firewall rule.
-- Still to run on a VM: an update while a stream is running (busy, then confirmed); an automatic update in a window, busy first and then idle; a corrupted download; a snapshot that fails; a failed start, then the rollback by hand; no network.
+- On the same PC, 2026-12-17, with installers built from this branch (1.4.3 to 1.4.6, Quick Sync chosen):
+  - **Automatic, busy then idle:** a transcoding stream pinged for 8 minutes. The first tick logged *waiting: 1 stream playing*, and the first tick after the stream's 2 minutes ran out installed 1.4.4. The server was back in about 80 s with its data, `attempt.json` succeeded, and `automatic.json` said *Installed*.
+  - **No network** (release source down): Check showed *Vora could not reach GitHub to check for an update.* and the server carried on.
+  - **Failed snapshot:** with `pg_dump.exe` missing, and again with a `pg_dump.exe` that exits 2, the card said *Copying the database failed, so nothing was changed* with the reason, and nothing was changed.
+  - **Corrupted download**, automatically: a signed 1.4.5 manifest over a changed installer was refused at the SHA-256 check after the snapshot and backup. Nothing was installed, and `automatic.json` recorded *Failed* with the reason.
+  - **Failed start:** 1.4.6, built with a broken program `appsettings.json`, was installed automatically. `Vora` timed out starting (1053) and stayed stopped.
+  - **Rollback:** the two steps above brought 1.4.4 back on the snapshot. A table added after the snapshot was gone, the library list was the snapshot's, `vector` was in place and `vora` still owned the database. The card showed the 1.4.6 attempt as failed, and the next automatic tick logged that 1.4.6 is not tried again.
+- Still to run on a VM: the same on a clean machine, and an update confirmed through the card's busy dialog.
 
 ## Open questions
 

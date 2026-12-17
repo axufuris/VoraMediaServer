@@ -70,6 +70,15 @@ internal static class ServerConfig
         return new PreparedConfig(document.ToJsonString(Indented), bundled);
     }
 
+    public static DatabaseLogin? BundledLoginIn(string? json)
+    {
+        var document = Parse(json);
+        var install = Section(Section(document, "Vora"), "Install");
+        if (!string.Equals(Text(install["Database"]), BundledDatabase, StringComparison.Ordinal)) return null;
+        var connection = Text(Section(document, "ConnectionStrings")["DefaultConnection"]);
+        return string.IsNullOrWhiteSpace(connection) ? null : LoginIn(connection);
+    }
+
     public static string ConnectionString(DatabaseLogin login) =>
         string.Create(CultureInfo.InvariantCulture, $"Host=127.0.0.1;Port={login.Port};Database={DatabaseName};Username={login.User};Password={login.Password}");
 
