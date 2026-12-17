@@ -8,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Devices;
 using Vora.Application.Net;
+using Vora.Application.Settings;
 
 namespace Vora.Infrastructure.Workers;
 
@@ -37,7 +38,7 @@ public sealed class LanDiscoveryResponder(
 
         using (socket)
         {
-            var httpPort = HttpPort(configuration);
+            var httpPort = ListeningPort.Http(configuration);
             while (!stoppingToken.IsCancellationRequested)
             {
                 UdpReceiveResult received;
@@ -104,12 +105,5 @@ public sealed class LanDiscoveryResponder(
 
         var payload = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(reply, ReplyJson));
         await socket.SendAsync(payload, to, cancellationToken);
-    }
-
-    public static int? HttpPort(IConfiguration configuration)
-    {
-        var ports = configuration["ASPNETCORE_HTTP_PORTS"] ?? configuration["HTTP_PORTS"];
-        var first = ports?.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
-        return int.TryParse(first, out var port) && port is > 0 and < 65536 ? port : null;
     }
 }
