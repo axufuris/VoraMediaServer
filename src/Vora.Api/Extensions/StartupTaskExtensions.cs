@@ -1,6 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
 using Vora.Application.Iptv;
 using Vora.Application.Libraries;
 using Vora.Application.Plugins;
@@ -186,23 +184,22 @@ public static class StartupTaskExtensions
         try
         {
             var db = scope.ServiceProvider.GetRequiredService<VoraDbContext>();
+            var connectionString = db.Database.GetConnectionString();
+            var reach = DatabaseReach.Unreachable;
 
             await DatabaseStartupWait.UntilReachableAsync(
-                ct => db.Database.CanConnectAsync(ct),
+                async ct => (reach = await VoraDatabase.ReachAsync(connectionString, ct)) != DatabaseReach.Unreachable,
                 DatabaseStartupWait.Limit,
                 DatabaseStartupWait.Interval,
-                () => logger.LogWarning("The database is not accepting connections yet. Waiting up to {Seconds} seconds for it before migrating.", (int)DatabaseStartupWait.Limit.TotalSeconds));
+                () => logger.LogWarning("The database server is not accepting connections yet. Waiting up to {Seconds} seconds for it before migrating.", (int)DatabaseStartupWait.Limit.TotalSeconds));
 
-            // EF works out what to apply by reading __EFMigrationsHistory. On a
-            // database that has never been migrated that table does not exist,
-            // so the read fails and EF logs it at Error before going on to
-            // create the schema. Nothing is wrong — but an Error on a first run
-            // reads like something is, so say what it means before it appears.
-            if (await IsNewDatabaseAsync(db))
+            if (reach == DatabaseReach.Missing)
             {
-                logger.LogInformation(
-                    "This database has no tables yet, so it is being set up from scratch. The failed __EFMigrationsHistory lookup logged next is how EF detects that, and is expected here.");
+                logger.LogInformation("The database {Database} does not exist yet, so Vora is creating it.", VoraDatabase.NameIn(connectionString));
+                await VoraDatabase.CreateAsync(db);
             }
+
+            await VoraDatabase.EnsureMigrationHistoryAsync(db);
 
             var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
 
@@ -220,22 +217,6 @@ public static class StartupTaskExtensions
         {
             logger.LogCritical(ex, "Database migration failed. Aborting startup.");
             throw;
-        }
-    }
-
-    // Asks whether the database has any tables at all, which is answerable
-    // without touching the migrations-history table that may not exist yet.
-    // Only used to decide whether to explain the Error that follows, so a
-    // failure here must stay silent rather than become noise of its own.
-    private static async Task<bool> IsNewDatabaseAsync(VoraDbContext db)
-    {
-        try
-        {
-            return !await db.Database.GetService<IRelationalDatabaseCreator>().HasTablesAsync();
-        }
-        catch
-        {
-            return false;
         }
     }
 
