@@ -61,7 +61,7 @@ Plex does not run as a service on Windows: it runs as the logged-in user and see
 Vora runs as a service, because a server should start at boot and survive logoff. The installer asks *Run Vora as*:
 - **Built-in account** (default): `NT SERVICE\Vora`, a virtual account with no password. It can read local drives the Users group can read (the usual for media folders) and write only where the installer granted it. **Changed from the 2026-12-01 draft**, which defaulted to Local System: a media server parses files from the internet and from users, and should not run as the most powerful account on the machine.
 - **A user account**: needed only for media on another computer. The installer grants *Log on as a service*. A virtual account reaches the network as the computer's own account, which a home NAS does not know.
-- Network media needs UNC paths (`\\nas\media`). A mapped drive letter is invisible to a service. When a library folder is unreachable, the error says so and, for a path that starts with a drive letter, suggests the UNC form.
+- Network media needs UNC paths (`\\nas\media`). A mapped drive letter is invisible to a service. When a library folder is unreachable, every scan of the library raises one admin notice, *A library folder can't be opened* (`LibraryManager.ReportUnreachableFoldersAsync`, the text from `LibraryFolders.UnreachableMessage`, one unread notice per library). For a UNC path it says the built-in account can't sign in to another computer and points at *Run as* in the installer; for a path that starts with a drive letter it suggests the UNC form; in Docker it asks to check the mount.
 - Postgres always runs under its own account, not Vora's.
 - **Verify:** a virtual account's read access to a typical `D:\Media`, and AMF from session 0 under it. NVENC from session 0 under a virtual account passed in step 4 (*Services test*); Quick Sync passed as SYSTEM and as a virtual service account in step 10 ([`windows-hardware.md`](windows-hardware.md)).
 
@@ -158,7 +158,7 @@ Same PC, elevated, the step 4 code published `win-x64` into a folder and registe
 - **Job object:** killing `Vora.Api.exe` ended its ffmpeg within a second, and recovery restarted the service.
 - **Worker as a service:** read `worker.json`, passed NVENC from session 0, registered and took a dispatched transcode, segments uploaded back. Killing it ended its ffmpeg and the server took the stream over with its own ffmpeg within a second; recovery restarted it. A broken `worker.json` wrote the reason to the Event Log and stopped the service with exit 0, with no restart loop.
 - **For the installer:** a fresh database's transcode folder resolves to `C:\ProgramData\Vora\transcode`, which the service then creates with the ACL it inherits from `ProgramData`. The installer must create every data folder itself with the ACL in *What the server installer lays down*.
-- **Still to test:** a user account instead of a virtual account, media on a UNC share, Intel and AMD, a clean VM. All of them need the installer or other hardware.
+- **Still to test:** a user account instead of a virtual account, media on a UNC share, Intel and AMD, a clean VM. All of them need the installer or other hardware. (A user account and a UNC share: *Run as a user, media on a share*, below.)
 
 ## Server installer test (step 8, 2026-12-16)
 
@@ -171,6 +171,15 @@ The same PC, elevated, `Vora-Server-Setup-1.4.1.exe` built locally by `build-ser
 - **Uninstall with `/DELETEDATA=1`:** nothing left, neither services, rules, listeners nor folders.
 - **The page checks, by the helper alone:** `check-database` passed a pgvector container and refused plain PostgreSQL (no pgvector), a wrong password, nothing listening and a string that is not a connection string, each with its reason and exit 4; `check-port` refused a port another program held dual-stack (exit 3) and passed a free one. The first port check bound a socket to test, which Windows let through beside a dual-stack listener; it now reads the active TCP listeners.
 - **Not run here:** the pages by hand, installing onto *my own PostgreSQL*, a user account, Public networks, a clean VM, upgrading from an earlier release (there is none yet).
+
+## Run as a user, media on a share (2026-12-17)
+
+The same PC, elevated, locally built installers 1.4.7 to 1.4.9. A local user `voratest` (no groups), a share `\\localhost\VoraE2E` that only it may read, and a Home Video library on `\\localhost\VoraE2E\Home`.
+
+- **Installed with `/ACCOUNT=.\voratest`** (password in `VORA_SETUP_SERVICE_PASSWORD`): `Vora.Api.exe` ran as `voratest`, which was given *Log on as a service* and Modify on `data` and `transcode` and Read on `config`; `VoraPostgres` stayed on its virtual account. The share's library scanned, and a transcode of its clip ran on Quick Sync with GPU tone mapping from session 0.
+- **The one-click update** 1.4.7 → 1.4.8 kept the account, and a silent upgrade to 1.4.9 with no `/ACCOUNT` did too.
+- **Back to the built-in account** (what *Run as* → the first choice runs: `Vora.ServerSetup.exe install` without `--account`): the share's library and a library on `Z:\VoraE2E\Home` each raised *A library folder can't be opened* on their scan, the share's pointing at *Run as*, the drive letter's suggesting the network path; the library on a local drive raised nothing, and the title already scanned from the share stayed in its library. The helper on its own changes the logon but does not restart a running service; the installer stops the service before it copies files, so its start uses the new account.
+- **Uninstall with `/DELETEDATA=1`** (the 1.4.9 uninstaller): no services, no `Program Files\Vora`, `ProgramData\Vora` or `SystemTemp\VoraUpdate`, neither firewall rule, nothing listening on the port or 54329, no Vora or postgres process, no uninstall entry. The account the service ran as is the administrator's to remove.
 
 ## Known gaps and open questions
 

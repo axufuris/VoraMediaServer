@@ -1317,6 +1317,7 @@ public class TaskQueueManager : ITaskQueueManager
         // in per show/movie as the scan progresses, not after it finishes.
         ct.ThrowIfCancellationRequested();
         progress.Report("Scanning & loading…");
+        await libraryManager.ReportUnreachableFoldersAsync(libraryId, ct);
 
         var libraryVm = await libraryManager.GetLibraryByIdAsync(libraryId);
         var libraryType = libraryVm?.Type switch

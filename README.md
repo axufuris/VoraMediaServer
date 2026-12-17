@@ -523,7 +523,8 @@ It asks three things:
   user only when your media is on another computer: the built-in account
   can't sign in to a NAS. Add those libraries by UNC path
   (`\\nas\media\movies`); a mapped drive letter like `Z:` is invisible
-  to a service.
+  to a service. When a scan can't open a library folder, a notice in the
+  admin pages names the folder and says what to change.
 
 Then open `http://localhost:8080` (or the port you chose) and create the
 admin account, as on Docker. Vora starts with Windows and runs whether or
