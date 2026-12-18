@@ -8,6 +8,7 @@ public class MediaPartStreamInfoDto
     public string? Edition { get; set; }
     public string? Container { get; set; }
     public long? OverallBitrate { get; set; }
+    public bool TracksAfterClusters { get; set; }
     public List<TrackStreamInfoDto> VideoTracks { get; set; } = new();
     public List<TrackStreamInfoDto> AudioTracks { get; set; } = new();
     public List<SubtitleStreamInfoDto> SubtitleTracks { get; set; } = new();

@@ -71,7 +71,7 @@ public sealed class VideoThumbnailReaderTests : IDisposable
 
         (await _reader.ImageAsync(_item, null, null, TestContext.Current.CancellationToken)).Should().BeNull();
         (await _reader.ImageAsync(_item, null, 17, TestContext.Current.CancellationToken)).Should().NotBeNull();
-        await _generator.DidNotReceiveWithAnyArgs().StitchSheetsAsync(default!, default, default);
+        await _generator.DidNotReceiveWithAnyArgs().StitchSheetsAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class VideoThumbnailReaderTests : IDisposable
         var whole = await _reader.ImageAsync(_item, null, null, TestContext.Current.CancellationToken);
 
         whole?.Path.Should().Be(_storage.GetPartSheetPath(_item, _part, 0));
-        await _generator.DidNotReceiveWithAnyArgs().StitchSheetsAsync(default!, default, default);
+        await _generator.DidNotReceiveWithAnyArgs().StitchSheetsAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]

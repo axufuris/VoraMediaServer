@@ -112,7 +112,7 @@ public class FragmentedMp4SegmentsTests : IDisposable
         var video = Path.Combine(_directory, "converted.hevc");
         var rpus = Path.Combine(_directory, "converted.rpu");
         await RunAsync("ffmpeg", "-v", "error", "-y", "-i", joined, "-map", "0:v:0", "-c", "copy", "-bsf:v", "hevc_mp4toannexb", "-f", "hevc", video);
-        var types = DolbyVisionRpus.ReadRpuFile(await File.ReadAllBytesAsync(video)).Select(nal => (nal[0] >> 1) & 0x3F).ToList();
+        var types = DolbyVisionRpus.ReadRpuFile(await File.ReadAllBytesAsync(video, TestContext.Current.CancellationToken)).Select(nal => (nal[0] >> 1) & 0x3F).ToList();
         types.Count(type => type == DolbyVisionRpus.RpuNalType).Should().Be(12);
         types.Should().NotContain(DolbyVisionRpus.EnhancementLayerNalType);
         await RunAsync(ToolPaths.DoviTool, "extract-rpu", video, "-o", rpus);
