@@ -77,6 +77,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
             var videoCodec = videoTrack.Codec?.ToLower() ?? "";
             var container = part.Container?.ToLower() ?? "";
             bool appleRefusesSampleEntry = HevcSampleEntry.AppleRefuses(client.DeviceType, container, videoCodec, videoTrack.CodecTag);
+            bool tracksOutOfPlayersReach = MatroskaTrackOrder.HiddenFrom(client.DeviceType, part);
 
             var sourceSize = OutputSize.Source(videoTrack.Width, videoTrack.Height, part.Resolution);
             var clientBox = OutputSize.ClientBox(requestedMaxWidth, requestedMaxResolution);
@@ -186,7 +187,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                 bool needsAudioTranscode = audioCodecUnsupported || needsAudioDownmix;
                 bool containerUnsupported = !string.IsNullOrEmpty(container) && !ContainerFamily.PlaysIn(client.SupportedContainers, container);
                 bool serverDeliversTrack = !clientSwitchesTracks && !(isPrimaryAudio && everyPlayerStartsOnPrimary);
-                bool needsRemux = containerUnsupported || serverDeliversTrack || appleRefusesSampleEntry;
+                bool needsRemux = containerUnsupported || serverDeliversTrack || appleRefusesSampleEntry || tracksOutOfPlayersReach;
 
                 var reasons = new List<string>();
 
@@ -322,6 +323,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     option.Decision.TargetAudioCodec = audioCodec;
                     option.Decision.TargetContainer = "hls";
                     if (containerUnsupported) reasons.Add($"Remux: Container '{container}' unsupported. Copying streams to HLS.");
+                    if (tracksOutOfPlayersReach) reasons.Add(MatroskaTrackOrder.RemuxReason);
                     if (appleRefusesSampleEntry) reasons.Add($"Remux: Apple players refuse HEVC marked '{videoTrack.CodecTag}' in MP4. Copying it to HLS, marked 'hvc1'.");
                     if (serverDeliversTrack) reasons.Add("Audio Direct Stream: Copying the selected track to HLS because this client cannot switch tracks.");
                     if (remuxesForDolbyVision) reasons.Add(RemuxesForDolbyVision);

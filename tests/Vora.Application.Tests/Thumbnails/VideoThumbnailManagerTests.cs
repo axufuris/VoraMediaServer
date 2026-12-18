@@ -126,7 +126,7 @@ public class VideoThumbnailManagerTests
 
             split.Should().BeTrue();
             await _generator.Received(1).SplitSpriteAsync(sprite, SpriteSheets.For(720, 10, 320, 180), SpriteSheets.WebpQuality(80), root, Arg.Any<CancellationToken>());
-            await _generator.ReceivedWithAnyArgs(1).SplitSpriteAsync(default!, default!, default, default!, default);
+            await _generator.ReceivedWithAnyArgs(1).SplitSpriteAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
             var version = VideoThumbnailManager.ComputeSpriteVersion(10, 320, 180, 80, 10);
             item.VideoThumbnailSpriteVersion.Should().Be(version);
             item.MediaParts.Should().OnlyContain(p => p.VideoThumbnailSpriteVersion == version);
@@ -161,7 +161,7 @@ public class VideoThumbnailManagerTests
         _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
 
         (await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
-        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, default);
+        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class VideoThumbnailManagerTests
             var split = await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken);
 
             split.Should().BeTrue();
-            await _generator.ReceivedWithAnyArgs(2).SplitSpriteAsync(default!, default!, default, default!, default);
+            await _generator.ReceivedWithAnyArgs(2).SplitSpriteAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
             item.VideoThumbnailSpriteVersion.Should().Be(VideoThumbnailManager.ComputeSpriteVersion(10, 320, 180, 80, 10));
         }
         finally
@@ -199,7 +199,7 @@ public class VideoThumbnailManagerTests
         _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
 
         (await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
-        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, default);
+        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
         item.VideoThumbnailSpriteVersion.Should().BeNull();
     }
 
@@ -211,7 +211,7 @@ public class VideoThumbnailManagerTests
         _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
 
         (await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
-        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, default);
+        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Theory]
