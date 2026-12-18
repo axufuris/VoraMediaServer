@@ -703,11 +703,57 @@ ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""AutomaticUpdateWindowE
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""DisabledAt"" timestamp with time zone;");
+
+            migrationBuilder.Sql(@"
+CREATE TABLE IF NOT EXISTS ""AccessTemplates"" (
+    ""Id"" uuid NOT NULL,
+    ""Name"" character varying(100) NOT NULL,
+    ""Description"" character varying(500),
+    ""IsDefault"" boolean NOT NULL,
+    ""CreatedAt"" timestamp with time zone NOT NULL,
+    ""UpdatedAt"" timestamp with time zone NOT NULL,
+    ""HasAllLibraryAccess"" boolean NOT NULL,
+    ""AllowedLibraryIds"" text NOT NULL,
+    ""HasAllIptvAccess"" boolean NOT NULL,
+    ""AllowedIptvPlaylistIds"" text NOT NULL,
+    ""CanRequestMedia"" boolean NOT NULL,
+    ""AutoApproveRequests"" boolean NOT NULL,
+    ""EnableAiRecommendations"" boolean NOT NULL,
+    ""CanRecordLiveTv"" boolean NOT NULL,
+    ""DvrStorageQuotaBytes"" bigint NOT NULL,
+    ""CanTimeshiftIptv"" boolean NOT NULL,
+    ""CanAddCustomPodcastFeeds"" boolean NOT NULL,
+    CONSTRAINT ""PK_AccessTemplates"" PRIMARY KEY (""Id"")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_AccessTemplates_IsDefault"" ON ""AccessTemplates"" (""IsDefault"") WHERE ""IsDefault"";
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_AccessTemplates_Name"" ON ""AccessTemplates"" (""Name"");
+ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""AccessTemplateId"" uuid;
+ALTER TABLE ""InvitationTickets"" ADD COLUMN IF NOT EXISTS ""AccessTemplateId"" uuid;
+CREATE INDEX IF NOT EXISTS ""IX_Users_AccessTemplateId"" ON ""Users"" (""AccessTemplateId"");
+CREATE INDEX IF NOT EXISTS ""IX_InvitationTickets_AccessTemplateId"" ON ""InvitationTickets"" (""AccessTemplateId"");
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'FK_Users_AccessTemplates_AccessTemplateId') THEN
+        ALTER TABLE ""Users"" ADD CONSTRAINT ""FK_Users_AccessTemplates_AccessTemplateId"" FOREIGN KEY (""AccessTemplateId"") REFERENCES ""AccessTemplates"" (""Id"") ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'FK_InvitationTickets_AccessTemplates_AccessTemplateId') THEN
+        ALTER TABLE ""InvitationTickets"" ADD CONSTRAINT ""FK_InvitationTickets_AccessTemplates_AccessTemplateId"" FOREIGN KEY (""AccessTemplateId"") REFERENCES ""AccessTemplates"" (""Id"") ON DELETE SET NULL;
+    END IF;
+END $$;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Users"" DROP CONSTRAINT IF EXISTS ""FK_Users_AccessTemplates_AccessTemplateId"";
+ALTER TABLE ""InvitationTickets"" DROP CONSTRAINT IF EXISTS ""FK_InvitationTickets_AccessTemplates_AccessTemplateId"";
+DROP INDEX IF EXISTS ""IX_Users_AccessTemplateId"";
+DROP INDEX IF EXISTS ""IX_InvitationTickets_AccessTemplateId"";
+ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""AccessTemplateId"";
+ALTER TABLE ""InvitationTickets"" DROP COLUMN IF EXISTS ""AccessTemplateId"";
+DROP TABLE IF EXISTS ""AccessTemplates"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""DisabledAt"";");
 

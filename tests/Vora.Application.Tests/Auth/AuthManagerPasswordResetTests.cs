@@ -7,6 +7,7 @@ using Vora.Application.Auth;
 using Vora.Application.Email;
 using Vora.Application.Settings;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessTemplates;
 using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Tests.Auth;
@@ -42,6 +43,7 @@ public class AuthManagerPasswordResetTests
             _email,
             _invitations,
             Substitute.For<IClientDefaultsManager>(),
+            Substitute.For<IAccessTemplateManager>(),
             _cache,
             NullLogger<AuthManager>.Instance);
     }

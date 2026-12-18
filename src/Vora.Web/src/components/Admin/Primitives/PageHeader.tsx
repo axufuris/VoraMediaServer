@@ -10,7 +10,7 @@ interface PageHeaderProps {
 export default function PageHeader({ title, description, breadcrumb, actions, sticky = true, children }: PageHeaderProps) {
     return (
         <div
-            className={`${sticky ? 'sticky top-0 z-20' : ''} vora-page-header`}
+            className={`${sticky ? 'sticky top-0 z-20 max-md:static' : ''} vora-page-header`}
         >
             <div className="px-8 py-5 max-md:px-4 max-md:py-4">
                 {breadcrumb && <div className="mb-2 text-xs text-[var(--vora-text-muted)]">{breadcrumb}</div>}

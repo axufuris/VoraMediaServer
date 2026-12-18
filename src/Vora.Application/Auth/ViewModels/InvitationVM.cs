@@ -7,12 +7,14 @@ public class InvitationVM
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public Guid? InvitedByUserId { get; set; }
+    public Guid? AccessTemplateId { get; set; }
 }
 
 public class CreateInvitationRequest
 {
     public required string Email { get; set; }
     public int? ExpiresInDays { get; set; }
+    public Guid? AccessTemplateId { get; set; }
 }
 
 public class CreateInvitationResponse

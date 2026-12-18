@@ -69,6 +69,14 @@ describe('filterAccounts', () => {
     it('puts the most recently active first, and never-active accounts last by name', () => {
         expect(ids(filterAccounts(all, { ...NO_FILTERS, sort: 'lastActive' }))).toEqual(['alex', 'Sam', 'Jo', 'Pat']);
     });
+
+    it('finds the accounts on a template, and the members on none', () => {
+        const onKids = [user('Sam', { accessTemplateId: 't-kids' }), user('alex', { isAdmin: true }), user('Jo', { accessTemplateId: 't-family' }), user('Pat')];
+
+        expect(ids(filterAccounts(onKids, { ...NO_FILTERS, template: 't-kids' }))).toEqual(['Sam']);
+        expect(ids(filterAccounts(onKids, { ...NO_FILTERS, template: 'none' }))).toEqual(['Pat']);
+        expect(ids(filterAccounts(onKids, NO_FILTERS))).toEqual(['alex', 'Jo', 'Pat', 'Sam']);
+    });
 });
 
 describe('signInOptions', () => {

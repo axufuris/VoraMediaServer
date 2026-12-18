@@ -93,6 +93,7 @@ public class VoraDbContext : DbContext
     public DbSet<PasswordResetTicket> PasswordResetTickets { get; set; }
     public DbSet<EmailChangeTicket> EmailChangeTickets { get; set; }
     public DbSet<InvitationTicket> InvitationTickets { get; set; }
+    public DbSet<AccessTemplate> AccessTemplates { get; set; }
     public DbSet<AuthRefreshToken> AuthRefreshTokens { get; set; }
     public DbSet<AuthProvider> AuthProviders { get; set; }
     public DbSet<UserExternalIdentity> UserExternalIdentities { get; set; }
@@ -184,6 +185,7 @@ public class VoraDbContext : DbContext
 
         ConfigureCollections(modelBuilder, converters);
 
+        ConfigureAccessTemplates(modelBuilder, converters);
         ConfigureUsers(modelBuilder, converters);
         ConfigureProfiles(modelBuilder, converters);
         ConfigureProfileSchedules(modelBuilder);
@@ -835,6 +837,11 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.AllowedIptvPlaylistIds)
                   .HasConversion(converters.GuidList)
                   .Metadata.SetValueComparer(converters.GuidListComparer);
+
+            entity.HasOne<AccessTemplate>()
+                  .WithMany()
+                  .HasForeignKey(u => u.AccessTemplateId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<UserProviderConnection>(entity =>
@@ -1069,6 +1076,31 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.TokenHash).IsRequired().HasMaxLength(128);
             entity.HasIndex(e => e.TokenHash).IsUnique();
             entity.HasIndex(e => e.Email);
+
+            entity.HasOne<AccessTemplate>()
+                  .WithMany()
+                  .HasForeignKey(e => e.AccessTemplateId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureAccessTemplates(ModelBuilder modelBuilder, ListValueConverters converters)
+    {
+        modelBuilder.Entity<AccessTemplate>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(AccessTemplateLimits.NameLength);
+            entity.Property(e => e.Description).HasMaxLength(AccessTemplateLimits.DescriptionLength);
+            entity.HasIndex(e => e.Name).IsUnique();
+            entity.HasIndex(e => e.IsDefault).IsUnique().HasFilter("\"IsDefault\"");
+
+            entity.Property(e => e.AllowedLibraryIds)
+                  .HasConversion(converters.GuidList)
+                  .Metadata.SetValueComparer(converters.GuidListComparer);
+
+            entity.Property(e => e.AllowedIptvPlaylistIds)
+                  .HasConversion(converters.GuidList)
+                  .Metadata.SetValueComparer(converters.GuidListComparer);
         });
     }
 

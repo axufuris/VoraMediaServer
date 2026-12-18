@@ -152,8 +152,8 @@ public static class UserEndpoints
     private static async Task<IResult> CreateUserAsync([FromBody] AdminCreateUserRequest request, IAuthManager authManager)
     {
         var result = request.SsoOnly
-            ? await authManager.CreatePasswordlessUserAsAdminAsync(request.Email, request.DisplayName)
-            : await authManager.CreateUserAsAdminAsync(request.Email, request.Password, request.DisplayName);
+            ? await authManager.CreatePasswordlessUserAsAdminAsync(request.Email, request.DisplayName, request.AccessTemplateId)
+            : await authManager.CreateUserAsAdminAsync(request.Email, request.Password, request.DisplayName, request.AccessTemplateId);
         return result.Outcome switch
         {
             AdminCreateUserOutcome.Created when result.UserId is Guid id => Results.Ok(new AdminCreateUserResponse { Id = id }),

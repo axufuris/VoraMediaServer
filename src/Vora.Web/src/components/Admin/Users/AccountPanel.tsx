@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { IptvPlaylistVM } from '../../../api/Iptv/iptvAdminService';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
+import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
 import { deviceService, type ClientDeviceVM } from '../../../api/Users/deviceService';
 import type { UserProfileVM } from '../../../api/Users/profileService';
 import { userService, type UserVM } from '../../../api/Users/userService';
@@ -9,6 +10,7 @@ import { resolveReason } from '../../../utils/apiError';
 import FeatureTabs from '../Features/FeatureTabs';
 import HealthBadge from '../Primitives/HealthBadge';
 import { resolveAdminPath } from '../Shell/adminNavData';
+import { templateOf } from './accessTemplates';
 import { lastActiveLabel } from './accountFilters';
 import { signInMethodsLine } from './signInMethods';
 
@@ -27,12 +29,14 @@ interface AccountPanelProps {
     user: UserVM;
     libraries: LibrarySummary[];
     iptvPlaylists: IptvPlaylistVM[];
+    templates: AccessTemplateVM[];
     serverId?: string;
     isSelf: boolean;
     busy: boolean;
     escapeCloses: boolean;
     onClose: () => void;
     onEditAccess: () => void;
+    onApplyTemplate: (template: AccessTemplateVM) => Promise<void>;
     onShowtimes: (profile: UserProfileVM) => void;
     onClearHistory: (profile: UserProfileVM) => void;
     onTurnOff: () => Promise<void>;
@@ -55,13 +59,39 @@ function formatQuota(bytes: number): string {
     return gb >= 1024 ? `${(gb / 1024).toFixed(1)} TB` : `${Math.round(gb)} GB`;
 }
 
-function AccessTab({ user, libraries, iptvPlaylists, onEditAccess }: Pick<AccountPanelProps, 'user' | 'libraries' | 'iptvPlaylists' | 'onEditAccess'>) {
+function AccessTab({ user, libraries, iptvPlaylists, templates, busy, onEditAccess, onApplyTemplate }: Pick<AccountPanelProps, 'user' | 'libraries' | 'iptvPlaylists' | 'templates' | 'busy' | 'onEditAccess' | 'onApplyTemplate'>) {
+    const template = templateOf(user, templates);
+    const others = templates.filter(t => t.id !== template?.id);
     const libraryNames = libraries.filter(l => user.allowedLibraryIds.includes(l.id)).map(l => l.name);
     const playlistNames = iptvPlaylists.filter(p => user.allowedIptvPlaylistIds.includes(p.id)).map(p => p.name);
     const hasLiveTv = iptvPlaylists.length > 0;
     const liveTv = !hasLiveTv ? 'No channel lists on this server yet' : user.hasAllIptvAccess ? 'Every channel list' : playlistNames.length > 0 ? playlistNames.join(', ') : 'No';
     return (
         <div className="space-y-4">
+            {templates.length > 0 && !user.isAdmin && (
+                <div className="vora-card p-4 space-y-3">
+                    <div>
+                        <p className="text-xs font-semibold text-[var(--vora-text-muted)]">Access template</p>
+                        <p className="text-sm text-[var(--vora-text-primary)]">
+                            {template ? template.name : 'None. This account has access of its own.'}
+                        </p>
+                        {template && <p className="text-xs text-[var(--vora-text-muted)] mt-0.5">Changes to the template reach this account. Editing its access here takes it off the template.</p>}
+                    </div>
+                    {others.length > 0 && (
+                        <select
+                            aria-label="Put this account on a template"
+                            value=""
+                            disabled={busy}
+                            onChange={e => { const next = others.find(t => t.id === e.target.value); if (next) void onApplyTemplate(next); }}
+                            className="vora-input w-full cursor-pointer disabled:opacity-50"
+                        >
+                            <option value="" disabled>{template ? 'Move to another template…' : 'Put on a template…'}</option>
+                            {others.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                    )}
+                </div>
+            )}
+            {user.isAdmin && <p className="text-sm text-[var(--vora-text-secondary)]">Admins always reach every library and channel list, so access templates leave admin accounts out.</p>}
             <dl className="vora-card px-4 py-1">
                 <AccessRow label="Libraries" value={user.hasAllLibraryAccess ? 'All libraries, including new ones' : libraryNames.length > 0 ? libraryNames.join(', ') : 'None'} />
                 <AccessRow label="Live TV" value={liveTv} />

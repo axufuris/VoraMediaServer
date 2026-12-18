@@ -5,6 +5,7 @@ using Vora.Application.Auth;
 using Vora.Application.Email;
 using Vora.Application.Settings;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessTemplates;
 using Vora.Domain.Entities.Settings;
 
 namespace Vora.Application.Tests.Auth;
@@ -28,6 +29,7 @@ public class ClaimServerTests
             Substitute.For<IEmailService>(),
             Substitute.For<IInvitationManager>(),
             Substitute.For<IClientDefaultsManager>(),
+            Substitute.For<IAccessTemplateManager>(),
             new MemoryCache(new MemoryCacheOptions()),
             NullLogger<AuthManager>.Instance);
     }

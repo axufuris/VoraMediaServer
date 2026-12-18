@@ -22,6 +22,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["EmailTemplates"] = "templates.email",
         ["OverlayTemplates"] = "templates.overlay",
         ["Users"] = "users.profiles",
+        ["AccessTemplates"] = "users.profiles",
         ["UserProfiles"] = "users.profiles",
         ["ProfileAccessSchedules"] = "users.profiles",
         ["ClientDevices"] = "users.devices",

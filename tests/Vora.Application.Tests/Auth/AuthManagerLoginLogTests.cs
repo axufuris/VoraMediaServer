@@ -5,6 +5,7 @@ using Vora.Application.Auth;
 using Vora.Application.Email;
 using Vora.Application.Settings;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessTemplates;
 using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Tests.Auth;
@@ -52,6 +53,7 @@ public class AuthManagerLoginLogTests
             Substitute.For<IEmailService>(),
             Substitute.For<IInvitationManager>(),
             Substitute.For<IClientDefaultsManager>(),
+            Substitute.For<IAccessTemplateManager>(),
             new MemoryCache(new MemoryCacheOptions()),
             _log);
 

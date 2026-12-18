@@ -8,4 +8,5 @@ public class InvitationTicket
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime ExpiresAt { get; set; }
     public Guid? InvitedByUserId { get; set; }
+    public Guid? AccessTemplateId { get; set; }
 }

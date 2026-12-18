@@ -3,9 +3,12 @@ import { Link } from 'react-router-dom';
 import { systemSettingsAdminService, type ServerSettings } from '../../../api/System/systemSettingsAdminService';
 import { authService } from '../../../api/Auth/authService';
 import { invitationsAdminService } from '../../../api/Auth/invitationsAdminService';
+import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
 import { resolveReason } from '../../../utils/apiError';
 import { copyText } from '../../../utils/copyText';
 import { resolveAdminPath } from '../Shell/adminNavData';
+import { initialTemplateId, newAccountsLine } from './accessTemplates';
+import TemplatePicker from './TemplatePicker';
 
 // How new people get an account, and the one thing to do about it, on the page
 // where accounts are managed. The mode used to live only in System Settings and
@@ -27,10 +30,12 @@ const MODE_OPTIONS = [
 
 interface SignUpCardProps {
     serverId?: string;
+    templates: AccessTemplateVM[];
+    templatesPath: string;
     onInvitationSent?: () => void;
 }
 
-export default function SignUpCard({ serverId, onInvitationSent }: SignUpCardProps) {
+export default function SignUpCard({ serverId, templates, templatesPath, onInvitationSent }: SignUpCardProps) {
     const [settings, setSettings] = useState<ServerSettings | null>(null);
     const [savingMode, setSavingMode] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -38,6 +43,8 @@ export default function SignUpCard({ serverId, onInvitationSent }: SignUpCardPro
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteStatus, setInviteStatus] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+    const [pickedTemplateId, setPickedTemplateId] = useState<string | null>(null);
+    const templateId = pickedTemplateId ?? initialTemplateId(templates);
 
     useEffect(() => {
         systemSettingsAdminService.getServerSettings(serverId)
@@ -81,7 +88,7 @@ export default function SignUpCard({ serverId, onInvitationSent }: SignUpCardPro
         setInviteStatus(null);
         setError(null);
         try {
-            const result = await invitationsAdminService.create(email, null, serverId);
+            const result = await invitationsAdminService.create(email, null, templateId || null, serverId);
             setInviteStatus(result.emailSent ? `Invitation sent to ${email}.` : (result.message ?? `Invitation created for ${email}, but the email wasn't sent.`));
             setInviteEmail('');
             onInvitationSent?.();
@@ -143,7 +150,7 @@ export default function SignUpCard({ serverId, onInvitationSent }: SignUpCardPro
             )}
 
             {mode === RegistrationModes.InvitationOnly && (
-                <form onSubmit={sendInvitation} className="flex flex-wrap items-center gap-3">
+                <form onSubmit={sendInvitation} className="flex flex-wrap items-end gap-3">
                     <input
                         type="email"
                         value={inviteEmail}
@@ -152,8 +159,16 @@ export default function SignUpCard({ serverId, onInvitationSent }: SignUpCardPro
                         aria-label="Email address to invite"
                         className="vora-input min-w-0 flex-1 max-w-sm"
                     />
+                    <TemplatePicker id="sign-up-invite-template" templates={templates} value={templateId} onChange={setPickedTemplateId} className="w-56 max-md:w-full" />
                     <button type="submit" disabled={!inviteEmail.trim()} className="vora-button-secondary disabled:opacity-50">Send invitation</button>
                 </form>
+            )}
+
+            {mode !== RegistrationModes.Disabled && mode !== null && (
+                <p className="text-sm text-[var(--vora-text-secondary)]">
+                    {newAccountsLine(templates)}{' '}
+                    <Link to={templatesPath} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Access templates</Link>
+                </p>
             )}
 
             <p className="text-xs text-[var(--vora-text-muted)]">

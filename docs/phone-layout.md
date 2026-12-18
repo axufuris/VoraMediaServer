@@ -51,7 +51,7 @@ Page gutters that are classes follow the same 1rem: `px-8 max-md:px-4`.
 
 ## Patterns
 
-- **Page headers:** both `PageHeader` primitives stack the title over the actions, and the actions wrap.
+- **Page headers:** both `PageHeader` primitives stack the title over the actions, and the actions wrap. The admin `PageHeader` stays sticky on desktop only (`max-md:static`): stacked on a phone it took half the screen.
 - **Tab bars:** the client `Tabs` and the admin `FeatureTabs` scroll sideways instead of wrapping.
 - **Data tables:**
   - They keep their columns and scroll sideways inside their own `overflow-x-auto`.

@@ -13,6 +13,7 @@ const LABELS: Record<string, string> = {
     users: 'Users & Access',
     accounts: 'Accounts',
     'sign-up': 'Sign-up & invitations',
+    templates: 'Access templates',
     devices: 'Authorized Devices',
     history: 'Watch History',
     'music-history': 'Music History',

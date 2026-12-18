@@ -6,6 +6,7 @@ export interface Invitation {
     createdAt: string;
     expiresAt: string;
     invitedByUserId: string | null;
+    accessTemplateId?: string | null;
 }
 
 export interface CreateInvitationResponse {
@@ -19,8 +20,10 @@ export const invitationsAdminService = {
         const response = await apiClient.get<Invitation[]>('/auth/invitations', { serverId });
         return response.data;
     },
-    create: async (email: string, expiresInDays: number | null, serverId?: string): Promise<CreateInvitationResponse> => {
-        const response = await apiClient.post<CreateInvitationResponse>('/auth/invitations', { email, expiresInDays }, { serverId });
+    // The account made from the invitation takes the template's access; null leaves it to
+    // the default template.
+    create: async (email: string, expiresInDays: number | null, accessTemplateId: string | null, serverId?: string): Promise<CreateInvitationResponse> => {
+        const response = await apiClient.post<CreateInvitationResponse>('/auth/invitations', { email, expiresInDays, accessTemplateId }, { serverId });
         return response.data;
     },
     revoke: async (id: string, serverId?: string): Promise<void> => {

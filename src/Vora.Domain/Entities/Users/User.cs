@@ -16,6 +16,8 @@ public class User
 
     public DateTime? DisabledAt { get; set; }
 
+    public Guid? AccessTemplateId { get; set; }
+
     public bool HasAllLibraryAccess { get; set; } = true;
     public List<Guid> AllowedLibraryIds { get; set; } = new();
 

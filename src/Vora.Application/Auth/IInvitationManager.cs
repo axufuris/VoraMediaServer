@@ -5,6 +5,7 @@ using Vora.Application.Auth.ViewModels;
 using Vora.Application.Email;
 using Vora.Application.Settings;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessTemplates;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
 
@@ -28,7 +29,7 @@ public class InvitationCreateResult
 
 public interface IInvitationManager
 {
-    Task<InvitationCreateResult> CreateInvitationAsync(string email, int? expiresInDays, Guid? invitedByUserId, CancellationToken cancellationToken = default);
+    Task<InvitationCreateResult> CreateInvitationAsync(string email, int? expiresInDays, Guid? invitedByUserId, Guid? accessTemplateId = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<InvitationVM>> GetActiveInvitationsAsync();
     Task<InvitationTicket?> ValidateTokenAsync(string token);
     Task<bool> RevokeAsync(Guid id);
@@ -43,6 +44,7 @@ public class InvitationManager : IInvitationManager
     private readonly IInvitationRepository _invitationRepo;
     private readonly IUserRepository _userRepo;
     private readonly ISystemSettingsRepository _settingsRepo;
+    private readonly IAccessTemplateRepository _templateRepo;
     private readonly IEmailService _emailService;
     private readonly ILogger<InvitationManager> _logger;
 
@@ -50,17 +52,19 @@ public class InvitationManager : IInvitationManager
         IInvitationRepository invitationRepo,
         IUserRepository userRepo,
         ISystemSettingsRepository settingsRepo,
+        IAccessTemplateRepository templateRepo,
         IEmailService emailService,
         ILogger<InvitationManager> logger)
     {
         _invitationRepo = invitationRepo;
         _userRepo = userRepo;
         _settingsRepo = settingsRepo;
+        _templateRepo = templateRepo;
         _emailService = emailService;
         _logger = logger;
     }
 
-    public async Task<InvitationCreateResult> CreateInvitationAsync(string email, int? expiresInDays, Guid? invitedByUserId, CancellationToken cancellationToken = default)
+    public async Task<InvitationCreateResult> CreateInvitationAsync(string email, int? expiresInDays, Guid? invitedByUserId, Guid? accessTemplateId = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(email))
         {
@@ -104,7 +108,8 @@ public class InvitationManager : IInvitationManager
             Email = normalized,
             TokenHash = tokenHash,
             ExpiresAt = DateTime.UtcNow.AddDays(days),
-            InvitedByUserId = invitedByUserId
+            InvitedByUserId = invitedByUserId,
+            AccessTemplateId = accessTemplateId is Guid templateId && await _templateRepo.ExistsAsync(templateId) ? templateId : null
         };
 
         await _invitationRepo.CreateAsync(ticket);
@@ -192,6 +197,7 @@ public class InvitationManager : IInvitationManager
         Email = ticket.Email,
         CreatedAt = ticket.CreatedAt,
         ExpiresAt = ticket.ExpiresAt,
-        InvitedByUserId = ticket.InvitedByUserId
+        InvitedByUserId = ticket.InvitedByUserId,
+        AccessTemplateId = ticket.AccessTemplateId
     };
 }

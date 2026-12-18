@@ -408,6 +408,26 @@ public class UserManagerTests
         user.AllowedIptvPlaylistIds.Should().BeEquivalentTo(iptvIds);
     }
 
+    [Fact]
+    public async Task Editing_an_accounts_access_by_hand_takes_it_off_its_template()
+    {
+        var userId = Guid.NewGuid();
+        var user = MakeUser(userId);
+        user.AccessTemplateId = Guid.NewGuid();
+        _repo.GetUserByIdAsync(userId).Returns(user);
+
+        await _manager.UpdateUserAccessAsync(
+            userId,
+            hasAllLibraryAccess: true, allowedLibraries: new List<Guid>(),
+            canRequest: true, autoApprove: false, enableAiRecommendations: false,
+            hasAllIptvAccess: true, allowedIptvPlaylists: new List<Guid>(),
+            canRecordLiveTv: false, dvrStorageQuotaBytes: 0,
+            canTimeshiftIptv: false, canAddCustomPodcastFeeds: false);
+
+        user.AccessTemplateId.Should().BeNull();
+        await _repo.Received(1).UpdateUserAsync(user);
+    }
+
     private static string ComputeSha256Hex(string input)
     {
         // UserManager.HashPin returns Base64 of SHA-256 — name kept for brevity.

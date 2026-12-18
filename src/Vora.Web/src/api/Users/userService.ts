@@ -1,23 +1,14 @@
 import { apiClient, createDirectClient } from '../client';
+import type { AccessGrant } from './accessTemplateService';
 import type { UserProfileVM } from './profileService';
 
-export interface UserVM {
+export interface UserVM extends AccessGrant {
     id: string;
     email: string;
     displayName: string;
     isAdmin: boolean;
-    hasAllLibraryAccess: boolean;
-    allowedLibraryIds: string[];
-    canRequestMedia: boolean;
-    autoApproveRequests: boolean;
-    enableAiRecommendations: boolean;
     emailNotifyOnRequestAvailable: boolean;
-    hasAllIptvAccess: boolean;
-    allowedIptvPlaylistIds: string[];
-    canRecordLiveTv: boolean;
-    dvrStorageQuotaBytes: number;
-    canTimeshiftIptv: boolean;
-    canAddCustomPodcastFeeds: boolean;
+    accessTemplateId?: string | null;
     hasPassword?: boolean;
     signInProviders?: string[];
     isDisabled?: boolean;
@@ -51,16 +42,17 @@ export const userService = {
         return response.data;
     },
     // Admin only. Adds an account directly, whatever the registration mode; the
-    // account gets a first profile named after it. 409 when the email is taken.
-    createUser: async (email: string, displayName: string, password: string, serverId?: string): Promise<{ id: string }> => {
-        const response = await apiClient.post<{ id: string }>('/users', { email, displayName, password }, { serverId });
+    // account gets a first profile named after it, and the access of the template given,
+    // else the default template. 409 when the email is taken.
+    createUser: async (email: string, displayName: string, password: string, accessTemplateId: string | null, serverId?: string): Promise<{ id: string }> => {
+        const response = await apiClient.post<{ id: string }>('/users', { email, displayName, password, accessTemplateId }, { serverId });
         return response.data;
     },
 
     // Admin only. An account with no password: the person signs in through a provider,
     // and it links on their first verified sign-in with the same email.
-    createSsoOnlyUser: async (email: string, displayName: string, serverId?: string): Promise<{ id: string }> => {
-        const response = await apiClient.post<{ id: string }>('/users', { email, displayName, ssoOnly: true }, { serverId });
+    createSsoOnlyUser: async (email: string, displayName: string, accessTemplateId: string | null, serverId?: string): Promise<{ id: string }> => {
+        const response = await apiClient.post<{ id: string }>('/users', { email, displayName, ssoOnly: true, accessTemplateId }, { serverId });
         return response.data;
     },
 
@@ -74,12 +66,9 @@ export const userService = {
         return response.data ?? { emailVerificationSent: false };
     },
 
-    updateUserAccess: async (userId: string, hasAllLibraryAccess: boolean, allowedLibraryIds: string[], canRequestMedia: boolean, autoApproveRequests: boolean, enableAiRecommendations: boolean, hasAllIptvAccess: boolean, allowedIptvPlaylistIds: string[], canRecordLiveTv: boolean, dvrStorageQuotaBytes: number, canTimeshiftIptv: boolean, canAddCustomPodcastFeeds: boolean, serverId?: string): Promise<void> => {
-        await apiClient.put(`/users/${userId}/access`, {
-            hasAllLibraryAccess, allowedLibraryIds, canRequestMedia, autoApproveRequests,
-            enableAiRecommendations, hasAllIptvAccess, allowedIptvPlaylistIds,
-            canRecordLiveTv, dvrStorageQuotaBytes, canTimeshiftIptv, canAddCustomPodcastFeeds
-        }, { serverId });
+    // Admin only. Sets the account's access by hand, which takes it off its template.
+    updateUserAccess: async (userId: string, grant: AccessGrant, serverId?: string): Promise<void> => {
+        await apiClient.put(`/users/${userId}/access`, grant, { serverId });
     },
 
     // Admin only. A turned-off account keeps its profiles, history and settings but can't

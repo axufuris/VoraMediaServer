@@ -169,6 +169,7 @@ public static class WebApplicationExtensions
         app.MapSystemEndpoints();
         app.MapTimeshiftEndpoints();
         app.MapUserEndpoints();
+        app.MapAccessTemplateEndpoints();
         app.MapUserImageEndpoints();
         app.MapVideoThumbnailEndpoints();
 

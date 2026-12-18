@@ -40,6 +40,74 @@ public class ConfigurationRestoreTests
     }
 
     [Fact]
+    public async Task Restoring_accounts_brings_back_their_access_templates_with_library_access_mapped_by_name()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        var kids = new AccessTemplate { Name = "Kids", IsDefault = true, HasAllLibraryAccess = false, AllowedLibraryIds = [source.MoviesLibrary] };
+        source.Db.AccessTemplates.Add(kids);
+        var account = await source.Db.Users.SingleAsync(ct);
+        account.AccessTemplateId = kids.Id;
+        await source.Db.SaveChangesAsync(ct);
+        target.Db.AccessTemplates.Add(new AccessTemplate { Name = "Made after the backup", IsDefault = true });
+        await target.Db.SaveChangesAsync(ct);
+        target.Db.ChangeTracker.Clear();
+
+        await BackupTestWorld.CopyAsync(
+            new UsersAndProfilesBackupSection(source.Db, source.References),
+            new UsersAndProfilesBackupSection(target.Db, target.References));
+
+        var template = await target.Db.AccessTemplates.AsNoTracking().SingleAsync(ct);
+        template.Id.Should().Be(kids.Id);
+        template.IsDefault.Should().BeTrue();
+        template.AllowedLibraryIds.Should().Equal(target.MoviesLibrary);
+        (await target.Db.Users.AsNoTracking().SingleAsync(ct)).AccessTemplateId.Should().Be(kids.Id);
+    }
+
+    [Fact]
+    public async Task An_older_backup_without_access_templates_leaves_the_servers_templates_alone()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        var family = new AccessTemplate { Name = "Family", IsDefault = true };
+        target.Db.AccessTemplates.Add(family);
+        await target.Db.SaveChangesAsync(ct);
+        target.Db.ChangeTracker.Clear();
+
+        await BackupTestWorld.CopyAsync(
+            new UsersAndProfilesBackupSection(source.Db, source.References),
+            new UsersAndProfilesBackupSection(target.Db, target.References),
+            archive => archive.Remove("users.profiles/access-templates.json"));
+
+        var kept = await target.Db.AccessTemplates.AsNoTracking().SingleAsync(ct);
+        kept.Id.Should().Be(family.Id);
+        kept.IsDefault.Should().BeTrue();
+        (await target.Db.Users.AsNoTracking().SingleAsync(ct)).AccessTemplateId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task An_account_whose_template_is_not_in_the_restore_keeps_its_access_without_the_link()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        var account = await source.Db.Users.SingleAsync(ct);
+        account.AccessTemplateId = Guid.NewGuid();
+        account.CanRequestMedia = true;
+        await source.Db.SaveChangesAsync(ct);
+
+        await BackupTestWorld.CopyAsync(
+            new UsersAndProfilesBackupSection(source.Db, source.References),
+            new UsersAndProfilesBackupSection(target.Db, target.References));
+
+        var restored = await target.Db.Users.AsNoTracking().SingleAsync(ct);
+        restored.AccessTemplateId.Should().BeNull();
+        restored.CanRequestMedia.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Only_admin_made_collections_are_restored_and_their_titles_follow_the_rescan()
     {
         using var source = BackupTestWorld.Source();
