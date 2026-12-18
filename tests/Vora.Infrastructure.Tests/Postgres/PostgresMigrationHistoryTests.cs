@@ -2470,4 +2470,62 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Users.AsNoTracking().SingleAsync(u => u.Id == accountId, cancellationToken)).DisabledAt.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task A_database_on_the_turned_off_accounts_migration_gains_access_templates_with_every_account_keeping_its_access()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var accountId = Guid.NewGuid();
+        var libraryId = Guid.NewGuid();
+        await legacy.BuildTurnedOffAccountsStateAsync(async db =>
+        {
+            db.MediaLibraries.Add(new MediaLibrary { Id = libraryId, Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"] });
+            db.Users.Add(new User
+            {
+                Id = accountId,
+                Email = "viewer@example.test",
+                DisplayName = "Viewer",
+                HasAllLibraryAccess = false,
+                AllowedLibraryIds = [libraryId],
+                CanRequestMedia = true
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await TablesAsync(before, cancellationToken)).Should().NotContain("AccessTemplates");
+            (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("AccessTemplateId").And.Contain("DisabledAt");
+            (await ColumnsAsync(before, "InvitationTickets", cancellationToken)).Should().NotContain("AccessTemplateId");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        var templateId = Guid.NewGuid();
+        await using (var after = legacy.NewContext())
+        {
+            var account = await after.Users.AsNoTracking().SingleAsync(u => u.Id == accountId, cancellationToken);
+            account.AccessTemplateId.Should().BeNull();
+            account.HasAllLibraryAccess.Should().BeFalse();
+            account.AllowedLibraryIds.Should().Equal(libraryId);
+            account.CanRequestMedia.Should().BeTrue();
+
+            after.AccessTemplates.Add(new AccessTemplate { Id = templateId, Name = "Family", IsDefault = true });
+            await after.SaveChangesAsync(cancellationToken);
+            await after.Database.ExecuteSqlAsync($"UPDATE \"Users\" SET \"AccessTemplateId\" = {templateId} WHERE \"Id\" = {accountId}", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.AccessTemplates.AsNoTracking().SingleAsync(cancellationToken)).IsDefault.Should().BeTrue();
+        (await again.Users.AsNoTracking().SingleAsync(u => u.Id == accountId, cancellationToken)).AccessTemplateId.Should().Be(templateId);
+
+        await again.AccessTemplates.Where(t => t.Id == templateId).ExecuteDeleteAsync(cancellationToken);
+        (await again.Users.AsNoTracking().SingleAsync(u => u.Id == accountId, cancellationToken)).AccessTemplateId.Should().BeNull();
+    }
 }

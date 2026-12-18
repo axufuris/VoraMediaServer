@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
+import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
 import type { UserVM } from '../../../api/Users/userService';
 import HealthBadge from '../Primitives/HealthBadge';
 import {
@@ -14,31 +15,28 @@ import {
     type RoleFilter,
     type StatusFilter,
 } from './accountFilters';
+import { libraryLine, templateOf } from './accessTemplates';
 import { signInMethods } from './signInMethods';
 
 interface AccountsTableProps {
     users: UserVM[];
     libraries: LibrarySummary[];
+    templates: AccessTemplateVM[];
     hasLiveTv: boolean;
     currentAccountId: string | null;
     busy: boolean;
+    initialFilters?: Partial<AccountFilters>;
     onOpen: (user: UserVM) => void;
     onTurnOff: (users: UserVM[]) => Promise<void>;
     onTurnOn: (users: UserVM[]) => Promise<void>;
     onDelete: (users: UserVM[]) => Promise<void>;
+    onApplyTemplate: (template: AccessTemplateVM, users: UserVM[]) => Promise<void>;
 }
 
 const labelClass = 'block text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1';
 
-function libraryLine(user: UserVM, libraries: LibrarySummary[]): { text: string; title?: string } {
-    if (user.hasAllLibraryAccess) return { text: 'All libraries' };
-    const names = libraries.filter(l => user.allowedLibraryIds.includes(l.id)).map(l => l.name);
-    if (names.length === 0) return { text: 'No libraries' };
-    return { text: `${names.length} of ${libraries.length}`, title: names.join(', ') };
-}
-
-export default function AccountsTable({ users, libraries, hasLiveTv, currentAccountId, busy, onOpen, onTurnOff, onTurnOn, onDelete }: AccountsTableProps) {
-    const [filters, setFilters] = useState<AccountFilters>(NO_FILTERS);
+export default function AccountsTable({ users, libraries, templates, hasLiveTv, currentAccountId, busy, initialFilters, onOpen, onTurnOff, onTurnOn, onDelete, onApplyTemplate }: AccountsTableProps) {
+    const [filters, setFilters] = useState<AccountFilters>(() => ({ ...NO_FILTERS, ...initialFilters }));
     const [selected, setSelected] = useState<Set<string>>(new Set());
 
     const shown = useMemo(() => filterAccounts(users, filters), [users, filters]);
@@ -69,6 +67,12 @@ export default function AccountsTable({ users, libraries, hasLiveTv, currentAcco
 
     const canTurnOff = selectedUsers.filter(u => !u.isDisabled);
     const canTurnOn = selectedUsers.filter(u => u.isDisabled);
+    const canTakeTemplate = selectedUsers.filter(u => !u.isAdmin);
+
+    const applyTemplate = async (templateId: string) => {
+        const template = templates.find(t => t.id === templateId);
+        if (template) await runBulk(targets => onApplyTemplate(template, targets), canTakeTemplate);
+    };
 
     return (
         <section className="space-y-4" aria-label="Accounts">
@@ -116,6 +120,16 @@ export default function AccountsTable({ users, libraries, hasLiveTv, currentAcco
                             <option value="none">Not signed in yet</option>
                         </select>
                     </div>
+                    {templates.length > 0 && (
+                        <div>
+                            <label htmlFor="account-template" className={labelClass}>Template</label>
+                            <select id="account-template" value={filters.template} onChange={e => update({ template: e.target.value })} className="vora-input cursor-pointer max-w-[12rem]">
+                                <option value="all">Any or none</option>
+                                {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                                <option value="none">No template</option>
+                            </select>
+                        </div>
+                    )}
                     <div>
                         <label htmlFor="account-sort" className={labelClass}>Sort by</label>
                         <select id="account-sort" value={filters.sort} onChange={e => update({ sort: e.target.value as AccountSort })} className="vora-input cursor-pointer">
@@ -143,6 +157,19 @@ export default function AccountsTable({ users, libraries, hasLiveTv, currentAcco
                 <div className="vora-card px-4 py-3 flex flex-wrap items-center gap-3" role="region" aria-label="Selected accounts">
                     <span className="text-sm font-semibold text-[var(--vora-text-primary)]">{selectedUsers.length} selected</span>
                     <div className="flex flex-wrap gap-2 ml-auto">
+                        {templates.length > 0 && (
+                            <select
+                                aria-label="Apply a template to the selected accounts"
+                                value=""
+                                disabled={busy || canTakeTemplate.length === 0}
+                                title={canTakeTemplate.length === 0 ? 'Access templates leave admin accounts out' : undefined}
+                                onChange={e => { void applyTemplate(e.target.value); }}
+                                className="vora-input text-xs py-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                                <option value="" disabled>Apply template…</option>
+                                {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                            </select>
+                        )}
                         <button type="button" disabled={busy || canTurnOff.length === 0} onClick={() => runBulk(onTurnOff, canTurnOff)} className="vora-button-secondary text-xs disabled:opacity-50">Turn off</button>
                         <button type="button" disabled={busy || canTurnOn.length === 0} onClick={() => runBulk(onTurnOn, canTurnOn)} className="vora-button-secondary text-xs disabled:opacity-50">Turn on</button>
                         <button type="button" disabled={busy} onClick={() => runBulk(onDelete, selectedUsers)} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed">Delete</button>
@@ -167,7 +194,7 @@ export default function AccountsTable({ users, libraries, hasLiveTv, currentAcco
                                     />
                                 </th>
                                 <th className="text-left py-3 pr-3">Account</th>
-                                <th className="text-left py-3 pr-3">Libraries</th>
+                                <th className="text-left py-3 pr-3">Access</th>
                                 <th className="text-left py-3 pr-3">Features</th>
                                 <th className="text-left py-3 pr-3">Profiles</th>
                                 <th className="text-left py-3 pr-3">Signs in with</th>
@@ -181,6 +208,7 @@ export default function AccountsTable({ users, libraries, hasLiveTv, currentAcco
                                 </tr>
                             ) : shown.map(user => {
                                 const libs = libraryLine(user, libraries);
+                                const template = templateOf(user, templates);
                                 const features = featureLabels(user, hasLiveTv);
                                 const userMethods = signInMethods(user);
                                 const isSelf = user.id === currentAccountId;
@@ -223,7 +251,14 @@ export default function AccountsTable({ users, libraries, hasLiveTv, currentAcco
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="py-3 pr-3 text-[var(--vora-text-secondary)] whitespace-nowrap" title={libs.title}>{libs.text}</td>
+                                        <td className="py-3 pr-3 whitespace-nowrap">
+                                            {templates.length > 0 && (
+                                                <p className={`text-xs font-semibold ${template ? 'text-[var(--vora-text-primary)]' : 'text-[var(--vora-text-muted)]'}`}>
+                                                    {user.isAdmin ? 'Full access' : template ? template.name : 'Own access'}
+                                                </p>
+                                            )}
+                                            <p className="text-[var(--vora-text-secondary)]" title={libs.title}>{libs.text}</p>
+                                        </td>
                                         <td className="py-3 pr-3">
                                             {features.length === 0 ? (
                                                 <span className="text-xs text-[var(--vora-text-muted)]">None</span>

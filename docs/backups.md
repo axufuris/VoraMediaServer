@@ -30,7 +30,7 @@ Implementations live in `Vora.Infrastructure/Backups/Sections/`. `EntityTableBac
 | `library.definitions` | `MediaLibraries`: name, type, folders and every per-library setting. A library with the same name and type is updated in place (its id stays); one that isn't here is added under its old id when that id is free. Libraries not in the backup are left alone, and nothing is scanned — after the restore `BackupManager` restarts the folder watchers (`IFolderWatcherService.RestartAllWatchersAsync`) and the result tells the admin which libraries to scan. Folders are restored as written even when this server can't see them (a rebuilt Docker host may not have its mounts up yet), with one warning per such library naming the folders |
 | `settings.data-protection` | DataProtection key XML files (filesystem, not DB). Only names DataProtection itself writes are restored (`[A-Za-z0-9_-]+.xml`, i.e. `key-<guid>.xml`, `revocation-….xml`, no path); any other name in `index.json` is skipped with a warning |
 | `templates.client-schedules`, `templates.email`, `templates.overlay` | template schedules, email overrides, overlay templates |
-| `users.profiles` | `Users`, `UserProfiles`, `ProfileAccessSchedules` |
+| `users.profiles` | `Users`, `UserProfiles`, `ProfileAccessSchedules`, `AccessTemplates` |
 | `users.devices` | `ClientDevices`, `ProfileDeviceSettings` |
 | `users.playback-choices` | `ProfileTitlePlaybackChoices`: the version, audio and subtitle each profile picked for a title on each device, matched to the title by identity |
 | `library.media-edits` | hand-made changes on rows a scan rebuilds — see **Metadata edits** below |

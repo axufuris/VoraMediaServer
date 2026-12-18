@@ -1,3 +1,4 @@
+import type { AccessGrant } from '../../../api/Users/accessTemplateService';
 import type { UserVM } from '../../../api/Users/userService';
 import { signInMethods } from './signInMethods';
 
@@ -7,20 +8,27 @@ export type AccountSort = 'name' | 'lastActive' | 'email';
 
 // The library filter is a library id, or 'all'. The sign-in filter is a method name as
 // signInMethods gives it ('Password', a provider's name), 'none' for an account still
-// waiting for its first provider sign-in, or 'all'.
+// waiting for its first provider sign-in, or 'all'. The template filter is a template id,
+// 'none' for accounts on no template, or 'all'.
 export interface AccountFilters {
     search: string;
     role: RoleFilter;
     status: StatusFilter;
     library: string;
     signIn: string;
+    template: string;
     sort: AccountSort;
 }
 
-export const NO_FILTERS: AccountFilters = { search: '', role: 'all', status: 'all', library: 'all', signIn: 'all', sort: 'name' };
+export const NO_FILTERS: AccountFilters = { search: '', role: 'all', status: 'all', library: 'all', signIn: 'all', template: 'all', sort: 'name' };
 
 export function hasFilters(filters: AccountFilters): boolean {
-    return filters.search.trim() !== '' || filters.role !== 'all' || filters.status !== 'all' || filters.library !== 'all' || filters.signIn !== 'all';
+    return filters.search.trim() !== '' || filters.role !== 'all' || filters.status !== 'all' || filters.library !== 'all' || filters.signIn !== 'all' || filters.template !== 'all';
+}
+
+function matchesTemplate(user: UserVM, template: string): boolean {
+    if (template === 'all') return true;
+    return template === 'none' ? !user.isAdmin && !user.accessTemplateId : user.accessTemplateId === template;
 }
 
 function matchesSearch(user: UserVM, term: string): boolean {
@@ -54,7 +62,8 @@ export function filterAccounts(users: UserVM[], filters: AccountFilters): UserVM
         && (filters.role === 'all' || (filters.role === 'admins') === user.isAdmin)
         && (filters.status === 'all' || (filters.status === 'off') === (user.isDisabled ?? false))
         && (filters.library === 'all' || canSeeLibrary(user, filters.library))
-        && matchesSignIn(user, filters.signIn));
+        && matchesSignIn(user, filters.signIn)
+        && matchesTemplate(user, filters.template));
 
     const byName = (a: UserVM, b: UserVM) => compareText(a.displayName, b.displayName) || compareText(a.email, b.email);
     const order: Record<AccountSort, (a: UserVM, b: UserVM) => number> = {
@@ -92,15 +101,15 @@ export function lastActiveLabel(value: string | null | undefined, now: Date = ne
     return years <= 1 ? 'A year ago' : `${years} years ago`;
 }
 
-// The features beyond libraries an account has, in a fixed order, for the table and panel.
-// Live TV and DVR only count on a server with a channel list: every account starts with
-// all of them, which means nothing until there is one.
-export function featureLabels(user: UserVM, hasLiveTv: boolean): string[] {
+// The features beyond libraries an account or template has, in a fixed order, for the
+// table, the panel and the templates list. Live TV and DVR only count on a server with a
+// channel list: every account starts with all of them, which means nothing until there is one.
+export function featureLabels(grant: AccessGrant, hasLiveTv: boolean): string[] {
     const labels: string[] = [];
-    if (hasLiveTv && (user.hasAllIptvAccess || user.allowedIptvPlaylistIds.length > 0)) labels.push('Live TV');
-    if (hasLiveTv && user.canRecordLiveTv) labels.push('DVR');
-    if (user.canRequestMedia) labels.push(user.autoApproveRequests ? 'Requests (auto-approved)' : 'Requests');
-    if (user.enableAiRecommendations) labels.push('AI');
-    if (user.canAddCustomPodcastFeeds) labels.push('Podcast feeds');
+    if (hasLiveTv && (grant.hasAllIptvAccess || grant.allowedIptvPlaylistIds.length > 0)) labels.push('Live TV');
+    if (hasLiveTv && grant.canRecordLiveTv) labels.push('DVR');
+    if (grant.canRequestMedia) labels.push(grant.autoApproveRequests ? 'Requests (auto-approved)' : 'Requests');
+    if (grant.enableAiRecommendations) labels.push('AI');
+    if (grant.canAddCustomPodcastFeeds) labels.push('Podcast feeds');
     return labels;
 }

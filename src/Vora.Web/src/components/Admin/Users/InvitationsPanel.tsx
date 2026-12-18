@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invitationsAdminService, type Invitation } from '../../../api/Auth/invitationsAdminService';
+import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
+import { defaultTemplate, initialTemplateId } from './accessTemplates';
+import TemplatePicker from './TemplatePicker';
 import { authService } from '../../../api/Auth/authService';
 import { useDialog } from '../../../dialogs';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../Common/Modal';
@@ -26,13 +29,23 @@ function formatRelativeExpiry(value: string): string {
 
 interface InvitationsPanelProps {
     serverId?: string;
+    templates: AccessTemplateVM[];
     refreshKey?: number;
+}
+
+// An invitation saved without a template, or whose template was deleted, takes the default
+// one when it is accepted.
+function invitationTemplateName(invitation: Invitation, templates: AccessTemplateVM[]): string {
+    const picked = templates.find(t => t.id === invitation.accessTemplateId);
+    if (picked) return picked.name;
+    const fallback = defaultTemplate(templates);
+    return fallback ? `${fallback.name} (default)` : 'None';
 }
 
 // The invitations still waiting to be accepted, and sending one with its own expiry.
 // It sits under the sign-up card on Users & Access → Sign-up & invitations; it was a page
 // of its own, Email Invitations, that only listed what the card had sent.
-export default function InvitationsPanel({ serverId, refreshKey = 0 }: InvitationsPanelProps) {
+export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }: InvitationsPanelProps) {
     const dialog = useDialog();
 
     const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -42,6 +55,7 @@ export default function InvitationsPanel({ serverId, refreshKey = 0 }: Invitatio
 
     const [inviteEmail, setInviteEmail] = useState('');
     const [expiresInDays, setExpiresInDays] = useState(7);
+    const [templateId, setTemplateId] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [feedback, setFeedback] = useState<{ kind: 'success' | 'error' | 'warning'; message: string } | null>(null);
 
@@ -66,6 +80,7 @@ export default function InvitationsPanel({ serverId, refreshKey = 0 }: Invitatio
     const handleOpenInviteModal = () => {
         setInviteEmail('');
         setExpiresInDays(7);
+        setTemplateId(initialTemplateId(templates));
         setFeedback(null);
         setModalOpen(true);
     };
@@ -76,7 +91,7 @@ export default function InvitationsPanel({ serverId, refreshKey = 0 }: Invitatio
         setIsSending(true);
         setFeedback(null);
         try {
-            const result = await invitationsAdminService.create(inviteEmail.trim(), expiresInDays, serverId);
+            const result = await invitationsAdminService.create(inviteEmail.trim(), expiresInDays, templateId || null, serverId);
             if (result.emailSent) {
                 setFeedback({ kind: 'success', message: `Invitation sent to ${result.invitation.email}.` });
             } else {
@@ -153,6 +168,7 @@ export default function InvitationsPanel({ serverId, refreshKey = 0 }: Invitatio
                                         <th className="text-left py-3 pl-6 pr-3">Email</th>
                                         <th className="text-left py-3 pr-3">Created</th>
                                         <th className="text-left py-3 pr-3">Expires</th>
+                                        {templates.length > 0 && <th className="text-left py-3 pr-3">Template</th>}
                                         <th className="text-right py-3 pr-6">Actions</th>
                                     </tr>
                                 </thead>
@@ -162,6 +178,7 @@ export default function InvitationsPanel({ serverId, refreshKey = 0 }: Invitatio
                                             <td className="py-3 pl-6 pr-3 font-mono text-[var(--vora-text-primary)]">{invitation.email}</td>
                                             <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{formatTimestamp(invitation.createdAt)}</td>
                                             <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{formatRelativeExpiry(invitation.expiresAt)} <span className="text-[var(--vora-text-muted)]">({formatTimestamp(invitation.expiresAt)})</span></td>
+                                            {templates.length > 0 && <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{invitationTemplateName(invitation, templates)}</td>}
                                             <td className="py-3 pr-6 text-right">
                                                 <button
                                                     type="button"
@@ -214,6 +231,7 @@ export default function InvitationsPanel({ serverId, refreshKey = 0 }: Invitatio
                                 />
                                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Default is 7 days. Maximum 60.</p>
                             </div>
+                            <TemplatePicker id="invitation-template" templates={templates} value={templateId} onChange={setTemplateId} />
 
                             {feedback && (
                                 <div className={`px-3 py-2 rounded text-sm ${

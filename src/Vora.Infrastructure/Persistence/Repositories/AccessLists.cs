@@ -21,6 +21,14 @@ internal static class AccessLists
                 WHERE lower(e.id) <> {libraryId}::text)
             WHERE strpos(lower("AllowedLibraryIds"), {libraryId}::text) > 0
             """, cancellationToken);
+
+        await context.Database.ExecuteSqlAsync($"""
+            UPDATE "AccessTemplates" SET "AllowedLibraryIds" = (
+                SELECT COALESCE('[' || string_agg(to_jsonb(e.id)::text, ',' ORDER BY e.ord) || ']', '[]')
+                FROM jsonb_array_elements_text("AllowedLibraryIds"::jsonb) WITH ORDINALITY AS e(id, ord)
+                WHERE lower(e.id) <> {libraryId}::text)
+            WHERE strpos(lower("AllowedLibraryIds"), {libraryId}::text) > 0
+            """, cancellationToken);
     }
 
     public static async Task RemoveLibraryFromSmartListsAsync(VoraDbContext context, Guid libraryId, CancellationToken cancellationToken = default)
@@ -47,6 +55,14 @@ internal static class AccessLists
 
         await context.Database.ExecuteSqlAsync($"""
             UPDATE "UserProfiles" SET "AllowedIptvPlaylistIds" = (
+                SELECT COALESCE('[' || string_agg(to_jsonb(e.id)::text, ',' ORDER BY e.ord) || ']', '[]')
+                FROM jsonb_array_elements_text("AllowedIptvPlaylistIds"::jsonb) WITH ORDINALITY AS e(id, ord)
+                WHERE lower(e.id) <> {playlistId}::text)
+            WHERE strpos(lower("AllowedIptvPlaylistIds"), {playlistId}::text) > 0
+            """, cancellationToken);
+
+        await context.Database.ExecuteSqlAsync($"""
+            UPDATE "AccessTemplates" SET "AllowedIptvPlaylistIds" = (
                 SELECT COALESCE('[' || string_agg(to_jsonb(e.id)::text, ',' ORDER BY e.ord) || ']', '[]')
                 FROM jsonb_array_elements_text("AllowedIptvPlaylistIds"::jsonb) WITH ORDINALITY AS e(id, ord)
                 WHERE lower(e.id) <> {playlistId}::text)

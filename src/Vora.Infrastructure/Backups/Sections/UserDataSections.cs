@@ -25,17 +25,19 @@ public sealed class UsersAndProfilesBackupSection : IBackupSection
     public bool RequiresExplicitConfirm => true;
     public bool CanGrowLarge => false;
     public string? DestructiveWarning =>
-        "Replaces all user accounts, profiles, and profile access schedules. Accounts and profiles that are not in the backup are deleted along with their history. Account passwords and refresh tokens revert to the values captured at backup time. If your admin account is not in the backup, restoring will lock you out unless you also acknowledge admin loss.";
+        "Replaces all user accounts, profiles, profile access schedules and access templates. Accounts and profiles that are not in the backup are deleted along with their history. Account passwords and refresh tokens revert to the values captured at backup time. If your admin account is not in the backup, restoring will lock you out unless you also acknowledge admin loss.";
 
     public async Task WriteAsync(IBackupWriter writer, CancellationToken ct)
     {
         var users = await _db.Users.AsNoTracking().ToListAsync(ct);
         var profiles = await _db.UserProfiles.AsNoTracking().ToListAsync(ct);
+        var templates = await _db.AccessTemplates.AsNoTracking().ToListAsync(ct);
 
+        await writer.WriteJsonAsync($"{Key}/access-templates.json", templates, ct);
         await writer.WriteJsonAsync($"{Key}/users.json", users, ct);
         await writer.WriteJsonAsync($"{Key}/profiles.json", profiles, ct);
         await writer.WriteJsonAsync($"{Key}/access-schedules.json", await _db.ProfileAccessSchedules.AsNoTracking().ToListAsync(ct), ct);
-        await _references.WriteIdentitiesAsync(writer, Key, References(users, profiles), ct);
+        await _references.WriteIdentitiesAsync(writer, Key, References(users, profiles, templates), ct);
     }
 
     public async Task<BackupSectionImportResult> ReadAsync(IBackupReader reader, CancellationToken ct)
@@ -43,8 +45,9 @@ public sealed class UsersAndProfilesBackupSection : IBackupSection
         var users = await reader.ReadJsonAsync<List<User>>($"{Key}/users.json", ct) ?? new();
         var profiles = await reader.ReadJsonAsync<List<UserProfile>>($"{Key}/profiles.json", ct) ?? new();
         var schedules = await reader.ReadJsonAsync<List<ProfileAccessSchedule>>($"{Key}/access-schedules.json", ct) ?? new();
+        var templates = await reader.ReadJsonAsync<List<AccessTemplate>>($"{Key}/access-templates.json", ct);
 
-        var resolver = await _references.ReadResolverAsync(reader, Key, References(users, profiles), ct);
+        var resolver = await _references.ReadResolverAsync(reader, Key, References(users, profiles, templates ?? new()), ct);
         foreach (var user in users)
         {
             user.AllowedLibraryIds = RemapAllowList(user.AllowedLibraryIds, resolver);
@@ -54,11 +57,31 @@ public sealed class UsersAndProfilesBackupSection : IBackupSection
             profile.AllowedLibraryIds = RemapAllowList(profile.AllowedLibraryIds, resolver);
         }
 
+        if (templates is not null)
+        {
+            foreach (var template in templates)
+            {
+                template.AllowedLibraryIds = RemapAllowList(template.AllowedLibraryIds, resolver);
+            }
+            foreach (var current in await _db.AccessTemplates.Where(t => t.IsDefault).ToListAsync(ct))
+            {
+                current.IsDefault = false;
+            }
+            await _db.SaveChangesAsync(ct);
+            await BackupTableSync.ReplaceAsync(_db, _db.AccessTemplates, templates, ct);
+        }
+
+        var templateIds = await _db.AccessTemplates.Select(t => t.Id).ToHashSetAsync(ct);
+        foreach (var user in users.Where(u => u.AccessTemplateId is Guid id && !templateIds.Contains(id)))
+        {
+            user.AccessTemplateId = null;
+        }
+
         await BackupTableSync.ReplaceAsync(_db, _db.Users, users, ReleaseRemovedUsersAsync, ct);
         await BackupTableSync.ReplaceAsync(_db, _db.UserProfiles, profiles, ReleaseRemovedProfilesAsync, ct);
         await BackupTableSync.ReplaceAsync(_db, _db.ProfileAccessSchedules, schedules, ct);
 
-        return new BackupSectionImportResult { RowsImported = users.Count + profiles.Count + schedules.Count };
+        return new BackupSectionImportResult { RowsImported = users.Count + profiles.Count + schedules.Count + (templates?.Count ?? 0) };
     }
 
     private async Task ReleaseRemovedUsersAsync(List<User> removed, CancellationToken ct)
@@ -86,10 +109,11 @@ public sealed class UsersAndProfilesBackupSection : IBackupSection
     private static List<Guid> RemapAllowList(List<Guid> ids, BackupReferenceResolver resolver) =>
         ids.Select(id => resolver.Resolve(BackupItemKind.Library, id) ?? id).Distinct().ToList();
 
-    private static BackupItemReferences References(List<User> users, List<UserProfile> profiles) =>
+    private static BackupItemReferences References(List<User> users, List<UserProfile> profiles, List<AccessTemplate> templates) =>
         new BackupItemReferences()
             .AddRange(BackupItemKind.Library, users.SelectMany(u => u.AllowedLibraryIds))
-            .AddRange(BackupItemKind.Library, profiles.SelectMany(p => p.AllowedLibraryIds));
+            .AddRange(BackupItemKind.Library, profiles.SelectMany(p => p.AllowedLibraryIds))
+            .AddRange(BackupItemKind.Library, templates.SelectMany(t => t.AllowedLibraryIds));
 }
 
 public sealed class DevicesBackupSection : IBackupSection

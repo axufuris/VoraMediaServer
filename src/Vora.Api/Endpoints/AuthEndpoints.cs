@@ -290,7 +290,7 @@ public static class AuthEndpoints
     private static async Task<IResult> CreateInvitationAsync([FromBody] CreateInvitationRequest request, HttpContext httpContext, IInvitationManager manager, CancellationToken cancellationToken)
     {
         var invitedBy = httpContext.User.GetAccountId();
-        var result = await manager.CreateInvitationAsync(request.Email, request.ExpiresInDays, invitedBy, cancellationToken);
+        var result = await manager.CreateInvitationAsync(request.Email, request.ExpiresInDays, invitedBy, request.AccessTemplateId, cancellationToken);
 
         return result.Outcome switch
         {

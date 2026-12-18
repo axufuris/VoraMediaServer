@@ -54,6 +54,7 @@ using Vora.Application.Tasks;
 using Vora.Application.Templates;
 using Vora.Application.Themes;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessTemplates;
 using Vora.Application.Watchers;
 using Vora.Application.Workers;
 using Vora.Infrastructure.Analysis;
@@ -489,6 +490,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IEmailDeliveryLogRepository, EmailDeliveryLogRepository>();
         services.AddScoped<IEmailTemplateRepository, EmailTemplateRepository>();
         services.AddScoped<IInvitationRepository, InvitationRepository>();
+        services.AddScoped<IAccessTemplateRepository, AccessTemplateRepository>();
         services.AddScoped<Vora.Application.Auth.External.IAuthProviderRepository, AuthProviderRepository>();
         services.AddScoped<IChannelFavoriteRepository, ChannelFavoriteRepository>();
         services.AddScoped<IIptvRepository, IptvRepository>();
@@ -668,6 +670,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IClientTemplateManager, ClientTemplateManager>();
         services.AddScoped<IUserManager, UserManager>();
         services.AddScoped<IAccountAdminManager, AccountAdminManager>();
+        services.AddScoped<IAccessTemplateManager, AccessTemplateManager>();
         services.AddScoped<IUserMediaStateManager, UserMediaStateManager>();
         return services;
     }

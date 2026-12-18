@@ -11,6 +11,7 @@ using Vora.Application.Auth.Dtos;
 using Vora.Application.Email;
 using Vora.Application.Settings;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessTemplates;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
 
@@ -53,10 +54,10 @@ public interface IAuthManager
     void ClearSignInFailures(string identifier);
     Task<AuthResponseDto?> SignInExternalAsync(Guid userId);
     Task<User> CreateExternalUserAsync(string email, string displayName, bool isAdmin);
-    Task<AdminCreateUserResult> CreatePasswordlessUserAsAdminAsync(string email, string displayName);
+    Task<AdminCreateUserResult> CreatePasswordlessUserAsAdminAsync(string email, string displayName, Guid? accessTemplateId = null);
     Task<ProfileTokenResult> GenerateProfileTokenAsync(Guid accountId, Guid profileId, string? pin = null);
     Task<AuthResponseDto> RegisterAsync(string email, string password, string displayName, string? secretCode, string? inviteToken = null);
-    Task<AdminCreateUserResult> CreateUserAsAdminAsync(string email, string password, string displayName);
+    Task<AdminCreateUserResult> CreateUserAsAdminAsync(string email, string password, string displayName, Guid? accessTemplateId = null);
     Task<string> IssueRefreshTokenAsync(Guid accountId, string? deviceId, AuthSignInMethod method = AuthSignInMethod.Password);
     Task<AuthResponseDto?> RefreshAsync(string refreshToken, Guid? profileId, string? deviceId);
     Task RevokeRefreshTokenAsync(string refreshToken);
@@ -74,6 +75,7 @@ public class AuthManager(
     IEmailService emailService,
     IInvitationManager invitationManager,
     IClientDefaultsManager clientDefaults,
+    IAccessTemplateManager accessTemplates,
     IMemoryCache memoryCache,
     ILogger<AuthManager> logger) : IAuthManager
 {
@@ -153,7 +155,7 @@ public class AuthManager(
             var invitedUser = BuildUser(normalizedEmail, password, displayName, isAdmin: false);
             try
             {
-                await AddNewUserAsync(invitedUser);
+                await AddNewUserAsync(invitedUser, invitation.AccessTemplateId);
             }
             catch (Exception ex)
             {
@@ -216,7 +218,7 @@ public class AuthManager(
     // An admin adding someone directly: no invite, and not subject to the
     // registration mode, which governs who may sign THEMSELVES up. The account
     // gets the same defaults and first profile a self-registered one does.
-    public async Task<AdminCreateUserResult> CreateUserAsAdminAsync(string email, string password, string displayName)
+    public async Task<AdminCreateUserResult> CreateUserAsAdminAsync(string email, string password, string displayName, Guid? accessTemplateId = null)
     {
         var normalizedEmail = (email ?? string.Empty).Trim().ToLowerInvariant();
         var name = (displayName ?? string.Empty).Trim();
@@ -239,12 +241,12 @@ public class AuthManager(
         }
 
         var user = BuildUser(normalizedEmail, password, name, isAdmin: false);
-        await AddNewUserAsync(user);
+        await AddNewUserAsync(user, accessTemplateId);
         logger.LogInformation("Admin created account {UserId}", user.Id);
         return AdminCreateUserResult.Created(user.Id);
     }
 
-    public async Task<AdminCreateUserResult> CreatePasswordlessUserAsAdminAsync(string email, string displayName)
+    public async Task<AdminCreateUserResult> CreatePasswordlessUserAsAdminAsync(string email, string displayName, Guid? accessTemplateId = null)
     {
         var normalizedEmail = (email ?? string.Empty).Trim().ToLowerInvariant();
         var name = (displayName ?? string.Empty).Trim();
@@ -258,7 +260,7 @@ public class AuthManager(
         }
 
         var user = BuildUser(normalizedEmail, GenerateUnusablePassword(), name, isAdmin: false, hasPassword: false);
-        await AddNewUserAsync(user);
+        await AddNewUserAsync(user, accessTemplateId);
         logger.LogInformation("Admin created account {UserId} without a password", user.Id);
         return AdminCreateUserResult.Created(user.Id);
     }
@@ -644,8 +646,13 @@ public class AuthManager(
         return user.AllowedLibraryIds.Intersect(profile.AllowedLibraryIds).ToList();
     }
 
-    private async Task AddNewUserAsync(User user)
+    private async Task AddNewUserAsync(User user, Guid? accessTemplateId = null)
     {
+        if (!user.IsAdmin && await accessTemplates.ForNewAccountAsync(accessTemplateId) is { } template)
+        {
+            template.ApplyTo(user);
+        }
+
         foreach (var profile in user.Profiles)
         {
             await clientDefaults.ApplyToNewProfileAsync(profile);

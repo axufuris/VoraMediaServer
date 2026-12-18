@@ -4072,6 +4072,77 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("SystemMetrics");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.AccessTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AllowedIptvPlaylistIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AllowedLibraryIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("AutoApproveRequests")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanAddCustomPodcastFeeds")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanRecordLiveTv")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanRequestMedia")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanTimeshiftIptv")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("DvrStorageQuotaBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("EnableAiRecommendations")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("HasAllIptvAccess")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("HasAllLibraryAccess")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDefault")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\"");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("AccessTemplates");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Users.AuthProvider", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4421,6 +4492,9 @@ namespace Vora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AccessTemplateId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4441,6 +4515,8 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("character varying(128)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccessTemplateId");
 
                     b.HasIndex("Email");
 
@@ -4724,6 +4800,9 @@ namespace Vora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AccessTemplateId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("AllowedIptvPlaylistIds")
                         .IsRequired()
                         .HasColumnType("text");
@@ -4800,6 +4879,8 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("character varying(32)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccessTemplateId");
 
                     b.HasIndex("Email")
                         .IsUnique();
@@ -6039,6 +6120,14 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.InvitationTicket", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.AccessTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("AccessTemplateId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Users.PasswordResetTicket", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Users.User", "User")
@@ -6105,6 +6194,14 @@ namespace Vora.Infrastructure.Migrations
                         .HasForeignKey("ProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Users.User", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.AccessTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("AccessTemplateId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Users.UserAlbumRating", b =>

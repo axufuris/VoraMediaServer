@@ -267,6 +267,7 @@ public class UserManager(
         user.DvrStorageQuotaBytes = dvrStorageQuotaBytes;
         user.CanTimeshiftIptv = user.IsAdmin || canTimeshiftIptv;
         user.CanAddCustomPodcastFeeds = user.IsAdmin || canAddCustomPodcastFeeds;
+        user.AccessTemplateId = null;
         user.SecurityStamp = Guid.NewGuid().ToString("N");
 
         try

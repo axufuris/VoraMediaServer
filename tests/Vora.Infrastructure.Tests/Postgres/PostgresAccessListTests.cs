@@ -47,7 +47,7 @@ public class PostgresAccessListTests(PostgresDatabase database) : IClassFixture<
         db.Database.SqlQuery<string>($"SELECT \"AllowedLibraryIds\" AS \"Value\" FROM \"UserProfiles\" WHERE \"Id\" = {profileId}").SingleAsync(cancellationToken);
 
     [Fact]
-    public async Task Deleting_a_library_takes_it_out_of_every_account_and_profile_access_list()
+    public async Task Deleting_a_library_takes_it_out_of_every_account_profile_and_template_access_list()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -57,9 +57,10 @@ public class PostgresAccessListTests(PostgresDatabase database) : IClassFixture<
         var account = Account("Sam", new List<Guid> { movies.Id, kids.Id, docs.Id }, new List<Guid>());
         var profile = Profile(account, "Sam", new List<Guid> { docs.Id, kids.Id }, new List<Guid>());
         var other = Profile(account, "Sam (docs)", new List<Guid> { docs.Id, movies.Id }, new List<Guid>());
+        var template = new AccessTemplate { Name = "Kids", HasAllLibraryAccess = false, AllowedLibraryIds = [kids.Id, movies.Id] };
         await using (var seed = database.NewContext())
         {
-            seed.AddRange(movies, kids, docs, account, profile, other);
+            seed.AddRange(movies, kids, docs, account, profile, other, template);
             seed.Add(new Movie { Title = "Paddington", LibraryId = kids.Id });
             await seed.SaveChangesAsync(cancellationToken);
         }
@@ -81,6 +82,7 @@ public class PostgresAccessListTests(PostgresDatabase database) : IClassFixture<
         (await after.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == profile.Id, cancellationToken)).AllowedLibraryIds.Should().Equal(docs.Id);
         (await StoredLibraryListAsync(after, profile.Id, cancellationToken)).Should().Be(JsonSerializer.Serialize(new List<Guid> { docs.Id }));
         (await StoredLibraryListAsync(after, other.Id, cancellationToken)).Should().Be(otherBefore);
+        (await after.AccessTemplates.AsNoTracking().SingleAsync(t => t.Id == template.Id, cancellationToken)).AllowedLibraryIds.Should().Equal(movies.Id);
     }
 
     [Fact]
@@ -168,7 +170,7 @@ public class PostgresAccessListTests(PostgresDatabase database) : IClassFixture<
     }
 
     [Fact]
-    public async Task Deleting_an_iptv_playlist_takes_it_out_of_every_account_and_profile_access_list()
+    public async Task Deleting_an_iptv_playlist_takes_it_out_of_every_account_profile_and_template_access_list()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -177,9 +179,10 @@ public class PostgresAccessListTests(PostgresDatabase database) : IClassFixture<
         var movies = Library("Cinema");
         var account = Account("Jo", new List<Guid> { movies.Id }, new List<Guid> { sports.Id, freeview.Id });
         var profile = Profile(account, "Jo", new List<Guid> { movies.Id }, new List<Guid> { sports.Id });
+        var template = new AccessTemplate { Name = "Sports fans", HasAllIptvAccess = false, AllowedIptvPlaylistIds = [freeview.Id, sports.Id] };
         await using (var seed = database.NewContext())
         {
-            seed.AddRange(freeview, sports, movies, account, profile);
+            seed.AddRange(freeview, sports, movies, account, profile, template);
             await seed.SaveChangesAsync(cancellationToken);
         }
 
@@ -197,6 +200,7 @@ public class PostgresAccessListTests(PostgresDatabase database) : IClassFixture<
         storedProfile.AllowedIptvPlaylistIds.Should().BeEmpty();
         storedProfile.HasAllIptvAccess.Should().BeFalse();
         storedProfile.AllowedLibraryIds.Should().Equal(movies.Id);
+        (await after.AccessTemplates.AsNoTracking().SingleAsync(t => t.Id == template.Id, cancellationToken)).AllowedIptvPlaylistIds.Should().Equal(freeview.Id);
     }
 
     [Fact]

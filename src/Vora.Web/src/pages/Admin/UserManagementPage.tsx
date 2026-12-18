@@ -3,12 +3,17 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { userIdForServer } from '../../api/client';
 import { iptvAdminService, type IptvPlaylistVM } from '../../api/Iptv/iptvAdminService';
 import { libraryService, type LibrarySummary } from '../../api/Media/libraryService';
+import { accessTemplateService, type AccessGrant, type AccessTemplateVM, type SaveAccessTemplateRequest } from '../../api/Users/accessTemplateService';
 import type { UserProfileVM } from '../../api/Users/profileService';
 import { userService, type UserVM } from '../../api/Users/userService';
 import FeatureTabs from '../../components/Admin/Features/FeatureTabs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import UserAccessModal from '../../components/Admin/UserAccessModal';
+import AccessTemplateModal from '../../components/Admin/Users/AccessTemplateModal';
+import AccessTemplatesPanel from '../../components/Admin/Users/AccessTemplatesPanel';
+import { templateOf, templateRequest } from '../../components/Admin/Users/accessTemplates';
+import type { AccountFilters } from '../../components/Admin/Users/accountFilters';
 import AccountPanel from '../../components/Admin/Users/AccountPanel';
 import AccountsTable from '../../components/Admin/Users/AccountsTable';
 import AddUserModal from '../../components/Admin/Users/AddUserModal';
@@ -19,10 +24,11 @@ import SignUpCard from '../../components/Admin/Users/SignUpCard';
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
 
-type UsersTabKey = 'accounts' | 'sign-up';
+type UsersTabKey = 'accounts' | 'templates' | 'sign-up';
 
 const TABS: { key: UsersTabKey; label: string }[] = [
     { key: 'accounts', label: 'Accounts' },
+    { key: 'templates', label: 'Access templates' },
     { key: 'sign-up', label: 'Sign-up & invitations' },
 ];
 
@@ -38,9 +44,10 @@ function namesOf(users: UserVM[]): string {
 }
 
 // Accounts in a table that stays usable with dozens of people (search, filters, sort,
-// bulk actions), each opening in a side panel; and how new people sign up, with the
-// email invitations still waiting, on a second tab. The tab is in the address
-// (`/admin/users/:tab`); the old Email Invitations page redirects to the second tab.
+// bulk actions), each opening in a side panel; access templates, named sets of access
+// that new accounts start on and that accounts can be put on together; and how new
+// people sign up, with the email invitations still waiting. The tab is in the address
+// (`/admin/users/:tab`); the old Email Invitations page redirects to the sign-up tab.
 export default function UserManagementPage() {
     const dialog = useDialog();
     const navigate = useNavigate();
@@ -50,6 +57,7 @@ export default function UserManagementPage() {
     const [users, setUsers] = useState<UserVM[]>([]);
     const [libraries, setLibraries] = useState<LibrarySummary[]>([]);
     const [iptvPlaylists, setIptvPlaylists] = useState<IptvPlaylistVM[]>([]);
+    const [templates, setTemplates] = useState<AccessTemplateVM[]>([]);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [invitationsKey, setInvitationsKey] = useState(0);
@@ -59,17 +67,21 @@ export default function UserManagementPage() {
     const [editingAccess, setEditingAccess] = useState(false);
     const [editingShowtimes, setEditingShowtimes] = useState<UserProfileVM | null>(null);
     const [clearingHistory, setClearingHistory] = useState<UserProfileVM | null>(null);
+    const [editingTemplate, setEditingTemplate] = useState<AccessTemplateVM | 'new' | null>(null);
+    const [accountFilters, setAccountFilters] = useState<{ key: number; filters: Partial<AccountFilters> }>({ key: 0, filters: {} });
 
     const loadData = useCallback(async () => {
         try {
-            const [usersData, libsData, iptvData] = await Promise.all([
+            const [usersData, libsData, iptvData, templatesData] = await Promise.all([
                 userService.getAllUsers(serverId),
                 libraryService.getLibraries(serverId),
                 iptvAdminService.getPlaylists(serverId),
+                accessTemplateService.list(serverId),
             ]);
             setUsers(usersData);
             setLibraries(libsData);
             setIptvPlaylists(iptvData);
+            setTemplates(templatesData);
         } catch (error) {
             console.error('Failed to load users', error);
         } finally {
@@ -133,10 +145,81 @@ export default function UserManagementPage() {
         await runForEach(targets, u => userService.deleteUser(u.id, serverId), 'Some accounts were not deleted');
     };
 
-    const handleAccessSave = async (hasAllLibs: boolean, allowedLibs: string[], canRequest: boolean, autoApprove: boolean, enableAi: boolean, hasAllIptv: boolean, allowedIptv: string[], canRecordLiveTv: boolean, dvrQuotaBytes: number, canTimeshiftIptv: boolean, canAddCustomPodcastFeeds: boolean) => {
+    const applyTemplate = async (template: AccessTemplateVM, targets: UserVM[]) => {
+        const accounts = targets.filter(u => !u.isAdmin);
+        if (accounts.length === 0) return;
+        const confirmed = await dialog.confirm({
+            title: accounts.length === 1 ? `Put ${accounts[0].displayName} on ${template.name}?` : `Put ${accounts.length} accounts on ${template.name}?`,
+            message: accounts.length === 1
+                ? 'Their libraries, channel lists and features become the template\'s, and later changes to the template reach them too. Signed-in devices pick up the change straight away.'
+                : `The libraries, channel lists and features of ${namesOf(accounts)} become the template's, and later changes to the template reach them too. Signed-in devices pick up the change straight away.`,
+            confirmText: 'Apply template',
+        });
+        if (!confirmed) return;
+        setBusy(true);
+        try {
+            const result = await accessTemplateService.apply(template.id, accounts.map(u => u.id), serverId);
+            await loadData();
+            if (result.notFound > 0) {
+                await dialog.alert({ title: 'Template applied', message: `${result.applied} ${result.applied === 1 ? 'account is' : 'accounts are'} on ${template.name}. ${result.notFound} no longer existed.` });
+            }
+        } catch (err) {
+            await dialog.alert({ title: 'Template not applied', message: resolveReason(err) ?? 'Could not apply the template.' });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const saveTemplate = async (request: SaveAccessTemplateRequest) => {
+        if (editingTemplate === 'new') await accessTemplateService.create(request, serverId);
+        else if (editingTemplate) await accessTemplateService.update(editingTemplate.id, request, serverId);
+        setEditingTemplate(null);
+        await loadData();
+    };
+
+    const makeDefault = async (template: AccessTemplateVM) => {
+        setBusy(true);
+        try {
+            await accessTemplateService.update(template.id, templateRequest(template.name, template.description ?? '', true, template), serverId);
+            await loadData();
+        } catch (err) {
+            await dialog.alert({ title: 'Default not changed', message: resolveReason(err) ?? 'Could not make this the default template.' });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const deleteTemplate = async (template: AccessTemplateVM) => {
+        const onIt = template.accountCount === 0
+            ? ''
+            : ` The ${template.accountCount === 1 ? 'account on it keeps its' : `${template.accountCount} accounts on it keep their`} access, with no template.`;
+        const confirmed = await dialog.confirm({
+            title: `Delete ${template.name}?`,
+            message: `The template goes away.${onIt}${template.isDefault ? ' New accounts get every library and nothing else until you make another template the default.' : ''}`,
+            confirmText: 'Delete',
+            tone: 'danger',
+        });
+        if (!confirmed) return;
+        setBusy(true);
+        try {
+            await accessTemplateService.remove(template.id, serverId);
+            await loadData();
+        } catch (err) {
+            await dialog.alert({ title: 'Template not deleted', message: resolveReason(err) ?? 'Could not delete the template.' });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const showTemplateAccounts = (template: AccessTemplateVM) => {
+        setAccountFilters(current => ({ key: current.key + 1, filters: { template: template.id } }));
+        navigate(usersTabPath('accounts', serverId));
+    };
+
+    const handleAccessSave = async (grant: AccessGrant) => {
         if (!openUser) return;
         try {
-            await userService.updateUserAccess(openUser.id, hasAllLibs, allowedLibs, canRequest, autoApprove, enableAi, hasAllIptv, allowedIptv, canRecordLiveTv, dvrQuotaBytes, canTimeshiftIptv, canAddCustomPodcastFeeds, serverId);
+            await userService.updateUserAccess(openUser.id, grant, serverId);
             setEditingAccess(false);
             await loadData();
         } catch {
@@ -150,6 +233,7 @@ export default function UserManagementPage() {
     }
 
     const childModalOpen = editingAccess || editingShowtimes !== null || clearingHistory !== null;
+    const hasLiveTv = iptvPlaylists.length > 0;
 
     return (
         <div data-vora-page="">
@@ -176,23 +260,45 @@ export default function UserManagementPage() {
                         <div className="vora-skeleton h-32" />
                     ) : (
                         <AccountsTable
+                            key={accountFilters.key}
                             users={users}
                             libraries={libraries}
-                            hasLiveTv={iptvPlaylists.length > 0}
+                            templates={templates}
+                            hasLiveTv={hasLiveTv}
                             currentAccountId={currentAccountId}
                             busy={busy}
+                            initialFilters={accountFilters.filters}
                             onOpen={user => setOpenUserId(user.id)}
                             onTurnOff={turnOff}
                             onTurnOn={turnOn}
                             onDelete={remove}
+                            onApplyTemplate={applyTemplate}
+                        />
+                    )
+                )}
+
+                {tab === 'templates' && (
+                    loading ? (
+                        <div className="vora-skeleton h-32" />
+                    ) : (
+                        <AccessTemplatesPanel
+                            templates={templates}
+                            libraries={libraries}
+                            hasLiveTv={hasLiveTv}
+                            busy={busy}
+                            onNew={() => setEditingTemplate('new')}
+                            onEdit={setEditingTemplate}
+                            onMakeDefault={makeDefault}
+                            onDelete={deleteTemplate}
+                            onShowAccounts={showTemplateAccounts}
                         />
                     )
                 )}
 
                 {tab === 'sign-up' && (
                     <div className="space-y-8">
-                        <SignUpCard serverId={serverId} onInvitationSent={() => setInvitationsKey(k => k + 1)} />
-                        <InvitationsPanel serverId={serverId} refreshKey={invitationsKey} />
+                        <SignUpCard serverId={serverId} templates={templates} templatesPath={usersTabPath('templates', serverId)} onInvitationSent={() => setInvitationsKey(k => k + 1)} />
+                        <InvitationsPanel serverId={serverId} templates={templates} refreshKey={invitationsKey} />
                     </div>
                 )}
             </div>
@@ -202,12 +308,14 @@ export default function UserManagementPage() {
                     user={openUser}
                     libraries={libraries}
                     iptvPlaylists={iptvPlaylists}
+                    templates={templates}
                     serverId={serverId}
                     isSelf={openUser.id === currentAccountId}
                     busy={busy}
                     escapeCloses={!childModalOpen}
                     onClose={() => setOpenUserId(null)}
                     onEditAccess={() => setEditingAccess(true)}
+                    onApplyTemplate={template => applyTemplate(template, [openUser])}
                     onShowtimes={setEditingShowtimes}
                     onClearHistory={setClearingHistory}
                     onTurnOff={() => turnOff([openUser])}
@@ -221,6 +329,7 @@ export default function UserManagementPage() {
                     user={openUser}
                     libraries={libraries}
                     iptvPlaylists={iptvPlaylists}
+                    templateName={templateOf(openUser, templates)?.name ?? null}
                     onSave={handleAccessSave}
                     onClose={() => setEditingAccess(false)}
                 />
@@ -237,7 +346,16 @@ export default function UserManagementPage() {
                 <ClearViewingHistoryModal profile={clearingHistory} serverId={serverId} onClose={() => setClearingHistory(null)} />
             )}
             {addingUser && (
-                <AddUserModal serverId={serverId} onClose={() => setAddingUser(false)} onCreated={() => { void loadData(); }} />
+                <AddUserModal serverId={serverId} templates={templates} onClose={() => setAddingUser(false)} onCreated={() => { void loadData(); }} />
+            )}
+            {editingTemplate && (
+                <AccessTemplateModal
+                    template={editingTemplate === 'new' ? null : editingTemplate}
+                    libraries={libraries}
+                    iptvPlaylists={iptvPlaylists}
+                    onSave={saveTemplate}
+                    onClose={() => setEditingTemplate(null)}
+                />
             )}
         </div>
     );

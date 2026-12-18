@@ -1,25 +1,49 @@
 # Users & Access
 
-The admin page for accounts: who has one, what each can reach, and how new people sign up. It is built to stay usable on a server with dozens of accounts. Registration modes, invitations and admin-created accounts are in `docs/auth-and-devices.md`; tokens and security stamps in `docs/auth-tokens.md`.
+The admin page for accounts: who has one, what each can reach (by hand or through an access template), and how new people sign up. It is built to stay usable on a server with dozens of accounts. Registration modes, invitations and admin-created accounts are in `docs/auth-and-devices.md`; tokens and security stamps in `docs/auth-tokens.md`.
 
 ## The page
 
 `pages/Admin/UserManagementPage.tsx`, at `/admin/users/:tab` (and the `server/:serverId` mirror). The tab is in the address, like External Connections; the bare path and an unknown tab open **Accounts**.
 
-- **Accounts**: `AccountsTable`. Search matches every word against the account's name, email and profile names. Filters: role (admins / not), status (on / turned off), a library the account can see (an account with every library matches any), and how it signs in (`Password`, each provider by name, or not signed in yet). Sort by name, last active or email. The filtering and sorting are plain functions in `accountFilters.ts`, tested on their own.
-- Columns: a checkbox, the account (Admin, Off and You badges), libraries (`All libraries` or `n of m`, the names in the tooltip), features beyond libraries (Live TV, DVR, Requests, AI, Podcast feeds; `featureLabels`), profile count, sign-in methods, and last active.
+- **Accounts**: `AccountsTable`. Search matches every word against the account's name, email and profile names. Filters: role (admins / not), status (on / turned off), a library the account can see (an account with every library matches any), its template (one template, or no template: members with access of their own), and how it signs in (`Password`, each provider by name, or not signed in yet). Sort by name, last active or email. The filtering and sorting are plain functions in `accountFilters.ts`, tested on their own.
+- Columns: a checkbox, the account (Admin, Off and You badges), access (the account's template, `Own access` or `Full access` for an admin, once the server has a template; then `All libraries` or `n of m`, the names in the tooltip), features beyond libraries (Live TV, DVR, Requests, AI, Podcast feeds; `featureLabels`), profile count, sign-in methods, and last active.
 - **Last active** is `UserVM.LastActiveAt`: the latest `ClientDevices.LastConnectedAt` among devices whose `LastUserId` is the account, read in one grouped query by `UserRepository.GetAllProjectedUsersAsync`. Shown as a day (`Today`, `3 days ago`, `Never`), the time in the tooltip.
-- Ticking rows shows a bar with **Turn off**, **Turn on**, **Delete** and **Clear selection**. Each action asks first (danger tone), runs one request per account, reloads, and lists any account that failed with the server's reason. Turn off only sends the accounts that are on, Turn on only those that are off. The admin's own account can't be ticked.
-- **Sign-up & invitations**: `SignUpCard` (the registration mode and the action that fits it) above `InvitationsPanel` (outstanding email invitations, revoke, and **New invitation** with its own expiry). An invitation sent from the card refreshes the list. `/admin/invitations` redirects here; the old Email Invitations page and its sidebar entry are gone, and the Users & Access entry carries their search words.
+- Ticking rows shows a bar with **Apply template…** (once the server has a template; admins are left out), **Turn off**, **Turn on**, **Delete** and **Clear selection**. Each action asks first (danger tone), runs one request per account, reloads, and lists any account that failed with the server's reason. Turn off only sends the accounts that are on, Turn on only those that are off. The admin's own account can't be ticked.
+- **Access templates**: `AccessTemplatesPanel`, below.
+- **Sign-up & invitations**: `SignUpCard` (the registration mode, the action that fits it, and what new accounts get, `newAccountsLine`) above `InvitationsPanel` (outstanding email invitations with their template, revoke, and **New invitation** with its own expiry and template). An invitation sent from the card refreshes the list. `/admin/invitations` redirects here; the old Email Invitations page and its sidebar entry are gone, and the Users & Access entry carries their search words.
 
 ## The account panel
 
 Clicking a row (or its name) opens `AccountPanel`, a panel at the right (full width on a phone) that keeps the table in view. Escape closes it unless a window opened from it is up. Its tabs:
 
-- **Access**: a summary of the account's access, and **Edit access** opening `UserAccessModal`.
+- **Access**: the account's template with **Put on a template…** / **Move to another template…**, a summary of its access, and **Edit access** opening `UserAccessModal`, which warns that saving takes the account off its template.
 - **Profiles**: each profile with **Client settings**, **Showtimes** (`ShowtimesLocationModal`) and **Clear history**.
 - **Devices**: the devices whose `LastUserId` is the account, newest first, with a link to Authorized Devices to block or rename one.
 - **Account**: set a new password, email a reset link, turn the account off or on, delete it. The admin's own account gets the first two only.
+
+## Access templates
+
+A template is a named set of access: the same fields an account has (libraries, channel lists, requests and auto-approve, AI recommendations, DVR and its quota, pausing live TV, own podcast feeds), held in `AccessTemplates` (`Vora.Domain/Entities/Users/AccessTemplate.cs`, `AccessTemplateManager`, `AccessTemplateRepository`). Names are unique without regard to case (100 characters; description 500). At most one is the **default** (a unique index filtered on `IsDefault`); making one the default clears the others.
+
+- **New accounts.** Every new account (open sign-up, PIN, an email invitation, Add user, a first sign-in through a provider) goes through `AuthManager.AddNewUserAsync`, which takes `IAccessTemplateManager.ForNewAccountAsync(chosen)`: the template picked on Add user or saved on the invitation (`InvitationTickets.AccessTemplateId`) if it still exists, else the default, else none, which leaves the old defaults (every library and channel list, nothing else). Admin accounts never take one.
+- **On a template.** `Users.AccessTemplateId` records the template an account follows. Applying a template copies its access into the account and sets the id. Saving a template whose **access** changed copies it again into every non-admin account on it; a rename, a description or making it the default changes no account, so nobody's tokens are touched. Editing an account's access by hand (`UserManager.UpdateUserAccessAsync`) clears the id: the account has access of its own from then on.
+- **Applying** rotates each account's security stamp and sends `UserAccessUpdated`, like a hand edit, so signed-in devices refresh and pick up the change straight away.
+- **Deleting** a template leaves its accounts with the access they have (both foreign keys are `ON DELETE SET NULL`); invitations saved with it fall back to the default.
+- Removing a library or IPTV playlist takes it out of every template's list too (`AccessLists`), as for accounts and profiles.
+
+AdminOnly routes on `/api/access-templates` (`AccessTemplateEndpoints`):
+
+| Route | Does | Answers |
+|-------|------|---------|
+| `GET /` | Every template, the default first, with `accountCount` (non-admin accounts on it). | 200 |
+| `POST /` / `PUT /{id}` | Saves a template (`SaveAccessTemplateRequest`). Lists are cleared when "all" is set. | 200; 400 *Template not saved* with a detail; 409 *Name in use*; 404 |
+| `DELETE /{id}` | Deletes it. | 204; 404 |
+| `POST /{id}/apply` `{ userIds }` | Puts the accounts on the template. | 200 `{ applied, skippedAdmins, notFound }`; 404 |
+
+`POST /api/users` and `POST /api/auth/invitations` take an optional `accessTemplateId`. The web's pickers (`TemplatePicker` on Add user, the sign-up card and New invitation) start on the default and offer "no template" only while there is no default, since the server falls back to the default. Templates are backed up with **User Accounts & Profiles** (`users.profiles/access-templates.json`, library ids remapped like accounts'); restoring an older backup without the file leaves the server's templates alone, and an account pointing at a template not in the table is taken off it, keeping its access.
+
+Folded into `ChangesSinceInitial` (`docs/database.md`): existing accounts start on no template, so nobody's access changes.
 
 ## Account actions (`IAccountAdminManager`)
 

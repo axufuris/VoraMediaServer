@@ -5,6 +5,7 @@ import UserManagementPage from './UserManagementPage';
 import type { UserVM } from '../../api/Users/userService';
 import type { LibrarySummary } from '../../api/Media/libraryService';
 import type { ClientDeviceVM } from '../../api/Users/deviceService';
+import type { AccessGrant, AccessTemplateVM, ApplyAccessTemplateResponse, SaveAccessTemplateRequest } from '../../api/Users/accessTemplateService';
 
 const mocks = vi.hoisted(() => {
     const alert = vi.fn();
@@ -19,6 +20,12 @@ const mocks = vi.hoisted(() => {
         getLibraries: vi.fn<(serverId?: string) => Promise<LibrarySummary[]>>(),
         getDevices: vi.fn<(serverId?: string) => Promise<ClientDeviceVM[]>>(),
         userIdForServer: vi.fn<(serverId?: string) => string | null>(),
+        updateUserAccess: vi.fn<(userId: string, grant: AccessGrant, serverId?: string) => Promise<void>>(),
+        listTemplates: vi.fn<(serverId?: string) => Promise<AccessTemplateVM[]>>(),
+        createTemplate: vi.fn<(request: SaveAccessTemplateRequest, serverId?: string) => Promise<AccessTemplateVM>>(),
+        updateTemplate: vi.fn<(id: string, request: SaveAccessTemplateRequest, serverId?: string) => Promise<AccessTemplateVM>>(),
+        removeTemplate: vi.fn<(id: string, serverId?: string) => Promise<void>>(),
+        applyTemplate: vi.fn<(id: string, userIds: string[], serverId?: string) => Promise<ApplyAccessTemplateResponse>>(),
         alert,
         confirm,
         dialog: { alert, confirm, prompt: vi.fn() },
@@ -33,7 +40,16 @@ vi.mock('../../api/Users/userService', () => ({
         deleteUser: mocks.deleteUser,
         setPassword: mocks.setPassword,
         sendPasswordReset: mocks.sendPasswordReset,
-        updateUserAccess: vi.fn(),
+        updateUserAccess: mocks.updateUserAccess,
+    },
+}));
+vi.mock('../../api/Users/accessTemplateService', () => ({
+    accessTemplateService: {
+        list: mocks.listTemplates,
+        create: mocks.createTemplate,
+        update: mocks.updateTemplate,
+        remove: mocks.removeTemplate,
+        apply: mocks.applyTemplate,
     },
 }));
 vi.mock('../../api/Media/libraryService', () => ({ libraryService: { getLibraries: mocks.getLibraries } }));
@@ -68,8 +84,33 @@ const user = (id: string, displayName: string, overrides: Partial<UserVM> = {}):
     ...overrides,
 });
 
+const template = (id: string, name: string, overrides: Partial<AccessTemplateVM> = {}): AccessTemplateVM => ({
+    id,
+    name,
+    description: null,
+    isDefault: false,
+    createdAt: '2026-12-17T00:00:00Z',
+    updatedAt: '2026-12-17T00:00:00Z',
+    accountCount: 0,
+    hasAllLibraryAccess: true,
+    allowedLibraryIds: [],
+    hasAllIptvAccess: true,
+    allowedIptvPlaylistIds: [],
+    canRequestMedia: false,
+    autoApproveRequests: false,
+    enableAiRecommendations: false,
+    canRecordLiveTv: false,
+    dvrStorageQuotaBytes: 0,
+    canTimeshiftIptv: false,
+    canAddCustomPodcastFeeds: false,
+    ...overrides,
+});
+
+const family = template('t-family', 'Family', { isDefault: true, accountCount: 1 });
+const kids = template('t-kids', 'Kids', { hasAllLibraryAccess: false, allowedLibraryIds: ['lib-tv'] });
+
 const me = user('me', 'Andy', { isAdmin: true });
-const sam = user('u-sam', 'Sam', { hasAllLibraryAccess: false, allowedLibraryIds: ['lib-movies'] });
+const sam = user('u-sam', 'Sam', { hasAllLibraryAccess: false, allowedLibraryIds: ['lib-movies'], accessTemplateId: 't-family' });
 const jo = user('u-jo', 'Jo', { isDisabled: true, disabledAt: '2026-12-01T00:00:00Z' });
 
 const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
@@ -98,6 +139,12 @@ describe('UserManagementPage', () => {
         mocks.disableUser.mockResolvedValue(undefined);
         mocks.enableUser.mockResolvedValue(undefined);
         mocks.deleteUser.mockResolvedValue(undefined);
+        mocks.updateUserAccess.mockResolvedValue(undefined);
+        mocks.listTemplates.mockResolvedValue([family, kids]);
+        mocks.applyTemplate.mockResolvedValue({ applied: 1, skippedAdmins: 0, notFound: 0 });
+        mocks.updateTemplate.mockResolvedValue(family);
+        mocks.createTemplate.mockResolvedValue(kids);
+        mocks.removeTemplate.mockResolvedValue(undefined);
     });
 
     afterEach(() => cleanup());
@@ -232,6 +279,108 @@ describe('UserManagementPage', () => {
         expect(within(panel).queryByRole('button', { name: 'Turn off' })).not.toBeInTheDocument();
         expect(within(panel).queryByRole('button', { name: 'Delete account' })).not.toBeInTheDocument();
         expect(within(panel).getByText(/your own account/)).toBeInTheDocument();
+    });
+
+    it("names each member's template in the table, and none for an admin", async () => {
+        renderPage('/admin/users/accounts');
+        await screen.findByRole('button', { name: 'Sam' });
+
+        expect(within(row('Sam')).getByText('Family')).toBeInTheDocument();
+        expect(within(row('Jo')).getByText('Own access')).toBeInTheDocument();
+        expect(within(row('Andy')).getByText('Full access')).toBeInTheDocument();
+    });
+
+    it('puts the selected members on a template after asking, leaving admins out', async () => {
+        renderPage('/admin/users/accounts');
+        await screen.findByRole('button', { name: 'Sam' });
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sam' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select Jo' }));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Apply a template to the selected accounts' }), { target: { value: 't-kids' } });
+
+        await waitFor(() => expect(mocks.applyTemplate).toHaveBeenCalledWith('t-kids', ['u-sam', 'u-jo'], undefined));
+        expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Put 2 accounts on Kids?' }));
+    });
+
+    it('applies nothing when the question is cancelled', async () => {
+        mocks.confirm.mockResolvedValue(false);
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Jo' }));
+        const panel = screen.getByRole('dialog', { name: 'Jo' });
+
+        fireEvent.change(within(panel).getByRole('combobox', { name: 'Put this account on a template' }), { target: { value: 't-kids' } });
+
+        await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
+        expect(mocks.applyTemplate).not.toHaveBeenCalled();
+    });
+
+    it("shows an account's template in its panel and moves it to another", async () => {
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+        const panel = screen.getByRole('dialog', { name: 'Sam' });
+
+        expect(within(panel).getByText('Family')).toBeInTheDocument();
+        fireEvent.change(within(panel).getByRole('combobox', { name: 'Put this account on a template' }), { target: { value: 't-kids' } });
+
+        await waitFor(() => expect(mocks.applyTemplate).toHaveBeenCalledWith('t-kids', ['u-sam'], undefined));
+    });
+
+    it("saves an access edit as the account's own access", async () => {
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+        fireEvent.click(within(screen.getByRole('dialog', { name: 'Sam' })).getByRole('button', { name: 'Edit access' }));
+
+        expect(screen.getByText(/gives it access of its own/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Save access levels' }));
+
+        await waitFor(() => expect(mocks.updateUserAccess).toHaveBeenCalledWith('u-sam', expect.objectContaining({ hasAllLibraryAccess: false, allowedLibraryIds: ['lib-movies'] }), undefined));
+    });
+
+    it('lists the templates with the default first marked', async () => {
+        renderPage('/admin/users/templates');
+
+        const familyCard = await screen.findByRole('listitem', { name: 'Family' });
+        expect(within(familyCard).getByText('Default for new accounts')).toBeInTheDocument();
+        expect(within(familyCard).queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
+        expect(within(screen.getByRole('listitem', { name: 'Kids' })).getByText('1 of 2')).toBeInTheDocument();
+    });
+
+    it("opens the accounts on a template from the template's account count", async () => {
+        renderPage('/admin/users/templates');
+
+        fireEvent.click(within(await screen.findByRole('listitem', { name: 'Family' })).getByRole('button', { name: '1 account' }));
+
+        await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/users/accounts'));
+        expect(await screen.findByRole('button', { name: 'Sam' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Jo' })).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Template')).toHaveValue('t-family');
+    });
+
+    it('makes a template the default, keeping the rest of it', async () => {
+        renderPage('/admin/users/templates');
+
+        fireEvent.click(within(await screen.findByRole('listitem', { name: 'Kids' })).getByRole('button', { name: 'Make default' }));
+
+        await waitFor(() => expect(mocks.updateTemplate).toHaveBeenCalledWith('t-kids', expect.objectContaining({ name: 'Kids', isDefault: true, allowedLibraryIds: ['lib-tv'] }), undefined));
+    });
+
+    it('creates a template from the New template dialog', async () => {
+        renderPage('/admin/users/templates');
+
+        fireEvent.click(await screen.findByRole('button', { name: 'New template' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Guests' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create template' }));
+
+        await waitFor(() => expect(mocks.createTemplate).toHaveBeenCalledWith(expect.objectContaining({ name: 'Guests', isDefault: false }), undefined));
+    });
+
+    it('deletes a template only after a warning that names what happens to its accounts', async () => {
+        renderPage('/admin/users/templates');
+
+        fireEvent.click(within(await screen.findByRole('listitem', { name: 'Family' })).getByRole('button', { name: 'Delete' }));
+
+        await waitFor(() => expect(mocks.removeTemplate).toHaveBeenCalledWith('t-family', undefined));
+        expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ tone: 'danger', message: expect.stringContaining('The account on it keeps its access') }));
     });
 
     it('shows sign-up and invitations on their own tab', async () => {

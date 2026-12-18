@@ -6,6 +6,7 @@ using Vora.Application.Auth;
 using Vora.Application.Email;
 using Vora.Application.Settings;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessTemplates;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
@@ -31,6 +32,7 @@ public class AdminCreateUserTests
             Substitute.For<IEmailService>(),
             Substitute.For<IInvitationManager>(),
             new ClientDefaultsManager(_settings, Substitute.For<IClientNotifier>()),
+            Substitute.For<IAccessTemplateManager>(),
             new MemoryCache(new MemoryCacheOptions()),
             NullLogger<AuthManager>.Instance);
     }

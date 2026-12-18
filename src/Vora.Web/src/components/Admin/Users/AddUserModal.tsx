@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Modal, ModalHeader } from '../../Common/Modal';
+import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
 import { userService } from '../../../api/Users/userService';
 import { externalSignInService, type SignInProviders } from '../../../api/Auth/externalSignInService';
 import { resolveReason } from '../../../utils/apiError';
+import { initialTemplateId } from './accessTemplates';
+import TemplatePicker from './TemplatePicker';
 
 // An admin adding someone directly, whatever the registration mode. The admin
 // sets a starting password and passes it on; the person can change it from
 // their account settings once they're in.
 interface AddUserModalProps {
     serverId?: string;
+    templates: AccessTemplateVM[];
     onClose: () => void;
     onCreated: () => void;
 }
@@ -24,7 +28,7 @@ function generatePassword(length = 12): string {
     return Array.from(bytes, b => PASSWORD_ALPHABET[b % PASSWORD_ALPHABET.length]).join('');
 }
 
-export default function AddUserModal({ serverId, onClose, onCreated }: AddUserModalProps) {
+export default function AddUserModal({ serverId, templates, onClose, onCreated }: AddUserModalProps) {
     const [displayName, setDisplayName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState(() => generatePassword());
@@ -33,6 +37,7 @@ export default function AddUserModal({ serverId, onClose, onCreated }: AddUserMo
     const [created, setCreated] = useState<{ email: string; password: string | null } | null>(null);
     const [providers, setProviders] = useState<SignInProviders | null>(null);
     const [ssoChoice, setSsoChoice] = useState(false);
+    const [templateId, setTemplateId] = useState(() => initialTemplateId(templates));
 
     useEffect(() => {
         let cancelled = false;
@@ -58,10 +63,10 @@ export default function AddUserModal({ serverId, onClose, onCreated }: AddUserMo
         setError(null);
         try {
             if (ssoOnly) {
-                await userService.createSsoOnlyUser(email.trim(), displayName.trim(), serverId);
+                await userService.createSsoOnlyUser(email.trim(), displayName.trim(), templateId || null, serverId);
                 setCreated({ email: email.trim().toLowerCase(), password: null });
             } else {
-                await userService.createUser(email.trim(), displayName.trim(), password, serverId);
+                await userService.createUser(email.trim(), displayName.trim(), password, templateId || null, serverId);
                 setCreated({ email: email.trim().toLowerCase(), password });
             }
             onCreated();
@@ -126,6 +131,7 @@ export default function AddUserModal({ serverId, onClose, onCreated }: AddUserMo
                         <p className="mt-1 text-xs text-[var(--vora-text-muted)]">At least {MIN_PASSWORD_LENGTH} characters. You'll see it again on the next screen.</p>
                     </div>
                     )}
+                    <TemplatePicker id="add-user-template" templates={templates} value={templateId} onChange={setTemplateId} />
                     {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
                     <div className="flex justify-end gap-2 pt-2">
                         <button type="button" onClick={onClose} className="vora-button-secondary">Cancel</button>
