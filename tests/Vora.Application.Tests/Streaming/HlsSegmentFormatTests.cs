@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Vora.Application.Iptv;
 using Vora.Application.Streaming;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Enums;
 using Xunit;
 
@@ -112,5 +113,26 @@ public class HlsSegmentFormatTests
 
         HlsSegmentFormat.LiveLimits(sent, "Android").Should().BeSameAs(sent);
         HlsSegmentFormat.LiveLimits(sent, null).Should().BeSameAs(sent);
+    }
+
+    [Theory]
+    [InlineData(StreamingState.Remux, "DirectStream", "DoVi/HDR10", true)]
+    [InlineData(StreamingState.Transcode, "DirectStream", "DoVi", true)]
+    [InlineData(StreamingState.Remux, "DirectStream", "HDR10", false)]
+    [InlineData(StreamingState.Transcode, "Transcode", "DoVi/HDR10", false)]
+    public void A_stream_keeps_Dolby_Vision_when_its_video_is_copied_and_the_decision_delivers_it(StreamingState strategy, string videoStrategy, string outputHdr, bool keeps)
+    {
+        var decision = new PlaybackDecisionVM { Decision = strategy, VideoStrategy = videoStrategy, OutputHdrType = outputHdr, TargetVideoCodec = VideoCodec.Hevc };
+
+        HlsSegmentFormat.KeepsDolbyVision(decision).Should().Be(keeps);
+        HlsSegmentFormat.UsesFragmentedMp4("Android", decision).Should().Be(keeps, "an Android player gets fragmented MP4 only for Dolby Vision");
+    }
+
+    [Fact]
+    public void An_Apple_player_still_gets_HEVC_without_Dolby_Vision_as_fragmented_MP4()
+    {
+        var decision = new PlaybackDecisionVM { Decision = StreamingState.Remux, VideoStrategy = "DirectStream", OutputHdrType = "HDR10", TargetVideoCodec = VideoCodec.Hevc };
+
+        HlsSegmentFormat.UsesFragmentedMp4("Apple TV", decision).Should().BeTrue();
     }
 }

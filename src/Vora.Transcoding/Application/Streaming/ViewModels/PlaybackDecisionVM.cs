@@ -11,6 +11,7 @@ public class PlaybackDecisionVM
     public string TargetContainer { get; set; } = string.Empty;
     public bool RequiresSubtitleBurnIn { get; set; }
     public bool FragmentedMp4 { get; set; }
+    public DolbyVisionConfiguration? DolbyVision { get; set; }
     public string TranscodeReason { get; set; } = string.Empty;
     public string VideoStrategy { get; set; } = string.Empty;
     public string AudioStrategy { get; set; } = string.Empty;

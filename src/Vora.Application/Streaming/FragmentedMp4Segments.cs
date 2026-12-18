@@ -5,6 +5,11 @@ using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
 
+public sealed record FragmentedMp4Packaging(DolbyVisionConfiguration? DolbyVision)
+{
+    public static readonly FragmentedMp4Packaging Plain = new((DolbyVisionConfiguration?)null);
+}
+
 public static class FragmentedMp4Segments
 {
     private static readonly TimeSpan RunLimit = TimeSpan.FromSeconds(30);
@@ -55,14 +60,17 @@ public static class FragmentedMp4Segments
             if (FirstWrittenSegment(directory, mediaItemId) is { } first
                 && await transcodeService.EnsureSegmentAvailableAsync(mediaItemId, first, cancellationToken) == SegmentAvailability.Ready)
             {
-                return await EnsureAsync(directory, mediaItemId, first, logger, cancellationToken) && File.Exists(initPath);
+                return await EnsureAsync(directory, mediaItemId, first, transcodeService.PackagingOf(mediaItemId), logger, cancellationToken) && File.Exists(initPath);
             }
             await Task.Delay(InitPoll, cancellationToken);
         }
         return false;
     }
 
-    public static async Task<bool> EnsureAsync(string directory, Guid mediaItemId, int segmentIndex, ILogger logger, CancellationToken cancellationToken)
+    public static Task<bool> EnsureAsync(string directory, Guid mediaItemId, int segmentIndex, ILogger logger, CancellationToken cancellationToken) =>
+        EnsureAsync(directory, mediaItemId, segmentIndex, FragmentedMp4Packaging.Plain, logger, cancellationToken);
+
+    public static async Task<bool> EnsureAsync(string directory, Guid mediaItemId, int segmentIndex, FragmentedMp4Packaging packaging, ILogger logger, CancellationToken cancellationToken)
     {
         var segmentPath = Path.Combine(directory, SegmentFileName(mediaItemId, segmentIndex));
         var initPath = Path.Combine(directory, InitFileName(mediaItemId));
@@ -82,7 +90,11 @@ public static class FragmentedMp4Segments
             var producedInit = Path.Combine(workDirectory, "init.mp4");
             if (!File.Exists(producedSegment) || !File.Exists(producedInit)) return false;
 
-            if (!File.Exists(initPath)) Publish(producedInit, initPath);
+            if (!File.Exists(initPath))
+            {
+                if (packaging.DolbyVision is { } dolbyVision) await AddDolbyVisionAsync(producedInit, dolbyVision, logger, cancellationToken);
+                Publish(producedInit, initPath);
+            }
             Publish(producedSegment, segmentPath);
             return true;
         }
@@ -97,6 +109,17 @@ public static class FragmentedMp4Segments
                 logger.LogDebug("Could not remove the fragmented MP4 work folder {Folder}.", workDirectory);
             }
         }
+    }
+
+    private static async Task AddDolbyVisionAsync(string initPath, DolbyVisionConfiguration dolbyVision, ILogger logger, CancellationToken cancellationToken)
+    {
+        var init = await File.ReadAllBytesAsync(initPath, cancellationToken);
+        if (FragmentedMp4Init.WithDolbyVision(init, dolbyVision) is { } patched)
+        {
+            await File.WriteAllBytesAsync(initPath, patched, cancellationToken);
+            return;
+        }
+        logger.LogWarning("The init segment has no HEVC sample entry to mark as Dolby Vision profile {Profile}; it is served without it.", dolbyVision.Profile);
     }
 
     internal static int? FirstWrittenSegment(string directory, Guid mediaItemId) =>

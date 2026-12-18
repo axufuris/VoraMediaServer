@@ -40,6 +40,8 @@ public static class MatrixCatalog
         new("Roku on TV speakers", "Roku", ["h264", "hevc", "vp9"], ["aac", "ac3", "eac3", "mp3"], ["mp4", "mkv", "hls"], 2, 2160, DolbyVision, 10, SwitchesTracks: true, DvProfiles: [5, 8]),
         new("Android TV on a Dolby Vision TV whose decoder plays profile 7", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, DolbyVision, 10, SwitchesTracks: true, DvProfiles: [5, 7, 8]),
         new("Apple TV 4K with a 5.1 receiver", "Apple TV", ["h264", "hevc"], ["aac", "ac3", "eac3", "mp3", "flac"], ["mp4", "m4v", "mov", "hls"], 6, 2160, DolbyVision, 10, HlsVideo: HlsWithHevc, DvProfiles: [5, 8]),
+        new("Apple TV 4K that takes Dolby Vision over HLS", "Apple TV", ["h264", "hevc"], ["aac", "ac3", "eac3", "mp3", "flac"], ["mp4", "m4v", "mov", "hls"], 6, 2160, DolbyVision, 10, HlsVideo: HlsWithHevc, DvProfiles: [5, 8], HlsDolbyVision: true),
+        new("Android TV that takes Dolby Vision over HLS, on TV speakers", "AndroidTV", AllVideo, TvAudio, TvContainers, 2, 2160, DolbyVision, 10, DvProfiles: [5, 8], HlsDolbyVision: true),
         new("Older Android TV app with a 5.1 soundbar", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, Hdr10, 10, OldApp: true),
     ];
 

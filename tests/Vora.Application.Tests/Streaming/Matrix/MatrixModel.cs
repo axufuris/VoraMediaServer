@@ -2,7 +2,7 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Tests.Streaming.Matrix;
 
-public sealed record MatrixClient(string Name, string DeviceType, string[] Video, string[] Audio, string[] Containers, int Speakers, int MaxHeight, string[]? Hdr, int BitDepth, bool SwitchesTracks = false, bool OldApp = false, string[]? HlsVideo = null, int Display = 0, int[]? DvProfiles = null)
+public sealed record MatrixClient(string Name, string DeviceType, string[] Video, string[] Audio, string[] Containers, int Speakers, int MaxHeight, string[]? Hdr, int BitDepth, bool SwitchesTracks = false, bool OldApp = false, string[]? HlsVideo = null, int Display = 0, int[]? DvProfiles = null, bool HlsDolbyVision = false)
 {
     public bool IsBrowser => DeviceType == "Browser";
 

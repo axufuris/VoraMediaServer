@@ -74,6 +74,11 @@ public class FFmpegTranscodeService : ITranscodeService
             await RecheckDynamicRangeAsync(sourceFilePath, decision, cancellationToken);
         }
 
+        if (decision.FragmentedMp4 && HlsSegmentFormat.KeepsDolbyVision(decision) && decision.DolbyVision is null)
+        {
+            await ReadDolbyVisionAsync(sourceFilePath, decision, cancellationToken);
+        }
+
         var targetDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) ? outputDirectory : TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
         if (!Directory.Exists(targetDir)) Directory.CreateDirectory(targetDir);
 
@@ -215,6 +220,15 @@ public class FFmpegTranscodeService : ITranscodeService
         _logger.LogInformation("{MediaItemId} was scanned as {Scanned}, but its video is {Actual}; transcoding it as {Actual}.",
             decision.MediaItemId, decision.SourceHdrType, probe.HdrType ?? "SDR", probe.HdrType ?? "SDR");
         decision.SourceHdrType = probe.HdrType;
+    }
+
+    private async Task ReadDolbyVisionAsync(string sourceFilePath, PlaybackDecisionVM decision, CancellationToken cancellationToken)
+    {
+        decision.DolbyVision = (await HdrClassifier.ProbeAsync(sourceFilePath, decision.SelectedVideoStreamIndex, _logger, cancellationToken))?.DolbyVision;
+        if (decision.DolbyVision is null)
+        {
+            _logger.LogWarning("{MediaItemId} keeps Dolby Vision in HLS, but its Dolby Vision configuration could not be read; the stream goes out without it.", decision.MediaItemId);
+        }
     }
 
     private SegmentPlan PlanSegments(string sourceFilePath, PlaybackDecisionVM decision, double durationSeconds)
@@ -390,6 +404,9 @@ public class FFmpegTranscodeService : ITranscodeService
     }
 
     public int GetActiveTranscodeCount() => _activeTranscodes.Count;
+
+    public FragmentedMp4Packaging PackagingOf(Guid mediaItemId) =>
+        _transcodeContexts.TryGetValue(mediaItemId, out var ctx) ? new FragmentedMp4Packaging(ctx.Decision.DolbyVision) : FragmentedMp4Packaging.Plain;
 
     public TranscodeStatusDto? GetStatus(Guid mediaItemId)
     {
@@ -614,6 +631,7 @@ public class FFmpegTranscodeService : ITranscodeService
                 try { File.Delete(f); } catch { /* keep going */ }
             }
             try { File.Delete(Path.Combine(targetDir, FragmentedMp4Segments.InitFileName(mediaItemId))); } catch { /* keep going */ }
+            try { File.Delete(Path.Combine(targetDir, HlsMasterPlaylist.FileName(mediaItemId))); } catch { /* keep going */ }
             foreach (var d in Directory.EnumerateDirectories(targetDir, $"_fmp4_{mediaItemId}_*"))
             {
                 try { Directory.Delete(d, recursive: true); } catch { /* keep going */ }

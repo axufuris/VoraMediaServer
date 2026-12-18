@@ -95,14 +95,17 @@ public static class MatrixRules
             (s, o) => o.VideoConverted && s.Client.Display > 0 && o.OutputHeight > s.Client.Display),
         Rule("Never sends HDR to a client that cannot show it, converted or not",
             (s, o) => o.OutputHdr != "SDR" && !(o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) ? s.Client.ShowsHdr("DolbyVision") : s.Client.ShowsHdr(o.OutputHdr))),
-        Rule("Dolby Vision reaches the screen only from the file itself, on a screen that shows it, through a decoder that plays the file's profile",
-            (s, o) => o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) && !(o.Strategy == StreamStrategy.DirectPlay && ShowsDolbyVision(o.Version, s.Client))),
+        Rule("Dolby Vision reaches the screen only from the file's own video, played as it is or copied into HLS for a player that takes it there, on a screen that shows it, through a decoder that plays the file's profile",
+            (s, o) => o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) && !(ShowsDolbyVision(o.Version, s.Client) && KeepsDolbyVision(o, s))),
         Rule("A file played as it is says Dolby Vision when the screen and the decoder show it",
             (s, o) => o.Strategy == StreamStrategy.DirectPlay && ShowsDolbyVision(o.Version, s.Client) && !o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal)),
+        Rule("Video copied into HLS for a player that takes Dolby Vision there says Dolby Vision when the screen and the decoder show it",
+            (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && s.Client.HlsDolbyVision && o.Version.VideoCodec == "hevc"
+                && ShowsDolbyVision(o.Version, s.Client) && !o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal)),
         Rule("Dolby Vision that cannot be shown plays the HDR10 picture underneath when the video is not converted",
-            (s, o) => !o.VideoConverted && o.Version.Hdr == "DoVi/HDR10" && !(o.Strategy == StreamStrategy.DirectPlay && ShowsDolbyVision(o.Version, s.Client)) && o.OutputHdr != "HDR10"),
-        Rule("Dolby Vision with no HDR10 picture underneath is never copied into an HLS stream, where it would play in the wrong colours",
-            (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && o.Version.Hdr == "DoVi"),
+            (s, o) => !o.VideoConverted && o.Version.Hdr == "DoVi/HDR10" && !(ShowsDolbyVision(o.Version, s.Client) && KeepsDolbyVision(o, s)) && o.OutputHdr != "HDR10"),
+        Rule("Dolby Vision with no HDR10 picture underneath is copied into an HLS stream only for a player that takes Dolby Vision there and shows it, or it would play in the wrong colours",
+            (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && o.Version.Hdr == "DoVi" && !(s.Client.HlsDolbyVision && ShowsDolbyVision(o.Version, s.Client))),
         Rule("A conversion keeps HDR10 when the server's GPU encodes it, the player shows it and takes HEVC, and nothing is burned in",
             (s, o) => s.Situation.GpuKeepsHdr && o.VideoConverted && o.Version.Hdr == "HDR10" && !s.Situation.BurnsSubtitleIn
                 && s.Client.ShowsHdr("HDR10") && s.Client.Video.Contains("hevc") && s.Client.HlsCarries("hevc") && s.Client.BitDepth >= 10
@@ -194,7 +197,11 @@ public static class MatrixRules
     private static bool ShowsDolbyVision(MatrixVersion version, MatrixClient client) =>
         version.IsDolbyVision && client.ShowsHdr("DolbyVision") && client.DecodesDolbyVision(version.DolbyVisionProfile);
 
-    private static bool NeedsTheFile(MatrixVersion version, MatrixScenario s) => version.Hdr == "DoVi" && s.Client.Hdr != null;
+    private static bool NeedsTheFile(MatrixVersion version, MatrixScenario s) =>
+        version.Hdr == "DoVi" && s.Client.Hdr != null && !(s.Client.HlsDolbyVision && ShowsDolbyVision(version, s.Client));
+
+    private static bool KeepsDolbyVision(MatrixOutcome o, MatrixScenario s) =>
+        o.Strategy == StreamStrategy.DirectPlay || (s.Client.HlsDolbyVision && !o.VideoConverted && o.Version.VideoCodec == "hevc");
 
     private static bool BitDepthShows(MatrixVersion version, MatrixClient client) =>
         client.BitDepth == 0 || version.BitDepth <= client.BitDepth;

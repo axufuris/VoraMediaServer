@@ -10,7 +10,7 @@ namespace Vora.Infrastructure.Analysis;
 
 public sealed record DolbyVisionRecord(int? BaseLayerCompatibility, int? Profile = null);
 
-public sealed record HdrProbeResult(string? HdrType);
+public sealed record HdrProbeResult(string? HdrType, DolbyVisionConfiguration? DolbyVision = null);
 
 public static class HdrClassifier
 {
@@ -92,7 +92,9 @@ public static class HdrClassifier
         {
             using var document = JsonDocument.Parse(json);
             if (!document.RootElement.TryGetProperty("streams", out var streams) || streams.ValueKind != JsonValueKind.Array) return null;
-            return streams.GetArrayLength() == 0 ? null : new HdrProbeResult(Classify(streams[0]));
+            if (streams.GetArrayLength() == 0) return null;
+            var hdrType = Classify(streams[0]);
+            return new HdrProbeResult(hdrType, DynamicRange.IsDolbyVision(hdrType) ? DolbyVisionConfigurationOf(streams[0]) : null);
         }
         catch (JsonException)
         {
@@ -104,6 +106,26 @@ public static class HdrClassifier
         colorTransfer is not null
         && StandardDynamicRangeTransfers.Contains(colorTransfer)
         && dolbyVision.BaseLayerCompatibility > 0;
+
+    public static DolbyVisionConfiguration? DolbyVisionConfigurationOf(JsonElement stream)
+    {
+        if (!stream.TryGetProperty("side_data_list", out var sideDataList) || sideDataList.ValueKind != JsonValueKind.Array) return null;
+
+        foreach (var sideData in sideDataList.EnumerateArray())
+        {
+            if (!sideData.TryGetProperty("side_data_type", out var type) || type.GetString() != DolbyVisionRecordType) continue;
+            if (Number(sideData, "dv_profile") is not { } profile || Number(sideData, "dv_level") is not { } level) return null;
+            return new DolbyVisionConfiguration(
+                profile,
+                level,
+                Number(sideData, "dv_bl_signal_compatibility_id") ?? 0,
+                Number(sideData, "rpu_present_flag") != 0,
+                Number(sideData, "el_present_flag") == 1,
+                Number(sideData, "bl_present_flag") != 0);
+        }
+
+        return null;
+    }
 
     private static DolbyVisionRecord? ReadDolbyVision(JsonElement stream)
     {

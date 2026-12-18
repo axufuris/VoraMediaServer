@@ -69,6 +69,23 @@ public class FragmentedMp4SegmentsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_stream_that_keeps_Dolby_Vision_gets_an_init_segment_FFmpeg_reads_as_Dolby_Vision()
+    {
+        var id = Guid.NewGuid();
+        Assert.SkipUnless(await EncodeHevcTransportStreamAsync(Path.Combine(_directory, $"{id}_0.ts")), "ffmpeg with libx265 is not available.");
+
+        var packaged = await FragmentedMp4Segments.EnsureAsync(_directory, id, 0, new FragmentedMp4Packaging(new DolbyVisionConfiguration(8, 6, 1)), NullLogger.Instance, CancellationToken.None);
+
+        packaged.Should().BeTrue();
+        var joined = await JoinedWithInitAsync(id, 0);
+        var record = await RunAsync("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+            "stream=codec_tag_string:stream_side_data=dv_profile,dv_level,dv_bl_signal_compatibility_id,el_present_flag", "-of", "default=nw=1", joined);
+        record.Should().Contain("codec_tag_string=hvc1").And.Contain("dv_profile=8").And.Contain("dv_level=6")
+            .And.Contain("dv_bl_signal_compatibility_id=1").And.Contain("el_present_flag=0");
+        (await RunAsync("ffmpeg", "-v", "error", "-i", joined, "-f", "null", "-")).Should().BeEmpty("the patched init segment still decodes");
+    }
+
+    [Fact]
     public async Task The_init_segment_is_cut_from_the_first_segment_the_encoder_has_written()
     {
         var id = Guid.NewGuid();
@@ -76,6 +93,7 @@ public class FragmentedMp4SegmentsTests : IDisposable
         File.Copy(Path.Combine(_directory, $"{id}_5.ts"), Path.Combine(_directory, $"{id}_7.ts"));
         var transcoder = Substitute.For<ITranscodeService>();
         transcoder.EnsureSegmentAvailableAsync(id, 5, Arg.Any<CancellationToken>()).Returns(SegmentAvailability.Ready);
+        transcoder.PackagingOf(id).Returns(FragmentedMp4Packaging.Plain);
 
         var built = await FragmentedMp4Segments.EnsureInitAsync(_directory, id, transcoder, NullLogger.Instance, CancellationToken.None);
 

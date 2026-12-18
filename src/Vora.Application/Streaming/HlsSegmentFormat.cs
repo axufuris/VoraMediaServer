@@ -1,5 +1,7 @@
 using Vora.Application.Iptv;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Enums;
+using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
 
@@ -19,4 +21,10 @@ public static class HlsSegmentFormat
 
     public static bool UsesFragmentedMp4(string? deviceType, VideoCodec outputVideo) =>
         outputVideo == VideoCodec.Hevc && IsApple(deviceType);
+
+    public static bool UsesFragmentedMp4(string? deviceType, PlaybackDecisionVM decision) =>
+        UsesFragmentedMp4(deviceType, decision.TargetVideoCodec) || KeepsDolbyVision(decision);
+
+    public static bool KeepsDolbyVision(PlaybackDecisionVM decision) =>
+        PlaybackArguments.CopiesVideo(decision) && DynamicRange.IsDolbyVision(decision.OutputHdrType);
 }

@@ -29,7 +29,8 @@ public static class StreamDecisionLog
             $"bitDepth={(client.MaxVideoBitDepth > 0 ? client.MaxVideoBitDepth : "-")}",
             $"channels={client.MaxAudioChannels}",
             $"hdr={List(client.SupportedHdrFormats)}",
-            $"dolbyVision={(client.DolbyVisionProfiles is { Count: > 0 } profiles ? string.Join(',', profiles) : "-")}");
+            $"dolbyVision={(client.DolbyVisionProfiles is { Count: > 0 } profiles ? string.Join(',', profiles) : "-")}",
+            $"hlsDolbyVision={(capabilities?.HlsDolbyVision == true ? "yes" : "no")}");
 
         var source = string.Join(' ',
             $"container={Text(part?.Container)}",
