@@ -59,6 +59,24 @@ RUN . /etc/os-release && \
     ln -sf /usr/lib/jellyfin-ffmpeg/ffprobe /usr/local/bin/ffprobe && \
     rm -rf /var/lib/apt/lists/*
 
+# Step 3b: dovi_tool, which rewrites Dolby Vision profile 7 RPUs as
+# profile 8.1 for players that show 8.1 but not 7. A static musl build,
+# pinned by version and SHA-256 for each architecture the image is built for.
+ARG TARGETARCH
+ARG DOVI_TOOL_VERSION=2.3.4
+RUN case "$TARGETARCH" in \
+        amd64) arch=x86_64; sha=1844258e13c26607b32224bf1fa82b595d3b35949f5467405fda560daad32b3f ;; \
+        arm64) arch=aarch64; sha=b4f22a7db56954efe4ed8d02276d0f991799e84602f3584711be6c9df950cb15 ;; \
+        *) echo "No dovi_tool build for $TARGETARCH" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL -o /tmp/dovi_tool.tar.gz "https://github.com/quietvoid/dovi_tool/releases/download/${DOVI_TOOL_VERSION}/dovi_tool-${DOVI_TOOL_VERSION}-${arch}-unknown-linux-musl.tar.gz" && \
+    echo "${sha}  /tmp/dovi_tool.tar.gz" | sha256sum -c - && \
+    tar -xzf /tmp/dovi_tool.tar.gz -C /usr/local/bin ./dovi_tool && \
+    mkdir -p /usr/share/doc/dovi_tool && \
+    curl -fsSL -o /usr/share/doc/dovi_tool/LICENSE "https://raw.githubusercontent.com/quietvoid/dovi_tool/${DOVI_TOOL_VERSION}/LICENSE" && \
+    rm /tmp/dovi_tool.tar.gz && \
+    dovi_tool --version
+
 # Step 4: ICD JSON files that point the OpenCL loader + Vulkan loader
 # at the NVIDIA driver libraries. The libraries themselves
 # (libnvidia-opencl.so.1, libGLX_nvidia.so.0) are mounted into the

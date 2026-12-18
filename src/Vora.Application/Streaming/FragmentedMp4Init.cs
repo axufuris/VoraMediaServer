@@ -64,6 +64,18 @@ public static class FragmentedMp4Init
         return codec.ToString();
     }
 
+    public static HevcTrack? HevcTrackOf(byte[] init)
+    {
+        if (FindHevcEntry(init) is not { } path) return null;
+        var entry = path[^1];
+        if (path.FirstOrDefault(box => box.Type == "trak") is not { Size: > 8 } trak) return null;
+        if (ChildBoxes(init, trak.Position + 8, trak.End).FirstOrDefault(child => child.Type == "tkhd") is not { Size: >= 32 } tkhd) return null;
+        int trackIdAt = tkhd.Position + 12 + (init[tkhd.Position + 8] == 1 ? 16 : 8);
+        if (trackIdAt + 4 > tkhd.End) return null;
+        if (ChildBoxes(init, entry.Position + SampleEntryHeader, entry.End).FirstOrDefault(child => child.Type == "hvcC") is not { Size: >= 8 + 23 } hvcC) return null;
+        return new HevcTrack(BinaryPrimitives.ReadUInt32BigEndian(init.AsSpan(trackIdAt)), (init[hvcC.Position + 8 + 21] & 3) + 1);
+    }
+
     private static List<Box>? FindHevcEntry(byte[] init) => Find(init, 0, init.Length, []);
 
     private static List<Box>? Find(byte[] data, int start, int end, List<Box> path)
@@ -90,3 +102,5 @@ public static class FragmentedMp4Init
         }
     }
 }
+
+public readonly record struct HevcTrack(uint TrackId, int NalLengthSize);

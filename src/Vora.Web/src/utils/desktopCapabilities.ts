@@ -13,7 +13,7 @@ import {
 
 export const DESKTOP_HDR_FORMATS = ['HDR10', 'HLG', 'HDR10+', 'DolbyVision'];
 
-export const DESKTOP_DOLBY_VISION_PROFILES = [5, 8];
+export const DESKTOP_DOLBY_VISION_PROFILES = [5, 7, 8];
 
 export const DESKTOP_HLS_VIDEO_CODECS = ['h264', 'hevc', 'mpeg2video'];
 

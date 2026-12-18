@@ -64,7 +64,8 @@ public static class MatrixRunner
             requestedAudioId: manualTrack, requestedSubtitleId: subtitle, requestedMaxResolution: scenario.MaxHeight, requestedMediaPartId: manualVersion, audioOutput: audioOutput, hlsVideoCodecs: client.HlsVideo,
             preferences: scenario.PreferredLanguage == null ? null : new TrackPreferences(scenario.PreferredLanguage, null, null, false),
             display: client.Display > 0 ? new DisplayHint((int)Math.Round(client.Display * 16 / 9.0), client.Display) : null,
-            gpuEncodesHdr: scenario.Situation.GpuKeepsHdr, hlsDolbyVision: client.HlsDolbyVision, hlsAudioCodecs: client.HlsAudio);
+            gpuEncodesHdr: scenario.Situation.GpuKeepsHdr, hlsDolbyVision: client.HlsDolbyVision, hlsAudioCodecs: client.HlsAudio,
+            convertsDolbyVisionProfile7: !scenario.Situation.KeepsProfileSeven);
 
         var chosenVersion = versions[decision.SelectedMediaPartId];
         var selected = tracks[decision.SelectedAudioTrackId];

@@ -3133,6 +3133,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<double>("BlackFrameMinDurationSec")
                         .HasColumnType("double precision");
 
+                    b.Property<bool>("ConvertDolbyVisionProfile7")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("DailyMixCount")
                         .HasColumnType("integer");
 

@@ -171,7 +171,7 @@ public class StreamManager : IStreamManager
 
         var (maxAllowedBandwidthKbps, bandwidthLimitSource) = await BandwidthLimitAsync(client, deviceId, clientAddress, capabilities, settings);
 
-        var decision = await _decisionManager.DetermineBestPathAsync(client, mediaInfo, maxAllowedBandwidthKbps, bandwidthLimitSource, videoTrackId, audioTrackId, subtitleTrackId, capabilities?.RequestedMaxResolution ?? 0, mediaPartId, capabilities?.AudioOutput, capabilities?.HlsVideoCodecs, remembered, preferences, capabilities?.RequestedMaxWidth ?? 0, capabilities?.Display, await GpuEncodesHdrAsync(settings), capabilities?.HlsDolbyVision ?? false, capabilities?.HlsAudioCodecs);
+        var decision = await _decisionManager.DetermineBestPathAsync(client, mediaInfo, maxAllowedBandwidthKbps, bandwidthLimitSource, videoTrackId, audioTrackId, subtitleTrackId, capabilities?.RequestedMaxResolution ?? 0, mediaPartId, capabilities?.AudioOutput, capabilities?.HlsVideoCodecs, remembered, preferences, capabilities?.RequestedMaxWidth ?? 0, capabilities?.Display, await GpuEncodesHdrAsync(settings), capabilities?.HlsDolbyVision ?? false, capabilities?.HlsAudioCodecs, await ConvertsDolbyVisionProfile7Async(settings));
 
         return (decision, mediaInfo, client, mediaId);
     }
@@ -238,6 +238,9 @@ public class StreamManager : IStreamManager
         return (maxAllowedBandwidthKbps, bandwidthLimitSource);
     }
 
+    private static async Task<bool> ConvertsDolbyVisionProfile7Async(ServerSetting settings) =>
+        settings.ConvertDolbyVisionProfile7 && await ProfileSevenConversion.ToolRunsAsync();
+
     private async Task<bool> GpuEncodesHdrAsync(ServerSetting settings)
     {
         if (!settings.UseHardwareAcceleration || !settings.UseHardwareEncoding || !settings.PreserveHdrInTranscodes) return false;
@@ -292,7 +295,7 @@ public class StreamManager : IStreamManager
         var preferences = profileId.HasValue ? await _repository.GetTrackPreferencesAsync(profileId.Value) : null;
         var settings = await _settingsRepo.GetSettingsAsync();
         var (maxAllowedBandwidthKbps, bandwidthLimitSource) = await BandwidthLimitAsync(client, deviceId, clientAddress, capabilities, settings);
-        var decision = await _decisionManager.DetermineBestPathAsync(client, streamInfo, maxAllowedBandwidthKbps, bandwidthLimitSource, null, null, null, capabilities?.RequestedMaxResolution ?? 0, audioOutput: capabilities?.AudioOutput, hlsVideoCodecs: capabilities?.HlsVideoCodecs, preferences: preferences, requestedMaxWidth: capabilities?.RequestedMaxWidth ?? 0, display: capabilities?.Display, gpuEncodesHdr: await GpuEncodesHdrAsync(settings), hlsDolbyVision: capabilities?.HlsDolbyVision ?? false, hlsAudioCodecs: capabilities?.HlsAudioCodecs);
+        var decision = await _decisionManager.DetermineBestPathAsync(client, streamInfo, maxAllowedBandwidthKbps, bandwidthLimitSource, null, null, null, capabilities?.RequestedMaxResolution ?? 0, audioOutput: capabilities?.AudioOutput, hlsVideoCodecs: capabilities?.HlsVideoCodecs, preferences: preferences, requestedMaxWidth: capabilities?.RequestedMaxWidth ?? 0, display: capabilities?.Display, gpuEncodesHdr: await GpuEncodesHdrAsync(settings), hlsDolbyVision: capabilities?.HlsDolbyVision ?? false, hlsAudioCodecs: capabilities?.HlsAudioCodecs, convertsDolbyVisionProfile7: await ConvertsDolbyVisionProfile7Async(settings));
         if (preview)
         {
             if (decision.Strategy == StreamStrategy.Transcode) return null;

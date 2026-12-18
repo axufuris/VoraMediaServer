@@ -390,6 +390,14 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             When a transcode is needed for size, bitrate or codec and the player shows HDR, Vora encodes 10-bit HEVC and keeps the HDR instead of tone-mapping to SDR. It needs a GPU that passes the 10-bit HEVC test and HEVC Video Encoding not set to Never.
                         </FieldHint>
                         <Checkbox
+                            checked={serverSettings.convertDolbyVisionProfile7}
+                            onChange={v => setServerSettings({ ...serverSettings, convertDolbyVisionProfile7: v })}
+                            label="Convert Dolby Vision profile 7 to 8.1 for players that show 8.1"
+                        />
+                        <FieldHint>
+                            Blu-ray rips carry Dolby Vision as profile 7, which most players can't decode; they show its HDR10 picture instead. For a player that shows Dolby Vision 8.1, Vora streams the video as it is and rewrites its Dolby Vision data as 8.1, dropping the enhancement layer, so the picture keeps its Dolby Vision. Nothing is re-encoded.
+                        </FieldHint>
+                        <Checkbox
                             checked={serverSettings.enableHevcOptimization}
                             onChange={v => setServerSettings({ ...serverSettings, enableHevcOptimization: v })}
                             label="Enable HEVC optimization"

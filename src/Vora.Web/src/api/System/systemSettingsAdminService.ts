@@ -71,6 +71,7 @@ export interface ServerSettings {
     enableHdrToneMapping: boolean;
     // A transcode keeps HDR as 10-bit HEVC for a player that shows it, when the GPU can encode it.
     preserveHdrInTranscodes: boolean;
+    convertDolbyVisionProfile7: boolean;
     disableVideoTranscoding: boolean;
     useHardwareAcceleration: boolean;
     useHardwareEncoding: boolean;

@@ -98,15 +98,18 @@ public static class MatrixRules
             (s, o) => o.VideoConverted && s.Client.Display > 0 && o.OutputHeight > s.Client.Display),
         Rule("Never sends HDR to a client that cannot show it, converted or not",
             (s, o) => o.OutputHdr != "SDR" && !(o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) ? s.Client.ShowsHdr("DolbyVision") : s.Client.ShowsHdr(o.OutputHdr))),
-        Rule("Dolby Vision reaches the screen only from the file's own video, played as it is or copied into HLS for a player that takes it there, on a screen that shows it, through a decoder that plays the file's profile",
-            (s, o) => o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) && !(ShowsDolbyVision(o.Version, s.Client) && KeepsDolbyVision(o, s))),
+        Rule("Dolby Vision reaches the screen only from the file's own video, played as it is or copied into HLS for a player that takes it there, on a screen that shows it, through a decoder that plays the file's profile or, for profile 7, the 8.1 it is rewritten as in HLS",
+            (s, o) => o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal) && !(ShowsDolbyVision(o.Version, s.Client) && KeepsDolbyVision(o, s)) && !RewritesProfileSeven(o, s)),
         Rule("A file played as it is says Dolby Vision when the screen and the decoder show it",
             (s, o) => o.Strategy == StreamStrategy.DirectPlay && ShowsDolbyVision(o.Version, s.Client) && !o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal)),
         Rule("Video copied into HLS for a player that takes Dolby Vision there says Dolby Vision when the screen and the decoder show it",
             (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && s.Client.HlsDolbyVision && o.Version.VideoCodec == "hevc"
-                && ShowsDolbyVision(o.Version, s.Client) && !o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal)),
+                && (ShowsDolbyVision(o.Version, s.Client) || ShowsProfileSevenAsEightOne(o.Version, s)) && !o.OutputHdr.StartsWith("DoVi", StringComparison.Ordinal)),
+        Rule("Profile 7 on a player that shows Dolby Vision only as 8.1 is rewritten as 8.1 in HLS, not played from the file as HDR10, when its audio goes into HLS as it is, except under Direct",
+            (s, o) => s.Profile != Direct && o.Strategy == StreamStrategy.DirectPlay && ShowsProfileSevenAsEightOne(o.Version, s) && o.Version.VideoCodec == "hevc" && s.Client.HlsCarries("hevc")
+                && s.Client.HlsCopiesAudio(o.Heard.Codec, videoCopied: true)),
         Rule("Dolby Vision that cannot be shown plays the HDR10 picture underneath when the video is not converted",
-            (s, o) => !o.VideoConverted && o.Version.Hdr == "DoVi/HDR10" && !(ShowsDolbyVision(o.Version, s.Client) && KeepsDolbyVision(o, s)) && o.OutputHdr != "HDR10"),
+            (s, o) => !o.VideoConverted && o.Version.Hdr == "DoVi/HDR10" && !(ShowsDolbyVision(o.Version, s.Client) && KeepsDolbyVision(o, s)) && !RewritesProfileSeven(o, s) && o.OutputHdr != "HDR10"),
         Rule("Dolby Vision with no HDR10 picture underneath is copied into an HLS stream only for a player that takes Dolby Vision there and shows it, or it would play in the wrong colours",
             (s, o) => !o.VideoConverted && o.Strategy != StreamStrategy.DirectPlay && o.Version.Hdr == "DoVi" && !(s.Client.HlsDolbyVision && ShowsDolbyVision(o.Version, s.Client))),
         Rule("A conversion keeps HDR10 when the server's GPU encodes it, the player shows it and takes HEVC, and nothing is burned in",
@@ -197,6 +200,13 @@ public static class MatrixRules
 
     private static bool ShowsDolbyVision(MatrixVersion version, MatrixClient client) =>
         version.IsDolbyVision && client.ShowsHdr("DolbyVision") && client.DecodesDolbyVision(version.DolbyVisionProfile);
+
+    private static bool ShowsProfileSevenAsEightOne(MatrixVersion version, MatrixScenario s) =>
+        !s.Situation.KeepsProfileSeven && s.Client.HlsDolbyVision && version.IsDolbyVision && version.DolbyVisionProfile == 7
+        && s.Client.ShowsHdr("DolbyVision") && !s.Client.DecodesDolbyVision(7) && s.Client.DecodesDolbyVision(8);
+
+    private static bool RewritesProfileSeven(MatrixOutcome o, MatrixScenario s) =>
+        o.Strategy != StreamStrategy.DirectPlay && !o.VideoConverted && o.Version.VideoCodec == "hevc" && ShowsProfileSevenAsEightOne(o.Version, s);
 
     private static bool NeedsTheFile(MatrixVersion version, MatrixScenario s) =>
         version.Hdr == "DoVi" && s.Client.Hdr != null && !(s.Client.HlsDolbyVision && ShowsDolbyVision(version, s.Client));

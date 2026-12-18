@@ -13,6 +13,7 @@ public class PlaybackDecisionVM
     public bool FragmentedMp4 { get; set; }
     public DolbyVisionConfiguration? DolbyVision { get; set; }
     public bool CopiesFragmentedMp4Audio { get; set; }
+    public bool ConvertsDolbyVisionProfile7 { get; set; }
     public string TranscodeReason { get; set; } = string.Empty;
     public string VideoStrategy { get; set; } = string.Empty;
     public string AudioStrategy { get; set; } = string.Empty;
