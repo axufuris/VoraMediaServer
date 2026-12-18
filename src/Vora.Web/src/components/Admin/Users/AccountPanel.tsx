@@ -58,14 +58,15 @@ function formatQuota(bytes: number): string {
 function AccessTab({ user, libraries, iptvPlaylists, onEditAccess }: Pick<AccountPanelProps, 'user' | 'libraries' | 'iptvPlaylists' | 'onEditAccess'>) {
     const libraryNames = libraries.filter(l => user.allowedLibraryIds.includes(l.id)).map(l => l.name);
     const playlistNames = iptvPlaylists.filter(p => user.allowedIptvPlaylistIds.includes(p.id)).map(p => p.name);
-    const liveTv = user.hasAllIptvAccess ? 'Every channel list' : playlistNames.length > 0 ? playlistNames.join(', ') : 'No';
+    const hasLiveTv = iptvPlaylists.length > 0;
+    const liveTv = !hasLiveTv ? 'No channel lists on this server yet' : user.hasAllIptvAccess ? 'Every channel list' : playlistNames.length > 0 ? playlistNames.join(', ') : 'No';
     return (
         <div className="space-y-4">
             <dl className="vora-card px-4 py-1">
                 <AccessRow label="Libraries" value={user.hasAllLibraryAccess ? 'All libraries, including new ones' : libraryNames.length > 0 ? libraryNames.join(', ') : 'None'} />
                 <AccessRow label="Live TV" value={liveTv} />
-                <AccessRow label="Record (DVR)" value={user.canRecordLiveTv ? `Yes, ${formatQuota(user.dvrStorageQuotaBytes)}` : 'No'} />
-                <AccessRow label="Pause live TV" value={user.canTimeshiftIptv ? 'Yes' : 'No'} />
+                {hasLiveTv && <AccessRow label="Record (DVR)" value={user.canRecordLiveTv ? `Yes, ${formatQuota(user.dvrStorageQuotaBytes)}` : 'No'} />}
+                {hasLiveTv && <AccessRow label="Pause live TV" value={user.canTimeshiftIptv ? 'Yes' : 'No'} />}
                 <AccessRow label="Requests" value={user.canRequestMedia ? (user.autoApproveRequests ? 'Yes, approved automatically' : 'Yes, you approve them') : 'No'} />
                 <AccessRow label="AI recommendations" value={user.enableAiRecommendations ? 'Yes' : 'No'} />
                 <AccessRow label="Own podcast feeds" value={user.canAddCustomPodcastFeeds ? 'Yes' : 'No'} />
@@ -274,10 +275,10 @@ function AccountTab({ user, serverId, isSelf, busy, onTurnOff, onTurnOn, onDelet
                     </div>
                     <div className="space-y-2">
                         <div>
-                            <h3 className={`${sectionTitle} text-[var(--vora-danger-text)]`}>Delete the account</h3>
+                            <h3 className="text-sm font-semibold text-[var(--vora-danger-text)]">Delete the account</h3>
                             <p className={sectionText}>Removes the account and its profiles, watch history, ratings, playlists and devices. This can't be undone.</p>
                         </div>
-                        <button type="button" disabled={busy} onClick={() => { void onDelete(); }} className="vora-button-secondary text-[var(--vora-danger-text)] disabled:opacity-50">Delete account</button>
+                        <button type="button" disabled={busy} onClick={() => { void onDelete(); }} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-sm font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed">Delete account</button>
                     </div>
                 </div>
             )}

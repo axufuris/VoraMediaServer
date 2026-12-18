@@ -93,10 +93,12 @@ export function lastActiveLabel(value: string | null | undefined, now: Date = ne
 }
 
 // The features beyond libraries an account has, in a fixed order, for the table and panel.
-export function featureLabels(user: UserVM): string[] {
+// Live TV and DVR only count on a server with a channel list: every account starts with
+// all of them, which means nothing until there is one.
+export function featureLabels(user: UserVM, hasLiveTv: boolean): string[] {
     const labels: string[] = [];
-    if (user.hasAllIptvAccess || user.allowedIptvPlaylistIds.length > 0) labels.push('Live TV');
-    if (user.canRecordLiveTv) labels.push('DVR');
+    if (hasLiveTv && (user.hasAllIptvAccess || user.allowedIptvPlaylistIds.length > 0)) labels.push('Live TV');
+    if (hasLiveTv && user.canRecordLiveTv) labels.push('DVR');
     if (user.canRequestMedia) labels.push(user.autoApproveRequests ? 'Requests (auto-approved)' : 'Requests');
     if (user.enableAiRecommendations) labels.push('AI');
     if (user.canAddCustomPodcastFeeds) labels.push('Podcast feeds');

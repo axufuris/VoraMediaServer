@@ -178,6 +178,7 @@ export default function UserManagementPage() {
                         <AccountsTable
                             users={users}
                             libraries={libraries}
+                            hasLiveTv={iptvPlaylists.length > 0}
                             currentAccountId={currentAccountId}
                             busy={busy}
                             onOpen={user => setOpenUserId(user.id)}

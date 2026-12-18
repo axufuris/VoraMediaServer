@@ -93,8 +93,12 @@ describe('lastActiveLabel', () => {
 
 describe('featureLabels', () => {
     it('names what an account can do beyond its libraries', () => {
-        expect(featureLabels(user('a'))).toEqual([]);
-        expect(featureLabels(user('b', { allowedIptvPlaylistIds: ['p'], canRecordLiveTv: true, canRequestMedia: true, autoApproveRequests: true, enableAiRecommendations: true })))
+        expect(featureLabels(user('a'), true)).toEqual([]);
+        expect(featureLabels(user('b', { allowedIptvPlaylistIds: ['p'], canRecordLiveTv: true, canRequestMedia: true, autoApproveRequests: true, enableAiRecommendations: true }), true))
             .toEqual(['Live TV', 'DVR', 'Requests (auto-approved)', 'AI']);
+    });
+
+    it('leaves out Live TV and DVR on a server with no channel list', () => {
+        expect(featureLabels(user('a', { hasAllIptvAccess: true, canRecordLiveTv: true, canRequestMedia: true }), false)).toEqual(['Requests']);
     });
 });

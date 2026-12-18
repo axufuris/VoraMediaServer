@@ -19,6 +19,7 @@ import { signInMethods } from './signInMethods';
 interface AccountsTableProps {
     users: UserVM[];
     libraries: LibrarySummary[];
+    hasLiveTv: boolean;
     currentAccountId: string | null;
     busy: boolean;
     onOpen: (user: UserVM) => void;
@@ -36,7 +37,7 @@ function libraryLine(user: UserVM, libraries: LibrarySummary[]): { text: string;
     return { text: `${names.length} of ${libraries.length}`, title: names.join(', ') };
 }
 
-export default function AccountsTable({ users, libraries, currentAccountId, busy, onOpen, onTurnOff, onTurnOn, onDelete }: AccountsTableProps) {
+export default function AccountsTable({ users, libraries, hasLiveTv, currentAccountId, busy, onOpen, onTurnOff, onTurnOn, onDelete }: AccountsTableProps) {
     const [filters, setFilters] = useState<AccountFilters>(NO_FILTERS);
     const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -144,7 +145,7 @@ export default function AccountsTable({ users, libraries, currentAccountId, busy
                     <div className="flex flex-wrap gap-2 ml-auto">
                         <button type="button" disabled={busy || canTurnOff.length === 0} onClick={() => runBulk(onTurnOff, canTurnOff)} className="vora-button-secondary text-xs disabled:opacity-50">Turn off</button>
                         <button type="button" disabled={busy || canTurnOn.length === 0} onClick={() => runBulk(onTurnOn, canTurnOn)} className="vora-button-secondary text-xs disabled:opacity-50">Turn on</button>
-                        <button type="button" disabled={busy} onClick={() => runBulk(onDelete, selectedUsers)} className="vora-button-secondary text-xs text-[var(--vora-danger-text)] disabled:opacity-50">Delete</button>
+                        <button type="button" disabled={busy} onClick={() => runBulk(onDelete, selectedUsers)} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed">Delete</button>
                         <button type="button" disabled={busy} onClick={() => setSelected(new Set())} className="vora-button-secondary text-xs disabled:opacity-50">Clear selection</button>
                     </div>
                 </div>
@@ -180,7 +181,7 @@ export default function AccountsTable({ users, libraries, currentAccountId, busy
                                 </tr>
                             ) : shown.map(user => {
                                 const libs = libraryLine(user, libraries);
-                                const features = featureLabels(user);
+                                const features = featureLabels(user, hasLiveTv);
                                 const userMethods = signInMethods(user);
                                 const isSelf = user.id === currentAccountId;
                                 return (
