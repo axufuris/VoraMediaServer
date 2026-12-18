@@ -56,6 +56,10 @@ public sealed class PasswordSignInService(IAuthManager auth, ILdapSignInManager 
         {
             passwordDisabled = true;
         }
+        catch (AccountDisabledException ex)
+        {
+            return PasswordSignInResult.Refused(ex.Message);
+        }
 
         if (await directory.AnyEnabledAsync())
         {

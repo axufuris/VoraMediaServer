@@ -2435,4 +2435,39 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         (kept.AutomaticUpdatesEnabled, kept.AutomaticUpdateWindowStart, kept.AutomaticUpdateWindowEnd)
             .Should().Be((true, new TimeSpan(23, 30, 0), TimeSpan.FromHours(1)));
     }
+
+    [Fact]
+    public async Task A_database_on_the_automatic_updates_migration_gains_turned_off_accounts_with_every_account_left_on()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var accountId = Guid.NewGuid();
+        await legacy.BuildAutomaticUpdatesStateAsync(async db =>
+        {
+            db.Users.Add(new User { Id = accountId, Email = "viewer@example.test", DisplayName = "Viewer" });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("DisabledAt").And.Contain("HasPassword");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            var account = await after.Users.AsNoTracking().SingleAsync(u => u.Id == accountId, cancellationToken);
+            account.DisabledAt.Should().BeNull();
+            await after.Database.ExecuteSqlAsync($"UPDATE \"Users\" SET \"DisabledAt\" = now() WHERE \"Id\" = {accountId}", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Users.AsNoTracking().SingleAsync(u => u.Id == accountId, cancellationToken)).DisabledAt.Should().NotBeNull();
+    }
 }

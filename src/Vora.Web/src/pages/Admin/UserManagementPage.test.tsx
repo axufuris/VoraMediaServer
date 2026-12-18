@@ -1,0 +1,244 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { RouterProvider, createMemoryRouter, useLocation } from 'react-router-dom';
+import UserManagementPage from './UserManagementPage';
+import type { UserVM } from '../../api/Users/userService';
+import type { LibrarySummary } from '../../api/Media/libraryService';
+import type { ClientDeviceVM } from '../../api/Users/deviceService';
+
+const mocks = vi.hoisted(() => {
+    const alert = vi.fn();
+    const confirm = vi.fn();
+    return {
+        getAllUsers: vi.fn<(serverId?: string) => Promise<UserVM[]>>(),
+        disableUser: vi.fn<(userId: string, serverId?: string) => Promise<void>>(),
+        enableUser: vi.fn<(userId: string, serverId?: string) => Promise<void>>(),
+        deleteUser: vi.fn<(userId: string, serverId?: string) => Promise<void>>(),
+        setPassword: vi.fn<(userId: string, newPassword: string, serverId?: string) => Promise<void>>(),
+        sendPasswordReset: vi.fn<(userId: string, serverId?: string) => Promise<void>>(),
+        getLibraries: vi.fn<(serverId?: string) => Promise<LibrarySummary[]>>(),
+        getDevices: vi.fn<(serverId?: string) => Promise<ClientDeviceVM[]>>(),
+        userIdForServer: vi.fn<(serverId?: string) => string | null>(),
+        alert,
+        confirm,
+        dialog: { alert, confirm, prompt: vi.fn() },
+    };
+});
+
+vi.mock('../../api/Users/userService', () => ({
+    userService: {
+        getAllUsers: mocks.getAllUsers,
+        disableUser: mocks.disableUser,
+        enableUser: mocks.enableUser,
+        deleteUser: mocks.deleteUser,
+        setPassword: mocks.setPassword,
+        sendPasswordReset: mocks.sendPasswordReset,
+        updateUserAccess: vi.fn(),
+    },
+}));
+vi.mock('../../api/Media/libraryService', () => ({ libraryService: { getLibraries: mocks.getLibraries } }));
+vi.mock('../../api/Iptv/iptvAdminService', () => ({ iptvAdminService: { getPlaylists: () => Promise.resolve([]) } }));
+vi.mock('../../api/Users/deviceService', () => ({ deviceService: { getDevices: mocks.getDevices } }));
+vi.mock('../../api/client', () => ({ userIdForServer: mocks.userIdForServer }));
+vi.mock('../../dialogs', () => ({ useDialog: () => mocks.dialog }));
+vi.mock('../../components/Admin/Users/SignUpCard', () => ({ default: () => <div>Sign-up card</div> }));
+vi.mock('../../components/Admin/Users/InvitationsPanel', () => ({ default: () => <div>Invitations panel</div> }));
+
+const user = (id: string, displayName: string, overrides: Partial<UserVM> = {}): UserVM => ({
+    id,
+    email: `${displayName.toLowerCase()}@example.com`,
+    displayName,
+    isAdmin: false,
+    hasAllLibraryAccess: true,
+    allowedLibraryIds: [],
+    canRequestMedia: false,
+    autoApproveRequests: false,
+    enableAiRecommendations: false,
+    emailNotifyOnRequestAvailable: false,
+    hasAllIptvAccess: false,
+    allowedIptvPlaylistIds: [],
+    canRecordLiveTv: false,
+    dvrStorageQuotaBytes: 0,
+    canTimeshiftIptv: false,
+    canAddCustomPodcastFeeds: false,
+    hasPassword: true,
+    signInProviders: [],
+    isDisabled: false,
+    profiles: [],
+    ...overrides,
+});
+
+const me = user('me', 'Andy', { isAdmin: true });
+const sam = user('u-sam', 'Sam', { hasAllLibraryAccess: false, allowedLibraryIds: ['lib-movies'] });
+const jo = user('u-jo', 'Jo', { isDisabled: true, disabledAt: '2026-12-01T00:00:00Z' });
+
+const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
+
+const renderPage = (path: string) => {
+    const router = createMemoryRouter(
+        [{ path: '/admin/users/:tab?', element: <><UserManagementPage /><Where /></> }],
+        { initialEntries: [path] }
+    );
+    render(<RouterProvider router={router} />);
+};
+
+const row = (name: string) => screen.getByRole('button', { name }).closest('tr') as HTMLElement;
+
+describe('UserManagementPage', () => {
+    beforeEach(() => {
+        Object.values(mocks).forEach(m => { if (typeof m === 'function') m.mockReset(); });
+        mocks.getAllUsers.mockResolvedValue([me, sam, jo]);
+        mocks.getLibraries.mockResolvedValue([
+            { id: 'lib-movies', name: 'Movies', type: 'Movies', isBeingWatched: false },
+            { id: 'lib-tv', name: 'TV', type: 'TvShows', isBeingWatched: false },
+        ]);
+        mocks.getDevices.mockResolvedValue([]);
+        mocks.userIdForServer.mockReturnValue('me');
+        mocks.confirm.mockResolvedValue(true);
+        mocks.disableUser.mockResolvedValue(undefined);
+        mocks.enableUser.mockResolvedValue(undefined);
+        mocks.deleteUser.mockResolvedValue(undefined);
+    });
+
+    afterEach(() => cleanup());
+
+    it('opens on the Accounts tab and lists every account in a table', async () => {
+        renderPage('/admin/users');
+
+        await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/users/accounts'));
+        expect(await screen.findByRole('button', { name: 'Sam' })).toBeInTheDocument();
+        expect(within(row('Sam')).getByText('1 of 2')).toBeInTheDocument();
+        expect(within(row('Jo')).getByText('Off')).toBeInTheDocument();
+        expect(within(row('Andy')).getByText('You')).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('3 accounts');
+    });
+
+    it('narrows the table as you search', async () => {
+        renderPage('/admin/users/accounts');
+        await screen.findByRole('button', { name: 'Sam' });
+
+        fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'sam' } });
+
+        expect(screen.queryByRole('button', { name: 'Jo' })).not.toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('1 of 3 accounts');
+    });
+
+    it("never lets you select your own account for a bulk action", async () => {
+        renderPage('/admin/users/accounts');
+        await screen.findByRole('button', { name: 'Sam' });
+
+        expect(screen.getByRole('checkbox', { name: 'Select Andy' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select every account shown' }));
+
+        expect(screen.getByText('2 selected')).toBeInTheDocument();
+    });
+
+    it('turns off the selected accounts that are on, after asking', async () => {
+        renderPage('/admin/users/accounts');
+        await screen.findByRole('button', { name: 'Sam' });
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sam' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select Jo' }));
+        fireEvent.click(within(screen.getByRole('region', { name: 'Selected accounts' })).getByRole('button', { name: 'Turn off' }));
+
+        await waitFor(() => expect(mocks.disableUser).toHaveBeenCalledWith('u-sam', undefined));
+        expect(mocks.disableUser).toHaveBeenCalledTimes(1);
+        expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ tone: 'danger', title: 'Turn off Sam?' }));
+    });
+
+    it('deletes nothing when the question is cancelled', async () => {
+        mocks.confirm.mockResolvedValue(false);
+        renderPage('/admin/users/accounts');
+        await screen.findByRole('button', { name: 'Sam' });
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sam' }));
+        fireEvent.click(within(screen.getByRole('region', { name: 'Selected accounts' })).getByRole('button', { name: 'Delete' }));
+
+        await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
+        expect(mocks.deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('says which accounts failed in a bulk action', async () => {
+        mocks.deleteUser.mockRejectedValueOnce(new Error('boom'));
+        renderPage('/admin/users/accounts');
+        await screen.findByRole('button', { name: 'Sam' });
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select every account shown' }));
+        fireEvent.click(within(screen.getByRole('region', { name: 'Selected accounts' })).getByRole('button', { name: 'Delete' }));
+
+        await waitFor(() => expect(mocks.alert).toHaveBeenCalled());
+        expect(mocks.deleteUser).toHaveBeenCalledTimes(2);
+        expect(mocks.alert).toHaveBeenCalledWith(expect.objectContaining({ title: 'Some accounts were not deleted' }));
+    });
+
+    it('opens an account in the side panel with what it can reach', async () => {
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+
+        const panel = screen.getByRole('dialog', { name: 'Sam' });
+        expect(within(panel).getByText('Movies')).toBeInTheDocument();
+        expect(within(panel).getByRole('button', { name: 'Edit access' })).toBeInTheDocument();
+    });
+
+    it('lists the devices an account last signed in on', async () => {
+        mocks.getDevices.mockResolvedValue([
+            { id: 'd1', deviceId: 'x', clientName: 'Vora Android', deviceName: 'Living room Shield', nickname: '', deviceType: 'TV', lastIpAddress: '', operatingSystem: 'Android', location: '', lastUserId: 'u-sam', lastConnectedAt: '2026-12-16T10:00:00Z', isBlocked: false },
+            { id: 'd2', deviceId: 'y', clientName: 'Vora Web', deviceName: 'Edge', nickname: '', deviceType: 'Browser', lastIpAddress: '', operatingSystem: 'Windows', location: '', lastUserId: 'me', lastConnectedAt: '2026-12-16T10:00:00Z', isBlocked: false },
+        ]);
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+        const panel = screen.getByRole('dialog', { name: 'Sam' });
+
+        fireEvent.click(within(panel).getByRole('button', { name: 'Devices' }));
+
+        expect(await within(panel).findByText('Living room Shield')).toBeInTheDocument();
+        expect(within(panel).queryByText('Edge')).not.toBeInTheDocument();
+    });
+
+    it('sets a new password from the panel', async () => {
+        mocks.setPassword.mockResolvedValue(undefined);
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+        const panel = screen.getByRole('dialog', { name: 'Sam' });
+        fireEvent.click(within(panel).getByRole('button', { name: 'Account' }));
+
+        const setButton = within(panel).getByRole('button', { name: 'Set password' });
+        fireEvent.change(within(panel).getByLabelText('New password'), { target: { value: 'short' } });
+        expect(setButton).toBeDisabled();
+        fireEvent.change(within(panel).getByLabelText('New password'), { target: { value: 'a-long-password' } });
+        fireEvent.click(setButton);
+
+        await waitFor(() => expect(mocks.setPassword).toHaveBeenCalledWith('u-sam', 'a-long-password', undefined));
+        expect(await within(panel).findByRole('status')).toHaveTextContent('Password changed');
+    });
+
+    it('turns a turned-off account back on from the panel', async () => {
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Jo' }));
+        const panel = screen.getByRole('dialog', { name: 'Jo' });
+        fireEvent.click(within(panel).getByRole('button', { name: 'Account' }));
+
+        fireEvent.click(within(panel).getByRole('button', { name: 'Turn on' }));
+
+        await waitFor(() => expect(mocks.enableUser).toHaveBeenCalledWith('u-jo', undefined));
+    });
+
+    it("offers no turn off or delete on the admin's own account", async () => {
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Andy' }));
+        const panel = screen.getByRole('dialog', { name: 'Andy' });
+        fireEvent.click(within(panel).getByRole('button', { name: 'Account' }));
+
+        expect(within(panel).queryByRole('button', { name: 'Turn off' })).not.toBeInTheDocument();
+        expect(within(panel).queryByRole('button', { name: 'Delete account' })).not.toBeInTheDocument();
+        expect(within(panel).getByText(/your own account/)).toBeInTheDocument();
+    });
+
+    it('shows sign-up and invitations on their own tab', async () => {
+        renderPage('/admin/users/sign-up');
+
+        expect(await screen.findByText('Sign-up card')).toBeInTheDocument();
+        expect(screen.getByText('Invitations panel')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Search')).not.toBeInTheDocument();
+    });
+});

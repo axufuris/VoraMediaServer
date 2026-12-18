@@ -27,10 +27,10 @@ const MODE_OPTIONS = [
 
 interface SignUpCardProps {
     serverId?: string;
-    invitationsPath: string;
+    onInvitationSent?: () => void;
 }
 
-export default function SignUpCard({ serverId, invitationsPath }: SignUpCardProps) {
+export default function SignUpCard({ serverId, onInvitationSent }: SignUpCardProps) {
     const [settings, setSettings] = useState<ServerSettings | null>(null);
     const [savingMode, setSavingMode] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -84,6 +84,7 @@ export default function SignUpCard({ serverId, invitationsPath }: SignUpCardProp
             const result = await invitationsAdminService.create(email, null, serverId);
             setInviteStatus(result.emailSent ? `Invitation sent to ${email}.` : (result.message ?? `Invitation created for ${email}, but the email wasn't sent.`));
             setInviteEmail('');
+            onInvitationSent?.();
         } catch (err) {
             setError(resolveReason(err) ?? 'Could not send the invitation.');
         }
@@ -152,7 +153,6 @@ export default function SignUpCard({ serverId, invitationsPath }: SignUpCardProp
                         className="vora-input min-w-0 flex-1 max-w-sm"
                     />
                     <button type="submit" disabled={!inviteEmail.trim()} className="vora-button-secondary disabled:opacity-50">Send invitation</button>
-                    <Link to={invitationsPath} className="text-xs font-semibold text-[var(--vora-accent-text)] hover:underline">Manage invitations</Link>
                 </form>
             )}
 

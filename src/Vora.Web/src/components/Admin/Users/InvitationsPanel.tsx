@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { invitationsAdminService, type Invitation } from '../../api/Auth/invitationsAdminService';
-import { authService } from '../../api/Auth/authService';
-import { useDialog } from '../../dialogs';
-import PageHeader from '../../components/Admin/Primitives/PageHeader';
-import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../components/Common/Modal';
+import { invitationsAdminService, type Invitation } from '../../../api/Auth/invitationsAdminService';
+import { authService } from '../../../api/Auth/authService';
+import { useDialog } from '../../../dialogs';
+import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../Common/Modal';
 
 function formatTimestamp(value: string): string {
     try {
@@ -26,9 +24,16 @@ function formatRelativeExpiry(value: string): string {
     return `in ${diffDays} days`;
 }
 
-export default function InvitationsPage() {
+interface InvitationsPanelProps {
+    serverId?: string;
+    refreshKey?: number;
+}
+
+// The invitations still waiting to be accepted, and sending one with its own expiry.
+// It sits under the sign-up card on Users & Access → Sign-up & invitations; it was a page
+// of its own, Email Invitations, that only listed what the card had sent.
+export default function InvitationsPanel({ serverId, refreshKey = 0 }: InvitationsPanelProps) {
     const dialog = useDialog();
-    const { serverId } = useParams<{ serverId?: string }>();
 
     const [invitations, setInvitations] = useState<Invitation[]>([]);
     const [emailEnabled, setEmailEnabled] = useState(false);
@@ -55,8 +60,8 @@ export default function InvitationsPage() {
     }, [serverId]);
 
     useEffect(() => {
-        loadData();
-    }, [loadData]);
+        void loadData();
+    }, [loadData, refreshKey]);
 
     const handleOpenInviteModal = () => {
         setInviteEmail('');
@@ -108,36 +113,30 @@ export default function InvitationsPage() {
     };
 
     return (
-        <div data-vora-page="">
-            <PageHeader
-                title="Email Invitations"
-                description="Invite specific people to register. Each invitation includes a one-time link tied to the recipient's email address."
-                actions={
-                    <button
-                        type="button"
-                        onClick={handleOpenInviteModal}
-                        disabled={!emailEnabled}
-                        className="vora-button-primary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                        Send invitation
-                    </button>
-                }
-            />
-
-            <div className="px-8 max-md:px-4 pt-2 pb-10 max-w-5xl mx-auto space-y-6">
-                {!emailEnabled && !loading && (
-                    <div className="vora-card p-5">
-                        <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-1">Email isn't enabled</h3>
-                        <p className="text-sm text-[var(--vora-text-secondary)]">
-                            Invitations are delivered by email, so you'll need to enable and configure SMTP before you can send any. Open <span className="font-semibold text-[var(--vora-text-primary)]">System Settings → Email</span> to set it up.
-                        </p>
-                    </div>
-                )}
+        <div className="space-y-4">
+            {!emailEnabled && !loading && (
+                <div className="vora-card p-5">
+                    <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-1">Email isn't enabled</h3>
+                    <p className="text-sm text-[var(--vora-text-secondary)]">
+                        Invitations are delivered by email, so you'll need to enable and configure SMTP before you can send any. Open <span className="font-semibold text-[var(--vora-text-primary)]">System Settings → Email</span> to set it up.
+                    </p>
+                </div>
+            )}
 
                 <section className="vora-card p-0 overflow-hidden">
-                    <header className="px-6 py-4 border-b border-[var(--vora-border-subtle)]">
-                        <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Outstanding invitations</h2>
-                        <p className="text-xs text-[var(--vora-text-muted)] mt-0.5">Invitations are removed automatically when they're accepted or when they expire.</p>
+                    <header className="px-6 py-4 border-b border-[var(--vora-border-subtle)] flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Email invitations</h2>
+                            <p className="text-xs text-[var(--vora-text-muted)] mt-0.5">Waiting to be accepted. An invitation goes away when it's accepted or when it expires.</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleOpenInviteModal}
+                            disabled={!emailEnabled}
+                            className="vora-button-secondary text-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                            New invitation
+                        </button>
                     </header>
 
                     {loading ? (
@@ -179,7 +178,6 @@ export default function InvitationsPage() {
                         </div>
                     )}
                 </section>
-            </div>
 
             <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} size="md" surface="light">
                 <form onSubmit={handleSendInvite}>

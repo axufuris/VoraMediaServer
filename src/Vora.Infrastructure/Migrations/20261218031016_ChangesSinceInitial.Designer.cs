@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261216232705_ChangesSinceInitial")]
+    [Migration("20261218031016_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -4749,6 +4749,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<bool>("CanTimeshiftIptv")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()

@@ -667,6 +667,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IClientTemplateScheduleManager, ClientTemplateScheduleManager>();
         services.AddScoped<IClientTemplateManager, ClientTemplateManager>();
         services.AddScoped<IUserManager, UserManager>();
+        services.AddScoped<IAccountAdminManager, AccountAdminManager>();
         services.AddScoped<IUserMediaStateManager, UserMediaStateManager>();
         return services;
     }

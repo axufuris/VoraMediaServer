@@ -30,6 +30,11 @@ public class UpdateUserAccessDto
     public bool CanAddCustomPodcastFeeds { get; set; }
 }
 
+public class SetAccountPasswordDto
+{
+    public string NewPassword { get; set; } = string.Empty;
+}
+
 public static class UserEndpoints
 {
     public static IEndpointRouteBuilder MapUserEndpoints(this IEndpointRouteBuilder routes)
@@ -71,7 +76,78 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPut("/{userId:guid}/access", UpdateUserAccessAsync);
+
+        group.MapPost("/{userId:guid}/disable", (Guid userId, ClaimsPrincipal user, IAccountAdminManager manager) => SetDisabledAsync(userId, true, user, manager))
+            .WithName("DisableUserAccount")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{userId:guid}/enable", (Guid userId, ClaimsPrincipal user, IAccountAdminManager manager) => SetDisabledAsync(userId, false, user, manager))
+            .WithName("EnableUserAccount")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapDelete("/{userId:guid}", DeleteAccountAsync)
+            .WithName("DeleteUserAccount")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPut("/{userId:guid}/password", SetPasswordAsync)
+            .WithName("SetUserAccountPassword")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{userId:guid}/password-reset-email", SendPasswordResetAsync)
+            .WithName("SendUserAccountPasswordReset")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
+
+    private static async Task<IResult> SetDisabledAsync(Guid userId, bool disabled, ClaimsPrincipal user, IAccountAdminManager manager)
+    {
+        var callingAccountId = user.GetAccountId();
+        if (callingAccountId is null)
+        {
+            return Results.Forbid();
+        }
+
+        return AccountActionResult(await manager.SetDisabledAsync(userId, callingAccountId.Value, disabled));
+    }
+
+    private static async Task<IResult> DeleteAccountAsync(Guid userId, ClaimsPrincipal user, IAccountAdminManager manager)
+    {
+        var callingAccountId = user.GetAccountId();
+        if (callingAccountId is null)
+        {
+            return Results.Forbid();
+        }
+
+        return AccountActionResult(await manager.DeleteAsync(userId, callingAccountId.Value));
+    }
+
+    private static async Task<IResult> SetPasswordAsync(Guid userId, [FromBody] SetAccountPasswordDto request, IAccountAdminManager manager) =>
+        AccountActionResult(await manager.SetPasswordAsync(userId, request.NewPassword));
+
+    private static async Task<IResult> SendPasswordResetAsync(Guid userId, IAccountAdminManager manager, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        var origin = $"{httpContext.Request.Scheme}://{httpContext.Request.Host.Value}";
+        return AccountActionResult(await manager.SendPasswordResetAsync(userId, origin, cancellationToken));
+    }
+
+    private static IResult AccountActionResult(AccountActionOutcome outcome) => outcome switch
+    {
+        AccountActionOutcome.Done => Results.NoContent(),
+        AccountActionOutcome.NotFound => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Account not found"),
+        AccountActionOutcome.OwnAccount => Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Not your own account", detail: "You can't turn off or delete the account you're signed in with."),
+        AccountActionOutcome.PasswordTooShort => Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Password too short", detail: $"Password must be at least {AccountAdminManager.MinPasswordLength} characters."),
+        AccountActionOutcome.EmailOff => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Email is off", detail: "Email isn't set up on this server, so a reset link can't be sent. Set a new password instead."),
+        _ => Results.Problem(statusCode: StatusCodes.Status400BadRequest)
+    };
 
     private static async Task<IResult> CreateUserAsync([FromBody] AdminCreateUserRequest request, IAuthManager authManager)
     {

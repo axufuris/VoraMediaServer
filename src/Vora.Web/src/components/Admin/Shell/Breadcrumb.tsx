@@ -11,6 +11,8 @@ const LABELS: Record<string, string> = {
     'request-servers': 'Request Servers',
     webhooks: 'Webhooks',
     users: 'Users & Access',
+    accounts: 'Accounts',
+    'sign-up': 'Sign-up & invitations',
     devices: 'Authorized Devices',
     history: 'Watch History',
     'music-history': 'Music History',

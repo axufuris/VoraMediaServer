@@ -20,6 +20,9 @@ export interface UserVM {
     canAddCustomPodcastFeeds: boolean;
     hasPassword?: boolean;
     signInProviders?: string[];
+    isDisabled?: boolean;
+    disabledAt?: string | null;
+    lastActiveAt?: string | null;
     profiles: UserProfileVM[];
 }
 
@@ -77,6 +80,31 @@ export const userService = {
             enableAiRecommendations, hasAllIptvAccess, allowedIptvPlaylistIds,
             canRecordLiveTv, dvrStorageQuotaBytes, canTimeshiftIptv, canAddCustomPodcastFeeds
         }, { serverId });
+    },
+
+    // Admin only. A turned-off account keeps its profiles, history and settings but can't
+    // sign in, and every session it has ends. 400 for the admin's own account.
+    disableUser: async (userId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/users/${userId}/disable`, null, { serverId });
+    },
+
+    enableUser: async (userId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/users/${userId}/enable`, null, { serverId });
+    },
+
+    // Admin only. Removes the account with its profiles, history, ratings and devices.
+    deleteUser: async (userId: string, serverId?: string): Promise<void> => {
+        await apiClient.delete(`/users/${userId}`, { serverId });
+    },
+
+    // Admin only. Signs the account out everywhere; 400 when shorter than 8 characters.
+    setPassword: async (userId: string, newPassword: string, serverId?: string): Promise<void> => {
+        await apiClient.put(`/users/${userId}/password`, { newPassword }, { serverId });
+    },
+
+    // Admin only. 409 when email isn't set up on the server.
+    sendPasswordReset: async (userId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/users/${userId}/password-reset-email`, null, { serverId });
     },
 
     getPlayHistory: async (userId: string, profileId: string | null, page: number, pageSize: number, search: string, typeFilter: string, serverId?: string): Promise<{ data: UserProfileHistoryDto[], total: number }> => {

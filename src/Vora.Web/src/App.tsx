@@ -39,7 +39,6 @@ const CreateLibrary = lazyPage(() => import('./pages/Admin/Libraries/CreateLibra
 const AccountSettingsPage = lazyPage(() => import('./pages/Profile/AccountSettingsPage'));
 const LinkDevicePage = lazyPage(() => import('./pages/Auth/LinkDevicePage'));
 const AdminUserManagementPage = lazyPage(() => import('./pages/Admin/UserManagementPage'));
-const AdminInvitationsPage = lazyPage(() => import('./pages/Admin/InvitationsPage'));
 const AdminSignInProvidersPage = lazyPage(() => import('./pages/Admin/SignInProvidersPage'));
 const AdminClientDefaultsPage = lazyPage(() => import('./pages/Admin/ClientDefaultsPage'));
 const AuthorizedDevicesPage = lazyPage(() => import('./pages/Admin/AuthorizedDevicesPage'));
@@ -155,6 +154,12 @@ const LibraryUpdatesRedirect = () => {
     return <Navigate to={resolveAdminPath('/admin/external-connections/webhooks', serverId)} replace />;
 };
 
+// Email Invitations became part of the Sign-up & invitations tab of Users & Access.
+const InvitationsRedirect = () => {
+    const { serverId } = useParams<{ serverId?: string }>();
+    return <Navigate to={resolveAdminPath('/admin/users/sign-up', serverId)} replace />;
+};
+
 const RouteErrorBoundary = ({ children }: { children: ReactNode }) => {
     const location = useLocation();
     return <PageErrorBoundary resetKey={location.pathname}>{children}</PageErrorBoundary>;
@@ -248,9 +253,9 @@ export default function App() {
                         <Route path="external-connections/:tab?" element={<AdminExternalConnectionsPage />} />
                         <Route path="library-updates" element={<LibraryUpdatesRedirect />} />
                         <Route path="devices" element={<AuthorizedDevicesPage />} />
-                        <Route path="users" element={<AdminUserManagementPage />} />
+                        <Route path="users/:tab?" element={<AdminUserManagementPage />} />
                         <Route path="users/:profileId/client-settings" element={<AdminProfileClientSettingsPage />} />
-                        <Route path="invitations" element={<AdminInvitationsPage />} />
+                        <Route path="invitations" element={<InvitationsRedirect />} />
                         <Route path="sign-in-providers" element={<AdminSignInProvidersPage />} />
                         <Route path="client-defaults" element={<AdminClientDefaultsPage />} />
                         <Route path="libraries/:id/manage" element={<ManageLibrary />} />
@@ -286,9 +291,9 @@ export default function App() {
                             <Route path="external-connections/:tab?" element={<AdminExternalConnectionsPage />} />
                             <Route path="library-updates" element={<LibraryUpdatesRedirect />} />
                             <Route path="devices" element={<AuthorizedDevicesPage />} />
-                            <Route path="users" element={<AdminUserManagementPage />} />
+                            <Route path="users/:tab?" element={<AdminUserManagementPage />} />
                             <Route path="users/:profileId/client-settings" element={<AdminProfileClientSettingsPage />} />
-                            <Route path="invitations" element={<AdminInvitationsPage />} />
+                            <Route path="invitations" element={<InvitationsRedirect />} />
                             <Route path="sign-in-providers" element={<AdminSignInProvidersPage />} />
                             <Route path="client-defaults" element={<AdminClientDefaultsPage />} />
                             <Route path="libraries/:id/manage" element={<ManageLibrary />} />

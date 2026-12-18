@@ -41,6 +41,8 @@ public enum EmailChangeConfirmResult
 
 public class PasswordSignInDisabledException() : Exception("Password sign-in is turned off on this server. Use one of its sign-in providers.");
 
+public class AccountDisabledException() : Exception("This account is turned off. Ask the server's admin to turn it back on.");
+
 public interface IAuthManager
 {
     Task<(bool IsClaimed, RegistrationMode Mode)> GetSetupStatusAsync();
@@ -278,6 +280,11 @@ public class AuthManager(
     public async Task<AuthResponseDto?> SignInExternalAsync(Guid userId)
     {
         var user = await repository.GetUserByIdAsync(userId);
+        if (user?.DisabledAt is not null)
+        {
+            logger.LogWarning("Sign-in refused for account {UserId}: the account is turned off", user.Id);
+            return null;
+        }
         return user is null ? null : BuildAuthResponse(user);
     }
 
@@ -320,6 +327,12 @@ public class AuthManager(
             return null;
         }
 
+        if (user.DisabledAt is not null)
+        {
+            logger.LogWarning("Sign-in refused for account {UserId}: the account is turned off", user.Id);
+            throw new AccountDisabledException();
+        }
+
         if (!user.IsAdmin && !await IsPasswordSignInEnabledAsync())
         {
             throw new PasswordSignInDisabledException();
@@ -328,8 +341,11 @@ public class AuthManager(
         return BuildAuthResponse(user);
     }
 
-    public async Task<Guid?> VerifyCredentialsAsync(string email, string password) =>
-        (await AuthenticateAsync(email, password))?.Id;
+    public async Task<Guid?> VerifyCredentialsAsync(string email, string password)
+    {
+        var user = await AuthenticateAsync(email, password);
+        return user is { DisabledAt: null } ? user.Id : null;
+    }
 
     public bool IsSignInLocked(string identifier) =>
         memoryCache.TryGetValue(LoginLockPrefix + identifier.Trim().ToLowerInvariant(), out _);
@@ -418,6 +434,11 @@ public class AuthManager(
         }
 
         var userAccount = profile.User;
+        if (userAccount.DisabledAt is not null)
+        {
+            return ProfileTokenResult.NotFound();
+        }
+
         var effectiveHasAllAccess = userAccount.HasAllLibraryAccess && profile.HasAllLibraryAccess;
         var effectiveAllowedLibs = ResolveEffectiveLibraries(userAccount, profile, effectiveHasAllAccess);
         var hasAllRatings = profile.AllowedMovieRatings.Count == 0
@@ -508,7 +529,7 @@ public class AuthManager(
         }
 
         var user = await repository.GetUserByIdAsync(stored.UserId);
-        if (user == null || user.SecurityStamp != stored.SecurityStamp)
+        if (user == null || user.DisabledAt is not null || user.SecurityStamp != stored.SecurityStamp)
         {
             await repository.RevokeAuthRefreshTokenFamilyAsync(stored.FamilyId);
             return null;

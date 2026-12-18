@@ -9,6 +9,9 @@ public class UserVM
     public string Email { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public bool IsAdmin { get; set; }
+    public bool IsDisabled { get; set; }
+    public DateTime? DisabledAt { get; set; }
+    public DateTime? LastActiveAt { get; set; }
     public bool HasAllLibraryAccess { get; set; }
     public List<Guid> AllowedLibraryIds { get; set; } = new();
     public bool CanRequestMedia { get; set; }
@@ -33,6 +36,8 @@ public class UserVM
             Email = u.Email,
             DisplayName = u.DisplayName,
             IsAdmin = u.IsAdmin,
+            IsDisabled = u.DisabledAt != null,
+            DisabledAt = u.DisabledAt,
             HasAllLibraryAccess = u.HasAllLibraryAccess,
             AllowedLibraryIds = u.AllowedLibraryIds,
             CanRequestMedia = u.CanRequestMedia,

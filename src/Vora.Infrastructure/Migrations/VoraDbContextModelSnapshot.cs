@@ -4747,6 +4747,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("CanTimeshiftIptv")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(128)

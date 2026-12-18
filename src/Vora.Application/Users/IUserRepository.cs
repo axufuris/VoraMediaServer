@@ -27,6 +27,9 @@ public interface IUserRepository
     Task AddProfileAsync(UserProfile profile);
     Task UpdateProfileAsync(UserProfile profile);
     Task DeleteProfileAsync(Guid id);
+    Task<List<string?>> GetProfileImageUrlsAsync(Guid userId);
+    Task<bool> DeleteUserAsync(Guid userId);
+    Task RevokeAuthRefreshTokensForUserAsync(Guid userId);
     Task ReplaceProfileSchedulesAsync(Guid profileId, IEnumerable<ProfileAccessSchedule> schedules);
 
     Task CreateRegistrationTicketAsync(RegistrationTicket ticket);

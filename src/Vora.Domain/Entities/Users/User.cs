@@ -14,6 +14,8 @@ public class User
 
     public bool IsAdmin { get; set; }
 
+    public DateTime? DisabledAt { get; set; }
+
     public bool HasAllLibraryAccess { get; set; } = true;
     public List<Guid> AllowedLibraryIds { get; set; } = new();
 
