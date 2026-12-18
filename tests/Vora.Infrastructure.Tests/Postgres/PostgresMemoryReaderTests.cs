@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -9,6 +10,16 @@ namespace Vora.Infrastructure.Tests.Postgres;
 public class PostgresMemoryReaderTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
 {
     private static PostgresMemoryReader Reader(VoraDbContext context) => new(context, NullLogger<PostgresMemoryReader>.Instance);
+
+    private static MemorySource WithoutTheContainer(string? connectionString)
+    {
+        var host = new NpgsqlConnectionStringBuilder(connectionString).Host ?? "";
+        var local = host.Split(',').All(h => h.Trim() is "localhost" or "127.0.0.1" or "::1");
+        var processes = Process.GetProcessesByName("postgres");
+        var running = processes.Length > 0;
+        foreach (var process in processes) process.Dispose();
+        return OperatingSystem.IsWindows() && local && running ? MemorySource.Processes : MemorySource.SharedMemory;
+    }
 
     [Fact]
     public async Task A_superuser_connection_reads_the_database_containers_memory_when_the_server_runs_in_one()
@@ -23,11 +34,11 @@ public class PostgresMemoryReaderTests(PostgresDatabase database) : IClassFixtur
 
         reading.Should().NotBeNull();
         reading?.Bytes.Should().BePositive();
-        reading?.Source.Should().Be(inContainer ? MemorySource.Container : MemorySource.SharedMemory);
+        reading?.Source.Should().Be(inContainer ? MemorySource.Container : WithoutTheContainer(context.Database.GetConnectionString()));
     }
 
     [Fact]
-    public async Task A_role_that_may_not_read_server_files_gets_the_shared_memory_instead()
+    public async Task A_role_that_may_not_read_server_files_gets_its_processes_or_shared_memory_instead()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -47,7 +58,7 @@ public class PostgresMemoryReaderTests(PostgresDatabase database) : IClassFixtur
             var reading = await Reader(plain).ReadAsync(cancellationToken);
 
             reading.Should().NotBeNull();
-            reading?.Source.Should().Be(MemorySource.SharedMemory);
+            reading?.Source.Should().Be(WithoutTheContainer(plainConnection));
             reading?.Bytes.Should().BePositive();
         }
         finally
