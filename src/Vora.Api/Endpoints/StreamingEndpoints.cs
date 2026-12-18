@@ -489,7 +489,7 @@ public static class StreamingEndpoints
         decision.SourceAudioCodec = pickedAudio?.Codec;
         decision.SourceDurationSeconds = part?.Duration?.TotalSeconds ?? 0.0;
         decision.StartPositionSeconds = session.StartPosition;
-        decision.FragmentedMp4 = HlsSegmentFormat.UsesFragmentedMp4(await streamRepo.GetSessionDeviceTypeAsync(sessionId), decision.TargetVideoCodec);
+        decision.FragmentedMp4 = HlsSegmentFormat.UsesFragmentedMp4(await streamRepo.GetSessionDeviceTypeAsync(sessionId), decision);
         var settings = await settingsRepo.GetSettingsAsync();
         var tempDir = ResolveTempDirectory(settings);
 
@@ -499,7 +499,8 @@ public static class StreamingEndpoints
             var playlistFileName = Path.GetFileName(playlistPath);
             var prefix = ComputeHlsPrefix(playlistFileName);
             var hlsToken = signer.Sign(HlsTokenScope, prefix, HlsTokenTtl);
-            return Results.Redirect($"/api/streaming/hls/s/{hlsToken}/{playlistFileName}");
+            var entryPlaylist = await HlsMasterPlaylist.WriteForDolbyVisionAsync(Path.GetDirectoryName(playlistPath) ?? tempDir, decision, transcodeService, log, CancellationToken.None) ?? playlistFileName;
+            return Results.Redirect($"/api/streaming/hls/s/{hlsToken}/{entryPlaylist}");
         }
         catch (Exception ex)
         {
@@ -606,7 +607,7 @@ public static class StreamingEndpoints
                 servedMediaItemId = mediaItemId;
                 servedSegmentIndex = segmentIndex;
 
-                if (ext == ".m4s" && !await FragmentedMp4Segments.EnsureAsync(Path.GetDirectoryName(path) ?? tempDir, mediaItemId, segmentIndex, log, ct))
+                if (ext == ".m4s" && !await FragmentedMp4Segments.EnsureAsync(Path.GetDirectoryName(path) ?? tempDir, mediaItemId, segmentIndex, transcodeService.PackagingOf(mediaItemId), log, ct))
                 {
                     log.LogWarning("HlsChunk 404 (could not package fragmented MP4) fileName={FileName}", fileName);
                     return Results.NotFound();

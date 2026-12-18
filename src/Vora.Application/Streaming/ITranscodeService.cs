@@ -16,4 +16,5 @@ public interface ITranscodeService
     int GetActiveTranscodeCount();
     bool IsMediaTranscoding(Guid mediaItemId);
     TranscodeStatusDto? GetStatus(Guid mediaItemId);
+    FragmentedMp4Packaging PackagingOf(Guid mediaItemId);
 }

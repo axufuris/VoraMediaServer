@@ -135,17 +135,7 @@ internal static class PlaybackArguments
             }
         }
 
-        bool shouldCopyAudio = decision.Decision == StreamingState.DirectPlay
-            || decision.Decision == StreamingState.Remux
-            || decision.AudioStrategy == "Copy"
-            || decision.AudioStrategy == "DirectStream";
-
-        if (shouldCopyAudio && !HlsAudio.CanCopy(decision.SourceAudioCodec))
-        {
-            shouldCopyAudio = false;
-        }
-
-        if (shouldCopyAudio)
+        if (CopiesAudio(decision))
         {
             Flag("-c:a copy");
         }
@@ -181,6 +171,13 @@ internal static class PlaybackArguments
 
         return args;
     }
+
+    public static bool CopiesAudio(PlaybackDecisionVM decision) =>
+        (decision.Decision == StreamingState.DirectPlay
+            || decision.Decision == StreamingState.Remux
+            || decision.AudioStrategy == "Copy"
+            || decision.AudioStrategy == "DirectStream")
+        && HlsAudio.CanCopy(decision.SourceAudioCodec);
 
     public static bool CopiesVideo(PlaybackDecisionVM decision) =>
         decision.Decision == StreamingState.DirectPlay

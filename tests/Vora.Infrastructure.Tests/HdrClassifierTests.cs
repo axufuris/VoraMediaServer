@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Vora.Application.Streaming;
 using Vora.Infrastructure.Analysis;
 
 namespace Vora.Infrastructure.Tests;
@@ -119,6 +120,14 @@ public class HdrClassifierTests
         using var document = JsonDocument.Parse(Stream("smpte2084", dolbyVisionCompatibility: null));
 
         HdrClassifier.DolbyVisionProfile(document.RootElement).Should().BeNull();
+    }
+
+    [Fact]
+    public void A_probe_of_a_Dolby_Vision_stream_carries_its_whole_configuration()
+    {
+        var probe = HdrClassifier.ReadProbe($$"""{ "streams": [ {{Stream("smpte2084", dolbyVisionCompatibility: 1)}} ] }""");
+
+        probe.Should().Be(new HdrProbeResult("DoVi/HDR10", new DolbyVisionConfiguration(8, 6, 1, RpuPresent: true, EnhancementLayerPresent: false, BaseLayerPresent: true)));
     }
 
     [Fact]
