@@ -59,7 +59,7 @@ public sealed class AccountAdminManager(
         }
 
         await notifier.NotifyUserAccessUpdatedAsync(userId);
-        logger.LogInformation("Account {UserId} turned {State} by {AdminId}", userId, disabled ? "off" : "on", callingAccountId);
+        logger.LogInformation("Account {UserId} turned {State} by an admin", userId, disabled ? "off" : "on");
         return AccountActionOutcome.Done;
     }
 
@@ -82,7 +82,7 @@ public sealed class AccountAdminManager(
         }
 
         await notifier.NotifyUserAccessUpdatedAsync(userId);
-        logger.LogInformation("Account {UserId} deleted by {AdminId}", userId, callingAccountId);
+        logger.LogInformation("Account {UserId} deleted by an admin", userId);
         return AccountActionOutcome.Done;
     }
 
