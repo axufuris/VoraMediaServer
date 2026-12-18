@@ -8,12 +8,30 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 
 public class UserRepository(VoraDbContext context) : IUserRepository
 {
-    public Task<List<UserVM>> GetAllProjectedUsersAsync() =>
-        context.Users
+    public async Task<List<UserVM>> GetAllProjectedUsersAsync()
+    {
+        var users = await context.Users
             .AsNoTracking()
             .AsSplitQuery()
+            .OrderBy(u => u.DisplayName)
+            .ThenBy(u => u.Id)
             .Select(UserVM.Projection)
             .ToListAsync();
+        var lastActive = await context.ClientDevices
+            .AsNoTracking()
+            .Where(d => d.LastUserId != null)
+            .GroupBy(d => d.LastUserId)
+            .Select(g => new { UserId = g.Key, LastConnectedAt = g.Max(d => d.LastConnectedAt) })
+            .ToListAsync();
+        var lastActiveByUser = lastActive
+            .Where(entry => entry.UserId.HasValue)
+            .ToDictionary(entry => entry.UserId.GetValueOrDefault(), entry => entry.LastConnectedAt);
+        foreach (var user in users)
+        {
+            user.LastActiveAt = lastActiveByUser.TryGetValue(user.Id, out var at) ? at : null;
+        }
+        return users;
+    }
 
     public Task<T?> GetProjectedUserByIdAsync<T>(Guid id, Expression<Func<User, T>> projection) =>
         context.Users
@@ -77,7 +95,7 @@ public class UserRepository(VoraDbContext context) : IUserRepository
     public Task<string?> GetUserSecurityStampAsync(Guid userId) =>
         context.Users
             .AsNoTracking()
-            .Where(u => u.Id == userId)
+            .Where(u => u.Id == userId && u.DisabledAt == null)
             .Select(u => u.SecurityStamp)
             .FirstOrDefaultAsync();
 
@@ -118,6 +136,24 @@ public class UserRepository(VoraDbContext context) : IUserRepository
     {
         context.UserProfiles.Update(profile);
         await context.SaveChangesAsync();
+    }
+
+    public async Task<List<string?>> GetProfileImageUrlsAsync(Guid userId) =>
+        await context.UserProfiles
+            .AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .OrderBy(p => p.Id)
+            .Select(p => p.ProfileImageUrl)
+            .ToListAsync();
+
+    public async Task<bool> DeleteUserAsync(Guid userId) =>
+        await context.Users.Where(u => u.Id == userId).ExecuteDeleteAsync() > 0;
+
+    public async Task RevokeAuthRefreshTokensForUserAsync(Guid userId)
+    {
+        await context.AuthRefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
     }
 
     public async Task DeleteProfileAsync(Guid id)

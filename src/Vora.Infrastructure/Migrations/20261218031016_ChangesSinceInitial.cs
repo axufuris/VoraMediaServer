@@ -700,11 +700,17 @@ ALTER TABLE ""MediaVideoTracks"" ADD COLUMN IF NOT EXISTS ""CodecTag"" character
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""AutomaticUpdatesEnabled"" boolean NOT NULL DEFAULT FALSE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""AutomaticUpdateWindowStart"" interval NOT NULL DEFAULT '03:00:00';
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""AutomaticUpdateWindowEnd"" interval NOT NULL DEFAULT '05:00:00';");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""DisabledAt"" timestamp with time zone;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""DisabledAt"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""AutomaticUpdateWindowEnd"";
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""AutomaticUpdateWindowStart"";

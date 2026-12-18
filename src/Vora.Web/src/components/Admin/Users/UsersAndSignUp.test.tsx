@@ -25,7 +25,7 @@ vi.mock('../../../api/Auth/invitationsAdminService', () => ({ invitationsAdminSe
 
 const withMode = (registrationMode: number) => mocks.getServerSettings.mockResolvedValue({ registrationMode, nightlyScanTime: '03:00:00' });
 
-const renderCard = () => render(<MemoryRouter><SignUpCard invitationsPath="/admin/invitations" /></MemoryRouter>);
+const renderCard = (onInvitationSent?: () => void) => render(<MemoryRouter><SignUpCard onInvitationSent={onInvitationSent} /></MemoryRouter>);
 
 const withProviders = (passwordSignInEnabled = true) => mocks.getProvidersFor.mockResolvedValue({
     providers: [{ id: 'p1', slug: 'authentik', displayName: 'Authentik', type: 'Oidc', iconUrl: null }],
@@ -171,13 +171,15 @@ describe('SignUpCard', () => {
     it('sends an email invitation in invitation-only mode', async () => {
         withMode(3);
         mocks.createInvitation.mockResolvedValue({ invitation: { id: 'i' }, emailSent: true, message: null });
-        renderCard();
+        const onInvitationSent = vi.fn();
+        renderCard(onInvitationSent);
 
         fireEvent.change(await screen.findByLabelText('Email address to invite'), { target: { value: 'sam@example.com' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
 
         expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent to sam@example.com.');
         expect(mocks.createInvitation).toHaveBeenCalledWith('sam@example.com', null, undefined);
+        expect(onInvitationSent).toHaveBeenCalled();
     });
 
     it('saves a new mode straight away, and only the mode', async () => {
