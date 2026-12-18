@@ -728,16 +728,18 @@ public partial class MediaRepository : IMediaRepository
         return (partId is { } wanted ? parts.FirstOrDefault(p => p.Id == wanted) : null)?.Source ?? parts[0].Source;
     }
 
-    public Task<bool> AnyWithThumbnailVersionAsync(string spriteVersion) =>
-        ThumbnailVersionQuery(spriteVersion).AnyAsync();
+    public Task<bool> AnyWithSpritesToSplitAsync(string legacyVersion) =>
+        SpritesToSplitQuery(legacyVersion).AnyAsync();
 
-    public Task<List<Guid>> GetIdsWithThumbnailVersionAsync(string spriteVersion) =>
-        ThumbnailVersionQuery(spriteVersion).OrderBy(m => m.Id).Select(m => m.Id).ToListAsync();
+    public Task<List<Guid>> GetIdsWithSpritesToSplitAsync(string legacyVersion) =>
+        SpritesToSplitQuery(legacyVersion).OrderBy(m => m.Id).Select(m => m.Id).ToListAsync();
 
-    private IQueryable<MediaItem> ThumbnailVersionQuery(string spriteVersion) =>
+    private IQueryable<MediaItem> SpritesToSplitQuery(string legacyVersion) =>
         _context.MediaItems
             .AsNoTracking()
-            .Where(m => m.VideoThumbnailSpriteVersion == spriteVersion && m.MediaParts.Any(p => p.ThumbnailSourcePartId != null));
+            .Where(m => m.MediaParts.Any(p => p.ThumbnailSourcePartId != null)
+                && (m.VideoThumbnailSpriteVersion == legacyVersion
+                    || (m.VideoThumbnailSpriteVersion == null && m.MediaParts.All(p => p.ThumbnailSourcePartId != null))));
 
     public async Task<List<Guid>> GetTopLevelMediaItemIdsByLibraryAsync(Guid libraryId)
     {

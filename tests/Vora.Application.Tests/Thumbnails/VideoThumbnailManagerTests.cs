@@ -164,6 +164,81 @@ public class VideoThumbnailManagerTests
         await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, default);
     }
 
+    [Fact]
+    public async Task A_title_whose_version_analysis_cleared_is_split_when_its_sprites_still_fit_its_files()
+    {
+        var root = Directory.CreateTempSubdirectory("vora-split-").FullName;
+        try
+        {
+            var item = TitleWithItsVersionCleared(out var shared);
+            var sprite = Path.Combine(root, "sprite.webp");
+            File.WriteAllText(sprite, "sprite");
+            _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
+            _storage.HasPartSheets(item.Id, Arg.Any<Guid>()).Returns(false);
+            _storage.GetPartSpritePath(item.Id, Arg.Any<Guid>()).Returns(sprite);
+            _storage.GetPartDirectory(item.Id, Arg.Any<Guid>()).Returns(root);
+            _storage.GetVersionMarkerPath(item.Id).Returns(Path.Combine(root, ".version"));
+
+            var split = await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken);
+
+            split.Should().BeTrue();
+            await _generator.ReceivedWithAnyArgs(2).SplitSpriteAsync(default!, default!, default, default!, default);
+            item.VideoThumbnailSpriteVersion.Should().Be(VideoThumbnailManager.ComputeSpriteVersion(10, 320, 180, 80, 10));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_title_whose_file_changed_length_is_made_again_rather_than_split()
+    {
+        var item = TitleWithItsVersionCleared(out _);
+        item.MediaParts.First().Duration = TimeSpan.FromSeconds(5400);
+        _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
+
+        (await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
+        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, default);
+        item.VideoThumbnailSpriteVersion.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_title_with_a_new_version_that_has_no_thumbnails_is_made_again_rather_than_split()
+    {
+        var item = TitleWithItsVersionCleared(out _);
+        item.MediaParts.Add(new MediaPart { FilePath = "d.mkv", Duration = TimeSpan.FromSeconds(7200) });
+        _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
+
+        (await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
+        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, default);
+    }
+
+    [Theory]
+    [InlineData(7200, 720, true)]
+    [InlineData(7195.5, 720, true)]
+    [InlineData(7205, 720, true)]
+    [InlineData(7225, 720, false)]
+    [InlineData(5400, 720, false)]
+    public void A_sprite_fits_a_file_whose_length_it_covers_to_within_a_tile(double seconds, int tiles, bool fits)
+    {
+        var settings = new ServerSetting { VideoThumbnailIntervalSeconds = 10, VideoThumbnailWidth = 320, VideoThumbnailHeight = 180, VideoThumbnailSpriteColumns = 10 };
+        var part = Part("a.mkv", tiles);
+        part.Duration = TimeSpan.FromSeconds(seconds);
+
+        VideoThumbnailManager.SpriteStillFitsItsFile(part, settings).Should().Be(fits);
+        part.VideoThumbnailWidth = 160;
+        VideoThumbnailManager.SpriteStillFitsItsFile(part, settings).Should().BeFalse();
+    }
+
+    private static Movie TitleWithItsVersionCleared(out Guid shared)
+    {
+        var item = TitleOnTheLegacyVersion(out shared, out _);
+        item.VideoThumbnailSpriteVersion = null;
+        foreach (var part in item.MediaParts) part.Duration = TimeSpan.FromSeconds(part.VideoThumbnailSpriteCount * 10);
+        return item;
+    }
+
     private static Movie TitleOnTheLegacyVersion(out Guid shared, out Guid alreadySplit)
     {
         var settings = new ServerSetting { VideoThumbnailIntervalSeconds = 10, VideoThumbnailWidth = 320, VideoThumbnailHeight = 180, VideoThumbnailJpegQuality = 80, VideoThumbnailSpriteColumns = 10 };
