@@ -80,6 +80,25 @@ public class VideoThumbnailManagerTests
     }
 
     [Fact]
+    public void Versions_of_the_same_length_share_one_sprite_even_when_the_length_was_measured_for_the_pass()
+    {
+        var uhd = new MediaPart { Id = Guid.Parse("00000000-0000-0000-0000-000000000001"), FilePath = "a.mkv", Duration = TimeSpan.FromSeconds(6970) };
+        var hd = new MediaPart { Id = Guid.Parse("00000000-0000-0000-0000-000000000002"), FilePath = "b.mkv" };
+        var extended = new MediaPart { Id = Guid.Parse("00000000-0000-0000-0000-000000000003"), FilePath = "c.mkv" };
+        var unreadable = new MediaPart { Id = Guid.Parse("00000000-0000-0000-0000-000000000004"), FilePath = "d.mkv" };
+        var runtimes = new Dictionary<Guid, double> { [uhd.Id] = 6970, [hd.Id] = 6973, [extended.Id] = 7900 };
+
+        var cuts = VideoThumbnailManager.GroupPartsIntoCuts([uhd, hd, extended, unreadable], runtimes);
+
+        cuts.Select(cut => cut.Select(part => part.Id)).Should().BeEquivalentTo(new[]
+        {
+            new[] { uhd.Id, hd.Id },
+            new[] { extended.Id },
+            new[] { unreadable.Id }
+        }, options => options.WithStrictOrdering());
+    }
+
+    [Fact]
     public async Task TriggerMediaItemThumbnailGenerationAsync_skips_non_video_types()
     {
         var id = Guid.NewGuid();

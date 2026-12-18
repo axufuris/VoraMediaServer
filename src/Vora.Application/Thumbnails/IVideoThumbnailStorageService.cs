@@ -17,4 +17,5 @@ public interface IVideoThumbnailStorageService
     string GetPartVttPath(Guid mediaItemId, Guid sourcePartId);
     void EnsurePartDirectory(Guid mediaItemId, Guid sourcePartId);
     bool HasPartAssets(Guid mediaItemId, Guid sourcePartId);
+    void RemoveSpritesExcept(Guid mediaItemId, IReadOnlyCollection<Guid> sourcePartIds);
 }

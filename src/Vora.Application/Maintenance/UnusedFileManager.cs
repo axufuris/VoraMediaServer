@@ -104,8 +104,9 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
             UnreferencedTopLevelFiles(profileRoot, ProfileFileName(), Referenced(references, ProfileImageUrlPrefix, FolderPrefix(profileRoot)), recentCutoff));
 
         var itemIds = await _references.GetMediaItemIdsAsync(cancellationToken);
+        var spriteOwners = await _references.GetThumbnailSourcePartIdsAsync(cancellationToken);
         Add(groups, UnusedFileKind.ScrubThumbnails, thumbnailRoot, () =>
-            UnusedThumbnailFolders(thumbnailRoot, itemIds, partIds, recentCutoff));
+            UnusedThumbnailFolders(thumbnailRoot, itemIds, spriteOwners, recentCutoff));
 
         var subtitleReferences = await _references.GetSubtitleFileReferencesAsync(cancellationToken);
         Add(groups, UnusedFileKind.DownloadedSubtitles, subtitleRoot, () =>
@@ -204,7 +205,7 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
         }
     }
 
-    private static IEnumerable<UnusedEntry> UnusedThumbnailFolders(string root, HashSet<Guid> itemIds, HashSet<Guid> partIds, DateTime recentCutoff)
+    private static IEnumerable<UnusedEntry> UnusedThumbnailFolders(string root, HashSet<Guid> itemIds, HashSet<Guid> spriteOwners, DateTime recentCutoff)
     {
         if (!Directory.Exists(root)) yield break;
 
@@ -224,7 +225,7 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
 
                 foreach (var partFolder in Directory.EnumerateDirectories(itemFolder))
                 {
-                    if (!Guid.TryParseExact(Path.GetFileName(partFolder), "N", out var partId) || partIds.Contains(partId)) continue;
+                    if (!Guid.TryParseExact(Path.GetFileName(partFolder), "N", out var partId) || spriteOwners.Contains(partId)) continue;
                     if (Folder(partFolder, recentCutoff) is UnusedEntry part) yield return part;
                 }
             }

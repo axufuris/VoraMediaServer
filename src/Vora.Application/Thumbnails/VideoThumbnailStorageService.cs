@@ -82,4 +82,28 @@ public class VideoThumbnailStorageService : IVideoThumbnailStorageService
 
     public bool HasPartAssets(Guid mediaItemId, Guid sourcePartId) =>
         File.Exists(GetPartSpritePath(mediaItemId, sourcePartId)) && File.Exists(GetPartVttPath(mediaItemId, sourcePartId));
+
+    public void RemoveSpritesExcept(Guid mediaItemId, IReadOnlyCollection<Guid> sourcePartIds)
+    {
+        var itemDirectory = GetItemDirectory(mediaItemId);
+        if (sourcePartIds.Count == 0 || !Directory.Exists(itemDirectory)) return;
+
+        try
+        {
+            foreach (var partDirectory in Directory.EnumerateDirectories(itemDirectory))
+            {
+                if (!Guid.TryParseExact(Path.GetFileName(partDirectory), "N", out var partId) || sourcePartIds.Contains(partId)) continue;
+                Directory.Delete(partDirectory, recursive: true);
+            }
+
+            foreach (var itemLevelFile in new[] { GetSpritePath(mediaItemId), GetVttPath(mediaItemId), Path.Combine(itemDirectory, "sprite.jpg") })
+            {
+                if (File.Exists(itemLevelFile)) File.Delete(itemLevelFile);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not remove replaced scrub-bar sprites of media item {MediaItemId}", mediaItemId);
+        }
+    }
 }
