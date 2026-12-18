@@ -11,6 +11,12 @@ export interface DeviceCapabilities {
     playsAnyAudioLayout: boolean;
     canSwitchAudioTracks: boolean;
     hlsVideoCodecs: string[];
+    // Audio the server copies into HLS only as fragmented MP4 (FLAC). Left out,
+    // the server converts it.
+    hlsAudioCodecs?: string[];
+    // The player reads the Dolby Vision record from a fragmented MP4 init
+    // segment, so the server keeps Dolby Vision in an HLS copy.
+    hlsDolbyVision?: boolean;
     clientBandwidthKbps: number;
     requestedClientBitrateKbps: number;
     requestedMaxResolution: number;
@@ -94,6 +100,11 @@ const HEVC_IN_MEDIA_SOURCE = 'video/mp4; codecs="hvc1.1.6.L93.B0"';
 
 export const detectHlsVideoCodecs = (): string[] =>
     mseSupports(HLS_JS_BASELINE) && mseSupports(HEVC_IN_MEDIA_SOURCE) ? ['h264', 'hevc'] : ['h264'];
+
+// FLAC reaches the player as fLaC in fragmented MP4, which hls.js hands to
+// Media Source as it is. Without Media Source it is converted.
+export const detectHlsAudioCodecs = (): string[] =>
+    mseSupports(HLS_JS_BASELINE) && (mseSupports('audio/mp4; codecs="flac"') || mseSupports('audio/mp4; codecs="fLaC"')) ? ['flac'] : [];
 
 // Best-effort synchronous HDR detection: gates on the display actually being
 // able to render HDR (dynamic-range: high), then assumes HDR10/HLG. Used by
@@ -269,7 +280,7 @@ export const scanDeviceCapabilitiesSync = (ids?: ProfileDeviceIds): DeviceCapabi
         console.warn("Could not read the screen size.", error);
     }
 
-    return { videoCodecs, audioCodecs, containers, maxAudioChannels, detectedAudioChannels: maxAudioChannels, pickedAudioChannels: 0, playsAnyAudioLayout: true, canSwitchAudioTracks: false, hlsVideoCodecs: detectHlsVideoCodecs(), clientBandwidthKbps, requestedClientBitrateKbps, requestedMaxResolution, requestedMaxWidth, displayWidth, displayHeight, measuredBandwidthKbps: 0, supportedHdrFormats, dolbyVisionProfiles, maxVideoBitDepth };
+    return { videoCodecs, audioCodecs, containers, maxAudioChannels, detectedAudioChannels: maxAudioChannels, pickedAudioChannels: 0, playsAnyAudioLayout: true, canSwitchAudioTracks: false, hlsVideoCodecs: detectHlsVideoCodecs(), hlsAudioCodecs: detectHlsAudioCodecs(), clientBandwidthKbps, requestedClientBitrateKbps, requestedMaxResolution, requestedMaxWidth, displayWidth, displayHeight, measuredBandwidthKbps: 0, supportedHdrFormats, dolbyVisionProfiles, maxVideoBitDepth };
 };
 
 export interface PlaybackPrefs {

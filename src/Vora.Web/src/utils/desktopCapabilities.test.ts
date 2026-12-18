@@ -6,7 +6,7 @@ const DEVICE_CAPS_DTO_FIELDS = [
     'videoCodecs', 'audioCodecs', 'containers', 'maxAudioChannels', 'clientBandwidthKbps', 'requestedClientBitrateKbps',
     'requestedMaxResolution', 'supportedHdrFormats', 'maxVideoBitDepth', 'detectedAudioChannels', 'pickedAudioChannels',
     'playsAnyAudioLayout', 'canSwitchAudioTracks', 'hlsVideoCodecs', 'requestedMaxWidth', 'displayWidth', 'displayHeight',
-    'measuredBandwidthKbps', 'rendersImageSubtitles',
+    'measuredBandwidthKbps', 'rendersImageSubtitles', 'hlsAudioCodecs', 'hlsDolbyVision',
 ];
 
 async function freshModules() {
