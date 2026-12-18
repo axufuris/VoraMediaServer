@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Vora.Application.Admin;
 using Vora.Application.Analysis;
 using Vora.Application.Devices;
 using Vora.Application.Maintenance;
@@ -33,7 +34,7 @@ public interface IStreamManager
     Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync();
     Task StopSessionAsync(Guid sessionId);
     Task<string?> GetPlayableFilePathAsync(Guid sessionId);
-    Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo, IAppStorageUsage storageUsage);
+    Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo, IAppStorageUsage storageUsage, IDatabaseMemoryReader databaseMemory, CancellationToken cancellationToken = default);
 }
 
 public class StreamManager : IStreamManager
@@ -445,13 +446,14 @@ public class StreamManager : IStreamManager
         return (address, location);
     }
 
-    public async Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo, IAppStorageUsage storageUsage)
+    public async Task<SystemStatsVM> GetSystemStatsAsync(ISystemMetricRepository metricRepo, IAppStorageUsage storageUsage, IDatabaseMemoryReader databaseMemory, CancellationToken cancellationToken = default)
     {
         var latestMetric = await metricRepo.GetLatestMetricAsync();
 
         var cpu = latestMetric?.CpuUsagePercentage ?? 0.0;
-        var ramBytes = Process.GetCurrentProcess().WorkingSet64;
-        var ramGb = ramBytes / (1024.0 * 1024.0 * 1024.0);
+        var server = ServerMemory.Read();
+        var database = await databaseMemory.ReadAsync(cancellationToken);
+        var ramGb = server.Bytes / (1024.0 * 1024.0 * 1024.0);
 
         long diskTotal = 0;
         long diskFree = 0;
@@ -474,6 +476,11 @@ public class StreamManager : IStreamManager
         {
             CpuUsagePercentage = Math.Round(cpu, 1),
             RamUsageGb = Math.Round(ramGb, 2),
+            ServerMemoryBytes = server.Bytes,
+            ServerMemorySource = server.Source,
+            DatabaseMemoryBytes = database?.Bytes,
+            DatabaseMemorySource = database?.Source,
+            TotalMemoryBytes = ServerMemory.Total(),
             DiskTotalBytes = diskTotal,
             DiskFreeBytes = diskFree,
             AppStorageBytes = storage?.ApplicationBytes,

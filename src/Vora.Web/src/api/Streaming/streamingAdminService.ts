@@ -38,9 +38,19 @@ export interface NowPlayingSession {
     decisionLog?: string;
 }
 
+// Container: the container's memory as docker stats shows it. Process: one process's
+// working set. Processes: PostgreSQL's processes on the same Windows computer.
+// SharedMemory: only PostgreSQL's shared memory, when its user may read nothing more.
+export type MemorySource = 'Container' | 'Process' | 'Processes' | 'SharedMemory';
+
 export interface SystemStats {
     cpuUsagePercentage: number;
     ramUsageGb: number;
+    serverMemoryBytes?: number;
+    serverMemorySource?: MemorySource;
+    databaseMemoryBytes?: number | null;
+    databaseMemorySource?: MemorySource | null;
+    totalMemoryBytes?: number;
     diskTotalBytes: number;
     diskFreeBytes: number;
     appStorageBytes?: number | null;
