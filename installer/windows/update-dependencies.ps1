@@ -95,6 +95,12 @@ if ($fpcalcAsset) {
     Set-Dependency 'fpcalc' $chromaprint.tag_name.TrimStart('v') $fpcalcAsset.browser_download_url @{ source = "https://github.com/acoustid/chromaprint/tree/$($chromaprint.tag_name)" }
 }
 
+$doviTool = Get-GitHub 'repos/quietvoid/dovi_tool/releases/latest'
+$doviToolAsset = $doviTool.assets | Where-Object { $_.name -like 'dovi_tool-*-x86_64-pc-windows-msvc.zip' } | Select-Object -First 1
+if ($doviToolAsset) {
+    Set-Dependency 'doviTool' $doviTool.tag_name $doviToolAsset.browser_download_url @{ source = "https://github.com/quietvoid/dovi_tool/tree/$($doviTool.tag_name)" }
+}
+
 $comskip = [regex]::Matches((Get-Text 'https://www.kaashoek.com/files/'), 'comskip(\d{2})_(\d{3})\.zip') |
     ForEach-Object { [pscustomobject] @{ Version = "0.$($_.Groups[1].Value).$($_.Groups[2].Value)"; File = $_.Value } } |
     Sort-Object { Get-VersionKey $_.Version } -Descending |

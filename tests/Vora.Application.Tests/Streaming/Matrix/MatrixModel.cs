@@ -41,7 +41,7 @@ public sealed record MatrixVersion(string Label, string VideoCodec, int Height, 
 
 public sealed record MatrixTitle(string Label, MatrixVersion[] Versions);
 
-public sealed record MatrixSituation(string Label, int LimitKbps = 0, string LimitSource = "None", string Subtitle = MatrixSituation.NoSubtitle, bool HdrDownscaleAlways = false, bool GpuKeepsHdr = false)
+public sealed record MatrixSituation(string Label, int LimitKbps = 0, string LimitSource = "None", string Subtitle = MatrixSituation.NoSubtitle, bool HdrDownscaleAlways = false, bool GpuKeepsHdr = false, bool KeepsProfileSeven = false)
 {
     public const string NoSubtitle = "off";
     public const string TextSubtitle = "text";

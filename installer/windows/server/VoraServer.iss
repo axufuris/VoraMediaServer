@@ -72,6 +72,7 @@ Source: "{#ToolsDir}\ffmpeg.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#ToolsDir}\ffprobe.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#ToolsDir}\fpcalc.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#ToolsDir}\comskip.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "{#ToolsDir}\dovi_tool.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#PostgresDir}\*"; DestDir: "{app}\postgres"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RedistFile}"; Flags: dontcopy
 Source: "{#LicensesDir}\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs

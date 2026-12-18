@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261218035252_ChangesSinceInitial")]
+    [Migration("20261218152020_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -3135,6 +3135,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<double>("BlackFrameMinDurationSec")
                         .HasColumnType("double precision");
+
+                    b.Property<bool>("ConvertDolbyVisionProfile7")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("DailyMixCount")
                         .HasColumnType("integer");

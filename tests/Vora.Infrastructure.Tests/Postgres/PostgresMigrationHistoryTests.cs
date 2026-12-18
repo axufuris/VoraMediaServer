@@ -2528,4 +2528,42 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await again.AccessTemplates.Where(t => t.Id == templateId).ExecuteDeleteAsync(cancellationToken);
         (await again.Users.AsNoTracking().SingleAsync(u => u.Id == accountId, cancellationToken)).AccessTemplateId.Should().BeNull();
     }
+
+    [Fact]
+    public async Task A_database_on_the_access_templates_migration_gains_the_profile_7_conversion_switched_on()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildAccessTemplatesStateAsync(async db =>
+        {
+            db.AccessTemplates.Add(new AccessTemplate { Name = "Family", IsDefault = true });
+            await db.SaveChangesAsync(cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"PreserveHdrInTranscodes\" = FALSE", cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("ConvertDolbyVisionProfile7");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.ConvertDolbyVisionProfile7.Should().BeTrue();
+            settings.PreserveHdrInTranscodes.Should().BeFalse();
+            (await after.AccessTemplates.AsNoTracking().SingleAsync(cancellationToken)).Name.Should().Be("Family");
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"ConvertDolbyVisionProfile7\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).ConvertDolbyVisionProfile7.Should().BeFalse();
+    }
 }

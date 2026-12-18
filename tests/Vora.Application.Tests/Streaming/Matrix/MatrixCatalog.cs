@@ -149,6 +149,7 @@ public static class MatrixCatalog
         new("HDR downscale set to Always", HdrDownscaleAlways: true),
         new("a GPU that keeps HDR", GpuKeepsHdr: true),
         new("a GPU that keeps HDR and a 20 Mbps bitrate pick", 20000, "Client Limit", GpuKeepsHdr: true),
+        new("Dolby Vision profile 7 to 8.1 turned off", KeepsProfileSeven: true),
     ];
 
     private static IEnumerable<string> PreferredLanguages(MatrixVersion version)
@@ -195,6 +196,7 @@ public static class MatrixCatalog
             foreach (var situation in Situations)
             {
                 if ((situation.HdrDownscaleAlways || situation.GpuKeepsHdr) && title.Versions.All(version => version.Hdr == null)) continue;
+                if (situation.KeepsProfileSeven && title.Versions.All(version => version.DvProfile != 7)) continue;
                 yield return new(title, client, profile, 0, 0, null, situation);
                 if (exhaustive) continue;
                 yield return new(title, client, profile, 2, 0, null, situation);

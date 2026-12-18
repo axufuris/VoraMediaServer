@@ -6,12 +6,19 @@ using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
 
-public sealed record FragmentedMp4Packaging(DolbyVisionConfiguration? DolbyVision, string? AudioCodec = null)
+public sealed record FragmentedMp4Packaging(DolbyVisionConfiguration? DolbyVision, string? AudioCodec = null, bool ConvertsProfileSeven = false)
 {
     public static readonly FragmentedMp4Packaging Plain = new((DolbyVisionConfiguration?)null);
 
-    public static FragmentedMp4Packaging Of(PlaybackDecisionVM decision) =>
-        new(decision.DolbyVision, PlaybackArguments.CopiesAudio(decision) ? decision.SourceAudioCodec : decision.TargetAudioCodec.ToString());
+    public static FragmentedMp4Packaging Of(PlaybackDecisionVM decision)
+    {
+        var audioCodec = PlaybackArguments.CopiesAudio(decision) ? decision.SourceAudioCodec : decision.TargetAudioCodec.ToString();
+        if (decision.ConvertsDolbyVisionProfile7 && decision.DolbyVision is { } source && ProfileSevenConversion.Converts(source))
+        {
+            return new(ProfileSevenConversion.Delivered(source), audioCodec, ConvertsProfileSeven: true);
+        }
+        return new(decision.DolbyVision, audioCodec);
+    }
 }
 
 public static class FragmentedMp4Segments
@@ -95,6 +102,7 @@ public static class FragmentedMp4Segments
             var producedSegment = Path.Combine(workDirectory, "segment0.m4s");
             var producedInit = Path.Combine(workDirectory, "init.mp4");
             if (!File.Exists(producedSegment) || !File.Exists(producedInit)) return false;
+            if (packaging.ConvertsProfileSeven && !await ConvertProfileSevenAsync(producedInit, producedSegment, workDirectory, mediaItemId, segmentIndex, logger, cancellationToken)) return false;
 
             if (!File.Exists(initPath))
             {
@@ -115,6 +123,25 @@ public static class FragmentedMp4Segments
                 logger.LogDebug("Could not remove the fragmented MP4 work folder {Folder}.", workDirectory);
             }
         }
+    }
+
+    private static async Task<bool> ConvertProfileSevenAsync(string initPath, string segmentPath, string workDirectory, Guid mediaItemId, int segmentIndex, ILogger logger, CancellationToken cancellationToken)
+    {
+        var init = await File.ReadAllBytesAsync(initPath, cancellationToken);
+        var segment = await File.ReadAllBytesAsync(segmentPath, cancellationToken);
+        var converted = await ProfileSevenConversion.ConvertAsync(init, segment, workDirectory, logger, cancellationToken);
+        if (converted is null)
+        {
+            converted = ProfileSevenConversion.WithoutDolbyVision(init, segment);
+            if (converted is null)
+            {
+                logger.LogWarning("Segment {Segment} of {MediaItemId} could not be read to rewrite its Dolby Vision profile 7 as 8.1.", segmentIndex, mediaItemId);
+                return false;
+            }
+            logger.LogWarning("Segment {Segment} of {MediaItemId} could not have its Dolby Vision profile 7 rewritten as 8.1; it goes out with its HDR10 picture only.", segmentIndex, mediaItemId);
+        }
+        await File.WriteAllBytesAsync(segmentPath, converted, cancellationToken);
+        return true;
     }
 
     private static async Task AddDolbyVisionAsync(string initPath, DolbyVisionConfiguration dolbyVision, ILogger logger, CancellationToken cancellationToken)

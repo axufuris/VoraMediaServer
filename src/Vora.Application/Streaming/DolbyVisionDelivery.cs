@@ -22,6 +22,12 @@ public static class DolbyVisionDelivery
     public static bool Decodes(ClientDevice client, string? hdrType, int? profile) =>
         ProfileOf(hdrType, profile) is { } known && DecoderProfiles(client).Contains(known);
 
+    public static bool DecodesOnlyAsProfileEight(ClientDevice client, string? hdrType, int? profile)
+    {
+        var decoder = DecoderProfiles(client);
+        return ProfileOf(hdrType, profile) == 7 && !decoder.Contains(7) && decoder.Contains(8);
+    }
+
     public static string Delivered(string? hdrType, bool showsDolbyVision)
     {
         if (string.IsNullOrWhiteSpace(hdrType)) return "SDR";

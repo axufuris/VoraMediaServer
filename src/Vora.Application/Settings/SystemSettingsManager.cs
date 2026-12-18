@@ -158,6 +158,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.BackgroundX264Preset = request.BackgroundX264Preset;
         settings.EnableHdrToneMapping = request.EnableHdrToneMapping;
         settings.PreserveHdrInTranscodes = request.PreserveHdrInTranscodes;
+        settings.ConvertDolbyVisionProfile7 = request.ConvertDolbyVisionProfile7;
         settings.DisableVideoTranscoding = request.DisableVideoTranscoding;
         settings.UseHardwareAcceleration = request.UseHardwareAcceleration;
         settings.UseHardwareEncoding = request.UseHardwareEncoding;

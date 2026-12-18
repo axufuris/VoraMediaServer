@@ -8,6 +8,7 @@ public static class ToolPaths
     private static readonly Lazy<string> FfprobePath = new(() => Find("ffprobe"));
     private static readonly Lazy<string> ComskipPath = new(() => Find("comskip"));
     private static readonly Lazy<string> FpcalcPath = new(() => Find("fpcalc"));
+    private static readonly Lazy<string> DoviToolPath = new(() => Find("dovi_tool"));
 
     public static string Ffmpeg => FfmpegPath.Value;
 
@@ -16,6 +17,8 @@ public static class ToolPaths
     public static string Comskip => ComskipPath.Value;
 
     public static string Fpcalc => FpcalcPath.Value;
+
+    public static string DoviTool => DoviToolPath.Value;
 
     internal static string Find(string tool, bool windows, string appFolder, Func<string, bool> fileExists)
     {

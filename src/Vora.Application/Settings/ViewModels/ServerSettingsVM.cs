@@ -52,6 +52,7 @@ public class ServerSettingsVM
     public int BackgroundX264Preset { get; set; } = 2;
     public bool EnableHdrToneMapping { get; set; } = true;
     public bool PreserveHdrInTranscodes { get; set; } = true;
+    public bool ConvertDolbyVisionProfile7 { get; set; } = true;
     public bool DisableVideoTranscoding { get; set; }
     public bool UseHardwareAcceleration { get; set; } = true;
     public bool UseHardwareEncoding { get; set; } = true;
@@ -141,6 +142,7 @@ public class ServerSettingsVM
             BackgroundX264Preset = s.BackgroundX264Preset,
             EnableHdrToneMapping = s.EnableHdrToneMapping,
             PreserveHdrInTranscodes = s.PreserveHdrInTranscodes,
+            ConvertDolbyVisionProfile7 = s.ConvertDolbyVisionProfile7,
             DisableVideoTranscoding = s.DisableVideoTranscoding,
             UseHardwareAcceleration = s.UseHardwareAcceleration,
             UseHardwareEncoding = s.UseHardwareEncoding,

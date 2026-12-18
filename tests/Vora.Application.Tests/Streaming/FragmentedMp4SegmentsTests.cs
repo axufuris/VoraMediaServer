@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Vora.Application.Streaming;
+using Vora.Transcoding;
 using Xunit;
 
 namespace Vora.Application.Tests.Streaming;
@@ -83,6 +84,39 @@ public class FragmentedMp4SegmentsTests : IDisposable
         record.Should().Contain("codec_tag_string=hvc1").And.Contain("dv_profile=8").And.Contain("dv_level=6")
             .And.Contain("dv_bl_signal_compatibility_id=1").And.Contain("el_present_flag=0");
         (await RunAsync("ffmpeg", "-v", "error", "-i", joined, "-f", "null", "-")).Should().BeEmpty("the patched init segment still decodes");
+    }
+
+    [Fact]
+    public async Task A_profile_7_segment_goes_out_as_profile_8_1_without_its_enhancement_layer_at_the_same_times()
+    {
+        Assert.SkipUnless(await ProfileSevenConversion.ToolRunsAsync(), "dovi_tool is not available.");
+        var id = Guid.NewGuid();
+        var transportStream = Path.Combine(_directory, $"{id}_1.ts");
+        Assert.SkipUnless(await ProfileSevenTransportStreamAsync(transportStream), "ffmpeg is not available.");
+
+        var packaging = new FragmentedMp4Packaging(ProfileSevenConversion.Delivered(new DolbyVisionConfiguration(7, 6, 6, EnhancementLayerPresent: true)), "aac", ConvertsProfileSeven: true);
+        var log = new CollectingLogger();
+        (await FragmentedMp4Segments.EnsureAsync(_directory, id, 1, packaging, log, CancellationToken.None)).Should().BeTrue(string.Join(" | ", log.Messages));
+        log.Messages.Should().BeEmpty();
+
+        var joined = await JoinedWithInitAsync(id, 1);
+        var record = await RunAsync("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+            "stream=codec_tag_string:stream_side_data=dv_profile,dv_bl_signal_compatibility_id,el_present_flag", "-of", "default=nw=1", joined);
+        record.Should().Contain("codec_tag_string=hvc1").And.Contain("dv_profile=8").And.Contain("dv_bl_signal_compatibility_id=1").And.Contain("el_present_flag=0");
+        (await RunAsync("ffmpeg", "-v", "error", "-i", joined, "-f", "null", "-")).Should().BeEmpty("the rewritten segment decodes");
+        foreach (var stream in new[] { "v:0", "a:0" })
+        {
+            (await PresentationTimesAsync(joined, stream)).Should().Equal(await PresentationTimesAsync(transportStream, stream), (packaged, original) => Math.Abs(packaged - original) < 0.001);
+        }
+
+        var video = Path.Combine(_directory, "converted.hevc");
+        var rpus = Path.Combine(_directory, "converted.rpu");
+        await RunAsync("ffmpeg", "-v", "error", "-y", "-i", joined, "-map", "0:v:0", "-c", "copy", "-bsf:v", "hevc_mp4toannexb", "-f", "hevc", video);
+        var types = DolbyVisionRpus.ReadRpuFile(await File.ReadAllBytesAsync(video)).Select(nal => (nal[0] >> 1) & 0x3F).ToList();
+        types.Count(type => type == DolbyVisionRpus.RpuNalType).Should().Be(12);
+        types.Should().NotContain(DolbyVisionRpus.EnhancementLayerNalType);
+        await RunAsync(ToolPaths.DoviTool, "extract-rpu", video, "-o", rpus);
+        (await RunAsync(ToolPaths.DoviTool, "info", "-i", rpus, "--summary")).Should().Contain("Frames: 12").And.Contain("Profile: 8");
     }
 
     [Fact]
@@ -168,6 +202,22 @@ public class FragmentedMp4SegmentsTests : IDisposable
             .Select(line => double.Parse(line.TrimEnd(','), CultureInfo.InvariantCulture))
             .Order()
             .ToList();
+    }
+
+    private async Task<bool> ProfileSevenTransportStreamAsync(string path)
+    {
+        var fixtures = Path.Combine(AppContext.BaseDirectory, "Streaming", "Fixtures");
+        var source = Path.Combine(_directory, "profile7.mp4");
+        await File.WriteAllBytesAsync(source, [.. await File.ReadAllBytesAsync(Path.Combine(fixtures, "profile7-init.mp4")), .. await File.ReadAllBytesAsync(Path.Combine(fixtures, "profile7-segment.m4s"))]);
+        try
+        {
+            await RunAsync("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", source, "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", "-f", "mpegts", path);
+            return File.Exists(path) && new FileInfo(path).Length > 0;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private async Task<bool> CutFlacIntoNutSegmentsAsync(Guid id)

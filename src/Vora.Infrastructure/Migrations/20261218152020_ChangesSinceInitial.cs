@@ -740,11 +740,17 @@ BEGIN
         ALTER TABLE ""InvitationTickets"" ADD CONSTRAINT ""FK_InvitationTickets_AccessTemplates_AccessTemplateId"" FOREIGN KEY (""AccessTemplateId"") REFERENCES ""AccessTemplates"" (""Id"") ON DELETE SET NULL;
     END IF;
 END $$;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""ConvertDolbyVisionProfile7"" boolean NOT NULL DEFAULT TRUE;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""ConvertDolbyVisionProfile7"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""Users"" DROP CONSTRAINT IF EXISTS ""FK_Users_AccessTemplates_AccessTemplateId"";
 ALTER TABLE ""InvitationTickets"" DROP CONSTRAINT IF EXISTS ""FK_InvitationTickets_AccessTemplates_AccessTemplateId"";

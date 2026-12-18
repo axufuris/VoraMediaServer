@@ -35,7 +35,7 @@ public class StreamSessionAddressTests
         _repository.GetNowPlayingSessionsAsync(Arg.Any<DateTime>()).Returns([]);
         _repository.GetMediaExtraAsync(_extraId).Returns(new Vora.Domain.Entities.Media.MediaExtra { Id = _extraId, MediaItemId = _mediaId });
         _repository.GetExtraStreamInfoAsync(_extraId).Returns(stream);
-        _settings.GetSettingsAsync().Returns(new ServerSetting { MaxRemoteStreamBitrateMbps = 8 });
+        _settings.GetSettingsAsync().Returns(new ServerSetting { MaxRemoteStreamBitrateMbps = 8, ConvertDolbyVisionProfile7 = false });
         _decisions.DetermineBestPathAsync(default!, default!, default, default!).ReturnsForAnyArgs(new StreamDecisionDto());
         _locations.ResolveAsync(HotelAddress, Arg.Any<string?>()).Returns("Denver, CO, US");
     }

@@ -33,6 +33,11 @@ Get-ChildItem -LiteralPath $tools -Directory | ForEach-Object {
     Remove-Item -LiteralPath $_.FullName -Recurse -Force
 }
 
+$doviToolZip = Get-VerifiedDownload 'dovi_tool' $deps.doviTool $Downloads
+Expand-ZipEntries -Zip $doviToolZip -Destination $tools -Keep { param($name) $name -eq 'dovi_tool.exe' }
+New-Item -ItemType Directory -Force -Path (Join-Path $licenses 'dovi_tool') | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices\dovi_tool-LICENSE.txt') -Destination (Join-Path $licenses 'dovi_tool\LICENSE.txt')
+
 $comskipZip = Get-VerifiedDownload 'comskip' $deps.comskip $Downloads
 Expand-ZipEntries -Zip $comskipZip -Destination $tools -Keep { param($name) $name -eq 'comskip.exe' }
 Expand-ZipEntries -Zip $comskipZip -Destination (Join-Path $licenses 'comskip') -Keep { param($name) $name -eq 'readme.txt' }

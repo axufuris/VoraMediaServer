@@ -79,6 +79,13 @@ public class FFmpegTranscodeService : ITranscodeService
             await ReadDolbyVisionAsync(sourceFilePath, decision, cancellationToken);
         }
 
+        if (decision.FragmentedMp4 && HlsSegmentFormat.KeepsDolbyVision(decision) && ProfileSevenConversion.Converts(decision.DolbyVision))
+        {
+            decision.ConvertsDolbyVisionProfile7 = settings.ConvertDolbyVisionProfile7 && await ProfileSevenConversion.ToolRunsAsync();
+            if (decision.ConvertsDolbyVisionProfile7) _logger.LogInformation("{MediaItemId} keeps Dolby Vision in HLS rewritten from profile 7 to 8.1.", decision.MediaItemId);
+            else _logger.LogInformation("{MediaItemId} keeps Dolby Vision profile 7 in HLS as it is: converting it to 8.1 is off, or dovi_tool does not run.", decision.MediaItemId);
+        }
+
         var targetDir = string.IsNullOrWhiteSpace(settings.TranscoderTempDirectory) ? outputDirectory : TranscodeFolder.Resolve(settings.TranscoderTempDirectory);
         if (!Directory.Exists(targetDir)) Directory.CreateDirectory(targetDir);
 

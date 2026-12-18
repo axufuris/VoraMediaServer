@@ -4,6 +4,7 @@
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.8" />
     <None Update="Metadata\Fixtures\**\*.nfo" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Scanner\tvshowregex-cases.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Streaming\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

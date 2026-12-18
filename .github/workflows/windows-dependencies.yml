@@ -2,7 +2,7 @@ name: Windows dependencies
 
 # Looks for new releases of what the Windows installers bundle
 # (installer/windows/dependencies.json: PostgreSQL, pgvector, jellyfin-ffmpeg,
-# comskip, fpcalc, the Visual C++ runtime and Inno Setup). Dependabot cannot
+# comskip, fpcalc, dovi_tool, the Visual C++ runtime and Inno Setup). Dependabot cannot
 # read a downloaded zip, so this does its job: when something is newer it pins
 # the new version with its SHA-256, builds and checks the bundle, runs every
 # test against it, pushes the windows-dependencies branch and opens or updates
