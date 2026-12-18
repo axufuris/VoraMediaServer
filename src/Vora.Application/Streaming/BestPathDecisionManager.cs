@@ -10,7 +10,7 @@ namespace Vora.Application.Streaming;
 
 public interface IBestPathDecisionManager
 {
-    Task<StreamDecisionDto> DetermineBestPathAsync(ClientDevice client, MediaStreamInfoDto mediaItem, int maxAllowedBandwidthKbps, string bandwidthLimitSource, Guid? requestedVideoId = null, Guid? requestedAudioId = null, Guid? requestedSubtitleId = null, int requestedMaxResolution = 0, Guid? requestedMediaPartId = null, AudioOutputRequest? audioOutput = null, IReadOnlyCollection<string>? hlsVideoCodecs = null, ProfileTitlePlaybackChoice? remembered = null, TrackPreferences? preferences = null, int requestedMaxWidth = 0, DisplayHint? display = null, bool gpuEncodesHdr = false, bool hlsDolbyVision = false);
+    Task<StreamDecisionDto> DetermineBestPathAsync(ClientDevice client, MediaStreamInfoDto mediaItem, int maxAllowedBandwidthKbps, string bandwidthLimitSource, Guid? requestedVideoId = null, Guid? requestedAudioId = null, Guid? requestedSubtitleId = null, int requestedMaxResolution = 0, Guid? requestedMediaPartId = null, AudioOutputRequest? audioOutput = null, IReadOnlyCollection<string>? hlsVideoCodecs = null, ProfileTitlePlaybackChoice? remembered = null, TrackPreferences? preferences = null, int requestedMaxWidth = 0, DisplayHint? display = null, bool gpuEncodesHdr = false, bool hlsDolbyVision = false, IReadOnlyCollection<string>? hlsAudioCodecs = null);
 }
 
 public class BestPathDecisionManager : IBestPathDecisionManager
@@ -23,6 +23,8 @@ public class BestPathDecisionManager : IBestPathDecisionManager
     }
 
     private const int ConvertedVideoPenaltyWhenAnotherVersionMayPlayUntouched = 25000;
+    private static string CopiesAudioIntoFragmentedMp4(string codec) => $"Audio: '{codec}' is copied into the HLS stream, which goes out as fragmented MP4.";
+
     private const string KeepsDolbyVisionInHls = "Dolby Vision: Kept in the HLS stream, which goes out as fragmented MP4 marked as Dolby Vision.";
 
     private class StreamOption
@@ -36,18 +38,18 @@ public class BestPathDecisionManager : IBestPathDecisionManager
         public StreamOptionLogDto? Log { get; set; }
     }
 
-    public async Task<StreamDecisionDto> DetermineBestPathAsync(ClientDevice client, MediaStreamInfoDto mediaItem, int maxAllowedBandwidthKbps, string bandwidthLimitSource, Guid? requestedVideoId = null, Guid? requestedAudioId = null, Guid? requestedSubtitleId = null, int requestedMaxResolution = 0, Guid? requestedMediaPartId = null, AudioOutputRequest? audioOutput = null, IReadOnlyCollection<string>? hlsVideoCodecs = null, ProfileTitlePlaybackChoice? remembered = null, TrackPreferences? preferences = null, int requestedMaxWidth = 0, DisplayHint? display = null, bool gpuEncodesHdr = false, bool hlsDolbyVision = false)
+    public async Task<StreamDecisionDto> DetermineBestPathAsync(ClientDevice client, MediaStreamInfoDto mediaItem, int maxAllowedBandwidthKbps, string bandwidthLimitSource, Guid? requestedVideoId = null, Guid? requestedAudioId = null, Guid? requestedSubtitleId = null, int requestedMaxResolution = 0, Guid? requestedMediaPartId = null, AudioOutputRequest? audioOutput = null, IReadOnlyCollection<string>? hlsVideoCodecs = null, ProfileTitlePlaybackChoice? remembered = null, TrackPreferences? preferences = null, int requestedMaxWidth = 0, DisplayHint? display = null, bool gpuEncodesHdr = false, bool hlsDolbyVision = false, IReadOnlyCollection<string>? hlsAudioCodecs = null)
     {
         var settings = await _settingsRepo.GetSettingsAsync();
         if (client.RendersImageSubtitles == true)
         {
-            var drawnByClient = Decide(settings, clientDrawsImageSubtitles: true, client, mediaItem, maxAllowedBandwidthKbps, bandwidthLimitSource, requestedVideoId, requestedAudioId, requestedSubtitleId, requestedMaxResolution, requestedMediaPartId, audioOutput, hlsVideoCodecs, remembered, preferences, requestedMaxWidth, display, gpuEncodesHdr, hlsDolbyVision);
+            var drawnByClient = Decide(settings, clientDrawsImageSubtitles: true, client, mediaItem, maxAllowedBandwidthKbps, bandwidthLimitSource, requestedVideoId, requestedAudioId, requestedSubtitleId, requestedMaxResolution, requestedMediaPartId, audioOutput, hlsVideoCodecs, remembered, preferences, requestedMaxWidth, display, gpuEncodesHdr, hlsDolbyVision, hlsAudioCodecs);
             if (!drawnByClient.LeftAnImageSubtitleToTheClient || drawnByClient.Decision.Strategy == StreamStrategy.DirectPlay) return drawnByClient.Decision;
         }
-        return Decide(settings, clientDrawsImageSubtitles: false, client, mediaItem, maxAllowedBandwidthKbps, bandwidthLimitSource, requestedVideoId, requestedAudioId, requestedSubtitleId, requestedMaxResolution, requestedMediaPartId, audioOutput, hlsVideoCodecs, remembered, preferences, requestedMaxWidth, display, gpuEncodesHdr, hlsDolbyVision).Decision;
+        return Decide(settings, clientDrawsImageSubtitles: false, client, mediaItem, maxAllowedBandwidthKbps, bandwidthLimitSource, requestedVideoId, requestedAudioId, requestedSubtitleId, requestedMaxResolution, requestedMediaPartId, audioOutput, hlsVideoCodecs, remembered, preferences, requestedMaxWidth, display, gpuEncodesHdr, hlsDolbyVision, hlsAudioCodecs).Decision;
     }
 
-    private static (StreamDecisionDto Decision, bool LeftAnImageSubtitleToTheClient) Decide(ServerSetting settings, bool clientDrawsImageSubtitles, ClientDevice client, MediaStreamInfoDto mediaItem, int maxAllowedBandwidthKbps, string bandwidthLimitSource, Guid? requestedVideoId, Guid? requestedAudioId, Guid? requestedSubtitleId, int requestedMaxResolution, Guid? requestedMediaPartId, AudioOutputRequest? audioOutput, IReadOnlyCollection<string>? hlsVideoCodecs, ProfileTitlePlaybackChoice? remembered, TrackPreferences? preferences, int requestedMaxWidth, DisplayHint? display, bool gpuEncodesHdr, bool hlsDolbyVision)
+    private static (StreamDecisionDto Decision, bool LeftAnImageSubtitleToTheClient) Decide(ServerSetting settings, bool clientDrawsImageSubtitles, ClientDevice client, MediaStreamInfoDto mediaItem, int maxAllowedBandwidthKbps, string bandwidthLimitSource, Guid? requestedVideoId, Guid? requestedAudioId, Guid? requestedSubtitleId, int requestedMaxResolution, Guid? requestedMediaPartId, AudioOutputRequest? audioOutput, IReadOnlyCollection<string>? hlsVideoCodecs, ProfileTitlePlaybackChoice? remembered, TrackPreferences? preferences, int requestedMaxWidth, DisplayHint? display, bool gpuEncodesHdr, bool hlsDolbyVision, IReadOnlyCollection<string>? hlsAudioCodecs)
     {
         var trackPreferences = preferences ?? TrackPreferences.Automatic;
         var subtitlePreference = trackPreferences.SubtitlesOn(settings);
@@ -191,9 +193,11 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     reasons.Add($"Video Transcode: Track resolution ({FrameText(sourceSize)}) exceeds what the client plays ({playbackBox.Width}x{playbackBox.Height}).");
                 }
 
+                bool audioRidesInFragmentedMp4 = AudioPlayback.RidesInFragmentedMp4(audioCodec, hlsAudioCodecs);
                 bool audioUnsupportedInHls = !needsAudioTranscode
                     && (needsVideoTranscode || needsRemux)
-                    && !AudioPlayback.CanCopyToHls(audioCodec);
+                    && !AudioPlayback.CanCopyToHls(audioCodec)
+                    && !(audioRidesInFragmentedMp4 && !needsVideoTranscode);
                 needsAudioTranscode |= audioUnsupportedInHls;
 
                 bool videoReencodedForHls = !needsVideoTranscode
@@ -205,6 +209,11 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     && onlyDolbyVisionRenders
                     && !dolbyVisionInHls;
                 needsVideoTranscode |= videoReencodedForHls || dolbyVisionLostInHls;
+                if (needsVideoTranscode && audioRidesInFragmentedMp4 && !needsAudioTranscode)
+                {
+                    audioUnsupportedInHls = true;
+                    needsAudioTranscode = true;
+                }
                 bool videoConvertsForItself = codecUnsupported || exceedsBandwidth || hdrNotRenderable || bitDepthTooHigh || exceedsClientSize || videoReencodedForHls || dolbyVisionLostInHls;
 
                 var conversion = audioLimits.ConversionOf(trackChannels, clientPlaysDolbyDigital);
@@ -282,6 +291,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
 
                         if (needsAudioDownmix) reasons.Add($"Audio Transcode: Downmix required ({trackChannels}ch > {audioLimits.Hard}ch).");
                         else if (audioCodecUnsupported) reasons.Add($"Audio Transcode: '{audioCodec}' unsupported.");
+                        else if (audioRidesInFragmentedMp4) reasons.Add($"Audio Transcode: '{audioCodec}' is copied into HLS only beside copied video, and the video is converted.");
                         else reasons.Add($"Audio Transcode: '{audioCodec}' cannot be copied to HLS MPEG-TS.");
 
                         currentScore += AudioPlayback.ConversionPenalty;
@@ -291,6 +301,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                         option.Decision.AudioStrategy = "DirectStream";
                         option.Decision.TargetAudioCodec = audioCodec;
                         reasons.Add("Audio Direct Stream: Supported.");
+                        if (audioRidesInFragmentedMp4) reasons.Add(CopiesAudioIntoFragmentedMp4(audioCodec));
                     }
                 }
                 else if (needsRemux)
@@ -305,6 +316,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     if (appleRefusesSampleEntry) reasons.Add($"Remux: Apple players refuse HEVC marked '{videoTrack.CodecTag}' in MP4. Copying it to HLS, marked 'hvc1'.");
                     if (serverDeliversTrack) reasons.Add("Audio Direct Stream: Copying the selected track to HLS because this client cannot switch tracks.");
                     if (dolbyVisionInHls) reasons.Add(KeepsDolbyVisionInHls);
+                    if (audioRidesInFragmentedMp4) reasons.Add(CopiesAudioIntoFragmentedMp4(audioCodec));
                     currentScore += AudioPlayback.RemuxPenalty;
                 }
                 else

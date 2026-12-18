@@ -2,13 +2,16 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Tests.Streaming.Matrix;
 
-public sealed record MatrixClient(string Name, string DeviceType, string[] Video, string[] Audio, string[] Containers, int Speakers, int MaxHeight, string[]? Hdr, int BitDepth, bool SwitchesTracks = false, bool OldApp = false, string[]? HlsVideo = null, int Display = 0, int[]? DvProfiles = null, bool HlsDolbyVision = false)
+public sealed record MatrixClient(string Name, string DeviceType, string[] Video, string[] Audio, string[] Containers, int Speakers, int MaxHeight, string[]? Hdr, int BitDepth, bool SwitchesTracks = false, bool OldApp = false, string[]? HlsVideo = null, int Display = 0, int[]? DvProfiles = null, bool HlsDolbyVision = false, string[]? HlsAudio = null)
 {
     public bool IsBrowser => DeviceType == "Browser";
 
     public bool IsApple => DeviceType is "iPhone" or "iPad" or "Mac" or "Apple TV";
 
     public bool HlsCarries(string videoCodec) => (HlsVideo ?? (IsBrowser ? ["h264"] : ["h264", "hevc", "mpeg2video"])).Contains(videoCodec);
+
+    public bool HlsCopiesAudio(string audioCodec, bool videoCopied) =>
+        audioCodec is "aac" or "mp3" or "ac3" or "eac3" || (videoCopied && audioCodec == "flac" && HlsAudio?.Contains(audioCodec) == true);
 
     public int OlderSingleValue(int pick) => pick > 0 ? Math.Min(pick, Speakers) : Speakers;
 

@@ -23,8 +23,33 @@ public class KeyframeSegmentArgumentTests
         SelectedAudioStreamIndex = 1,
     };
 
-    private static string Build(SegmentLaunch launch) =>
-        string.Join(" ", FFmpegTranscodeService.BuildFFmpegArguments(Source, UnfinishedSegments, SegmentList, Remux(), new ServerSetting(), hardware: null, launch, PlainHost));
+    private static string Build(SegmentLaunch launch) => Build(launch, Remux());
+
+    private static string Build(SegmentLaunch launch, PlaybackDecisionVM decision) =>
+        string.Join(" ", FFmpegTranscodeService.BuildFFmpegArguments(Source, UnfinishedSegments, SegmentList, decision, new ServerSetting(), hardware: null, launch, PlainHost));
+
+    private static PlaybackDecisionVM FlacRemux(bool copiesIntoFragmentedMp4)
+    {
+        var decision = Remux();
+        decision.SourceAudioCodec = "flac";
+        decision.CopiesFragmentedMp4Audio = copiesIntoFragmentedMp4;
+        return decision;
+    }
+
+    [Fact]
+    public void FLAC_copied_into_fragmented_MP4_is_cut_into_NUT_segments_which_keep_it()
+    {
+        Build(Plan.LaunchAt(0), FlacRemux(copiesIntoFragmentedMp4: true))
+            .Should().Contain("-c:v copy -c:a copy").And.Contain("-f segment -segment_format nut -segment_times");
+    }
+
+    [Fact]
+    public void FLAC_not_bound_for_fragmented_MP4_is_converted_and_cut_into_MPEG_TS()
+    {
+        var arguments = Build(Plan.LaunchAt(0), FlacRemux(copiesIntoFragmentedMp4: false));
+
+        arguments.Should().NotContain("-c:a copy").And.Contain("-segment_format mpegts");
+    }
 
     [Fact]
     public void Copied_video_from_the_start_is_cut_just_before_each_planned_keyframe()

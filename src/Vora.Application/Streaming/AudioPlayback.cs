@@ -61,6 +61,9 @@ public static class AudioPlayback
 
     public static bool CanCopyToHls(string? codec) => HlsAudio.CanCopy(codec);
 
+    public static bool RidesInFragmentedMp4(string? codec, IReadOnlyCollection<string>? hlsAudioCodecs) =>
+        HlsAudio.OnlyInFragmentedMp4(codec) && hlsAudioCodecs?.Contains(codec ?? "", StringComparer.OrdinalIgnoreCase) == true;
+
     public static int QualityRank(string? codec) => codec?.ToLowerInvariant() switch
     {
         "truehd" => 6,

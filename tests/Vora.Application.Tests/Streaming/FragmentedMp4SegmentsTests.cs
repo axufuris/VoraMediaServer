@@ -86,6 +86,23 @@ public class FragmentedMp4SegmentsTests : IDisposable
     }
 
     [Fact]
+    public async Task FLAC_cut_into_NUT_segments_beside_H264_becomes_fLaC_in_fragmented_MP4_and_keeps_its_times()
+    {
+        var id = Guid.NewGuid();
+        Assert.SkipUnless(await CutFlacIntoNutSegmentsAsync(id), "ffmpeg with libx264 and flac is not available.");
+
+        var log = new CollectingLogger();
+        (await FragmentedMp4Segments.EnsureAsync(_directory, id, 1, log, CancellationToken.None)).Should().BeTrue(string.Join(" | ", log.Messages));
+
+        var joined = await JoinedWithInitAsync(id, 1);
+        var tags = await RunAsync("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_tag_string", "-of", "csv=p=0", joined);
+        tags.Should().Contain("h264,avc1").And.Contain("flac,fLaC").And.NotContain("hvc1");
+        (await PresentationTimesAsync(joined, "a:0")).First().Should().BeApproximately(2.0, 0.1);
+        (await PresentationTimesAsync(joined, "v:0")).First().Should().BeApproximately(2.0, 0.1);
+        (await RunAsync("ffmpeg", "-v", "error", "-i", joined, "-f", "null", "-")).Should().BeEmpty("the segment decodes");
+    }
+
+    [Fact]
     public async Task The_init_segment_is_cut_from_the_first_segment_the_encoder_has_written()
     {
         var id = Guid.NewGuid();
@@ -151,6 +168,25 @@ public class FragmentedMp4SegmentsTests : IDisposable
             .Select(line => double.Parse(line.TrimEnd(','), CultureInfo.InvariantCulture))
             .Order()
             .ToList();
+    }
+
+    private async Task<bool> CutFlacIntoNutSegmentsAsync(Guid id)
+    {
+        try
+        {
+            await RunAsync("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24:duration=4",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+                "-c:v", "libx264", "-preset", "ultrafast", "-g", "24", "-c:a", "flac",
+                "-f", "segment", "-segment_format", "nut", "-segment_times", "2", "-reset_timestamps", "0",
+                Path.Combine(_directory, $"{id}_%d.ts"));
+            var second = Path.Combine(_directory, $"{id}_1.ts");
+            return File.Exists(second) && new FileInfo(second).Length > 0;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static Task<bool> EncodeHevcTransportStreamAsync(string path) =>

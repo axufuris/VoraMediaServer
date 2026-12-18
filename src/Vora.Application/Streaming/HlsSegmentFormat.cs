@@ -23,7 +23,10 @@ public static class HlsSegmentFormat
         outputVideo == VideoCodec.Hevc && IsApple(deviceType);
 
     public static bool UsesFragmentedMp4(string? deviceType, PlaybackDecisionVM decision) =>
-        UsesFragmentedMp4(deviceType, decision.TargetVideoCodec) || KeepsDolbyVision(decision);
+        UsesFragmentedMp4(deviceType, decision.TargetVideoCodec) || KeepsDolbyVision(decision) || CarriesFragmentedMp4Audio(decision);
+
+    public static bool CarriesFragmentedMp4Audio(PlaybackDecisionVM decision) =>
+        PlaybackArguments.CopiesVideo(decision) && PlaybackArguments.AudioCopyStrategy(decision) && HlsAudio.OnlyInFragmentedMp4(decision.SourceAudioCodec);
 
     public static bool KeepsDolbyVision(PlaybackDecisionVM decision) =>
         PlaybackArguments.CopiesVideo(decision) && DynamicRange.IsDolbyVision(decision.OutputHdrType);

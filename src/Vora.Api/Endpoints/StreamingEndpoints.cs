@@ -490,6 +490,7 @@ public static class StreamingEndpoints
         decision.SourceDurationSeconds = part?.Duration?.TotalSeconds ?? 0.0;
         decision.StartPositionSeconds = session.StartPosition;
         decision.FragmentedMp4 = HlsSegmentFormat.UsesFragmentedMp4(await streamRepo.GetSessionDeviceTypeAsync(sessionId), decision);
+        decision.CopiesFragmentedMp4Audio = HlsSegmentFormat.CarriesFragmentedMp4Audio(decision);
         var settings = await settingsRepo.GetSettingsAsync();
         var tempDir = ResolveTempDirectory(settings);
 

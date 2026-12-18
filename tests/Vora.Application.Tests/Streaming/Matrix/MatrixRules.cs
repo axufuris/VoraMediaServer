@@ -69,7 +69,10 @@ public static class MatrixRules
         Rule("Never sends more channels than the limit",
             (s, o) => o.HeardChannels > HardLimit(s)),
         Rule("Never copies audio the client cannot decode or the stream cannot carry",
-            (s, o) => !o.AudioConverted && (!s.Client.Audio.Contains(o.Heard.Codec) || (o.Strategy != StreamStrategy.DirectPlay && !CanCopyToHls(o.Heard.Codec)))),
+            (s, o) => !o.AudioConverted && (!s.Client.Audio.Contains(o.Heard.Codec) || (o.Strategy != StreamStrategy.DirectPlay && !s.Client.HlsCopiesAudio(o.Heard.Codec, videoCopied: !o.VideoConverted)))),
+        Rule("FLAC is copied into HLS only for a player that takes it there, beside copied video",
+            (s, o) => !o.AudioConverted && o.Strategy != StreamStrategy.DirectPlay && o.Heard.Codec == "flac"
+                && (o.VideoConverted || s.Client.HlsAudio?.Contains("flac") != true)),
         Rule("Audio is converted only when it has to be",
             (s, o) => o.AudioConverted && !AudioMustConvert(o.Version, o.Selected, s)),
         Rule("Audio is converted only when no other track gives the same kind of sound, stereo or surround, without converting",
@@ -120,8 +123,6 @@ public static class MatrixRules
         new(name, (scenario, outcome, _) => Task.FromResult(isBroken(scenario, outcome)));
 
     private static bool HasPick(MatrixScenario s) => s.ChannelPick > 0 && s.PicksTrackAutomatically && !s.Client.OldApp;
-
-    private static bool CanCopyToHls(string codec) => codec is "aac" or "mp3" or "ac3" or "eac3";
 
     private static string ConversionCodec(MatrixScenario s, MatrixOutcome o) =>
         !s.Client.IsBrowser && s.Client.Audio.Contains("ac3") && Math.Min(o.Selected.Channels, Wanted(s)) > 2 ? "ac3" : "aac";
@@ -223,7 +224,11 @@ public static class MatrixRules
 
     private static bool AudioMustConvert(MatrixVersion version, MatrixTrack track, MatrixScenario s) =>
         !AudioPlaysAsIs(track, s)
-        || ((!VideoPlaysAsIs(version, s) || NeedsServerStream(version, track, s)) && !CanCopyToHls(track.Codec));
+        || ((!VideoPlaysAsIs(version, s) || NeedsServerStream(version, track, s))
+            && !s.Client.HlsCopiesAudio(track.Codec, videoCopied: VideoPlaysAsIs(version, s) && !VideoReencodedInHls(version, s)));
+
+    private static bool VideoReencodedInHls(MatrixVersion version, MatrixScenario s) =>
+        !s.Client.HlsCarries(version.VideoCodec) || NeedsTheFile(version, s);
 
     private static bool ReencodesVideo(MatrixVersion version, MatrixTrack track, MatrixScenario s) =>
         VideoPlaysAsIs(version, s) && (!s.Client.HlsCarries(version.VideoCodec) || NeedsTheFile(version, s))

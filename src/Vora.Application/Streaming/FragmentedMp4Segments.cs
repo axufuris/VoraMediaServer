@@ -1,13 +1,17 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
 
-public sealed record FragmentedMp4Packaging(DolbyVisionConfiguration? DolbyVision)
+public sealed record FragmentedMp4Packaging(DolbyVisionConfiguration? DolbyVision, string? AudioCodec = null)
 {
     public static readonly FragmentedMp4Packaging Plain = new((DolbyVisionConfiguration?)null);
+
+    public static FragmentedMp4Packaging Of(PlaybackDecisionVM decision) =>
+        new(decision.DolbyVision, PlaybackArguments.CopiesAudio(decision) ? decision.SourceAudioCodec : decision.TargetAudioCodec.ToString());
 }
 
 public static class FragmentedMp4Segments
@@ -28,7 +32,7 @@ public static class FragmentedMp4Segments
             && Guid.TryParse(fileName.AsSpan(0, fileName.Length - suffix.Length), out mediaItemId);
     }
 
-    public static IReadOnlyList<string> Arguments(string transportStreamPath, string workDirectory, bool audioIsAac)
+    public static IReadOnlyList<string> Arguments(string transportStreamPath, string workDirectory, bool audioIsAac, bool videoIsHevc = true)
     {
         var arguments = new List<string>
         {
@@ -38,9 +42,9 @@ public static class FragmentedMp4Segments
             "-c", "copy",
         };
         if (audioIsAac) arguments.AddRange(["-bsf:a", "aac_adtstoasc"]);
+        if (videoIsHevc) arguments.AddRange(["-tag:v", "hvc1"]);
         arguments.AddRange(
         [
-            "-tag:v", "hvc1",
             "-f", "hls", "-hls_time", "3600", "-hls_playlist_type", "vod", "-hls_list_size", "0",
             "-hls_segment_type", "fmp4",
             "-hls_segment_options", "movflags=+frag_discont+skip_sidx:use_editlist=0:avoid_negative_ts=disabled",
@@ -83,8 +87,10 @@ public static class FragmentedMp4Segments
         Directory.CreateDirectory(workDirectory);
         try
         {
-            var audioIsAac = string.Equals(await AudioCodecAsync(transportStream, logger, cancellationToken), "aac", StringComparison.OrdinalIgnoreCase);
-            if (!await RunAsync(ToolPaths.Ffmpeg, Arguments(transportStream, workDirectory, audioIsAac), logger, cancellationToken)) return false;
+            var codecs = await SegmentCodecsAsync(transportStream, logger, cancellationToken);
+            var audioIsAac = string.Equals(codecs.Audio, "aac", StringComparison.OrdinalIgnoreCase);
+            var videoIsHevc = codecs.Video is null || string.Equals(codecs.Video, "hevc", StringComparison.OrdinalIgnoreCase);
+            if (!await RunAsync(ToolPaths.Ffmpeg, Arguments(transportStream, workDirectory, audioIsAac, videoIsHevc), logger, cancellationToken)) return false;
 
             var producedSegment = Path.Combine(workDirectory, "segment0.m4s");
             var producedInit = Path.Combine(workDirectory, "init.mp4");
@@ -139,13 +145,26 @@ public static class FragmentedMp4Segments
         }
     }
 
-    internal static string? FirstLine(string output) =>
-        output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+    internal static SegmentCodecs ReadCodecs(string output)
+    {
+        string? video = null, audio = null;
+        foreach (var line in output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = line.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var name = fields.FirstOrDefault(field => field is not ("video" or "audio"));
+            if (name is null) continue;
+            if (fields.Contains("video")) video ??= name;
+            else if (fields.Contains("audio")) audio ??= name;
+        }
+        return new SegmentCodecs(video, audio);
+    }
 
-    private static async Task<string?> AudioCodecAsync(string transportStreamPath, ILogger logger, CancellationToken cancellationToken)
+    internal sealed record SegmentCodecs(string? Video, string? Audio);
+
+    private static async Task<SegmentCodecs> SegmentCodecsAsync(string transportStreamPath, ILogger logger, CancellationToken cancellationToken)
     {
         var info = new ProcessStartInfo { FileName = ToolPaths.Ffprobe, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var argument in new[] { "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", transportStreamPath })
+        foreach (var argument in new[] { "-v", "error", "-show_entries", "stream=codec_name,codec_type", "-of", "csv=p=0", transportStreamPath })
         {
             info.ArgumentList.Add(argument);
         }
@@ -153,15 +172,15 @@ public static class FragmentedMp4Segments
         try
         {
             using var process = Process.Start(info);
-            if (process is null) return null;
+            if (process is null) return new SegmentCodecs(null, null);
             var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
             await process.WaitForExitAsync(cancellationToken);
-            return FirstLine(output);
+            return ReadCodecs(output);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogDebug(ex, "Could not read the audio codec of {Segment}.", Path.GetFileName(transportStreamPath));
-            return null;
+            logger.LogDebug(ex, "Could not read the codecs of {Segment}.", Path.GetFileName(transportStreamPath));
+            return new SegmentCodecs(null, null);
         }
     }
 

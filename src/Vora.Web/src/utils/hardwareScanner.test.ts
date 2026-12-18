@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyUserCaps, detectAudioOutputChannels, detectHlsVideoCodecs, getCurrentProfileDeviceIds, getEffectiveCapabilities, scanDeviceCapabilities, scanDeviceCapabilitiesSync, type DeviceCapabilities } from './hardwareScanner';
+import { applyUserCaps, detectAudioOutputChannels, detectHlsAudioCodecs, detectHlsVideoCodecs, getCurrentProfileDeviceIds, getEffectiveCapabilities, scanDeviceCapabilities, scanDeviceCapabilitiesSync, type DeviceCapabilities } from './hardwareScanner';
 import { serverVault } from './serverVault';
 import { StorageKeys } from './storageKeys';
 
@@ -62,6 +62,32 @@ describe('audio output detection', () => {
         const capabilities = await scanDeviceCapabilities();
         expect(capabilities.playsAnyAudioLayout).toBe(true);
         expect(capabilities.canSwitchAudioTracks).toBe(false);
+    });
+});
+
+describe('audio the HLS player takes in fragmented MP4', () => {
+    const mediaSourceTaking = (supported: (type: string) => boolean) =>
+        vi.stubGlobal('MediaSource', { isTypeSupported: supported });
+
+    it('reports FLAC when Media Source takes it in MP4', async () => {
+        mediaSourceTaking(() => true);
+        expect(detectHlsAudioCodecs()).toEqual(['flac']);
+        expect((await scanDeviceCapabilities()).hlsAudioCodecs).toEqual(['flac']);
+    });
+
+    it('reports FLAC when Media Source knows it only by its sample entry name', () => {
+        mediaSourceTaking(type => !type.includes('"flac"'));
+        expect(detectHlsAudioCodecs()).toEqual(['flac']);
+    });
+
+    it('reports nothing when Media Source cannot take FLAC in MP4', () => {
+        mediaSourceTaking(type => !type.toLowerCase().includes('flac'));
+        expect(detectHlsAudioCodecs()).toEqual([]);
+    });
+
+    it('never asks for Dolby Vision over HLS from a browser', async () => {
+        mediaSourceTaking(() => true);
+        expect((await scanDeviceCapabilities()).hlsDolbyVision).toBeUndefined();
     });
 });
 

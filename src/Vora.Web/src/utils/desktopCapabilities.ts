@@ -17,6 +17,8 @@ export const DESKTOP_DOLBY_VISION_PROFILES = [5, 8];
 
 export const DESKTOP_HLS_VIDEO_CODECS = ['h264', 'hevc', 'mpeg2video'];
 
+export const DESKTOP_HLS_AUDIO_CODECS = ['flac'];
+
 export function desktopProfile(desktop: DesktopCapabilities, ids?: ProfileDeviceIds): DeviceCapabilities {
     return {
         videoCodecs: desktop.videoCodecs,
@@ -29,6 +31,8 @@ export function desktopProfile(desktop: DesktopCapabilities, ids?: ProfileDevice
         canSwitchAudioTracks: true,
         rendersImageSubtitles: true,
         hlsVideoCodecs: DESKTOP_HLS_VIDEO_CODECS,
+        hlsAudioCodecs: DESKTOP_HLS_AUDIO_CODECS,
+        hlsDolbyVision: true,
         clientBandwidthKbps: readClientBandwidthKbps(),
         requestedClientBitrateKbps: readRequestedBitrateKbps(ids),
         requestedMaxResolution: 0,

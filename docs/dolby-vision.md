@@ -35,7 +35,7 @@ The title details (`MediaDetailsPartVideoTrackVM`), the stream info the decision
 - **Apple TV and iOS**: Apple lists no profiles; the app sends the ones Apple supports, 5 and 8, when Dolby Vision is an available HDR mode.
 - **Roku**: the profiles its `CanDecodeVideo` accepts.
 
-`hlsDolbyVision` (on each play request, `DeviceCapsDto.HlsDolbyVision`, never stored) says the player shows Dolby Vision from an HLS stream of fragmented MP4 whose init segment carries the Dolby Vision configuration. Leaving it out, as every app released before it does, keeps Dolby Vision to the file itself.
+`hlsDolbyVision` (on each play request, `DeviceCapsDto.HlsDolbyVision`, never stored) says the player shows Dolby Vision from an HLS stream of fragmented MP4 whose init segment carries the Dolby Vision configuration. Leaving it out, as every app released before it does, keeps Dolby Vision to the file itself. Vora Desktop sends it, since mpv reads the record from the init segment as it does from the file; the web app never does, because no browser's Media Source shows Dolby Vision.
 
 The clients' own direct-play checks (badges, the quality panel, track chips) follow the same rule: `decodesDolbyVision` in `utils/playbackDecision.ts` on the web.
 
