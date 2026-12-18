@@ -291,7 +291,7 @@ public class VideoThumbnailManager : IVideoThumbnailManager
         // single sprite (generated once from the group's representative); a part
         // whose runtime differs by more than the tolerance — a genuinely different
         // edit — gets its own sprite. Unknown-duration parts each get their own.
-        var cuts = GroupPartsIntoCuts(partsWithFiles);
+        var cuts = GroupPartsIntoCuts(partsWithFiles, await RuntimesAsync(partsWithFiles, cancellationToken));
         var hardwareDecoder = settings.UseHardwareAcceleration && settings.VideoThumbnailUseHardwareDecode
             ? await _hardware.ResolveAsync(settings.HardwareAccelerationType, settings.HardwareTranscodingDevice, cancellationToken)
             : null;
@@ -376,6 +376,7 @@ public class VideoThumbnailManager : IVideoThumbnailManager
         }
 
         await _mediaRepository.UpdateMediaItemAsync(item);
+        _storage.RemoveSpritesExcept(mediaItemId, item.MediaParts.Select(p => p.ThumbnailSourcePartId).OfType<Guid>().Distinct().ToList());
 
         await File.WriteAllTextAsync(_storage.GetVersionMarkerPath(mediaItemId), version);
         await _notifier.NotifyVideoThumbnailsReadyAsync(mediaItemId);
@@ -383,17 +384,28 @@ public class VideoThumbnailManager : IVideoThumbnailManager
 
     private const double ThumbnailCutToleranceSeconds = 5.0;
 
-    private static List<List<MediaPart>> GroupPartsIntoCuts(List<MediaPart> partsSortedById)
+    private async Task<Dictionary<Guid, double>> RuntimesAsync(List<MediaPart> parts, CancellationToken cancellationToken)
+    {
+        var runtimes = new Dictionary<Guid, double>();
+        foreach (var part in parts)
+        {
+            var runtime = part.Duration ?? (parts.Count > 1 ? await _generator.ProbeDurationAsync(part.FilePath, cancellationToken) : null);
+            if (runtime is { } known && known > TimeSpan.Zero) runtimes[part.Id] = known.TotalSeconds;
+        }
+        return runtimes;
+    }
+
+    internal static List<List<MediaPart>> GroupPartsIntoCuts(List<MediaPart> partsSortedById, IReadOnlyDictionary<Guid, double> runtimes)
     {
         var cuts = new List<List<MediaPart>>();
         foreach (var part in partsSortedById)
         {
-            var dur = part.Duration?.TotalSeconds ?? -1;
+            var dur = runtimes.GetValueOrDefault(part.Id, -1);
             var cut = dur < 0
                 ? null
                 : cuts.FirstOrDefault(c =>
                 {
-                    var repDur = c[0].Duration?.TotalSeconds ?? -1;
+                    var repDur = runtimes.GetValueOrDefault(c[0].Id, -1);
                     return repDur >= 0 && Math.Abs(repDur - dur) <= ThumbnailCutToleranceSeconds;
                 });
 

@@ -68,6 +68,13 @@ public sealed class StorageReferenceRepository : IStorageReferenceRepository
     public async Task<HashSet<Guid>> GetMediaPartIdsAsync(CancellationToken cancellationToken = default) =>
         (await _context.MediaParts.AsNoTracking().Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
 
+    public async Task<HashSet<Guid>> GetThumbnailSourcePartIdsAsync(CancellationToken cancellationToken = default) =>
+        (await _context.MediaParts.AsNoTracking()
+            .Where(p => p.ThumbnailSourcePartId != null)
+            .Select(p => p.ThumbnailSourcePartId ?? Guid.Empty)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+
     public async Task<SubtitleFileReferences> GetSubtitleFileReferencesAsync(CancellationToken cancellationToken = default)
     {
         var rows = await _context.MediaSubtitleTracks

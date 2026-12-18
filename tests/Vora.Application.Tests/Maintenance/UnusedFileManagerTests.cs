@@ -19,6 +19,7 @@ public sealed class UnusedFileManagerTests : IDisposable
 
     private readonly HashSet<Guid> _itemIds = new();
     private readonly HashSet<Guid> _partIds = new();
+    private readonly HashSet<Guid> _spriteOwners = new();
     private readonly Dictionary<string, HashSet<string>> _named = new(StringComparer.OrdinalIgnoreCase);
     private readonly SubtitleFileReferences _subtitles = new(new HashSet<Guid>(), new List<string>());
     private readonly List<string> _originalPosterUrls = new();
@@ -62,6 +63,7 @@ public sealed class UnusedFileManagerTests : IDisposable
         _references.FindReferencedNamesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(_named);
         _references.GetMediaItemIdsAsync(Arg.Any<CancellationToken>()).Returns(_itemIds);
         _references.GetMediaPartIdsAsync(Arg.Any<CancellationToken>()).Returns(_partIds);
+        _references.GetThumbnailSourcePartIdsAsync(Arg.Any<CancellationToken>()).Returns(_spriteOwners);
         _references.GetSubtitleFileReferencesAsync(Arg.Any<CancellationToken>()).Returns(_subtitles);
         _references.GetOriginalPosterUrlsAsync(Arg.Any<CancellationToken>()).Returns(_originalPosterUrls);
         _references.GetRecordingFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_recordings);
@@ -169,6 +171,7 @@ public sealed class UnusedFileManagerTests : IDisposable
         var gonePart = Guid.NewGuid();
         _itemIds.Add(keptItem);
         _partIds.Add(keptPart);
+        _spriteOwners.Add(keptPart);
         string Folder(Guid item) => Path.Combine(Thumbnails, item.ToString("N")[..2], item.ToString("N"));
         var keptSprite = Old(Path.Combine(Folder(keptItem), keptPart.ToString("N"), "sprite.webp"));
         var legacySprite = Old(Path.Combine(Folder(keptItem), "sprite.webp"));
@@ -188,6 +191,28 @@ public sealed class UnusedFileManagerTests : IDisposable
         File.Exists(keptSprite).Should().BeTrue();
         File.Exists(legacySprite).Should().BeTrue();
         File.Exists(stranger).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_sprite_no_part_shows_is_removed_and_one_a_sibling_still_shows_is_kept()
+    {
+        var item = Guid.NewGuid();
+        var replaced = Guid.NewGuid();
+        var deletedButShown = Guid.NewGuid();
+        _itemIds.Add(item);
+        _partIds.Add(replaced);
+        _spriteOwners.Add(deletedButShown);
+        var folder = Path.Combine(Thumbnails, item.ToString("N")[..2], item.ToString("N"));
+        var replacedSprite = Old(Path.Combine(folder, replaced.ToString("N"), "sprite.webp"), bytes: 70);
+        var shownSprite = Old(Path.Combine(folder, deletedButShown.ToString("N"), "sprite.webp"));
+
+        var scan = await _manager.ScanAsync(TestContext.Current.CancellationToken);
+        Group(scan, UnusedFileKind.ScrubThumbnails).Bytes.Should().Be(70);
+
+        await _manager.RemoveAsync(TestContext.Current.CancellationToken);
+
+        File.Exists(replacedSprite).Should().BeFalse();
+        File.Exists(shownSprite).Should().BeTrue();
     }
 
     [Fact]

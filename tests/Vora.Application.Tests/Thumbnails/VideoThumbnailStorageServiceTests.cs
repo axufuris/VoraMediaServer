@@ -61,4 +61,49 @@ public sealed class VideoThumbnailStorageServiceTests : IDisposable
         service.HasGeneratedAssets(Guid.NewGuid()).Should().BeFalse();
         _logger.ReceivedCalls().Should().ContainSingle(call => (LogLevel)call.GetArguments()[0]! == LogLevel.Error);
     }
+
+    private static void Write(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+        File.WriteAllText(path, "x");
+    }
+
+    [Fact]
+    public void Sprites_a_new_pass_replaced_are_removed_and_the_ones_parts_show_are_kept()
+    {
+        var storage = Service(new StoragePathsOptions { VideoThumbnails = Path.Combine(_root, "video-thumbnails") });
+        var item = Guid.NewGuid();
+        var shown = Guid.NewGuid();
+        var alsoShown = Guid.NewGuid();
+        var replaced = Guid.NewGuid();
+        foreach (var part in new[] { shown, alsoShown, replaced })
+        {
+            Write(storage.GetPartSpritePath(item, part));
+            Write(storage.GetPartVttPath(item, part));
+        }
+        Write(storage.GetSpritePath(item));
+        Write(storage.GetVttPath(item));
+        Write(storage.GetVersionMarkerPath(item));
+
+        storage.RemoveSpritesExcept(item, [shown, alsoShown]);
+
+        storage.HasPartAssets(item, shown).Should().BeTrue();
+        storage.HasPartAssets(item, alsoShown).Should().BeTrue();
+        Directory.Exists(Path.GetDirectoryName(storage.GetPartSpritePath(item, replaced))).Should().BeFalse();
+        File.Exists(storage.GetSpritePath(item)).Should().BeFalse();
+        File.Exists(storage.GetVttPath(item)).Should().BeFalse();
+        File.Exists(storage.GetVersionMarkerPath(item)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Nothing_is_removed_when_no_part_has_a_sprite_yet()
+    {
+        var storage = Service(new StoragePathsOptions { VideoThumbnails = Path.Combine(_root, "video-thumbnails") });
+        var item = Guid.NewGuid();
+        Write(storage.GetSpritePath(item));
+
+        storage.RemoveSpritesExcept(item, []);
+
+        File.Exists(storage.GetSpritePath(item)).Should().BeTrue();
+    }
 }

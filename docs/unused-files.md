@@ -20,7 +20,7 @@ Vora names most of what it writes under the data folder after a database id. Whe
 | --- | --- | --- |
 | `Artwork` | `StoragePaths:CustomArtwork`, top-level files only | no text in the database contains `/api/artwork/custom/{name}` or `{folder}/{name}` |
 | `ProfilePictures` | `StoragePaths:UserImages`, top-level | no text contains `/api/users/images/custom/{name}` or `{folder}/{name}` |
-| `ScrubThumbnails` | `IVideoThumbnailStorageService.RootDirectory` | `{shard}/{itemId:N}` whose item is gone, or `{itemId:N}/{partId:N}` whose part is gone |
+| `ScrubThumbnails` | `IVideoThumbnailStorageService.RootDirectory` | `{shard}/{itemId:N}` whose item is gone, or `{itemId:N}/{partId:N}` that no part's `ThumbnailSourcePartId` names (a part that is gone, or one a later pass grouped under another version; a folder a remaining sibling still shows is kept) |
 | `DownloadedSubtitles` | `SubtitleStorePath.Resolve` | its path is no track's `ExternalFilePath` and its name is no track's id |
 | `OriginalArtworkCache` | `StoragePaths:OriginalArtworkCache` | its name is not `PosterOverlayManager.OriginalArtworkCacheFileName` of any item's `OriginalPosterUrl` |
 | `SubtitleCache` | `{transcode dir}/subcache` | `{partId}_{trackId}_{fp}.vtt` / `.failed` whose part is gone |

@@ -115,7 +115,7 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
             ?? throw new InvalidOperationException($"Could not probe duration for {parameters.InputPath}");
 
         var spriteCount = Math.Max(1, (int)Math.Ceiling(duration.TotalSeconds / parameters.IntervalSeconds));
-        var spriteColumns = parameters.SpriteColumns;
+        var spriteColumns = ColumnsWithinWebpLimit(spriteCount, parameters.SpriteColumns, parameters.Width, parameters.Height);
         var spriteRows = (int)Math.Ceiling(spriteCount / (double)spriteColumns);
 
         var spriteDir = Path.GetDirectoryName(finalSpritePath)!;
@@ -254,6 +254,20 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
         await process.WaitForExitAsync(cancellationToken);
 
         return (process.ExitCode == 0, process.ExitCode, Tail(stderrBuilder.ToString(), 1000));
+    }
+
+    internal const int WebpMaxSide = 16383;
+
+    internal static int ColumnsWithinWebpLimit(int tiles, int columns, int width, int height)
+    {
+        var rowsThatFit = Math.Max(1, WebpMaxSide / height);
+        var needed = Math.Max(columns, (int)Math.Ceiling(tiles / (double)rowsThatFit));
+        if (needed * width > WebpMaxSide)
+        {
+            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                $"{tiles} thumbnails of {width}x{height} do not fit one WebP sprite of at most {WebpMaxSide}x{WebpMaxSide}; use a longer interval or smaller thumbnails."));
+        }
+        return needed;
     }
 
     private static string BuildVtt(int spriteCount, int columns, int width, int height, int intervalSeconds, string spriteFileName)
