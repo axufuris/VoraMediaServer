@@ -180,7 +180,7 @@ export default function DiscoveryDetailsPage() {
                             {details.inLibrary && <HeroChip tone="accent">In your library</HeroChip>}
                             {details.nextAirDate && <HeroChip>Next air date {formatDate(details.nextAirDate)}</HeroChip>}
                             {requestStatus === 'Pending' && <HeroChip>Request pending</HeroChip>}
-                            {requestStatus === 'Processing' && <HeroChip>Downloading</HeroChip>}
+                            {(requestStatus === 'Approved' || requestStatus === 'Processing') && <HeroChip>Requested</HeroChip>}
                             {requestStatus === 'Available' && <HeroChip tone="accent">Available in library</HeroChip>}
                         </>
                     )}
