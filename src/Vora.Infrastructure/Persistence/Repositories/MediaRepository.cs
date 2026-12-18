@@ -710,26 +710,34 @@ public partial class MediaRepository : IMediaRepository
             .Include(m => m.MediaParts)
             .FirstOrDefaultAsync(m => m.Id == mediaItemId);
 
-    public async Task<Guid?> GetThumbnailSourcePartIdAsync(Guid mediaItemId, Guid? partId)
+    public async Task<Vora.Application.Thumbnails.ThumbnailSource?> GetThumbnailSourceAsync(Guid mediaItemId, Guid? partId)
     {
         var parts = await _context.MediaParts
             .AsNoTracking()
             .Where(p => p.MediaItemId == mediaItemId && p.ThumbnailSourcePartId != null)
-            .Select(p => new { p.Id, p.ThumbnailSourcePartId })
+            .OrderBy(p => p.Id)
+            .Select(p => new
+            {
+                p.Id,
+                Source = new Vora.Application.Thumbnails.ThumbnailSource(
+                    p.ThumbnailSourcePartId ?? Guid.Empty, p.VideoThumbnailSpriteCount, p.VideoThumbnailSpriteColumns, p.VideoThumbnailWidth, p.VideoThumbnailHeight, p.VideoThumbnailIntervalSeconds)
+            })
             .ToListAsync();
 
         if (parts.Count == 0) return null;
-
-        if (partId.HasValue)
-        {
-            var match = parts.FirstOrDefault(p => p.Id == partId.Value);
-            if (match != null) return match.ThumbnailSourcePartId;
-        }
-
-        // No specific part requested (or it isn't ours) — serve a stable
-        // representative so a plain request still gets a sprite.
-        return parts.OrderBy(p => p.Id).First().ThumbnailSourcePartId;
+        return (partId is { } wanted ? parts.FirstOrDefault(p => p.Id == wanted) : null)?.Source ?? parts[0].Source;
     }
+
+    public Task<bool> AnyWithThumbnailVersionAsync(string spriteVersion) =>
+        ThumbnailVersionQuery(spriteVersion).AnyAsync();
+
+    public Task<List<Guid>> GetIdsWithThumbnailVersionAsync(string spriteVersion) =>
+        ThumbnailVersionQuery(spriteVersion).OrderBy(m => m.Id).Select(m => m.Id).ToListAsync();
+
+    private IQueryable<MediaItem> ThumbnailVersionQuery(string spriteVersion) =>
+        _context.MediaItems
+            .AsNoTracking()
+            .Where(m => m.VideoThumbnailSpriteVersion == spriteVersion && m.MediaParts.Any(p => p.ThumbnailSourcePartId != null));
 
     public async Task<List<Guid>> GetTopLevelMediaItemIdsByLibraryAsync(Guid libraryId)
     {

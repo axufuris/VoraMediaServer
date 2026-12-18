@@ -103,8 +103,7 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
 
     public async Task<VideoThumbnailGenerationResult> GenerateAsync(
         VideoThumbnailGenerationParameters parameters,
-        string finalSpritePath,
-        string finalVttPath,
+        string partDirectory,
         CancellationToken cancellationToken = default)
     {
         if (parameters.IntervalSeconds <= 0) throw new ArgumentOutOfRangeException(nameof(parameters), "IntervalSeconds must be positive");
@@ -114,65 +113,42 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
         var duration = await ProbeDurationAsync(parameters.InputPath, cancellationToken)
             ?? throw new InvalidOperationException($"Could not probe duration for {parameters.InputPath}");
 
-        var spriteCount = Math.Max(1, (int)Math.Ceiling(duration.TotalSeconds / parameters.IntervalSeconds));
-        var spriteColumns = ColumnsWithinWebpLimit(spriteCount, parameters.SpriteColumns, parameters.Width, parameters.Height);
-        var spriteRows = (int)Math.Ceiling(spriteCount / (double)spriteColumns);
-
-        var spriteDir = Path.GetDirectoryName(finalSpritePath)!;
-        Directory.CreateDirectory(spriteDir);
-
-        var tempSpritePath = finalSpritePath + ".tmp";
-        var tempVttPath = finalVttPath + ".tmp";
-
-        if (File.Exists(tempSpritePath)) File.Delete(tempSpritePath);
-        if (File.Exists(tempVttPath)) File.Delete(tempVttPath);
+        var planned = SpriteSheets.For((int)Math.Ceiling(duration.TotalSeconds / parameters.IntervalSeconds), parameters.SpriteColumns, parameters.Width, parameters.Height);
+        var building = FreshBuildingFolder(partDirectory);
+        var rowsPerFrame = planned.Count == 1 ? planned.Rows : planned.RowsPerSheet;
 
         var filter = string.Create(CultureInfo.InvariantCulture,
-            $"fps=1/{parameters.IntervalSeconds},scale={parameters.Width}:{parameters.Height}:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad={parameters.Width}:{parameters.Height}:(ow-iw)/2:(oh-ih)/2:color=black,tile={spriteColumns}x{spriteRows}");
+            $"fps=1/{parameters.IntervalSeconds},scale={parameters.Width}:{parameters.Height}:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad={parameters.Width}:{parameters.Height}:(ow-iw)/2:(oh-ih)/2:color=black,tile={planned.Columns}x{rowsPerFrame}");
 
         var ignoreCoverImages = await CoverImageStreams.ProbeIgnoreArgumentsAsync(parameters.InputPath, _logger, cancellationToken);
-        var (ok, exitCode, stderrTail) = await RunSpriteProcessAsync(parameters, filter, tempSpritePath, ignoreCoverImages, parameters.HardwareDecoder, cancellationToken);
+        var output = Path.Combine(building, "sheet-%d.webp");
+        var (ok, exitCode, stderrTail) = await RunSpriteProcessAsync(parameters, filter, output, ignoreCoverImages, parameters.HardwareDecoder, cancellationToken);
 
-        if ((!ok || !File.Exists(tempSpritePath)) && parameters.HardwareDecoder is not null && !cancellationToken.IsCancellationRequested)
+        if ((!ok || !File.Exists(SheetIn(building, 0))) && parameters.HardwareDecoder is not null && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning("Hardware-accelerated sprite generation failed for {Input}; retrying in software.", parameters.InputPath);
-            (ok, exitCode, stderrTail) = await RunSpriteProcessAsync(parameters, filter, tempSpritePath, ignoreCoverImages, hardware: null, cancellationToken);
+            building = FreshBuildingFolder(partDirectory);
+            (ok, exitCode, stderrTail) = await RunSpriteProcessAsync(parameters, filter, output, ignoreCoverImages, hardware: null, cancellationToken);
         }
 
-        if (!ok || !File.Exists(tempSpritePath))
+        if (!ok || !File.Exists(SheetIn(building, 0)))
         {
             _logger.LogError("ffmpeg sprite generation failed for {Input}. ExitCode={ExitCode}. Stderr tail: {Stderr}",
                 parameters.InputPath, exitCode, stderrTail);
             throw new InvalidOperationException($"ffmpeg sprite generation failed for {parameters.InputPath}");
         }
 
-        var vtt = BuildVtt(spriteCount, spriteColumns, parameters.Width, parameters.Height, parameters.IntervalSeconds, Path.GetFileName(finalSpritePath));
-        await File.WriteAllTextAsync(tempVttPath, vtt, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), cancellationToken);
-
-        if (File.Exists(finalSpritePath)) File.Delete(finalSpritePath);
-        if (File.Exists(finalVttPath)) File.Delete(finalVttPath);
-        File.Move(tempSpritePath, finalSpritePath);
-        File.Move(tempVttPath, finalVttPath);
-
-        // Remove the pre-WebP JPEG sprite an earlier generation may have left behind
-        // so a regenerated item doesn't keep both formats in its directory.
-        var legacyJpeg = Path.Combine(Path.GetDirectoryName(finalSpritePath)!, "sprite.jpg");
-        try
-        {
-            if (File.Exists(legacyJpeg)) File.Delete(legacyJpeg);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Could not delete legacy JPEG sprite {LegacyPath}", legacyJpeg);
-        }
+        var written = 0;
+        while (written < planned.Count && File.Exists(SheetIn(building, written))) written++;
+        var layout = SpriteSheets.For(Math.Min(planned.Tiles, written * planned.RowsPerSheet * planned.Columns), planned.Columns, planned.TileWidth, planned.TileHeight);
+        await TrimLastSheetAsync(building, layout, rowsPerFrame, SpriteSheets.WebpQuality(parameters.JpegQuality), cancellationToken);
+        PublishSheets(building, partDirectory, layout.Count);
 
         return new VideoThumbnailGenerationResult
         {
-            SpriteOutputPath = finalSpritePath,
-            VttOutputPath = finalVttPath,
-            SpriteCount = spriteCount,
-            SpriteColumns = spriteColumns,
-            SpriteRows = spriteRows,
+            SpriteCount = layout.Tiles,
+            SpriteColumns = layout.Columns,
+            Sheets = layout.Count,
             Width = parameters.Width,
             Height = parameters.Height,
             IntervalSeconds = parameters.IntervalSeconds,
@@ -180,8 +156,117 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
         };
     }
 
-    private async Task<(bool Ok, int ExitCode, string StderrTail)> RunSpriteProcessAsync(
-        VideoThumbnailGenerationParameters parameters, string filter, string tempSpritePath, IReadOnlyList<string> ignoreCoverImages, HardwareAccelerator? hardware, CancellationToken cancellationToken)
+    public async Task SplitSpriteAsync(string spritePath, SpriteSheets layout, int quality, string partDirectory, CancellationToken cancellationToken = default)
+    {
+        var building = FreshBuildingFolder(partDirectory);
+        if (layout.Count == 1)
+        {
+            File.Copy(spritePath, SheetIn(building, 0));
+        }
+        else
+        {
+            var bands = string.Join(';', Enumerable.Range(0, layout.Count).Select(sheet => string.Create(CultureInfo.InvariantCulture,
+                $"[s{sheet}]crop={layout.SheetWidth}:{layout.HeightOf(sheet)}:0:{sheet * layout.RowsPerSheet * layout.TileHeight}[o{sheet}]")));
+            var split = string.Concat(Enumerable.Range(0, layout.Count).Select(sheet => $"[s{sheet}]"));
+            var arguments = new List<string> { "-y", "-v", "error", "-i", spritePath, "-filter_complex", $"[0:v]split={layout.Count}{split};{bands}" };
+            for (var sheet = 0; sheet < layout.Count; sheet++)
+            {
+                arguments.AddRange(["-map", $"[o{sheet}]"]);
+                arguments.AddRange(WebpOutput(quality, SheetIn(building, sheet)));
+            }
+            var (ok, exitCode, stderrTail) = await RunFfmpegAsync(arguments, cancellationToken);
+            if (!ok || !File.Exists(SheetIn(building, layout.Count - 1)))
+            {
+                throw new InvalidOperationException($"ffmpeg could not split {spritePath} into sheets (exit {exitCode}): {stderrTail}");
+            }
+        }
+        PublishSheets(building, partDirectory, layout.Count);
+    }
+
+    public async Task<byte[]?> StitchSheetsAsync(IReadOnlyList<string> sheetPaths, int quality, CancellationToken cancellationToken = default)
+    {
+        if (sheetPaths.Count == 0) return null;
+        var arguments = new List<string> { "-v", "error" };
+        foreach (var sheet in sheetPaths) arguments.AddRange(["-i", sheet]);
+        if (sheetPaths.Count > 1)
+        {
+            var inputs = string.Concat(Enumerable.Range(0, sheetPaths.Count).Select(i => $"[{i}:v]"));
+            arguments.AddRange(["-filter_complex", string.Create(CultureInfo.InvariantCulture, $"{inputs}vstack=inputs={sheetPaths.Count}")]);
+        }
+        arguments.AddRange(["-frames:v", "1", "-c:v", "libwebp", "-quality", quality.ToString(CultureInfo.InvariantCulture), "-preset", "picture", "-f", "image2pipe", "pipe:1"]);
+
+        var startInfo = FfmpegStart(arguments);
+        startInfo.RedirectStandardOutput = true;
+        using var process = new Process { StartInfo = startInfo };
+        var stderr = new StringBuilder();
+        process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrEmpty(e.Data)) stderr.AppendLine(e.Data); };
+        process.Start();
+        process.BeginErrorReadLine();
+        await using var kill = KillOnCancel(process, cancellationToken);
+        using var image = new MemoryStream();
+        await process.StandardOutput.BaseStream.CopyToAsync(image, cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        if (process.ExitCode == 0 && image.Length > 0) return image.ToArray();
+
+        _logger.LogWarning("ffmpeg could not join {Sheets} scrub-bar sheets into one sprite (exit {ExitCode}): {Stderr}", sheetPaths.Count, process.ExitCode, Tail(stderr.ToString(), 1000));
+        return null;
+    }
+
+    private async Task TrimLastSheetAsync(string building, SpriteSheets layout, int rowsPerFrame, int quality, CancellationToken cancellationToken)
+    {
+        var last = layout.Count - 1;
+        if (layout.RowsOf(last) == rowsPerFrame) return;
+
+        var sheet = SheetIn(building, last);
+        var trimmed = sheet + ".trim.webp";
+        var arguments = new List<string> { "-y", "-v", "error", "-i", sheet, "-vf", string.Create(CultureInfo.InvariantCulture, $"crop={layout.SheetWidth}:{layout.HeightOf(last)}:0:0") };
+        arguments.AddRange(WebpOutput(quality, trimmed));
+        var (ok, exitCode, stderrTail) = await RunFfmpegAsync(arguments, cancellationToken);
+        if (!ok || !File.Exists(trimmed))
+        {
+            throw new InvalidOperationException($"ffmpeg could not trim the last scrub-bar sheet (exit {exitCode}): {stderrTail}");
+        }
+        File.Move(trimmed, sheet, overwrite: true);
+    }
+
+    private static IEnumerable<string> WebpOutput(int quality, string path) =>
+        ["-frames:v", "1", "-c:v", "libwebp", "-quality", quality.ToString(CultureInfo.InvariantCulture), "-preset", "picture", "-f", "image2", path];
+
+    private static string SheetIn(string folder, int sheet) => Path.Combine(folder, VideoThumbnailStorageService.SheetFileName(sheet));
+
+    private static string FreshBuildingFolder(string partDirectory)
+    {
+        var building = Path.Combine(partDirectory, ".building");
+        if (Directory.Exists(building)) Directory.Delete(building, recursive: true);
+        Directory.CreateDirectory(building);
+        return building;
+    }
+
+    private void PublishSheets(string building, string partDirectory, int sheets)
+    {
+        foreach (var replaced in Directory.EnumerateFiles(partDirectory))
+        {
+            var name = Path.GetFileName(replaced);
+            if (name is SpriteSheets.WholeSpriteName or "thumbnails.vtt" or "sprite.jpg" || (name.StartsWith("sheet-", StringComparison.Ordinal) && name.EndsWith(".webp", StringComparison.Ordinal)))
+            {
+                File.Delete(replaced);
+            }
+        }
+        for (var sheet = 0; sheet < sheets; sheet++)
+        {
+            File.Move(SheetIn(building, sheet), SheetIn(partDirectory, sheet));
+        }
+        try
+        {
+            Directory.Delete(building, recursive: true);
+        }
+        catch (IOException ex)
+        {
+            _logger.LogDebug(ex, "Could not remove the scrub-bar building folder {Folder}", building);
+        }
+    }
+
+    private static ProcessStartInfo FfmpegStart(IEnumerable<string> arguments)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -190,124 +275,40 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        startInfo.ArgumentList.Add("-y");
-        if (hardware is not null)
-        {
-            foreach (var argument in HardwareArguments.InitAndDecode(hardware, keepFramesOnGpu: false))
-            {
-                startInfo.ArgumentList.Add(argument);
-            }
-        }
-        // Only keyframes are needed. The sprite keeps a single frame per interval, so
-        // fully decoding every B/P frame in between (and, under -hwaccel, copying them
-        // off the GPU) is pure waste — the dominant cost on a full-length episode.
-        // -skip_frame nokey makes the decoder emit keyframes only; the fps filter
-        // still yields one tile per interval from the nearest keyframe, so the sprite
-        // grid and the WebVTT cue mapping are unchanged. This is an input/decoder
-        // option, so it must precede -i.
-        startInfo.ArgumentList.Add("-skip_frame");
-        startInfo.ArgumentList.Add("nokey");
-        foreach (var argument in ignoreCoverImages)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-        startInfo.ArgumentList.Add("-i");
-        startInfo.ArgumentList.Add(parameters.InputPath);
-        startInfo.ArgumentList.Add("-vf");
-        startInfo.ArgumentList.Add(filter);
-        startInfo.ArgumentList.Add("-frames:v");
-        startInfo.ArgumentList.Add("1");
-        startInfo.ArgumentList.Add("-an");
-        startInfo.ArgumentList.Add("-sn");
-        // WebP is ~25-35% smaller than JPEG at the same visual quality. The stored
-        // quality is an FFmpeg qscale (2 = best .. 31 = worst); map it to libwebp's
-        // 0-100 quality (higher = better) so the one setting keeps its meaning across
-        // both encoders.
-        var webpQuality = Math.Clamp((int)Math.Round((31 - Math.Clamp(parameters.JpegQuality, 2, 31)) / 29.0 * 100), 0, 100);
-        startInfo.ArgumentList.Add("-c:v");
-        startInfo.ArgumentList.Add("libwebp");
-        startInfo.ArgumentList.Add("-quality");
-        startInfo.ArgumentList.Add(webpQuality.ToString(CultureInfo.InvariantCulture));
-        startInfo.ArgumentList.Add("-preset");
-        startInfo.ArgumentList.Add("picture");
-        startInfo.ArgumentList.Add("-f");
-        startInfo.ArgumentList.Add("image2");
-        startInfo.ArgumentList.Add(tempSpritePath);
+        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+        return startInfo;
+    }
 
-        using var process = new Process { StartInfo = startInfo };
-        var stderrBuilder = new StringBuilder();
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (!string.IsNullOrEmpty(e.Data)) stderrBuilder.AppendLine(e.Data);
-        };
-
-        process.Start();
-        process.BeginErrorReadLine();
-        // WaitForExitAsync only stops awaiting on cancel — it leaves ffmpeg
-        // running. Kill the process tree when the token fires so a cancelled
-        // generation doesn't leave a full-file decode churning in the background.
-        await using var kill = cancellationToken.Register(() =>
+    private static CancellationTokenRegistration KillOnCancel(Process process, CancellationToken cancellationToken) =>
+        cancellationToken.Register(() =>
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch { }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
+
+    private static async Task<(bool Ok, int ExitCode, string StderrTail)> RunFfmpegAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+    {
+        using var process = new Process { StartInfo = FfmpegStart(arguments) };
+        var stderr = new StringBuilder();
+        process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrEmpty(e.Data)) stderr.AppendLine(e.Data); };
+        process.Start();
+        process.BeginErrorReadLine();
+        await using var kill = KillOnCancel(process, cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
-
-        return (process.ExitCode == 0, process.ExitCode, Tail(stderrBuilder.ToString(), 1000));
+        return (process.ExitCode == 0, process.ExitCode, Tail(stderr.ToString(), 1000));
     }
 
-    internal const int WebpMaxSide = 16383;
-
-    internal static int ColumnsWithinWebpLimit(int tiles, int columns, int width, int height)
+    private static Task<(bool Ok, int ExitCode, string StderrTail)> RunSpriteProcessAsync(
+        VideoThumbnailGenerationParameters parameters, string filter, string outputPattern, IReadOnlyList<string> ignoreCoverImages, HardwareAccelerator? hardware, CancellationToken cancellationToken)
     {
-        var rowsThatFit = Math.Max(1, WebpMaxSide / height);
-        var needed = Math.Max(columns, (int)Math.Ceiling(tiles / (double)rowsThatFit));
-        if (needed * width > WebpMaxSide)
-        {
-            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
-                $"{tiles} thumbnails of {width}x{height} do not fit one WebP sprite of at most {WebpMaxSide}x{WebpMaxSide}; use a longer interval or smaller thumbnails."));
-        }
-        return needed;
-    }
-
-    private static string BuildVtt(int spriteCount, int columns, int width, int height, int intervalSeconds, string spriteFileName)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine("WEBVTT");
-        sb.AppendLine();
-
-        for (var i = 0; i < spriteCount; i++)
-        {
-            var startSec = i * intervalSeconds;
-            var endSec = (i + 1) * intervalSeconds;
-
-            var col = i % columns;
-            var row = i / columns;
-            var x = col * width;
-            var y = row * height;
-
-            sb.Append(FormatCueTime(startSec));
-            sb.Append(" --> ");
-            sb.AppendLine(FormatCueTime(endSec));
-            sb.Append(spriteFileName);
-            sb.Append("#xywh=");
-            sb.Append(x.ToString(CultureInfo.InvariantCulture));
-            sb.Append(',');
-            sb.Append(y.ToString(CultureInfo.InvariantCulture));
-            sb.Append(',');
-            sb.Append(width.ToString(CultureInfo.InvariantCulture));
-            sb.Append(',');
-            sb.AppendLine(height.ToString(CultureInfo.InvariantCulture));
-            sb.AppendLine();
-        }
-
-        return sb.ToString();
-    }
-
-    private static string FormatCueTime(int totalSeconds)
-    {
-        var ts = TimeSpan.FromSeconds(totalSeconds);
-        return string.Create(CultureInfo.InvariantCulture, $"{(int)ts.TotalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}.000");
+        var arguments = new List<string> { "-y" };
+        if (hardware is not null) arguments.AddRange(HardwareArguments.InitAndDecode(hardware, keepFramesOnGpu: false));
+        arguments.AddRange(["-skip_frame", "nokey"]);
+        arguments.AddRange(ignoreCoverImages);
+        arguments.AddRange(["-i", parameters.InputPath, "-vf", filter, "-an", "-sn",
+            "-c:v", "libwebp", "-quality", SpriteSheets.WebpQuality(parameters.JpegQuality).ToString(CultureInfo.InvariantCulture), "-preset", "picture",
+            "-f", "image2", "-start_number", "0", outputPattern]);
+        return RunFfmpegAsync(arguments, cancellationToken);
     }
 
     private static string Tail(string text, int chars)

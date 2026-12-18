@@ -597,6 +597,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IAudioFingerprintComparer, AudioFingerprintComparer>();
         services.AddScoped<IAudioIntroDetector, AudioIntroDetector>();
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailManager, Vora.Application.Thumbnails.VideoThumbnailManager>();
+        services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailReader, Vora.Application.Thumbnails.VideoThumbnailReader>();
         services.AddScoped<IMediaDedupeManager, MediaDedupeManager>();
         services.AddScoped<IMediaManager, MediaManager>();
         services.AddScoped<IMusicManager, MusicManager>();

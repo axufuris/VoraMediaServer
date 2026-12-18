@@ -8,5 +8,8 @@ public interface IVideoThumbnailManager
     Task<(int Total, int WithThumbnails)> GetCoverageAsync(Guid libraryId);
     Task<bool> WantsAdditionThumbnailsAsync(Guid libraryId);
     Task PurgeLibraryThumbnailsAsync(Guid libraryId, CancellationToken cancellationToken = default);
+    Task<bool> HasSpritesToSplitAsync();
+    Task SplitSpritesIntoSheetsAsync(CancellationToken cancellationToken = default);
+    Task<bool> SplitIntoSheetsAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task PurgeLibraryThumbnailFilesAsync(Guid libraryId, CancellationToken cancellationToken = default);
 }

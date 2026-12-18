@@ -106,7 +106,9 @@ public interface IMediaRepository
     Task<Vora.Application.Subtitles.ViewModels.SubtitleSearchFactsDto?> GetSubtitleSearchFactsAsync(Guid mediaItemId);
     Task AddSubtitleTrackAsync(MediaSubtitleTrack track);
     Task<MediaItem?> GetItemWithPartsForThumbnailsAsync(Guid mediaItemId);
-    Task<Guid?> GetThumbnailSourcePartIdAsync(Guid mediaItemId, Guid? partId);
+    Task<Vora.Application.Thumbnails.ThumbnailSource?> GetThumbnailSourceAsync(Guid mediaItemId, Guid? partId);
+    Task<bool> AnyWithThumbnailVersionAsync(string spriteVersion);
+    Task<List<Guid>> GetIdsWithThumbnailVersionAsync(string spriteVersion);
     Task<bool> AreMarkersLockedAsync(Guid mediaItemId);
     Task SetMarkersLockedAsync(Guid mediaItemId, bool locked);
     Task<bool> AreThumbnailsLockedAsync(Guid mediaItemId);

@@ -99,6 +99,91 @@ public class VideoThumbnailManagerTests
     }
 
     [Fact]
+    public void Sprites_made_before_sheets_carry_a_version_of_their_own()
+    {
+        var settings = new ServerSetting { VideoThumbnailIntervalSeconds = 10, VideoThumbnailWidth = 320, VideoThumbnailHeight = 180, VideoThumbnailJpegQuality = 80, VideoThumbnailSpriteColumns = 10 };
+
+        VideoThumbnailManager.LegacySpriteVersion(settings).Should().NotBe(VideoThumbnailManager.ComputeSpriteVersion(10, 320, 180, 80, 10));
+    }
+
+    [Fact]
+    public async Task A_sprite_made_before_sheets_is_split_once_per_cut_and_the_title_moves_to_the_sheet_version()
+    {
+        var root = Directory.CreateTempSubdirectory("vora-split-").FullName;
+        try
+        {
+            var item = TitleOnTheLegacyVersion(out var shared, out var alreadySplit);
+            var sprite = Path.Combine(root, "sprite.webp");
+            File.WriteAllText(sprite, "sprite");
+            _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
+            _storage.HasPartSheets(item.Id, shared).Returns(false);
+            _storage.HasPartSheets(item.Id, alreadySplit).Returns(true);
+            _storage.GetPartSpritePath(item.Id, shared).Returns(sprite);
+            _storage.GetPartDirectory(item.Id, shared).Returns(root);
+            _storage.GetVersionMarkerPath(item.Id).Returns(Path.Combine(root, ".version"));
+
+            var split = await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken);
+
+            split.Should().BeTrue();
+            await _generator.Received(1).SplitSpriteAsync(sprite, SpriteSheets.For(720, 10, 320, 180), SpriteSheets.WebpQuality(80), root, Arg.Any<CancellationToken>());
+            await _generator.ReceivedWithAnyArgs(1).SplitSpriteAsync(default!, default!, default, default!, default);
+            var version = VideoThumbnailManager.ComputeSpriteVersion(10, 320, 180, 80, 10);
+            item.VideoThumbnailSpriteVersion.Should().Be(version);
+            item.MediaParts.Should().OnlyContain(p => p.VideoThumbnailSpriteVersion == version);
+            await _media.Received(1).UpdateMediaItemAsync(item);
+            File.ReadAllText(Path.Combine(root, ".version")).Should().Be(version);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_title_whose_sprite_is_gone_is_left_for_its_next_generation()
+    {
+        var item = TitleOnTheLegacyVersion(out var shared, out _);
+        _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
+        _storage.GetPartSpritePath(item.Id, shared).Returns(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "sprite.webp"));
+
+        var split = await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken);
+
+        split.Should().BeFalse();
+        item.VideoThumbnailSpriteVersion.Should().Be(VideoThumbnailManager.LegacySpriteVersion(await _settings.GetSettingsAsync()));
+        await _media.DidNotReceiveWithAnyArgs().UpdateMediaItemAsync(default!);
+    }
+
+    [Fact]
+    public async Task A_title_already_on_the_sheet_version_is_not_split()
+    {
+        var item = TitleOnTheLegacyVersion(out _, out _);
+        item.VideoThumbnailSpriteVersion = VideoThumbnailManager.ComputeSpriteVersion(10, 320, 180, 80, 10);
+        _media.GetItemWithPartsForThumbnailsAsync(item.Id).Returns(item);
+
+        (await _manager.SplitIntoSheetsAsync(item.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
+        await _generator.DidNotReceiveWithAnyArgs().SplitSpriteAsync(default!, default!, default, default!, default);
+    }
+
+    private static Movie TitleOnTheLegacyVersion(out Guid shared, out Guid alreadySplit)
+    {
+        var settings = new ServerSetting { VideoThumbnailIntervalSeconds = 10, VideoThumbnailWidth = 320, VideoThumbnailHeight = 180, VideoThumbnailJpegQuality = 80, VideoThumbnailSpriteColumns = 10 };
+        var first = Part("a.mkv", 720);
+        var second = Part("b.mkv", 720);
+        var other = Part("c.mkv", 600);
+        second.ThumbnailSourcePartId = first.Id;
+        shared = first.Id;
+        alreadySplit = other.Id;
+        return new Movie { Title = "Film", VideoThumbnailSpriteVersion = VideoThumbnailManager.LegacySpriteVersion(settings), MediaParts = [first, second, other] };
+    }
+
+    private static MediaPart Part(string file, int tiles)
+    {
+        var part = new MediaPart { FilePath = file, VideoThumbnailSpriteCount = tiles, VideoThumbnailSpriteColumns = 10, VideoThumbnailWidth = 320, VideoThumbnailHeight = 180, VideoThumbnailIntervalSeconds = 10 };
+        part.ThumbnailSourcePartId = part.Id;
+        return part;
+    }
+
+    [Fact]
     public async Task TriggerMediaItemThumbnailGenerationAsync_skips_non_video_types()
     {
         var id = Guid.NewGuid();
@@ -107,7 +192,7 @@ public class VideoThumbnailManagerTests
         await _manager.TriggerMediaItemThumbnailGenerationAsync(id, cancellationToken: TestContext.Current.CancellationToken);
 
         await _media.DidNotReceive().GetMediaFilePathsAsync(Arg.Any<Guid>());
-        await _generator.DidNotReceiveWithAnyArgs().GenerateAsync(default!, default!, default!, TestContext.Current.CancellationToken);
+        await _generator.DidNotReceiveWithAnyArgs().GenerateAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]

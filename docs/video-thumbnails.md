@@ -1,6 +1,6 @@
 # Video preview thumbnails
 
-Scrub-bar preview thumbnails for the video player, analogous to Plex's hover thumbnails. One JPEG sprite sheet plus a WebVTT cue file per media item. Generation runs as a daily background pass; only libraries with the "Enable video preview thumbnails" checkbox turned on are processed, and only items in video-bearing libraries (Movies, TV, HomeVideos).
+Scrub-bar preview thumbnails for the video player, analogous to Plex's hover thumbnails. Each cut of a title gets a few WebP **sheets** of tiles; the WebVTT cue file that places each tile is built on request from the part's database fields. Generation runs as a daily background pass; only libraries with the "Enable video preview thumbnails" checkbox turned on are processed, and only items in video-bearing libraries (Movies, TV, HomeVideos).
 
 ## Storage
 
@@ -25,25 +25,29 @@ Per-item directory, sharded by the first two hex chars of the GUID, with **one s
 ```
 <root>/<shard>/<mediaItemId>/
   <sourcePartId>/
-    sprite.webp       # tiled WebP: COLS × ROWS tiles at WxH each
-    thumbnails.vtt    # WebVTT cues, each referencing sprite.webp#xywh=x,y,w,h
+    sheet-0.webp      # COLS × rows tiles at WxH each, about 16 MB decoded at most
+    sheet-1.webp      # …the last sheet holds only the rows it needs
   .version            # short hash of the settings used at generation time
 ```
 
 Thumbnails are **per media part**. At generation the item's parts are grouped into *cuts* by runtime (±5s; a part with no recorded runtime has it measured with ffprobe first when the item has more than one part, so two versions of one cut never make two sprites for want of a runtime): parts in the same cut share one sprite (generated once from the group's representative), and a part whose runtime differs by more than the tolerance — a genuinely different edit — gets its own. Each `MediaPart` records `ThumbnailSourcePartId` (the part that owns its sprite files, itself or a same-runtime sibling) plus the sprite metadata copied from that source. So a 1080p + 4K of the same cut store **one** sprite referenced by both, while a theatrical vs extended pair store two. After a successful pass `RemoveSpritesExcept` deletes every part folder of the item that no part's `ThumbnailSourcePartId` names, and the item-level `sprite.webp` / `thumbnails.vtt` of the old layout: a regrouping (a new version that sorts first, a runtime measured for the first time) used to leave the sprite it replaced on disk for good, about 2% of the thumbnails on the QA server. The `.version` file is a hash of `(interval, width, height, jpegQuality, columns)`; the manager compares it against the item-level `MediaItem.VideoThumbnailSpriteVersion` (still the coverage/target aggregate) to decide whether the artifacts are current.
 
-The per-part layout is **backward compatible and not force-migrated**: the version seed is deliberately left at `v2-webp` so an existing library isn't marked stale. Items generated before the change keep their item-level sprite (served via the legacy fallback in the endpoints); the per-part layout is produced only for items generated from now on and whenever a part is added (`AddMediaPartAsync` nulls the item's version). To move an existing multi-part item onto per-part sprites deliberately, use the per-item or per-library **Regenerate**. Changing the seed would mark every item stale and re-encode the whole library just to relocate identical single-part sprites — don't, unless the sprite bytes themselves must change (size/interval/quality already vary the hash on their own).
+### Sheets
+
+One sprite per cut decoded whole on the player: a 2 h film at 320 × 180 was 166 MB of pixels, which a Roku or a Fire Stick can't hold, and WebP stops at 16383 px a side (`SpriteSheets.WebpMaxSide`). So a cut is cut into sheets (`SpriteSheets`, `Vora.Application/Thumbnails`): the configured columns wide (fewer when `columns × width` passes 16383), and `clamp(2048² / (columns × width × height), 1, 16383 / height)` rows tall, so a sheet is about 16 MB decoded. At the defaults (160 × 90, 10 columns) that is 29 rows, 290 tiles, 48 min a sheet; at 320 × 180, 7 rows. A player loads only the sheet under the scrub position and keeps two or three.
+
+The version seed is `v3-sheets`. An item still on `v2-webp` (`LegacySpriteVersion`) is **split, not regenerated**: `SplitIntoSheetsAsync` cuts each source part's `sprite.webp` into sheets with one FFmpeg run (`split` + `crop`, or a plain copy when it is one sheet), then stamps the item and parts with the new version. At startup `QueueScrubSheetSplitAsync` queues **Split Scrub-bar Thumbnails into Sheets** (`QueueSplitVideoThumbnailSheets`) when any item needs it, and `RunSingleAsync` splits too before it would regenerate. An item whose sprite is missing is left for the next pass to make. Until it is split, a part folder's `sprite.webp` + `thumbnails.vtt` are served as before.
 
 ## Server-wide settings
 
-All in `ServerSetting` (admin UI: System Settings → Video Preview Thumbnails):
+All in `ServerSetting` (admin UI: System Settings → Core → Thumbnails → **Video Preview Thumbnails**):
 
-- `VideoThumbnailGeneration` — `DetectionTrigger` (the same enum analysis's `RunDetections` uses), default `OnSchedule`. Controls when generation runs **automatically**: `OnAddition` generates right after a scan adds files, `OnSchedule` runs the nightly pass, `OnAdditionAndSchedule` both, `Never` neither. A manual per-item/library **Regenerate** (`forceOverride`) always runs regardless. Gated in three places, mirroring analysis: `ScheduledJobWorker` skips the nightly enqueue unless the setting includes schedule; the addition paths queue a pass only when `WantsAdditionThumbnailsAsync` (library on, video type, setting includes addition) says so; and `VideoThumbnailManager.TriggerLibraryThumbnailGenerationAsync` re-checks both flags defensively.
+- `VideoThumbnailGeneration` — `DetectionTrigger` (the same enum analysis's `RunDetections` uses), default `Never`. Controls when generation runs **automatically**: `OnAddition` generates right after a scan adds files, `OnSchedule` runs the nightly pass, `OnAdditionAndSchedule` both, `Never` neither. A manual per-item/library **Regenerate** (`forceOverride`) always runs regardless. Gated in three places, mirroring analysis: `ScheduledJobWorker` skips the nightly enqueue unless the setting includes schedule; the addition paths queue a pass only when `WantsAdditionThumbnailsAsync` (library on, video type, setting includes addition) says so; and `VideoThumbnailManager.TriggerLibraryThumbnailGenerationAsync` re-checks both flags defensively.
 - `VideoThumbnailScheduleTime` — `TimeSpan`, default `04:00`. Daily run time (only used when `VideoThumbnailGeneration` includes schedule). Mirrors the `DetectionScheduleTime` pattern.
 - `VideoThumbnailIntervalSeconds` — seconds between captured frames, default `10`.
-- `VideoThumbnailWidth` / `VideoThumbnailHeight` — tile size, default `320 × 180`.
-- `VideoThumbnailJpegQuality` — FFmpeg's `-qscale:v` (2–31, lower = better), default `5`.
-- `VideoThumbnailSpriteColumns` — tiles per row in the sprite, default `10`.
+- `VideoThumbnailWidth` / `VideoThumbnailHeight` — tile size, default `160 × 90`.
+- `VideoThumbnailJpegQuality` — **Image Quality** in the UI: a qscale (2–31, lower = better) mapped to WebP quality by `SpriteSheets.WebpQuality` (`(31 − q) / 29 × 100`), default `9` = WebP 76, which looks the same as higher settings at scrub-bar size and keeps files small.
+- `VideoThumbnailSpriteColumns` — tiles per row in a sheet, default `10`.
 - `VideoThumbnailConcurrency` — how many items the sprite pass decodes at once, default `2` (clamped 1–16).
 - `VideoThumbnailUseHardwareDecode` — default `true`. Whether the sprite pass decodes on the GPU. It only takes effect when the global `UseHardwareAcceleration` (Transcoding tab) is on, so the FFmpeg command uses `-hwaccel` only when **both** are true. Turn it off to keep thumbnail generation on the CPU and leave the GPU for playback transcoding or other apps (e.g. Tdarr) — it does **not** bump the sprite-version hash, so toggling it never triggers a regeneration.
 
@@ -75,19 +79,19 @@ On `MediaItem`:
 `FFmpegVideoThumbnailGeneratorService` runs a single FFmpeg invocation per video:
 
 ```
-ffmpeg -y [<GPU decode flags>] -skip_frame nokey -i <input>
+ffmpeg -y [<GPU decode flags>] [<cover -discard>] -skip_frame nokey -i <input>
   -vf "fps=1/<interval>,scale=W:H:force_original_aspect_ratio=decrease:flags=fast_bilinear,
        pad=W:H:(ow-iw)/2:(oh-ih)/2:color=black,
-       tile=COLSxROWS"
-  -frames:v 1 -an -sn
-  -c:v libwebp -quality <0-100> -preset picture -f image2 <out>
+       tile=COLSxROWS_PER_SHEET"
+  -an -sn -c:v libwebp -quality <0-100> -preset picture
+  -f image2 -start_number 0 <partDir>/.building/sheet-%d.webp
 ```
 
-`tile` flattens the captured frames into a single sprite. **WebP is at most 16383 px on a side**, so `ColumnsWithinWebpLimit` adds columns when the rows would be taller than that: with the default 320 × 180 tiles and 10 columns, every film over 2 h 31 min failed ("Picture size is too large") and had no thumbnails. The players read every tile's place from its cue, so a wider sprite needs nothing from them; a film too long even for 16383 px of columns is refused with the reason (with 320 × 180 every 10 s, past 12 h 53 min). The scale + pad chain ensures every tile is exactly W × H even when the source aspect ratio differs (letterboxed with black). Frame count is `ceil(duration / interval)`; row count is `ceil(count / columns)`. Source duration comes from `ffprobe -show_entries format=duration`.
+`tile` emits a sheet each time it fills, and pads the last one with black; `TrimLastSheetAsync` crops that one to its real rows. `PublishSheets` then deletes the folder's old sheets and any `sprite.webp` / `thumbnails.vtt` / `sprite.jpg`, and moves the new sheets in. The scale + pad chain ensures every tile is exactly W × H even when the source aspect ratio differs (letterboxed with black). Frame count is `ceil(duration / interval)`. Source duration comes from `ffprobe -show_entries format=duration`.
 
 - **`-skip_frame nokey`** (an input/decoder option, so it precedes `-i`) makes the decoder emit keyframes only — the `fps` filter still yields one tile per interval from the nearest keyframe, so the grid and WebVTT cues are unchanged, but the dominant cost of fully decoding B/P frames disappears.
 - **GPU decode flags** (`-hwaccel cuda` on NVIDIA, `-init_hw_device vaapi=…` + `-hwaccel vaapi` on Intel and AMD, from `HardwareArguments.InitAndDecode`) are added only when the global `UseHardwareAcceleration` **and** the per-feature `VideoThumbnailUseHardwareDecode` toggle are both on, and only for the GPU the hardware setting resolves to (`docs/hardware-acceleration.md`). If a GPU decode pass fails on a codec or profile the GPU can't handle, the service retries the same command in software so one quirky file never blocks the library.
-- **`libwebp`** output is ~25–35% smaller than JPEG at equal quality. The stored quality is an FFmpeg qscale (2 = best … 31 = worst) mapped to libwebp's 0–100 scale, so the one admin setting keeps its meaning. `-f image2` pins the muxer because the temp file uses a `.webp.tmp` suffix during atomic write and FFmpeg's extension autodetect chokes on `.tmp`. The sprite-version seed is `v2-webp|…`, so flipping to WebP invalidated old JPEG sprites automatically; a stale `sprite.jpg` left by an older generation is deleted after a successful WebP run.
+- **`libwebp`** output is ~25–35% smaller than JPEG at equal quality. The stored quality is an FFmpeg qscale (2 = best … 31 = worst) mapped to libwebp's 0–100 scale, so the one admin setting keeps its meaning.
 
 ### Cover images
 
@@ -109,21 +113,19 @@ A per-item ffmpeg failure never aborts the batch — `GenerateManyAsync` runs it
 
 A failed item keeps no version marker, so it stays in the target list and is retried on the next pass (once the file is fixed, it succeeds and the alert stops).
 
-After the sprite lands on disk, the service synthesizes a WebVTT file:
+### The cue file
+
+No cue file is stored. `VideoThumbnailReader` builds it from the source part's tile count, columns, size and interval (`MediaRepository.GetThumbnailSourceAsync`), in one of two forms:
 
 ```
-WEBVTT
-
-00:00:00.000 --> 00:00:10.000
-sprite.jpg#xywh=0,0,320,180
+00:00:10.000 --> 00:00:20.000
+thumbnails.jpg?sheet=0#xywh=160,0,160,90     ← ?sheets=true: x,y on that sheet
 
 00:00:10.000 --> 00:00:20.000
-sprite.jpg#xywh=320,0,320,180
-
-...
+sprite.webp#xywh=160,0,160,90                ← otherwise: x,y on the whole sprite
 ```
 
-Both files are written to `<final>.tmp` first, then atomically renamed.
+A sheet's size is its grid: `columns × width` wide, its rows × height tall (the last is shorter).
 
 ## Scheduling
 
@@ -135,8 +137,9 @@ When `VideoThumbnailGeneration` includes addition (`OnAddition`/`OnAdditionAndSc
 
 Authenticated client endpoints (any logged-in profile with access to the library):
 
-- `GET /api/media/{id}/thumbnails.vtt?partId={partId}` — serves the cue file for the requested part's cut (resolves `ThumbnailSourcePartId`); omit `partId` to get a stable representative. ETag based on file mtime, long Cache-Control. Falls back to the legacy item-level file for anything generated before the per-part layout.
-- `GET /api/media/{id}/thumbnails.jpg?partId={partId}` — serves the sprite, same shape. The player derives `partId` from the video track being streamed, so scrubbing the 4K vs 1080p (or an alternate cut) shows the sprite for the file actually playing.
+- `GET /api/media/{id}/thumbnails.vtt?partId={partId}&sheets=true` — the cue file for the requested part's cut (resolves `ThumbnailSourcePartId`); omit `partId` for a stable representative. Without `sheets=true` it is the whole-sprite form released clients read.
+- `GET /api/media/{id}/thumbnails.jpg?partId={partId}&sheet={n}` — one sheet (404 past the last). Without `sheet` it is the whole sprite released clients load: sheet 0 when there is one, else the sheets joined by FFmpeg `vstack` into one WebP piped back (`StitchSheetsAsync`), or 404 when that would pass 16383 px (past 5 h at the defaults). The player derives `partId` from the video track being streamed.
+- Both send an ETag from the file's time and form, and `Cache-Control: public, max-age=86400`. A client asking a server from before sheets gets cues with no `sheet=` and loads the whole sprite, so the contract is: read `sheet=(\d+)` from the cue's image, fetch `thumbnails.jpg?sheet=N` when there is one, else `thumbnails.jpg`.
 
 Admin endpoints (`AdminOnly`):
 
@@ -149,10 +152,10 @@ Admin endpoints (`AdminOnly`):
 
 `GlobalVideoPlayer` calls `useVideoThumbnails(mediaItemId, serverId)` from `components/Player/VideoScrubThumbnails.tsx`. The hook:
 
-1. Fetches the VTT with the Authorization header.
-2. Parses cues into `{ start, end, x, y, w, h }`.
-3. Fetches the sprite as a Blob, creates an object URL for it (`<img>` and CSS `background-image` don't send Authorization headers, so a static URL wouldn't work).
-4. Returns `{ available, width, height, spriteUrl, findCue }`. Binary search on `findCue`.
+1. Fetches `thumbnails.vtt?partId&sheets=true` with the Authorization header.
+2. Parses cues into `{ start, end, x, y, w, h, sheet }`.
+3. Fetches each sheet the cues name as a Blob and makes an object URL for it (`<img>` and CSS `background-image` don't send Authorization headers).
+4. Returns `{ available, cues, width, height, imageFor(cue), wholeSprite(), findCue }`. Binary search on `findCue`. Vora Desktop's mpv takes one image, so `DesktopPlaybackHost` uses `wholeSprite()` (`loadWholeSprite`: the old cue form and `thumbnails.jpg`).
 5. Subscribes to the `VideoThumbnailsReady` SignalR event — if the currently-playing item finishes generation, the hook re-fetches without a refresh.
 
 `<ScrubThumbnail>` renders a `position: fixed`, pointer-events-none tile above the progress bar at `barRect.top - height - 14`. Background-position uses the cue's `x,y` to expose the right slice of the sprite. Hover/leave handlers on both the maximized and minimized scrub bars feed it `hoverPercent` and the bar's `getBoundingClientRect`.
@@ -161,7 +164,7 @@ Live TV and DVR contexts are excluded from the hook (`playbackContextType !== 'L
 
 ## Admin UI
 
-- **System Settings → Video Preview Thumbnails** — schedule time, interval, width, height, JPEG quality, sprite columns.
+- **System Settings → Core → Thumbnails → Video Preview Thumbnails** — schedule time, interval, width, height, image quality (with its WebP value), columns. Changing a size or quality makes every title's thumbnails again.
 - **Manage Library** — `ThumbnailCoverageCard` shows `total / withThumbnails / missing`, plus a "Regenerate missing" button that calls the library admin endpoint, pops a confirmation dialog, and auto-refreshes the coverage stats so the user can watch the missing count tick down. The card hides itself for non-video library types.
 - **Media details page (admin menu)** — "Regenerate thumbnails" and "Lock/Unlock thumbnails" appear in the dropdown next to "Analyze media" for Movie and Episode items.
 

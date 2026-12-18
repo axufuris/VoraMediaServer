@@ -84,7 +84,7 @@ describe('useVideoThumbnails', () => {
 
         expect(result.current.width).toBe(160);
         expect(result.current.height).toBe(90);
-        expect(result.current.spriteUrl).toMatch(/^blob:/);
+        expect(result.current.imageFor(result.current.findCue(0))).toMatch(/^blob:/);
 
         const cueAtZero = result.current.findCue(0);
         expect(cueAtZero).not.toBeNull();
@@ -97,6 +97,56 @@ describe('useVideoThumbnails', () => {
         const cueAtThird = result.current.findCue(12);
         expect(cueAtThird).not.toBeNull();
         expect(cueAtThird!.x).toBe(320);
+    });
+
+    it('asks for sheets and loads each sheet the cues name', async () => {
+        const sheetsVtt = `WEBVTT
+
+00:00:00.000 --> 00:00:10.000
+thumbnails.jpg?sheet=0#xywh=0,0,160,90
+
+00:00:10.000 --> 00:00:20.000
+thumbnails.jpg?sheet=1#xywh=0,0,160,90
+`;
+        const fetchMock = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('.vtt')) return Promise.resolve({ ok: true, text: () => Promise.resolve(sheetsVtt) });
+            return Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob([url])) });
+        });
+        global.fetch = fetchMock as unknown as typeof fetch;
+
+        const { useVideoThumbnails } = await import('./useVideoThumbnails');
+        const { result } = renderHook(() => useVideoThumbnails('media-1', 'part-1'));
+
+        await waitFor(() => expect(result.current.available).toBe(true));
+        const urls = fetchMock.mock.calls.map(call => String(call[0]));
+        expect(urls).toEqual([
+            'http://server-1/api/media/media-1/thumbnails.vtt?partId=part-1&sheets=true',
+            'http://server-1/api/media/media-1/thumbnails.jpg?partId=part-1&sheet=0',
+            'http://server-1/api/media/media-1/thumbnails.jpg?partId=part-1&sheet=1',
+        ]);
+        const first = result.current.imageFor(result.current.findCue(5));
+        const second = result.current.imageFor(result.current.findCue(15));
+        expect(first).toMatch(/^blob:/);
+        expect(second).toMatch(/^blob:/);
+        expect(second).not.toBe(first);
+    });
+
+    it('gives the desktop player the whole sprite with the cues placed on it', async () => {
+        const fetchMock = vi.fn().mockImplementation((url: string) => {
+            if (url.includes('.vtt')) return Promise.resolve({ ok: true, text: () => Promise.resolve(VTT_SAMPLE) });
+            return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) });
+        });
+        global.fetch = fetchMock as unknown as typeof fetch;
+
+        const { loadWholeSprite } = await import('./useVideoThumbnails');
+        const whole = await loadWholeSprite('media-1', null, undefined);
+
+        expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual([
+            'http://server-1/api/media/media-1/thumbnails.vtt',
+            'http://server-1/api/media/media-1/thumbnails.jpg',
+        ]);
+        expect(whole?.image.byteLength).toBe(4);
+        expect(whole?.cues.map(cue => cue.x)).toEqual([0, 160, 320]);
     });
 
     it('findCue snaps past the final cue to the last cue', async () => {

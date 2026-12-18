@@ -236,7 +236,7 @@ export default function GlobalVideoPlayer() {
                 duration={duration}
                 barRect={hoverBarRect}
                 cue={thumbnails.available ? hoverCue : null}
-                spriteUrl={thumbnails.spriteUrl}
+                spriteUrl={thumbnails.imageFor(hoverCue)}
                 width={thumbnails.width}
                 height={thumbnails.height}
             />

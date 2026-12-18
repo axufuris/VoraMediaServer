@@ -57,17 +57,20 @@ public sealed class CoverImageVideoFileTests : IDisposable
         Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
         var source = await EpisodeWithLargerCoverTrackAsync(cancellationToken);
-        var sprite = Path.Combine(_root, "sprite.webp");
+        var part = Path.Combine(_root, "part");
+        Directory.CreateDirectory(part);
         var generator = new FFmpegVideoThumbnailGeneratorService(NullLogger<FFmpegVideoThumbnailGeneratorService>.Instance);
 
         var result = await generator.GenerateAsync(
             new VideoThumbnailGenerationParameters { InputPath = source, IntervalSeconds = 4, Width = TileWidth, Height = TileHeight, JpegQuality = 8, SpriteColumns = 4 },
-            sprite,
-            Path.Combine(_root, "sprite.vtt"),
+            part,
             cancellationToken);
 
-        var sheetWidth = result.SpriteColumns * TileWidth;
-        var sheetHeight = result.SpriteRows * TileHeight;
+        var sprite = Path.Combine(part, "sheet-0.webp");
+        var layout = SpriteSheets.For(result.SpriteCount, result.SpriteColumns, TileWidth, TileHeight);
+        result.Sheets.Should().Be(1);
+        var sheetWidth = layout.SheetWidth;
+        var sheetHeight = layout.HeightOf(0);
         var pixels = await FfmpegTool.RunAsync(cancellationToken, "-i", sprite, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-");
         pixels.Should().HaveCount(sheetWidth * sheetHeight * 3);
         var thirdTile = pixels.Chunk(3)

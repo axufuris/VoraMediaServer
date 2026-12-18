@@ -86,6 +86,7 @@ public interface ITaskQueueManager
     void QueuePreExtractMediaItemSubtitles(Guid mediaItemId, string? mediaItemName = null, Guid? libraryId = null);
     void QueuePreExtractLibrarySubtitles(Guid libraryId, string? libraryName = null);
     void QueueSubtitleBackfill();
+    void QueueSplitVideoThumbnailSheets();
     void QueueRefreshMusicPopularity();
     void QueueSyncOnlineMarkers(Guid? libraryId = null, string? libraryName = null);
     void QueueShareMarkers();
@@ -1290,6 +1291,14 @@ public class TaskQueueManager : ITaskQueueManager
             await manager.BackfillAsync(ct);
         }, resourceKey: SubtitleExtractionKey, dedupeKey: BackfillPreExtractionKey, recipe: TaskRecipe.Of(nameof(QueueSubtitleBackfill)));
         if (IsPending(BackfillPreExtractionKey)) DropPendingItemPreExtractions(null);
+    }
+
+    public void QueueSplitVideoThumbnailSheets()
+    {
+        Enqueue("Split Scrub-bar Thumbnails into Sheets", async (ct, sp) =>
+        {
+            await sp.GetRequiredService<Vora.Application.Thumbnails.IVideoThumbnailManager>().SplitSpritesIntoSheetsAsync(ct);
+        }, dedupeKey: "video-thumbnails:split-sheets", recipe: TaskRecipe.Of(nameof(QueueSplitVideoThumbnailSheets)));
     }
 
     private static async Task RunFullLibraryWorkflowAsync(IServiceProvider sp, Guid libraryId, string? libraryName, bool forceOverride, DateTime? since, CancellationToken ct = default)
