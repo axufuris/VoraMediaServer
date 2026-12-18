@@ -98,6 +98,13 @@ describe('Dashboard storage row', () => {
         expect(mocks.getStorageUsage).toHaveBeenCalledTimes(1);
     });
 
+    it('shows the memory of the server and of PostgreSQL in System Health', async () => {
+        mocks.getSystemStats.mockResolvedValue({ ...stats, serverMemoryBytes: 1.5 * GB, serverMemorySource: 'Container', databaseMemoryBytes: 0.5 * GB, databaseMemorySource: 'Container', totalMemoryBytes: 32 * GB });
+        renderPage();
+
+        expect(await screen.findByText('Server 1.5 GB · PostgreSQL 512 MB · 32.0 GB total')).toBeInTheDocument();
+    });
+
     it('says it is measuring before the first measurement is in', async () => {
         mocks.getSystemStats.mockResolvedValue({ ...stats, appStorageBytes: null });
         renderPage();

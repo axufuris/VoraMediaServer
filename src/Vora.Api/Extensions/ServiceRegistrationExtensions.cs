@@ -525,6 +525,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<ISmartPlaylistEvaluator, SmartPlaylistEvaluator>();
         services.AddScoped<IStreamRepository, StreamRepository>();
         services.AddScoped<ISystemMetricRepository, SystemMetricRepository>();
+        services.AddScoped<IDatabaseMemoryReader, PostgresMemoryReader>();
         services.AddScoped<ISystemSettingsRepository, SystemSettingsRepository>();
         services.AddScoped<IUserMediaStateRepository, UserMediaStateRepository>();
         services.AddScoped<IUserRepository, UserRepository>();

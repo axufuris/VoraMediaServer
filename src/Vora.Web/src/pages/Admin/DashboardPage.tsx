@@ -17,6 +17,7 @@ import { Modal } from '../../components/Common/Modal';
 import AppStorageBreakdown from '../../components/Admin/Storage/AppStorageBreakdown';
 import { FOCUS_CONTRAST_TEXT, FOCUS_FILL, dataDriveHealth, storageSummary, type HealthTone } from '../../components/Admin/Storage/storageKinds';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
+import { memoryDetail, memoryHealth, memorySummary } from '../../components/Admin/SystemHealth/memoryHealth';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 
 function formatRelative(iso: string): string {
@@ -456,6 +457,13 @@ export default function DashboardPage() {
                             badge={stats ? (stats.cpuUsagePercentage >= 90 ? 'High' : stats.cpuUsagePercentage >= 70 ? 'Elevated' : 'Healthy') : 'Loading'}
                         />
                         <HealthRow
+                            label="Memory"
+                            value={memorySummary(stats)}
+                            title={memoryDetail(stats)}
+                            tone={memoryHealth(stats).tone}
+                            badge={memoryHealth(stats).badge}
+                        />
+                        <HealthRow
                             label="Streaming"
                             value={`${sessions.length} active`}
                             tone={'ok'}
@@ -554,10 +562,11 @@ function StorageHealthRow({ stats, serverId }: { stats: SystemStats | null; serv
     );
 }
 
-function HealthRow({ label, value, tone, badge, onClick }: { label: string, value: string, tone: HealthTone, badge: string, onClick?: () => void }) {
+function HealthRow({ label, value, title, tone, badge, onClick }: { label: string, value: string, title?: string, tone: HealthTone, badge: string, onClick?: () => void }) {
     return (
         <div
             onClick={onClick}
+            title={title}
             className={`flex items-center justify-between px-5 py-3 ${onClick ? 'cursor-pointer hover:bg-[var(--vora-bg-sunken)]/60' : ''} transition-colors`}
         >
             <div className="flex items-center gap-3">
