@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Vora-Transcode-Worker</Name>
+  <Repository>ghcr.io/axufuris/vora-transcode-worker:latest</Repository>
+  <Registry>https://ghcr.io/axufuris/vora-transcode-worker</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/axufuris/VoraMediaServer/discussions/categories/q-a</Support>
+  <Project>https://getvora.net</Project>
+  <Overview>A transcode worker for the Vora media server. It takes Vora's playback transcodes on this machine's GPU, so a server without a strong GPU (or a second Unraid box) can hand them to one that has it. The worker connects out to your Vora server: it opens no ports, needs no appdata and never touches the database. If the worker stops mid-stream, the stream carries on from the server after a short pause.&#13;&#13;REQUIREMENTS: a Vora server 1.5.0 or later with transcode workers turned on. In the Vora container's template, under Show more settings, set Transcode Workers: Enabled and Dispatch to true and Join Token to a long random string. Put the same token in this template, and the server's address (for example http://192.168.1.10:8080) in Server URL. Run the same image tag as the server (latest on both, or the same version on both) and update them together: a worker of another version is refused.&#13;&#13;MEDIA: map each library to the same container path the Vora server uses (/media/movies, /media/shows, ...), read-only, so the worker reads the files directly. Media mapped at other paths needs Path Mappings; with no media mapped, the worker streams each file from the server over the network.&#13;&#13;GPU: for NVIDIA, install the Nvidia-Driver plugin and set Extra Parameters to --runtime=nvidia. For an Intel or AMD GPU, set the Intel/AMD GPU field to /dev/dri. The worker's log shows its GPU test and then "Registered with ... as worker"; the server's log shows the worker joining.</Overview>
+  <Category>MediaServer:Video</Category>
+  <WebUI/>
+  <TemplateURL/>
+  <Icon>https://getvora.net/vora-icon-512.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>Requires a Vora server (1.5.0 or later, the same version as this worker) with Transcode Workers enabled and a join token set.</Requires>
+  <Config Name="Server URL" Target="Vora__ServerUrl" Default="" Mode="" Description="The Vora server's address as this worker reaches it, e.g. http://192.168.1.10:8080 on your network, or your https:// address." Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="Join Token" Target="Vora__JoinToken" Default="" Mode="" Description="The same value as the Vora server's Transcode Workers: Join Token (Workers__JoinToken)." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="Worker Name" Target="Vora__WorkerName" Default="" Mode="" Description="The name the server's log shows for this worker. Blank = the container's host name." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Movies" Target="/media/movies" Default="/mnt/user/media/movies" Mode="ro" Description="Movies library (read-only), at the same container path as on the Vora server." Type="Path" Display="always" Required="false" Mask="false">/mnt/user/media/movies</Config>
+  <Config Name="Shows" Target="/media/shows" Default="/mnt/user/media/shows" Mode="ro" Description="TV shows library (read-only), at the same container path as on the Vora server." Type="Path" Display="always" Required="false" Mask="false">/mnt/user/media/shows</Config>
+  <Config Name="Music" Target="/media/music" Default="/mnt/user/media/music" Mode="ro" Description="Music library (read-only), at the same container path as on the Vora server." Type="Path" Display="always" Required="false" Mask="false">/mnt/user/media/music</Config>
+  <Config Name="Intel/AMD GPU" Target="" Default="" Mode="" Description="Optional. Set to /dev/dri to transcode on an Intel (Quick Sync) or AMD (VAAPI) GPU. Leave blank for NVIDIA (use Extra Parameters --runtime=nvidia)." Type="Device" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User id the worker runs as (Unraid 'nobody' = 99). It must be able to read the media." Type="Variable" Display="always" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group id the worker runs as (Unraid 'users' = 100)" Type="Variable" Display="always" Required="true" Mask="false">100</Config>
+  <Config Name="Max GPU Transcodes" Target="Vora__MaxGpuTranscodes" Default="2" Mode="" Description="How many transcodes this worker runs on its GPU at once. Default 2." Type="Variable" Display="advanced" Required="false" Mask="false">2</Config>
+  <Config Name="Max CPU Transcodes" Target="Vora__MaxCpuTranscodes" Default="0" Mode="" Description="How many it runs on its CPU at once. Default 0: the worker only takes GPU work. CPU slots take remuxes, a transcode whose GPU attempt failed, and video encodes when the server's Hardware encoding is off." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
+  <Config Name="Path Mappings" Target="Vora__PathMappings" Default="" Mode="" Description="Only when this worker's media is mapped at other container paths than the server's: server path =&gt; worker path, e.g. /media/movies =&gt; /mnt/nas/movies. Blank when the paths match." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="UMASK" Target="UMASK" Default="022" Mode="" Description="Permissions mask for files the worker creates" Type="Variable" Display="advanced" Required="false" Mask="false">022</Config>
+</Container>
