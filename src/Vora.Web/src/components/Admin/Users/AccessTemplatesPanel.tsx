@@ -46,8 +46,8 @@ export default function AccessTemplatesPanel({ templates, libraries, hasLiveTv, 
                         const libs = libraryLine(template, libraries);
                         const features = featureLabels(template, hasLiveTv);
                         return (
-                            <li key={template.id} className="vora-card p-4 flex flex-wrap items-start gap-4" aria-label={template.name}>
-                                <div className="min-w-0 flex-1 space-y-1.5">
+                            <li key={template.id} className="vora-card p-4 flex flex-wrap items-start gap-4 max-md:flex-col max-md:gap-3" aria-label={template.name}>
+                                <div className="min-w-0 flex-1 space-y-1.5 max-md:self-stretch">
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <h3 className="text-sm font-semibold text-[var(--vora-text-primary)]">{template.name}</h3>
                                         {template.isDefault && <HealthBadge tone="info" showDot={false}>Default for new accounts</HealthBadge>}
