@@ -721,8 +721,9 @@ Token** to a long random string and **Transcode Workers: Dispatch** to
 Port, Variable, Label or Device** → **Variable** for each of
 `Workers__Enabled`, `Workers__JoinToken` and `Workers__Dispatch`.
 
-To run a worker on another Unraid server, add a container by hand
-(**Docker → Add Container**):
+To run a worker on another Unraid server, install **Vora-Transcode-Worker**
+from **Apps** (or, until the template shows up there, add a container by
+hand under **Docker → Add Container**). Its fields:
 
 | Field | Value |
 | --- | --- |
