@@ -15,6 +15,9 @@ public interface IVideoThumbnailStorageService
     // item directory, so an item can hold one sprite set per distinct runtime.
     string GetPartSpritePath(Guid mediaItemId, Guid sourcePartId);
     string GetPartVttPath(Guid mediaItemId, Guid sourcePartId);
+    string GetPartDirectory(Guid mediaItemId, Guid sourcePartId);
+    string GetPartSheetPath(Guid mediaItemId, Guid sourcePartId, int sheet);
+    bool HasPartSheets(Guid mediaItemId, Guid sourcePartId);
     void EnsurePartDirectory(Guid mediaItemId, Guid sourcePartId);
     bool HasPartAssets(Guid mediaItemId, Guid sourcePartId);
     void RemoveSpritesExcept(Guid mediaItemId, IReadOnlyCollection<Guid> sourcePartIds);

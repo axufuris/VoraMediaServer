@@ -25,6 +25,8 @@ function SettingsCard({ title, children, headingControl }: { title: string, chil
     );
 }
 
+const webpQuality = (qscale: number): number => Math.round((31 - Math.min(31, Math.max(2, qscale))) / 29 * 100);
+
 function FieldLabel({ children }: { children: React.ReactNode }) {
     return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
 }
@@ -790,7 +792,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 min={80}
                                 max={1280}
                                 value={serverSettings.videoThumbnailWidth}
-                                onChange={e => setServerSettings({ ...serverSettings, videoThumbnailWidth: parseInt(e.target.value) || 320 })}
+                                onChange={e => setServerSettings({ ...serverSettings, videoThumbnailWidth: parseInt(e.target.value) || 160 })}
                                 className="vora-input w-32"
                             />
                         </div>
@@ -801,14 +803,14 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 min={45}
                                 max={720}
                                 value={serverSettings.videoThumbnailHeight}
-                                onChange={e => setServerSettings({ ...serverSettings, videoThumbnailHeight: parseInt(e.target.value) || 180 })}
+                                onChange={e => setServerSettings({ ...serverSettings, videoThumbnailHeight: parseInt(e.target.value) || 90 })}
                                 className="vora-input w-32"
                             />
                         </div>
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <FieldLabel>JPEG Quality</FieldLabel>
+                            <FieldLabel>Image Quality</FieldLabel>
                             <input
                                 type="number"
                                 min={2}
@@ -817,7 +819,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 onChange={e => setServerSettings({ ...serverSettings, videoThumbnailJpegQuality: parseInt(e.target.value) || 9 })}
                                 className="vora-input w-32"
                             />
-                            <FieldHint>FFmpeg quality scale (2 = best/largest, 31 = worst/smallest). Default 9 keeps sprites small without visible artifacts on a hover preview.</FieldHint>
+                            <FieldHint>2 = best and largest, 31 = smallest. Thumbnails are saved as WebP at quality {webpQuality(serverSettings.videoThumbnailJpegQuality)} of 100. The default, 9 (WebP 76), looks the same as higher settings at scrub-bar size and keeps files small. Changing it makes every title's thumbnails again.</FieldHint>
                         </div>
                         <div>
                             <FieldLabel>Sprite Columns</FieldLabel>

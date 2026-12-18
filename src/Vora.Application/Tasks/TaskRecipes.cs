@@ -139,6 +139,9 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueSubtitleBackfill):
                 queue.QueueSubtitleBackfill();
                 return true;
+            case nameof(ITaskQueueManager.QueueSplitVideoThumbnailSheets):
+                queue.QueueSplitVideoThumbnailSheets();
+                return true;
             case nameof(ITaskQueueManager.QueueSyncOnlineMarkers):
                 queue.QueueSyncOnlineMarkers(r.OptionalGuid("libraryId"), r.Text("libraryName"));
                 return true;
