@@ -30,7 +30,8 @@ public static class StreamDecisionLog
             $"channels={client.MaxAudioChannels}",
             $"hdr={List(client.SupportedHdrFormats)}",
             $"dolbyVision={(client.DolbyVisionProfiles is { Count: > 0 } profiles ? string.Join(',', profiles) : "-")}",
-            $"hlsDolbyVision={(capabilities?.HlsDolbyVision == true ? "yes" : "no")}");
+            $"hlsDolbyVision={(capabilities?.HlsDolbyVision == true ? "yes" : "no")}",
+            $"hlsAudio={(capabilities?.HlsAudioCodecs is { Length: > 0 } hlsAudio ? string.Join(',', hlsAudio) : "-")}");
 
         var source = string.Join(' ',
             $"container={Text(part?.Container)}",

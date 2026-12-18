@@ -23,9 +23,10 @@ public static class HlsMasterPlaylist
     public static async Task<string?> WriteForDolbyVisionAsync(string directory, PlaybackDecisionVM decision, ITranscodeService transcodeService, ILogger logger, CancellationToken cancellationToken)
     {
         if (!decision.FragmentedMp4 || !HlsSegmentFormat.KeepsDolbyVision(decision)) return null;
-        if (transcodeService.PackagingOf(decision.MediaItemId).DolbyVision is not { } dolbyVision) return null;
+        var packaging = transcodeService.PackagingOf(decision.MediaItemId);
+        if (packaging.DolbyVision is not { } dolbyVision) return null;
 
-        var audio = AudioCodecString(PlaybackArguments.CopiesAudio(decision) ? decision.SourceAudioCodec : decision.TargetAudioCodec.ToString());
+        var audio = AudioCodecString(packaging.AudioCodec);
         if (decision.SelectedAudioStreamIndex is not null && audio is null)
         {
             logger.LogWarning("No HLS codec name for the audio of {MediaItemId}; its Dolby Vision stream is sent without a master playlist.", decision.MediaItemId);

@@ -68,19 +68,27 @@ public class HlsSegmentFormatTests
         FragmentedMp4Segments.Arguments("/t/in.ts", "/t/work", audioIsAac: true).Should().ContainInOrder("-bsf:a", "aac_adtstoasc");
     }
 
-    [Theory]
-    [InlineData("aac\n", "aac")]
-    [InlineData("aac\n\naac\n", "aac")]
-    [InlineData("\r\neac3\r\n", "eac3")]
-    public void The_probed_audio_codec_is_the_first_line_whatever_the_ffprobe_version_prints(string output, string expected)
+    [Fact]
+    public void Packaging_H264_video_leaves_its_tag_alone()
     {
-        FragmentedMp4Segments.FirstLine(output).Should().Be(expected);
+        FragmentedMp4Segments.Arguments("/t/in.ts", "/t/work", audioIsAac: false, videoIsHevc: false).Should().NotContain("hvc1");
+    }
+
+    [Theory]
+    [InlineData("hevc,video\naac,audio\n", "hevc", "aac")]
+    [InlineData("h264,video\r\nflac,audio\r\naac,audio\r\n", "h264", "flac")]
+    [InlineData("\naac,audio\n", null, "aac")]
+    [InlineData("hevc,video,\neac3,audio,\n", "hevc", "eac3")]
+    [InlineData("video,hevc\naudio,flac\n", "hevc", "flac")]
+    public void The_probed_codecs_are_each_kind_s_first_stream_whatever_the_ffprobe_version_prints(string output, string? video, string? audio)
+    {
+        FragmentedMp4Segments.ReadCodecs(output).Should().Be(new FragmentedMp4Segments.SegmentCodecs(video, audio));
     }
 
     [Fact]
-    public void No_probe_output_means_no_audio_codec()
+    public void No_probe_output_means_no_codecs()
     {
-        FragmentedMp4Segments.FirstLine("\n").Should().BeNull();
+        FragmentedMp4Segments.ReadCodecs("\n").Should().Be(new FragmentedMp4Segments.SegmentCodecs(null, null));
     }
 
     [Fact]
@@ -126,6 +134,20 @@ public class HlsSegmentFormatTests
 
         HlsSegmentFormat.KeepsDolbyVision(decision).Should().Be(keeps);
         HlsSegmentFormat.UsesFragmentedMp4("Android", decision).Should().Be(keeps, "an Android player gets fragmented MP4 only for Dolby Vision");
+    }
+
+    [Theory]
+    [InlineData(StreamingState.Remux, null, null, "flac", true)]
+    [InlineData(StreamingState.Transcode, "DirectStream", "DirectStream", "flac", true)]
+    [InlineData(StreamingState.Transcode, "DirectStream", "Transcode", "flac", false)]
+    [InlineData(StreamingState.Transcode, "Transcode", "DirectStream", "flac", false)]
+    [InlineData(StreamingState.Remux, null, null, "eac3", false)]
+    public void Copied_FLAC_goes_out_as_fragmented_MP4_on_any_player(StreamingState strategy, string? videoStrategy, string? audioStrategy, string audio, bool carries)
+    {
+        var decision = new PlaybackDecisionVM { Decision = strategy, VideoStrategy = videoStrategy ?? "", AudioStrategy = audioStrategy ?? "", SourceAudioCodec = audio, OutputHdrType = "SDR", TargetVideoCodec = VideoCodec.H264 };
+
+        HlsSegmentFormat.CarriesFragmentedMp4Audio(decision).Should().Be(carries);
+        HlsSegmentFormat.UsesFragmentedMp4("Browser", decision).Should().Be(carries);
     }
 
     [Fact]

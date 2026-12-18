@@ -151,7 +151,7 @@ internal static class PlaybackArguments
 
         if (launch.CutTimes is { } cutTimes)
         {
-            Flag("-f segment -segment_format mpegts");
+            Flag($"-f segment -segment_format {IntermediateFormat(decision)}");
             if (cutTimes.Count > 0)
             {
                 Flag("-segment_times"); args.Add(string.Join(",", cutTimes.Select(Seconds)));
@@ -173,17 +173,23 @@ internal static class PlaybackArguments
     }
 
     public static bool CopiesAudio(PlaybackDecisionVM decision) =>
-        (decision.Decision == StreamingState.DirectPlay
-            || decision.Decision == StreamingState.Remux
-            || decision.AudioStrategy == "Copy"
-            || decision.AudioStrategy == "DirectStream")
-        && HlsAudio.CanCopy(decision.SourceAudioCodec);
+        AudioCopyStrategy(decision)
+        && (HlsAudio.CanCopy(decision.SourceAudioCodec) || (decision.CopiesFragmentedMp4Audio && HlsAudio.OnlyInFragmentedMp4(decision.SourceAudioCodec)));
+
+    public static bool AudioCopyStrategy(PlaybackDecisionVM decision) =>
+        decision.Decision == StreamingState.DirectPlay
+        || decision.Decision == StreamingState.Remux
+        || decision.AudioStrategy == "Copy"
+        || decision.AudioStrategy == "DirectStream";
 
     public static bool CopiesVideo(PlaybackDecisionVM decision) =>
         decision.Decision == StreamingState.DirectPlay
         || decision.Decision == StreamingState.Remux
         || decision.VideoStrategy == "Copy"
         || decision.VideoStrategy == "DirectStream";
+
+    public static string IntermediateFormat(PlaybackDecisionVM decision) =>
+        decision.CopiesFragmentedMp4Audio && CopiesAudio(decision) && !HlsAudio.CanCopy(decision.SourceAudioCodec) ? "nut" : "mpegts";
 
     private static string Seconds(double seconds) => seconds.ToString("0.000", CultureInfo.InvariantCulture);
 

@@ -25,6 +25,7 @@ public static class MatrixCatalog
         new("Edge on a 5.1 PC", "Browser", AllVideo, EdgeAudio, ChromiumContainers, 6, 2160, NoHdr, 10, HlsVideo: HlsWithHevc),
         new("Edge on an HDR display", "Browser", AllVideo, EdgeAudio, ChromiumContainers, 2, 2160, Hdr10, 10, HlsVideo: HlsWithHevc),
         new("Edge on a 1440p HDR screen", "Browser", AllVideo, EdgeAudio, ChromiumContainers, 2, 2160, Hdr10, 10, HlsVideo: HlsWithHevc, Display: 1440),
+        new("Chrome on a 5.1 PC that takes FLAC in HLS", "Browser", AllVideo, ChromeAudio, ChromiumContainers, 6, 2160, NoHdr, 10, HlsVideo: HlsWithHevc, HlsAudio: ["flac"]),
         new("Chrome on a 1080p screen", "Browser", AllVideo, ChromeAudio, ChromiumContainers, 2, 2160, NoHdr, 10, HlsVideo: HlsWithHevc, Display: 1080),
         new("Firefox on a 1080p screen", "Browser", ["h264", "vp9", "av1"], ChromeAudio, ["mp4", "webm"], 2, 2160, NoHdr, 10, HlsVideo: HlsWithoutHevc, Display: 1080),
         new("Edge on a 5.1 PC with a web app that predates HLS codecs", "Browser", AllVideo, EdgeAudio, ChromiumContainers, 6, 2160, NoHdr, 10),
@@ -42,6 +43,7 @@ public static class MatrixCatalog
         new("Apple TV 4K with a 5.1 receiver", "Apple TV", ["h264", "hevc"], ["aac", "ac3", "eac3", "mp3", "flac"], ["mp4", "m4v", "mov", "hls"], 6, 2160, DolbyVision, 10, HlsVideo: HlsWithHevc, DvProfiles: [5, 8]),
         new("Apple TV 4K that takes Dolby Vision over HLS", "Apple TV", ["h264", "hevc"], ["aac", "ac3", "eac3", "mp3", "flac"], ["mp4", "m4v", "mov", "hls"], 6, 2160, DolbyVision, 10, HlsVideo: HlsWithHevc, DvProfiles: [5, 8], HlsDolbyVision: true),
         new("Android TV that takes Dolby Vision over HLS, on TV speakers", "AndroidTV", AllVideo, TvAudio, TvContainers, 2, 2160, DolbyVision, 10, DvProfiles: [5, 8], HlsDolbyVision: true),
+        new("Android TV that takes Dolby Vision and FLAC over HLS, with a 5.1 soundbar", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, DolbyVision, 10, DvProfiles: [5, 8], HlsDolbyVision: true, HlsAudio: ["flac"]),
         new("Older Android TV app with a 5.1 soundbar", "AndroidTV", AllVideo, TvAudio, TvContainers, 6, 2160, Hdr10, 10, OldApp: true),
     ];
 

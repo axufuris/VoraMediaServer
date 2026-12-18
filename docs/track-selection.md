@@ -129,7 +129,7 @@ The quality rank of the codec and the default flag only break ties. A version th
 
 The "default and first" test exists because players disagree. Measured in Edge: an MKV always starts on the first audio stream and ignores the default flag, while an MP4 follows the flag. Measured again with an MP4 whose second audio track is the flagged one: Chrome plays that track, Firefox plays the first. So the flag alone can't be trusted even for MP4. `StreamRepository` therefore loads audio tracks in `StreamIndex` order, and `TrackStreamInfoDto.StreamIndex` carries it into the decision.
 
-HLS MPEG-TS carries only AAC, MP3, AC3 and EAC3 (`AudioPlayback.CanCopyToHls`, shared with FFmpeg). Any other codec in an HLS session is converted and reported as converted.
+HLS MPEG-TS carries only AAC, MP3, AC3 and EAC3 (`AudioPlayback.CanCopyToHls`, shared with FFmpeg). Any other codec in an HLS session is converted and reported as converted, except FLAC for a player that sends `hlsAudioCodecs: ["flac"]` (`AudioPlayback.RidesInFragmentedMp4`): it is copied, with the reason "Audio: 'flac' is copied into the HLS stream, which goes out as fragmented MP4", but only beside copied video, because it reaches the player in fMP4 cut from the copy (`docs/streaming.md`). When the video is converted the FLAC is too ("is copied into HLS only beside copied video, and the video is converted"). The matrix's "Chrome on a 5.1 PC that takes FLAC in HLS" and "Android TV that takes Dolby Vision and FLAC over HLS" clients pin it.
 
 ## Video the HLS player cannot take
 

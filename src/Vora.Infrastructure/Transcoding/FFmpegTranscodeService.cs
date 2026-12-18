@@ -96,6 +96,11 @@ public class FFmpegTranscodeService : ITranscodeService
         var durationSeconds = decision.SourceDurationSeconds > 0 ? decision.SourceDurationSeconds : FallbackDurationSeconds;
         var plan = PlanSegments(sourceFilePath, decision, durationSeconds);
         int startSegment = plan.IndexAt(Math.Max(0, decision.StartPositionSeconds));
+        if (decision.CopiesFragmentedMp4Audio && !plan.FollowsKeyframes)
+        {
+            _logger.LogInformation("{MediaItemId} has no keyframe index, so its {Codec} audio is converted rather than copied into fragmented MP4.", decision.MediaItemId, decision.SourceAudioCodec);
+            decision.CopiesFragmentedMp4Audio = false;
+        }
 
         TranscodeContext ctx;
         await _transcodeLock.WaitAsync(cancellationToken);
@@ -406,7 +411,7 @@ public class FFmpegTranscodeService : ITranscodeService
     public int GetActiveTranscodeCount() => _activeTranscodes.Count;
 
     public FragmentedMp4Packaging PackagingOf(Guid mediaItemId) =>
-        _transcodeContexts.TryGetValue(mediaItemId, out var ctx) ? new FragmentedMp4Packaging(ctx.Decision.DolbyVision) : FragmentedMp4Packaging.Plain;
+        _transcodeContexts.TryGetValue(mediaItemId, out var ctx) ? FragmentedMp4Packaging.Of(ctx.Decision) : FragmentedMp4Packaging.Plain;
 
     public TranscodeStatusDto? GetStatus(Guid mediaItemId)
     {
