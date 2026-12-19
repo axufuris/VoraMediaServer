@@ -7,6 +7,8 @@ import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
 import Tabs from '../../components/Client/Primitives/Tabs';
+import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
+import { reasonLabel, sizeSummary } from '../../components/Admin/Requests/approvalText';
 
 type RequestType = 'Movie' | 'TvShow';
 
@@ -134,6 +136,11 @@ export default function RequestsPage() {
             <PageHeader
                 title="Request Queue"
                 description="Manage user media requests and monitor Radarr/Sonarr download status."
+                actions={(
+                    <button type="button" onClick={() => navigate(resolveAdminPath('/admin/requests/approval', serverId))} className="vora-button-secondary">
+                        Approval rules
+                    </button>
+                )}
             />
 
             <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-2">
@@ -205,7 +212,21 @@ export default function RequestsPage() {
 
                                                 <p className="text-[10px] text-[var(--vora-text-muted)] mb-2">
                                                     {new Date(req.createdAt).toLocaleDateString()} · {new Date(req.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                    {sizeSummary(req.missingEpisodes, req.missingSeasons) && <> · {sizeSummary(req.missingEpisodes, req.missingSeasons)} missing</>}
                                                 </p>
+
+                                                {activeStatus === 0 && req.approvalMessages.length > 0 && (
+                                                    <div className="mb-3 rounded-[var(--vora-radius-md)] bg-[var(--vora-bg-sunken)] px-2.5 py-2">
+                                                        <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Why it's waiting</p>
+                                                        <ul className="space-y-1">
+                                                            {req.approvalReasons.map((code, i) => (
+                                                                <li key={code} className="text-[11px] leading-snug text-[var(--vora-text-secondary)]" title={code}>
+                                                                    <span className="font-semibold text-[var(--vora-text-primary)]">{reasonLabel(code)}:</span> {req.approvalMessages[i] ?? ''}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+                                                )}
 
                                                 <div className="flex flex-wrap gap-1.5 mb-3">
                                                     {req.requesters.map(ru => (
@@ -241,7 +262,10 @@ export default function RequestsPage() {
                                                         </>
                                                     )}
                                                     {activeStatus === 3 && (
-                                                        <div className="w-full flex justify-center"><HealthBadge tone="info">Sent to provider</HealthBadge></div>
+                                                        <div className="w-full flex flex-wrap justify-center gap-1.5">
+                                                            <HealthBadge tone="info">Sent to provider</HealthBadge>
+                                                            {req.autoApproved && <HealthBadge tone="ok" showDot={false}>Approved automatically</HealthBadge>}
+                                                        </div>
                                                     )}
                                                     {activeStatus === 4 && (
                                                         <div className="w-full flex justify-center"><HealthBadge tone="ok">In library</HealthBadge></div>

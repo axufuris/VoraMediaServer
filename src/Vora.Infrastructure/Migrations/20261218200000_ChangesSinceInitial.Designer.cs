@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261218152020_ChangesSinceInitial")]
+    [Migration("20261218200000_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -2935,8 +2935,19 @@ namespace Vora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<List<string>>("ApprovalNotes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<string>>("ApprovalReasons")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<Guid?>("AssignedServerId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("AutoApproved")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -2948,6 +2959,12 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("MissingEpisodes")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MissingSeasons")
+                        .HasColumnType("integer");
 
                     b.Property<string>("PosterUrl")
                         .HasMaxLength(1024)
@@ -3431,6 +3448,12 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("RemoteAccessExternalUrl")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RequestApprovalMode")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RequestApprovalRules")
                         .HasColumnType("text");
 
                     b.Property<bool>("ResolveMovieTvdbIds")
@@ -4092,9 +4115,6 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<bool>("AutoApproveRequests")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
@@ -4133,6 +4153,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int>("RequestApproval")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -4817,9 +4840,6 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<bool>("AutoApproveRequests")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
@@ -4878,6 +4898,12 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<int>("RequestApproval")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RequestApprovalRules")
+                        .HasColumnType("text");
 
                     b.Property<string>("SecurityStamp")
                         .IsRequired()

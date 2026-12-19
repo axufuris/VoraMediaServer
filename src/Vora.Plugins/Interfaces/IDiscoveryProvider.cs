@@ -21,4 +21,7 @@ public interface IDiscoveryProvider : IVoraPlugin
     Task<DiscoveryActorDto?> GetActorDetailsAsync(string externalId, CancellationToken cancellationToken = default);
 
     Task<IEnumerable<DiscoveryItemDto>> SearchAsync(string query, CancellationToken cancellationToken = default);
+
+    Task<SeriesFactsDto?> GetSeriesFactsAsync(string externalId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<SeriesFactsDto?>(null);
 }

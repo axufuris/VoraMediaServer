@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { IptvPlaylistVM } from '../../../api/Iptv/iptvAdminService';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
+import type { AccountRequestApproval } from '../../../api/Discovery/requestApprovalService';
 import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
 import { deviceService, type ClientDeviceVM } from '../../../api/Users/deviceService';
 import type { UserProfileVM } from '../../../api/Users/profileService';
@@ -24,6 +25,13 @@ const TABS: { key: AccountPanelTab; label: string }[] = [
 ];
 
 const MIN_PASSWORD_LENGTH = 8;
+
+const REQUEST_APPROVAL_ROW: Record<AccountRequestApproval, string> = {
+    ServerDefault: 'Yes, approved by the server default',
+    Conditional: 'Yes, approved by your rules',
+    Manual: 'Yes, you approve them',
+    Automatic: 'Yes, approved automatically',
+};
 
 interface AccountPanelProps {
     user: UserVM;
@@ -97,7 +105,7 @@ function AccessTab({ user, libraries, iptvPlaylists, templates, busy, onEditAcce
                 <AccessRow label="Live TV" value={liveTv} />
                 {hasLiveTv && <AccessRow label="Record (DVR)" value={user.canRecordLiveTv ? `Yes, ${formatQuota(user.dvrStorageQuotaBytes)}` : 'No'} />}
                 {hasLiveTv && <AccessRow label="Pause live TV" value={user.canTimeshiftIptv ? 'Yes' : 'No'} />}
-                <AccessRow label="Requests" value={user.canRequestMedia ? (user.autoApproveRequests ? 'Yes, approved automatically' : 'Yes, you approve them') : 'No'} />
+                <AccessRow label="Requests" value={user.canRequestMedia ? REQUEST_APPROVAL_ROW[user.requestApproval] : 'No'} />
                 <AccessRow label="AI recommendations" value={user.enableAiRecommendations ? 'Yes' : 'No'} />
                 <AccessRow label="Own podcast feeds" value={user.canAddCustomPodcastFeeds ? 'Yes' : 'No'} />
             </dl>

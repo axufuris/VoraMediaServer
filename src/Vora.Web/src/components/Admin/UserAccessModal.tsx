@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { type LibrarySummary } from '../../api/Media/libraryService';
 import { type IptvPlaylistVM } from '../../api/Iptv/iptvAdminService';
 import type { AccessGrant } from '../../api/Users/accessTemplateService';
@@ -6,6 +7,8 @@ import { type UserVM } from '../../api/Users/userService';
 import { Modal, ModalHeader } from '../Common/Modal';
 import AccessFields from './Users/AccessFields';
 import { grantOf } from './Users/accessTemplates';
+import AccountApprovalRules from './Requests/AccountApprovalRules';
+import { requestApprovalService, type RequestApprovalRules, type RequestApprovalSettings } from '../../api/Discovery/requestApprovalService';
 
 interface UserAccessModalProps {
     user: UserVM;
@@ -18,12 +21,37 @@ interface UserAccessModalProps {
 
 export default function UserAccessModal({ user, libraries, iptvPlaylists, templateName, onSave, onClose }: UserAccessModalProps) {
     const [grant, setGrant] = useState<AccessGrant>(() => grantOf(user));
+    const { serverId } = useParams<{ serverId?: string }>();
     const [isSaving, setIsSaving] = useState(false);
+    const [approval, setApproval] = useState<RequestApprovalSettings | null>(null);
+    const [customRules, setCustomRules] = useState<RequestApprovalRules | null>(null);
+    const [rulesChanged, setRulesChanged] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        Promise.all([requestApprovalService.getSettings(serverId), requestApprovalService.getAccount(user.id, serverId)])
+            .then(([settings, account]) => {
+                if (cancelled) return;
+                setApproval(settings);
+                setCustomRules(account.customRules);
+            })
+            .catch(() => { });
+        return () => { cancelled = true; };
+    }, [user.id, serverId]);
+
+    const usesRules = grant.requestApproval === 'Conditional'
+        || (grant.requestApproval === 'ServerDefault' && approval?.mode === 'Conditional');
+
+    const changeRules = (rules: RequestApprovalRules | null) => {
+        setCustomRules(rules);
+        setRulesChanged(true);
+    };
 
     const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
         setIsSaving(true);
         try {
+            if (rulesChanged) await requestApprovalService.saveAccountRules(user.id, customRules, serverId);
             await onSave(user.isAdmin ? { ...grant, canTimeshiftIptv: true, canRecordLiveTv: true } : grant);
         } finally {
             setIsSaving(false);
@@ -55,7 +83,16 @@ export default function UserAccessModal({ user, libraries, iptvPlaylists, templa
 
             <form onSubmit={handleSubmit}>
                 <div className="mb-6">
-                    <AccessFields value={grant} onChange={setGrant} libraries={libraries} iptvPlaylists={iptvPlaylists} isAdmin={user.isAdmin} />
+                    <AccessFields
+                        value={grant}
+                        onChange={setGrant}
+                        libraries={libraries}
+                        iptvPlaylists={iptvPlaylists}
+                        isAdmin={user.isAdmin}
+                        requestRules={approval && usesRules && (
+                            <AccountApprovalRules settings={approval} customRules={customRules} onChange={changeRules} />
+                        )}
+                    />
                 </div>
 
                 <div className="pt-4">

@@ -34,4 +34,13 @@ public interface IRequestProvider : IVoraPlugin
         string urlBase,
         string apiKey,
         CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+    Task<IReadOnlyList<SeasonHoldingDto>?> GetSeasonHoldingsAsync(
+        string tmdbId,
+        string host,
+        int port,
+        bool useSsl,
+        string urlBase,
+        string apiKey,
+        CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SeasonHoldingDto>?>(null);
 }

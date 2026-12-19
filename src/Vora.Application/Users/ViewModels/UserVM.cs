@@ -1,5 +1,6 @@
 ﻿using System.Linq.Expressions;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Users.ViewModels;
 
@@ -16,7 +17,8 @@ public class UserVM
     public bool HasAllLibraryAccess { get; set; }
     public List<Guid> AllowedLibraryIds { get; set; } = new();
     public bool CanRequestMedia { get; set; }
-    public bool AutoApproveRequests { get; set; }
+    public AccountRequestApproval RequestApproval { get; set; }
+    public bool AutoApproveRequests => RequestApproval == AccountRequestApproval.Automatic;
     public bool EnableAiRecommendations { get; set; }
     public bool EmailNotifyOnRequestAvailable { get; set; }
     public bool HasAllIptvAccess { get; set; }
@@ -43,7 +45,7 @@ public class UserVM
             HasAllLibraryAccess = u.HasAllLibraryAccess,
             AllowedLibraryIds = u.AllowedLibraryIds,
             CanRequestMedia = u.CanRequestMedia,
-            AutoApproveRequests = u.AutoApproveRequests,
+            RequestApproval = u.RequestApproval,
             EnableAiRecommendations = u.EnableAiRecommendations,
             EmailNotifyOnRequestAvailable = u.EmailNotifyOnRequestAvailable,
             HasAllIptvAccess = u.HasAllIptvAccess,

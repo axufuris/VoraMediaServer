@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Users.AccessTemplates;
 
@@ -17,7 +18,8 @@ public class AccessTemplateVM
     public bool HasAllIptvAccess { get; set; }
     public List<Guid> AllowedIptvPlaylistIds { get; set; } = new();
     public bool CanRequestMedia { get; set; }
-    public bool AutoApproveRequests { get; set; }
+    public AccountRequestApproval RequestApproval { get; set; }
+    public bool AutoApproveRequests => RequestApproval == AccountRequestApproval.Automatic;
     public bool EnableAiRecommendations { get; set; }
     public bool CanRecordLiveTv { get; set; }
     public long DvrStorageQuotaBytes { get; set; }
@@ -39,7 +41,7 @@ public class AccessTemplateVM
             HasAllIptvAccess = t.HasAllIptvAccess,
             AllowedIptvPlaylistIds = t.AllowedIptvPlaylistIds,
             CanRequestMedia = t.CanRequestMedia,
-            AutoApproveRequests = t.AutoApproveRequests,
+            RequestApproval = t.RequestApproval,
             EnableAiRecommendations = t.EnableAiRecommendations,
             CanRecordLiveTv = t.CanRecordLiveTv,
             DvrStorageQuotaBytes = t.DvrStorageQuotaBytes,
@@ -58,6 +60,7 @@ public class SaveAccessTemplateRequest
     public bool HasAllIptvAccess { get; set; } = true;
     public List<Guid> AllowedIptvPlaylistIds { get; set; } = new();
     public bool CanRequestMedia { get; set; }
+    public AccountRequestApproval? RequestApproval { get; set; }
     public bool AutoApproveRequests { get; set; }
     public bool EnableAiRecommendations { get; set; }
     public bool CanRecordLiveTv { get; set; }

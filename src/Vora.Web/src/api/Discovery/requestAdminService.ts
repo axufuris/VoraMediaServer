@@ -50,6 +50,13 @@ export interface MediaRequestVM {
     posterUrl?: string;
     status: number; // 0=Pending, 1=Approved, 2=Denied, 3=Processing, 4=Available
     createdAt: string;
+    // What the approval rules decided when the request was made: the reason codes,
+    // a sentence for each, and how much of a show is still missing.
+    autoApproved: boolean;
+    approvalReasons: string[];
+    approvalMessages: string[];
+    missingEpisodes: number | null;
+    missingSeasons: number | null;
     requesters: MediaRequestUserVM[];
 }
 

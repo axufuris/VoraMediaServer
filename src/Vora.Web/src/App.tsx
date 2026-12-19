@@ -57,6 +57,7 @@ const ClientDiscoveryDetailsPage = lazyPage(() => import('./pages/Client/Discove
 const ClientDiscoveryActorPage = lazyPage(() => import('./pages/Client/Discovery/DiscoveryActorPage'));
 const ClientDiscoveryViewAllPage = lazyPage(() => import('./pages/Client/Discovery/DiscoveryViewAllPage'));
 const AdminRequestsPage = lazyPage(() => import('./pages/Admin/RequestsPage'));
+const AdminRequestApprovalPage = lazyPage(() => import('./pages/Admin/RequestApprovalPage'));
 const AdminAiStatsPage = lazyPage(() => import('./pages/Admin/AiStatsPage'));
 const AdminAiSettingsPage = lazyPage(() => import('./pages/Admin/AiSettingsPage'));
 const AdminDedupePage = lazyPage(() => import('./pages/Admin/DedupePage'));
@@ -269,6 +270,7 @@ export default function App() {
                         <Route path="release-calendar" element={<AdminReleaseCalendarPage />} />
                         <Route path="dvr-settings" element={<AdminDvrPage />} />
                         <Route path="requests" element={<AdminRequestsPage />} />
+                        <Route path="requests/approval" element={<AdminRequestApprovalPage />} />
                         <Route path="ai-stats" element={<AdminAiStatsPage />} />
                         <Route path="ai-settings" element={<AdminAiSettingsPage />} />
                         <Route path="overlays" element={<OverlayEditor />} />
@@ -307,6 +309,7 @@ export default function App() {
                         <Route path="release-calendar" element={<AdminReleaseCalendarPage />} />
                         <Route path="dvr-settings" element={<AdminDvrPage />} />
                             <Route path="requests" element={<AdminRequestsPage />} />
+                            <Route path="requests/approval" element={<AdminRequestApprovalPage />} />
                             <Route path="ai-stats" element={<AdminAiStatsPage />} />
                             <Route path="ai-settings" element={<AdminAiSettingsPage />} />
                             <Route path="overlays" element={<OverlayEditor />} />

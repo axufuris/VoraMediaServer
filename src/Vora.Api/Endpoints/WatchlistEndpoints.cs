@@ -86,19 +86,17 @@ public static class WatchlistEndpoints
             ReleaseDate = request.ReleaseDate,
         });
 
-        // Auto-request only applies to titles that aren't in the library.
-        if (added && request.MediaItemId == null && !string.IsNullOrWhiteSpace(request.ExternalId))
-        {
-            await requestManager.ProcessWatchlistAdditionAsync(
+        var requested = added && request.MediaItemId == null && !string.IsNullOrWhiteSpace(request.ExternalId)
+            ? await requestManager.ProcessWatchlistAdditionAsync(
                 request.ExternalId,
                 request.ProviderId ?? string.Empty,
                 request.Title,
                 request.Type,
                 request.PosterUrl ?? string.Empty,
                 profileId.Value,
-                request.ExpectedReleaseDate);
-        }
+                request.ExpectedReleaseDate)
+            : null;
 
-        return Results.Ok(new WatchlistStatusVM { InWatchlist = added });
+        return Results.Ok(new WatchlistStatusVM { InWatchlist = added, Request = requested });
     }
 }

@@ -17,6 +17,10 @@ public class ServerSetting
     public string? SetupGuideStep { get; set; }
     public SetupGuideContent SetupGuideContent { get; set; } = SetupGuideContent.MoviesAndShows | SetupGuideContent.Music;
 
+    public const RequestApprovalMode DefaultRequestApprovalMode = RequestApprovalMode.Manual;
+    public RequestApprovalMode RequestApprovalMode { get; set; } = DefaultRequestApprovalMode;
+    public string? RequestApprovalRules { get; set; }
+
     public RegistrationMode RegistrationMode { get; set; } = RegistrationMode.SecretWord;
 
     public bool PasswordSignInEnabled { get; set; } = true;

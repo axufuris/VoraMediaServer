@@ -95,7 +95,7 @@ export const ADMIN_NAV: AdminNavEntry[] = [
     { label: 'Media Deduplication',  pathTemplate: '/admin/dedupe',           section: 'Library', icon: 'copy',       keywords: ['duplicates', 'duplicate', 'cleanup'] },
     { label: 'Media Trash',          pathTemplate: '/admin/media-trash',      section: 'Library', icon: 'trash',      keywords: ['missing', 'trash', 'deleted', 'removed', 'restore', 'retention'] },
     { label: 'Smart Lists',          pathTemplate: '/admin/smart-lists',      section: 'Library', icon: 'list',       keywords: ['home screen', 'rows'] },
-    { label: 'Request Queue',        pathTemplate: '/admin/requests',         section: 'Library', icon: 'inbox',      keywords: ['radarr', 'sonarr', 'approve'] },
+    { label: 'Request Queue',        pathTemplate: '/admin/requests',         section: 'Library', icon: 'inbox',      keywords: ['radarr', 'sonarr', 'approve', 'approval', 'auto-approve', 'approval rules'] },
 
     // === Features ===
     { label: 'Discover',             pathTemplate: '/admin/discovery',        section: 'Features', icon: 'compass',    keywords: ['discovery', 'tmdb'] },

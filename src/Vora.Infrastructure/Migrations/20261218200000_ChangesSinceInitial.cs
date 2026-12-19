@@ -743,11 +743,51 @@ END $$;");
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""ConvertDolbyVisionProfile7"" boolean NOT NULL DEFAULT TRUE;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalMode"" integer NOT NULL DEFAULT 1;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalRules"" text;
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""AutoApproved"" boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""ApprovalReasons"" text[] NOT NULL DEFAULT '{}';
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""ApprovalNotes"" text[] NOT NULL DEFAULT '{}';
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""MissingEpisodes"" integer;
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""MissingSeasons"" integer;
+ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""RequestApprovalRules"" text;
+DO $$
+DECLARE
+    target text;
+BEGIN
+    FOREACH target IN ARRAY ARRAY['Users', 'AccessTemplates'] LOOP
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = target AND column_name = 'RequestApproval') THEN
+            EXECUTE format('ALTER TABLE %I ADD COLUMN ""RequestApproval"" integer NOT NULL DEFAULT 0', target);
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = target AND column_name = 'AutoApproveRequests') THEN
+                EXECUTE format('UPDATE %I SET ""RequestApproval"" = 2 WHERE ""AutoApproveRequests""', target);
+            END IF;
+        END IF;
+        EXECUTE format('ALTER TABLE %I DROP COLUMN IF EXISTS ""AutoApproveRequests""', target);
+    END LOOP;
+END $$;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""AutoApproveRequests"" boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""AutoApproveRequests"" boolean NOT NULL DEFAULT FALSE;
+UPDATE ""Users"" SET ""AutoApproveRequests"" = TRUE WHERE ""RequestApproval"" = 2;
+UPDATE ""AccessTemplates"" SET ""AutoApproveRequests"" = TRUE WHERE ""RequestApproval"" = 2;
+ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""RequestApproval"";
+ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""RequestApprovalRules"";
+ALTER TABLE ""AccessTemplates"" DROP COLUMN IF EXISTS ""RequestApproval"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""MissingSeasons"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""MissingEpisodes"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""ApprovalNotes"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""ApprovalReasons"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""AutoApproved"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalRules"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalMode"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""ConvertDolbyVisionProfile7"";");
 

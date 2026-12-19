@@ -360,6 +360,72 @@ public class TmdbDiscoveryProvider : IDiscoveryProvider
         return null;
     }
 
+    public async Task<SeriesFactsDto?> GetSeriesFactsAsync(string externalId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(externalId)) return null;
+
+        var cacheKey = $"tmdb_series_facts_{externalId}";
+        if (_cache.TryGetValue(cacheKey, out SeriesFactsDto? cached)) return cached;
+
+        var apiKey = await GetApiKeyAsync();
+        if (string.IsNullOrEmpty(apiKey)) return null;
+
+        using var response = await _httpClient.GetAsync($"tv/{Uri.EscapeDataString(externalId)}?api_key={apiKey}&language=en-US", cancellationToken);
+        if (!response.IsSuccessStatusCode) return null;
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        var facts = ReadSeriesFacts(doc.RootElement);
+
+        _cache.Set(cacheKey, facts, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(6),
+            Size = CacheEntrySize
+        });
+        return facts;
+    }
+
+    internal static SeriesFactsDto ReadSeriesFacts(JsonElement el)
+    {
+        var facts = new SeriesFactsDto
+        {
+            SeriesType = ReadText(el, "type"),
+            Status = ReadText(el, "status"),
+            NumberOfSeasons = ReadNumber(el, "number_of_seasons"),
+            NumberOfEpisodes = ReadNumber(el, "number_of_episodes")
+        };
+
+        if (el.TryGetProperty("genres", out var genres) && genres.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var genre in genres.EnumerateArray())
+            {
+                if (ReadNumber(genre, "id") is not int id) continue;
+                facts.Genres.Add(new SeriesGenreDto { Id = id, Name = ReadText(genre, "name") ?? string.Empty });
+            }
+        }
+
+        if (el.TryGetProperty("seasons", out var seasons) && seasons.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var season in seasons.EnumerateArray())
+            {
+                if (ReadNumber(season, "season_number") is not int number) continue;
+                facts.Seasons.Add(new SeriesSeasonDto { SeasonNumber = number, EpisodeCount = ReadNumber(season, "episode_count") });
+            }
+        }
+
+        return facts;
+    }
+
+    private static string? ReadText(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()
+            : null;
+
+    private static int? ReadNumber(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+            ? number
+            : null;
+
     public async Task<DiscoveryActorDto?> GetActorDetailsAsync(string externalId, CancellationToken cancellationToken = default)
     {
         var language = await GetLanguageAsync();
