@@ -10,6 +10,10 @@ import MediaGrid from '../../components/Client/Primitives/MediaGrid';
 import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import { formatDate, parseServerDate, yearOf } from '../../utils/serverTime';
+import LiveTvSearchList from '../../components/Search/LiveTvSearchList';
+import { useLiveTvSearchActions } from '../../components/Search/useLiveTvSearchActions';
+
+const NO_LIVE_TV: AggregatedGlobalSearchResponse['liveTv'] = [];
 
 export default function SearchPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -21,6 +25,7 @@ export default function SearchPage() {
     const [results, setResults] = useState<AggregatedGlobalSearchResponse | null>(null);
     const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    const liveTv = useLiveTvSearchActions(results?.liveTv ?? NO_LIVE_TV);
 
     useEffect(() => {
         if (!query || query.length < 3) return;
@@ -117,7 +122,7 @@ export default function SearchPage() {
         navigate(`${basePath}/discovery/${providerId}/${type}/${externalId}`);
     };
 
-    const hasResults = results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || discoveryResults.length > 0;
+    const hasResults = results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
 
     return (
         <div className="min-h-full pb-16">
@@ -233,6 +238,10 @@ export default function SearchPage() {
                     </MediaGrid>
                 )}
 
+                {results.liveTv.length > 0 && (
+                    <LiveTvSearchList results={results.liveTv} actions={liveTv} showServerLabels={showServerLabels} />
+                )}
+
                 {discoveryResults.length > 0 && (
                     <MediaGrid
                         title={(
@@ -259,6 +268,7 @@ export default function SearchPage() {
                 )}
                 </div>
             </div>
+            {liveTv.modal}
         </div>
     );
 }

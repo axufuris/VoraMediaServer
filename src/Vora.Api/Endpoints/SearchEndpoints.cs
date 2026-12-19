@@ -19,7 +19,7 @@ public static class SearchEndpoints
         return group;
     }
 
-    private static async Task<IResult> SearchAllAsync(string? q, ClaimsPrincipal user, ISearchManager manager, CancellationToken cancellationToken)
+    private static async Task<IResult> SearchAllAsync(string? q, ClaimsPrincipal user, HttpContext httpContext, ISearchManager manager, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 3)
         {
@@ -34,6 +34,7 @@ public static class SearchEndpoints
             user.GetAllowedTvRatings(),
             user.GetAllowedMusicRatings(),
             user.BlockUnratedContent(),
+            liveTvViewer: new LiveTvSearchViewer(user.GetAccountId(), user.GetProfileId(), httpContext.Request.Headers["X-Vora-Device-Id"].FirstOrDefault(), user.IsAdmin()),
             cancellationToken: cancellationToken);
 
         return Results.Ok(results);
