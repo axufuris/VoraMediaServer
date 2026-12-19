@@ -434,7 +434,7 @@ public class IptvRepository : IIptvRepository
             .AsNoTracking()
             .Include(s => s.Schedule)
             .ThenInclude(schedule => schedule.Channel)
-            .Where(s => s.Schedule.ProfileId == profileId)
+            .Where(s => s.Schedule.ProfileId == profileId && s.Status != IptvRecordingSessionStatus.Dismissed)
             .ToListAsync();
     }
 
@@ -465,6 +465,25 @@ public class IptvRepository : IIptvRepository
         return await _context.IptvRecordingSchedules
             .Include(s => s.Sessions)
             .FirstOrDefaultAsync(s => s.Id == scheduleId);
+    }
+
+    public async Task<IptvRecordingSchedule?> FindActiveScheduleAsync(Guid profileId, Guid channelId, string title, string? programId, bool isSeries)
+    {
+        var schedules = _context.IptvRecordingSchedules
+            .AsNoTracking()
+            .Where(s => s.IsActive && s.ProfileId == profileId && s.ChannelId == channelId && s.IsSeriesRecording == isSeries);
+
+        if (isSeries)
+        {
+            var lowered = title.Trim().ToLower();
+            return await schedules.OrderBy(s => s.CreatedAt).FirstOrDefaultAsync(s => s.Title.ToLower() == lowered);
+        }
+
+        return await schedules
+            .Where(s => s.ProgramId == programId && s.Sessions.Any(session => session.ExternalProgramId == programId
+                && (session.Status == IptvRecordingSessionStatus.Pending || session.Status == IptvRecordingSessionStatus.Recording)))
+            .OrderBy(s => s.CreatedAt)
+            .FirstOrDefaultAsync();
     }
 
     public async Task DeleteSessionAsync(Guid sessionId)

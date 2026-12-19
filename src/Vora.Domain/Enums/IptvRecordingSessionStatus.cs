@@ -9,5 +9,6 @@ public enum IptvRecordingSessionStatus
     Completed = 4,
     Failed = 5,
     Conflict = 6,
-    Cancelled = 7
+    Cancelled = 7,
+    Dismissed = 8
 }

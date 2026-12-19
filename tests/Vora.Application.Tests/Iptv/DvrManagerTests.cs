@@ -392,8 +392,31 @@ public class DvrManagerTests
 
         await _manager.ProcessSchedulesIntoSessionsAsync(TestContext.Current.CancellationToken);
 
-        await _repo.Received(1).DeleteSessionAsync(oldestId);
+        await _repo.Received(1).UpdateSessionStatusAsync(oldestId, IptvRecordingSessionStatus.Cancelled, Arg.Any<string?>(), Arg.Is<string?>(m => m != null && m.Contains("Severance S02E01")));
+        await _repo.DidNotReceive().DeleteSessionAsync(oldestId);
         await _repo.Received(1).CreateRecordingSessionAsync(Arg.Any<IptvRecordingSession>());
+    }
+
+    [Fact]
+    public async Task ProcessSchedulesIntoSessionsAsync_stops_rather_than_cancels_an_oldest_recording_already_running()
+    {
+        var playlistId = Guid.NewGuid();
+        var schedule = MakeSchedule("Severance", isSeries: true, externalChannelId: "ch1", playlistId: playlistId);
+        var program = new IptvProgramDto { Id = "prog-1", ChannelId = "ch1", Title = "Severance S02E01", StartTime = DateTime.UtcNow.AddMinutes(10), EndTime = DateTime.UtcNow.AddHours(1) };
+        var runningId = Guid.NewGuid();
+        _repo.GetAllActiveSchedulesAsync().Returns(new List<IptvRecordingSchedule> { schedule });
+        _settingsRepo.GetSettingsAsync().Returns(new ServerSetting { DvrConflictPolicy = DvrConflictPolicy.DropOldest });
+        _epg.GetProgramsForChannels(Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
+            .Returns(new Dictionary<string, List<IptvProgramDto>> { ["ch1"] = new() { program } });
+        _repo.GetConnectionLimitAsync(playlistId).Returns(1);
+        _repo.GetPendingSessionsOverlappingAsync(playlistId, Arg.Any<DateTime>(), Arg.Any<DateTime>())
+            .Returns(new List<IptvRecordingSession> { new() { Id = runningId, Title = "Older", StartTime = DateTime.UtcNow.AddMinutes(-20), Status = IptvRecordingSessionStatus.Recording } });
+
+        await _manager.ProcessSchedulesIntoSessionsAsync(TestContext.Current.CancellationToken);
+
+        await _recordings.Received(1).StopEarlyAsync(runningId);
+        await _repo.DidNotReceive().UpdateSessionStatusAsync(runningId, Arg.Any<IptvRecordingSessionStatus>(), Arg.Any<string?>(), Arg.Any<string?>());
+        await _repo.DidNotReceive().DeleteSessionAsync(runningId);
     }
 
     [Fact]
@@ -563,6 +586,105 @@ public class DvrManagerTests
 
         await _recordings.DidNotReceiveWithAnyArgs().StopEarlyAsync(default);
         await _repo.DidNotReceiveWithAnyArgs().UpdateSessionStatusAsync(default, default);
+    }
+
+    private static IptvRecordingSession SessionOf(IptvRecordingSessionStatus status, bool isSeries, int endsInMinutes)
+    {
+        var schedule = new IptvRecordingSchedule { Id = Guid.NewGuid(), Title = "Cold Pursuit", IsSeriesRecording = isSeries };
+        return new IptvRecordingSession
+        {
+            Id = Guid.NewGuid(),
+            ScheduleId = schedule.Id,
+            Schedule = schedule,
+            Title = "Cold Pursuit",
+            Status = status,
+            StartTime = DateTime.UtcNow.AddMinutes(endsInMinutes - 120),
+            EndTime = DateTime.UtcNow.AddMinutes(endsInMinutes)
+        };
+    }
+
+    [Theory]
+    [InlineData(IptvRecordingSessionStatus.Completed)]
+    [InlineData(IptvRecordingSessionStatus.Failed)]
+    [InlineData(IptvRecordingSessionStatus.Cancelled)]
+    [InlineData(IptvRecordingSessionStatus.Pending)]
+    public async Task Deleting_a_single_episode_switches_its_schedule_off_so_it_is_not_recorded_again(IptvRecordingSessionStatus status)
+    {
+        var session = SessionOf(status, isSeries: false, endsInMinutes: 60);
+        _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+        await _manager.DeleteRecordingAsync(session.Id);
+
+        await _repo.Received(1).DisableScheduleAsync(session.ScheduleId);
+    }
+
+    [Fact]
+    public async Task Deleting_a_single_episode_whose_schedule_is_already_off_leaves_it_alone()
+    {
+        var session = SessionOf(IptvRecordingSessionStatus.Cancelled, isSeries: false, endsInMinutes: 60);
+        session.Schedule.IsActive = false;
+        _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+        await _manager.DeleteRecordingAsync(session.Id);
+
+        await _repo.DidNotReceive().DisableScheduleAsync(Arg.Any<Guid>());
+        await _repo.Received(1).DeleteSessionAsync(session.Id);
+    }
+
+    [Theory]
+    [InlineData(IptvRecordingSessionStatus.Completed)]
+    [InlineData(IptvRecordingSessionStatus.Cancelled)]
+    [InlineData(IptvRecordingSessionStatus.Failed)]
+    public async Task Deleting_a_series_episode_still_to_air_keeps_it_out_of_sight_so_the_series_does_not_record_it_again(IptvRecordingSessionStatus status)
+    {
+        var session = SessionOf(status, isSeries: true, endsInMinutes: 60);
+        _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+        await _manager.DeleteRecordingAsync(session.Id);
+
+        await _repo.Received(1).UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Dismissed, Arg.Any<string?>(), Arg.Any<string?>());
+        await _repo.DidNotReceive().DeleteSessionAsync(Arg.Any<Guid>());
+        await _repo.DidNotReceive().DisableScheduleAsync(Arg.Any<Guid>());
+        await _notifier.Received(1).NotifyDvrSessionsUpdatedAsync();
+    }
+
+    [Fact]
+    public async Task Deleting_a_series_episode_that_has_aired_removes_it()
+    {
+        var session = SessionOf(IptvRecordingSessionStatus.Completed, isSeries: true, endsInMinutes: -10);
+        _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+        await _manager.DeleteRecordingAsync(session.Id);
+
+        await _repo.Received(1).DeleteSessionAsync(session.Id);
+        await _repo.DidNotReceive().UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Dismissed, Arg.Any<string?>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task ScheduleRecordingAsync_keeps_the_schedule_already_recording_the_programme()
+    {
+        var channelId = ChannelForRecording();
+        GuideLists(Program("now", "Cold Pursuit", -30, 90));
+        var existing = new IptvRecordingSchedule { Id = Guid.NewGuid(), Title = "Cold Pursuit", ProgramId = "now", ChannelId = channelId };
+        _repo.FindActiveScheduleAsync(_recordingProfile.Id, channelId, "Cold Pursuit", "now", false).Returns(existing);
+
+        var schedule = await _manager.ScheduleRecordingAsync(_recordingProfile.Id, channelId, "Cold Pursuit", null, false);
+
+        schedule.Should().BeSameAs(existing);
+        await _repo.DidNotReceiveWithAnyArgs().CreateRecordingScheduleAsync(default!);
+    }
+
+    [Fact]
+    public async Task ScheduleRecordingAsync_keeps_a_series_already_scheduled()
+    {
+        var channelId = ChannelForRecording();
+        var existing = new IptvRecordingSchedule { Id = Guid.NewGuid(), Title = "Traitor", IsSeriesRecording = true, ChannelId = channelId };
+        _repo.FindActiveScheduleAsync(_recordingProfile.Id, channelId, "Traitor", null, true).Returns(existing);
+
+        var schedule = await _manager.ScheduleRecordingAsync(_recordingProfile.Id, channelId, "Traitor", null, true);
+
+        schedule.Should().BeSameAs(existing);
+        await _repo.DidNotReceiveWithAnyArgs().CreateRecordingScheduleAsync(default!);
     }
 
     [Fact]
