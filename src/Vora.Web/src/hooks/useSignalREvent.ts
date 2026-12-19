@@ -39,6 +39,8 @@ export const VORA_EVENTS = {
     ClientSettingsChanged: 'ClientSettingsChanged',
     DvrSessionsUpdated: 'DvrSessionsUpdated',
     ChannelFavoritesUpdated: 'ChannelFavoritesUpdated',
+    ProgramRemindersUpdated: 'ProgramRemindersUpdated',
+    ProgramReminderDue: 'ProgramReminderDue',
     WatchlistUpdated: 'WatchlistUpdated',
     PodcastEpisodesUpdated: 'PodcastEpisodesUpdated',
     MusicArtistUpdated: 'MusicArtistUpdated',

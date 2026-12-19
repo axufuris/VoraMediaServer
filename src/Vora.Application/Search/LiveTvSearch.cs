@@ -19,6 +19,7 @@ public interface ILiveTvSearch
 public class LiveTvSearch(
     IIptvRepository iptvRepository,
     IIptvEpgService epgService,
+    IProgramReminderRepository reminderRepository,
     IUserManager userManager,
     ISystemSettingsRepository settingsRepository,
     TimeProvider timeProvider) : ILiveTvSearch
@@ -71,6 +72,7 @@ public class LiveTvSearch(
         if (hits.Count == 0) return [];
 
         var scheduled = profile is null ? new HashSet<string>() : await ScheduledProgramIdsAsync(profile.Id);
+        var reminders = profile is null ? new Dictionary<(string, DateTime), Guid>() : await RemindersAsync(profile.Id, now);
 
         return hits.Select(hit =>
         {
@@ -81,7 +83,8 @@ public class LiveTvSearch(
                 Program = program,
                 IsLive = hit.IsLive,
                 Match = hit.Match,
-                RecordingScheduled = program is not null && scheduled.Contains(program.Id)
+                RecordingScheduled = program is not null && scheduled.Contains(program.Id),
+                ReminderId = program is not null && !hit.IsLive && reminders.TryGetValue((hit.Channel.ExternalChannelId.ToLowerInvariant(), program.StartTime), out var reminderId) ? reminderId : null
             };
         }).ToList();
     }
@@ -98,6 +101,15 @@ public class LiveTvSearch(
 
         var ratings = profile.AllowedTvRatings ?? [];
         return program => IptvEpgService.IsProgramAllowed(program, ratings, profile.BlockUnratedContent);
+    }
+
+    private async Task<Dictionary<(string, DateTime), Guid>> RemindersAsync(Guid profileId, DateTime now)
+    {
+        var reminders = await reminderRepository.ListEndingAfterAsync(profileId, now);
+        return reminders
+            .Where(r => r.Channel is not null)
+            .GroupBy(r => (r.Channel?.ExternalChannelId.ToLowerInvariant() ?? string.Empty, r.StartTime))
+            .ToDictionary(g => g.Key, g => g.First().Id);
     }
 
     private async Task<HashSet<string>> ScheduledProgramIdsAsync(Guid profileId)

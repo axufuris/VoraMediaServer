@@ -899,6 +899,54 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("ProfileChannelFavorites");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Iptv.ProgramReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProgramId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChannelId");
+
+                    b.HasIndex("EndTime");
+
+                    b.HasIndex("NotifiedAt", "StartTime");
+
+                    b.HasIndex("ProfileId", "ChannelId", "StartTime")
+                        .IsUnique();
+
+                    b.ToTable("ProgramReminders");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Library.Collection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5703,6 +5751,25 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Playlist");
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Iptv.ProgramReminder", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Iptv.IptvChannel", "Channel")
+                        .WithMany()
+                        .HasForeignKey("ChannelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Channel");
 
                     b.Navigation("Profile");
                 });

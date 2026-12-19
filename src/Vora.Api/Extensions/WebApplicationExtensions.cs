@@ -138,6 +138,7 @@ public static class WebApplicationExtensions
         app.MapFileSystemEndpoints();
         app.MapIptvAdminEndpoints();
         app.MapIptvClientEndpoints();
+        app.MapProgramReminderEndpoints();
         app.MapIptvPassthroughEndpoints();
         app.MapLibraryEndpoints();
         app.MapLibraryMigrationEndpoints();

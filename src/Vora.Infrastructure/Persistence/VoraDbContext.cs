@@ -112,6 +112,7 @@ public class VoraDbContext : DbContext
     public DbSet<IptvEpgSource> IptvEpgSources { get; set; }
     public DbSet<IptvChannel> IptvChannels { get; set; }
     public DbSet<ProfileChannelFavorite> ProfileChannelFavorites { get; set; }
+    public DbSet<ProgramReminder> ProgramReminders { get; set; }
     public DbSet<PendingTask> PendingTasks { get; set; }
     public DbSet<IptvTunerProfile> IptvTunerProfiles { get; set; }
     public DbSet<IptvRecordingSchedule> IptvRecordingSchedules { get; set; }
@@ -1386,6 +1387,20 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ProgramId).HasMaxLength(128);
 
             entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Profile).WithMany().HasForeignKey(e => e.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Channel).WithMany().HasForeignKey(e => e.ChannelId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProgramReminder>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ProgramId).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
+
+            entity.HasIndex(e => new { e.ProfileId, e.ChannelId, e.StartTime }).IsUnique();
+            entity.HasIndex(e => new { e.NotifiedAt, e.StartTime });
+            entity.HasIndex(e => e.EndTime);
+
             entity.HasOne(e => e.Profile).WithMany().HasForeignKey(e => e.ProfileId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Channel).WithMany().HasForeignKey(e => e.ChannelId).OnDelete(DeleteBehavior.Cascade);
         });
