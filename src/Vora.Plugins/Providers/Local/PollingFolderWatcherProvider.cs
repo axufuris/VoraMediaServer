@@ -21,6 +21,7 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
 
     private readonly ConcurrentDictionary<Guid, List<string>> _watchedDirectories = new();
     private readonly ConcurrentDictionary<Guid, HashSet<string>> _knownFiles = new();
+    private readonly ConcurrentDictionary<Guid, Dictionary<string, string>> _knownSignatures = new();
     private readonly ConcurrentDictionary<Guid, (Func<string, Task> OnAdded, Func<string, Task> OnDeleted)> _callbacks = new();
     private readonly ConcurrentDictionary<Guid, Timer> _timers = new();
     private readonly ConcurrentDictionary<Guid, byte> _pollingLibraries = new();
@@ -42,7 +43,9 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
         var interval = TimeSpan.FromSeconds(pollingInterval > 0 ? pollingInterval : DefaultPollingSeconds);
 
         _watchedDirectories[libraryId] = paths;
-        _knownFiles[libraryId] = GetCurrentFiles(paths).Files;
+        var initial = GetCurrentFiles(paths);
+        _knownFiles[libraryId] = initial.Files;
+        _knownSignatures[libraryId] = initial.Signatures;
         _callbacks[libraryId] = (onFileAdded, onFileDeleted);
 
         lock (_lock)
@@ -61,6 +64,7 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
 
         _watchedDirectories.TryRemove(libraryId, out _);
         _knownFiles.TryRemove(libraryId, out _);
+        _knownSignatures.TryRemove(libraryId, out _);
         _callbacks.TryRemove(libraryId, out _);
         _pollingLibraries.TryRemove(libraryId, out _);
     }
@@ -76,12 +80,21 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
         if (!_pollingLibraries.TryAdd(libraryId, 0)) return;
         try
         {
-            var (currentFiles, complete) = GetCurrentFiles(paths);
+            var (currentFiles, complete, signatures) = GetCurrentFiles(paths);
             var changes = ResolveChanges(currentFiles, previousFiles, complete);
+            var previousSignatures = _knownSignatures.TryGetValue(libraryId, out var known) ? known : new Dictionary<string, string>();
+            var replaced = ReplacedInPlace(previousSignatures, signatures);
 
             _knownFiles[libraryId] = changes.Known;
+            if (complete) _knownSignatures[libraryId] = signatures;
+            else
+            {
+                foreach (var (file, signature) in signatures) previousSignatures[file] = signature;
+                _knownSignatures[libraryId] = previousSignatures;
+            }
 
             foreach (var file in changes.Added) _ = callbacks.OnAdded(file);
+            foreach (var file in replaced) _ = callbacks.OnAdded(file);
             foreach (var file in changes.Deleted) _ = callbacks.OnDeleted(file);
         }
         finally
@@ -118,9 +131,30 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
         return (added, previousFiles.Except(currentFiles).ToList(), currentFiles);
     }
 
-    private (HashSet<string> Files, bool Complete) GetCurrentFiles(List<string> directories)
+    internal static List<string> ReplacedInPlace(Dictionary<string, string> previous, Dictionary<string, string> current) =>
+        current
+            .Where(entry => previous.TryGetValue(entry.Key, out var before) && before != entry.Value)
+            .Select(entry => entry.Key)
+            .ToList();
+
+    internal static string? Signature(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.LinkTarget is { } target) return "->" + target;
+            return info.Exists ? $"{info.Length}@{info.LastWriteTimeUtc.Ticks}" : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private (HashSet<string> Files, bool Complete, Dictionary<string, string> Signatures) GetCurrentFiles(List<string> directories)
     {
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var signatures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var complete = true;
 
         foreach (var dir in directories)
@@ -132,10 +166,11 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
             }))
             {
                 files.Add(file);
+                if (MediaFileExtensions.IsMedia(file) && Signature(file) is { } signature) signatures[file] = signature;
             }
         }
 
-        return (files, complete);
+        return (files, complete, signatures);
     }
 
     public void Dispose()

@@ -428,7 +428,12 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         {
             var directory = new DirectoryInfo(folder);
             if (!directory.Exists) return null;
-            return directory.EnumerateFiles().ToDictionary(f => f.Name, f => f.Length, StringComparer.Ordinal);
+            var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
+            foreach (var file in directory.EnumerateFiles())
+            {
+                if (Vora.Plugins.FileSizes.OnDisk(file) is long size) sizes[file.Name] = size;
+            }
+            return sizes;
         }
         catch (Exception ex)
         {
@@ -450,9 +455,8 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
     {
         try
         {
-            var info = new FileInfo(part.FilePath);
-            if (!info.Exists) return false;
-            return part.LastAnalyzedAt == null || info.Length != part.FileSizeBytes;
+            if (Vora.Plugins.FileSizes.OnDisk(part.FilePath) is not long size) return false;
+            return part.LastAnalyzedAt == null || size != part.FileSizeBytes;
         }
         catch
         {

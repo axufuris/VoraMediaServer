@@ -309,7 +309,15 @@ public class TaskQueueManager : ITaskQueueManager
         {
             var libraryManager = sp.GetRequiredService<ILibraryManager>();
             var result = await libraryManager.TriggerFileScanAsync(libraryId, filePath, ct);
-            if (result.MediaItemId == null) return;
+            if (result.MediaItemId == null)
+            {
+                var knownItemId = await sp.GetRequiredService<IMediaRepository>().GetItemOwningFileAsync(libraryId, filePath);
+                if (knownItemId is Guid known)
+                {
+                    await sp.GetRequiredService<IMediaAnalyzerManager>().TriggerMediaItemFileAnalysisAsync(known, null, ct);
+                }
+                return;
+            }
             var itemId = result.MediaItemId.Value;
 
             var analyzerManager = sp.GetRequiredService<IMediaAnalyzerManager>();
