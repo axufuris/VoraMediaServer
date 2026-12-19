@@ -493,6 +493,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IAccessTemplateRepository, AccessTemplateRepository>();
         services.AddScoped<Vora.Application.Auth.External.IAuthProviderRepository, AuthProviderRepository>();
         services.AddScoped<IChannelFavoriteRepository, ChannelFavoriteRepository>();
+        services.AddScoped<IProgramReminderRepository, ProgramReminderRepository>();
         services.AddScoped<IIptvRepository, IptvRepository>();
         services.AddScoped<ILibraryRepository, LibraryRepository>();
         services.AddScoped<IMediaArtworkRepository, MediaArtworkRepository>();
@@ -586,6 +587,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IEmailTemplateManager, EmailTemplateManager>();
         services.AddScoped<IInvitationManager, InvitationManager>();
         services.AddScoped<IChannelFavoritesManager, ChannelFavoritesManager>();
+        services.AddScoped<IProgramReminderManager, ProgramReminderManager>();
         services.AddScoped<IIptvManager, IptvManager>();
         services.AddScoped<Vora.Application.Iptv.IIptvHealthCheckService, Vora.Application.Iptv.IptvHealthCheckService>();
         services.AddScoped<ILibraryManager, LibraryManager>();
@@ -748,6 +750,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService<DvrWorker>();
         services.AddHostedService<EmailDispatchWorker>();
         services.AddHostedService<ForYouRebuildWorker>();
+        services.AddHostedService<ProgramReminderWorker>();
         services.AddHostedService<HardwareDetectionWorker>();
         services.AddHostedService<PodcastFeedRefreshWorker>();
         services.AddHostedService<RecommendationRefreshWorker>();

@@ -25,7 +25,7 @@ const channels = [channel('alpha', 'Alpha News'), channel('bravo', 'Bravo'), cha
 const guideData: Record<string, IptvProgramDto[]> = {
     alpha: [program('alpha', START - 30 * 60_000, START + 30_000)],
     bravo: [program('bravo', START - 30 * 60_000, START + 2 * 3600_000)],
-    charlie: [program('charlie', START - 30 * 60_000, START + 2 * 3600_000)],
+    charlie: [program('charlie', START - 30 * 60_000, START + 2 * 3600_000), { ...program('charlie', START + 2 * 3600_000, START + 3 * 3600_000), title: 'charlie later' }],
 };
 const guide: UseGuideDataResult = {
     channels,
@@ -38,6 +38,12 @@ const guide: UseGuideDataResult = {
 };
 
 vi.mock('./hooks/useGuideData', () => ({ useGuideData: () => guide }));
+const reminderMocks = vi.hoisted(() => {
+    const add = vi.fn(() => Promise.resolve({}));
+    const remove = vi.fn(() => Promise.resolve());
+    return { add, remove, reminders: { reminderFor: () => undefined, add, remove } };
+});
+vi.mock('../../../hooks/useProgramReminders', () => ({ useProgramReminders: () => reminderMocks.reminders }));
 vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: vi.fn() }) }));
 vi.mock('../../../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
@@ -114,6 +120,17 @@ describe('LiveTvGuide recording on a second server', () => {
         openProgram('/server/second/livetv');
 
         expect(screen.getByRole('button', { name: /Record this episode/ })).toBeInTheDocument();
+    });
+
+    it('offers a reminder for a programme that starts later and none for one on now', () => {
+        openProgram('/livetv');
+        expect(screen.queryByRole('button', { name: /Remind me/ })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        fireEvent.contextMenu(screen.getByText('charlie later'));
+        fireEvent.click(screen.getByRole('button', { name: /Remind me/ }));
+
+        expect(reminderMocks.add).toHaveBeenCalledWith('charlie', `charlie-${START + 2 * 3600_000}`);
     });
 
     it('keeps the primary profile rights on the primary server', () => {

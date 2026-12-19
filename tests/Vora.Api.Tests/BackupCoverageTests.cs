@@ -111,6 +111,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["PasswordResetTickets"] = Secret,
         ["EmailChangeTickets"] = Secret,
         ["PendingTasks"] = "The task queue, which only lives until the tasks run.",
+        ["ProgramReminders"] = "A profile's reminders for programmes in the coming days, each gone a day after its programme ends.",
         ["PodcastEpisodes"] = "Fetched again from each feed; Podcast Listening writes placeholders for episodes with progress.",
     };
 

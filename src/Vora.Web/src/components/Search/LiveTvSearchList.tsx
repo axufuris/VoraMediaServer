@@ -30,6 +30,8 @@ function LiveTvSearchRow({ result, actions, showServerLabels }: { result: Tagged
     const channel = [liveTvChannelPart(result), showServerLabels ? result.serverName : null].filter(Boolean).join(' • ');
     const description = result.match === 'Program' ? result.program?.description : null;
     const scheduled = actions.isScheduled(result);
+    const canRemind = actions.canRemind(result);
+    const reminded = actions.hasReminder(result);
 
     return (
         <li
@@ -59,14 +61,29 @@ function LiveTvSearchRow({ result, actions, showServerLabels }: { result: Tagged
                 )}
             </div>
 
-            <div className="shrink-0" onClick={e => e.stopPropagation()}>
+            <div className="flex shrink-0 items-center gap-2" onClick={e => e.stopPropagation()}>
                 {result.isLive ? (
                     <button type="button" className="vora-button-primary cursor-pointer" onClick={() => actions.play(result)}>Play</button>
-                ) : scheduled ? (
-                    <span className="vora-pill inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold" data-active="true">Recording</span>
-                ) : actions.canRecord(result) ? (
-                    <button type="button" className="vora-button-secondary cursor-pointer" onClick={() => actions.open(result)}>Record</button>
-                ) : null}
+                ) : (
+                    <>
+                        {canRemind && (
+                            <button
+                                type="button"
+                                className="vora-pill inline-flex cursor-pointer items-center rounded-full px-4 py-2 text-sm font-semibold"
+                                data-active={reminded ? 'true' : undefined}
+                                aria-pressed={reminded}
+                                onClick={() => { void actions.toggleReminder(result); }}
+                            >
+                                {reminded ? 'Reminder set' : 'Remind me'}
+                            </button>
+                        )}
+                        {scheduled ? (
+                            <span className="vora-pill inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold" data-active="true">Recording</span>
+                        ) : actions.canRecord(result) ? (
+                            <button type="button" className="vora-button-secondary cursor-pointer" onClick={() => actions.open(result)}>Record</button>
+                        ) : null}
+                    </>
+                )}
             </div>
         </li>
     );

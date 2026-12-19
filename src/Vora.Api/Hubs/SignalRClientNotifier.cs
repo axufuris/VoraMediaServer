@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using Vora.Application.Analysis;
+using Vora.Application.Iptv.ViewModels;
 using Vora.Application.LibraryMigration.ViewModels;
 using Vora.Application.Logging.ViewModels;
 
@@ -72,6 +73,12 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
 
     public Task NotifyChannelFavoritesUpdatedAsync(Guid profileId) =>
         hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("ChannelFavoritesUpdated", profileId.ToString());
+
+    public Task NotifyProgramRemindersUpdatedAsync(Guid profileId) =>
+        hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("ProgramRemindersUpdated", profileId.ToString());
+
+    public Task NotifyProgramReminderDueAsync(Guid profileId, ProgramReminderVM reminder) =>
+        hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("ProgramReminderDue", reminder);
 
     public Task NotifyWatchlistUpdatedAsync(Guid profileId) =>
         hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("WatchlistUpdated", profileId.ToString());

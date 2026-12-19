@@ -43,6 +43,7 @@ export interface LiveTvSearchResult {
     isLive: boolean;
     match: 'Channel' | 'Program';
     recordingScheduled: boolean;
+    reminderId?: string | null;
 }
 
 export interface GlobalSearchResponse {

@@ -12,13 +12,24 @@ const mocks = vi.hoisted(() => ({
     play: vi.fn(),
     open: vi.fn(),
     canRecord: { value: true },
+    toggleReminder: vi.fn(),
+    reminded: { value: new Set<string>() },
 }));
 
 vi.mock('../../api/Discovery/searchService', () => ({ searchService: { searchAllServers: mocks.searchAllServers } }));
 vi.mock('../../api/Discovery/discoveryService', () => ({ discoveryService: { search: mocks.discoverySearch } }));
 vi.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ discover: mocks.discover.value }) }));
 vi.mock('../../components/Search/useLiveTvSearchActions', () => ({
-    useLiveTvSearchActions: () => ({ play: mocks.play, open: mocks.open, canRecord: () => mocks.canRecord.value, isScheduled: (r: TaggedLiveTvSearchResult) => r.recordingScheduled, modal: null }),
+    useLiveTvSearchActions: () => ({
+        play: mocks.play,
+        open: mocks.open,
+        canRecord: () => mocks.canRecord.value,
+        isScheduled: (r: TaggedLiveTvSearchResult) => r.recordingScheduled,
+        canRemind: (r: TaggedLiveTvSearchResult) => !r.isLive && !!r.program,
+        hasReminder: (r: TaggedLiveTvSearchResult) => mocks.reminded.value.has(r.program?.id ?? ''),
+        toggleReminder: mocks.toggleReminder,
+        modal: null,
+    }),
 }));
 
 const local = (titles: string[]): AggregatedGlobalSearchResponse => ({
@@ -117,6 +128,8 @@ describe('SearchPage Live TV results', () => {
         mocks.play.mockReset();
         mocks.open.mockReset();
         mocks.canRecord.value = true;
+        mocks.toggleReminder.mockReset();
+        mocks.reminded.value = new Set<string>();
     });
 
     it('shows each programme with its time and channel, Play when it is on and Record when it is later', async () => {
@@ -148,5 +161,20 @@ describe('SearchPage Live TV results', () => {
         expect(await screen.findByText('Recording')).toBeInTheDocument();
         expect(screen.getByText('Match Replay')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Record' })).toBeNull();
+    });
+
+    it('offers a reminder for a programme that is later, says when one is set, and none for one on now', async () => {
+        const onNow = liveResult({ isLive: true, match: 'Channel', channel: { ...liveResult().channel, id: 'ch2', name: 'Sky Sports News' } });
+        const later = liveResult();
+        const alsoLater = liveResult({ program: { ...PROGRAM, id: 'prog2', title: 'Match Replay' } });
+        mocks.reminded.value = new Set(['prog2']);
+        mocks.searchAllServers.mockResolvedValue({ ...local([]), liveTv: [onNow, later, alsoLater] });
+
+        renderSearch();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Remind me' }));
+        expect(mocks.toggleReminder).toHaveBeenCalledWith(later);
+        expect(screen.getByRole('button', { name: 'Reminder set' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getAllByRole('button', { name: /Remind me|Reminder set/ })).toHaveLength(2);
     });
 });

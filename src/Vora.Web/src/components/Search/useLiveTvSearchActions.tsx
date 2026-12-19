@@ -11,6 +11,8 @@ import { channelPlayable } from '../../utils/playables';
 import { serverVault } from '../../utils/serverVault';
 import { formatTime } from '../../utils/serverTime';
 import GuideProgramModal from '../Iptv/GuideProgramModal';
+import { programReminderService } from '../../api/Iptv/programReminderService';
+import { reminderErrorMessage } from '../../utils/programReminders';
 
 const truthy = (value: unknown): boolean => value === true || value === 'True' || value === 'true' || value === '1' || value === 1;
 
@@ -39,6 +41,9 @@ export interface LiveTvSearchActions {
     open: (result: TaggedLiveTvSearchResult) => void;
     canRecord: (result: TaggedLiveTvSearchResult) => boolean;
     isScheduled: (result: TaggedLiveTvSearchResult) => boolean;
+    canRemind: (result: TaggedLiveTvSearchResult) => boolean;
+    hasReminder: (result: TaggedLiveTvSearchResult) => boolean;
+    toggleReminder: (result: TaggedLiveTvSearchResult) => Promise<void>;
     modal: ReactNode;
 }
 
@@ -48,6 +53,33 @@ export function useLiveTvSearchActions(results: TaggedLiveTvSearchResult[]): Liv
     const [recordAllowed, setRecordAllowed] = useState<Record<string, boolean>>({});
     const [scheduledKeys, setScheduledKeys] = useState<Set<string>>(() => new Set());
     const [opened, setOpened] = useState<TaggedLiveTvSearchResult | null>(null);
+    const [reminderIds, setReminderIds] = useState<Record<string, string | null>>({});
+
+    const reminderIdOf = useCallback((result: TaggedLiveTvSearchResult): string | null => {
+        const key = liveTvResultKey(result);
+        return key in reminderIds ? reminderIds[key] : result.reminderId ?? null;
+    }, [reminderIds]);
+
+    const canRemind = useCallback((result: TaggedLiveTvSearchResult) => !result.isLive && !!result.program && result.program.title !== 'Restricted Content', []);
+
+    const toggleReminder = useCallback(async (result: TaggedLiveTvSearchResult) => {
+        const program = result.program;
+        if (!program) return;
+        const key = liveTvResultKey(result);
+        const existing = reminderIdOf(result);
+        try {
+            if (existing) {
+                await programReminderService.remove(existing, result.serverId);
+                setReminderIds(prev => ({ ...prev, [key]: null }));
+            } else {
+                const saved = await programReminderService.add(result.channel.id, program.id, result.serverId);
+                setReminderIds(prev => ({ ...prev, [key]: saved.id }));
+            }
+        } catch (error) {
+            const status = (error as { response?: { status?: number } }).response?.status;
+            await dialog.alert({ title: 'Reminder not saved', message: reminderErrorMessage(status) });
+        }
+    }, [reminderIdOf, dialog]);
 
     const serverIds = useMemo(() => [...new Set(results.map(r => r.serverId))].sort().join(','), [results]);
 
@@ -103,6 +135,8 @@ export function useLiveTvSearchActions(results: TaggedLiveTvSearchResult[]): Liv
             onRecordEpisode={() => schedule(opened, false)}
             onRecordSeries={retention => schedule(opened, true, retention)}
             onCancel={() => setOpened(null)}
+            reminderSet={!!reminderIdOf(opened)}
+            onToggleReminder={canRemind(opened) ? () => { void toggleReminder(opened).then(() => setOpened(null)); } : undefined}
         />
     ) : null;
 
@@ -111,6 +145,9 @@ export function useLiveTvSearchActions(results: TaggedLiveTvSearchResult[]): Liv
         open,
         canRecord: result => recordAllowed[result.serverId] ?? false,
         isScheduled: result => result.recordingScheduled || scheduledKeys.has(liveTvResultKey(result)),
+        canRemind,
+        hasReminder: result => !!reminderIdOf(result),
+        toggleReminder,
         modal,
     };
 }

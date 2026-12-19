@@ -8,6 +8,8 @@ import { serverVault } from '../../../utils/serverVault';
 import { profileIdForServer, tokenClaimsForServer } from '../../../api/client';
 import { useDialog } from '../../../dialogs';
 import GuideProgramModal from '../../../components/Iptv/GuideProgramModal';
+import { useProgramReminders } from '../../../hooks/useProgramReminders';
+import { reminderErrorMessage } from '../../../utils/programReminders';
 import { ROW_HEIGHT, PX_PER_MINUTE, HOURS_TO_SHOW, CHANNEL_COLUMN_WIDTH, PHONE_CHANNEL_COLUMN_WIDTH, parseDate } from './guideConstants';
 import { useIsPhone } from '../../../hooks/useIsPhone';
 import { useGuideData } from './hooks/useGuideData';
@@ -69,6 +71,19 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
 
     const [contextMenu, setContextMenu] = useState<{ x: number, y: number, channelId: string } | null>(null);
     const [programModal, setProgramModal] = useState<{ isOpen: boolean, channel: IptvChannelVM, program: IptvProgramDto } | null>(null);
+    const reminders = useProgramReminders(serverId);
+    const hasReminder = useCallback((program: IptvProgramDto) => !!reminders.reminderFor(program.channelId, program.startTime), [reminders]);
+    const toggleReminder = useCallback(async (channel: IptvChannelVM, program: IptvProgramDto) => {
+        const existing = reminders.reminderFor(channel.externalChannelId, program.startTime);
+        try {
+            if (existing) await reminders.remove(existing);
+            else await reminders.add(channel.id, program.id);
+            setProgramModal(null);
+        } catch (error) {
+            const status = (error as { response?: { status?: number } }).response?.status;
+            await dialog.alert({ title: 'Reminder not saved', message: reminderErrorMessage(status) });
+        }
+    }, [reminders, dialog]);
     const [hasAutoScrolled, setHasAutoScrolled] = useState(false);
 
     // Two clocks, neither read during render. The minute tick moves the now
@@ -724,6 +739,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                                         onHover={handleHoverProgram}
                                         onRightClick={handleRightClick}
                                         onProgramContextMenu={handleProgramContextMenu}
+                                        hasReminder={hasReminder}
                                     />
                                 );
                             })}
@@ -745,6 +761,8 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     onRecordEpisode={() => handleScheduleRecording(programModal.channel, programModal.program, false)}
                     onRecordSeries={(retention) => handleScheduleRecording(programModal.channel, programModal.program, true, retention)}
                     onCancel={() => setProgramModal(null)}
+                    reminderSet={!!reminders.reminderFor(programModal.channel.externalChannelId, programModal.program.startTime)}
+                    onToggleReminder={() => toggleReminder(programModal.channel, programModal.program)}
                 />
             )}
 

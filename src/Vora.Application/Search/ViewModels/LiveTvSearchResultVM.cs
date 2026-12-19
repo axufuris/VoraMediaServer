@@ -11,4 +11,5 @@ public class LiveTvSearchResultVM
     public bool IsLive { get; set; }
     public LiveTvSearchMatch Match { get; set; }
     public bool RecordingScheduled { get; set; }
+    public Guid? ReminderId { get; set; }
 }

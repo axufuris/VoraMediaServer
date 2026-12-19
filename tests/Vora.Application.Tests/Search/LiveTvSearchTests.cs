@@ -16,6 +16,7 @@ public class LiveTvSearchTests
 
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly IIptvEpgService _epg = Substitute.For<IIptvEpgService>();
+    private readonly IProgramReminderRepository _reminders = Substitute.For<IProgramReminderRepository>();
     private readonly IUserManager _users = Substitute.For<IUserManager>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly ServerSetting _serverSetting = new() { EnableLiveTv = true };
@@ -37,7 +38,8 @@ public class LiveTvSearchTests
         _iptv.GetSessionsForProfileAsync(_profileId).Returns(new List<IptvRecordingSession>());
         _epg.GetProgramsForChannels(Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
             .Returns(call => call.Arg<List<string>>().ToDictionary(id => id, id => _guide.GetValueOrDefault(id) ?? [], StringComparer.OrdinalIgnoreCase));
-        _search = new LiveTvSearch(_iptv, _epg, _users, _settings, new FixedClock(Now));
+        _reminders.ListEndingAfterAsync(Arg.Any<Guid>(), Arg.Any<DateTime>()).Returns(new List<ProgramReminder>());
+        _search = new LiveTvSearch(_iptv, _epg, _reminders, _users, _settings, new FixedClock(Now));
     }
 
     private LiveTvSearchViewer Viewer(string? deviceId = null, bool isAdmin = false) => new(_accountId, _profileId, deviceId, isAdmin);
@@ -139,6 +141,23 @@ public class LiveTvSearchTests
         });
 
         (await _search.SearchAsync("darts", Viewer())).Should().ContainSingle().Which.RecordingScheduled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_programme_with_a_reminder_carries_its_id_and_one_on_now_does_not()
+    {
+        var playlist = Playlist("Main");
+        var channel = AddChannel(playlist, "C1", "Sports", "1");
+        var later = AddProgram("C1", "Darts Final", Now.AddHours(1));
+        var onNow = AddProgram("C1", "Darts Semi", Now.AddMinutes(-30));
+        var laterReminder = new ProgramReminder { ProfileId = _profileId, ChannelId = channel.Id, Channel = channel, ProgramId = later.Id, Title = later.Title, StartTime = later.StartTime, EndTime = later.EndTime };
+        var onNowReminder = new ProgramReminder { ProfileId = _profileId, ChannelId = channel.Id, Channel = channel, ProgramId = onNow.Id, Title = onNow.Title, StartTime = onNow.StartTime, EndTime = onNow.EndTime };
+        _reminders.ListEndingAfterAsync(_profileId, Now).Returns(new List<ProgramReminder> { laterReminder, onNowReminder });
+
+        var results = await _search.SearchAsync("darts", Viewer());
+
+        results.Single(r => r.Program?.Title == "Darts Final").ReminderId.Should().Be(laterReminder.Id);
+        results.Single(r => r.Program?.Title == "Darts Semi").ReminderId.Should().BeNull();
     }
 
     [Fact]
