@@ -634,6 +634,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ReachabilityProbe>();
         services.AddScoped<IRequestManager, RequestManager>();
         services.AddScoped<ISearchManager, SearchManager>();
+        services.AddScoped<ILiveTvSearch, LiveTvSearch>();
         services.AddScoped<ISmartListManager, SmartListManager>();
         services.AddScoped<Vora.Application.Webhooks.IMediaWebhookManager, Vora.Application.Webhooks.MediaWebhookManager>();
         services.AddScoped<Vora.Application.Webhooks.IWebhookConnectionRepository, Vora.Infrastructure.Persistence.Repositories.WebhookConnectionRepository>();

@@ -1,5 +1,8 @@
 import { apiClient } from '../client';
 import { serverVault } from '../../utils/serverVault';
+import type { IptvChannelVM } from '../Iptv/iptvAdminService';
+import type { IptvProgramDto } from '../Iptv/iptvClientService';
+import { liveTvResultKey } from '../../utils/liveTvSearchLabels';
 
 export interface MediaSearchResult {
     id: string;
@@ -34,6 +37,14 @@ export interface MusicSearchResult {
     albumId?: string;
 }
 
+export interface LiveTvSearchResult {
+    channel: IptvChannelVM;
+    program?: IptvProgramDto | null;
+    isLive: boolean;
+    match: 'Channel' | 'Program';
+    recordingScheduled: boolean;
+}
+
 export interface GlobalSearchResponse {
     query: string;
     movies: MediaSearchResult[];
@@ -41,6 +52,7 @@ export interface GlobalSearchResponse {
     actors: ActorSearchResult[];
     collections: CollectionSearchResult[];
     music: MusicSearchResult[];
+    liveTv?: LiveTvSearchResult[];
 }
 
 export interface ServerOrigin {
@@ -52,6 +64,7 @@ export type TaggedMediaSearchResult = MediaSearchResult & ServerOrigin;
 export type TaggedActorSearchResult = ActorSearchResult & ServerOrigin;
 export type TaggedCollectionSearchResult = CollectionSearchResult & ServerOrigin;
 export type TaggedMusicSearchResult = MusicSearchResult & ServerOrigin;
+export type TaggedLiveTvSearchResult = LiveTvSearchResult & ServerOrigin;
 
 export interface AggregatedGlobalSearchResponse {
     query: string;
@@ -60,6 +73,7 @@ export interface AggregatedGlobalSearchResponse {
     actors: TaggedActorSearchResult[];
     collections: TaggedCollectionSearchResult[];
     music: TaggedMusicSearchResult[];
+    liveTv: TaggedLiveTvSearchResult[];
     failedServerIds: string[];
     serverCount: number;
 }
@@ -73,7 +87,7 @@ export const searchService = {
     searchAllServers: async (query: string): Promise<AggregatedGlobalSearchResponse> => {
         const servers = serverVault.getServers();
         if (servers.length === 0) {
-            return { query, movies: [], tvShows: [], actors: [], collections: [], music: [], failedServerIds: [], serverCount: 0 };
+            return { query, movies: [], tvShows: [], actors: [], collections: [], music: [], liveTv: [], failedServerIds: [], serverCount: 0 };
         }
 
         const probes = await Promise.allSettled(
@@ -85,6 +99,7 @@ export const searchService = {
         const actors: TaggedActorSearchResult[] = [];
         const collections: TaggedCollectionSearchResult[] = [];
         const music: TaggedMusicSearchResult[] = [];
+        const liveTv: TaggedLiveTvSearchResult[] = [];
         const failedServerIds: string[] = [];
 
         const seenMovie = new Set<string>();
@@ -92,6 +107,7 @@ export const searchService = {
         const seenActor = new Set<string>();
         const seenCollection = new Set<string>();
         const seenMusic = new Set<string>();
+        const seenLiveTv = new Set<string>();
 
         for (let i = 0; i < probes.length; i++) {
             const probe = probes[i];
@@ -135,8 +151,15 @@ export const searchService = {
                     music.push({ ...m, ...origin });
                 }
             }
+            for (const r of data.liveTv ?? []) {
+                const tagged = { ...r, ...origin };
+                const key = liveTvResultKey(tagged);
+                if (seenLiveTv.has(key)) continue;
+                seenLiveTv.add(key);
+                liveTv.push(tagged);
+            }
         }
 
-        return { query, movies, tvShows, actors, collections, music, failedServerIds, serverCount: servers.length };
+        return { query, movies, tvShows, actors, collections, music, liveTv, failedServerIds, serverCount: servers.length };
     }
 };
