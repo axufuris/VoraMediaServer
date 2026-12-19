@@ -54,10 +54,10 @@ public static class LiveTvSearchMatcher
         }
 
         return hits
-            .OrderByDescending(h => h.Hit.IsLive)
+            .OrderByDescending(h => h.TitleMatch)
+            .ThenByDescending(h => h.Hit.IsLive)
             .ThenBy(h => h.Hit.IsLive ? DateTime.MinValue : h.Hit.Program?.StartTime ?? DateTime.MinValue)
             .ThenByDescending(h => h.Hit.Match == LiveTvSearchMatch.Channel)
-            .ThenByDescending(h => h.TitleMatch)
             .ThenBy(h => h.ChannelOrder)
             .Take(limit)
             .Select(h => h.Hit)

@@ -13,7 +13,7 @@ public sealed record LiveTvSearchViewer(Guid? AccountId, Guid? ProfileId, string
 
 public interface ILiveTvSearch
 {
-    Task<List<LiveTvSearchResultVM>> SearchAsync(string query, LiveTvSearchViewer viewer, CancellationToken cancellationToken = default);
+    Task<List<LiveTvSearchResultVM>> SearchAsync(string query, LiveTvSearchViewer viewer, int limit = LiveTvSearch.ResultLimit, CancellationToken cancellationToken = default);
 }
 
 public class LiveTvSearch(
@@ -24,13 +24,14 @@ public class LiveTvSearch(
     ISystemSettingsRepository settingsRepository,
     TimeProvider timeProvider) : ILiveTvSearch
 {
-    public const int ResultLimit = 40;
+    public const int ResultLimit = 20;
+    public const int GuideResultLimit = 50;
     private static readonly TimeSpan GuideHorizon = TimeSpan.FromDays(30);
 
     private static readonly HashSet<IptvRecordingSessionStatus> UpcomingOrRecording =
         [IptvRecordingSessionStatus.Pending, IptvRecordingSessionStatus.Recording];
 
-    public async Task<List<LiveTvSearchResultVM>> SearchAsync(string query, LiveTvSearchViewer viewer, CancellationToken cancellationToken = default)
+    public async Task<List<LiveTvSearchResultVM>> SearchAsync(string query, LiveTvSearchViewer viewer, int limit = ResultLimit, CancellationToken cancellationToken = default)
     {
         if (viewer.AccountId is not { } accountId || string.IsNullOrWhiteSpace(query)) return [];
 
@@ -68,7 +69,7 @@ public class LiveTvSearch(
         var programs = epgService.GetProgramsForChannels(inGuideOrder.Select(c => c.ExternalChannelId).ToList(), now, now + GuideHorizon);
         var isAllowed = ProgramRule(profile);
 
-        var hits = LiveTvSearchMatcher.Find(query, inGuideOrder, programs, isAllowed, now, ResultLimit);
+        var hits = LiveTvSearchMatcher.Find(query, inGuideOrder, programs, isAllowed, now, limit);
         if (hits.Count == 0) return [];
 
         var scheduled = profile is null ? new HashSet<string>() : await ScheduledProgramIdsAsync(profile.Id);

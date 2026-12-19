@@ -85,6 +85,11 @@ export const searchService = {
         return response.data;
     },
 
+    searchLiveTv: async (query: string, origin: ServerOrigin, signal?: AbortSignal): Promise<TaggedLiveTvSearchResult[]> => {
+        const response = await apiClient.get<LiveTvSearchResult[]>(`/search/live-tv?q=${encodeURIComponent(query)}`, { serverId: origin.serverId, signal });
+        return response.data.map(r => ({ ...r, ...origin }));
+    },
+
     searchAllServers: async (query: string): Promise<AggregatedGlobalSearchResponse> => {
         const servers = serverVault.getServers();
         if (servers.length === 0) {

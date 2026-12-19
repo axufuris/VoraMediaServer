@@ -58,7 +58,7 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
         };
         var music = await musicManager.SearchAsync(query, musicAccess, limitPerCategory);
         cancellationToken.ThrowIfCancellationRequested();
-        var liveTv = liveTvViewer is null ? [] : await liveTvSearch.SearchAsync(query, liveTvViewer, cancellationToken);
+        var liveTv = liveTvViewer is null ? [] : await liveTvSearch.SearchAsync(query, liveTvViewer, cancellationToken: cancellationToken);
 
         return new GlobalSearchVM
         {

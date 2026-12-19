@@ -7,12 +7,13 @@ interface LiveTvSearchListProps {
     results: TaggedLiveTvSearchResult[];
     actions: LiveTvSearchActions;
     showServerLabels: boolean;
+    title?: string;
 }
 
-export default function LiveTvSearchList({ results, actions, showServerLabels }: LiveTvSearchListProps) {
+export default function LiveTvSearchList({ results, actions, showServerLabels, title = 'Live TV' }: LiveTvSearchListProps) {
     return (
-        <section aria-label="Live TV">
-            <h2 className="m-0 mb-4 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Live TV</h2>
+        <section aria-label={title}>
+            <h2 className="m-0 mb-4 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{title}</h2>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {results.map(result => (
                     <LiveTvSearchRow key={liveTvResultKey(result)} result={result} actions={actions} showServerLabels={showServerLabels} />
