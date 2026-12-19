@@ -364,6 +364,67 @@ public class CalendarManagerTests
     }
 
     [Fact]
+    public async Task An_episode_dated_by_its_utc_air_time_and_by_its_local_air_date_shows_once()
+    {
+        var libraryId = Guid.NewGuid();
+        var itemId = Guid.NewGuid();
+        var local = Event("local_tv_1_2x8", "Dexter: Resurrection", new DateTime(2026, 5, 20), mediaType: "Episode",
+            contentRating: "TV-MA", libraryId: libraryId, externalId: "259909", externalProviderId: "tmdb_discovery",
+            subtitle: "S02E08 - Rule Number One", isInLibrary: true);
+        local.LibraryItemId = itemId;
+        local.PosterUrl = "/poster.jpg";
+        var sonarr = Event("sonarr_1", "Dexter: Resurrection", new DateTime(2026, 5, 21, 1, 0, 0), mediaType: "Episode",
+            contentRating: null, externalId: "259909", externalProviderId: "tmdb_discovery",
+            subtitle: "S02E08 - Rule Number One", isInLibrary: true);
+        sonarr.AirTime = new TimeSpan(1, 0, 0);
+        _media.GetLibraryMatchesByTmdbIdsAsync(Arg.Any<IEnumerable<string>>())
+            .Returns(new Dictionary<string, LibraryMatch> { ["259909"] = new(itemId, libraryId) });
+        var (start, end) = Window();
+
+        var result = (await Build(MakeProvider("local", [local]), MakeProvider("sonarr", [sonarr])).GetCalendarEventsAsync(
+            start, end, true, new List<Guid>(), All(), All(), false,
+            TestContext.Current.CancellationToken)).ToList();
+
+        var only = result.Should().ContainSingle().Subject;
+        only.ReleaseDate.Should().Be(new DateTime(2026, 5, 21, 1, 0, 0));
+        only.AirTime.Should().Be(new TimeSpan(1, 0, 0));
+        only.PosterUrl.Should().Be("/poster.jpg");
+        only.LibraryId.Should().Be(libraryId);
+        only.LibraryItemId.Should().Be(itemId);
+        only.ContentRating.Should().Be("TV-MA");
+    }
+
+    [Fact]
+    public async Task An_episode_whose_title_differs_between_sources_shows_once()
+    {
+        var day = new DateTime(2026, 5, 20);
+        var (start, end) = Window();
+
+        var result = await Build(
+            MakeProvider("local", [Event("a", "Show", day, mediaType: "Episode", externalId: "1", subtitle: "S01E05 - TBA", isInLibrary: true)]),
+            MakeProvider("sonarr", [Event("b", "Show", day, mediaType: "Episode", externalId: "1", subtitle: "S01E05 - The Real Name")])).GetCalendarEventsAsync(
+            start, end, true, new List<Guid>(), All(), All(), false,
+            TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Different_episodes_of_a_show_on_the_same_day_all_show()
+    {
+        var day = new DateTime(2026, 5, 20);
+        var (start, end) = Window();
+
+        var result = await Build(MakeProvider("sonarr",
+        [
+            Event("a", "Show", day, mediaType: "Episode", externalId: "1", subtitle: "S01E05 - One"),
+            Event("b", "Show", day, mediaType: "Episode", externalId: "1", subtitle: "S01E06 - Two")
+        ])).GetCalendarEventsAsync(start, end, true, new List<Guid>(), All(), All(), false, TestContext.Current.CancellationToken);
+
+        result.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task GetCalendarEventsAsync_keeps_events_with_no_external_id_separately()
     {
         var sameDay = new DateTime(2026, 5, 10);
