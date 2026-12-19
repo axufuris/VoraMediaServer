@@ -26,15 +26,15 @@ public class RequestApprovalPolicyTests
             .ToList()
     };
 
-    private static int[] Seasons(int count, int episodes) => Enumerable.Repeat(episodes, count).ToArray();
-
     private static readonly SeriesFactsDto Chernobyl = Show("Miniseries", "Ended", [Drama], [5]);
     private static readonly SeriesFactsDto BreakingBad = Show("Scripted", "Ended", [Drama, Crime], [7, 13, 13, 13, 16], specials: 9);
-    private static readonly SeriesFactsDto GameOfThrones = Show("Scripted", "Ended", [SciFiFantasy, Drama, ActionAdventure], [10, 10, 10, 10, 10, 10, 7, 6], specials: 18);
-    private static readonly SeriesFactsDto Friends = Show("Scripted", "Ended", [Comedy], [24, 24, 25, 24, 24, 25, 24, 24, 24, 18], specials: 3);
-    private static readonly SeriesFactsDto DailySoap = Show("Scripted", "Returning Series", [Soap, Drama], Seasons(64, 250));
-    private static readonly SeriesFactsDto ShortTalkShow = Show("Talk Show", "Ended", [Talk], [8]);
-    private static readonly SeriesFactsDto LongRunningDrama = Show("Scripted", "Returning Series", [Drama], Seasons(21, 22));
+    private static readonly SeriesFactsDto GameOfThrones = Show("Scripted", "Ended", [SciFiFantasy, Drama, ActionAdventure], [10, 10, 10, 10, 10, 10, 7, 6], specials: 300);
+    private static readonly SeriesFactsDto Friends = Show("Scripted", "Ended", [Comedy], [24, 24, 25, 23, 23, 23, 23, 23, 23, 17], specials: 39);
+    private static readonly SeriesFactsDto DailySoap = Show("Scripted", "Returning Series", [Soap],
+        [7, 102, 105, 74, 67, 62, 61, 3, 50, 104, 7, 9, 5, 2, 43, 7, 6, 5, 16, 2, 27, 4, 6, 2, 2, 2, 2, 76, 41, 2, 36, 7, 80, 2, 14, 36, 77, 17, 4, 208, 6, 3, 25, 13, 3, 14, 4, 261, 158, 171, 61, 264, 258, 260, 253, 210, 22, 11, 95, 134, 220, 266, 177, 160, 157, 155, 243, 1], specials: 47);
+    private static readonly SeriesFactsDto ShortTalkShow = Show("Talk Show", "Ended", [Talk, Comedy], [10]);
+    private static readonly SeriesFactsDto LongRunningDrama = Show("Scripted", "Returning Series", [Drama],
+        [9, 27, 24, 16, 24, 22, 22, 23, 24, 24, 24, 24, 24, 24, 25, 21, 17, 20, 20, 10, 18, 18, 7], specials: 71);
 
     private static RequestApprovalDecision Conditional(SeriesFactsDto? facts, RequestApprovalRules? rules = null, IReadOnlyList<SeasonHoldingDto>? holdings = null) =>
         RequestApprovalPolicy.Decide(RequestApprovalMode.Conditional, rules ?? RequestApprovalRules.Recommended(), RequestedTitle.Show(facts, holdings));
@@ -73,9 +73,9 @@ public class RequestApprovalPolicyTests
 
         decision.Approve.Should().BeFalse();
         decision.Reasons.Should().Equal(RequestApprovalReasons.EpisodeLimitExceeded);
-        decision.MissingEpisodes.Should().Be(236);
+        decision.MissingEpisodes.Should().Be(228);
         decision.MissingSeasons.Should().Be(10);
-        decision.Messages.Should().ContainSingle().Which.Should().Be("236 missing episodes is more than the limit of 100.");
+        decision.Messages.Should().ContainSingle().Which.Should().Be("228 missing episodes is more than the limit of 100.");
     }
 
     [Fact]
@@ -99,7 +99,8 @@ public class RequestApprovalPolicyTests
 
         decision.Approve.Should().BeFalse();
         decision.Reasons.Should().BeEquivalentTo(RequestApprovalReasons.SeriesTypeRequiresApproval, RequestApprovalReasons.GenreRequiresApproval);
-        decision.MissingEpisodes.Should().Be(8);
+        decision.MissingEpisodes.Should().Be(10);
+        decision.Messages.Should().Equal("Show type Talk Show needs approval.", "Genre Talk needs approval.");
     }
 
     [Fact]
@@ -109,8 +110,8 @@ public class RequestApprovalPolicyTests
 
         decision.Approve.Should().BeFalse();
         decision.Reasons.Should().BeEquivalentTo(RequestApprovalReasons.EpisodeLimitExceeded, RequestApprovalReasons.SeasonLimitExceeded);
-        decision.MissingEpisodes.Should().Be(462);
-        decision.MissingSeasons.Should().Be(21);
+        decision.MissingEpisodes.Should().Be(467);
+        decision.MissingSeasons.Should().Be(23);
     }
 
     [Fact]
@@ -130,7 +131,7 @@ public class RequestApprovalPolicyTests
     public void A_limit_is_only_broken_by_going_over_it()
     {
         var rules = RequestApprovalRules.Recommended();
-        rules.MaxMissingEpisodes.Value = 236;
+        rules.MaxMissingEpisodes.Value = 228;
 
         Conditional(Friends, rules).Approve.Should().BeTrue();
     }
@@ -159,17 +160,17 @@ public class RequestApprovalPolicyTests
             new() { SeasonNumber = 2, DownloadedEpisodes = 20, QueuedEpisodes = 4 }
         };
 
-        Conditional(Friends, holdings: holdings).MissingEpisodes.Should().Be(188);
+        Conditional(Friends, holdings: holdings).MissingEpisodes.Should().Be(180);
 
         var countExisting = RequestApprovalRules.Recommended();
         countExisting.CountExistingEpisodes = true;
-        Conditional(Friends, countExisting, holdings).MissingEpisodes.Should().Be(232);
+        Conditional(Friends, countExisting, holdings).MissingEpisodes.Should().Be(224);
 
         var countBoth = RequestApprovalRules.Recommended();
         countBoth.CountExistingEpisodes = true;
         countBoth.CountQueuedEpisodes = true;
         var decision = Conditional(Friends, countBoth, holdings);
-        decision.MissingEpisodes.Should().Be(236);
+        decision.MissingEpisodes.Should().Be(228);
         decision.MissingSeasons.Should().Be(10);
     }
 

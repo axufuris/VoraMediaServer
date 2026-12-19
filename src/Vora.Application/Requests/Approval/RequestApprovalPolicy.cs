@@ -85,8 +85,10 @@ public static class RequestApprovalPolicy
         var key = RequestApprovalCatalog.SeriesTypeKey(facts.SeriesType);
         if (!rules.ManualSeriesTypes.Contains(key)) return;
 
-        var shown = string.IsNullOrWhiteSpace(facts.SeriesType) ? "an unknown type" : $"a {facts.SeriesType.Trim()} show";
-        decision.Hold(RequestApprovalReasons.SeriesTypeRequiresApproval, $"It is {shown}, which needs approval.");
+        var message = string.IsNullOrWhiteSpace(facts.SeriesType)
+            ? "TMDB gives no show type, which needs approval."
+            : $"Show type {facts.SeriesType.Trim()} needs approval.";
+        decision.Hold(RequestApprovalReasons.SeriesTypeRequiresApproval, message);
     }
 
     private static void CheckGenres(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesFactsDto facts)

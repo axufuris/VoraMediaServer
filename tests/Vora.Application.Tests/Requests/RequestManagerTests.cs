@@ -531,6 +531,8 @@ public class RequestManagerTests
         return (profile, tmdb, sonarr);
     }
 
+    private static readonly int[] FriendsSeasons = [24, 24, 25, 23, 23, 23, 23, 23, 23, 17];
+
     private static SeriesFactsDto ShowOf(string type, int[] genreIds, params int[] episodesPerSeason) => new()
     {
         SeriesType = type,
@@ -562,7 +564,7 @@ public class RequestManagerTests
     public async Task A_conditional_request_that_breaks_a_rule_waits_with_its_reasons()
     {
         _serverSettings.RequestApprovalMode = RequestApprovalMode.Conditional;
-        var (profile, _, sonarr) = GivenAWatchlistedShow("1668", ShowOf("Scripted", [35], 24, 24, 25, 24, 24, 25, 24, 24, 24, 18));
+        var (profile, _, sonarr) = GivenAWatchlistedShow("1668", ShowOf("Scripted", [35], FriendsSeasons));
         MediaRequest? added = null;
         await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
 
@@ -570,8 +572,8 @@ public class RequestManagerTests
 
         outcome.Should().BeEquivalentTo(new WatchlistRequestVM { RequestStatus = RequestStatus.Pending, AutoApproved = false });
         (added?.ApprovalReasons).Should().Equal(RequestApprovalReasons.EpisodeLimitExceeded);
-        (added?.ApprovalNotes).Should().ContainSingle().Which.Should().Contain("236");
-        (added?.MissingEpisodes).Should().Be(236);
+        (added?.ApprovalNotes).Should().ContainSingle().Which.Should().Contain("228");
+        (added?.MissingEpisodes).Should().Be(228);
         (added?.MissingSeasons).Should().Be(10);
         await sonarr.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
     }
@@ -613,16 +615,16 @@ public class RequestManagerTests
     public async Task Episodes_sonarr_already_has_are_not_counted_as_missing()
     {
         _serverSettings.RequestApprovalMode = RequestApprovalMode.Conditional;
-        var (profile, _, sonarr) = GivenAWatchlistedShow("1668", ShowOf("Scripted", [35], 24, 24, 25, 24, 24, 25, 24, 24, 24, 18));
+        var (profile, _, sonarr) = GivenAWatchlistedShow("1668", ShowOf("Scripted", [35], FriendsSeasons));
         sonarr.GetSeasonHoldingsAsync("1668", Arg.Any<string>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Enumerable.Range(1, 9).Select(n => new SeasonHoldingDto { SeasonNumber = n, DownloadedEpisodes = 24 }).ToList());
+            .Returns(FriendsSeasons.Take(9).Select((episodes, i) => new SeasonHoldingDto { SeasonNumber = i + 1, DownloadedEpisodes = episodes }).ToList());
         MediaRequest? added = null;
         await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
 
         await _manager.ProcessWatchlistAdditionAsync("1668", "tmdb_discovery", "Friends", "TvShow", "p", profile.Id, null);
 
-        (added?.MissingEpisodes).Should().Be(20);
-        (added?.MissingSeasons).Should().Be(3);
+        (added?.MissingEpisodes).Should().Be(17);
+        (added?.MissingSeasons).Should().Be(1);
         (added?.AutoApproved).Should().BeTrue();
     }
 
