@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Dtos;
@@ -110,5 +111,47 @@ public class MatroskaTrackOrderDecisionTests
         MatroskaTrackOrder.Mark(media);
 
         media.Parts[0].TracksAfterClusters.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_file_rewritten_in_place_is_read_again()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.mkv");
+        var writtenAt = new DateTime(2009, 7, 17, 0, 0, 0, DateTimeKind.Utc);
+        byte[] tracks = Element(0x1654AE6B, Element(0xAE, Element(0xD7, new byte[] { 1 })));
+        byte[] cluster = Element(0x1F43B675, Element(0xE7, new byte[] { 0 }), new byte[64]);
+        try
+        {
+            File.WriteAllBytes(path, Matroska(cluster, tracks));
+            File.SetLastWriteTimeUtc(path, writtenAt);
+            var late = new MediaStreamInfoDto { Parts = [new MediaPartStreamInfoDto { Container = "mkv", FilePath = path }] };
+            MatroskaTrackOrder.Mark(late);
+
+            File.WriteAllBytes(path, Matroska(tracks, cluster));
+            File.SetLastWriteTimeUtc(path, writtenAt);
+            var upFront = new MediaStreamInfoDto { Parts = [new MediaPartStreamInfoDto { Container = "mkv", FilePath = path }] };
+            MatroskaTrackOrder.Mark(upFront);
+
+            late.Parts[0].TracksAfterClusters.Should().BeTrue();
+            upFront.Parts[0].TracksAfterClusters.Should().BeFalse();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static byte[] Matroska(params byte[][] segmentChildren) =>
+        [.. Element(0x1A45DFA3, Element(0x4286, new byte[] { 1 })), .. Element(0x18538067, segmentChildren)];
+
+    private static byte[] Element(uint id, params byte[][] children)
+    {
+        byte[] body = [.. children.SelectMany(child => child)];
+        var size = new byte[8];
+        BinaryPrimitives.WriteUInt64BigEndian(size, (ulong)body.Length);
+        size[0] = 0x01;
+        var idBytes = new List<byte>();
+        for (uint value = id; value > 0; value >>= 8) idBytes.Insert(0, (byte)value);
+        return [.. idBytes, .. size, .. body];
     }
 }
