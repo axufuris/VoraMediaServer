@@ -21,13 +21,13 @@ internal static class ServerCheck
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
-    public static async Task<ServerCheckResult> RunAsync(RunSettings settings, Func<IServerLink> openLink, string workerVersion, CancellationToken cancellationToken)
+    public static async Task<ServerCheckResult> RunAsync(RunSettings settings, Func<IServerLink> openLink, string workerVersion, TimeSpan answerWithin, CancellationToken cancellationToken)
     {
         var server = settings.ServerUrl.ToString();
-        var noAnswer = new ServerCheckResult(ServerCheckOutcome.Unreachable, $"{server} did not answer within {Timeout.TotalSeconds:0} seconds.");
+        var noAnswer = new ServerCheckResult(ServerCheckOutcome.Unreachable, $"{server} did not answer within {answerWithin.TotalSeconds:0} seconds.");
         await using var link = openLink();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
+        timeout.CancelAfter(answerWithin);
         try
         {
             await link.StartAsync(timeout.Token);
