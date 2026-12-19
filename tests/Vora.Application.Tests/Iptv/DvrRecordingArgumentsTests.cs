@@ -12,6 +12,9 @@ public class DvrRecordingArgumentsTests
         var info = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput("https://iptv.example.com/news.ts"), IptvRequestPolicy.None);
 
         info.ArgumentList.Should().Equal(
+            "-hide_banner",
+            "-nostats",
+            "-loglevel", "warning",
             "-reconnect", "1",
             "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",
@@ -30,6 +33,9 @@ public class DvrRecordingArgumentsTests
         var info = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput(StreamUrl), policy);
 
         info.ArgumentList.Should().Equal(
+            "-hide_banner",
+            "-nostats",
+            "-loglevel", "warning",
             "-reconnect", "1",
             "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",
@@ -48,7 +54,7 @@ public class DvrRecordingArgumentsTests
         var joined = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput("https://cdn.example.com/live/news.m3u8", Hls: true, Joined: true), IptvRequestPolicy.None);
         var given = DvrRecordingService.BuildRecordingProcessInfo(new LiveInput("https://cdn.example.com/live/news.m3u8", Hls: true), IptvRequestPolicy.None);
 
-        joined.ArgumentList.Should().Equal("-f", "mpegts", "-i", "pipe:0", "-fflags", "+genpts", "-c", "copy", "-f", "mpegts", "pipe:1");
+        joined.ArgumentList.Should().Equal("-hide_banner", "-nostats", "-loglevel", "warning", "-f", "mpegts", "-i", "pipe:0", "-fflags", "+genpts", "-c", "copy", "-f", "mpegts", "pipe:1");
         joined.RedirectStandardInput.Should().BeTrue();
         given.RedirectStandardInput.Should().BeFalse("FFmpeg reads the provider itself");
     }
@@ -61,6 +67,9 @@ public class DvrRecordingArgumentsTests
         var info = DvrRecordingService.BuildRecordingProcessInfo(input, IptvRequestPolicy.None);
 
         info.ArgumentList.Should().Equal(
+            "-hide_banner",
+            "-nostats",
+            "-loglevel", "warning",
             "-reconnect", "1",
             "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",

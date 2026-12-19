@@ -15,6 +15,7 @@ public interface IDvrManager
     Task ProcessSchedulesIntoSessionsAsync(CancellationToken cancellationToken = default);
     Task EnforceRetentionPolicyAsync(Guid scheduleId);
     Task DeleteRecordingAsync(Guid sessionId);
+    Task StopRecordingAsync(Guid sessionId);
     Task CancelSeriesAsync(Guid sessionId);
 }
 
@@ -28,9 +29,11 @@ public class DvrManager : IDvrManager
     private readonly ILogger<DvrManager> _logger;
     private readonly IClientNotifier _notifier;
     private readonly ISystemSettingsRepository _settingsRepo;
+    private readonly IDvrRecordingService _recordings;
 
-    public DvrManager(IIptvRepository repository, IIptvEpgService epgService, IUserManager userManager, ILogger<DvrManager> logger, IClientNotifier notifier, ISystemSettingsRepository settingsRepo)
+    public DvrManager(IIptvRepository repository, IIptvEpgService epgService, IUserManager userManager, ILogger<DvrManager> logger, IClientNotifier notifier, ISystemSettingsRepository settingsRepo, IDvrRecordingService recordings)
     {
+        _recordings = recordings;
         _repository = repository;
         _epgService = epgService;
         _userManager = userManager;
@@ -144,10 +147,25 @@ public class DvrManager : IDvrManager
         }
     }
 
+    public async Task StopRecordingAsync(Guid sessionId)
+    {
+        var session = await _repository.GetSessionByIdAsync(sessionId);
+        if (session?.Status != IptvRecordingSessionStatus.Recording) return;
+
+        await _recordings.StopEarlyAsync(sessionId);
+    }
+
     public async Task DeleteRecordingAsync(Guid sessionId)
     {
         var session = await _repository.GetSessionByIdAsync(sessionId);
         if (session == null) return;
+
+        if (session.Status == IptvRecordingSessionStatus.Recording)
+        {
+            await _recordings.StopEarlyAsync(sessionId);
+            session = await _repository.GetSessionByIdAsync(sessionId);
+            if (session == null) return;
+        }
 
         DeleteOutputFileIfExists(session);
 
