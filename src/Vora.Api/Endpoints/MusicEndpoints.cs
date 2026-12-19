@@ -12,6 +12,7 @@ using Vora.Application.Settings;
 using Vora.Application.SmartLists.ViewModels;
 using Vora.Application.Streaming;
 using Vora.Application.Tasks;
+using Vora.Plugins;
 using Vora.Plugins.Dtos;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
@@ -1134,7 +1135,7 @@ public static class MusicEndpoints
             : null;
 
         return transcoded == null
-            ? Results.File(path, AudioContentType(DirectContainer(path)), enableRangeProcessing: true)
+            ? Results.File(SymbolicLinks.FinalPath(path), AudioContentType(DirectContainer(path)), enableRangeProcessing: true)
             : Results.File(transcoded, audioTranscodeService.ResolveContentType(TranscodedContainer), enableRangeProcessing: true);
     }
 
