@@ -29,7 +29,7 @@ public class DvrWorker : BackgroundService
             {
                 try
                 {
-                    await ProcessRecordingsAsync(stoppingToken);
+                    await ProcessRecordingsAsync(DateTime.UtcNow, stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -43,13 +43,11 @@ public class DvrWorker : BackgroundService
         }
     }
 
-    private async Task ProcessRecordingsAsync(CancellationToken stoppingToken)
+    internal async Task ProcessRecordingsAsync(DateTime now, CancellationToken stoppingToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IIptvRepository>();
         var recordingService = scope.ServiceProvider.GetRequiredService<IDvrRecordingService>();
-
-        var now = DateTime.UtcNow;
 
         var sessionsToStop = await repo.GetActiveSessionsToStopAsync(now);
         foreach (var session in sessionsToStop)
@@ -66,9 +64,9 @@ public class DvrWorker : BackgroundService
         {
             if (stoppingToken.IsCancellationRequested) return;
 
-            if (session.StartTime < now.AddHours(-2))
+            if (session.EndTime <= now)
             {
-                _logger.LogWarning($"[DVR Scheduler] Session {session.Id} is too old. Marking as Failed.");
+                _logger.LogWarning($"[DVR Scheduler] Session {session.Id} ended before it could start. Marking as Failed.");
                 await repo.UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Failed, errorMessage: "Recording window expired before tuners became available.");
                 continue;
             }
