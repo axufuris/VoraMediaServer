@@ -48,6 +48,7 @@ public interface IIptvRepository
     Task<long> GetDvrUsageBytesAsync(Guid userId);
     Task<long> GetDvrTotalUsageBytesAsync();
     Task<IptvRecordingSchedule?> GetScheduleWithSessionsAsync(Guid scheduleId);
+    Task<IptvRecordingSchedule?> FindActiveScheduleAsync(Guid profileId, Guid channelId, string title, string? programId, bool isSeries);
     Task DeleteSessionAsync(Guid sessionId);
     Task<IptvChannel?> GetChannelByIdAsync(Guid id);
     Task<IptvChannel?> GetChannelWithPlaylistAsync(Guid id);
