@@ -51,7 +51,7 @@ public class LiveTvSearchTests
         var channel = AddChannel(playlist, "sky.sports", "Sky Sports Main Event", "401");
         AddProgram("sky.sports", "Live Premier League", Now.AddHours(2), "Arsenal v Chelsea");
 
-        var results = await _search.SearchAsync("arsenal", Viewer(), TestContext.Current.CancellationToken);
+        var results = await _search.SearchAsync("arsenal", Viewer(), cancellationToken: TestContext.Current.CancellationToken);
 
         var result = results.Should().ContainSingle().Subject;
         result.Channel.Id.Should().Be(channel.Id);
@@ -77,7 +77,7 @@ public class LiveTvSearchTests
         inactive.IsActive = false;
         AddChannel(inactive, "off", "Arsenal Off", "6");
 
-        var results = await _search.SearchAsync("arsenal", Viewer(), TestContext.Current.CancellationToken);
+        var results = await _search.SearchAsync("arsenal", Viewer(), cancellationToken: TestContext.Current.CancellationToken);
 
         results.Select(r => r.Channel.Name).Should().Equal("Arsenal Home");
     }
@@ -92,7 +92,7 @@ public class LiveTvSearchTests
         _profile.HasAllIptvAccess = false;
         _profile.AllowedIptvPlaylistIds = [allowed.Id];
 
-        var results = await _search.SearchAsync("arsenal", Viewer(), TestContext.Current.CancellationToken);
+        var results = await _search.SearchAsync("arsenal", Viewer(), cancellationToken: TestContext.Current.CancellationToken);
 
         results.Select(r => r.Channel.Name).Should().Equal("Arsenal A");
     }
@@ -108,7 +108,7 @@ public class LiveTvSearchTests
         _users.GetProfileDeviceIptvPrefsAsync(_profileId, "tv-1")
             .Returns($$"""{"enabledProviders":["{{shown.Id}}"],"hiddenChannels":["hide"],"favoriteChannels":[]}""");
 
-        var results = await _search.SearchAsync("arsenal", Viewer("tv-1"), TestContext.Current.CancellationToken);
+        var results = await _search.SearchAsync("arsenal", Viewer("tv-1"), cancellationToken: TestContext.Current.CancellationToken);
 
         results.Select(r => r.Channel.Name).Should().Equal("Arsenal Keep");
     }
@@ -123,9 +123,9 @@ public class LiveTvSearchTests
         _profile.HasAllLibraryAccess = false;
         _profile.AllowedTvRatings = ["TV-PG"];
 
-        (await _search.SearchAsync("slasher", Viewer(), TestContext.Current.CancellationToken)).Should().BeEmpty();
+        (await _search.SearchAsync("slasher", Viewer(), cancellationToken: TestContext.Current.CancellationToken)).Should().BeEmpty();
 
-        var channelHit = (await _search.SearchAsync("horror channel", Viewer(), TestContext.Current.CancellationToken)).Should().ContainSingle().Subject;
+        var channelHit = (await _search.SearchAsync("horror channel", Viewer(), cancellationToken: TestContext.Current.CancellationToken)).Should().ContainSingle().Subject;
         channelHit.Program?.Title.Should().Be("Restricted Content");
     }
 
@@ -140,7 +140,7 @@ public class LiveTvSearchTests
             new() { ExternalProgramId = program.Id, Status = IptvRecordingSessionStatus.Pending }
         });
 
-        (await _search.SearchAsync("darts", Viewer(), TestContext.Current.CancellationToken)).Should().ContainSingle().Which.RecordingScheduled.Should().BeTrue();
+        (await _search.SearchAsync("darts", Viewer(), cancellationToken: TestContext.Current.CancellationToken)).Should().ContainSingle().Which.RecordingScheduled.Should().BeTrue();
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class LiveTvSearchTests
         var onNowReminder = new ProgramReminder { ProfileId = _profileId, ChannelId = channel.Id, Channel = channel, ProgramId = onNow.Id, Title = onNow.Title, StartTime = onNow.StartTime, EndTime = onNow.EndTime };
         _reminders.ListEndingAfterAsync(_profileId, Now).Returns(new List<ProgramReminder> { laterReminder, onNowReminder });
 
-        var results = await _search.SearchAsync("darts", Viewer(), TestContext.Current.CancellationToken);
+        var results = await _search.SearchAsync("darts", Viewer(), cancellationToken: TestContext.Current.CancellationToken);
 
         results.Single(r => r.Program?.Title == "Darts Final").ReminderId.Should().Be(laterReminder.Id);
         results.Single(r => r.Program?.Title == "Darts Semi").ReminderId.Should().BeNull();
@@ -167,8 +167,8 @@ public class LiveTvSearchTests
         AddChannel(playlist, "c1", "Arsenal TV", "1");
         _serverSetting.EnableLiveTv = false;
 
-        (await _search.SearchAsync("arsenal", Viewer(), TestContext.Current.CancellationToken)).Should().BeEmpty();
-        (await _search.SearchAsync("arsenal", Viewer(isAdmin: true), TestContext.Current.CancellationToken)).Should().ContainSingle();
+        (await _search.SearchAsync("arsenal", Viewer(), cancellationToken: TestContext.Current.CancellationToken)).Should().BeEmpty();
+        (await _search.SearchAsync("arsenal", Viewer(isAdmin: true), cancellationToken: TestContext.Current.CancellationToken)).Should().ContainSingle();
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class LiveTvSearchTests
         var playlist = Playlist("Main");
         AddChannel(playlist, "c1", "Arsenal TV", "1");
 
-        (await _search.SearchAsync("arsenal", new LiveTvSearchViewer(null, null, null, false), TestContext.Current.CancellationToken)).Should().BeEmpty();
+        (await _search.SearchAsync("arsenal", new LiveTvSearchViewer(null, null, null, false), cancellationToken: TestContext.Current.CancellationToken)).Should().BeEmpty();
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class LiveTvSearchTests
         AddChannel(Playlist("One"), "same", "Arsenal TV", "1");
         AddChannel(Playlist("Two"), "same", "Arsenal TV", "1");
 
-        (await _search.SearchAsync("arsenal", Viewer(), TestContext.Current.CancellationToken)).Should().ContainSingle();
+        (await _search.SearchAsync("arsenal", Viewer(), cancellationToken: TestContext.Current.CancellationToken)).Should().ContainSingle();
     }
 
     private IptvPlaylist Playlist(string name)
