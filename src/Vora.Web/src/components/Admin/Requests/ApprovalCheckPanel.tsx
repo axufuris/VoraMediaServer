@@ -1,8 +1,52 @@
 import { useState } from 'react';
 import { discoveryService, type DiscoveryItem } from '../../../api/Discovery/discoveryService';
-import { requestApprovalService, type RequestDecision } from '../../../api/Discovery/requestApprovalService';
+import { requestApprovalService, type ApprovalCheck, type ApprovalCheckOutcome, type RequestDecision } from '../../../api/Discovery/requestApprovalService';
 import HealthBadge from '../Primitives/HealthBadge';
 import { reasonLabel, sizeSummary } from './approvalText';
+
+const OUTCOME: Record<ApprovalCheckOutcome, { label: string; tone: 'ok' | 'error' | 'neutral' }> = {
+    Passed: { label: 'Pass', tone: 'ok' },
+    Failed: { label: 'Fail', tone: 'error' },
+    Off: { label: 'Off', tone: 'neutral' },
+};
+
+function CheckTable({ checks }: { checks: ApprovalCheck[] }) {
+    return (
+        <div className="mt-4 overflow-x-auto rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+            <table className="w-full text-left text-xs">
+                <thead className="bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)]">
+                    <tr>
+                        <th scope="col" className="px-3 py-2 font-semibold">Rule</th>
+                        <th scope="col" className="px-3 py-2 font-semibold">This title</th>
+                        <th scope="col" className="px-3 py-2 font-semibold max-md:hidden">Rule allows</th>
+                        <th scope="col" className="px-3 py-2 font-semibold text-right">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {checks.map(check => {
+                        const failed = check.outcome === 'Failed';
+                        return (
+                            <tr
+                                key={check.rule}
+                                className={`border-t border-[var(--vora-border-subtle)] ${failed ? 'bg-[var(--vora-danger-soft)]' : ''}`}
+                            >
+                                <td className={`px-3 py-2 font-semibold ${failed ? 'text-[var(--vora-danger-text)]' : 'text-[var(--vora-text-primary)]'}`}>{check.rule}</td>
+                                <td className="px-3 py-2 text-[var(--vora-text-primary)]">
+                                    {check.found}
+                                    <span className="mt-0.5 block text-[var(--vora-text-muted)] md:hidden">{check.allowed}</span>
+                                </td>
+                                <td className="px-3 py-2 text-[var(--vora-text-secondary)] max-md:hidden">{check.allowed}</td>
+                                <td className="px-3 py-2 text-right">
+                                    <HealthBadge tone={OUTCOME[check.outcome].tone} showDot={false}>{OUTCOME[check.outcome].label}</HealthBadge>
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+        </div>
+    );
+}
 
 interface ApprovalCheckPanelProps {
     serverId?: string;
@@ -104,7 +148,12 @@ export default function ApprovalCheckPanel({ serverId, hasUnsavedChanges }: Appr
                         {size && <span className="text-xs text-[var(--vora-text-muted)]">{size}</span>}
                     </div>
                     {decision.messages.length > 0 && (
-                        <ul className="mt-3 space-y-1.5">
+                        <p className="mt-3 text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">
+                            {decision.reasons.length === 1 ? 'What makes it wait' : `What makes it wait (${decision.reasons.length})`}
+                        </p>
+                    )}
+                    {decision.messages.length > 0 && (
+                        <ul className="mt-1.5 space-y-1.5">
                             {decision.reasons.map((code, i) => (
                                 <li key={code} className="flex items-start gap-2 text-sm text-[var(--vora-text-secondary)]">
                                     <span className="mt-0.5 shrink-0 rounded bg-[var(--vora-bg-raised)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--vora-text-muted)]">{reasonLabel(code)}</span>
@@ -113,6 +162,7 @@ export default function ApprovalCheckPanel({ serverId, hasUnsavedChanges }: Appr
                             ))}
                         </ul>
                     )}
+                    {decision.checks.length > 0 && <CheckTable checks={decision.checks} />}
                 </div>
             )}
         </section>

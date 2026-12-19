@@ -152,7 +152,10 @@ public sealed class RequestApprovalManager(
         Reasons = decision.Reasons.ToList(),
         Messages = decision.Messages.ToList(),
         MissingEpisodes = decision.MissingEpisodes,
-        MissingSeasons = decision.MissingSeasons
+        MissingSeasons = decision.MissingSeasons,
+        Checks = decision.Checks
+            .Select(c => new RequestApprovalCheckVM { Rule = c.Rule, Found = c.Found, Allowed = c.Allowed, Outcome = c.Outcome })
+            .ToList()
     };
 
     private async Task<SeriesFactsDto?> SeriesFactsAsync(string externalId, string providerId, CancellationToken cancellationToken)

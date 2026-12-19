@@ -60,6 +60,15 @@ public class RequestDecisionVM
     public int? MissingEpisodes { get; set; }
     public int? MissingSeasons { get; set; }
     public RequestApprovalMode Mode { get; set; }
+    public List<RequestApprovalCheckVM> Checks { get; set; } = new();
+}
+
+public class RequestApprovalCheckVM
+{
+    public string Rule { get; set; } = string.Empty;
+    public string Found { get; set; } = string.Empty;
+    public string Allowed { get; set; } = string.Empty;
+    public ApprovalCheckOutcome Outcome { get; set; }
 }
 
 public class WatchlistRequestVM

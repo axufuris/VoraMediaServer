@@ -60,6 +60,18 @@ export interface RequestDecision {
     missingEpisodes: number | null;
     missingSeasons: number | null;
     mode: RequestApprovalMode;
+    // Every rule the decision went through, in order: what the title has, what the
+    // rule allows, and whether it passed, failed or is switched off.
+    checks: ApprovalCheck[];
+}
+
+export type ApprovalCheckOutcome = 'Passed' | 'Failed' | 'Off';
+
+export interface ApprovalCheck {
+    rule: string;
+    found: string;
+    allowed: string;
+    outcome: ApprovalCheckOutcome;
 }
 
 export interface CheckRequestApproval {

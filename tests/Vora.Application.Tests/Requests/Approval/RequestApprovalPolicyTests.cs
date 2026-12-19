@@ -320,4 +320,50 @@ public class RequestApprovalPolicyTests
         RequestApprovalPolicy.Decide(RequestApprovalMode.Automatic, RequestApprovalRules.Recommended(), RequestedTitle.Show(DailySoap))
             .Approve.Should().BeTrue();
     }
+
+    [Fact]
+    public void Every_rule_reports_what_it_found_and_whether_it_passed()
+    {
+        var decision = Conditional(Friends);
+
+        decision.Checks.Select(c => (c.Rule, c.Found, c.Allowed, c.Outcome)).Should().Equal(
+            ("Approval mode", "Conditional", "Requests that pass every rule are sent", ApprovalCheckOutcome.Passed),
+            ("TV shows", "A TV show", "Sent automatically", ApprovalCheckOutcome.Passed),
+            ("TMDB details", "Complete", "Complete and consistent", ApprovalCheckOutcome.Passed),
+            ("Show type", "Scripted", "Needs approval: News, Talk Show, Video, Unknown", ApprovalCheckOutcome.Passed),
+            ("Genres", "Comedy", "Needs approval: News, Soap, Talk", ApprovalCheckOutcome.Passed),
+            ("Status", "Ended", "None need approval", ApprovalCheckOutcome.Passed),
+            ("Missing episodes", "228", "At most 100", ApprovalCheckOutcome.Failed),
+            ("Missing seasons", "10", "At most 10", ApprovalCheckOutcome.Passed),
+            ("Episodes in a season", "25 (season 3)", "At most 40", ApprovalCheckOutcome.Passed));
+    }
+
+    [Fact]
+    public void A_switched_off_limit_is_reported_as_off_with_the_count_it_would_have_checked()
+    {
+        var rules = RequestApprovalRules.Recommended();
+        rules.MaxMissingEpisodes.Enabled = false;
+
+        var check = Conditional(Friends, rules).Checks.Single(c => c.Rule == "Missing episodes");
+
+        check.Should().Be(new RequestApprovalCheck("Missing episodes", "228", "No limit", ApprovalCheckOutcome.Off));
+    }
+
+    [Fact]
+    public void A_show_tmdb_cannot_read_reports_the_failed_details_check_and_stops()
+    {
+        var decision = Conditional(null);
+
+        decision.Checks.Last().Should().Be(new RequestApprovalCheck("TMDB details", "Couldn't be read", "Required", ApprovalCheckOutcome.Failed));
+        decision.Checks.Should().NotContain(c => c.Rule == "Missing episodes");
+    }
+
+    [Fact]
+    public void Manual_mode_reports_the_mode_as_the_failed_rule()
+    {
+        var decision = RequestApprovalPolicy.Decide(RequestApprovalMode.Manual, RequestApprovalRules.Recommended(), RequestedTitle.Show(Friends));
+
+        decision.Checks.Should().ContainSingle().Which.Should().Be(
+            new RequestApprovalCheck("Approval mode", "Manual", "Only Conditional or Automatic send requests", ApprovalCheckOutcome.Failed));
+    }
 }

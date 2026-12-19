@@ -9,11 +9,21 @@ public sealed record RequestedTitle(bool IsShow, SeriesFactsDto? Facts, IReadOnl
     public static RequestedTitle Show(SeriesFactsDto? facts, IReadOnlyList<SeasonHoldingDto>? holdings = null) => new(true, facts, holdings ?? []);
 }
 
+public enum ApprovalCheckOutcome
+{
+    Passed,
+    Failed,
+    Off
+}
+
+public sealed record RequestApprovalCheck(string Rule, string Found, string Allowed, ApprovalCheckOutcome Outcome);
+
 public sealed class RequestApprovalDecision
 {
     public bool Approve => Reasons.Count == 0;
     public List<string> Reasons { get; } = new();
     public List<string> Messages { get; } = new();
+    public List<RequestApprovalCheck> Checks { get; } = new();
     public int? MissingEpisodes { get; set; }
     public int? MissingSeasons { get; set; }
 
@@ -23,10 +33,25 @@ public sealed class RequestApprovalDecision
         Reasons.Add(reason);
         Messages.Add(message);
     }
+
+    public void Pass(string rule, string found, string allowed) =>
+        Checks.Add(new RequestApprovalCheck(rule, found, allowed, ApprovalCheckOutcome.Passed));
+
+    public void Off(string rule, string found, string allowed) =>
+        Checks.Add(new RequestApprovalCheck(rule, found, allowed, ApprovalCheckOutcome.Off));
+
+    public void Fail(string rule, string found, string allowed, string reason, string message)
+    {
+        Checks.Add(new RequestApprovalCheck(rule, found, allowed, ApprovalCheckOutcome.Failed));
+        Hold(reason, message);
+    }
 }
 
 public static class RequestApprovalPolicy
 {
+    private const string ApprovalModeRule = "Approval mode";
+    private const string MetadataRule = "TMDB details";
+
     public static RequestApprovalDecision Decide(RequestApprovalMode mode, RequestApprovalRules rules, RequestedTitle title)
     {
         var decision = new RequestApprovalDecision();
@@ -37,25 +62,33 @@ public static class RequestApprovalPolicy
         switch (mode)
         {
             case RequestApprovalMode.Automatic:
+                decision.Pass(ApprovalModeRule, "Automatic", "Every request is sent");
                 return decision;
             case RequestApprovalMode.Manual:
             case RequestApprovalMode.Disabled:
-                decision.Hold(RequestApprovalReasons.ManualApprovalMode, "Every request on this account waits for an administrator.");
+                decision.Fail(ApprovalModeRule, mode.ToString(), "Only Conditional or Automatic send requests",
+                    RequestApprovalReasons.ManualApprovalMode, "Every request on this account waits for an administrator.");
                 return decision;
         }
 
+        decision.Pass(ApprovalModeRule, "Conditional", "Requests that pass every rule are sent");
+
         if (!title.IsShow)
         {
-            if (!rules.AutoApproveMovies) decision.Hold(RequestApprovalReasons.MoviesRequireApproval, "Movie requests wait for an administrator.");
+            if (rules.AutoApproveMovies) decision.Pass("Movies", "A movie", "Sent automatically");
+            else decision.Fail("Movies", "A movie", "Wait for approval", RequestApprovalReasons.MoviesRequireApproval, "Movie requests wait for an administrator.");
             return decision;
         }
 
-        if (!rules.AutoApproveShows) decision.Hold(RequestApprovalReasons.ShowsRequireApproval, "TV requests wait for an administrator.");
+        if (rules.AutoApproveShows) decision.Pass("TV shows", "A TV show", "Sent automatically");
+        else decision.Fail("TV shows", "A TV show", "Wait for approval", RequestApprovalReasons.ShowsRequireApproval, "TV requests wait for an administrator.");
 
         if (title.Facts is null)
         {
             if (rules.RequireApprovalForIncompleteMetadata)
-                decision.Hold(RequestApprovalReasons.MetadataUnavailable, "TMDB details for this show couldn't be read, so its size is unknown.");
+                decision.Fail(MetadataRule, "Couldn't be read", "Required",
+                    RequestApprovalReasons.MetadataUnavailable, "TMDB details for this show couldn't be read, so its size is unknown.");
+            else decision.Off(MetadataRule, "Couldn't be read", "Not required");
             return decision;
         }
 
@@ -67,63 +100,124 @@ public static class RequestApprovalPolicy
         return decision;
     }
 
+
     private static void CheckMetadata(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesFactsDto facts)
     {
-        if (!rules.RequireApprovalForIncompleteMetadata) return;
-
         var missing = MetadataCheck.MissingFields(facts, rules.IncludeSpecials);
-        if (missing.Count > 0)
-            decision.Hold(RequestApprovalReasons.MetadataIncomplete, $"TMDB has no {string.Join(", ", missing)} for this show.");
-
         var inconsistency = MetadataCheck.Inconsistency(facts);
+        var found = missing.Count > 0 ? $"Missing {string.Join(", ", missing)}"
+            : inconsistency is not null ? "Season count disagrees"
+            : "Complete";
+
+        if (!rules.RequireApprovalForIncompleteMetadata)
+        {
+            decision.Off(MetadataRule, found, "Not checked");
+            return;
+        }
+
+        if (missing.Count == 0 && inconsistency is null)
+        {
+            decision.Pass(MetadataRule, found, "Complete and consistent");
+            return;
+        }
+
+        if (missing.Count > 0)
+            decision.Fail(MetadataRule, found, "Complete and consistent",
+                RequestApprovalReasons.MetadataIncomplete, $"TMDB has no {string.Join(", ", missing)} for this show.");
+
         if (inconsistency is not null)
-            decision.Hold(RequestApprovalReasons.MetadataInconsistent, inconsistency);
+            decision.Fail("Season count", inconsistency, "TMDB's count matches its seasons",
+                RequestApprovalReasons.MetadataInconsistent, inconsistency);
     }
 
     private static void CheckSeriesType(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesFactsDto facts)
     {
         var key = RequestApprovalCatalog.SeriesTypeKey(facts.SeriesType);
-        if (!rules.ManualSeriesTypes.Contains(key)) return;
+        var found = string.IsNullOrWhiteSpace(facts.SeriesType) ? "None given" : facts.SeriesType.Trim();
+        var allowed = NeedApproval(rules.ManualSeriesTypes);
+
+        if (!rules.ManualSeriesTypes.Contains(key))
+        {
+            decision.Pass("Show type", found, allowed);
+            return;
+        }
 
         var message = string.IsNullOrWhiteSpace(facts.SeriesType)
             ? "TMDB gives no show type, which needs approval."
             : $"Show type {facts.SeriesType.Trim()} needs approval.";
-        decision.Hold(RequestApprovalReasons.SeriesTypeRequiresApproval, message);
+        decision.Fail("Show type", found, allowed, RequestApprovalReasons.SeriesTypeRequiresApproval, message);
     }
 
     private static void CheckGenres(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesFactsDto facts)
     {
+        var found = facts.Genres.Count == 0 ? "None given" : string.Join(", ", facts.Genres.Select(GenreName).Distinct());
+        var allowed = NeedApproval(rules.ManualGenreIds.Select(GenreLabel));
         var held = facts.Genres.Where(g => rules.ManualGenreIds.Contains(g.Id)).Select(GenreName).Distinct().ToList();
-        if (held.Count == 0) return;
+        if (held.Count == 0)
+        {
+            decision.Pass("Genres", found, allowed);
+            return;
+        }
 
         var noun = held.Count == 1 ? "Genre" : "Genres";
         var verb = held.Count == 1 ? "needs" : "need";
-        decision.Hold(RequestApprovalReasons.GenreRequiresApproval, $"{noun} {string.Join(", ", held)} {verb} approval.");
+        decision.Fail("Genres", found, allowed, RequestApprovalReasons.GenreRequiresApproval, $"{noun} {string.Join(", ", held)} {verb} approval.");
     }
 
     private static string GenreName(SeriesGenreDto genre) =>
         RequestApprovalCatalog.Genres.FirstOrDefault(g => g.Value == genre.Id)?.Label ?? genre.Name;
 
+    private static string GenreLabel(int id) =>
+        RequestApprovalCatalog.Genres.FirstOrDefault(g => g.Value == id)?.Label ?? id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string NeedApproval(IEnumerable<string> held)
+    {
+        var list = held.ToList();
+        return list.Count == 0 ? "None need approval" : $"Needs approval: {string.Join(", ", list)}";
+    }
+
     private static void CheckStatus(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesFactsDto facts)
     {
         var key = RequestApprovalCatalog.StatusKey(facts.Status);
-        if (key is null || !rules.ManualStatuses.Contains(key)) return;
-        decision.Hold(RequestApprovalReasons.StatusRequiresApproval, $"Shows with the status {key} need approval.");
+        var found = string.IsNullOrWhiteSpace(facts.Status) ? "None given" : facts.Status.Trim();
+        var allowed = NeedApproval(rules.ManualStatuses);
+
+        if (key is null || !rules.ManualStatuses.Contains(key))
+        {
+            decision.Pass("Status", found, allowed);
+            return;
+        }
+
+        decision.Fail("Status", found, allowed, RequestApprovalReasons.StatusRequiresApproval, $"Shows with the status {key} need approval.");
     }
 
     private static void CheckLimits(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesSize size)
     {
-        if (rules.MaxMissingEpisodes.IsExceededBy(size.MissingEpisodes))
-            decision.Hold(RequestApprovalReasons.EpisodeLimitExceeded,
-                $"{size.MissingEpisodes} missing episodes is more than the limit of {rules.MaxMissingEpisodes.Value}.");
+        CheckLimit(decision, "Missing episodes", rules.MaxMissingEpisodes, size.MissingEpisodes, size.MissingEpisodes.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            RequestApprovalReasons.EpisodeLimitExceeded,
+            $"{size.MissingEpisodes} missing episodes is more than the limit of {rules.MaxMissingEpisodes.Value}.");
 
-        if (rules.MaxMissingSeasons.IsExceededBy(size.MissingSeasons))
-            decision.Hold(RequestApprovalReasons.SeasonLimitExceeded,
-                $"{size.MissingSeasons} missing seasons is more than the limit of {rules.MaxMissingSeasons.Value}.");
+        CheckLimit(decision, "Missing seasons", rules.MaxMissingSeasons, size.MissingSeasons, size.MissingSeasons.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            RequestApprovalReasons.SeasonLimitExceeded,
+            $"{size.MissingSeasons} missing seasons is more than the limit of {rules.MaxMissingSeasons.Value}.");
 
-        if (rules.MaxEpisodesPerSeason.IsExceededBy(size.LargestSeasonEpisodes))
-            decision.Hold(RequestApprovalReasons.EpisodesPerSeasonLimitExceeded,
-                $"Season {size.LargestSeasonNumber} has {size.LargestSeasonEpisodes} episodes, more than the limit of {rules.MaxEpisodesPerSeason.Value} a season.");
+        var largest = size.LargestSeasonEpisodes == 0 ? "0" : $"{size.LargestSeasonEpisodes} (season {size.LargestSeasonNumber})";
+        CheckLimit(decision, "Episodes in a season", rules.MaxEpisodesPerSeason, size.LargestSeasonEpisodes, largest,
+            RequestApprovalReasons.EpisodesPerSeasonLimitExceeded,
+            $"Season {size.LargestSeasonNumber} has {size.LargestSeasonEpisodes} episodes, more than the limit of {rules.MaxEpisodesPerSeason.Value} a season.");
+    }
+
+    private static void CheckLimit(RequestApprovalDecision decision, string rule, ApprovalLimit limit, int count, string found, string reason, string message)
+    {
+        if (!limit.Enabled)
+        {
+            decision.Off(rule, found, "No limit");
+            return;
+        }
+
+        var allowed = $"At most {limit.Value}";
+        if (limit.IsExceededBy(count)) decision.Fail(rule, found, allowed, reason, message);
+        else decision.Pass(rule, found, allowed);
     }
 }
 
