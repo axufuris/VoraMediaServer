@@ -525,6 +525,13 @@ public class IptvRepository : IIptvRepository
             .ToListAsync();
     }
 
+    public async Task<List<IptvRecordingSession>> GetSessionsInPostProcessingAsync()
+    {
+        return await _context.IptvRecordingSessions
+            .Where(s => s.Status == IptvRecordingSessionStatus.PostProcessing || s.Status == IptvRecordingSessionStatus.DetectingCommercials)
+            .ToListAsync();
+    }
+
     public async Task UpdateSessionAsync(IptvRecordingSession session)
     {
         _context.IptvRecordingSessions.Update(session);

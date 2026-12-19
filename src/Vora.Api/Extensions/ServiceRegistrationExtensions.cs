@@ -729,6 +729,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Streaming.IEncodeSource, PlaybackEncodes>();
         services.AddSingleton<DvrEncodes>();
         services.AddSingleton<Vora.Application.Streaming.IEncodeSource>(sp => sp.GetRequiredService<DvrEncodes>());
+        services.AddSingleton<DvrConversions>();
+        services.AddSingleton<IDvrConversions>(sp => sp.GetRequiredService<DvrConversions>());
         services.AddSingleton<Vora.Application.Streaming.IEncodeSlots, EncodeSlots>();
         services.AddScoped<ITimeshiftVideo, TimeshiftVideo>();
         services.AddSingleton<ITunerRegistry, TunerRegistry>();

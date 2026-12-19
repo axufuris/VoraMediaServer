@@ -55,6 +55,7 @@ public interface IIptvRepository
     Task<ServerSetting> GetServerSettingsAsync();
     Task<UserProfile?> GetUserProfileAsync(Guid profileId);
     Task<List<IptvRecordingSession>> GetCompletedRawSessionsAsync();
+    Task<List<IptvRecordingSession>> GetSessionsInPostProcessingAsync();
     Task UpdateSessionAsync(IptvRecordingSession session);
     Task DisableScheduleAsync(Guid scheduleId);
 }

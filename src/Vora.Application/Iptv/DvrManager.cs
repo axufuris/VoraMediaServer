@@ -30,10 +30,12 @@ public class DvrManager : IDvrManager
     private readonly IClientNotifier _notifier;
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IDvrRecordingService _recordings;
+    private readonly IDvrConversions _conversions;
 
-    public DvrManager(IIptvRepository repository, IIptvEpgService epgService, IUserManager userManager, ILogger<DvrManager> logger, IClientNotifier notifier, ISystemSettingsRepository settingsRepo, IDvrRecordingService recordings)
+    public DvrManager(IIptvRepository repository, IIptvEpgService epgService, IUserManager userManager, ILogger<DvrManager> logger, IClientNotifier notifier, ISystemSettingsRepository settingsRepo, IDvrRecordingService recordings, IDvrConversions conversions)
     {
         _recordings = recordings;
+        _conversions = conversions;
         _repository = repository;
         _epgService = epgService;
         _userManager = userManager;
@@ -141,7 +143,7 @@ public class DvrManager : IDvrManager
         var toDelete = completedSessions.Skip(schedule.KeepMaxEpisodes);
         foreach (var session in toDelete)
         {
-            DeleteOutputFileIfExists(session);
+            DeleteFileIfExists(session.OutputFilePath);
             await _repository.DeleteSessionAsync(session.Id);
             _logger.LogInformation("[DVR] Retention Policy: Deleted old episode '{Title}'.", session.Title);
         }
@@ -167,7 +169,13 @@ public class DvrManager : IDvrManager
             if (session == null) return;
         }
 
-        DeleteOutputFileIfExists(session);
+        if (session.Status is IptvRecordingSessionStatus.PostProcessing or IptvRecordingSessionStatus.DetectingCommercials)
+        {
+            await _conversions.StopAsync(sessionId);
+            if (!string.IsNullOrWhiteSpace(session.OutputFilePath)) DeleteFileIfExists(Path.ChangeExtension(session.OutputFilePath, ".mp4"));
+        }
+
+        DeleteFileIfExists(session.OutputFilePath);
 
         if (session.Status == IptvRecordingSessionStatus.Pending)
         {
@@ -265,17 +273,17 @@ public class DvrManager : IDvrManager
         return false;
     }
 
-    private void DeleteOutputFileIfExists(IptvRecordingSession session)
+    private void DeleteFileIfExists(string? path)
     {
-        if (string.IsNullOrWhiteSpace(session.OutputFilePath) || !File.Exists(session.OutputFilePath)) return;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
 
         try
         {
-            File.Delete(session.OutputFilePath);
+            File.Delete(path);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to delete DVR file: {FilePath}.", session.OutputFilePath);
+            _logger.LogError(ex, "Failed to delete DVR file: {FilePath}.", path);
         }
     }
 }
