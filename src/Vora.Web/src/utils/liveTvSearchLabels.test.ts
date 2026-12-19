@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveTvSearchResult } from '../api/Discovery/searchService';
-import { channelLine, liveTvResultKey, liveTvSubtitle, liveTvTitle, liveTvWhen } from './liveTvSearchLabels';
+import { channelLine, listedReminderIds, liveTvResultKey, liveTvSubtitle, liveTvTitle, liveTvWhen, searchReminderId } from './liveTvSearchLabels';
 
 const now = new Date(2026, 11, 19, 15, 0, 0);
 const iso = (d: Date) => d.toISOString();
@@ -50,5 +50,15 @@ describe('Live TV search labels', () => {
     it('keys a result by server, channel and programme', () => {
         expect(liveTvResultKey({ ...result(now), serverId: 's1', serverName: 'Home' })).toBe('s1-ch1-p');
         expect(liveTvResultKey({ ...result(now), program: null, serverId: 's1', serverName: 'Home' })).toBe('s1-ch1-now');
+    });
+
+    it('takes the listed reminders over the result once another device changes them', () => {
+        const hit = { ...result(now), reminderId: 'r-old', serverId: 's1', serverName: 'Home' };
+        const listed = { s1: listedReminderIds('s1', [{ id: 'r-new', programId: 'p', channel: hit.channel }]) };
+        expect(searchReminderId(hit, {}, {})).toBe('r-old');
+        expect(searchReminderId(hit, {}, listed)).toBe('r-new');
+        expect(searchReminderId(hit, {}, { s1: {} })).toBeNull();
+        expect(searchReminderId(hit, {}, { s2: {} })).toBe('r-old');
+        expect(searchReminderId(hit, { 's1-ch1-p': null }, listed)).toBeNull();
     });
 });

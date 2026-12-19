@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
-import { liveTvResultKey } from '../../utils/liveTvSearchLabels';
+import { listedReminderIds, liveTvResultKey, searchReminderId } from '../../utils/liveTvSearchLabels';
 import { dvrService } from '../../api/Iptv/dvrService';
 import { featureFlagsService } from '../../api/System/featureFlagsService';
 import { userService } from '../../api/Users/userService';
@@ -13,6 +13,7 @@ import { formatTime } from '../../utils/serverTime';
 import GuideProgramModal from '../Iptv/GuideProgramModal';
 import { programReminderService } from '../../api/Iptv/programReminderService';
 import { reminderErrorMessage } from '../../utils/programReminders';
+import { useSignalREvent, VORA_EVENTS } from '../../hooks/useSignalREvent';
 
 const truthy = (value: unknown): boolean => value === true || value === 'True' || value === 'true' || value === '1' || value === 1;
 
@@ -54,11 +55,12 @@ export function useLiveTvSearchActions(results: TaggedLiveTvSearchResult[]): Liv
     const [scheduledKeys, setScheduledKeys] = useState<Set<string>>(() => new Set());
     const [opened, setOpened] = useState<TaggedLiveTvSearchResult | null>(null);
     const [reminderIds, setReminderIds] = useState<Record<string, string | null>>({});
+    const [listedReminders, setListedReminders] = useState<Record<string, Record<string, string>>>({});
 
-    const reminderIdOf = useCallback((result: TaggedLiveTvSearchResult): string | null => {
-        const key = liveTvResultKey(result);
-        return key in reminderIds ? reminderIds[key] : result.reminderId ?? null;
-    }, [reminderIds]);
+    const reminderIdOf = useCallback(
+        (result: TaggedLiveTvSearchResult): string | null => searchReminderId(result, reminderIds, listedReminders),
+        [reminderIds, listedReminders],
+    );
 
     const canRemind = useCallback((result: TaggedLiveTvSearchResult) => !result.isLive && !!result.program && result.program.title !== 'Restricted Content', []);
 
@@ -82,6 +84,18 @@ export function useLiveTvSearchActions(results: TaggedLiveTvSearchResult[]): Liv
     }, [reminderIdOf, dialog]);
 
     const serverIds = useMemo(() => [...new Set(results.map(r => r.serverId))].sort().join(','), [results]);
+
+    useSignalREvent(VORA_EVENTS.ProgramRemindersUpdated, useCallback(() => {
+        if (!serverIds) return;
+        for (const id of serverIds.split(',')) {
+            programReminderService.list(id)
+                .then(list => {
+                    setListedReminders(prev => ({ ...prev, [id]: listedReminderIds(id, list) }));
+                    setReminderIds(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(`${id}-`))));
+                })
+                .catch(error => console.warn('Could not load programme reminders', error));
+        }
+    }, [serverIds]));
 
     useEffect(() => {
         if (!serverIds) return;

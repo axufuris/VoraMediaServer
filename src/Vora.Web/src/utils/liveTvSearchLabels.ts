@@ -1,11 +1,30 @@
 import type { LiveTvSearchResult, ServerOrigin } from '../api/Discovery/searchService';
 import type { IptvChannelVM } from '../api/Iptv/iptvAdminService';
+import type { ProgramReminderVM } from '../api/Iptv/programReminderService';
 import { parseServerDate } from './serverTime';
 
 const sameDay = (a: Date, b: Date): boolean =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-export const liveTvResultKey = (r: LiveTvSearchResult & ServerOrigin): string => `${r.serverId}-${r.channel.id}-${r.program?.id ?? 'now'}`;
+const liveTvProgramKey = (serverId: string, channelId: string, programId: string | undefined): string => `${serverId}-${channelId}-${programId ?? 'now'}`;
+
+export const liveTvResultKey = (r: LiveTvSearchResult & ServerOrigin): string => liveTvProgramKey(r.serverId, r.channel.id, r.program?.id);
+
+export function listedReminderIds(serverId: string, reminders: Pick<ProgramReminderVM, 'id' | 'programId' | 'channel'>[]): Record<string, string> {
+    return Object.fromEntries(reminders.map(r => [liveTvProgramKey(serverId, r.channel.id, r.programId), r.id]));
+}
+
+export function searchReminderId(
+    result: LiveTvSearchResult & ServerOrigin,
+    changedHere: Record<string, string | null>,
+    listed: Record<string, Record<string, string>>,
+): string | null {
+    const key = liveTvResultKey(result);
+    if (key in changedHere) return changedHere[key];
+    const fromServer = listed[result.serverId];
+    if (fromServer) return fromServer[key] ?? null;
+    return result.reminderId ?? null;
+}
 
 export function channelLine(channel: Pick<IptvChannelVM, 'name' | 'channelNumber'>): string {
     return channel.channelNumber ? `${channel.channelNumber} ${channel.name}` : channel.name;
