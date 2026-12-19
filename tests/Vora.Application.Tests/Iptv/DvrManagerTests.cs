@@ -20,6 +20,7 @@ public class DvrManagerTests
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IUserManager _users;
     private readonly IDvrRecordingService _recordings;
+    private readonly IDvrConversions _conversions = Substitute.For<IDvrConversions>();
     private readonly DvrManager _manager;
 
     public DvrManagerTests()
@@ -30,7 +31,7 @@ public class DvrManagerTests
         _settingsRepo = Substitute.For<ISystemSettingsRepository>();
         _users = Substitute.For<IUserManager>();
         _recordings = Substitute.For<IDvrRecordingService>();
-        _manager = new DvrManager(_repo, _epg, _users, NullLogger<DvrManager>.Instance, _notifier, _settingsRepo, _recordings);
+        _manager = new DvrManager(_repo, _epg, _users, NullLogger<DvrManager>.Instance, _notifier, _settingsRepo, _recordings, _conversions);
     }
 
     private void AllowChannel(UserProfile profile, Guid channelId, Guid playlistId, bool accountAllowsPlaylist, bool profileAllowsPlaylist = true)
@@ -406,6 +407,48 @@ public class DvrManagerTests
             _repo.DeleteSessionAsync(sessionId);
         });
         await _notifier.Received(1).NotifyDvrSessionsUpdatedAsync();
+    }
+
+    [Theory]
+    [InlineData(IptvRecordingSessionStatus.PostProcessing)]
+    [InlineData(IptvRecordingSessionStatus.DetectingCommercials)]
+    public async Task Deleting_a_recording_being_converted_stops_the_conversion_and_removes_both_files(IptvRecordingSessionStatus status)
+    {
+        var folder = Directory.CreateTempSubdirectory("vora-dvr-delete-");
+        try
+        {
+            var original = Path.Combine(folder.FullName, "News_20261219_145840.ts");
+            var converted = Path.Combine(folder.FullName, "News_20261219_145840.mp4");
+            await File.WriteAllBytesAsync(original, [0x47], TestContext.Current.CancellationToken);
+            await File.WriteAllBytesAsync(converted, [0, 0, 0, 24], TestContext.Current.CancellationToken);
+            var session = new IptvRecordingSession { Id = Guid.NewGuid(), Status = status, OutputFilePath = original };
+            _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+            await _manager.DeleteRecordingAsync(session.Id);
+
+            Received.InOrder(() =>
+            {
+                _conversions.StopAsync(session.Id);
+                _repo.DeleteSessionAsync(session.Id);
+            });
+            File.Exists(original).Should().BeFalse();
+            File.Exists(converted).Should().BeFalse();
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Deleting_a_finished_recording_does_not_ask_to_stop_a_conversion()
+    {
+        var session = new IptvRecordingSession { Id = Guid.NewGuid(), Status = IptvRecordingSessionStatus.Completed };
+        _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+        await _manager.DeleteRecordingAsync(session.Id);
+
+        await _conversions.DidNotReceive().StopAsync(Arg.Any<Guid>());
     }
 
     [Fact]
