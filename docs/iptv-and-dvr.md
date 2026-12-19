@@ -48,7 +48,7 @@ Frontend services align 1:1 — don't lump DVR or timeshift methods back into `i
 - Adding, updating or deleting an `IptvEpgSource` **awaits** the sync before returning, so the response carries a fresh `LastSyncedAt`. Fire-and-forget left the UI showing `null` until the admin refreshed by hand.
 - A stale `LastSyncedAt` next to a non-null `LastError` reads as "last good sync was at X, broken since" — failures preserve the previous timestamp rather than clearing it.
 - Programs are looked up via `GET /api/iptv/guide` with channel IDs and a time window.
-- **Recording schedule** — links a channel + program (or series) to a future recording session, with optional `KeepMaxEpisodes`.
+- **Recording schedule** — links a channel + program (or series) to a future recording session, with optional `KeepMaxEpisodes`. A single episode is matched only by its programme id, so one sent without an id (the TV apps' players send only the title) takes it from the guide (`ProgramToRecord`): that title on now, else its next showing, else whatever is on now; a guide with none of these refuses it with 400 (`NothingToRecordException`). Before, such a schedule was saved and never recorded.
 - **Recording session** — a single recording instance. Has status (`IptvRecordingSessionStatus`: `Pending`, `Recording`, `PostProcessing`, `DetectingCommercials`, `Completed`, `Failed`, `Conflict`, `Cancelled`, sent as those names), output file path, commercial markers JSON, file size, etc. See `IptvRecordingSessionVM`.
 
 ## Providers that need an account
