@@ -19,6 +19,7 @@ public class DvrManagerTests
     private readonly IClientNotifier _notifier;
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IUserManager _users;
+    private readonly IDvrRecordingService _recordings;
     private readonly DvrManager _manager;
 
     public DvrManagerTests()
@@ -28,7 +29,8 @@ public class DvrManagerTests
         _notifier = Substitute.For<IClientNotifier>();
         _settingsRepo = Substitute.For<ISystemSettingsRepository>();
         _users = Substitute.For<IUserManager>();
-        _manager = new DvrManager(_repo, _epg, _users, NullLogger<DvrManager>.Instance, _notifier, _settingsRepo);
+        _recordings = Substitute.For<IDvrRecordingService>();
+        _manager = new DvrManager(_repo, _epg, _users, NullLogger<DvrManager>.Instance, _notifier, _settingsRepo, _recordings);
     }
 
     private void AllowChannel(UserProfile profile, Guid channelId, Guid playlistId, bool accountAllowsPlaylist, bool profileAllowsPlaylist = true)
@@ -386,6 +388,51 @@ public class DvrManagerTests
 
         await _repo.Received(1).DeleteSessionAsync(session.Id);
         await _notifier.Received(1).NotifyDvrSessionsUpdatedAsync();
+    }
+
+    [Fact]
+    public async Task Deleting_a_recording_in_progress_stops_it_before_its_file_and_row_go()
+    {
+        var sessionId = Guid.NewGuid();
+        var recording = new IptvRecordingSession { Id = sessionId, Status = IptvRecordingSessionStatus.Recording };
+        var stopped = new IptvRecordingSession { Id = sessionId, Status = IptvRecordingSessionStatus.Completed };
+        _repo.GetSessionByIdAsync(sessionId).Returns(recording, stopped);
+
+        await _manager.DeleteRecordingAsync(sessionId);
+
+        Received.InOrder(() =>
+        {
+            _recordings.StopEarlyAsync(sessionId);
+            _repo.DeleteSessionAsync(sessionId);
+        });
+        await _notifier.Received(1).NotifyDvrSessionsUpdatedAsync();
+    }
+
+    [Fact]
+    public async Task Stopping_a_recording_in_progress_stops_it_early_and_keeps_it()
+    {
+        var session = new IptvRecordingSession { Id = Guid.NewGuid(), Status = IptvRecordingSessionStatus.Recording };
+        _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+        await _manager.StopRecordingAsync(session.Id);
+
+        await _recordings.Received(1).StopEarlyAsync(session.Id);
+        await _repo.DidNotReceive().DeleteSessionAsync(Arg.Any<Guid>());
+    }
+
+    [Theory]
+    [InlineData(IptvRecordingSessionStatus.Pending)]
+    [InlineData(IptvRecordingSessionStatus.Completed)]
+    [InlineData(IptvRecordingSessionStatus.Failed)]
+    public async Task Stopping_a_recording_that_is_not_running_does_nothing(IptvRecordingSessionStatus status)
+    {
+        var session = new IptvRecordingSession { Id = Guid.NewGuid(), Status = status };
+        _repo.GetSessionByIdAsync(session.Id).Returns(session);
+
+        await _manager.StopRecordingAsync(session.Id);
+
+        await _recordings.DidNotReceiveWithAnyArgs().StopEarlyAsync(default);
+        await _repo.DidNotReceiveWithAnyArgs().UpdateSessionStatusAsync(default, default);
     }
 
     [Fact]

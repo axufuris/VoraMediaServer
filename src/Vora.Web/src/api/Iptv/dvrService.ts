@@ -45,6 +45,10 @@ export const dvrService = {
         await apiClient.delete(`/iptv/dvr/sessions/${sessionId}`, { serverId });
     },
 
+    stopDvrSession: async (sessionId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/iptv/dvr/sessions/${sessionId}/stop`, undefined, { serverId });
+    },
+
     cancelDvrSeries: async (sessionId: string, serverId?: string): Promise<void> => {
         await apiClient.delete(`/iptv/dvr/series/${sessionId}`, { serverId });
     }
