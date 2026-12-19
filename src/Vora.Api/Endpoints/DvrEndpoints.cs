@@ -87,6 +87,10 @@ public static class DvrEndpoints
         {
             return Results.Forbid();
         }
+        catch (NothingToRecordException ex)
+        {
+            return Results.BadRequest(ex.Message);
+        }
     }
 
     private static async Task<IResult> DeleteSessionAsync(Guid sessionId, ClaimsPrincipal user, IIptvRepository repo, IDvrManager dvrManager)

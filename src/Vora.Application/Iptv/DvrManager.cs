@@ -8,6 +8,8 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Iptv;
 
+public sealed class NothingToRecordException(string message) : Exception(message);
+
 public interface IDvrManager
 {
     Task<IptvRecordingSchedule> ScheduleRecordingAsync(Guid profileId, Guid channelId, string title, string? programId, bool isSeries, int keepMaxEpisodes = 0);
@@ -63,6 +65,14 @@ public class DvrManager : IDvrManager
         if (!await IptvPlaylistAccess.AllowsAsync(_userManager, profile.UserId, profileId, channel.PlaylistId))
         {
             throw new UnauthorizedAccessException("This profile does not have access to the channel's playlist.");
+        }
+
+        if (!isSeries && string.IsNullOrEmpty(programId))
+        {
+            var program = ProgramToRecord(channel.ExternalChannelId, title)
+                ?? throw new NothingToRecordException($"The guide lists nothing on {channel.Name} to record now or later.");
+            programId = program.Id;
+            title = program.Title;
         }
 
         var schedule = new IptvRecordingSchedule
@@ -254,6 +264,17 @@ public class DvrManager : IDvrManager
         await _repository.CreateRecordingSessionAsync(session);
         _logger.LogInformation("[DVR] Queued session for '{Title}' starting at {StartTime}.", session.Title, session.StartTime.ToLocalTime());
         return true;
+    }
+
+    private IptvProgramDto? ProgramToRecord(string externalChannelId, string title)
+    {
+        var now = DateTime.UtcNow;
+        var programs = _epgService.GetProgramsForChannels([externalChannelId], now, now.AddDays(SessionLookaheadDays))
+            .GetValueOrDefault(externalChannelId)?.Where(p => p.EndTime > now).OrderBy(p => p.StartTime).ToList() ?? [];
+        var named = programs.Where(p => string.Equals(p.Title.Trim(), title.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        return named.FirstOrDefault(p => p.StartTime <= now)
+            ?? named.FirstOrDefault()
+            ?? programs.FirstOrDefault(p => p.StartTime <= now);
     }
 
     private static bool IsScheduleMatch(IptvRecordingSchedule schedule, IptvProgramDto program)

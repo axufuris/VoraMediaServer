@@ -85,11 +85,98 @@ public class DvrManagerTests
         _repo.GetAllActiveSchedulesAsync().Returns(new List<IptvRecordingSchedule>());
         var channelId = Guid.NewGuid();
         AllowChannel(profile, channelId, Guid.NewGuid(), accountAllowsPlaylist: true);
+        GuideLists(Program("now", "Title", -30, 30));
 
         await _manager.ScheduleRecordingAsync(profile.Id, channelId, "Title", null, false);
 
         await _repo.Received(1).CreateRecordingScheduleAsync(Arg.Is<IptvRecordingSchedule>(s => s.ChannelId == channelId));
     }
+
+    [Fact]
+    public async Task ScheduleRecordingAsync_records_the_programme_on_now_when_a_player_sends_no_programme()
+    {
+        var channelId = ChannelForRecording();
+        GuideLists(Program("earlier", "Traitor", -150, -30), Program("now", "Traitor", -30, 90), Program("later", "Traitor", 300, 420));
+
+        var schedule = await _manager.ScheduleRecordingAsync(_recordingProfile.Id, channelId, "Traitor", null, false);
+
+        schedule.ProgramId.Should().Be("now");
+        schedule.Title.Should().Be("Traitor");
+    }
+
+    [Fact]
+    public async Task ScheduleRecordingAsync_records_the_next_showing_when_the_title_is_not_on_now()
+    {
+        var channelId = ChannelForRecording();
+        GuideLists(Program("now", "Cold Pursuit", -30, 90), Program("later", "The Commuter", 120, 240));
+
+        var schedule = await _manager.ScheduleRecordingAsync(_recordingProfile.Id, channelId, "the commuter", null, false);
+
+        schedule.ProgramId.Should().Be("later");
+        schedule.Title.Should().Be("The Commuter");
+    }
+
+    [Fact]
+    public async Task ScheduleRecordingAsync_records_what_is_on_now_when_the_player_sent_the_channel_name()
+    {
+        var channelId = ChannelForRecording();
+        GuideLists(Program("now", "Football Replay", -30, 90));
+
+        var schedule = await _manager.ScheduleRecordingAsync(_recordingProfile.Id, channelId, "Channel", null, false);
+
+        schedule.ProgramId.Should().Be("now");
+        schedule.Title.Should().Be("Football Replay");
+    }
+
+    [Fact]
+    public async Task ScheduleRecordingAsync_refuses_an_episode_the_guide_cannot_place()
+    {
+        var channelId = ChannelForRecording();
+        GuideLists();
+
+        var act = async () => await _manager.ScheduleRecordingAsync(_recordingProfile.Id, channelId, "Traitor", null, false);
+
+        await act.Should().ThrowAsync<NothingToRecordException>().WithMessage("*Channel*");
+        await _repo.DidNotReceiveWithAnyArgs().CreateRecordingScheduleAsync(default!);
+    }
+
+    [Fact]
+    public async Task ScheduleRecordingAsync_keeps_a_series_by_title_without_a_programme()
+    {
+        var channelId = ChannelForRecording();
+        GuideLists();
+
+        var schedule = await _manager.ScheduleRecordingAsync(_recordingProfile.Id, channelId, "Traitor", null, true);
+
+        schedule.ProgramId.Should().BeNull();
+        schedule.Title.Should().Be("Traitor");
+    }
+
+    private readonly UserProfile _recordingProfile = MakeProfile(isAdmin: true);
+
+    private Guid ChannelForRecording()
+    {
+        _repo.GetUserProfileAsync(_recordingProfile.Id).Returns(_recordingProfile);
+        _repo.GetAllActiveSchedulesAsync().Returns(new List<IptvRecordingSchedule>());
+        var channelId = Guid.NewGuid();
+        AllowChannel(_recordingProfile, channelId, Guid.NewGuid(), accountAllowsPlaylist: true);
+        return channelId;
+    }
+
+    private void GuideLists(params IptvProgramDto[] programs)
+    {
+        _epg.GetProgramsForChannels(Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
+            .Returns(new Dictionary<string, List<IptvProgramDto>> { ["ch1"] = programs.ToList() });
+    }
+
+    private static IptvProgramDto Program(string id, string title, int startMinutes, int endMinutes) => new()
+    {
+        Id = id,
+        ChannelId = "ch1",
+        Title = title,
+        StartTime = DateTime.UtcNow.AddMinutes(startMinutes),
+        EndTime = DateTime.UtcNow.AddMinutes(endMinutes)
+    };
 
     private static UserProfile MakeProfile(bool isAdmin = false, bool canRecord = false)
     {
