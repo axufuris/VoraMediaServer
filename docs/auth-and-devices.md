@@ -56,6 +56,7 @@ Admin-only endpoints (`AdminOnly` policy):
 | `GET /invitations` | Lists outstanding `InvitationTicket` rows (per-email, single-use, hashed token). |
 | `POST /invitations` | Creates a per-email invite (7 days by default, up to 60), sends `AdminInvite` email. Returns 400 if email is disabled, 409 if the email already maps to an account. |
 | `DELETE /invitations/{id}` | Revokes an invite. |
+| `PUT /invitations/{id}/expiry` | Body: `{ expiresInDays }`. Moves the invite's expiry to that many days from now (1 to 60). The token is unchanged, so the link already emailed keeps working and no new email is sent. 404 for an unknown invite. |
 
 `POST /api/users` (AdminOnly) adds an account without an invite; see below.
 

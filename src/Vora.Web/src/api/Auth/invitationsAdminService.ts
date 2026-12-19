@@ -26,6 +26,11 @@ export const invitationsAdminService = {
         const response = await apiClient.post<CreateInvitationResponse>('/auth/invitations', { email, expiresInDays, accessTemplateId }, { serverId });
         return response.data;
     },
+    // Moves the expiry to that many days from now; the link already sent keeps working.
+    setExpiry: async (id: string, expiresInDays: number, serverId?: string): Promise<Invitation> => {
+        const response = await apiClient.put<Invitation>(`/auth/invitations/${id}/expiry`, { expiresInDays }, { serverId });
+        return response.data;
+    },
     revoke: async (id: string, serverId?: string): Promise<void> => {
         await apiClient.delete(`/auth/invitations/${id}`, { serverId });
     },

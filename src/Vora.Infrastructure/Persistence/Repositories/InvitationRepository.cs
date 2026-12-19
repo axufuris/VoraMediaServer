@@ -35,6 +35,15 @@ public class InvitationRepository(VoraDbContext context) : IInvitationRepository
         return true;
     }
 
+    public async Task<InvitationTicket?> SetExpiryAsync(Guid id, DateTime expiresAt)
+    {
+        var ticket = await context.InvitationTickets.FirstOrDefaultAsync(t => t.Id == id);
+        if (ticket is null) return null;
+        ticket.ExpiresAt = expiresAt;
+        await context.SaveChangesAsync();
+        return ticket;
+    }
+
     public async Task DeleteByTokenHashAsync(string tokenHash)
     {
         var ticket = await context.InvitationTickets.FirstOrDefaultAsync(t => t.TokenHash == tokenHash);

@@ -15,6 +15,12 @@ function formatTimestamp(value: string): string {
     }
 }
 
+const MAX_EXPIRES_IN_DAYS = 60;
+
+function clampDays(value: string): number {
+    return Math.max(1, Math.min(MAX_EXPIRES_IN_DAYS, parseInt(value, 10) || 7));
+}
+
 function formatRelativeExpiry(value: string): string {
     const expiresAt = new Date(value).getTime();
     const diffMs = expiresAt - Date.now();
@@ -58,6 +64,10 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
     const [templateId, setTemplateId] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [feedback, setFeedback] = useState<{ kind: 'success' | 'error' | 'warning'; message: string } | null>(null);
+
+    const [extending, setExtending] = useState<Invitation | null>(null);
+    const [extendDays, setExtendDays] = useState(7);
+    const [isExtending, setIsExtending] = useState(false);
 
     const loadData = useCallback(async () => {
         setLoading(true);
@@ -107,6 +117,26 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
             }
         } finally {
             setIsSending(false);
+        }
+    };
+
+    const handleOpenExtend = (invitation: Invitation) => {
+        setExtendDays(7);
+        setExtending(invitation);
+    };
+
+    const handleExtend = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!extending) return;
+        setIsExtending(true);
+        try {
+            await invitationsAdminService.setExpiry(extending.id, extendDays, serverId);
+            setExtending(null);
+            await loadData();
+        } catch {
+            await dialog.alert({ title: 'Error', message: 'Failed to extend the invitation.' });
+        } finally {
+            setIsExtending(false);
         }
     };
 
@@ -179,7 +209,14 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                                             <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{formatTimestamp(invitation.createdAt)}</td>
                                             <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{formatRelativeExpiry(invitation.expiresAt)} <span className="text-[var(--vora-text-muted)]">({formatTimestamp(invitation.expiresAt)})</span></td>
                                             {templates.length > 0 && <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{invitationTemplateName(invitation, templates)}</td>}
-                                            <td className="py-3 pr-6 text-right">
+                                            <td className="py-3 pr-6 text-right whitespace-nowrap">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenExtend(invitation)}
+                                                    className="text-sm text-[var(--vora-accent-text)] hover:underline cursor-pointer mr-4"
+                                                >
+                                                    Extend
+                                                </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRevoke(invitation)}
@@ -224,9 +261,9 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                                 <input
                                     type="number"
                                     min={1}
-                                    max={60}
+                                    max={MAX_EXPIRES_IN_DAYS}
                                     value={expiresInDays}
-                                    onChange={e => setExpiresInDays(Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 7)))}
+                                    onChange={e => setExpiresInDays(clampDays(e.target.value))}
                                     className="vora-input w-32"
                                 />
                                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Default is 7 days. Maximum 60.</p>
@@ -261,6 +298,40 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                             >
                                 {isSending ? 'Sending…' : 'Send invitation'}
                             </button>
+                        </div>
+                    </ModalFooter>
+                </form>
+            </Modal>
+
+            <Modal isOpen={extending !== null} onClose={() => setExtending(null)} size="sm" surface="light">
+                <form onSubmit={handleExtend}>
+                    <ModalHeader
+                        surface="light"
+                        title="Extend invitation"
+                        subtitle={extending ? `For ${extending.email}. The link already sent keeps working, and no new email is sent.` : undefined}
+                        onClose={() => setExtending(null)}
+                        closeDisabled={isExtending}
+                    />
+                    <ModalBody>
+                        <label htmlFor="invitation-extend-days" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Expires in (days from now)</label>
+                        <input
+                            id="invitation-extend-days"
+                            autoFocus
+                            type="number"
+                            min={1}
+                            max={MAX_EXPIRES_IN_DAYS}
+                            value={extendDays}
+                            onChange={e => setExtendDays(clampDays(e.target.value))}
+                            className="vora-input w-32"
+                        />
+                        <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">
+                            New expiry: {formatTimestamp(new Date(Date.now() + extendDays * 86_400_000).toISOString())}. Maximum {MAX_EXPIRES_IN_DAYS} days.
+                        </p>
+                    </ModalBody>
+                    <ModalFooter surface="light">
+                        <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => setExtending(null)} disabled={isExtending} className="vora-button-secondary">Cancel</button>
+                            <button type="submit" disabled={isExtending} className="vora-button-primary">{isExtending ? 'Saving…' : 'Extend'}</button>
                         </div>
                     </ModalFooter>
                 </form>

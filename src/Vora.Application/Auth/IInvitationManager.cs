@@ -33,6 +33,7 @@ public interface IInvitationManager
     Task<IReadOnlyList<InvitationVM>> GetActiveInvitationsAsync();
     Task<InvitationTicket?> ValidateTokenAsync(string token);
     Task<bool> RevokeAsync(Guid id);
+    Task<InvitationVM?> SetExpiryAsync(Guid id, int expiresInDays);
     Task ConsumeAsync(string tokenHash);
 }
 
@@ -169,6 +170,13 @@ public class InvitationManager : IInvitationManager
     }
 
     public Task<bool> RevokeAsync(Guid id) => _invitationRepo.DeleteAsync(id);
+
+    public async Task<InvitationVM?> SetExpiryAsync(Guid id, int expiresInDays)
+    {
+        var days = Math.Clamp(expiresInDays, 1, MaxExpiresInDays);
+        var ticket = await _invitationRepo.SetExpiryAsync(id, DateTime.UtcNow.AddDays(days));
+        return ticket is null ? null : ToVM(ticket);
+    }
 
     public Task ConsumeAsync(string tokenHash) => _invitationRepo.DeleteByTokenHashAsync(tokenHash);
 
