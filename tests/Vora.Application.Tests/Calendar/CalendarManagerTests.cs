@@ -395,6 +395,30 @@ public class CalendarManagerTests
     }
 
     [Fact]
+    public async Task Sonarrs_unrated_copy_of_an_episode_is_held_to_the_library_shows_rating()
+    {
+        var libraryId = Guid.NewGuid();
+        var itemId = Guid.NewGuid();
+        var local = Event("local_tv_1_2x8", "Dexter: Resurrection", new DateTime(2026, 5, 20), mediaType: "Episode",
+            contentRating: "TV-MA", libraryId: libraryId, externalId: "259909", externalProviderId: "tmdb_discovery",
+            subtitle: "S02E08 - Rule Number One", isInLibrary: true);
+        local.LibraryItemId = itemId;
+        var sonarr = Event("sonarr_1", "Dexter: Resurrection", new DateTime(2026, 5, 21, 1, 0, 0), mediaType: "Episode",
+            contentRating: null, externalId: "259909", externalProviderId: "tmdb_discovery",
+            subtitle: "S02E08 - Rule Number One");
+        sonarr.AirTime = new TimeSpan(1, 0, 0);
+        _media.GetLibraryMatchesByTmdbIdsAsync(Arg.Any<IEnumerable<string>>())
+            .Returns(new Dictionary<string, LibraryMatch> { ["259909"] = new(itemId, libraryId) });
+        var (start, end) = Window();
+
+        var result = await Build(MakeProvider("local", [local]), MakeProvider("sonarr", [sonarr])).GetCalendarEventsAsync(
+            start, end, true, new List<Guid>(), All(), new List<string> { "TV-Y", "TV-PG" }, false,
+            TestContext.Current.CancellationToken);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task An_episode_whose_title_differs_between_sources_shows_once()
     {
         var day = new DateTime(2026, 5, 20);

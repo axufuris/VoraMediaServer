@@ -49,12 +49,10 @@ public class CalendarManager(
             LinkToLibrary(ev, libraryMap);
         }
 
-        var filtered = allEvents
+        return DeduplicateAndMerge(allEvents)
             .Where(ev => PassesContentRating(ev, allowedMovieRatings, allowedTvRatings, blockUnrated))
             .Where(ev => PassesLibraryAccess(ev, hasAllAccess, allowedLibs))
             .ToList();
-
-        return DeduplicateAndMerge(filtered);
     }
 
     private async Task<List<CalendarEventDto>> CollectEventsFromActiveProvidersAsync(DateTime startDate, DateTime endDate, CancellationToken cancellationToken = default)
@@ -182,7 +180,7 @@ public class CalendarManager(
 
     private static readonly Regex EpisodeCode = new(@"^S\d+E\d+\b", RegexOptions.CultureInvariant);
 
-    public static string ConcreteEventKey(CalendarEventDto e)
+    private static string ConcreteEventKey(CalendarEventDto e)
     {
         if (e.MediaType.Equals("Episode", StringComparison.OrdinalIgnoreCase) && e.SubTitle is not null)
         {
