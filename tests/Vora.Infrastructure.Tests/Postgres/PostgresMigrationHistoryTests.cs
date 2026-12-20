@@ -2617,14 +2617,47 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
     }
 
     [Fact]
-    public async Task A_database_on_the_program_reminders_migration_gains_more_ratings_that_survive_a_second_run()
+    public async Task A_database_on_the_program_reminders_migration_shows_title_logos_by_default_and_keeps_an_admin_choice_on_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildProgramRemindersStateAsync(_ => Task.CompletedTask, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultTitleLogos").And.Contain("DeviceDefaultAutoPlayTrailers");
+            await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultAutoPlayTrailers\" = FALSE", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.DeviceDefaultTitleLogos.Should().BeTrue();
+            settings.DeviceDefaultAutoPlayTrailers.Should().BeFalse();
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultTitleLogos\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultTitleLogos.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_database_on_the_title_logos_migration_gains_more_ratings_that_survive_a_second_run()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var legacy = new LegacyDatabase();
         var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"], ThirdPartyRating1ProviderId = "omdb_imdb" };
         var movie = new Movie { Title = "Arrival", LibraryId = library.Id, ThirdPartyRating1 = 7.9m, ThirdPartyRating1Name = "IMDb" };
-        await legacy.BuildProgramRemindersStateAsync(async db =>
+        await legacy.BuildTitleLogosStateAsync(async db =>
         {
             db.AddRange(library, movie);
             await db.SaveChangesAsync(cancellationToken);

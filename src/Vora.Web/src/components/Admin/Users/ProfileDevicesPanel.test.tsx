@@ -14,7 +14,7 @@ vi.mock('../../../api/Users/profileService', () => ({
     profileService: { adminGetDeviceSettings: mocks.adminGetDeviceSettings, adminSaveDeviceSettings: mocks.adminSaveDeviceSettings },
 }));
 
-const shipped: DeviceSettingsVM = { bitrate: 0, maxResolution: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters' };
+const shipped: DeviceSettingsVM = { bitrate: 0, maxResolution: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters', titleLogos: true };
 
 const tv: ProfileDeviceVM = { deviceId: 'tv', name: 'Living room', nickname: 'Big screen', clientName: 'Vora Android', deviceType: 'TV', operatingSystem: 'Android', lastConnectedAt: '2026-11-24T10:00:00Z', settings: { ...shipped, bitrate: 20, skipBackSeconds: 30, skipForwardSeconds: 15 } };
 const phone: ProfileDeviceVM = { deviceId: 'phone', name: 'Sam phone', nickname: '', clientName: 'Vora Android', deviceType: 'Phone', operatingSystem: 'Android', lastConnectedAt: '2026-11-23T10:00:00Z', settings: shipped };
@@ -60,7 +60,7 @@ describe('ProfileDevicesPanel', () => {
 
         await waitFor(() => expect(mocks.adminSaveDeviceSettings).toHaveBeenCalledWith('p-sam', {
             deviceIds: ['tv'],
-            settings: { bitrate: 20, maxResolution: 720, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters' },
+            settings: { bitrate: 20, maxResolution: 720, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters', titleLogos: true },
         }, 's1'));
         expect(await screen.findByRole('status')).toHaveTextContent('Saved the settings for Big screen.');
         expect(screen.getByText('20 Mbps · HD (720p) · back 30 s, forward 15 s · volume 5%')).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('ProfileDevicesPanel', () => {
 
         await waitFor(() => expect(mocks.adminSaveDeviceSettings).toHaveBeenCalledWith('p-sam', {
             deviceIds: ['tv'],
-            settings: { bitrate: 20, maxResolution: 0, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: false, autoPlayTrailers: true, continueWatchingTiles: 'Posters' },
+            settings: { bitrate: 20, maxResolution: 0, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: false, autoPlayTrailers: true, continueWatchingTiles: 'Posters', titleLogos: true },
         }, 's1'));
     });
 
@@ -96,7 +96,7 @@ describe('ProfileDevicesPanel', () => {
 
         await waitFor(() => expect(mocks.adminSaveDeviceSettings).toHaveBeenCalledWith('p-sam', {
             deviceIds: ['tv'],
-            settings: { bitrate: 20, maxResolution: 0, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: false, continueWatchingTiles: 'Posters' },
+            settings: { bitrate: 20, maxResolution: 0, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: false, continueWatchingTiles: 'Posters', titleLogos: true },
         }, 's1'));
     });
 

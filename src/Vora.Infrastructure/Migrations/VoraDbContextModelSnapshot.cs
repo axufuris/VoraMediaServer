@@ -3253,6 +3253,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("DeviceDefaultSoundOnNavOpen")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("DeviceDefaultTitleLogos")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("DeviceDefaultVolumeStepPercent")
                         .HasColumnType("integer");
 

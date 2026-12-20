@@ -16,7 +16,8 @@ public sealed record DeviceSettings(
     bool SoundOnMove,
     bool ConfirmExit,
     bool AutoPlayTrailers,
-    ContinueWatchingTiles ContinueWatchingTiles)
+    ContinueWatchingTiles ContinueWatchingTiles,
+    bool TitleLogos)
 {
     public const int LargestBitrateMbps = 1000;
     public const int SmallestResolutionHeight = 144;
@@ -25,7 +26,7 @@ public sealed record DeviceSettings(
     public static readonly IReadOnlyList<int> SkipSteps = new[] { 5, 10, 15, 30 };
     public static readonly IReadOnlyList<int> VolumeSteps = new[] { 2, 5, 10 };
 
-    public static readonly DeviceSettings Shipped = new(0, 0, 10, 30, 5, true, true, true, true, true, ContinueWatchingTiles.Posters);
+    public static readonly DeviceSettings Shipped = new(0, 0, 10, 30, 5, true, true, true, true, true, ContinueWatchingTiles.Posters, true);
 
     public static DeviceSettings From(DeviceSettingsVM settings)
     {
@@ -65,7 +66,8 @@ public sealed record DeviceSettings(
             settings.SoundOnMove,
             settings.ConfirmExit,
             settings.AutoPlayTrailers,
-            settings.ContinueWatchingTiles);
+            settings.ContinueWatchingTiles,
+            settings.TitleLogos);
     }
 
     public DeviceSettingsVM ToViewModel() => new()
@@ -80,7 +82,8 @@ public sealed record DeviceSettings(
         SoundOnMove = SoundOnMove,
         ConfirmExit = ConfirmExit,
         AutoPlayTrailers = AutoPlayTrailers,
-        ContinueWatchingTiles = ContinueWatchingTiles
+        ContinueWatchingTiles = ContinueWatchingTiles,
+        TitleLogos = TitleLogos
     };
 }
 
@@ -102,6 +105,7 @@ public sealed class DevicePlaybackBlob
     private const string ConfirmExit = "confirmExit";
     private const string AutoPlayTrailers = "autoPlayTrailers";
     private const string TileStyle = "continueWatchingTiles";
+    private const string TitleLogos = "titleLogos";
 
     private readonly JsonObject _json;
 
@@ -124,7 +128,8 @@ public sealed class DevicePlaybackBlob
             BoolOr(SoundOnMove, defaults.SoundOnMove),
             BoolOr(ConfirmExit, defaults.ConfirmExit),
             BoolOr(AutoPlayTrailers, defaults.AutoPlayTrailers),
-            TilesOr(TileStyle, defaults.ContinueWatchingTiles)),
+            TilesOr(TileStyle, defaults.ContinueWatchingTiles),
+            BoolOr(TitleLogos, defaults.TitleLogos)),
         IntOr(MaxAudioChannels, 0));
 
     public DevicePlaybackBlob With(DeviceSettings settings, DeviceSettings defaults)
@@ -155,6 +160,7 @@ public sealed class DevicePlaybackBlob
         {
             Set(json, TileStyle, settings.ContinueWatchingTiles.ToString());
         }
+        SetWhenChanged(json, TitleLogos, settings.TitleLogos, current.TitleLogos);
         return new DevicePlaybackBlob(json);
     }
 
