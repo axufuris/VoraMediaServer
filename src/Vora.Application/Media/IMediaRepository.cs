@@ -24,6 +24,7 @@ public interface IMediaRepository
     Task<List<MovieFilePlacement>> GetFilesOfMoviesWithSeveralFilesAsync(Guid libraryId);
     Task<Guid?> GetMovieIdByExternalIdAsync(string? tmdbId, string? imdbId, Guid libraryId);
     Task<Guid?> GetTvShowIdByTitleAndYearAsync(string title, int? year, Guid libraryId);
+    Task<Guid?> GetTvShowIdByFolderAsync(Guid libraryId, string showFolder);
     Task<Guid?> GetTvShowIdByExternalIdAsync(string? tmdbId, string? imdbId, Guid libraryId);
     Task RefreshSeriesStateAsync(Guid seasonId, DateTime? contentAddedAt);
     Task RefreshShowStateAsync(Guid showId);

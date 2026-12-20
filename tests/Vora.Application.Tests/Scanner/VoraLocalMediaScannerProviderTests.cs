@@ -617,7 +617,7 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
 
         await _ingestion.Received(1).AttachTvShowLocalExtraAsync(
             Arg.Any<LibraryHandle>(),
-            "Breaking Bad",
+            Arg.Is<TvShowOfExtra>(show => show.Title == "Breaking Bad" && show.Year == 2008 && show.Folder.EndsWith("Breaking Bad (2008)")),
             null,
             Arg.Is<string>(p => p.EndsWith("Making Of.mkv")),
             Arg.Any<string>(),
@@ -634,7 +634,7 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
 
         await _ingestion.Received(1).AttachTvShowLocalExtraAsync(
             Arg.Any<LibraryHandle>(),
-            "Breaking Bad",
+            Arg.Is<TvShowOfExtra>(show => show.Title == "Breaking Bad" && show.Year == 2008 && show.Folder.EndsWith("Breaking Bad (2008)")),
             1,
             Arg.Is<string>(p => p.EndsWith("-trailer.mkv")),
             "Trailer",
@@ -651,7 +651,7 @@ public class VoraLocalMediaScannerProviderTests : IDisposable
 
         await _ingestion.Received(1).AttachTvShowLocalExtraAsync(
             Arg.Any<LibraryHandle>(),
-            "Breaking Bad",
+            Arg.Is<TvShowOfExtra>(show => show.Title == "Breaking Bad" && show.Year == 2008 && show.Folder.EndsWith("Breaking Bad (2008)")),
             2,
             Arg.Is<string>(p => p.EndsWith("Season Two.mkv")),
             "Trailer",

@@ -673,13 +673,22 @@ public class MediaIngestionService : IMediaIngestionService
             _logger.LogInformation("Left the extra {FilePath} out of the library: no movie holds {FeaturePath} beside it, and none is {Film}.", filePath, featurePath, film);
     }
 
-    public async Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, int? seasonNumber, string filePath, string extraType, string title)
+    public async Task AttachTvShowLocalExtraAsync(LibraryHandle library, TvShowOfExtra show, int? seasonNumber, string filePath, string extraType, string title)
     {
-        var showId = await _repository.GetTvShowIdByTitleAndYearAsync(showTitle, null, library.Value);
-        if (showId == null) return;
+        var showId = await FindShowOfExtraAsync(library.Value, show);
+        if (showId == null)
+        {
+            _logger.LogWarning("No show in library {LibraryId} for the extra {FilePath}: none has episodes in {ShowFolder} or is called {ShowTitle}.", library.Value, filePath, show.Folder, show.Title);
+            return;
+        }
         var seasonId = seasonNumber is int number ? await _repository.GetSeasonIdByNumberAsync(showId.Value, number) : null;
         await CreateAndAnalyzeExtraAsync(seasonId ?? showId.Value, filePath, extraType, title);
     }
+
+    private async Task<Guid?> FindShowOfExtraAsync(Guid libraryId, TvShowOfExtra show) =>
+        await _repository.GetTvShowIdByFolderAsync(libraryId, show.Folder)
+            ?? await _repository.GetTvShowIdByTitleAndYearAsync(show.Title, show.Year, libraryId)
+            ?? (show.Year == null ? null : await _repository.GetTvShowIdByTitleAndYearAsync(show.Title, null, libraryId));
 
     public Task<List<string>> GetTvShowExtraFilePathsAsync(LibraryHandle library) =>
         _repository.GetTvShowExtraFilePathsAsync(library.Value);
