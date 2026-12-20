@@ -9,7 +9,6 @@ using Vora.Application.Streaming.Requests;
 using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Transcoding;
-using Vora.Plugins;
 using Vora.Transcoding;
 
 namespace Vora.Api.Endpoints;
@@ -457,8 +456,7 @@ public static class StreamingEndpoints
 
         if (session.Strategy == "DirectPlay")
         {
-            var directPart = await streamRepo.GetMediaPartForSessionAsync(sessionId);
-            return Results.File(SymbolicLinks.FinalPath(filePath), DirectPlayContentType.For(directPart?.Container, filePath), enableRangeProcessing: true);
+            return LibraryFileResult.For(filePath, DirectPlayContentType.For(filePath));
         }
 
         if (HttpMethods.IsHead(http.Request.Method))

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http.Features;
 using Vora.Application.Workers;
-using Vora.Plugins;
 using Vora.Transcoding.Workers;
 
 namespace Vora.Api.Endpoints;
@@ -52,7 +51,7 @@ public static class WorkerJobEndpoints
     {
         var path = jobs.SourceFor(jobId, JobToken(request));
         return path is not null && File.Exists(path)
-            ? Results.File(SymbolicLinks.FinalPath(path), SourceContentType, enableRangeProcessing: true)
+            ? LibraryFileResult.For(path, SourceContentType)
             : Results.NotFound();
     }
 
