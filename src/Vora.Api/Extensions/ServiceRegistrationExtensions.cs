@@ -594,6 +594,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<ILibraryMigrationManager, LibraryMigrationManager>();
         services.AddSingleton<ILibraryMigrationJobRunner, LibraryMigrationJobRunner>();
         services.AddScoped<IMediaAnalyzerManager, MediaAnalyzerManager>();
+        services.AddScoped<IChangedFileCheck, ChangedFileCheck>();
         services.AddScoped<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager, Vora.Application.Analysis.OnlineMarkers.OnlineMarkerManager>();
         services.AddScoped<IMarkerAssembler, MarkerAssembler>();
         services.AddScoped<IAudioFingerprintComparer, AudioFingerprintComparer>();

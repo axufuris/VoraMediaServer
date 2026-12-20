@@ -513,6 +513,86 @@ public class MediaIngestionService : IMediaIngestionService
         return new MediaItemHandle(track.Id);
     }
 
+    public async Task<KnownMusicFile?> GetKnownMusicFileAsync(LibraryHandle library, string filePath)
+    {
+        var owner = await _musicRepository.GetMusicFileOwnerAsync(library.Value, filePath);
+        return owner is { } found ? new KnownMusicFile(filePath, new AlbumHandle(found.AlbumId), new MediaItemHandle(found.TrackId), found.FileCount) : null;
+    }
+
+    public async Task<MediaItemHandle> RefreshTrackFromFileAsync(MediaItemHandle track, string title, int trackNumber, int? discNumber, int? durationSeconds, string? audioCodec, int? sampleRate, int? bitrate, string? contentRating, string? trackArtist, string? isrc, string? musicBrainzRecordingId)
+    {
+        var existing = await _musicRepository.GetTrackForUpdateAsync(track.Value);
+        if (existing == null) return track;
+
+        var file = new TrackFileTags(title, trackNumber, discNumber, durationSeconds, audioCodec, sampleRate, bitrate, contentRating, trackArtist, NormalizeIsrc(isrc), NormalizeMusicBrainzId(musicBrainzRecordingId));
+        if (ApplyFileTags(existing, file)) await _musicRepository.UpdateTrackAsync(existing);
+        return track;
+    }
+
+    internal sealed record TrackFileTags(string Title, int TrackNumber, int? DiscNumber, int? DurationSeconds, string? AudioCodec, int? SampleRate, int? Bitrate, string? ContentRating, string? TrackArtist, string? Isrc, string? MusicBrainzRecordingId);
+
+    internal static bool ApplyFileTags(Track track, TrackFileTags file)
+    {
+        var changed = false;
+
+        if (track.OriginalTitle != file.Title)
+        {
+            if (!track.IsLocked(nameof(track.Title)) && (track.Title == track.OriginalTitle || string.IsNullOrEmpty(track.Title)))
+            {
+                track.Title = file.Title;
+                track.SortTitle = file.Title;
+            }
+            track.OriginalTitle = file.Title;
+            changed = true;
+        }
+
+        if (track.TrackNumber != file.TrackNumber && !track.IsLocked(nameof(track.TrackNumber)))
+        {
+            track.TrackNumber = file.TrackNumber;
+            changed = true;
+        }
+        if (track.DiscNumber != file.DiscNumber && !track.IsLocked(nameof(track.DiscNumber)))
+        {
+            track.DiscNumber = file.DiscNumber;
+            changed = true;
+        }
+
+        if (file.DurationSeconds != null && track.DurationSeconds != file.DurationSeconds) { track.DurationSeconds = file.DurationSeconds; changed = true; }
+        if (file.AudioCodec != null && track.AudioCodec != file.AudioCodec) { track.AudioCodec = file.AudioCodec; changed = true; }
+        if (file.SampleRate != null && track.SampleRate != file.SampleRate) { track.SampleRate = file.SampleRate; changed = true; }
+        if (file.Bitrate != null && track.Bitrate != file.Bitrate) { track.Bitrate = file.Bitrate; changed = true; }
+
+        if (!string.IsNullOrWhiteSpace(file.TrackArtist) && track.Artist != file.TrackArtist && !track.IsLocked(nameof(track.Artist)))
+        {
+            track.Artist = file.TrackArtist;
+            changed = true;
+        }
+
+        if (!track.IsLocked(nameof(track.ContentRating))
+            && !string.IsNullOrWhiteSpace(file.ContentRating)
+            && (track.ContentRating != file.ContentRating || track.ContentRatingProvider != null))
+        {
+            track.ContentRating = file.ContentRating;
+            track.ContentRatingProvider = null;
+            changed = true;
+        }
+
+        if (file.Isrc != null && ApplyIsrc(track, file.Isrc)) changed = true;
+        if (file.MusicBrainzRecordingId != null && track.MusicBrainzRecordingId != file.MusicBrainzRecordingId)
+        {
+            track.MusicBrainzRecordingId = file.MusicBrainzRecordingId;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    public Task MoveMediaPartAsync(string filePath, MediaItemHandle item) =>
+        _musicRepository.MovePartAsync(filePath, item.Value, FileSizes.OnDisk(filePath));
+
+    public Task RemoveTrackIfItHasNoFilesAsync(MediaItemHandle track) =>
+        _musicRepository.DeleteTrackIfItHasNoFilesAsync(track.Value);
+
     public async Task SetTrackIsrcAsync(Guid trackId, string? isrc)
     {
         var track = await _musicRepository.GetTrackForUpdateAsync(trackId);
@@ -565,7 +645,7 @@ public class MediaIngestionService : IMediaIngestionService
             FilePath = filePath,
             Resolution = resolution,
             Edition = edition,
-            FileSizeBytes = fileInfo.Length,
+            FileSizeBytes = FileSizes.OnDisk(fileInfo) ?? fileInfo.Length,
             MediaItemId = item.Value,
             Container = Path.GetExtension(filePath).TrimStart('.').ToLower()
         };

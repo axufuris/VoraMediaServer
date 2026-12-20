@@ -72,6 +72,9 @@ public interface IMusicRepository
     Task<List<Track>> GetAlbumTracksForUpdateAsync(Guid albumId);
     Task<Album?> GetAlbumForUpdateAsync(Guid albumId);
     Task<Track?> GetTrackForUpdateAsync(Guid trackId);
+    Task<(Guid AlbumId, Guid TrackId, int FileCount)?> GetMusicFileOwnerAsync(Guid libraryId, string filePath);
+    Task MovePartAsync(string filePath, Guid trackId, long? sizeBytes);
+    Task DeleteTrackIfItHasNoFilesAsync(Guid trackId);
     Task UpdateTrackAsync(Track track);
 
     Task<List<GenreSummary>> GetGenreSummariesAsync(MusicAccessFilter access);

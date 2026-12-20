@@ -55,6 +55,7 @@ public interface IMediaRepository
     Task<List<Guid>> GetFileAnalysisTargetIdsAsync(Guid libraryId);
     Task<List<PartFileStateDto>> GetLibraryPartFileStatesAsync(Guid libraryId);
     Task MarkPartsChangedOnDiskAsync(IReadOnlyCollection<Guid> partIds);
+    Task SetPartFileSizesAsync(IReadOnlyDictionary<Guid, long> sizes);
     Task<SilenceDetectionInputsDto?> GetSilenceDetectionInputsAsync(Guid mediaItemId);
     Task<List<FingerprintInputDto>> GetSeasonFingerprintInputsAsync(Guid seasonId);
     Task<Dictionary<Guid, StoredAudioFingerprintDto>> GetAudioFingerprintsForEpisodesAsync(IReadOnlyCollection<Guid> mediaItemIds);

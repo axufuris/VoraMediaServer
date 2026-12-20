@@ -890,6 +890,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             <option value="native_watcher">Native OS Watcher (fast, local drives only)</option>
                             <option value="polling_watcher">Polling Watcher (universal, network/Docker safe)</option>
                         </select>
+                        <FieldHint>Whichever you pick, each watched library is also checked when the watcher starts and once an hour for files changed under the same name, such as an upgrade copied over the old file or a new file behind a link.</FieldHint>
                     </div>
                     {serverSettings.folderWatcherProviderId === 'polling_watcher' && (
                         <div className="pt-2">
@@ -901,7 +902,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 onChange={e => setServerSettings({ ...serverSettings, folderWatcherPollingInterval: parseInt(e.target.value) || 30 })}
                                 className="vora-input w-32"
                             />
-                            <FieldHint>How often Vora should sweep the directories for changes.</FieldHint>
+                            <FieldHint>How often Vora lists the library folders for new, removed and replaced files. A replaced file is read again once it looks the same on two sweeps in a row, so a copy still in progress waits.</FieldHint>
                         </div>
                     )}
                 </div>

@@ -32,6 +32,7 @@ public interface ILibraryManager
     Task<Guid?> ScanAndEnrichUnitAsync(Guid libraryId, LibraryType libraryType, IReadOnlyList<string> filePaths, bool forceOverride, DateTime? fullyRefreshedBefore = null, CancellationToken cancellationToken = default);
     Task<ScanFileResult> TriggerFileScanAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default);
     Task<Guid?> TriggerMusicFileScanAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default);
+    Task<Guid?> TriggerMusicFileRereadAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default);
     Task DeleteLibraryAsync(Guid id, CancellationToken cancellationToken = default);
     Task ToggleWatchingAsync(Guid libraryId, bool enable);
     Task<EpisodeNamePreviewVM> PreviewEpisodeFileNamesAsync(PreviewEpisodeFileNamesRequest request);
@@ -484,7 +485,13 @@ public class LibraryManager : ILibraryManager
         return result;
     }
 
-    public async Task<Guid?> TriggerMusicFileScanAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default)
+    public Task<Guid?> TriggerMusicFileScanAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default) =>
+        ScanMusicFileAsync(libraryId, async scanner => await scanner.ScanMusicFileAsync(libraryId, filePath) ?? await scanner.RereadMusicFileAsync(libraryId, filePath), cancellationToken);
+
+    public Task<Guid?> TriggerMusicFileRereadAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default) =>
+        ScanMusicFileAsync(libraryId, scanner => scanner.RereadMusicFileAsync(libraryId, filePath), cancellationToken);
+
+    private async Task<Guid?> ScanMusicFileAsync(Guid libraryId, Func<ILocalMediaScannerProvider, Task<Guid?>> scan, CancellationToken cancellationToken)
     {
         var library = await _repository.GetProjectedByIdAsync(libraryId, l => new { l.Id, l.Type });
         if (library == null || library.Type != LibraryType.Music) return null;
@@ -495,7 +502,7 @@ public class LibraryManager : ILibraryManager
         if (scanner == null) return null;
 
         cancellationToken.ThrowIfCancellationRequested();
-        var trackId = await scanner.ScanMusicFileAsync(libraryId, filePath);
+        var trackId = await scan(scanner);
         if (trackId != null) await notifier.NotifyLibraryUpdatedAsync(libraryId);
         return trackId;
     }

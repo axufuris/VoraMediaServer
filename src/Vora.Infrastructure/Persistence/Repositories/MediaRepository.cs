@@ -840,6 +840,16 @@ public partial class MediaRepository : IMediaRepository
         await _context.SaveChangesAsync();
     }
 
+    public async Task SetPartFileSizesAsync(IReadOnlyDictionary<Guid, long> sizes)
+    {
+        if (sizes.Count == 0) return;
+
+        var ids = sizes.Keys.ToList();
+        var parts = await _context.MediaParts.Where(p => ids.Contains(p.Id)).ToListAsync();
+        foreach (var part in parts) part.FileSizeBytes = sizes[part.Id];
+        await _context.SaveChangesAsync();
+    }
+
     public async Task<Vora.Application.Media.Dtos.SilenceDetectionInputsDto?> GetSilenceDetectionInputsAsync(Guid mediaItemId)
     {
         return await _context.MediaItems

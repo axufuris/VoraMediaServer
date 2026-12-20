@@ -36,6 +36,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueScanMediaItem), q => q.QueueScanMediaItem(Item, "Heat", true, Library)),
         new(nameof(ITaskQueueManager.QueueScanNewFile), q => q.QueueScanNewFile(Library, "/media/movies/Heat (1995)/Heat.mkv")),
         new(nameof(ITaskQueueManager.QueueScanNewMusicFile), q => q.QueueScanNewMusicFile(Library, "/media/music/song.flac")),
+        new(nameof(ITaskQueueManager.QueueRereadChangedFiles), q => q.QueueRereadChangedFiles(Library, ["/media/movies/Heat (1995)/Heat.mkv", "/media/movies/Ronin (1998)/Ronin.mkv"])),
         new(nameof(ITaskQueueManager.QueueRefreshMediaItemMetadata), q => q.QueueRefreshMediaItemMetadata(Item, null, true, null)),
         new(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem), q => q.QueueRefreshMatchedMediaItem(Item, Library, true)),
         new(nameof(ITaskQueueManager.QueueLocalMetadataSync), q => q.QueueLocalMetadataSync(Library, "Movies", Since)),
@@ -114,7 +115,7 @@ public class TaskRecipeRoundTripTests
             var actual = restored.ReceivedCalls().Single();
 
             actual.GetMethodInfo().Name.Should().Be(wanted.GetMethodInfo().Name, testCase.Method);
-            actual.GetArguments().Should().Equal(wanted.GetArguments(), testCase.Method);
+            actual.GetArguments().Should().BeEquivalentTo(wanted.GetArguments(), options => options.WithStrictOrdering(), testCase.Method);
         }
     }
 
