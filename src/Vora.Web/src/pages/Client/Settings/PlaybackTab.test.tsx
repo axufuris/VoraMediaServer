@@ -80,7 +80,7 @@ it('saves the steps with the other playback settings and keeps the existing ones
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
 
     const saved = JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}');
-    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 10, autoPlayTrailers: true, continueWatchingTiles: 'Posters' });
+    expect(saved).toEqual({ bitrate: 20, maxResolution: 1080, maxAudioChannels: 2, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 10, autoPlayTrailers: true, titleLogos: true, continueWatchingTiles: 'Posters' });
     const { continueWatchingTiles, ...pinned } = saved;
     expect(continueWatchingTiles).toBe('Posters');
     expect(JSON.parse(vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs ?? '{}')).toEqual(pinned);
@@ -168,6 +168,21 @@ it('saves trailers switched off for this profile and device with the other playb
     const sent = vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs;
     expect(JSON.parse(sent ?? '{}').autoPlayTrailers).toBe(false);
     expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}').autoPlayTrailers).toBe(false);
+});
+
+it('saves title logos switched off for this profile and device, and shows them off when the server says so', async () => {
+    localStorage.setItem(StorageKeys.deviceId, 'device');
+    const onSaved = vi.fn();
+    renderTab(<PlaybackTab activeProfileId="profile" serverId="server" onSaved={onSaved} />);
+    expect(screen.getByLabelText('Show title logos')).toBeChecked();
+
+    fireEvent.click(screen.getByLabelText('Show title logos'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save playback settings' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+
+    const sent = vi.mocked(profileDeviceSettingsService.saveClientSettings).mock.calls[0][2].playbackPrefs;
+    expect(JSON.parse(sent ?? '{}').titleLogos).toBe(false);
+    expect(JSON.parse(localStorage.getItem('playback_prefs_profile_device') ?? '{}').titleLogos).toBe(false);
 });
 
 it('shows trailers off when the server says this device has them off', async () => {

@@ -36,7 +36,7 @@ export default function DeviceSettingsFields({ settings, onChange }: DeviceSetti
         </div>
     );
 
-    const toggle = (key: 'soundOnClick' | 'soundOnNavOpen' | 'soundOnMove' | 'confirmExit' | 'autoPlayTrailers', label: string) => (
+    const toggle = (key: 'soundOnClick' | 'soundOnNavOpen' | 'soundOnMove' | 'confirmExit' | 'autoPlayTrailers' | 'titleLogos', label: string) => (
         <label className="flex cursor-pointer items-center gap-3">
             <input type="checkbox" checked={settings[key]} onChange={event => onChange({ [key]: event.target.checked })} className="h-4 w-4 cursor-pointer" />
             <span className="text-sm" style={{ color: 'var(--vora-text-primary)' }}>{label}</span>
@@ -65,6 +65,7 @@ export default function DeviceSettingsFields({ settings, onChange }: DeviceSetti
                 {toggle('soundOnMove', 'Sound on moving')}
                 {toggle('confirmExit', 'Ask before Back closes the app')}
                 {toggle('autoPlayTrailers', 'Play trailers in place of backdrops')}
+                {toggle('titleLogos', 'Show title logos in place of names')}
             </div>
         </div>
     );

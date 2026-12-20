@@ -1061,6 +1061,21 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await ReplaceCombinedMigrationAsync(db, ProfileSevenMigration, "10.0.9", cancellationToken);
     }
 
+    public const string ProgramRemindersMigration = "20261219014451_ChangesSinceInitial";
+
+    private const string ColumnsSinceProgramReminders = """
+        ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "DeviceDefaultTitleLogos";
+        """;
+
+    public async Task BuildProgramRemindersStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceProgramReminders, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, ProgramRemindersMigration, "10.0.9", cancellationToken);
+    }
+
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)
     {
         await db.Database.ExecuteSqlAsync(

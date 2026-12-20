@@ -7,12 +7,13 @@ import { DEFAULT_PLAYER_KEY_STEPS, SKIP_STEP_CHOICES, VOLUME_STEP_CHOICES, readP
 import { BITRATE_CHOICES, RESOLUTION_CHOICES } from '../../../utils/playbackChoices';
 import AudioSubtitleSection from './AudioSubtitleSection';
 import { announcePlaybackPrefsChanged, onPlaybackPrefsChanged } from '../../../utils/playbackPrefsEvents';
-import { playbackPrefsToSave, readAutoPlayTrailers, readContinueWatchingTiles, storePlaybackPrefs } from '../../../utils/playbackPrefs';
+import { playbackPrefsToSave, readAutoPlayTrailers, readContinueWatchingTiles, readTitleLogos, storePlaybackPrefs } from '../../../utils/playbackPrefs';
 import { continueWatchingTilesOf } from '../../../utils/continueWatchingTiles';
 import type { ContinueWatchingTiles } from '../../../api/Users/profileService';
 import { errorDetail } from '../../../utils/apiError';
 import DesktopPlayerSection from './DesktopPlayerSection';
 import TrailerSection from './TrailerSection';
+import TitleLogosSection from './TitleLogosSection';
 import ContinueWatchingSection from './ContinueWatchingSection';
 
 export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { activeProfileId: string, serverId?: string, onSaved: () => void }) {
@@ -24,6 +25,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
     const [skipForwardSeconds, setSkipForwardSeconds] = useState(DEFAULT_PLAYER_KEY_STEPS.forwardSeconds);
     const [volumeStepPercent, setVolumeStepPercent] = useState(DEFAULT_PLAYER_KEY_STEPS.volumePercent);
     const [autoPlayTrailers, setAutoPlayTrailers] = useState(true);
+    const [titleLogos, setTitleLogos] = useState(true);
     const [continueWatchingTiles, setContinueWatchingTiles] = useState<ContinueWatchingTiles>('Posters');
     const [detectedAudioChannels, setDetectedAudioChannels] = useState(detectAudioOutputChannels);
     const [saving, setSaving] = useState(false);
@@ -48,6 +50,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
                 setSkipForwardSeconds(keySteps.forwardSeconds);
                 setVolumeStepPercent(keySteps.volumePercent);
                 setAutoPlayTrailers(readAutoPlayTrailers(activeProfileId, deviceId));
+                setTitleLogos(readTitleLogos(activeProfileId, deviceId));
                 setContinueWatchingTiles(readContinueWatchingTiles(activeProfileId, deviceId) ?? 'Posters');
                 try {
                     const parsed = JSON.parse(savedPref);
@@ -85,7 +88,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
         const deviceId = localStorage.getItem(StorageKeys.deviceId) || 'unknown';
         const picked = tilesPicked.current;
         tilesPicked.current = false;
-        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, skipBackSeconds, skipForwardSeconds, volumeStepPercent, autoPlayTrailers, continueWatchingTiles };
+        const prefs = { bitrate: clientBitrateLimit, maxResolution, maxAudioChannels, skipBackSeconds, skipForwardSeconds, volumeStepPercent, autoPlayTrailers, titleLogos, continueWatchingTiles };
 
         setSaving(true);
         try {
@@ -117,6 +120,8 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
             <ContinueWatchingSection tiles={continueWatchingTiles} onChange={tiles => { edited.current = true; tilesPicked.current = true; setContinueWatchingTiles(tiles); }} />
 
             <TrailerSection on={autoPlayTrailers} onChange={on => { edited.current = true; setAutoPlayTrailers(on); }} />
+
+            <TitleLogosSection on={titleLogos} onChange={on => { edited.current = true; setTitleLogos(on); }} />
 
             <section className="vora-card p-6">
                 <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Bandwidth &amp; quality</h2>
