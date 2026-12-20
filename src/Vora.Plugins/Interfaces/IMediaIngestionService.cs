@@ -47,7 +47,7 @@ public interface IMediaIngestionService
     Task RemoveTrackIfItHasNoFilesAsync(MediaItemHandle track);
 
     Task AttachLocalExtraAsync(LibraryHandle library, string? featurePath, string parentTitle, int? parentYear, string filePath, string extraType, string title);
-    Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, int? seasonNumber, string filePath, string extraType, string title);
+    Task AttachTvShowLocalExtraAsync(LibraryHandle library, TvShowOfExtra show, int? seasonNumber, string filePath, string extraType, string title);
     Task<List<string>> GetTvShowExtraFilePathsAsync(LibraryHandle library);
     Task MoveTvShowExtrasToSeasonsAsync(LibraryHandle library, IReadOnlyDictionary<string, int> seasonByFile);
 }

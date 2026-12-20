@@ -224,6 +224,24 @@ public partial class MediaRepository : IMediaRepository
         return titleMatches.Count == 1 ? titleMatches[0].Id : (Guid?)null;
     }
 
+    public async Task<Guid?> GetTvShowIdByFolderAsync(Guid libraryId, string showFolder)
+    {
+        var trimmed = showFolder.TrimEnd('/', '\\');
+        if (trimmed.Length == 0) return null;
+        var prefix = trimmed + Path.DirectorySeparatorChar;
+
+        var shows = await _context.Set<Episode>()
+            .AsNoTracking()
+            .Where(e => e.LibraryId == libraryId && e.MediaParts.Any(p => p.FilePath.StartsWith(prefix)))
+            .Select(e => e.Season.TvShowId)
+            .Distinct()
+            .OrderBy(id => id)
+            .Take(2)
+            .ToListAsync();
+
+        return shows.Count == 1 ? shows[0] : null;
+    }
+
     private static string StripTrailingYear(string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return string.Empty;

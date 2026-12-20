@@ -681,12 +681,12 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var showFolder = Path.GetFileName(showFolderPath);
         if (string.IsNullOrEmpty(showFolder)) return;
 
-        var showTitle = ResolveShowIdentity(showFolder, showFolderPath, showFolderRegex, local).Title;
+        var identity = ResolveShowIdentity(showFolder, showFolderPath, showFolderRegex, local);
 
         var extraType = DetectExtraType(extraPath);
         var title = BuildExtraTitle(extraPath, extraType);
 
-        await _ingestionService.AttachTvShowLocalExtraAsync(library, showTitle, SeasonOfExtra(extraPath), extraPath, extraType, title);
+        await _ingestionService.AttachTvShowLocalExtraAsync(library, new TvShowOfExtra(showFolderPath, identity.Title, identity.Year), SeasonOfExtra(extraPath), extraPath, extraType, title);
     }
 
     private async Task MoveSeasonFolderExtrasToTheirSeasonsAsync(LibraryHandle library)

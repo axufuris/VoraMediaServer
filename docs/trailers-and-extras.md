@@ -74,7 +74,7 @@ At every start, `RemoveUnwantedLinkedVideosAsync` runs over all the libraries in
 ### Where an extra attaches
 
 - **Movie**: to the movie that holds the film in its folder, else by the folder's title and year (see A movie extra).
-- **TV**: `IngestTvExtraAsync` finds the show folder (`GetTvShowFolder`), then `SeasonOfExtra` walks up from the extra to the show folder and takes the first folder `EpisodeFileNames.SeasonOfFolder` reads as a season. `AttachTvShowLocalExtraAsync` puts the extra on that season when the library has it, and otherwise on the show.
+- **TV**: `IngestTvExtraAsync` finds the show folder (`GetTvShowFolder`), then `SeasonOfExtra` walks up from the extra to the show folder and takes the first folder `EpisodeFileNames.SeasonOfFolder` reads as a season. `AttachTvShowLocalExtraAsync` finds the show from the episodes in that folder (`GetTvShowIdByFolderAsync`, one show only), else by the folder's title and year, else by the title alone when one show has it, so two shows of one name (Scrubs 2001 and 2026) and a show renamed by its provider still get their trailers; it puts the extra on that season when the library has it, and otherwise on the show. An extra no show takes is logged as a warning and comes back at the next watcher start.
 
 | File | Attaches to |
 |---|---|
