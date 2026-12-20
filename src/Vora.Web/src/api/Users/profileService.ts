@@ -124,6 +124,7 @@ export interface DeviceSettingsVM {
     confirmExit: boolean;
     autoPlayTrailers: boolean;
     continueWatchingTiles: ContinueWatchingTiles;
+    titleLogos: boolean;
 }
 
 export interface ProfileDeviceVM {

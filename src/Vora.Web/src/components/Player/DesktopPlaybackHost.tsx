@@ -164,20 +164,19 @@ export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBri
 
     const { thumbnails } = controller;
     useEffect(() => {
-        if (!thumbnails.available || !thumbnails.spriteUrl) {
+        if (!thumbnails.available) {
             engine.setScrubSprite(null);
             return;
         }
         let cancelled = false;
-        fetch(thumbnails.spriteUrl)
-            .then(response => response.arrayBuffer())
-            .then(image => {
+        thumbnails.wholeSprite()
+            .then(whole => {
                 if (cancelled) return;
-                engine.setScrubSprite({
-                    image,
-                    cueWidth: thumbnails.width,
-                    cueHeight: thumbnails.height,
-                    cues: thumbnails.cues.map(cue => ({ start: cue.start, end: cue.end, x: cue.x, y: cue.y })),
+                engine.setScrubSprite(whole && {
+                    image: whole.image,
+                    cueWidth: whole.width,
+                    cueHeight: whole.height,
+                    cues: whole.cues.map(cue => ({ start: cue.start, end: cue.end, x: cue.x, y: cue.y })),
                 });
             })
             .catch((error: unknown) => console.error('Could not read the scrub thumbnails', error));

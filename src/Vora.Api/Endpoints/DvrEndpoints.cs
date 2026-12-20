@@ -32,6 +32,8 @@ public static class DvrEndpoints
             .Produces<ScheduleRecordingResponse>(StatusCodes.Status200OK);
         group.MapDelete("/sessions/{sessionId:guid}", DeleteSessionAsync)
             .WithName("DeleteDvrSession");
+        group.MapPost("/sessions/{sessionId:guid}/stop", StopSessionAsync)
+            .WithName("StopDvrSession");
         group.MapDelete("/series/{sessionId:guid}", CancelSeriesAsync)
             .WithName("CancelDvrSeries");
 
@@ -85,12 +87,23 @@ public static class DvrEndpoints
         {
             return Results.Forbid();
         }
+        catch (NothingToRecordException ex)
+        {
+            return Results.BadRequest(ex.Message);
+        }
     }
 
     private static async Task<IResult> DeleteSessionAsync(Guid sessionId, ClaimsPrincipal user, IIptvRepository repo, IDvrManager dvrManager)
     {
         if (!await CallerOwnsSessionAsync(user, sessionId, repo)) return Results.Forbid();
         await dvrManager.DeleteRecordingAsync(sessionId);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> StopSessionAsync(Guid sessionId, ClaimsPrincipal user, IIptvRepository repo, IDvrManager dvrManager)
+    {
+        if (!await CallerOwnsSessionAsync(user, sessionId, repo)) return Results.Forbid();
+        await dvrManager.StopRecordingAsync(sessionId);
         return Results.NoContent();
     }
 

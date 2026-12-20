@@ -40,7 +40,25 @@ public static class StartupTaskExtensions
         await RefreshSeasonRatingsAsync(services);
         await RemoveUnwantedLinkedVideosAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
+        await QueueScrubSheetSplitAsync(services);
         await PreloadIptvEpgCacheAsync(services);
+    }
+
+    private static async Task QueueScrubSheetSplitAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            if (await scope.ServiceProvider.GetRequiredService<Vora.Application.Thumbnails.IVideoThumbnailManager>().HasSpritesToSplitAsync())
+            {
+                scope.ServiceProvider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>().QueueSplitVideoThumbnailSheets();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not check for scrub-bar sprites to split into sheets; they are checked again at the next start.");
+        }
     }
 
     private static void EnterChildProcessJob(IServiceProvider services)

@@ -3,19 +3,24 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
 import SearchBar from './SearchBar';
-import type { AggregatedGlobalSearchResponse } from '../../api/Discovery/searchService';
+import type { AggregatedGlobalSearchResponse, TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
 import type { DiscoveryItem } from '../../api/Discovery/discoveryService';
 
 const mocks = vi.hoisted(() => ({
     searchAllServers: vi.fn(),
     discoverySearch: vi.fn(),
     discover: { value: true },
+    play: vi.fn(),
+    open: vi.fn(),
 }));
 
 vi.mock('../../api/Discovery/searchService', () => ({ searchService: { searchAllServers: mocks.searchAllServers } }));
 vi.mock('../../api/Discovery/discoveryService', () => ({ discoveryService: { search: mocks.discoverySearch } }));
 vi.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ discover: mocks.discover.value }) }));
 vi.mock('../../pages/Client/Audio/Music/storeMusicNav', () => ({ storeMusicNav: vi.fn() }));
+vi.mock('../Search/useLiveTvSearchActions', () => ({
+    useLiveTvSearchActions: () => ({ play: mocks.play, open: mocks.open, canRecord: () => true, isScheduled: () => false, modal: null }),
+}));
 
 const library = (...titles: string[]): AggregatedGlobalSearchResponse => ({
     query: 'blade',
@@ -24,8 +29,22 @@ const library = (...titles: string[]): AggregatedGlobalSearchResponse => ({
     actors: [],
     collections: [],
     music: [],
+    liveTv: [],
     failedServerIds: [],
     serverCount: 1,
+});
+
+const PROGRAM = { id: 'prog1', channelId: 'sky.sports', title: 'Live Premier League', description: 'Arsenal v Chelsea', startTime: '2026-12-19T17:30:00Z', endTime: '2026-12-19T19:30:00Z', contentRating: 'NR' };
+
+const liveResult = (overrides: Partial<TaggedLiveTvSearchResult> = {}): TaggedLiveTvSearchResult => ({
+    channel: { id: 'ch1', playlistId: 'p1', playlistName: 'Sky', externalChannelId: 'sky.sports', channelNumber: '401', name: 'Sky Sports', streamUrl: 'vora-channel:ch1', kind: 'Tv', isHiddenByAdmin: false } as TaggedLiveTvSearchResult['channel'],
+    program: PROGRAM,
+    isLive: false,
+    match: 'Program',
+    recordingScheduled: false,
+    serverId: 's1',
+    serverName: 'Home',
+    ...overrides,
 });
 
 const discoveryHit = (externalId: string, title: string): DiscoveryItem => ({ externalId, providerId: 'tmdb_discovery', title, type: 'Movie', year: 1982 });
@@ -44,6 +63,8 @@ describe('SearchBar', () => {
         mocks.searchAllServers.mockReset();
         mocks.discoverySearch.mockReset();
         mocks.discover.value = true;
+        mocks.play.mockReset();
+        mocks.open.mockReset();
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
@@ -126,6 +147,34 @@ describe('SearchBar', () => {
 
         expect(mocks.searchAllServers).not.toHaveBeenCalled();
         expect(mocks.discoverySearch).not.toHaveBeenCalled();
+    });
+
+    it('lists Live TV programmes and plays one that is on now', async () => {
+        const onNow = liveResult({ isLive: true, program: { ...PROGRAM, id: 'prog0', title: 'Arsenal Live' } });
+        mocks.searchAllServers.mockResolvedValue({ ...library(), liveTv: [onNow, liveResult()] });
+        mocks.discoverySearch.mockResolvedValue([]);
+        renderBar();
+
+        type('arsenal');
+
+        expect(await screen.findByText('Live Premier League', undefined, SETTLE)).toBeInTheDocument();
+        expect(screen.getAllByText(/401 Sky Sports/)).toHaveLength(2);
+        fireEvent.click(screen.getByText('Arsenal Live'));
+        expect(mocks.play).toHaveBeenCalledWith(onNow);
+        expect(mocks.open).not.toHaveBeenCalled();
+    });
+
+    it('opens a later programme to record it', async () => {
+        const later = liveResult();
+        mocks.searchAllServers.mockResolvedValue({ ...library(), liveTv: [later] });
+        mocks.discoverySearch.mockResolvedValue([]);
+        renderBar();
+
+        type('arsenal');
+        fireEvent.click(await screen.findByText('Live Premier League', undefined, SETTLE));
+
+        expect(mocks.open).toHaveBeenCalledWith(later);
+        expect(mocks.play).not.toHaveBeenCalled();
     });
 
     it('drops a slow answer to an earlier search instead of showing it over the newer one', async () => {

@@ -56,28 +56,27 @@ public static class VideoThumbnailEndpoints
         return routes;
     }
 
-    private static async Task<IResult> ServeVttAsync(Guid id, [FromQuery] Guid? partId, IVideoThumbnailStorageService storage, IMediaRepository mediaRepository, HttpContext httpContext)
+    private static async Task<IResult> ServeVttAsync(Guid id, [FromQuery] Guid? partId, [FromQuery] bool? sheets, IVideoThumbnailReader reader, HttpContext httpContext)
     {
-        var sourcePartId = await mediaRepository.GetThumbnailSourcePartIdAsync(id, partId);
-        var path = sourcePartId.HasValue ? storage.GetPartVttPath(id, sourcePartId.Value) : storage.GetVttPath(id);
-        if (!File.Exists(path)) return Results.NotFound();
-
-        var lastWriteUtc = File.GetLastWriteTimeUtc(path);
-        var etag = $"\"{lastWriteUtc.Ticks:x}\"";
-        httpContext.Response.Headers.CacheControl = "public, max-age=86400";
-        return Results.File(path, "text/vtt", entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue(etag), lastModified: lastWriteUtc);
+        var vtt = await reader.VttAsync(id, partId, sheets == true, httpContext.RequestAborted);
+        return Serve(vtt, "text/vtt", sheets == true ? "s" : "w", httpContext);
     }
 
-    private static async Task<IResult> ServeSpriteAsync(Guid id, [FromQuery] Guid? partId, IVideoThumbnailStorageService storage, IMediaRepository mediaRepository, HttpContext httpContext)
+    private static async Task<IResult> ServeSpriteAsync(Guid id, [FromQuery] Guid? partId, [FromQuery] int? sheet, IVideoThumbnailReader reader, HttpContext httpContext)
     {
-        var sourcePartId = await mediaRepository.GetThumbnailSourcePartIdAsync(id, partId);
-        var path = sourcePartId.HasValue ? storage.GetPartSpritePath(id, sourcePartId.Value) : storage.GetSpritePath(id);
-        if (!File.Exists(path)) return Results.NotFound();
+        var image = await reader.ImageAsync(id, partId, sheet, httpContext.RequestAborted);
+        return Serve(image, "image/webp", sheet is { } n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "w", httpContext);
+    }
 
-        var lastWriteUtc = File.GetLastWriteTimeUtc(path);
-        var etag = $"\"{lastWriteUtc.Ticks:x}\"";
+    private static IResult Serve(ThumbnailFile? file, string contentType, string variant, HttpContext httpContext)
+    {
+        if (file == null) return Results.NotFound();
+
+        var etag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.LastModifiedUtc.Ticks:x}-{variant}\"");
         httpContext.Response.Headers.CacheControl = "public, max-age=86400";
-        return Results.File(path, "image/webp", entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue(etag), lastModified: lastWriteUtc);
+        return file.Path is { } path
+            ? Results.File(path, contentType, entityTag: etag, lastModified: file.LastModifiedUtc)
+            : Results.Bytes(file.Bytes ?? [], contentType, entityTag: etag, lastModified: file.LastModifiedUtc);
     }
 
     private static async Task<IResult> QueueRegenerateMediaItemAsync(Guid id, ITaskQueueManager taskQueue, IMediaRepository mediaRepository)

@@ -146,6 +146,7 @@ public class StreamManager : IStreamManager
         var mediaInfo = await _repository.GetMediaStreamInfoAsync(mediaId);
         if (mediaInfo == null || !mediaInfo.Parts.Any()) throw new InvalidOperationException("Media not found or has no parts.");
         await FillVideoGeometryAsync(mediaInfo);
+        MatroskaTrackOrder.Mark(mediaInfo);
 
         var client = await _repository.GetClientDeviceAsync(deviceId);
         if (client == null) throw new InvalidOperationException("Unknown Device.");
@@ -274,6 +275,7 @@ public class StreamManager : IStreamManager
         var streamInfo = await _repository.GetExtraStreamInfoAsync(extraId);
         if (streamInfo == null || !streamInfo.Parts.Any()) throw new InvalidOperationException("Extra has not been analyzed yet.");
         await FillVideoGeometryAsync(streamInfo);
+        MatroskaTrackOrder.Mark(streamInfo);
 
         var client = await _repository.GetClientDeviceAsync(deviceId);
         if (client == null) throw new InvalidOperationException("Unknown Device.");

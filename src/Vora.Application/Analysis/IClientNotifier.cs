@@ -1,3 +1,4 @@
+using Vora.Application.Iptv.ViewModels;
 using Vora.Application.LibraryMigration.ViewModels;
 using Vora.Application.Logging.ViewModels;
 
@@ -27,6 +28,8 @@ public interface IClientNotifier
     Task NotifyMusicResumeUpdatedAsync(Guid profileId);
     Task NotifyRadioPrefsUpdatedAsync(Guid profileId);
     Task NotifyChannelFavoritesUpdatedAsync(Guid profileId);
+    Task NotifyProgramRemindersUpdatedAsync(Guid profileId);
+    Task NotifyProgramReminderDueAsync(Guid profileId, ProgramReminderVM reminder);
     Task NotifyWatchlistUpdatedAsync(Guid profileId);
     Task NotifyServerPlaybackUpdatedAsync();
     Task NotifyAdminAlertAsync(string severity, string title, string message);

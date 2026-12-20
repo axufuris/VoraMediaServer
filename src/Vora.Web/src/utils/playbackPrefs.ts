@@ -11,6 +11,7 @@ export interface StoredPlaybackPrefs {
     skipForwardSeconds: number;
     volumeStepPercent: number;
     autoPlayTrailers: boolean;
+    titleLogos: boolean;
     continueWatchingTiles: ContinueWatchingTiles;
 }
 
@@ -20,6 +21,7 @@ export interface ServerPlaybackPrefs extends SavedSkipSteps {
     maxAudioChannels: number;
     volumeStepPercent: number;
     autoPlayTrailers: boolean;
+    titleLogos?: boolean;
     continueWatchingTiles?: ContinueWatchingTiles;
 }
 
@@ -33,6 +35,7 @@ export function storedPlaybackPrefsOf(prefs: ServerPlaybackPrefs): StoredPlaybac
         skipForwardSeconds: skips.forwardSeconds,
         volumeStepPercent: prefs.volumeStepPercent,
         autoPlayTrailers: prefs.autoPlayTrailers,
+        titleLogos: prefs.titleLogos !== false,
         continueWatchingTiles: continueWatchingTilesOf(prefs.continueWatchingTiles),
     };
 }
@@ -46,6 +49,7 @@ function pinnedPlaybackPrefs(prefs: StoredPlaybackPrefs) {
         skipForwardSeconds: prefs.skipForwardSeconds,
         volumeStepPercent: prefs.volumeStepPercent,
         autoPlayTrailers: prefs.autoPlayTrailers,
+        titleLogos: prefs.titleLogos,
     };
 }
 
@@ -69,6 +73,18 @@ export function readAutoPlayTrailers(profileId: string, deviceId: string): boole
         const saved = localStorage.getItem(StorageKeys.playbackPrefs(profileId, deviceId));
         const prefs: { autoPlayTrailers?: boolean } | null = saved ? JSON.parse(saved) : null;
         return prefs?.autoPlayTrailers !== false;
+    } catch {
+        return true;
+    }
+}
+
+// Whether a title page shows the title's logo in place of its name on this
+// device: on unless the server last said off for it.
+export function readTitleLogos(profileId: string, deviceId: string): boolean {
+    try {
+        const saved = localStorage.getItem(StorageKeys.playbackPrefs(profileId, deviceId));
+        const prefs: { titleLogos?: boolean } | null = saved ? JSON.parse(saved) : null;
+        return prefs?.titleLogos !== false;
     } catch {
         return true;
     }

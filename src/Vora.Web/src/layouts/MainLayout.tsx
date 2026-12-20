@@ -20,6 +20,7 @@ import PhoneNavDrawer from '../components/Layout/PhoneNavDrawer';
 import LiveTvPlayer from '../components/Player/LiveTvPlayer';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 import NowPlayingFullscreen from '../components/Player/NowPlayingFullscreen';
+import ProgramReminderNotices from '../components/Iptv/ProgramReminderNotices';
 import { useDialog } from '../dialogs';
 
 import { profileDeviceSettingsService } from '../api/Users/profileDeviceSettingsService';
@@ -425,6 +426,7 @@ export default function MainLayout() {
                         : <GlobalVideoPlayer />}
 
             <NowPlayingFullscreen />
+            {flags.liveTv && <ProgramReminderNotices />}
             </MediaItemMenuProvider>
         </div>
     );

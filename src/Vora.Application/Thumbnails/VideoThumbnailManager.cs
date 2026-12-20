@@ -271,6 +271,11 @@ public class VideoThumbnailManager : IVideoThumbnailManager
             return;
         }
 
+        if (!forceOverride && (meta.CurrentVersion == LegacySpriteVersion(settings) || meta.CurrentVersion == null) && await SplitIntoSheetsAsync(mediaItemId, cancellationToken))
+        {
+            return;
+        }
+
         var item = await _mediaRepository.GetItemWithPartsForThumbnailsAsync(mediaItemId);
         if (item == null) return;
 
@@ -304,8 +309,6 @@ public class VideoThumbnailManager : IVideoThumbnailManager
         {
             var representative = cut[0];
             _storage.EnsurePartDirectory(mediaItemId, representative.Id);
-            var spritePath = _storage.GetPartSpritePath(mediaItemId, representative.Id);
-            var vttPath = _storage.GetPartVttPath(mediaItemId, representative.Id);
 
             VideoThumbnailGenerationResult result;
             try
@@ -321,8 +324,7 @@ public class VideoThumbnailManager : IVideoThumbnailManager
                         SpriteColumns = settings.VideoThumbnailSpriteColumns,
                         HardwareDecoder = hardwareDecoder
                     },
-                    spritePath,
-                    vttPath,
+                    _storage.GetPartDirectory(mediaItemId, representative.Id),
                     cancellationToken);
             }
             catch (OperationCanceledException)
@@ -476,17 +478,96 @@ public class VideoThumbnailManager : IVideoThumbnailManager
         return meta == null ? (LibraryType.Movie, false) : (meta.Type, meta.Enabled);
     }
 
-    internal static string ComputeSpriteVersion(int interval, int width, int height, int quality, int columns)
+    internal static string ComputeSpriteVersion(int interval, int width, int height, int quality, int columns) =>
+        SpriteVersion("v3-sheets", interval, width, height, quality, columns);
+
+    internal static string LegacySpriteVersion(Vora.Domain.Entities.Settings.ServerSetting settings) =>
+        SpriteVersion("v2-webp", settings.VideoThumbnailIntervalSeconds, settings.VideoThumbnailWidth, settings.VideoThumbnailHeight, settings.VideoThumbnailJpegQuality, settings.VideoThumbnailSpriteColumns);
+
+    private static bool MaySplitSprites(MediaItem item, Vora.Domain.Entities.Settings.ServerSetting settings) =>
+        item.VideoThumbnailSpriteVersion == LegacySpriteVersion(settings)
+        || (item.VideoThumbnailSpriteVersion == null && item.MediaParts.Count > 0 && item.MediaParts.All(p => SpriteStillFitsItsFile(p, settings)));
+
+    internal static bool SpriteStillFitsItsFile(MediaPart part, Vora.Domain.Entities.Settings.ServerSetting settings) =>
+        part.ThumbnailSourcePartId != null
+        && part.VideoThumbnailWidth == settings.VideoThumbnailWidth
+        && part.VideoThumbnailHeight == settings.VideoThumbnailHeight
+        && part.VideoThumbnailIntervalSeconds == settings.VideoThumbnailIntervalSeconds
+        && part.VideoThumbnailIntervalSeconds > 0
+        && part.Duration is { } duration
+        && Math.Abs(part.VideoThumbnailSpriteCount - Math.Ceiling(duration.TotalSeconds / part.VideoThumbnailIntervalSeconds)) <= 1;
+
+    private static string SpriteVersion(string layout, int interval, int width, int height, int quality, int columns)
     {
-        // Keep the "v2-webp" token: the per-part sprite layout (#241) is backward
-        // compatible — items with existing item-level sprites keep serving them via
-        // the legacy fallback, and per-part layout is produced for newly generated
-        // items and whenever a part is added. Bumping this token would mark every
-        // item stale and force a full-library re-encode, which isn't wanted just to
-        // relocate identical single-part sprites. Only change it when the sprite
-        // bytes themselves must change (new size/interval/quality already vary it).
-        var seed = string.Create(CultureInfo.InvariantCulture, $"v2-webp|{interval}|{width}|{height}|{quality}|{columns}");
+        var seed = string.Create(CultureInfo.InvariantCulture, $"{layout}|{interval}|{width}|{height}|{quality}|{columns}");
         var bytes = SHA1.HashData(Encoding.UTF8.GetBytes(seed));
         return Convert.ToHexString(bytes)[..12].ToLowerInvariant();
+    }
+
+    public async Task<bool> HasSpritesToSplitAsync()
+    {
+        var settings = await _settingsRepo.GetSettingsAsync();
+        return await _mediaRepository.AnyWithSpritesToSplitAsync(LegacySpriteVersion(settings));
+    }
+
+    public async Task SplitSpritesIntoSheetsAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await _settingsRepo.GetSettingsAsync();
+        var ids = await _mediaRepository.GetIdsWithSpritesToSplitAsync(LegacySpriteVersion(settings));
+        if (ids.Count == 0) return;
+
+        var titles = await _mediaRepository.GetDisplayTitlesByIdsAsync(ids);
+        var done = 0;
+        var parallelism = Math.Clamp(settings.VideoThumbnailConcurrency <= 0 ? 2 : settings.VideoThumbnailConcurrency, 1, MaxThumbnailParallelism);
+        await Parallel.ForEachAsync(
+            ids,
+            new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = cancellationToken },
+            async (id, ct) =>
+            {
+                var n = Interlocked.Increment(ref done);
+                _progress.Report($"Splitting scrub-bar thumbnails into sheets — {ProgressTitle(titles, id)} ({n}/{ids.Count})");
+                using var scope = _scopeFactory.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<IVideoThumbnailManager>().SplitIntoSheetsAsync(id, ct);
+            });
+    }
+
+    public async Task<bool> SplitIntoSheetsAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
+    {
+        var settings = await _settingsRepo.GetSettingsAsync();
+        var item = await _mediaRepository.GetItemWithPartsForThumbnailsAsync(mediaItemId);
+        if (item == null || !MaySplitSprites(item, settings)) return false;
+
+        var toSplit = new List<(MediaPart Part, Guid Source, string Sprite)>();
+        var sources = new HashSet<Guid>();
+        foreach (var part in item.MediaParts)
+        {
+            if (part.ThumbnailSourcePartId is not { } source || !sources.Add(source) || _storage.HasPartSheets(mediaItemId, source)) continue;
+
+            var sprite = _storage.GetPartSpritePath(mediaItemId, source);
+            if (!File.Exists(sprite) || part.VideoThumbnailSpriteCount <= 0 || part.VideoThumbnailWidth <= 0 || part.VideoThumbnailHeight <= 0) return false;
+            toSplit.Add((part, source, sprite));
+        }
+        if (sources.Count == 0) return false;
+
+        try
+        {
+            foreach (var (part, source, sprite) in toSplit)
+            {
+                var layout = SpriteSheets.For(part.VideoThumbnailSpriteCount, part.VideoThumbnailSpriteColumns, part.VideoThumbnailWidth, part.VideoThumbnailHeight);
+                await _generator.SplitSpriteAsync(sprite, layout, SpriteSheets.WebpQuality(settings.VideoThumbnailJpegQuality), _storage.GetPartDirectory(mediaItemId, source), cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Could not split the scrub-bar sprite of media item {MediaItemId} into sheets; it keeps its sprite until its thumbnails are made again.", mediaItemId);
+            return false;
+        }
+
+        var version = ComputeSpriteVersion(settings.VideoThumbnailIntervalSeconds, settings.VideoThumbnailWidth, settings.VideoThumbnailHeight, settings.VideoThumbnailJpegQuality, settings.VideoThumbnailSpriteColumns);
+        item.VideoThumbnailSpriteVersion = version;
+        foreach (var part in item.MediaParts.Where(p => p.ThumbnailSourcePartId != null)) part.VideoThumbnailSpriteVersion = version;
+        await _mediaRepository.UpdateMediaItemAsync(item);
+        await File.WriteAllTextAsync(_storage.GetVersionMarkerPath(mediaItemId), version, cancellationToken);
+        return true;
     }
 }

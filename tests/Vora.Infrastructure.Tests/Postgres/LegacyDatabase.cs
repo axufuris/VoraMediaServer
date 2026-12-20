@@ -1035,7 +1035,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
 
     private const string ColumnsSinceAccessTemplates = """
         ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "ConvertDolbyVisionProfile7";
-        """;
+        """ + TablesSinceProfileSeven;
 
     public async Task BuildAccessTemplatesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
@@ -1044,6 +1044,36 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await seed(db);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceAccessTemplates, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, AccessTemplatesMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string ProfileSevenMigration = "20261218152020_ChangesSinceInitial";
+
+    private const string TablesSinceProfileSeven = """
+        DROP TABLE IF EXISTS "ProgramReminders";
+        """;
+
+    public async Task BuildProfileSevenStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(TablesSinceProfileSeven, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, ProfileSevenMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string ProgramRemindersMigration = "20261219014451_ChangesSinceInitial";
+
+    private const string ColumnsSinceProgramReminders = """
+        ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "DeviceDefaultTitleLogos";
+        """;
+
+    public async Task BuildProgramRemindersStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceProgramReminders, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, ProgramRemindersMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

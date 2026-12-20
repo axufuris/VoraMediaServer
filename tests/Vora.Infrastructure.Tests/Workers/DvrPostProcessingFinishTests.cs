@@ -22,6 +22,7 @@ public sealed class DvrPostProcessingFinishTests : IDisposable
         Substitute.For<IHardwareCapabilityService>(),
         Substitute.For<IEncodeSlots>(),
         new DvrEncodes(),
+        new DvrConversions(),
         NullLogger<DvrPostProcessingWorker>.Instance);
 
     public DvrPostProcessingFinishTests() => Directory.CreateDirectory(_root);
@@ -59,7 +60,7 @@ public sealed class DvrPostProcessingFinishTests : IDisposable
         var converted = Converted();
         var session = Recording(original);
 
-        await _worker.FinishConvertedRecordingAsync(session, original, converted, _repo, _notifier);
+        await _worker.FinishConvertedRecordingAsync(session, original, converted, _repo, _notifier, CancellationToken.None);
 
         await _repo.Received(1).UpdateSessionAsync(Arg.Is<IptvRecordingSession>(s =>
             s.Id == session.Id && s.OutputFilePath == converted && s.Status == IptvRecordingSessionStatus.Completed));
@@ -74,7 +75,7 @@ public sealed class DvrPostProcessingFinishTests : IDisposable
         var converted = Converted();
         var session = Recording(original);
 
-        await _worker.FinishConvertedRecordingAsync(session, original, converted, _repo, _notifier);
+        await _worker.FinishConvertedRecordingAsync(session, original, converted, _repo, _notifier, CancellationToken.None);
 
         File.Exists(original).Should().BeFalse();
         await _repo.Received(1).UpdateSessionAsync(Arg.Is<IptvRecordingSession>(s => s.OutputFilePath == converted));
@@ -89,10 +90,56 @@ public sealed class DvrPostProcessingFinishTests : IDisposable
         await File.WriteAllBytesAsync(original, [0x47], TestContext.Current.CancellationToken);
         var converted = Converted();
 
-        await _worker.FinishConvertedRecordingAsync(Recording(original), original, converted, _repo, _notifier);
+        await _worker.FinishConvertedRecordingAsync(Recording(original), original, converted, _repo, _notifier, CancellationToken.None);
 
         (await File.ReadAllTextAsync(userIni, TestContext.Current.CancellationToken)).Should().Be("detect_method=111\n");
         Directory.GetFiles(_root, "*.ini").Should().Equal(userIni);
+    }
+
+    [Fact]
+    public async Task A_recording_deleted_during_commercial_detection_is_not_written_back()
+    {
+        var original = Path.Combine(_root, "News_20261201_183005.ts");
+        await File.WriteAllBytesAsync(original, [0x47], TestContext.Current.CancellationToken);
+        var converted = Converted();
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+
+        var finishing = () => _worker.FinishConvertedRecordingAsync(Recording(original), original, converted, _repo, _notifier, stop.Token);
+
+        await finishing.Should().ThrowAsync<OperationCanceledException>();
+        await _repo.DidNotReceive().UpdateSessionAsync(Arg.Any<IptvRecordingSession>());
+    }
+
+    [Fact]
+    public async Task A_recording_a_restart_cut_short_mid_conversion_is_converted_again()
+    {
+        var original = Path.Combine(_root, "News_20261201_183005.ts");
+        await File.WriteAllBytesAsync(original, [0x47], TestContext.Current.CancellationToken);
+        var partial = Converted();
+        var session = Recording(original);
+        session.Status = IptvRecordingSessionStatus.PostProcessing;
+
+        await _worker.ResumeInterruptedAsync(session, _repo);
+
+        File.Exists(partial).Should().BeFalse();
+        File.Exists(original).Should().BeTrue();
+        await _repo.Received(1).UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Completed, Arg.Any<string?>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task A_recording_a_restart_cut_short_during_commercial_detection_keeps_its_conversion()
+    {
+        var original = Path.Combine(_root, "News_20261201_183005.ts");
+        var converted = Converted();
+        var session = Recording(original);
+        session.Status = IptvRecordingSessionStatus.DetectingCommercials;
+
+        await _worker.ResumeInterruptedAsync(session, _repo);
+
+        File.Exists(converted).Should().BeTrue();
+        await _repo.Received(1).UpdateSessionAsync(Arg.Is<IptvRecordingSession>(s =>
+            s.OutputFilePath == converted && s.Status == IptvRecordingSessionStatus.Completed));
     }
 
     [Fact]

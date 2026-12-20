@@ -507,18 +507,7 @@ public class IptvEpgService : IIptvEpgService
                 }
                 else
                 {
-                    programs.Add(new IptvProgramDto
-                    {
-                        Id = program.Id,
-                        ChannelId = program.ChannelId,
-                        Title = RestrictedTitle,
-                        Description = RestrictedDescription,
-                        StartTime = program.StartTime,
-                        EndTime = program.EndTime,
-                        ContentRating = program.ContentRating,
-                        SeasonNumber = program.SeasonNumber,
-                        EpisodeNumber = program.EpisodeNumber
-                    });
+                    programs.Add(Restricted(program));
                 }
             }
             result[channel.Key] = programs;
@@ -526,7 +515,20 @@ public class IptvEpgService : IIptvEpgService
         return result;
     }
 
-    private static bool IsProgramAllowed(IptvProgramDto program, List<string> allowedRatings, bool blockUnratedContent)
+    internal static IptvProgramDto Restricted(IptvProgramDto program) => new()
+    {
+        Id = program.Id,
+        ChannelId = program.ChannelId,
+        Title = RestrictedTitle,
+        Description = RestrictedDescription,
+        StartTime = program.StartTime,
+        EndTime = program.EndTime,
+        ContentRating = program.ContentRating,
+        SeasonNumber = program.SeasonNumber,
+        EpisodeNumber = program.EpisodeNumber
+    };
+
+    internal static bool IsProgramAllowed(IptvProgramDto program, List<string> allowedRatings, bool blockUnratedContent)
     {
         if (allowedRatings.Contains(program.ContentRating)) return true;
         var isUnrated = string.IsNullOrWhiteSpace(program.ContentRating) || program.ContentRating == UnratedRating;

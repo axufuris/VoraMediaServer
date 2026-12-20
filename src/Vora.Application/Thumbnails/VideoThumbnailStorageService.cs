@@ -68,7 +68,7 @@ public class VideoThumbnailStorageService : IVideoThumbnailStorageService
         return File.Exists(GetSpritePath(mediaItemId)) && File.Exists(GetVttPath(mediaItemId));
     }
 
-    private string GetPartDirectory(Guid mediaItemId, Guid sourcePartId) =>
+    public string GetPartDirectory(Guid mediaItemId, Guid sourcePartId) =>
         Path.Combine(GetItemDirectory(mediaItemId), sourcePartId.ToString("N"));
 
     public string GetPartSpritePath(Guid mediaItemId, Guid sourcePartId) =>
@@ -77,11 +77,19 @@ public class VideoThumbnailStorageService : IVideoThumbnailStorageService
     public string GetPartVttPath(Guid mediaItemId, Guid sourcePartId) =>
         Path.Combine(GetPartDirectory(mediaItemId, sourcePartId), "thumbnails.vtt");
 
+    public string GetPartSheetPath(Guid mediaItemId, Guid sourcePartId, int sheet) =>
+        Path.Combine(GetPartDirectory(mediaItemId, sourcePartId), SheetFileName(sheet));
+
+    public static string SheetFileName(int sheet) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sheet-{sheet}.webp");
+
+    public bool HasPartSheets(Guid mediaItemId, Guid sourcePartId) =>
+        File.Exists(GetPartSheetPath(mediaItemId, sourcePartId, 0));
+
     public void EnsurePartDirectory(Guid mediaItemId, Guid sourcePartId) =>
         Directory.CreateDirectory(GetPartDirectory(mediaItemId, sourcePartId));
 
     public bool HasPartAssets(Guid mediaItemId, Guid sourcePartId) =>
-        File.Exists(GetPartSpritePath(mediaItemId, sourcePartId)) && File.Exists(GetPartVttPath(mediaItemId, sourcePartId));
+        HasPartSheets(mediaItemId, sourcePartId) || File.Exists(GetPartSpritePath(mediaItemId, sourcePartId)) && File.Exists(GetPartVttPath(mediaItemId, sourcePartId));
 
     public void RemoveSpritesExcept(Guid mediaItemId, IReadOnlyCollection<Guid> sourcePartIds)
     {

@@ -54,6 +54,7 @@ public static class FragmentedMp4Samples
         using var output = new MemoryStream(segment.Length);
         long copied = 0;
         int next = 0;
+        Span<byte> header = stackalloc byte[8];
         foreach (var fragment in fragments)
         {
             output.Write(segment, (int)copied, (int)(fragment.Moof.Position - copied));
@@ -87,7 +88,6 @@ public static class FragmentedMp4Samples
 
             output.Write(moof);
             if (payload.Length + 8 > uint.MaxValue) return null;
-            Span<byte> header = stackalloc byte[8];
             BinaryPrimitives.WriteUInt32BigEndian(header, (uint)(payload.Length + 8));
             Encoding.ASCII.GetBytes("mdat", header[4..]);
             output.Write(header);
