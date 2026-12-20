@@ -9,7 +9,7 @@ namespace Vora.Application.Tests.Users;
 
 public class ProfileDeviceSettingsManagerTests
 {
-    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 5, 10, true, false, true, true, false, ContinueWatchingTiles.Wide);
+    private static readonly DeviceSettings ServerDefaults = new(20, 1080, 15, 5, 10, true, false, true, true, false, ContinueWatchingTiles.Wide, false);
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IClientDefaultsManager _defaults = Substitute.For<IClientDefaultsManager>();
@@ -37,7 +37,7 @@ public class ProfileDeviceSettingsManagerTests
     private static SaveProfileDeviceSettingsRequest Request(params string[] deviceIds) => new()
     {
         DeviceIds = deviceIds.Length == 0 ? null : deviceIds.ToList(),
-        Settings = new DeviceSettings(40, 2160, 5, 15, 2, false, false, false, false, true, ContinueWatchingTiles.Posters).ToViewModel()
+        Settings = new DeviceSettings(40, 2160, 5, 15, 2, false, false, false, false, true, ContinueWatchingTiles.Posters, true).ToViewModel()
     };
 
     [Fact]
@@ -47,7 +47,7 @@ public class ProfileDeviceSettingsManagerTests
 
         var playback = await _manager.GetPlaybackAsync(_profileId, "tv");
 
-        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 5, 10, false, false, true, true, false, ContinueWatchingTiles.Wide));
+        playback.Settings.Should().Be(new DeviceSettings(0, 1080, 15, 5, 10, false, false, true, true, false, ContinueWatchingTiles.Wide, false));
         playback.MaxAudioChannels.Should().Be(6);
     }
 

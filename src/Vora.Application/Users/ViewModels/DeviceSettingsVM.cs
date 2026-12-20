@@ -18,4 +18,5 @@ public class DeviceSettingsVM
     public bool ConfirmExit { get; set; } = true;
     public bool AutoPlayTrailers { get; set; } = true;
     public ContinueWatchingTiles ContinueWatchingTiles { get; set; } = ContinueWatchingTiles.Posters;
+    public bool TitleLogos { get; set; } = true;
 }

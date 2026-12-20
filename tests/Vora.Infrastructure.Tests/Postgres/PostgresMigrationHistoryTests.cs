@@ -2618,7 +2618,40 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
     }
 
     [Fact]
-    public async Task A_database_on_the_program_reminders_migration_gains_request_approval_with_auto_approve_kept()
+    public async Task A_database_on_the_program_reminders_migration_shows_title_logos_by_default_and_keeps_an_admin_choice_on_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.BuildProgramRemindersStateAsync(_ => Task.CompletedTask, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultTitleLogos").And.Contain("DeviceDefaultAutoPlayTrailers");
+            await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultAutoPlayTrailers\" = FALSE", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
+            settings.DeviceDefaultTitleLogos.Should().BeTrue();
+            settings.DeviceDefaultAutoPlayTrailers.Should().BeFalse();
+            await after.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultTitleLogos\" = FALSE", cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultTitleLogos.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_database_on_the_title_logos_migration_gains_request_approval_with_auto_approve_kept()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -2627,7 +2660,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         var queuedId = Guid.NewGuid();
         var templateId = Guid.NewGuid();
         var requestId = Guid.NewGuid();
-        await legacy.BuildProgramRemindersStateAsync(async db =>
+        await legacy.BuildTitleLogosStateAsync(async db =>
         {
             db.Users.Add(new User { Id = automaticId, Email = "auto@example.test", DisplayName = "Auto", CanRequestMedia = true });
             db.Users.Add(new User { Id = queuedId, Email = "queued@example.test", DisplayName = "Queued", CanRequestMedia = true });

@@ -19,7 +19,7 @@ const defaults: ClientDefaultsVM = {
     playback: { autoSkipIntro: false, autoSkipCredits: false, autoPlayNext: true, upNextOrder: 'WhereILeftOff', episodeLayout: 'Row', minimumCreditsSceneSeconds: 15 },
     tracks: { audioLanguage: null, subtitleLanguage: null, subtitleMode: null, preferHearingImpairedSubtitles: false, serverLanguage: 'eng', serverSubtitleMode: 'Smart' },
     librarySort: { sort: null, descending: false },
-    device: { bitrate: 0, maxResolution: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters' },
+    device: { bitrate: 0, maxResolution: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters', titleLogos: true },
 };
 
 const renderPage = () => render(
@@ -78,9 +78,19 @@ describe('ClientDefaultsPage', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save device defaults' }));
 
         await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({
-            device: { bitrate: 20, maxResolution: 0, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters' },
+            device: { bitrate: 20, maxResolution: 0, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters', titleLogos: true },
         }, 's1'));
         expect(await screen.findByRole('status')).toHaveTextContent('Saved the device defaults.');
+    });
+
+    it('turns title logos off for devices that have not set their own', async () => {
+        mocks.save.mockResolvedValue({ ...defaults, device: { ...defaults.device, titleLogos: false } });
+        renderPage();
+
+        fireEvent.click(await screen.findByLabelText('Show title logos in place of names'));
+        fireEvent.click(screen.getByRole('button', { name: 'Save device defaults' }));
+
+        await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ device: expect.objectContaining({ titleLogos: false }) }, 's1'));
     });
 
     it('says when the defaults cannot be read', async () => {

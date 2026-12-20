@@ -243,6 +243,7 @@ public class ServerSetting
     public bool DeviceDefaultConfirmExit { get; set; } = true;
     public bool DeviceDefaultAutoPlayTrailers { get; set; } = true;
     public ContinueWatchingTiles DeviceDefaultContinueWatchingTiles { get; set; } = ContinueWatchingTiles.Posters;
+    public bool DeviceDefaultTitleLogos { get; set; } = true;
 
     public bool EmailEnabled { get; set; }
     public string? SmtpHost { get; set; }

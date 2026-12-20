@@ -765,6 +765,7 @@ CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_NotifiedAt_StartTime"" ON ""Pro
 CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ProgramReminders_ProfileId_ChannelId_StartTime"" ON ""ProgramReminders"" (""ProfileId"", ""ChannelId"", ""StartTime"");");
 
             migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultTitleLogos"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalMode"" integer NOT NULL DEFAULT 1;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalRules"" text;
 ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""AutoApproved"" boolean NOT NULL DEFAULT FALSE;
@@ -806,7 +807,8 @@ ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""ApprovalNotes"";
 ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""ApprovalReasons"";
 ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""AutoApproved"";
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalRules"";
-ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalMode"";");
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalMode"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultTitleLogos"";");
 
             migrationBuilder.Sql(@"
 DROP TABLE IF EXISTS ""ProgramReminders"";");

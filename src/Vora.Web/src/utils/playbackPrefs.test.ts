@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { playbackPrefsToSave, readAutoPlayTrailers, readContinueWatchingTiles, serializeStoredPlaybackPrefs, storePlaybackPrefs, storedPlaybackPrefsOf, type StoredPlaybackPrefs } from './playbackPrefs';
+import { playbackPrefsToSave, readAutoPlayTrailers, readContinueWatchingTiles, readTitleLogos, serializeStoredPlaybackPrefs, storePlaybackPrefs, storedPlaybackPrefsOf, type StoredPlaybackPrefs } from './playbackPrefs';
 
-const prefs: StoredPlaybackPrefs = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 2, autoPlayTrailers: true, continueWatchingTiles: 'Posters' };
+const prefs: StoredPlaybackPrefs = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 2, autoPlayTrailers: true, titleLogos: true, continueWatchingTiles: 'Posters' };
 
 beforeEach(() => localStorage.clear());
 
 describe('playback prefs kept on this device', () => {
     it('are the eight settings the readers look for, in one order', () => {
-        expect(serializeStoredPlaybackPrefs(prefs)).toBe('{"bitrate":20,"maxResolution":1080,"maxAudioChannels":6,"skipBackSeconds":30,"skipForwardSeconds":15,"volumeStepPercent":2,"autoPlayTrailers":true,"continueWatchingTiles":"Posters"}');
+        expect(serializeStoredPlaybackPrefs(prefs)).toBe('{"bitrate":20,"maxResolution":1080,"maxAudioChannels":6,"skipBackSeconds":30,"skipForwardSeconds":15,"volumeStepPercent":2,"autoPlayTrailers":true,"titleLogos":true,"continueWatchingTiles":"Posters"}');
     });
 
     it('go to the server without the tile style until it is picked, so the device follows the server default', () => {
@@ -49,6 +49,27 @@ describe('playback prefs kept on this device', () => {
 
         expect(storePlaybackPrefs('p', 'd', prefs)).toBe(true);
         expect(JSON.parse(localStorage.getItem('playback_prefs_p_d') ?? '')).toEqual(prefs);
+    });
+});
+
+describe('whether title pages show logos on this device', () => {
+    it('follow what the server last sent for the profile and device, as on from a server that sends none', () => {
+        const server = { bitrate: 20, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, volumeStepPercent: 2, autoPlayTrailers: true };
+        storePlaybackPrefs('p', 'd', storedPlaybackPrefsOf({ ...server, titleLogos: false }));
+
+        expect(readTitleLogos('p', 'd')).toBe(false);
+        expect(readTitleLogos('other', 'd')).toBe(true);
+        expect(storedPlaybackPrefsOf(server).titleLogos).toBe(true);
+    });
+
+    it('read as on before anything is saved, from an older build, or from a broken value', () => {
+        expect(readTitleLogos('p', 'd')).toBe(true);
+
+        localStorage.setItem('playback_prefs_p_d', '{"bitrate":20}');
+        expect(readTitleLogos('p', 'd')).toBe(true);
+
+        localStorage.setItem('playback_prefs_p_d', '{not json');
+        expect(readTitleLogos('p', 'd')).toBe(true);
     });
 });
 

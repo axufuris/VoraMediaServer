@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261219220000_ChangesSinceInitial")]
+    [Migration("20261220035233_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -3259,6 +3259,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("DeviceDefaultSoundOnNavOpen")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("DeviceDefaultTitleLogos")
                         .HasColumnType("boolean");
 
                     b.Property<int>("DeviceDefaultVolumeStepPercent")

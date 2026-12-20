@@ -15,6 +15,7 @@ export interface ClientPlaybackSettings {
     confirmExit: boolean;
     autoPlayTrailers: boolean;
     continueWatchingTiles?: ContinueWatchingTiles;
+    titleLogos?: boolean;
 }
 
 export interface ClientSettingsBlobs {
