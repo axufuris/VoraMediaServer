@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { AccountRequestApproval } from '../Discovery/requestApprovalService';
 
 // What an account can reach, as an account, a template and the access editor hold it.
 export interface AccessGrant {
@@ -7,7 +8,7 @@ export interface AccessGrant {
     hasAllIptvAccess: boolean;
     allowedIptvPlaylistIds: string[];
     canRequestMedia: boolean;
-    autoApproveRequests: boolean;
+    requestApproval: AccountRequestApproval;
     enableAiRecommendations: boolean;
     canRecordLiveTv: boolean;
     dvrStorageQuotaBytes: number;

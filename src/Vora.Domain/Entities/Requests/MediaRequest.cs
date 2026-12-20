@@ -15,6 +15,12 @@ public class MediaRequest
 
     public RequestStatus Status { get; set; } = RequestStatus.Pending;
 
+    public bool AutoApproved { get; set; }
+    public List<string> ApprovalReasons { get; set; } = new();
+    public List<string> ApprovalNotes { get; set; } = new();
+    public int? MissingEpisodes { get; set; }
+    public int? MissingSeasons { get; set; }
+
     public DateOnly? ExpectedReleaseDate { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }

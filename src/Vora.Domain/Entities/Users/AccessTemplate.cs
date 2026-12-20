@@ -1,3 +1,5 @@
+using Vora.Domain.Enums;
+
 namespace Vora.Domain.Entities.Users;
 
 public class AccessTemplate
@@ -16,7 +18,7 @@ public class AccessTemplate
     public List<Guid> AllowedIptvPlaylistIds { get; set; } = new();
 
     public bool CanRequestMedia { get; set; }
-    public bool AutoApproveRequests { get; set; }
+    public AccountRequestApproval RequestApproval { get; set; }
     public bool EnableAiRecommendations { get; set; }
 
     public bool CanRecordLiveTv { get; set; }
@@ -34,7 +36,7 @@ public class AccessTemplate
         user.HasAllIptvAccess = HasAllIptvAccess;
         user.AllowedIptvPlaylistIds = new List<Guid>(AllowedIptvPlaylistIds);
         user.CanRequestMedia = CanRequestMedia;
-        user.AutoApproveRequests = AutoApproveRequests;
+        user.RequestApproval = RequestApproval;
         user.EnableAiRecommendations = EnableAiRecommendations;
         user.CanRecordLiveTv = CanRecordLiveTv;
         user.DvrStorageQuotaBytes = DvrStorageQuotaBytes;

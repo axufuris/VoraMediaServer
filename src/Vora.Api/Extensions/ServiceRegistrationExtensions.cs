@@ -45,6 +45,7 @@ using Vora.Application.Posters;
 using Vora.Application.Providers;
 using Vora.Application.Recommendations;
 using Vora.Application.Requests;
+using Vora.Application.Requests.Approval;
 using Vora.Application.Search;
 using Vora.Application.Settings;
 using Vora.Application.SmartLists;
@@ -635,6 +636,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IForYouRebuildQueue, ForYouRebuildQueue>();
         services.AddScoped<IRemoteAccessManager, RemoteAccessManager>();
         services.AddSingleton<ReachabilityProbe>();
+        services.AddScoped<IRequestApprovalManager, RequestApprovalManager>();
         services.AddScoped<IRequestManager, RequestManager>();
         services.AddScoped<ISearchManager, SearchManager>();
         services.AddScoped<ILiveTvSearch, LiveTvSearch>();

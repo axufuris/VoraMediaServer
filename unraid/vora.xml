@@ -13,7 +13,7 @@
   <Category>MediaServer:Video MediaApp:Video</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <TemplateURL/>
-  <Icon>https://getvora.net/vora-icon-512.png</Icon>
+  <Icon>https://raw.githubusercontent.com/axufuris/VoraMediaServer/main/images/shared-vora-icon-512-icon.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>

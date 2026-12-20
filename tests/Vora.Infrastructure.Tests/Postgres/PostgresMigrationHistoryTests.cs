@@ -6,6 +6,7 @@ using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Podcasts;
+using Vora.Domain.Entities.Requests;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.SmartLists;
 using Vora.Domain.Entities.Streaming;
@@ -2647,5 +2648,60 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using var again = legacy.NewContext();
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultTitleLogos.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_database_on_the_title_logos_migration_gains_request_approval_with_auto_approve_kept()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var automaticId = Guid.NewGuid();
+        var queuedId = Guid.NewGuid();
+        var templateId = Guid.NewGuid();
+        var requestId = Guid.NewGuid();
+        await legacy.BuildTitleLogosStateAsync(async db =>
+        {
+            db.Users.Add(new User { Id = automaticId, Email = "auto@example.test", DisplayName = "Auto", CanRequestMedia = true });
+            db.Users.Add(new User { Id = queuedId, Email = "queued@example.test", DisplayName = "Queued", CanRequestMedia = true });
+            db.AccessTemplates.Add(new AccessTemplate { Id = templateId, Name = "Trusted", CanRequestMedia = true });
+            db.MediaRequests.Add(new MediaRequest { Id = requestId, ExternalId = "1396", Type = "TvShow", Title = "Breaking Bad", ProviderId = "tmdb_discovery" });
+            await db.SaveChangesAsync(cancellationToken);
+        }, async db =>
+        {
+            await db.Database.ExecuteSqlAsync($"UPDATE \"Users\" SET \"AutoApproveRequests\" = TRUE WHERE \"Id\" = {automaticId}", cancellationToken);
+            await db.Database.ExecuteSqlAsync($"UPDATE \"AccessTemplates\" SET \"AutoApproveRequests\" = TRUE WHERE \"Id\" = {templateId}", cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "Users", cancellationToken)).Should().Contain("AutoApproveRequests").And.NotContain("RequestApproval");
+            (await ColumnsAsync(before, "MediaRequests", cancellationToken)).Should().NotContain("ApprovalReasons");
+            (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("RequestApprovalMode");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await ColumnsAsync(after, "Users", cancellationToken)).Should().NotContain("AutoApproveRequests");
+            (await ColumnsAsync(after, "AccessTemplates", cancellationToken)).Should().NotContain("AutoApproveRequests");
+            (await after.Users.AsNoTracking().SingleAsync(u => u.Id == automaticId, cancellationToken)).RequestApproval.Should().Be(AccountRequestApproval.Automatic);
+            (await after.Users.AsNoTracking().SingleAsync(u => u.Id == queuedId, cancellationToken)).RequestApproval.Should().Be(AccountRequestApproval.ServerDefault);
+            (await after.AccessTemplates.AsNoTracking().SingleAsync(cancellationToken)).RequestApproval.Should().Be(AccountRequestApproval.Automatic);
+
+            var request = await after.MediaRequests.AsNoTracking().SingleAsync(r => r.Id == requestId, cancellationToken);
+            request.AutoApproved.Should().BeFalse();
+            request.ApprovalReasons.Should().BeEmpty();
+            request.MissingEpisodes.Should().BeNull();
+
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.Users.AsNoTracking().SingleAsync(u => u.Id == automaticId, cancellationToken)).RequestApproval.Should().Be(AccountRequestApproval.Automatic);
     }
 }

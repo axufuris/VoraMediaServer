@@ -4,6 +4,7 @@ using Vora.Api.Extensions;
 using Vora.Application.Auth;
 using Vora.Application.Users;
 using Vora.Application.Users.ViewModels;
+using Vora.Domain.Enums;
 
 namespace Vora.Api.Endpoints;
 
@@ -20,6 +21,7 @@ public class UpdateUserAccessDto
     public bool HasAllLibraryAccess { get; set; }
     public List<Guid> AllowedLibraryIds { get; set; } = new();
     public bool CanRequestMedia { get; set; }
+    public AccountRequestApproval? RequestApproval { get; set; }
     public bool AutoApproveRequests { get; set; }
     public bool EnableAiRecommendations { get; set; }
     public bool HasAllIptvAccess { get; set; }
@@ -244,6 +246,7 @@ public static class UserEndpoints
             request.HasAllLibraryAccess,
             request.AllowedLibraryIds,
             request.CanRequestMedia,
+            request.RequestApproval,
             request.AutoApproveRequests,
             request.EnableAiRecommendations,
             request.HasAllIptvAccess,

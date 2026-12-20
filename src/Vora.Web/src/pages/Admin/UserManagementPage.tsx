@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { userIdForServer } from '../../api/client';
+import { requestApprovalService, type RequestApprovalMode } from '../../api/Discovery/requestApprovalService';
 import { iptvAdminService, type IptvPlaylistVM } from '../../api/Iptv/iptvAdminService';
 import { libraryService, type LibrarySummary } from '../../api/Media/libraryService';
 import { accessTemplateService, type AccessGrant, type AccessTemplateVM, type SaveAccessTemplateRequest } from '../../api/Users/accessTemplateService';
@@ -58,6 +59,7 @@ export default function UserManagementPage() {
     const [libraries, setLibraries] = useState<LibrarySummary[]>([]);
     const [iptvPlaylists, setIptvPlaylists] = useState<IptvPlaylistVM[]>([]);
     const [templates, setTemplates] = useState<AccessTemplateVM[]>([]);
+    const [approvalMode, setApprovalMode] = useState<RequestApprovalMode | null>(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [invitationsKey, setInvitationsKey] = useState(0);
@@ -92,6 +94,14 @@ export default function UserManagementPage() {
     useEffect(() => {
         void loadData();
     }, [loadData]);
+
+    useEffect(() => {
+        let cancelled = false;
+        requestApprovalService.getSettings(serverId)
+            .then(settings => { if (!cancelled) setApprovalMode(settings.mode); })
+            .catch(() => { });
+        return () => { cancelled = true; };
+    }, [serverId]);
 
     const openUser = users.find(u => u.id === openUserId) ?? null;
 
@@ -310,6 +320,7 @@ export default function UserManagementPage() {
                     iptvPlaylists={iptvPlaylists}
                     templates={templates}
                     serverId={serverId}
+                    serverApprovalMode={approvalMode}
                     isSelf={openUser.id === currentAccountId}
                     busy={busy}
                     escapeCloses={!childModalOpen}

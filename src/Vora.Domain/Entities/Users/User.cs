@@ -1,3 +1,5 @@
+using Vora.Domain.Enums;
+
 namespace Vora.Domain.Entities.Users;
 
 public class User
@@ -25,7 +27,8 @@ public class User
     public List<Guid> AllowedIptvPlaylistIds { get; set; } = new();
 
     public bool CanRequestMedia { get; set; } = true;
-    public bool AutoApproveRequests { get; set; }
+    public AccountRequestApproval RequestApproval { get; set; }
+    public string? RequestApprovalRules { get; set; }
     public bool EnableAiRecommendations { get; set; }
     public bool EmailNotifyOnRequestAvailable { get; set; } = true;
 

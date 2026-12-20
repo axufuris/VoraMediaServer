@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Caching.Memory;
+﻿using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Vora.Application.Auth;
@@ -29,7 +29,7 @@ public class NewAccountAccessTemplateTests
         AllowedLibraryIds = [Guid.NewGuid()],
         HasAllIptvAccess = false,
         CanRequestMedia = true,
-        AutoApproveRequests = true,
+        RequestApproval = AccountRequestApproval.Conditional,
         CanTimeshiftIptv = true
     };
 
@@ -56,7 +56,7 @@ public class NewAccountAccessTemplateTests
         user.AllowedLibraryIds.Should().Equal(_kids.AllowedLibraryIds);
         user.HasAllIptvAccess.Should().BeFalse();
         user.CanRequestMedia.Should().BeTrue();
-        user.AutoApproveRequests.Should().BeTrue();
+        user.RequestApproval.Should().Be(AccountRequestApproval.Conditional);
         user.CanTimeshiftIptv.Should().BeTrue();
     }
 

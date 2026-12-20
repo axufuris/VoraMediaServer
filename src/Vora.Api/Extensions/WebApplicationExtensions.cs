@@ -154,6 +154,7 @@ public static class WebApplicationExtensions
         app.MapProviderEndpoints();
         app.MapRecommendationEndpoints();
         app.MapRemoteAccessEndpoints();
+        app.MapRequestApprovalEndpoints();
         app.MapRequestEndpoints();
         app.MapSearchEndpoints();
         app.MapSettingsEndpoints();

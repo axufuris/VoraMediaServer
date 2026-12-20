@@ -6,7 +6,8 @@ import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/Me
 import CastRow from '../../../components/Client/Primitives/CastRow';
 import VideoCard from '../../../components/Client/Primitives/VideoCard';
 import DetailHero, { HeroChip, HeroCredits } from '../../../components/Client/Primitives/DetailHero';
-import { watchlistService } from '../../../api/Watchlist/watchlistService';
+import { watchlistService, type WatchlistRequestOutcome } from '../../../api/Watchlist/watchlistService';
+import { useActionToast } from '../../../components/Admin/Primitives/ActionToast';
 import { useWatchlistUpdated } from '../../../hooks/useWatchlistUpdated';
 import RatingBadge from '../../../components/Client/Primitives/RatingBadge';
 import TrailerOverlay from '../../../components/Client/Primitives/TrailerOverlay';
@@ -16,8 +17,16 @@ import { profileIdForServer } from '../../../api/client';
 import { formatRuntime } from '../../../utils/formatRuntime';
 import { formatDate } from '../../../utils/serverTime';
 
+function addedMessage(request: WatchlistRequestOutcome): string {
+    if (request.requestStatus === 'Pending') return 'Added to watchlist · Awaiting administrator approval';
+    if (request.requestStatus === 'Available') return 'Added to watchlist · Already in the library';
+    if (request.autoApproved) return 'Added to watchlist · Automatically approved';
+    return 'Added to watchlist · Requested';
+}
+
 export default function DiscoveryDetailsPage() {
     const dialog = useDialog();
+    const { toast, showToast } = useActionToast();
     const { serverId, providerId, type, externalId } = useParams<{ serverId?: string, providerId: string, type: string, externalId: string }>();
     const navigate = useNavigate();
 
@@ -139,7 +148,7 @@ export default function DiscoveryDetailsPage() {
             : details.releaseDate;
 
         try {
-            const next = await watchlistService.toggle(
+            const { inWatchlist: next, request } = await watchlistService.toggleWithRequest(
                 { externalId: details.externalId, providerId: details.providerId },
                 {
                     type: details.type,
@@ -153,6 +162,10 @@ export default function DiscoveryDetailsPage() {
                 serverId
             );
             setInWatchlist(next);
+            if (next && request) {
+                setRequestStatus(request.requestStatus);
+                showToast(addedMessage(request));
+            }
         } catch {
             await dialog.alert("Failed to update watchlist.");
         }
@@ -319,6 +332,7 @@ export default function DiscoveryDetailsPage() {
                 trailer={playingTrailer ? { name: playingTrailer.name, url: playingTrailer.url } : null}
                 onClose={() => setPlayingTrailer(null)}
             />
+            {toast}
         </>
     );
 }

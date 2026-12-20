@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
+using Vora.Application.Requests.Approval;
 using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Users.AccessTemplates;
@@ -143,7 +144,7 @@ public sealed class AccessTemplateManager(
         t.HasAllIptvAccess,
         string.Join(',', t.AllowedIptvPlaylistIds.Order()),
         t.CanRequestMedia,
-        t.AutoApproveRequests,
+        t.RequestApproval,
         t.EnableAiRecommendations,
         t.CanRecordLiveTv,
         t.DvrStorageQuotaBytes,
@@ -188,7 +189,7 @@ public sealed class AccessTemplateManager(
         template.HasAllIptvAccess = request.HasAllIptvAccess;
         template.AllowedIptvPlaylistIds = request.HasAllIptvAccess ? new List<Guid>() : (request.AllowedIptvPlaylistIds ?? new List<Guid>()).Distinct().ToList();
         template.CanRequestMedia = request.CanRequestMedia;
-        template.AutoApproveRequests = request.AutoApproveRequests;
+        template.RequestApproval = AccountRequestApprovals.Resolve(request.RequestApproval, request.AutoApproveRequests, template.RequestApproval);
         template.EnableAiRecommendations = request.EnableAiRecommendations;
         template.CanRecordLiveTv = request.CanRecordLiveTv;
         template.DvrStorageQuotaBytes = request.DvrStorageQuotaBytes;
