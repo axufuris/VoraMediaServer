@@ -62,6 +62,7 @@ export default function NowPlayingFullscreen() {
         if (!element || queueScrolledToCurrent.current) return;
         queueScrolledToCurrent.current = true;
         element.scrollIntoView?.({ block: 'center' });
+        element.focus({ preventScroll: true });
     }, []);
     const dialog = useDialog();
     const queuedSongIds = useMemo(() => queue.filter(item => item.playbackContextType === 'Music').map(item => item.id), [queue]);

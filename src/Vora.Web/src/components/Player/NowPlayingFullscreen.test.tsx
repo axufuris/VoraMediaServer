@@ -325,7 +325,7 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         expect(within(other).queryByRole('img')).not.toBeInTheDocument();
     });
 
-    it('scrolls the queue to the playing song each time it opens', () => {
+    it('scrolls the queue to the playing song and focuses it each time it opens', () => {
         getTrackLyrics.mockResolvedValue(null);
         const scrolled: Element[] = [];
         const scrollIntoView = vi.fn(function (this: Element) { scrolled.push(this); });
@@ -337,6 +337,7 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         fireEvent.click(queueButton);
         expect(scrollIntoView).toHaveBeenCalledTimes(1);
         expect(scrolled[0]).toBe(screen.getByRole('button', { name: /Carousel/ }));
+        expect(screen.getByRole('button', { name: /Carousel/ })).toHaveFocus();
 
         fireEvent.click(queueButton);
         fireEvent.click(queueButton);
