@@ -228,11 +228,12 @@ public partial class MediaRepository : IMediaRepository
     {
         var trimmed = showFolder.TrimEnd('/', '\\');
         if (trimmed.Length == 0) return null;
-        var prefix = trimmed + Path.DirectorySeparatorChar;
+        var slashed = trimmed + "/";
+        var backslashed = trimmed + "\\";
 
         var shows = await _context.Set<Episode>()
             .AsNoTracking()
-            .Where(e => e.LibraryId == libraryId && e.MediaParts.Any(p => p.FilePath.StartsWith(prefix)))
+            .Where(e => e.LibraryId == libraryId && e.MediaParts.Any(p => p.FilePath.StartsWith(slashed) || p.FilePath.StartsWith(backslashed)))
             .Select(e => e.Season.TvShowId)
             .Distinct()
             .OrderBy(id => id)
