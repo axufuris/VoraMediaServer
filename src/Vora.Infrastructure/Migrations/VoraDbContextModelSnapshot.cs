@@ -1125,6 +1125,12 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<int>("MinimumCollectionSize")
                         .HasColumnType("integer");
 
+                    b.Property<string>("MoreRatingProviderIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValueSql("'[]'");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -1981,6 +1987,12 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<DateTime?>("MissingSince")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MoreRatings")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValueSql("'[]'");
 
                     b.Property<DateTime?>("OnlineMarkersCheckedAt")
                         .HasColumnType("timestamp with time zone");

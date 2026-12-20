@@ -206,7 +206,7 @@ public class MetadataManager : IMetadataManager
 
     private async Task RefreshLibraryEpisodeRatingsAsync(Guid libraryId, bool forceOverride, DateTime? checkedBefore, IReadOnlySet<string> switchedOff, CancellationToken cancellationToken)
     {
-        var episodes = await _repository.GetEpisodeIdsToRateAsync(libraryId, missingOnly: !forceOverride, checkedBefore, switchedOff);
+        var episodes = await _repository.GetEpisodeIdsToRateAsync(libraryId, missingOnly: !forceOverride, checkedBefore, switchedOff, _fetchService.RatingSourceNames);
         if (episodes.Count == 0) return;
 
         var shows = episodes.GroupBy(episode => episode.ShowId).ToList();
@@ -478,11 +478,15 @@ public class MetadataManager : IMetadataManager
             var ratingsInMetadata = _fetchService.GetRatingsInMetadata(item, textFetch.Metadata, textFetch.ProviderId);
             var artwork = await _fetchService.GetArtworkAsync(item);
             updatedSecondary = await _mappingService.ApplySecondaryDataAsync(item, ratingsInMetadata, artwork, forceOverride);
+            var moreInMetadata = _fetchService.GetMoreRatingsInMetadata(item, textFetch.Metadata, textFetch.ProviderId);
+            updatedSecondary |= await _mappingService.ApplyMoreRatingsAsync(item, moreInMetadata, forceOverride);
         }
         else if (withRatingsAndArtwork)
         {
             var secondaryFetch = await _fetchService.GetSecondaryDataAsync(item, forceOverride);
             updatedSecondary = await _mappingService.ApplySecondaryDataAsync(item, secondaryFetch.Ratings, secondaryFetch.Artwork, forceOverride);
+            var more = await _fetchService.GetMoreRatingsAsync(item);
+            updatedSecondary |= await _mappingService.ApplyMoreRatingsAsync(item, more, forceOverride);
         }
 
         if (updatedSecondary)
@@ -560,6 +564,8 @@ public class MetadataManager : IMetadataManager
         var ratingsData = await _fetchService.GetRatingsAsync(item);
 
         var updated = await _mappingService.ApplyRatingsAsync(item, ratingsData, forceOverride);
+        var more = await _fetchService.GetMoreRatingsAsync(item);
+        updated |= await _mappingService.ApplyMoreRatingsAsync(item, more, forceOverride);
 
         // Stamp "checked" only when every configured provider that's switched on was
         // actually consulted this pass. FetchRatingsDataAsync returns a null slot name when a provider
@@ -570,7 +576,7 @@ public class MetadataManager : IMetadataManager
         var (wants1, wants2) = item.Library == null ? (false, false) : await _fetchService.WantedRatingSlotsAsync(item.Library);
         var consulted1 = !wants1 || ratingsData.Name1 != null;
         var consulted2 = !wants2 || ratingsData.Name2 != null;
-        if (consulted1 && consulted2)
+        if (consulted1 && consulted2 && !more.Any(score => score.NeedsAskingAgain))
         {
             item.RatingsCheckedAt = DateTime.UtcNow;
             updated = true;

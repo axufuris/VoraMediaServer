@@ -20,6 +20,7 @@ public class MediaLibrary
     public string? ArtworkProviderId { get; set; }
     public string? ThirdPartyRating1ProviderId { get; set; }
     public string? ThirdPartyRating2ProviderId { get; set; }
+    public List<string> MoreRatingProviderIds { get; set; } = new();
 
     public LocalMetadataMode LocalMetadataMode { get; set; } = LocalMetadataMode.Off;
     public bool PreferLocalArtwork { get; set; }

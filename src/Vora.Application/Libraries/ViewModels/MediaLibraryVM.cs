@@ -24,6 +24,7 @@ public class MediaLibraryVM
     public bool EnablePreviewDetection { get; set; }
     public string? ThirdPartyRating1ProviderId { get; set; }
     public string? ThirdPartyRating2ProviderId { get; set; }
+    public List<string> MoreRatingProviderIds { get; set; } = [];
     public string? ArtworkProviderId { get; set; }
     public int LocalMetadataMode { get; set; }
     public bool PreferLocalArtwork { get; set; }
@@ -66,6 +67,7 @@ public class MediaLibraryVM
             MinimumCollectionSize = l.MinimumCollectionSize,
             ThirdPartyRating1ProviderId = l.ThirdPartyRating1ProviderId,
             ThirdPartyRating2ProviderId = l.ThirdPartyRating2ProviderId,
+            MoreRatingProviderIds = l.MoreRatingProviderIds,
             ArtworkProviderId = l.ArtworkProviderId,
             LocalMetadataMode = (int)l.LocalMetadataMode,
             PreferLocalArtwork = l.PreferLocalArtwork,

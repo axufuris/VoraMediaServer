@@ -26,6 +26,8 @@ public interface IMetadataFetchService
     (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) GetStoredSeasonRatings(MediaLibrary library, StoredSeasonRatings season);
     Task<bool> CanAskRatingsProvidersAsync(MediaLibrary library);
     Task<(bool Slot1, bool Slot2)> WantedRatingSlotsAsync(MediaLibrary library);
+    Task<FetchedScore[]> GetMoreRatingsAsync(MediaItem item, CancellationToken cancellationToken = default);
+    FetchedScore[] GetMoreRatingsInMetadata(MediaItem item, MetadataResult? metadata, string metadataProviderId);
     Task<IReadOnlySet<string>> SwitchedOffRatingsProvidersAsync();
     IReadOnlyDictionary<string, string> RatingSourceNames { get; }
 }
@@ -399,7 +401,62 @@ public class MetadataFetchService : IMetadataFetchService
     public async Task<bool> CanAskRatingsProvidersAsync(MediaLibrary library)
     {
         var (provider1, provider2) = await SwitchedOnRatingsProvidersOfAsync(library);
-        return provider1?.IsCurrentlyAvailable == true || provider2?.IsCurrentlyAvailable == true;
+        if (provider1?.IsCurrentlyAvailable == true || provider2?.IsCurrentlyAvailable == true) return true;
+
+        foreach (var provider in MoreRatingsProvidersOf(library))
+        {
+            if (provider.IsCurrentlyAvailable && await _settings.IsPluginOnAsync(provider.Id)) return true;
+        }
+        return false;
+    }
+
+    public async Task<FetchedScore[]> GetMoreRatingsAsync(MediaItem item, CancellationToken cancellationToken = default)
+    {
+        if (item.Library == null || StaysLocal(item)) return [];
+
+        var slots = new List<Task<FetchedScore>>();
+        foreach (var provider in MoreRatingsProvidersOf(item.Library))
+        {
+            var stored = item.MoreRatings.FirstOrDefault(score => score.Name == provider.RatingSourceName);
+            slots.Add(FetchMoreSlotAsync(item, provider, stored, cancellationToken));
+        }
+
+        return await Task.WhenAll(slots);
+    }
+
+    private async Task<FetchedScore> FetchMoreSlotAsync(MediaItem item, IRatingsProvider provider, ThirdPartyScore? stored, CancellationToken cancellationToken)
+    {
+        if (!await _settings.IsPluginOnAsync(provider.Id)) return FetchedScore.SwitchedOff(provider.RatingSourceName);
+
+        var (rating, name) = await FetchSlotAsync(item, provider, stored?.Value, stored?.Name, cancellationToken);
+        return name == null ? FetchedScore.NotAsked(provider.RatingSourceName) : FetchedScore.Asked(name, rating);
+    }
+
+    public FetchedScore[] GetMoreRatingsInMetadata(MediaItem item, MetadataResult? metadata, string metadataProviderId)
+    {
+        if (item.Library == null || metadata == null || StaysLocal(item)) return [];
+
+        var score = metadata.Rating is > 0 ? metadata.Rating : null;
+        return MoreRatingsProvidersOf(item.Library)
+            .Select(provider => SourceCarriedBy(provider, metadataProviderId) is { } carried
+                ? FetchedScore.Asked(carried, score)
+                : FetchedScore.NotAsked(provider.RatingSourceName))
+            .ToArray();
+    }
+
+    private List<IRatingsProvider> MoreRatingsProvidersOf(MediaLibrary library)
+    {
+        var (provider1, provider2) = RatingsProvidersOf(library);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        if (provider1 != null) taken.Add(provider1.RatingSourceName);
+        if (provider2 != null) taken.Add(provider2.RatingSourceName);
+
+        var providers = new List<IRatingsProvider>();
+        foreach (var providerId in library.MoreRatingProviderIds)
+        {
+            if (RatingsProvider(providerId) is { } provider && taken.Add(provider.RatingSourceName)) providers.Add(provider);
+        }
+        return providers;
     }
 
     public async Task<(bool Slot1, bool Slot2)> WantedRatingSlotsAsync(MediaLibrary library) =>

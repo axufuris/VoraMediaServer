@@ -763,11 +763,19 @@ CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_ChannelId"" ON ""ProgramReminde
 CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_EndTime"" ON ""ProgramReminders"" (""EndTime"");
 CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_NotifiedAt_StartTime"" ON ""ProgramReminders"" (""NotifiedAt"", ""StartTime"");
 CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ProgramReminders_ProfileId_ChannelId_StartTime"" ON ""ProgramReminders"" (""ProfileId"", ""ChannelId"", ""StartTime"");");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""MoreRatingProviderIds"" text NOT NULL DEFAULT '[]';
+ALTER TABLE ""MediaItems"" ADD COLUMN IF NOT EXISTS ""MoreRatings"" text NOT NULL DEFAULT '[]';");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaItems"" DROP COLUMN IF EXISTS ""MoreRatings"";
+ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""MoreRatingProviderIds"";");
+
             migrationBuilder.Sql(@"
 DROP TABLE IF EXISTS ""ProgramReminders"";");
 

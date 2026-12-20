@@ -17,6 +17,7 @@ public class OverlayMediaDto
     public decimal? ThirdPartyRating1 { get; set; }
     public string? ThirdPartyRating2Name { get; set; }
     public decimal? ThirdPartyRating2 { get; set; }
+    public List<OverlayRatingDto> MoreRatings { get; set; } = new();
 
     public string? PosterUrl { get; set; }
     public string? OriginalPosterUrl { get; set; }

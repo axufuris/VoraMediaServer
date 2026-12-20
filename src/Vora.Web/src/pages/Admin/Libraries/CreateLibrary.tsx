@@ -11,6 +11,7 @@ import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathInput';
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
+import RatingProvidersField from '../../../components/Admin/Libraries/RatingProvidersField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import { looksOnline } from '../../../components/Admin/Libraries/markerSources';
@@ -62,6 +63,7 @@ export default function CreateLibrary() {
         metadataProviderId: 'tmdb_metadata',
         thirdPartyRating1ProviderId: 'omdb_imdb',
         thirdPartyRating2ProviderId: 'mdblist_rotten_tomatoes',
+        moreRatingProviderIds: [],
         artworkProviderId: 'tmdb_artwork',
         enableRealTimeWatching: true,
         findExtras: true,
@@ -131,16 +133,19 @@ export default function CreateLibrary() {
             updates.metadataProviderId = 'tmdb_metadata';
             updates.thirdPartyRating1ProviderId = 'omdb_imdb';
             updates.thirdPartyRating2ProviderId = 'mdblist_rotten_tomatoes';
+            updates.moreRatingProviderIds = [];
             updates.artworkProviderId = 'tmdb_artwork';
         } else if (newType === 2) {
             updates.metadataProviderId = 'tvdb_metadata';
             updates.thirdPartyRating1ProviderId = 'omdb_imdb';
             updates.thirdPartyRating2ProviderId = 'mdblist_rotten_tomatoes';
+            updates.moreRatingProviderIds = [];
             updates.artworkProviderId = 'tvdb_artwork';
         } else if (newType === 3 || newType === 4) {
             updates.metadataProviderId = 'local_metadata';
             updates.thirdPartyRating1ProviderId = '';
             updates.thirdPartyRating2ProviderId = '';
+            updates.moreRatingProviderIds = [];
             updates.artworkProviderId = '';
         }
 
@@ -254,30 +259,11 @@ export default function CreateLibrary() {
                     </div>
 
                     {showVideoOptions && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                                <FieldLabel>Third Party Rating 1</FieldLabel>
-                                <select
-                                    value={library.thirdPartyRating1ProviderId || ''}
-                                    onChange={e => handleChange('thirdPartyRating1ProviderId', e.target.value)}
-                                    className="vora-input cursor-pointer"
-                                >
-                                    <option value="">None</option>
-                                    {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </select>
-                            </div>
-                            <div>
-                                <FieldLabel>Third Party Rating 2</FieldLabel>
-                                <select
-                                    value={library.thirdPartyRating2ProviderId || ''}
-                                    onChange={e => handleChange('thirdPartyRating2ProviderId', e.target.value)}
-                                    className="vora-input cursor-pointer"
-                                >
-                                    <option value="">None</option>
-                                    {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </select>
-                            </div>
-                        </div>
+                        <RatingProvidersField
+                            value={library}
+                            providers={availableRatingProviders}
+                            onChange={fields => setLibrary(prev => ({ ...prev, ...fields }))}
+                        />
                     )}
 
                     <div>

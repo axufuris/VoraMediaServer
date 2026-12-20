@@ -8,6 +8,7 @@ import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathI
 import { useDialog } from '../../../dialogs';
 import { libraryHasVideoContent } from '../../../utils/libraryTypes';
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
+import RatingProvidersField from '../../../components/Admin/Libraries/RatingProvidersField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
@@ -544,30 +545,11 @@ export default function ManageLibrary() {
                     </div>
 
                     {showVideoOptions && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                                <FieldLabel>Third Party Rating 1</FieldLabel>
-                                <select
-                                    value={library.thirdPartyRating1ProviderId || ''}
-                                    onChange={e => handleChange('thirdPartyRating1ProviderId', e.target.value)}
-                                    className="vora-input cursor-pointer"
-                                >
-                                    <option value="">None</option>
-                                    {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </select>
-                            </div>
-                            <div>
-                                <FieldLabel>Third Party Rating 2</FieldLabel>
-                                <select
-                                    value={library.thirdPartyRating2ProviderId || ''}
-                                    onChange={e => handleChange('thirdPartyRating2ProviderId', e.target.value)}
-                                    className="vora-input cursor-pointer"
-                                >
-                                    <option value="">None</option>
-                                    {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </select>
-                            </div>
-                        </div>
+                        <RatingProvidersField
+                            value={library}
+                            providers={availableRatingProviders}
+                            onChange={fields => setLibrary({ ...library, ...fields })}
+                        />
                     )}
 
                     <div>

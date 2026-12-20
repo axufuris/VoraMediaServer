@@ -23,11 +23,15 @@ import { profileService, type LibrarySortVM } from '../../api/Users/profileServi
 import {
     activeProfileId,
     HOME_VIDEO_SORT_LABELS,
+    isRatingSortKey,
+    ratingNameOfSortKey,
+    ratingSortKey,
     rememberLibrarySort,
     SORT_KEYS,
     SORT_LABELS,
     startingLibrarySort,
     type LibrarySort,
+    type LibrarySortKey,
     type SortDir,
     type SortKey,
 } from '../../utils/librarySort';
@@ -55,6 +59,18 @@ const FILTER_CATEGORY_LABELS: Record<FilterCategory, string> = {
 };
 
 const RESOLUTION_ORDER = ['8K', '4K', '2160p', '1080p', '720p', '576p', '480p', 'SD'];
+function ratingNamed(item: LibraryItem, name: string): number | undefined {
+    return item.moreRatings?.find(rating => rating.name === name)?.value;
+}
+
+function moreRatingNames(items: LibraryItem[]): string[] {
+    const names: string[] = [];
+    items.forEach(item => item.moreRatings?.forEach(rating => {
+        if (!names.includes(rating.name)) names.push(rating.name);
+    }));
+    return names;
+}
+
 function resolutionRank(res: string | undefined): number {
     if (!res) return -1;
     const r = res.toUpperCase();
@@ -104,11 +120,12 @@ function LibraryToolbar({
     filterValues,
     filterSubmenu, onFilterSubmenuChange,
     sortLabels,
+    ratingNames,
 }: {
     filter: Filter;
     onFilterChange: (f: Filter) => void;
-    sortBy: SortKey;
-    onSortByChange: (s: SortKey) => void;
+    sortBy: LibrarySortKey;
+    onSortByChange: (s: LibrarySortKey) => void;
     sortDir: SortDir;
     onSortDirToggle: () => void;
     count: number;
@@ -121,6 +138,7 @@ function LibraryToolbar({
     filterSubmenu: FilterCategory | null;
     onFilterSubmenuChange: (c: FilterCategory | null) => void;
     sortLabels: Record<SortKey, string>;
+    ratingNames: string[];
 }) {
     const pillBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium cursor-pointer transition-colors";
     const pillStyle: React.CSSProperties = {
@@ -135,7 +153,8 @@ function LibraryToolbar({
     };
     const presetOptions: FilterPreset[] = ['all', 'unwatched', 'inProgress', 'watched'];
     const categoryOptions: FilterCategory[] = ['genre', 'network', 'year', 'decade', 'contentRating'];
-    const sortOptions = SORT_KEYS;
+    const sortOptions: LibrarySortKey[] = [...SORT_KEYS, ...ratingNames.map(ratingSortKey)];
+    const labelOf = (key: LibrarySortKey) => (isRatingSortKey(key) ? ratingNameOfSortKey(key) : sortLabels[key]);
 
     const isPresetActive = (p: FilterPreset) => filter.kind === 'preset' && filter.preset === p;
     const isCategoryValueActive = (cat: FilterCategory, value: string) =>
@@ -223,7 +242,7 @@ function LibraryToolbar({
 
             <div className="relative inline-block">
                 <button type="button" className={pillBase} style={pillStyle} onClick={onToggleSortMenu}>
-                    {sortLabels[sortBy]}
+                    {labelOf(sortBy)}
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z" /></svg>
                 </button>
                 {showSortMenu && (
@@ -239,7 +258,7 @@ function LibraryToolbar({
                                         className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-sm vora-row-interactive"
                                         style={{ color: sortBy === opt ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}
                                     >
-                                        <span>{sortLabels[opt]}</span>
+                                        <span>{labelOf(opt)}</span>
                                         {sortBy === opt && (
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                                         )}
@@ -444,7 +463,7 @@ export default function LibraryPage() {
     );
     const [chosenSort, setChosenSort] = useState<{ libraryId: string; sort: LibrarySort } | null>(null);
     const sort = chosenSort && chosenSort.libraryId === id ? chosenSort.sort : startingSort;
-    const sortBy: SortKey = sort?.sortBy ?? 'title';
+    const sortBy: LibrarySortKey = sort?.sortBy ?? 'title';
     const sortDir: SortDir = sort?.sortDir ?? 'asc';
     const chooseSort = (next: LibrarySort) => {
         if (!id) return;
@@ -605,11 +624,19 @@ export default function LibraryPage() {
                 case 'resolution':
                     cmp = resolutionRank(a.resolution) - resolutionRank(b.resolution);
                     break;
+                default:
+                    if (isRatingSortKey(sortBy)) {
+                        const name = ratingNameOfSortKey(sortBy);
+                        cmp = (ratingNamed(a, name) ?? -1) - (ratingNamed(b, name) ?? -1);
+                    }
+                    break;
             }
             return sortDir === 'asc' ? cmp : -cmp;
         });
         return arr;
     }, [items, filter, sortBy, sortDir]);
+
+    const ratingNames = useMemo(() => moreRatingNames(items), [items]);
 
     const groupedItems = useMemo(() => {
         const groups: Record<string, LibraryItem[]> = {};
@@ -784,6 +811,7 @@ export default function LibraryPage() {
                                 filterSubmenu={filterSubmenu}
                                 onFilterSubmenuChange={setFilterSubmenu}
                                 sortLabels={libraryType === 'HomeVideo' ? HOME_VIDEO_SORT_LABELS : SORT_LABELS}
+                                ratingNames={ratingNames}
                             />
                             {visibleItems.length === 0 ? (
                                 <EmptyState

@@ -34,11 +34,15 @@ public class MediaDetailsVM
     public string? ThirdPartyRating1Name { get; set; }
     public decimal? ThirdPartyRating2 { get; set; }
     public string? ThirdPartyRating2Name { get; set; }
+    public List<ThirdPartyScoreVM> MoreRatings { get; set; } = new();
     public decimal? ServerAdminRating { get; set; }
     public decimal? MyRating { get; set; }
 
     [JsonIgnore]
     public OverlayRatings? ShowRatings { get; set; }
+
+    [JsonIgnore]
+    public List<ThirdPartyScore> StoredMoreRatings { get; set; } = new();
 
     public bool IsPlayed { get; set; }
     public double? ResumePositionSeconds { get; set; }
@@ -104,6 +108,7 @@ public class MediaDetailsVM
             ThirdPartyRating1Name = item.ThirdPartyRating1Name,
             ThirdPartyRating2 = item.ThirdPartyRating2,
             ThirdPartyRating2Name = item.ThirdPartyRating2Name,
+            StoredMoreRatings = item.MoreRatings,
             ServerAdminRating = item.ServerAdminRating,
             ShowRatings = item is Season
                 ? new OverlayRatings(
@@ -111,7 +116,8 @@ public class MediaDetailsVM
                     ((Season)item).TvShow.ThirdPartyRating1Name,
                     ((Season)item).TvShow.ThirdPartyRating1,
                     ((Season)item).TvShow.ThirdPartyRating2Name,
-                    ((Season)item).TvShow.ThirdPartyRating2)
+                    ((Season)item).TvShow.ThirdPartyRating2,
+                    ((Season)item).TvShow.MoreRatings)
                 : null,
             NumberOfSeasons = item is TvShow ? ((TvShow)item).Seasons.Count(s => s.MissingSince == null) : (int?)null,
             SeasonNumber = item is Season ? ((Season)item).SeasonNumber :

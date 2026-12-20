@@ -120,13 +120,15 @@ public class MediaManager : IMediaManager
 
     private static void WithShowsRatings(MediaDetailsVM details)
     {
+        details.MoreRatings = ThirdPartyScoreVM.ListOf(details.StoredMoreRatings);
         if (details.ShowRatings is not { } show) return;
 
-        var own = new OverlayRatings(details.ServerAdminRating, details.ThirdPartyRating1Name, details.ThirdPartyRating1, details.ThirdPartyRating2Name, details.ThirdPartyRating2);
+        var own = new OverlayRatings(details.ServerAdminRating, details.ThirdPartyRating1Name, details.ThirdPartyRating1, details.ThirdPartyRating2Name, details.ThirdPartyRating2, details.StoredMoreRatings);
         var shown = own.OrShows(show);
         details.ServerAdminRating = shown.ServerAdminRating;
         (details.ThirdPartyRating1Name, details.ThirdPartyRating1) = (shown.Rating1Name, shown.Rating1);
         (details.ThirdPartyRating2Name, details.ThirdPartyRating2) = (shown.Rating2Name, shown.Rating2);
+        details.MoreRatings = ThirdPartyScoreVM.ListOf(shown.More);
     }
 
     public async Task<SeasonDetailsVM?> GetSeasonDetailsAsync(Guid seasonId)

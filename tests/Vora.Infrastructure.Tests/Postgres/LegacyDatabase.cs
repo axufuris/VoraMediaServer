@@ -1050,7 +1050,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
 
     private const string TablesSinceProfileSeven = """
         DROP TABLE IF EXISTS "ProgramReminders";
-        """;
+        """ + ColumnsSinceProgramReminders;
 
     public async Task BuildProfileSevenStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
@@ -1059,6 +1059,22 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await seed(db);
         await db.Database.ExecuteSqlRawAsync(TablesSinceProfileSeven, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ProfileSevenMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string ProgramRemindersMigration = "20261219014451_ChangesSinceInitial";
+
+    private const string ColumnsSinceProgramReminders = """
+        ALTER TABLE IF EXISTS "MediaItems" DROP COLUMN IF EXISTS "MoreRatings";
+        ALTER TABLE IF EXISTS "MediaLibraries" DROP COLUMN IF EXISTS "MoreRatingProviderIds";
+        """;
+
+    public async Task BuildProgramRemindersStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceProgramReminders, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, ProgramRemindersMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

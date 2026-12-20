@@ -84,6 +84,7 @@ public static class MetadataReset
             item.ThirdPartyRating2 = null;
             item.ThirdPartyRating2Name = null;
         });
+        Unless(item, nameof(item.MoreRatings), () => item.MoreRatings = []);
         item.RatingsCheckedAt = null;
 
         if (!IsUploaded(item.OriginalPosterUrl ?? item.PosterUrl, uploadedArtwork))

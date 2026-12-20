@@ -247,4 +247,26 @@ public class MediaRepositoryRatingsTargetTests
 
         titles.Should().BeEquivalentTo(library.Shows.Values.Select(show => show.Id));
     }
+
+    [Fact]
+    public async Task Targets_items_missing_a_rating_from_the_providers_after_the_first_two()
+    {
+        using var db = NewContext();
+        var libraryId = SeedLibrary(db, "tmdb_rating", null);
+        db.Set<MediaLibrary>().Local.Single(l => l.Id == libraryId).MoreRatingProviderIds = ["omdb_metacritic", "omdb_imdb"];
+        var complete = AddMovie(db, libraryId, "Complete", 7m, null);
+        complete.MoreRatings = [new ThirdPartyScore("Metacritic", 80m), new ThirdPartyScore("IMDb", 7.5m)];
+        var missingImdb = AddMovie(db, libraryId, "MissingImdb", 7m, null);
+        missingImdb.MoreRatings = [new ThirdPartyScore("Metacritic", 80m)];
+        var checkedRecently = AddMovie(db, libraryId, "CheckedRecently", 7m, null);
+        checkedRecently.RatingsCheckedAt = DateTime.UtcNow;
+        foreach (var movie in new[] { complete, missingImdb, checkedRecently }) movie.ThirdPartyRating1Name = "TMDB";
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var sources = new Dictionary<string, string> { ["tmdb_rating"] = "TMDB", ["omdb_metacritic"] = "Metacritic", ["omdb_imdb"] = "IMDb" };
+
+        (await repo.GetMediaIdsMissingRatingsAsync(libraryId, sources)).Should().Equal(missingImdb.Id);
+        (await repo.GetMediaIdsMissingRatingsAsync(libraryId, sources, new HashSet<string> { "omdb_imdb" })).Should().BeEmpty();
+    }
 }
+
