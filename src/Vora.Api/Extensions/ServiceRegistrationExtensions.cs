@@ -494,6 +494,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IAccessTemplateRepository, AccessTemplateRepository>();
         services.AddScoped<Vora.Application.Auth.External.IAuthProviderRepository, AuthProviderRepository>();
         services.AddScoped<IChannelFavoriteRepository, ChannelFavoriteRepository>();
+        services.AddScoped<IProgramReminderRepository, ProgramReminderRepository>();
         services.AddScoped<IIptvRepository, IptvRepository>();
         services.AddScoped<ILibraryRepository, LibraryRepository>();
         services.AddScoped<IMediaArtworkRepository, MediaArtworkRepository>();
@@ -587,6 +588,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IEmailTemplateManager, EmailTemplateManager>();
         services.AddScoped<IInvitationManager, InvitationManager>();
         services.AddScoped<IChannelFavoritesManager, ChannelFavoritesManager>();
+        services.AddScoped<IProgramReminderManager, ProgramReminderManager>();
         services.AddScoped<IIptvManager, IptvManager>();
         services.AddScoped<Vora.Application.Iptv.IIptvHealthCheckService, Vora.Application.Iptv.IptvHealthCheckService>();
         services.AddScoped<ILibraryManager, LibraryManager>();
@@ -598,6 +600,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IAudioFingerprintComparer, AudioFingerprintComparer>();
         services.AddScoped<IAudioIntroDetector, AudioIntroDetector>();
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailManager, Vora.Application.Thumbnails.VideoThumbnailManager>();
+        services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailReader, Vora.Application.Thumbnails.VideoThumbnailReader>();
         services.AddScoped<IMediaDedupeManager, MediaDedupeManager>();
         services.AddScoped<IMediaManager, MediaManager>();
         services.AddScoped<IMusicManager, MusicManager>();
@@ -635,6 +638,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IRequestApprovalManager, RequestApprovalManager>();
         services.AddScoped<IRequestManager, RequestManager>();
         services.AddScoped<ISearchManager, SearchManager>();
+        services.AddScoped<ILiveTvSearch, LiveTvSearch>();
         services.AddScoped<ISmartListManager, SmartListManager>();
         services.AddScoped<Vora.Application.Webhooks.IMediaWebhookManager, Vora.Application.Webhooks.MediaWebhookManager>();
         services.AddScoped<Vora.Application.Webhooks.IWebhookConnectionRepository, Vora.Infrastructure.Persistence.Repositories.WebhookConnectionRepository>();
@@ -727,6 +731,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Streaming.IEncodeSource, PlaybackEncodes>();
         services.AddSingleton<DvrEncodes>();
         services.AddSingleton<Vora.Application.Streaming.IEncodeSource>(sp => sp.GetRequiredService<DvrEncodes>());
+        services.AddSingleton<DvrConversions>();
+        services.AddSingleton<IDvrConversions>(sp => sp.GetRequiredService<DvrConversions>());
         services.AddSingleton<Vora.Application.Streaming.IEncodeSlots, EncodeSlots>();
         services.AddScoped<ITimeshiftVideo, TimeshiftVideo>();
         services.AddSingleton<ITunerRegistry, TunerRegistry>();
@@ -748,6 +754,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService<DvrWorker>();
         services.AddHostedService<EmailDispatchWorker>();
         services.AddHostedService<ForYouRebuildWorker>();
+        services.AddHostedService<ProgramReminderWorker>();
         services.AddHostedService<HardwareDetectionWorker>();
         services.AddHostedService<PodcastFeedRefreshWorker>();
         services.AddHostedService<RecommendationRefreshWorker>();

@@ -22,7 +22,7 @@ vi.mock('../../api/Streaming/streamingService', () => ({
 vi.mock('../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 vi.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ subtitleSearch: false }) }));
 vi.mock('../../hooks/useVideoThumbnails', () => ({
-    useVideoThumbnails: () => ({ available: false, cues: [], width: 0, height: 0, spriteUrl: '', findCue: () => null }),
+    useVideoThumbnails: () => ({ available: false, cues: [], width: 0, height: 0, imageFor: () => '', wholeSprite: () => Promise.resolve(null), findCue: () => null }),
 }));
 vi.mock('../../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),

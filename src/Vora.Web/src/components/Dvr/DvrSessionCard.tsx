@@ -10,6 +10,7 @@ interface DvrSessionCardProps {
     getDurationString: (start: string, end: string) => string;
     onPlay: (session: IptvRecordingSessionVM) => Promise<void>;
     onDelete: (session: IptvRecordingSessionVM) => void;
+    onStop: (session: IptvRecordingSessionVM) => void;
 }
 
 export default function DvrSessionCard({
@@ -19,7 +20,8 @@ export default function DvrSessionCard({
     formatTime,
     getDurationString,
     onPlay,
-    onDelete
+    onDelete,
+    onStop
 }: DvrSessionCardProps) {
     return (
         <div className="bg-[var(--vora-bg-sunken)]/40 border border-[var(--vora-border-subtle)] rounded-lg overflow-hidden flex flex-col group min-h-[220px] shrink-0 shadow-[var(--vora-shadow-md)]">
@@ -97,14 +99,23 @@ export default function DvrSessionCard({
                     </>
                 )}
 
-                <button
-                    disabled={session.status === 'Recording'}
-                    onClick={() => onDelete(session)}
-                    className="w-full py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-danger-500)] disabled:opacity-50 disabled:hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)] font-bold rounded flex items-center justify-center gap-2 transition-colors mt-2 cursor-pointer"
-                >
-                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
-                    {activeTab === 'Upcoming' ? 'Cancel Recording' : 'Delete Recording'}
-                </button>
+                {session.status === 'Recording' ? (
+                    <button
+                        onClick={() => onStop(session)}
+                        className="w-full py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-text-primary)] font-bold rounded flex items-center justify-center gap-2 transition-colors mt-2 cursor-pointer"
+                    >
+                        <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z" /></svg>
+                        Stop Recording
+                    </button>
+                ) : (
+                    <button
+                        onClick={() => onDelete(session)}
+                        className="w-full py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-text-primary)] font-bold rounded flex items-center justify-center gap-2 transition-colors mt-2 cursor-pointer"
+                    >
+                        <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
+                        {activeTab === 'Upcoming' ? 'Cancel Recording' : 'Delete Recording'}
+                    </button>
+                )}
             </div>
         </div>
     );

@@ -745,6 +745,26 @@ END $$;");
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""ConvertDolbyVisionProfile7"" boolean NOT NULL DEFAULT TRUE;");
 
             migrationBuilder.Sql(@"
+CREATE TABLE IF NOT EXISTS ""ProgramReminders"" (
+    ""Id"" uuid NOT NULL,
+    ""ProfileId"" uuid NOT NULL,
+    ""ChannelId"" uuid NOT NULL,
+    ""ProgramId"" character varying(256) NOT NULL,
+    ""Title"" character varying(500) NOT NULL,
+    ""StartTime"" timestamp with time zone NOT NULL,
+    ""EndTime"" timestamp with time zone NOT NULL,
+    ""CreatedAt"" timestamp with time zone NOT NULL,
+    ""NotifiedAt"" timestamp with time zone,
+    CONSTRAINT ""PK_ProgramReminders"" PRIMARY KEY (""Id""),
+    CONSTRAINT ""FK_ProgramReminders_IptvChannels_ChannelId"" FOREIGN KEY (""ChannelId"") REFERENCES ""IptvChannels"" (""Id"") ON DELETE CASCADE,
+    CONSTRAINT ""FK_ProgramReminders_UserProfiles_ProfileId"" FOREIGN KEY (""ProfileId"") REFERENCES ""UserProfiles"" (""Id"") ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_ChannelId"" ON ""ProgramReminders"" (""ChannelId"");
+CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_EndTime"" ON ""ProgramReminders"" (""EndTime"");
+CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_NotifiedAt_StartTime"" ON ""ProgramReminders"" (""NotifiedAt"", ""StartTime"");
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ProgramReminders_ProfileId_ChannelId_StartTime"" ON ""ProgramReminders"" (""ProfileId"", ""ChannelId"", ""StartTime"");");
+
+            migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalMode"" integer NOT NULL DEFAULT 1;
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalRules"" text;
 ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""AutoApproved"" boolean NOT NULL DEFAULT FALSE;
@@ -787,6 +807,9 @@ ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""ApprovalReasons"";
 ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""AutoApproved"";
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalRules"";
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalMode"";");
+
+            migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS ""ProgramReminders"";");
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""ConvertDolbyVisionProfile7"";");

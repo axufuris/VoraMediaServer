@@ -128,6 +128,11 @@ public static class AuthEndpoints
         group.MapDelete("/invitations/{id:guid}", RevokeInvitationAsync)
             .WithName("RevokeInvitation")
             .RequireAuthorization("AdminOnly");
+        group.MapPut("/invitations/{id:guid}/expiry", SetInvitationExpiryAsync)
+            .WithName("SetInvitationExpiry")
+            .RequireAuthorization("AdminOnly")
+            .Produces<InvitationVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
 
         return group;
     }
@@ -309,6 +314,12 @@ public static class AuthEndpoints
     {
         var removed = await manager.RevokeAsync(id);
         return removed ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static async Task<IResult> SetInvitationExpiryAsync(Guid id, [FromBody] SetInvitationExpiryRequest request, IInvitationManager manager)
+    {
+        var invitation = await manager.SetExpiryAsync(id, request.ExpiresInDays);
+        return invitation is null ? Results.NotFound() : Results.Ok(invitation);
     }
 
     private static async Task<IResult> ValidateInvitationAsync([FromBody] ValidateInvitationRequest request, IInvitationManager manager)

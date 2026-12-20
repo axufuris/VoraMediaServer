@@ -17,6 +17,11 @@ public class CreateInvitationRequest
     public Guid? AccessTemplateId { get; set; }
 }
 
+public class SetInvitationExpiryRequest
+{
+    public int ExpiresInDays { get; set; }
+}
+
 public class CreateInvitationResponse
 {
     public required InvitationVM Invitation { get; set; }

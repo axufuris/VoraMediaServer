@@ -1,5 +1,7 @@
 import { type IptvChannelVM } from '../../api/Iptv/iptvAdminService';
+import { useState } from 'react';
 import { type IptvProgramDto } from '../../api/Iptv/iptvClientService';
+import { parseServerDate } from '../../utils/serverTime';
 
 interface GuideProgramModalProps {
     channel: IptvChannelVM;
@@ -10,6 +12,8 @@ interface GuideProgramModalProps {
     onRecordEpisode: () => void;
     onRecordSeries: (retention: number) => void;
     onCancel: () => void;
+    reminderSet?: boolean;
+    onToggleReminder?: () => void;
 }
 
 export default function GuideProgramModal({
@@ -21,7 +25,12 @@ export default function GuideProgramModal({
     onRecordEpisode,
     onRecordSeries,
     onCancel,
+    reminderSet = false,
+    onToggleReminder,
 }: GuideProgramModalProps) {
+    const [openedAt] = useState(() => Date.now());
+    const canRemind = !!onToggleReminder && (parseServerDate(program.startTime)?.getTime() ?? 0) > openedAt;
+
     return (
         <div
             role="dialog"
@@ -52,6 +61,18 @@ export default function GuideProgramModal({
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
                         Play channel
                     </button>
+
+                    {canRemind && (
+                        <button
+                            type="button"
+                            onClick={onToggleReminder}
+                            aria-pressed={reminderSet}
+                            className="vora-button-secondary flex w-full cursor-pointer items-center justify-center gap-2"
+                        >
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
+                            {reminderSet ? 'Cancel reminder' : 'Remind me'}
+                        </button>
+                    )}
 
                     {canRecord && (
                         <>

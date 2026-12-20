@@ -2569,7 +2569,56 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
     }
 
     [Fact]
-    public async Task A_database_on_the_profile_7_conversion_migration_gains_request_approval_with_auto_approve_kept()
+    public async Task A_database_on_the_profile_7_migration_gains_program_reminders_that_survive_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var user = new User { Email = "viewer@example.com", DisplayName = "Viewer" };
+        var profile = new UserProfile { Name = "Viewer", UserId = user.Id };
+        var playlist = new IptvPlaylist { Name = "Antenna" };
+        var channel = new IptvChannel { ExternalChannelId = "2.1", Name = "FOX", StreamUrl = "http://192.168.1.20:5004/auto/v2.1", PlaylistId = playlist.Id };
+        playlist.Channels.Add(channel);
+        await legacy.BuildProfileSevenStateAsync(async db =>
+        {
+            db.AddRange(user, profile, playlist);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await TablesAsync(before, cancellationToken)).Should().NotContain("ProgramReminders");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        var start = new DateTime(2026, 12, 20, 19, 0, 0, DateTimeKind.Utc);
+        await using (var after = legacy.NewContext())
+        {
+            (await after.Database.GetPendingMigrationsAsync(cancellationToken)).Should().BeEmpty();
+            after.ProgramReminders.Add(new ProgramReminder { ProfileId = profile.Id, ChannelId = channel.Id, ProgramId = "ep-1", Title = "The Simpsons", StartTime = start, EndTime = start.AddMinutes(30) });
+            await after.SaveChangesAsync(cancellationToken);
+            after.ProgramReminders.Add(new ProgramReminder { ProfileId = profile.Id, ChannelId = channel.Id, ProgramId = "ep-1", Title = "The Simpsons", StartTime = start, EndTime = start.AddMinutes(30) });
+            await FluentActions.Awaiting(() => after.SaveChangesAsync(cancellationToken)).Should().ThrowAsync<DbUpdateException>();
+        }
+
+        await using (var rerun = legacy.NewContext())
+        {
+            await rerun.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.ProgramReminders.AsNoTracking().SingleAsync(cancellationToken)).Title.Should().Be("The Simpsons");
+        again.IptvChannels.Remove(await again.IptvChannels.SingleAsync(c => c.Id == channel.Id, cancellationToken));
+        await again.SaveChangesAsync(cancellationToken);
+        (await again.ProgramReminders.AsNoTracking().CountAsync(cancellationToken)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_database_on_the_program_reminders_migration_gains_request_approval_with_auto_approve_kept()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -2578,7 +2627,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         var queuedId = Guid.NewGuid();
         var templateId = Guid.NewGuid();
         var requestId = Guid.NewGuid();
-        await legacy.BuildProfile7ConversionStateAsync(async db =>
+        await legacy.BuildProgramRemindersStateAsync(async db =>
         {
             db.Users.Add(new User { Id = automaticId, Email = "auto@example.test", DisplayName = "Auto", CanRequestMedia = true });
             db.Users.Add(new User { Id = queuedId, Email = "queued@example.test", DisplayName = "Queued", CanRequestMedia = true });

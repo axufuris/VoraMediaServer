@@ -15,10 +15,11 @@ public interface ISearchManager
         List<string> allowedMusicRatings,
         bool blockUnrated,
         int limitPerCategory = 10,
+        LiveTvSearchViewer? liveTvViewer = null,
         CancellationToken cancellationToken = default);
 }
 
-public class SearchManager(ISearchRepository repository, IMusicManager musicManager, IServerCalendar calendar) : ISearchManager
+public class SearchManager(ISearchRepository repository, IMusicManager musicManager, IServerCalendar calendar, ILiveTvSearch liveTvSearch) : ISearchManager
 {
     private const int MinimumQueryLength = 3;
 
@@ -31,6 +32,7 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
         List<string> allowedMusicRatings,
         bool blockUnrated,
         int limitPerCategory = 10,
+        LiveTvSearchViewer? liveTvViewer = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query) || query.Length < MinimumQueryLength)
@@ -55,6 +57,8 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
             BlockUnratedContent = blockUnrated
         };
         var music = await musicManager.SearchAsync(query, musicAccess, limitPerCategory);
+        cancellationToken.ThrowIfCancellationRequested();
+        var liveTv = liveTvViewer is null ? [] : await liveTvSearch.SearchAsync(query, liveTvViewer, cancellationToken: cancellationToken);
 
         return new GlobalSearchVM
         {
@@ -63,7 +67,8 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
             TvShows = tvShows,
             Actors = actors,
             Collections = collections,
-            Music = music
+            Music = music,
+            LiveTv = liveTv
         };
     }
 }

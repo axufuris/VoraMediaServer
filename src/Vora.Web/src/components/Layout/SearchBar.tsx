@@ -5,11 +5,17 @@ import { discoveryService, type DiscoveryItem } from '../../api/Discovery/discov
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { storeMusicNav } from '../../pages/Client/Audio/Music/storeMusicNav';
 import { formatDate, parseServerDate, yearOf } from '../../utils/serverTime';
+import type { TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
+import { useLiveTvSearchActions } from '../Search/useLiveTvSearchActions';
+import { liveTvResultKey, liveTvSubtitle, liveTvTitle } from '../../utils/liveTvSearchLabels';
+import { secureImageUrl } from '../../utils/secureImageUrl';
+
+const NO_LIVE_TV: TaggedLiveTvSearchResult[] = [];
 
 export default function SearchBar() {
     const { serverId } = useParams<{ serverId?: string }>();
     const navigate = useNavigate();
-    const { discover } = useFeatureFlags();
+    const { discover, liveTv: liveTvOn } = useFeatureFlags();
     const [query, setQuery] = useState('');
     const [localResults, setLocalResults] = useState<AggregatedGlobalSearchResponse | null>(null);
     const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
@@ -18,6 +24,7 @@ export default function SearchBar() {
     const [isLoading, setIsLoading] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const liveTv = useLiveTvSearchActions(localResults?.liveTv ?? NO_LIVE_TV);
 
     const changeQuery = (value: string) => {
         setQuery(value);
@@ -100,7 +107,7 @@ export default function SearchBar() {
     };
 
     const totalLocalResults = localResults ?
-        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0)
+        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0) + localResults.liveTv.length
         : 0;
 
     const showServerLabels = (localResults?.serverCount ?? 0) > 1;
@@ -114,6 +121,12 @@ export default function SearchBar() {
     };
 
     const totalResults = totalLocalResults + discoveryResults.length;
+
+    const openLiveTv = (result: TaggedLiveTvSearchResult) => {
+        changeQuery('');
+        if (result.isLive) liveTv.play(result);
+        else liveTv.open(result);
+    };
 
     return (
         <div className="relative w-full max-w-xl" ref={dropdownRef}>
@@ -135,7 +148,7 @@ export default function SearchBar() {
                         border: '1px solid var(--vora-border-subtle)',
                         color: 'var(--vora-text-primary)',
                     }}
-                    placeholder="Search movies, shows, actors..."
+                    placeholder={liveTvOn ? 'Search movies, shows, actors, channels...' : 'Search movies, shows, actors...'}
                     value={query}
                     onChange={(e) => changeQuery(e.target.value)}
                     onFocus={(e) => {
@@ -220,6 +233,17 @@ export default function SearchBar() {
                                     />
                                 ))}
 
+                                {localResults?.liveTv.slice(0, 3).map(r => (
+                                    <DropdownItem
+                                        key={`tv-${liveTvResultKey(r)}`}
+                                        title={liveTvTitle(r)}
+                                        subtitle={appendServer(liveTvSubtitle(r), r.serverName)}
+                                        imageUrl={secureImageUrl(r.channel.logoUrl)}
+                                        isLogo
+                                        onClick={() => openLiveTv(r)}
+                                    />
+                                ))}
+
                                 {discoveryResults.length > 0 && (
                                     <>
                                         {totalLocalResults > 0 && <div className="mx-4 my-2" style={{ borderTop: '1px solid var(--vora-border-subtle)' }} />}
@@ -265,22 +289,23 @@ export default function SearchBar() {
                     )}
                 </div>
             )}
+            {liveTv.modal}
         </div>
     );
 }
 
-function DropdownItem({ title, subtitle, imageUrl, isRound, onClick }: { title: string, subtitle: string, imageUrl?: string, isRound?: boolean, onClick: () => void }) {
+function DropdownItem({ title, subtitle, imageUrl, isRound, isLogo, onClick }: { title: string, subtitle: string, imageUrl?: string, isRound?: boolean, isLogo?: boolean, onClick: () => void }) {
     return (
         <li
             onClick={onClick}
             className="flex cursor-pointer items-center gap-3 px-4 py-2 vora-row-interactive"
         >
             <div
-                className={`flex shrink-0 items-center justify-center overflow-hidden ${isRound ? 'h-12 w-12 rounded-full' : 'h-14 w-10 rounded'}`}
+                className={`flex shrink-0 items-center justify-center overflow-hidden ${isRound ? 'h-12 w-12 rounded-full' : isLogo ? 'h-10 w-14 rounded' : 'h-14 w-10 rounded'}`}
                 style={{ background: 'var(--vora-bg-sunken)', border: isRound ? 'none' : '1px solid var(--vora-border-subtle)' }}
             >
                 {imageUrl ? (
-                    <img src={imageUrl} alt={title} className="h-full w-full object-cover" />
+                    <img src={imageUrl} alt={title} className={`h-full w-full ${isLogo ? 'object-contain p-1' : 'object-cover'}`} />
                 ) : (
                     <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 20 20" style={{ color: 'var(--vora-text-disabled)' }}>
                         <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />

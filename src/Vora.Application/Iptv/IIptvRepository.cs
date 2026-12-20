@@ -48,6 +48,7 @@ public interface IIptvRepository
     Task<long> GetDvrUsageBytesAsync(Guid userId);
     Task<long> GetDvrTotalUsageBytesAsync();
     Task<IptvRecordingSchedule?> GetScheduleWithSessionsAsync(Guid scheduleId);
+    Task<IptvRecordingSchedule?> FindActiveScheduleAsync(Guid profileId, Guid channelId, string title, string? programId, bool isSeries);
     Task DeleteSessionAsync(Guid sessionId);
     Task<IptvChannel?> GetChannelByIdAsync(Guid id);
     Task<IptvChannel?> GetChannelWithPlaylistAsync(Guid id);
@@ -55,6 +56,7 @@ public interface IIptvRepository
     Task<ServerSetting> GetServerSettingsAsync();
     Task<UserProfile?> GetUserProfileAsync(Guid profileId);
     Task<List<IptvRecordingSession>> GetCompletedRawSessionsAsync();
+    Task<List<IptvRecordingSession>> GetSessionsInPostProcessingAsync();
     Task UpdateSessionAsync(IptvRecordingSession session);
     Task DisableScheduleAsync(Guid scheduleId);
 }

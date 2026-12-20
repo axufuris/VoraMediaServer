@@ -15,6 +15,7 @@ public interface IDvrRecordingService
 {
     Task<bool> StartRecordingAsync(Guid sessionId);
     Task StopRecordingAsync(Guid sessionId);
+    Task StopEarlyAsync(Guid sessionId);
 }
 
 public class DvrRecordingService : IDvrRecordingService
@@ -25,14 +26,24 @@ public class DvrRecordingService : IDvrRecordingService
         private readonly ILogger _logger;
         private Process? _process;
         private bool _stopRequested;
+        private bool _stoppedByViewer;
 
         public ActiveRecording(ILogger logger) => _logger = logger;
 
         public CancellationTokenSource Cts { get; } = new();
 
+        public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public DvrStreamRuns Runs { get; } = new();
+
         public bool StopRequested
         {
             get { lock (_gate) { return _stopRequested; } }
+        }
+
+        public bool StoppedByViewer
+        {
+            get { lock (_gate) { return _stoppedByViewer; } }
         }
 
         public void AttachProcess(Process process)
@@ -51,12 +62,26 @@ public class DvrRecordingService : IDvrRecordingService
             }
         }
 
-        public void RequestStop()
+        public void RequestStop(bool byViewer)
         {
-            Cts.Cancel();
             lock (_gate)
             {
+                if (_stopRequested) return;
                 _stopRequested = true;
+                _stoppedByViewer = byViewer;
+            }
+
+            try
+            {
+                Cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+
+            lock (_gate)
+            {
                 KillAndDisposeLocked();
             }
         }
@@ -85,6 +110,12 @@ public class DvrRecordingService : IDvrRecordingService
             Cts.Dispose();
         }
     }
+
+    private static readonly TimeSpan StopWait = TimeSpan.FromSeconds(30);
+    private const int LoggedErrorLength = 1500;
+    private const long SmallestKeptRecordingBytes = 5 * 1024 * 1024;
+    public const string KeptEndingReason = "The channel's stream kept ending after a few seconds, so the recording stopped.";
+    public const string StoppedBeforeRecordingReason = "Stopped before anything was recorded.";
 
     private readonly ConcurrentDictionary<Guid, ActiveRecording> _activeRecordings = new();
     private readonly ConcurrentDictionary<string, Guid> _outputPaths = new(StringComparer.Ordinal);
@@ -205,7 +236,7 @@ public class DvrRecordingService : IDvrRecordingService
             }
             finally
             {
-                await CompleteSessionAsync(sessionId, outputPath, repo, dvrManager, notifier);
+                await CompleteSessionAsync(sessionId, outputPath, activeRec, repo, dvrManager, notifier);
             }
         }
         catch (Exception ex)
@@ -218,6 +249,7 @@ public class DvrRecordingService : IDvrRecordingService
             _activeRecordings.TryRemove(sessionId, out _);
             _outputPaths.TryRemove(outputPath, out _);
             activeRec.Dispose();
+            activeRec.Ended.TrySetResult();
         }
     }
 
@@ -229,6 +261,7 @@ public class DvrRecordingService : IDvrRecordingService
         while (DateTime.UtcNow < endTime && !token.IsCancellationRequested)
         {
             var input = await _liveInputs.ResolveAsync(upstream, token);
+            var started = DateTime.UtcNow;
             var process = new Process { StartInfo = BuildRecordingProcessInfo(input, upstream.Policy) };
             activeRec.AttachProcess(process);
             process.Start();
@@ -244,12 +277,19 @@ public class DvrRecordingService : IDvrRecordingService
 
             activeRec.EndCurrentProcess();
             var stderr = await stderrTask;
+            activeRec.Runs.Ended(DateTime.UtcNow - started);
 
             if (token.IsCancellationRequested || DateTime.UtcNow >= endTime) break;
 
             if (!string.IsNullOrWhiteSpace(stderr))
             {
-                _logger.LogDebug("[DVR] ffmpeg exited for session {SessionId}: {Output}", sessionId, IptvUrlRedactor.Redact(stderr, secret));
+                _logger.LogWarning("[DVR] FFmpeg stopped reading the stream for session {SessionId}: {Output}", sessionId, LastPart(IptvUrlRedactor.Redact(stderr, secret)));
+            }
+
+            if (activeRec.Runs.KeepsEnding)
+            {
+                _logger.LogWarning("[DVR] The stream for session {SessionId} ended within {Seconds} seconds {Count} times in a row; the recording stops here.", sessionId, (int)DvrStreamRuns.ShortRun.TotalSeconds, DvrStreamRuns.ShortRunsInARowLimit);
+                break;
             }
 
             _logger.LogWarning($"[DVR] Stream dropped prematurely for Session {sessionId}. Reconnecting in 3 seconds...");
@@ -268,6 +308,10 @@ public class DvrRecordingService : IDvrRecordingService
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        psi.ArgumentList.Add("-hide_banner");
+        psi.ArgumentList.Add("-nostats");
+        psi.ArgumentList.Add("-loglevel");
+        psi.ArgumentList.Add("warning");
         foreach (var argument in input.FfmpegArguments(policy)) psi.ArgumentList.Add(argument);
         psi.ArgumentList.Add("-fflags");
         psi.ArgumentList.Add("+genpts");
@@ -291,45 +335,86 @@ public class DvrRecordingService : IDvrRecordingService
         }
     }
 
-    public Task StopRecordingAsync(Guid sessionId)
+    private static string LastPart(string output)
     {
-        if (_activeRecordings.TryGetValue(sessionId, out var activeRec))
-        {
-            _logger.LogInformation($"[DVR] Manually stopping recording session {sessionId}");
-            activeRec.RequestStop();
-        }
-
-        return Task.CompletedTask;
+        var trimmed = output.Trim();
+        return trimmed.Length <= LoggedErrorLength ? trimmed : trimmed[^LoggedErrorLength..];
     }
 
-    private async Task CompleteSessionAsync(Guid sessionId, string outputPath, IIptvRepository repo, IDvrManager dvrManager, IClientNotifier notifier)
+    public Task StopRecordingAsync(Guid sessionId) => StopAsync(sessionId, byViewer: false);
+
+    public Task StopEarlyAsync(Guid sessionId) => StopAsync(sessionId, byViewer: true);
+
+    private async Task StopAsync(Guid sessionId, bool byViewer)
+    {
+        if (!_activeRecordings.TryGetValue(sessionId, out var activeRec)) return;
+
+        _logger.LogInformation(byViewer ? "[DVR] Stopping recording session {SessionId} early, as asked." : "[DVR] Stopping recording session {SessionId}.", sessionId);
+        activeRec.RequestStop(byViewer);
+        try
+        {
+            await activeRec.Ended.Task.WaitAsync(StopWait);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning("[DVR] Recording session {SessionId} had not finished {Seconds} seconds after it was stopped.", sessionId, (int)StopWait.TotalSeconds);
+        }
+    }
+
+    private async Task CompleteSessionAsync(Guid sessionId, string outputPath, ActiveRecording activeRec, IIptvRepository repo, IDvrManager dvrManager, IClientNotifier notifier)
     {
         var session = await repo.GetSessionByIdAsync(sessionId);
         var fileInfo = new FileInfo(outputPath);
 
-        if (fileInfo.Exists && fileInfo.Length > 5 * 1024 * 1024)
+        if (activeRec.Runs.HoldsOnlyARepeatedClip)
+        {
+            DeleteRecordingFile(outputPath);
+            await FailAsync(sessionId, session, repo, KeptEndingReason);
+        }
+        else if (fileInfo.Exists && fileInfo.Length > SmallestKeptRecordingBytes)
         {
             _logger.LogInformation($"[DVR] Recording {sessionId} completed.");
             await repo.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Completed);
             if (session != null) await dvrManager.EnforceRetentionPolicyAsync(session.ScheduleId);
         }
+        else if (activeRec.StoppedByViewer)
+        {
+            DeleteRecordingFile(outputPath);
+            await repo.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Cancelled, errorMessage: StoppedBeforeRecordingReason);
+        }
         else
         {
-            const string failureReason = "Stream exited prematurely or generated empty file.";
-            _logger.LogWarning($"[DVR] Recording {sessionId} failed or file is too small.");
-            await repo.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Failed, errorMessage: failureReason);
-
-            using var scope = _serviceProvider.CreateScope();
-            var settingsRepo = scope.ServiceProvider.GetRequiredService<Vora.Application.Settings.ISystemSettingsRepository>();
-            var settings = await settingsRepo.GetSettingsAsync();
-            if (settings.DvrNotifyOnFailure)
-            {
-                var alerts = scope.ServiceProvider.GetRequiredService<Vora.Application.Notifications.IAdminNotificationManager>();
-                var title = session != null ? $"Recording failed: {session.Title}" : "Recording failed";
-                await alerts.RaiseAsync(AdminNotificationSeverity.Error, title, failureReason, session != null ? $"{{\"sessionId\":\"{session.Id}\"}}" : null);
-            }
+            await FailAsync(sessionId, session, repo, "Stream exited prematurely or generated empty file.");
         }
 
         await notifier.NotifyDvrSessionsUpdatedAsync();
+    }
+
+    private void DeleteRecordingFile(string outputPath)
+    {
+        try
+        {
+            if (File.Exists(outputPath)) File.Delete(outputPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("[DVR] Could not delete the recording file {Path}: {Error}", outputPath, ex.Message);
+        }
+    }
+
+    private async Task FailAsync(Guid sessionId, IptvRecordingSession? session, IIptvRepository repo, string failureReason)
+    {
+        _logger.LogWarning("[DVR] Recording {SessionId} failed: {Reason}", sessionId, failureReason);
+        await repo.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Failed, errorMessage: failureReason);
+
+        using var scope = _serviceProvider.CreateScope();
+        var settingsRepo = scope.ServiceProvider.GetRequiredService<Vora.Application.Settings.ISystemSettingsRepository>();
+        var settings = await settingsRepo.GetSettingsAsync();
+        if (settings.DvrNotifyOnFailure)
+        {
+            var alerts = scope.ServiceProvider.GetRequiredService<Vora.Application.Notifications.IAdminNotificationManager>();
+            var title = session != null ? $"Recording failed: {session.Title}" : "Recording failed";
+            await alerts.RaiseAsync(AdminNotificationSeverity.Error, title, failureReason, session != null ? $"{{\"sessionId\":\"{session.Id}\"}}" : null);
+        }
     }
 }

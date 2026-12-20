@@ -26,7 +26,7 @@ public sealed class SetupCommandTests : IDisposable
 
     private static RunSettings Settings() => new(Server, "token", "gaming-pc", 2, 0, []);
 
-    private Task<ServerCheckResult> CheckAsync() => ServerCheck.RunAsync(Settings(), _server.Open, "1.5.0", Ct);
+    private Task<ServerCheckResult> CheckAsync() => ServerCheck.RunAsync(Settings(), _server.Open, "1.5.0", ServerCheck.Timeout, Ct);
 
     private JsonObject Saved() => JsonNode.Parse(File.ReadAllText(SettingsFile))?["Vora"]?.AsObject() ?? throw new InvalidOperationException("no Vora section");
 

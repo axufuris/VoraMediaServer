@@ -72,6 +72,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueuePreExtractMediaItemSubtitles), q => q.QueuePreExtractMediaItemSubtitles(Item, "Heat", Library)),
         new(nameof(ITaskQueueManager.QueuePreExtractLibrarySubtitles), q => q.QueuePreExtractLibrarySubtitles(Library, "Movies")),
         new(nameof(ITaskQueueManager.QueueSubtitleBackfill), q => q.QueueSubtitleBackfill()),
+        new(nameof(ITaskQueueManager.QueueSplitVideoThumbnailSheets), q => q.QueueSplitVideoThumbnailSheets()),
         new(nameof(ITaskQueueManager.QueueRefreshMusicPopularity), q => q.QueueRefreshMusicPopularity()),
         new(nameof(ITaskQueueManager.QueueSyncOnlineMarkers), q => q.QueueSyncOnlineMarkers(Library, "Shows")),
         new(nameof(ITaskQueueManager.QueueShareMarkers), q => q.QueueShareMarkers()),

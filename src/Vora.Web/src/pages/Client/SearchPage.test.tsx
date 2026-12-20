@@ -1,19 +1,36 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SearchPage from './SearchPage';
-import type { AggregatedGlobalSearchResponse } from '../../api/Discovery/searchService';
+import type { AggregatedGlobalSearchResponse, TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
 import type { DiscoveryItem } from '../../api/Discovery/discoveryService';
 
 const mocks = vi.hoisted(() => ({
     searchAllServers: vi.fn(),
     discoverySearch: vi.fn(),
     discover: { value: true },
+    play: vi.fn(),
+    open: vi.fn(),
+    canRecord: { value: true },
+    toggleReminder: vi.fn(),
+    reminded: { value: new Set<string>() },
 }));
 
 vi.mock('../../api/Discovery/searchService', () => ({ searchService: { searchAllServers: mocks.searchAllServers } }));
 vi.mock('../../api/Discovery/discoveryService', () => ({ discoveryService: { search: mocks.discoverySearch } }));
 vi.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ discover: mocks.discover.value }) }));
+vi.mock('../../components/Search/useLiveTvSearchActions', () => ({
+    useLiveTvSearchActions: () => ({
+        play: mocks.play,
+        open: mocks.open,
+        canRecord: () => mocks.canRecord.value,
+        isScheduled: (r: TaggedLiveTvSearchResult) => r.recordingScheduled,
+        canRemind: (r: TaggedLiveTvSearchResult) => !r.isLive && !!r.program,
+        hasReminder: (r: TaggedLiveTvSearchResult) => mocks.reminded.value.has(r.program?.id ?? ''),
+        toggleReminder: mocks.toggleReminder,
+        modal: null,
+    }),
+}));
 
 const local = (titles: string[]): AggregatedGlobalSearchResponse => ({
     query: 'marvel',
@@ -22,8 +39,22 @@ const local = (titles: string[]): AggregatedGlobalSearchResponse => ({
     actors: [],
     collections: [],
     music: [],
+    liveTv: [],
     failedServerIds: [],
     serverCount: 1,
+});
+
+const PROGRAM = { id: 'prog1', channelId: 'sky.sports', title: 'Live Premier League', description: 'Arsenal v Chelsea', startTime: '2026-12-19T17:30:00Z', endTime: '2026-12-19T19:30:00Z', contentRating: 'NR' };
+
+const liveResult = (overrides: Partial<TaggedLiveTvSearchResult> = {}): TaggedLiveTvSearchResult => ({
+    channel: { id: 'ch1', playlistId: 'p1', playlistName: 'Sky', externalChannelId: 'sky.sports', channelNumber: '401', name: 'Sky Sports', streamUrl: 'vora-channel:ch1', kind: 'Tv', isHiddenByAdmin: false } as TaggedLiveTvSearchResult['channel'],
+    program: PROGRAM,
+    isLive: false,
+    match: 'Program',
+    recordingScheduled: false,
+    serverId: 's1',
+    serverName: 'Home',
+    ...overrides,
 });
 
 const hit = (externalId: string, title: string, inLibrary: boolean): DiscoveryItem => ({
@@ -86,5 +117,64 @@ describe('SearchPage discovery results', () => {
 
         expect(await screen.findByText('Discovery (not in library)')).toBeInTheDocument();
         expect(screen.getAllByText('Heat')).toHaveLength(2);
+    });
+});
+
+describe('SearchPage Live TV results', () => {
+    beforeEach(() => {
+        mocks.searchAllServers.mockReset();
+        mocks.discoverySearch.mockReset();
+        mocks.discoverySearch.mockResolvedValue([]);
+        mocks.play.mockReset();
+        mocks.open.mockReset();
+        mocks.canRecord.value = true;
+        mocks.toggleReminder.mockReset();
+        mocks.reminded.value = new Set<string>();
+    });
+
+    it('shows each programme with its time and channel, Play when it is on and Record when it is later', async () => {
+        const onNow = liveResult({ isLive: true, match: 'Channel', channel: { ...liveResult().channel, id: 'ch2', name: 'Live Football 03 : Arsenal vs Chelsea', channelNumber: '903' } });
+        const later = liveResult();
+        mocks.searchAllServers.mockResolvedValue({ ...local([]), liveTv: [onNow, later] });
+
+        renderSearch();
+
+        expect(await screen.findByText('Live TV')).toBeInTheDocument();
+        expect(screen.getByText('Live Football 03 : Arsenal vs Chelsea')).toBeInTheDocument();
+        expect(screen.getByText('Live now')).toBeInTheDocument();
+        expect(screen.getByText('Live Premier League')).toBeInTheDocument();
+        expect(screen.getByText('Arsenal v Chelsea')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+        expect(mocks.play).toHaveBeenCalledWith(onNow);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Record' }));
+        expect(mocks.open).toHaveBeenCalledWith(later);
+    });
+
+    it('says Recording for a programme already set to record, and offers no Record without permission', async () => {
+        mocks.canRecord.value = false;
+        mocks.searchAllServers.mockResolvedValue({ ...local([]), liveTv: [liveResult({ recordingScheduled: true }), liveResult({ program: { ...PROGRAM, id: 'prog2', title: 'Match Replay' } })] });
+
+        renderSearch();
+
+        expect(await screen.findByText('Recording')).toBeInTheDocument();
+        expect(screen.getByText('Match Replay')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Record' })).toBeNull();
+    });
+
+    it('offers a reminder for a programme that is later, says when one is set, and none for one on now', async () => {
+        const onNow = liveResult({ isLive: true, match: 'Channel', channel: { ...liveResult().channel, id: 'ch2', name: 'Sky Sports News' } });
+        const later = liveResult();
+        const alsoLater = liveResult({ program: { ...PROGRAM, id: 'prog2', title: 'Match Replay' } });
+        mocks.reminded.value = new Set(['prog2']);
+        mocks.searchAllServers.mockResolvedValue({ ...local([]), liveTv: [onNow, later, alsoLater] });
+
+        renderSearch();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Remind me' }));
+        expect(mocks.toggleReminder).toHaveBeenCalledWith(later);
+        expect(screen.getByRole('button', { name: 'Reminder set' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getAllByRole('button', { name: /Remind me|Reminder set/ })).toHaveLength(2);
     });
 });

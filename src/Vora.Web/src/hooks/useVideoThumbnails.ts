@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useSignalREvent } from './useSignalREvent';
 import { serverVault } from '../utils/serverVault';
 import { StorageKeys } from '../utils/storageKeys';
@@ -10,6 +10,14 @@ export interface ThumbnailCue {
     y: number;
     width: number;
     height: number;
+    sheet: number | null;
+}
+
+export interface WholeSprite {
+    image: ArrayBuffer;
+    cues: ThumbnailCue[];
+    width: number;
+    height: number;
 }
 
 const NoCues: ThumbnailCue[] = [];
@@ -18,8 +26,13 @@ interface ParsedThumbnails {
     cues: ThumbnailCue[];
     width: number;
     height: number;
-    spriteBlobUrl: string;
+    sheetUrls: Map<number | null, string>;
 }
+
+const sheetOf = (image: string): number | null => {
+    const match = /[?&]sheet=(\d+)/.exec(image);
+    return match ? parseInt(match[1], 10) : null;
+};
 
 const parseCueTime = (raw: string): number => {
     const parts = raw.trim().split(':');
@@ -54,7 +67,7 @@ const parseVtt = (vtt: string): { cues: ThumbnailCue[]; width: number; height: n
         const [xRaw, yRaw, wRaw, hRaw] = payload.substring(hashIdx + 6).split(',').map(s => parseInt(s, 10));
         if ([xRaw, yRaw, wRaw, hRaw].some(n => Number.isNaN(n))) continue;
 
-        cues.push({ start, end, x: xRaw, y: yRaw, width: wRaw, height: hRaw });
+        cues.push({ start, end, x: xRaw, y: yRaw, width: wRaw, height: hRaw, sheet: sheetOf(payload.substring(0, hashIdx)) });
         width = wRaw;
         height = hRaw;
     }
@@ -70,45 +83,68 @@ const resolveApiBase = (serverId?: string): { baseUrl: string; token: string | n
     return { baseUrl, token: token && token !== 'undefined' && token !== 'null' ? token : null };
 };
 
+const thumbnailRequest = (mediaItemId: string, partId: string | null | undefined, serverId: string | undefined) => {
+    const { baseUrl, token } = resolveApiBase(serverId);
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    const address = (file: string, query: Record<string, string>) => {
+        const params = new URLSearchParams(partId ? { partId, ...query } : query).toString();
+        return `${baseUrl}/media/${mediaItemId}/${file}${params ? `?${params}` : ''}`;
+    };
+    return { headers, address };
+};
+
+export async function loadWholeSprite(mediaItemId: string, partId: string | null | undefined, serverId: string | undefined): Promise<WholeSprite | null> {
+    const { headers, address } = thumbnailRequest(mediaItemId, partId, serverId);
+    const vttRes = await fetch(address('thumbnails.vtt', {}), { headers });
+    if (!vttRes.ok) return null;
+    const parsed = parseVtt(await vttRes.text());
+    if (!parsed) return null;
+    const spriteRes = await fetch(address('thumbnails.jpg', {}), { headers });
+    if (!spriteRes.ok) return null;
+    return { image: await spriteRes.arrayBuffer(), cues: parsed.cues, width: parsed.width, height: parsed.height };
+}
+
+const replaceBlobs = (blobs: RefObject<string[]>, urls: string[]) => {
+    for (const url of blobs.current) URL.revokeObjectURL(url);
+    blobs.current = urls;
+};
+
 export function useVideoThumbnails(mediaItemId: string | undefined | null, partId?: string | null, serverId?: string) {
     const [data, setData] = useState<ParsedThumbnails | null>(null);
-    const currentBlobRef = useRef<string | null>(null);
+    const currentBlobsRef = useRef<string[]>([]);
 
     const load = useCallback(async () => {
         if (!mediaItemId) {
-            if (currentBlobRef.current) {
-                URL.revokeObjectURL(currentBlobRef.current);
-                currentBlobRef.current = null;
-            }
+            replaceBlobs(currentBlobsRef, []);
             setData(null);
             return;
         }
 
         try {
-            const { baseUrl, token } = resolveApiBase(serverId);
-            const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-
-            const partQuery = partId ? `?partId=${encodeURIComponent(partId)}` : '';
-            const vttRes = await fetch(`${baseUrl}/media/${mediaItemId}/thumbnails.vtt${partQuery}`, { headers });
+            const { headers, address } = thumbnailRequest(mediaItemId, partId, serverId);
+            const vttRes = await fetch(address('thumbnails.vtt', { sheets: 'true' }), { headers });
             if (!vttRes.ok) {
-                if (currentBlobRef.current) URL.revokeObjectURL(currentBlobRef.current);
-                currentBlobRef.current = null;
+                replaceBlobs(currentBlobsRef, []);
                 setData(null);
                 return;
             }
-            const vttText = await vttRes.text();
-            const parsed = parseVtt(vttText);
+            const parsed = parseVtt(await vttRes.text());
             if (!parsed) { setData(null); return; }
 
-            const spriteRes = await fetch(`${baseUrl}/media/${mediaItemId}/thumbnails.jpg${partQuery}`, { headers });
-            if (!spriteRes.ok) { setData(null); return; }
-            const blob = await spriteRes.blob();
-            const blobUrl = URL.createObjectURL(blob);
+            const sheets = [...new Set(parsed.cues.map(cue => cue.sheet))];
+            const images = await Promise.all(sheets.map(async sheet => {
+                const res = await fetch(address('thumbnails.jpg', sheet === null ? {} : { sheet: String(sheet) }), { headers });
+                return res.ok ? { sheet, url: URL.createObjectURL(await res.blob()) } : null;
+            }));
+            const loaded = images.filter((image): image is { sheet: number | null; url: string } => image !== null);
+            if (loaded.length !== sheets.length) {
+                for (const image of loaded) URL.revokeObjectURL(image.url);
+                setData(null);
+                return;
+            }
 
-            if (currentBlobRef.current) URL.revokeObjectURL(currentBlobRef.current);
-            currentBlobRef.current = blobUrl;
-
-            setData({ cues: parsed.cues, width: parsed.width, height: parsed.height, spriteBlobUrl: blobUrl });
+            replaceBlobs(currentBlobsRef, loaded.map(image => image.url));
+            setData({ cues: parsed.cues, width: parsed.width, height: parsed.height, sheetUrls: new Map(loaded.map(image => [image.sheet, image.url])) });
         } catch {
             setData(null);
         }
@@ -123,12 +159,7 @@ export function useVideoThumbnails(mediaItemId: string | undefined | null, partI
         void loadRef.current();
     }, [mediaItemId, partId, serverId]);
 
-    useEffect(() => () => {
-        if (currentBlobRef.current) {
-            URL.revokeObjectURL(currentBlobRef.current);
-            currentBlobRef.current = null;
-        }
-    }, []);
+    useEffect(() => () => replaceBlobs(currentBlobsRef, []), []);
 
     useSignalREvent<string>('VideoThumbnailsReady', useCallback((updatedId: string) => {
         if (!mediaItemId) return;
@@ -148,12 +179,19 @@ export function useVideoThumbnails(mediaItemId: string | undefined | null, partI
         return data.cues[Math.min(lo, data.cues.length - 1)] ?? null;
     }, [data]);
 
+    const imageFor = useCallback((cue: ThumbnailCue | null): string =>
+        (cue && data?.sheetUrls.get(cue.sheet)) ?? '', [data]);
+
+    const wholeSprite = useCallback((): Promise<WholeSprite | null> =>
+        mediaItemId ? loadWholeSprite(mediaItemId, partId, serverId).catch(() => null) : Promise.resolve(null), [mediaItemId, partId, serverId]);
+
     return useMemo(() => ({
         available: !!data,
         cues: data?.cues ?? NoCues,
         width: data?.width ?? 0,
         height: data?.height ?? 0,
-        spriteUrl: data?.spriteBlobUrl ?? '',
+        imageFor,
+        wholeSprite,
         findCue
-    }), [data, findCue]);
+    }), [data, findCue, imageFor, wholeSprite]);
 }
