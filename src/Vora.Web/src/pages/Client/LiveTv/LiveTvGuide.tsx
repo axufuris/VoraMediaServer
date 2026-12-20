@@ -18,6 +18,9 @@ import GuideRow, { type CleanedProgram } from './components/GuideRow';
 import { serverTimeMs } from '../../../utils/serverTime';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
 import { compareChannelNumbers } from '../../../utils/channelNumbers';
+import LiveTvSearchList from '../../../components/Search/LiveTvSearchList';
+import { useLiveTvSearchActions } from '../../../components/Search/useLiveTvSearchActions';
+import { useGuideProgrammeSearch } from './hooks/useGuideProgrammeSearch';
 
 export interface LiveTvGuideProps {
     isEmbedded?: boolean;
@@ -66,6 +69,8 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
     const [showRegionMenu, setShowRegionMenu] = useState(false);
     const [showResMenu, setShowResMenu] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const programmeSearch = useGuideProgrammeSearch(searchQuery, serverId);
+    const programmeActions = useLiveTvSearchActions(programmeSearch.programmes);
     const [activeCategory, setActiveCategory] = useState<string>('All');
     const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -229,7 +234,8 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
             const isFavorite = prefs.favoriteChannels.includes(c.externalChannelId);
 
             const matchesCategory = activeCategory === 'All' || (activeCategory === 'Favorites' ? isFavorite : groups.some(g => canonicalize(g) === activeCategory));
-            const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesSearch = c.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
+                || programmeSearch.channelIds.has((c.externalChannelId || '').toLowerCase());
             const matchesEmpty = prefs.hideEmpty ? hasPrograms : true;
             const matchesRegion = prefs.regions.length === 0 || prefs.regions.includes(c.countryCode || 'Unknown');
             const matchesResolution = prefs.resolutions.length === 0 || prefs.resolutions.includes(c.resolution || 'Unknown');
@@ -268,7 +274,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
             if (!aHasPrograms && bHasPrograms) return 1;
             return a.name.localeCompare(b.name);
         });
-    }, [channels, activeCategory, prefs, searchQuery, guideData, sortNowMs]);
+    }, [channels, activeCategory, prefs, searchQuery, programmeSearch.channelIds, guideData, sortNowMs]);
 
     const { setScrollTop, scrollContainerRef, handleScroll, startIndex, endIndex, offsetY, totalHeight, visibleCount } = useGuideVirtualization(filteredChannels.length);
 
@@ -545,7 +551,8 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
 
                     <input
                         type="text"
-                        placeholder="Search channels..."
+                        placeholder="Search channels and programmes..."
+                        aria-label="Search channels and programmes"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="flex-1 rounded-full px-4 py-1.5 text-sm outline-none transition-colors lg:w-64 lg:flex-none"
@@ -557,6 +564,16 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     />
                 </div>
             </div>
+
+            {programmeSearch.programmes.length > 0 && (
+                <div
+                    className={`shrink-0 overflow-y-auto px-6 py-3 ${isEmbedded ? 'max-h-[30vh]' : 'max-h-[40vh]'}`}
+                    style={{ background: 'var(--vora-bg-canvas)', borderBottom: '1px solid var(--vora-border-subtle)' }}
+                >
+                    <LiveTvSearchList results={programmeSearch.programmes} actions={programmeActions} showServerLabels={false} title="Programmes" />
+                </div>
+            )}
+            {programmeActions.modal}
 
             {!isEmbedded && (
                 <div

@@ -13,6 +13,8 @@ public sealed class ServerCheckTests(VoraApiTestFactory factory) : IClassFixture
 {
     private readonly CapturedLogs _logs = new();
 
+    private static readonly TimeSpan AnswerWithin = TimeSpan.FromMinutes(2);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static RunSettings Settings(Uri server, string token) =>
@@ -25,7 +27,7 @@ public sealed class ServerCheckTests(VoraApiTestFactory factory) : IClassFixture
         using var admin = Admin(host);
         var settings = Settings(host.Server.BaseAddress, JoinToken);
 
-        var result = await ServerCheck.RunAsync(settings, () => Link(host, JoinToken), ServerVersionText, Ct);
+        var result = await ServerCheck.RunAsync(settings, () => Link(host, JoinToken), ServerVersionText, AnswerWithin, Ct);
 
         result.Should().Be(new ServerCheckResult(ServerCheckOutcome.Joined, $"{host.Server.BaseAddress} accepted this worker. Once installed, it joins as gaming-pc."));
         await EventuallyAsync(async () => (await ListAsync(admin)).Count == 0, "the checking worker to leave");
@@ -37,7 +39,7 @@ public sealed class ServerCheckTests(VoraApiTestFactory factory) : IClassFixture
     {
         await using var host = factory.WithWorkers(JoinToken);
 
-        var result = await ServerCheck.RunAsync(Settings(host.Server.BaseAddress, "a-wrong-join-token"), () => Link(host, "a-wrong-join-token"), ServerVersionText, Ct);
+        var result = await ServerCheck.RunAsync(Settings(host.Server.BaseAddress, "a-wrong-join-token"), () => Link(host, "a-wrong-join-token"), ServerVersionText, AnswerWithin, Ct);
 
         result.Outcome.Should().Be(ServerCheckOutcome.WrongToken);
         result.Message.Should().Be($"{host.Server.BaseAddress} refused the join token. Use the value of the server's Workers__JoinToken.");
@@ -48,7 +50,7 @@ public sealed class ServerCheckTests(VoraApiTestFactory factory) : IClassFixture
     {
         await using var host = factory.WithWorkers(JoinToken);
 
-        var result = await ServerCheck.RunAsync(Settings(host.Server.BaseAddress, JoinToken), () => Link(host, JoinToken, workerVersion: "0.0.1"), "0.0.1", Ct);
+        var result = await ServerCheck.RunAsync(Settings(host.Server.BaseAddress, JoinToken), () => Link(host, JoinToken, workerVersion: "0.0.1"), "0.0.1", AnswerWithin, Ct);
 
         result.Should().Be(new ServerCheckResult(
             ServerCheckOutcome.OtherVersion,
@@ -60,7 +62,7 @@ public sealed class ServerCheckTests(VoraApiTestFactory factory) : IClassFixture
     {
         await using var host = factory.WithWorkers(JoinToken);
 
-        var result = await ServerCheck.RunAsync(Settings(host.Server.BaseAddress, JoinToken), () => Link(host, JoinToken), "0.0.1", Ct);
+        var result = await ServerCheck.RunAsync(Settings(host.Server.BaseAddress, JoinToken), () => Link(host, JoinToken), "0.0.1", AnswerWithin, Ct);
 
         result.Outcome.Should().Be(ServerCheckOutcome.OtherVersion);
         result.Message.Should().StartWith($"{host.Server.BaseAddress} runs Vora {ServerVersionText} and this worker is 0.0.1.");
@@ -69,7 +71,7 @@ public sealed class ServerCheckTests(VoraApiTestFactory factory) : IClassFixture
     [Fact]
     public async Task A_server_with_workers_off_is_told_how_to_turn_them_on()
     {
-        var result = await ServerCheck.RunAsync(Settings(factory.Server.BaseAddress, JoinToken), () => Link(factory, JoinToken), ServerVersionText, Ct);
+        var result = await ServerCheck.RunAsync(Settings(factory.Server.BaseAddress, JoinToken), () => Link(factory, JoinToken), ServerVersionText, AnswerWithin, Ct);
 
         result.Should().Be(new ServerCheckResult(
             ServerCheckOutcome.WorkersOff,

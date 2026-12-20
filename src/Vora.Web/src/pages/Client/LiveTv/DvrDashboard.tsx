@@ -196,6 +196,28 @@ export default function DvrDashboard({ embedded = false }: DvrDashboardProps) {
         if (ok) await cancelSingleSession(session.id, action);
     };
 
+    const handleStop = async (session: IptvRecordingSessionVM) => {
+        const ok = await dialog.confirm({
+            title: 'Stop recording?',
+            message: 'What has been recorded so far is kept.',
+            confirmText: 'Stop recording',
+            cancelText: 'Keep recording',
+            tone: 'danger',
+        });
+        if (!ok) return;
+        try {
+            const activeServer = serverVault.getActiveServer();
+            await dvrService.stopDvrSession(session.id, activeServer?.id);
+        } catch (error) {
+            console.error('Failed to stop recording:', error);
+            await dialog.alert({
+                title: 'Error',
+                message: 'Failed to stop the recording. Please try again.',
+                tone: 'danger',
+            });
+        }
+    };
+
     const handleCancelSeries = async (title: string, firstSessionId: string) => {
         const ok = await dialog.confirm({
             title: `Cancel "${title}"?`,
@@ -217,6 +239,7 @@ export default function DvrDashboard({ embedded = false }: DvrDashboardProps) {
             getDurationString={getDurationString}
             onPlay={handlePlay}
             onDelete={handleDelete}
+            onStop={handleStop}
         />
     );
 

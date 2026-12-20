@@ -8,6 +8,8 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Iptv;
 
+public sealed class NothingToRecordException(string message) : Exception(message);
+
 public interface IDvrManager
 {
     Task<IptvRecordingSchedule> ScheduleRecordingAsync(Guid profileId, Guid channelId, string title, string? programId, bool isSeries, int keepMaxEpisodes = 0);
@@ -15,6 +17,7 @@ public interface IDvrManager
     Task ProcessSchedulesIntoSessionsAsync(CancellationToken cancellationToken = default);
     Task EnforceRetentionPolicyAsync(Guid scheduleId);
     Task DeleteRecordingAsync(Guid sessionId);
+    Task StopRecordingAsync(Guid sessionId);
     Task CancelSeriesAsync(Guid sessionId);
 }
 
@@ -28,9 +31,13 @@ public class DvrManager : IDvrManager
     private readonly ILogger<DvrManager> _logger;
     private readonly IClientNotifier _notifier;
     private readonly ISystemSettingsRepository _settingsRepo;
+    private readonly IDvrRecordingService _recordings;
+    private readonly IDvrConversions _conversions;
 
-    public DvrManager(IIptvRepository repository, IIptvEpgService epgService, IUserManager userManager, ILogger<DvrManager> logger, IClientNotifier notifier, ISystemSettingsRepository settingsRepo)
+    public DvrManager(IIptvRepository repository, IIptvEpgService epgService, IUserManager userManager, ILogger<DvrManager> logger, IClientNotifier notifier, ISystemSettingsRepository settingsRepo, IDvrRecordingService recordings, IDvrConversions conversions)
     {
+        _recordings = recordings;
+        _conversions = conversions;
         _repository = repository;
         _epgService = epgService;
         _userManager = userManager;
@@ -58,6 +65,21 @@ public class DvrManager : IDvrManager
         if (!await IptvPlaylistAccess.AllowsAsync(_userManager, profile.UserId, profileId, channel.PlaylistId))
         {
             throw new UnauthorizedAccessException("This profile does not have access to the channel's playlist.");
+        }
+
+        if (!isSeries && string.IsNullOrEmpty(programId))
+        {
+            var program = ProgramToRecord(channel.ExternalChannelId, title)
+                ?? throw new NothingToRecordException($"The guide lists nothing on {channel.Name} to record now or later.");
+            programId = program.Id;
+            title = program.Title;
+        }
+
+        var existing = await _repository.FindActiveScheduleAsync(profileId, channelId, title, programId, isSeries);
+        if (existing != null)
+        {
+            _logger.LogInformation("[DVR] '{Title}' is already scheduled for Profile {ProfileId}; keeping that schedule.", existing.Title, profileId);
+            return existing;
         }
 
         var schedule = new IptvRecordingSchedule
@@ -138,10 +160,18 @@ public class DvrManager : IDvrManager
         var toDelete = completedSessions.Skip(schedule.KeepMaxEpisodes);
         foreach (var session in toDelete)
         {
-            DeleteOutputFileIfExists(session);
+            DeleteFileIfExists(session.OutputFilePath);
             await _repository.DeleteSessionAsync(session.Id);
             _logger.LogInformation("[DVR] Retention Policy: Deleted old episode '{Title}'.", session.Title);
         }
+    }
+
+    public async Task StopRecordingAsync(Guid sessionId)
+    {
+        var session = await _repository.GetSessionByIdAsync(sessionId);
+        if (session?.Status != IptvRecordingSessionStatus.Recording) return;
+
+        await _recordings.StopEarlyAsync(sessionId);
     }
 
     public async Task DeleteRecordingAsync(Guid sessionId)
@@ -149,15 +179,37 @@ public class DvrManager : IDvrManager
         var session = await _repository.GetSessionByIdAsync(sessionId);
         if (session == null) return;
 
-        DeleteOutputFileIfExists(session);
+        if (session.Status == IptvRecordingSessionStatus.Recording)
+        {
+            await _recordings.StopEarlyAsync(sessionId);
+            session = await _repository.GetSessionByIdAsync(sessionId);
+            if (session == null) return;
+        }
+
+        if (session.Status is IptvRecordingSessionStatus.PostProcessing or IptvRecordingSessionStatus.DetectingCommercials)
+        {
+            await _conversions.StopAsync(sessionId);
+            if (!string.IsNullOrWhiteSpace(session.OutputFilePath)) DeleteFileIfExists(Path.ChangeExtension(session.OutputFilePath, ".mp4"));
+        }
+
+        DeleteFileIfExists(session.OutputFilePath);
 
         if (session.Status == IptvRecordingSessionStatus.Pending)
         {
             await _repository.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Cancelled, errorMessage: "Manually cancelled by user.");
         }
+        else if (CouldRecordAgain(session))
+        {
+            await _repository.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Dismissed);
+        }
         else
         {
             await _repository.DeleteSessionAsync(sessionId);
+        }
+
+        if (session.Schedule is { IsSeriesRecording: false, IsActive: true })
+        {
+            await _repository.DisableScheduleAsync(session.ScheduleId);
         }
 
         await _notifier.NotifyDvrSessionsUpdatedAsync();
@@ -205,7 +257,14 @@ public class DvrManager : IDvrManager
                     if (settings.DvrConflictPolicy == DvrConflictPolicy.DropOldest)
                     {
                         var oldest = overlapping.OrderBy(s => s.StartTime).First();
-                        await _repository.DeleteSessionAsync(oldest.Id);
+                        if (oldest.Status == IptvRecordingSessionStatus.Recording)
+                        {
+                            await _recordings.StopEarlyAsync(oldest.Id);
+                        }
+                        else
+                        {
+                            await _repository.UpdateSessionStatusAsync(oldest.Id, IptvRecordingSessionStatus.Cancelled, errorMessage: $"Cancelled to make room for '{program.Title}'.");
+                        }
                         _logger.LogWarning("[DVR] Cancelled conflicting session '{OldTitle}' to make room for '{NewTitle}' (DropOldest policy).", oldest.Title, program.Title);
                     }
                 }
@@ -230,6 +289,20 @@ public class DvrManager : IDvrManager
         return true;
     }
 
+    private IptvProgramDto? ProgramToRecord(string externalChannelId, string title)
+    {
+        var now = DateTime.UtcNow;
+        var programs = _epgService.GetProgramsForChannels([externalChannelId], now, now.AddDays(SessionLookaheadDays))
+            .GetValueOrDefault(externalChannelId)?.Where(p => p.EndTime > now).OrderBy(p => p.StartTime).ToList() ?? [];
+        var named = programs.Where(p => string.Equals(p.Title.Trim(), title.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        return named.FirstOrDefault(p => p.StartTime <= now)
+            ?? named.FirstOrDefault()
+            ?? programs.FirstOrDefault(p => p.StartTime <= now);
+    }
+
+    private static bool CouldRecordAgain(IptvRecordingSession session) =>
+        session.Schedule is { IsSeriesRecording: true, IsActive: true } && session.EndTime > DateTime.UtcNow;
+
     private static bool IsScheduleMatch(IptvRecordingSchedule schedule, IptvProgramDto program)
     {
         if (!string.IsNullOrEmpty(schedule.ProgramId) && schedule.ProgramId == program.Id)
@@ -247,17 +320,17 @@ public class DvrManager : IDvrManager
         return false;
     }
 
-    private void DeleteOutputFileIfExists(IptvRecordingSession session)
+    private void DeleteFileIfExists(string? path)
     {
-        if (string.IsNullOrWhiteSpace(session.OutputFilePath) || !File.Exists(session.OutputFilePath)) return;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
 
         try
         {
-            File.Delete(session.OutputFilePath);
+            File.Delete(path);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to delete DVR file: {FilePath}.", session.OutputFilePath);
+            _logger.LogError(ex, "Failed to delete DVR file: {FilePath}.", path);
         }
     }
 }

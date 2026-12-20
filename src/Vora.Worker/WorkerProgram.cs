@@ -95,7 +95,7 @@ internal static class WorkerProgram
         }
 
         using var signals = new StopSignals();
-        var result = await ServerCheck.RunAsync(settings, () => new SignalRServerLink(settings.HubUrl, settings.JoinToken), WorkerVersion.Current.Version, signals.Token);
+        var result = await ServerCheck.RunAsync(settings, () => new SignalRServerLink(settings.HubUrl, settings.JoinToken), WorkerVersion.Current.Version, ServerCheck.Timeout, signals.Token);
         await output.WriteLineAsync(result.Message);
         return (int)result.Outcome;
     }

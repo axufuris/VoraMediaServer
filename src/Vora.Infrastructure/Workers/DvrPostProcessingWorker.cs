@@ -26,14 +26,16 @@ public class DvrPostProcessingWorker : BackgroundService
     private readonly IHardwareCapabilityService _hardware;
     private readonly IEncodeSlots _slots;
     private readonly DvrEncodes _encodes;
+    private readonly DvrConversions _conversions;
     private readonly ILogger<DvrPostProcessingWorker> _logger;
 
-    public DvrPostProcessingWorker(IServiceScopeFactory scopeFactory, IHardwareCapabilityService hardware, IEncodeSlots slots, DvrEncodes encodes, ILogger<DvrPostProcessingWorker> logger)
+    public DvrPostProcessingWorker(IServiceScopeFactory scopeFactory, IHardwareCapabilityService hardware, IEncodeSlots slots, DvrEncodes encodes, DvrConversions conversions, ILogger<DvrPostProcessingWorker> logger)
     {
         _scopeFactory = scopeFactory;
         _hardware = hardware;
         _slots = slots;
         _encodes = encodes;
+        _conversions = conversions;
         _logger = logger;
     }
 
@@ -42,6 +44,15 @@ public class DvrPostProcessingWorker : BackgroundService
         _logger.LogInformation("DVR Post-Processing Worker is starting.");
 
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+
+        try
+        {
+            await ResumeInterruptedRecordingsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[DVR] Could not return recordings a restart interrupted to post-processing.");
+        }
 
         try
         {
@@ -60,6 +71,57 @@ public class DvrPostProcessingWorker : BackgroundService
         catch (OperationCanceledException)
         {
             _logger.LogInformation("DVR Post-Processing Worker is stopping.");
+        }
+    }
+
+    private async Task ResumeInterruptedRecordingsAsync()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IIptvRepository>();
+
+        foreach (var session in await repo.GetSessionsInPostProcessingAsync())
+        {
+            await ResumeInterruptedAsync(session, repo);
+        }
+    }
+
+    internal async Task ResumeInterruptedAsync(IptvRecordingSession session, IIptvRepository repo)
+    {
+        string? original = session.OutputFilePath;
+        if (string.IsNullOrWhiteSpace(original))
+        {
+            await repo.UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Completed);
+            return;
+        }
+
+        string converted = Path.ChangeExtension(original, ".mp4");
+        if (File.Exists(original))
+        {
+            if (converted != original) DeleteQuietly(converted);
+            _logger.LogInformation("[DVR Post-Processor] '{Title}' was being converted when the server stopped; converting it again.", session.Title);
+            await repo.UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Completed);
+            return;
+        }
+
+        if (File.Exists(converted))
+        {
+            _logger.LogInformation("[DVR Post-Processor] '{Title}' was converted before the server stopped; keeping the converted recording.", session.Title);
+            await FinalizeSessionInDatabaseAsync(session.Id, converted, "[]", repo);
+            return;
+        }
+
+        await repo.UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Completed);
+    }
+
+    private void DeleteQuietly(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "[DVR Post-Processor] Could not delete {Path}.", path);
         }
     }
 
@@ -103,7 +165,8 @@ public class DvrPostProcessingWorker : BackgroundService
 
         try
         {
-            await ConvertRecordingAsync(session, repo, notifier, settings, encoder, encoding);
+            using var conversion = _conversions.Begin(session.Id);
+            await ConvertRecordingAsync(session, repo, notifier, settings, encoder, encoding, conversion.Token);
         }
         finally
         {
@@ -111,7 +174,7 @@ public class DvrPostProcessingWorker : BackgroundService
         }
     }
 
-    private async Task ConvertRecordingAsync(IptvRecordingSession session, IIptvRepository repo, IClientNotifier notifier, ServerSetting settings, HardwareAccelerator? encoder, DvrEncodes.Encode? encoding)
+    private async Task ConvertRecordingAsync(IptvRecordingSession session, IIptvRepository repo, IClientNotifier notifier, ServerSetting settings, HardwareAccelerator? encoder, DvrEncodes.Encode? encoding, CancellationToken stop)
     {
         string originalPath = session.OutputFilePath!;
         string newPath = Path.ChangeExtension(originalPath, ".mp4");
@@ -126,7 +189,7 @@ public class DvrPostProcessingWorker : BackgroundService
             bool transcodeSuccess;
             try
             {
-                transcodeSuccess = await TranscodeRecordingAsync(originalPath, newPath, settings, encoder, encoding);
+                transcodeSuccess = await TranscodeRecordingAsync(originalPath, newPath, settings, encoder, encoding, stop);
             }
             finally
             {
@@ -134,15 +197,21 @@ public class DvrPostProcessingWorker : BackgroundService
                 encoding?.Dispose();
             }
 
+            stop.ThrowIfCancellationRequested();
             if (transcodeSuccess && File.Exists(newPath))
             {
-                await FinishConvertedRecordingAsync(session, originalPath, newPath, repo, notifier);
+                await FinishConvertedRecordingAsync(session, originalPath, newPath, repo, notifier, stop);
             }
             else
             {
                 _logger.LogError($"[DVR Post-Processor] FFmpeg failed for '{session.Title}'");
                 await repo.UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Completed);
             }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            _logger.LogInformation("[DVR Post-Processor] '{Title}' was deleted while it was being converted; the conversion was stopped.", session.Title);
+            DeleteQuietly(newPath);
         }
         catch (Exception ex)
         {
@@ -155,7 +224,7 @@ public class DvrPostProcessingWorker : BackgroundService
         }
     }
 
-    internal async Task FinishConvertedRecordingAsync(IptvRecordingSession session, string originalPath, string newPath, IIptvRepository repo, IClientNotifier notifier)
+    internal async Task FinishConvertedRecordingAsync(IptvRecordingSession session, string originalPath, string newPath, IIptvRepository repo, IClientNotifier notifier, CancellationToken stop)
     {
         try
         {
@@ -167,13 +236,14 @@ public class DvrPostProcessingWorker : BackgroundService
                 session.Title, newPath, originalPath);
         }
 
-        string markersJson = await RunComskipAndGetMarkersAsync(session, newPath, repo, notifier);
+        string markersJson = await RunComskipAndGetMarkersAsync(session, newPath, repo, notifier, stop);
+        stop.ThrowIfCancellationRequested();
 
         await FinalizeSessionInDatabaseAsync(session.Id, newPath, markersJson, repo);
         _logger.LogInformation($"[DVR Post-Processor] Successfully finished '{session.Title}'.");
     }
 
-    private async Task<bool> TranscodeRecordingAsync(string inputPath, string outputPath, ServerSetting settings, HardwareAccelerator? encoder, DvrEncodes.Encode? encoding)
+    private async Task<bool> TranscodeRecordingAsync(string inputPath, string outputPath, ServerSetting settings, HardwareAccelerator? encoder, DvrEncodes.Encode? encoding, CancellationToken stop)
     {
         if (settings.DisableVideoTranscoding)
         {
@@ -184,12 +254,12 @@ public class DvrPostProcessingWorker : BackgroundService
             _logger.LogInformation("[DVR Post-Processor] Transcoding with {Encoder}.", encoder is null ? "the CPU" : HardwareArguments.Label(encoder.Type));
         }
 
-        if (await RunFfmpegTranscodeAsync(BuildFfmpegArgs(inputPath, outputPath, settings, encoder))) return true;
+        if (await RunFfmpegTranscodeAsync(BuildFfmpegArgs(inputPath, outputPath, settings, encoder), stop)) return true;
         if (encoder is null) return false;
 
         _logger.LogWarning("[DVR Post-Processor] {Encoder} encode failed; retrying on the CPU.", HardwareArguments.Label(encoder.Type));
         encoding?.MovedToCpu();
-        return await RunFfmpegTranscodeAsync(BuildFfmpegArgs(inputPath, outputPath, settings, encoder: null));
+        return await RunFfmpegTranscodeAsync(BuildFfmpegArgs(inputPath, outputPath, settings, encoder: null), stop);
     }
 
     // An antenna recording is usually interlaced MPEG-2 (1080i), and an MP4 that kept the fields
@@ -233,7 +303,7 @@ public class DvrPostProcessingWorker : BackgroundService
         return args;
     }
 
-    private async Task<bool> RunFfmpegTranscodeAsync(IReadOnlyList<string> args)
+    private async Task<bool> RunFfmpegTranscodeAsync(IReadOnlyList<string> args, CancellationToken stop)
     {
         var processInfo = new ProcessStartInfo
         {
@@ -247,9 +317,11 @@ public class DvrPostProcessingWorker : BackgroundService
         using var process = Process.Start(processInfo);
         if (process == null) return false;
 
-        string errorOutput = await process.StandardError.ReadToEndAsync();
+        var errorRead = process.StandardError.ReadToEndAsync(CancellationToken.None);
 
-        await process.WaitForExitWithTimeoutAsync(FfmpegTimeout, _logger);
+        await process.WaitForExitWithTimeoutAsync(FfmpegTimeout, _logger, stop);
+        stop.ThrowIfCancellationRequested();
+        string errorOutput = await errorRead;
 
         if (process.ExitCode != 0)
         {
@@ -261,7 +333,7 @@ public class DvrPostProcessingWorker : BackgroundService
         return true;
     }
 
-    private async Task<string> RunComskipAndGetMarkersAsync(IptvRecordingSession session, string videoPath, IIptvRepository repo, IClientNotifier notifier)
+    private async Task<string> RunComskipAndGetMarkersAsync(IptvRecordingSession session, string videoPath, IIptvRepository repo, IClientNotifier notifier, CancellationToken stop)
     {
         _logger.LogInformation($"[DVR Post-Processor] Running Comskip on '{session.Title}'...");
         await repo.UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.DetectingCommercials);
@@ -280,14 +352,15 @@ public class DvrPostProcessingWorker : BackgroundService
             await File.WriteAllTextAsync(iniPath, "output_edl=1\noutput_default=0\n");
 
             using var comskipProc = Process.Start(ComskipStartInfo(videoPath));
-            if (comskipProc != null) await comskipProc.WaitForExitWithTimeoutAsync(ComskipTimeout, _logger);
+            if (comskipProc != null) await comskipProc.WaitForExitWithTimeoutAsync(ComskipTimeout, _logger, stop);
+            stop.ThrowIfCancellationRequested();
 
             if (File.Exists(edlPath))
             {
                 markersJson = MarkersFromEdl(await File.ReadAllLinesAsync(edlPath));
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning($"Comskip failed or is not installed: {ex.Message}. Skipping commercial detection.");
         }

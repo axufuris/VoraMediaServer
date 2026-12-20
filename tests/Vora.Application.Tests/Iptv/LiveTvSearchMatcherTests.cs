@@ -111,6 +111,20 @@ public class LiveTvSearchMatcherTests
     }
 
     [Fact]
+    public void Every_title_match_comes_before_any_description_match_even_one_on_now()
+    {
+        var a = Channel("a", "Alpha", "1");
+        var b = Channel("b", "Bravo", "2");
+        var c = Channel("c", "Charlie", "3");
+        var guide = Guide(
+            Program("a", "Live Premier League", Now.AddMinutes(-10), "Arsenal v Chelsea"),
+            Program("b", "Arsenal Legends", Now.AddHours(30)),
+            Program("c", "Arsenal Weekly", Now.AddMinutes(-20)));
+
+        Find("arsenal", [a, b, c], guide).Select(h => h.Program?.Title).Should().Equal("Arsenal Weekly", "Arsenal Legends", "Live Premier League");
+    }
+
+    [Fact]
     public void A_channel_found_by_name_is_listed_once_not_for_each_of_its_programmes()
     {
         var channel = Channel("c1", "Arsenal TV", "88");
