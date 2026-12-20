@@ -51,7 +51,7 @@ public static class WorkerJobEndpoints
     {
         var path = jobs.SourceFor(jobId, JobToken(request));
         return path is not null && File.Exists(path)
-            ? Results.File(path, SourceContentType, enableRangeProcessing: true)
+            ? LibraryFileResult.For(path, SourceContentType)
             : Results.NotFound();
     }
 

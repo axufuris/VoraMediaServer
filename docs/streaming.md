@@ -23,6 +23,8 @@ GET  /api/streaming/sessions/{sessionId}/subtitle/{trackId}.vtt
 
 **HEAD on `/play`** runs the same token and session checks. A DirectPlay session answers with the file's headers (length, type, `Accept-Ranges: bytes`) and no body; a session that streams through HLS answers 405 with `Allow: GET` and starts nothing, because the GET starts FFmpeg. The route used to be GET-only, so a HEAD fell through to the web app's `index.html`. Any unknown `/api/...` path or method is now a 404, not the web app (`MapFallback("/api/{**rest}")` ahead of `MapFallbackToFile`).
 
+**A DirectPlay answer is the library file itself** (`LibraryFileResult`, which also serves music and the source a transcode worker reads). A symlink is served from its final target (`LinkedFiles.FinalPath`): ASP.NET checks a byte range against `FileInfo.Length`, which on Linux is the link's own length, so every ranged request for a link into a debrid or rclone mount answered 500 while a remux of the same file played. The type comes from the library file's name (`DirectPlayContentType`: `video/mp4` for `.mp4`, every scanned extension covered), because the address has no extension and AVPlayer on iPhone, iPad and Apple TV never starts a file sent as `application/octet-stream`.
+
 **A GET on `/play` holds the answer until the first segment exists** (up to 30 s), so the player's first segment request finds it. A player whose playlist request times out asks again: hls.js gives up after 20 s and tries three times. **The same request asked again joins the transcode already making it** (`JoinSameTranscodeAsync`): the source and every field of the decision match (`RequestKey`), it is still running, and it is either under a minute old or has written the segment asked for. Anything else stops it and starts a new one, as before. Before this, every retry killed the run that was about to deliver and started a cold one at the same place. A 4K remux whose first segment took about 20 s from a cold disk (read over HTTP by a transcode worker) never played: three runs started and were killed 20 s apart, and the player gave up. A run that has written nothing in a minute is not joined, so asking again still replaces a stuck one.
 
 The subtitle route is deliberately **off the video path**. Nothing about starting or serving the stream depends on it, so a slow extraction can't stall or time out playback.
@@ -76,8 +78,6 @@ A kept transcode has `TargetVideoCodec = "hevc"` and `OutputHdrType` HDR10 or HL
 
 The transcoder checks again with the hardware it actually got (`FFmpegTranscodeService.KeepsHdr`): a session that falls to the CPU (the GPU limit reached, or the retry after a GPU failure) is tone-mapped to SDR H.264 and logged. A Dolby Vision profile 5 file has no base layer to keep and is tone-mapped as before.
 
-Subtitle strategies — `None` / `BurnIn` / `DirectPlay`, which track plays when nobody picked one, and why the HLS output carries no subtitles — are in [`docs/subtitles.md`](subtitles.md).
-
 ## The transcode directory is flat, namespaced by filename
 
 There is no per-session directory. Everything for a session lands in one directory (`ServerSetting.TranscoderTempDirectory`, default `/transcode`) and is namespaced by a **filename prefix**: the transcode key, which is `session.ExtraId ?? session.MediaItemId` — an extra transcodes under its own id so its stream can't collide with its parent movie's.
@@ -98,8 +98,6 @@ Two consequences to keep in mind when adding a new artifact:
 
 - **Name it `{key}…`** or it is unreachable.
 - **Don't end the name with `_<integer>`.** `TryParseSegmentRequest` reads `{guid}_{int}` as a segment request and routes it through the seal-and-wait path, so a file named `{key}_1.vtt` would be treated as a segment that never arrives.
-
-The subtitle route — the cache, the FFmpeg call, sidecar files, pre-extraction on scan, Find Subtitles provider plugins, retention and invalidation, client support — is in [`docs/subtitles.md`](subtitles.md).
 
 ## Copied video is cut at its own keyframes
 

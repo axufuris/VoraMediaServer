@@ -58,7 +58,7 @@ public sealed class ChangedFileCheck : IChangedFileCheck
 
     internal static (FileState State, long Size) Compare(PartFileStateDto part, FileInfo file, bool music)
     {
-        if (FileSizes.OnDisk(file) is not long size || size == part.FileSizeBytes) return (FileState.Unchanged, 0);
+        if (LinkedFiles.SizeOnDisk(file) is not long size || size == part.FileSizeBytes) return (FileState.Unchanged, 0);
         if (!music) return (part.LastAnalyzedAt == null ? FileState.Unchanged : FileState.Changed, size);
         if (part.FileSizeBytes == null || (file.LinkTarget != null && part.FileSizeBytes == file.Length)) return (FileState.SizeFromLink, size);
         return (FileState.Changed, size);

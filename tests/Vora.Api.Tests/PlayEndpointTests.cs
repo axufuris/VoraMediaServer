@@ -11,17 +11,17 @@ using Vora.Domain.Entities.Streaming;
 
 namespace Vora.Api.Tests;
 
-public sealed class PlayHeadEndpointTests : IClassFixture<VoraApiTestFactory>, IDisposable
+public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisposable
 {
     private readonly VoraApiTestFactory _factory;
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "vora-play-head-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "vora-play-" + Guid.NewGuid().ToString("N"));
     private readonly string _webRoot;
     private readonly string _movie;
     private readonly IStreamRepository _sessions = Substitute.For<IStreamRepository>();
     private readonly IStreamManager _streams = Substitute.For<IStreamManager>();
     private readonly ITranscodeService _transcoder = Substitute.For<ITranscodeService>();
 
-    public PlayHeadEndpointTests(VoraApiTestFactory factory)
+    public PlayEndpointTests(VoraApiTestFactory factory)
     {
         _factory = factory;
         _webRoot = Path.Combine(_root, "wwwroot");
@@ -54,13 +54,16 @@ public sealed class PlayHeadEndpointTests : IClassFixture<VoraApiTestFactory>, I
         return (factory.CreateClient(), factory.Services.GetRequiredService<IStreamingTokenSigner>());
     }
 
-    private Guid Session(string strategy)
+    private Guid Session(string strategy, string? path = null)
     {
         var id = Guid.NewGuid();
         _sessions.GetSessionAsync(id).Returns(new StreamSession { Id = id, MediaItemId = Guid.NewGuid(), Strategy = strategy });
-        _streams.GetPlayableFilePathAsync(id).Returns(_movie);
+        _streams.GetPlayableFilePathAsync(id).Returns(path ?? _movie);
         return id;
     }
+
+    private static string PlayUrl(IStreamingTokenSigner signer, Guid id) =>
+        $"/api/streaming/play/{id}?t={signer.Sign(StreamManager.PlayTokenScope, id.ToString(), TimeSpan.FromMinutes(5))}";
 
     private static HttpRequestMessage Head(string url) => new(HttpMethod.Head, url);
 
@@ -77,8 +80,44 @@ public sealed class PlayHeadEndpointTests : IClassFixture<VoraApiTestFactory>, I
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentLength.Should().Be(4321);
         response.Headers.AcceptRanges.Should().Contain("bytes");
-        response.Content.Headers.ContentType?.MediaType.Should().NotBe("text/html");
+        response.Content.Headers.ContentType?.MediaType.Should().Be("video/x-matroska");
         (await response.Content.ReadAsByteArrayAsync(cancellationToken)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_direct_play_get_names_the_files_type()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (client, signer) = Host();
+        var id = Session("DirectPlay");
+
+        var response = await client.GetAsync(PlayUrl(signer, id), cancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("video/x-matroska");
+        (await response.Content.ReadAsByteArrayAsync(cancellationToken)).Length.Should().Be(4321);
+    }
+
+    [Fact]
+    public async Task A_direct_play_range_of_a_symlinked_file_is_served_from_its_target()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A symbolic link on Windows needs Developer Mode or an elevated process.");
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var bytes = Enumerable.Range(0, 20_000).Select(i => (byte)(i % 251)).ToArray();
+        var target = Path.Combine(_root, "Show S01E01.mp4.mkv");
+        File.WriteAllBytes(target, bytes);
+        var link = Path.Combine(_root, "Show - S01E01.mp4");
+        File.CreateSymbolicLink(link, target);
+        var (client, signer) = Host();
+        var id = Session("DirectPlay", link);
+        using var request = new HttpRequestMessage(HttpMethod.Get, PlayUrl(signer, id));
+        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(10_000, 10_999);
+
+        var response = await client.SendAsync(request, cancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.PartialContent);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("video/mp4");
+        (await response.Content.ReadAsByteArrayAsync(cancellationToken)).Should().Equal(bytes.Skip(10_000).Take(1000));
     }
 
     [Fact]

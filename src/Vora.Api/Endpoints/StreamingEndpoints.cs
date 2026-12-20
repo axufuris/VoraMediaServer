@@ -456,7 +456,7 @@ public static class StreamingEndpoints
 
         if (session.Strategy == "DirectPlay")
         {
-            return Results.File(filePath, enableRangeProcessing: true);
+            return LibraryFileResult.For(filePath, DirectPlayContentType.For(filePath));
         }
 
         if (HttpMethods.IsHead(http.Request.Method))

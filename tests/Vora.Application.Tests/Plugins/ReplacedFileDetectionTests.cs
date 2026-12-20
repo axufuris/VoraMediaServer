@@ -19,29 +19,6 @@ public class ReplacedFileDetectionTests : IDisposable
     }
 
     [Fact]
-    public void OnDisk_reads_the_size_of_the_file_a_symlink_points_at()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "A symbolic link on Windows needs Developer Mode or an elevated process.");
-        var target = Write("release.mkv", 4096);
-        var link = Path.Combine(_dir, "Show - S01E01.mkv");
-        File.CreateSymbolicLink(link, target);
-
-        Assert.Equal(4096, FileSizes.OnDisk(link));
-        Assert.Equal(4096, FileSizes.OnDisk(target));
-    }
-
-    [Fact]
-    public void OnDisk_is_null_for_a_dangling_symlink_or_a_missing_file()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "A symbolic link on Windows needs Developer Mode or an elevated process.");
-        var link = Path.Combine(_dir, "gone.mkv");
-        File.CreateSymbolicLink(link, Path.Combine(_dir, "nowhere.mkv"));
-
-        Assert.Null(FileSizes.OnDisk(link));
-        Assert.Null(FileSizes.OnDisk(Path.Combine(_dir, "missing.mkv")));
-    }
-
-    [Fact]
     public void Signature_changes_when_a_symlink_is_pointed_at_another_release()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "A symbolic link on Windows needs Developer Mode or an elevated process.");

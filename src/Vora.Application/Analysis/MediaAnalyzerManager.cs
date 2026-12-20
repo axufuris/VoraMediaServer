@@ -438,7 +438,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
             foreach (var file in directory.EnumerateFiles())
             {
-                if (FileSizes.OnDisk(file) is long size) sizes[file.Name] = size;
+                if (LinkedFiles.SizeOnDisk(file) is long size) sizes[file.Name] = size;
             }
             return sizes;
         }
@@ -462,7 +462,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
     {
         try
         {
-            if (FileSizes.OnDisk(part.FilePath) is not long size) return false;
+            if (LinkedFiles.SizeOnDisk(part.FilePath) is not long size) return false;
             return part.LastAnalyzedAt == null || size != part.FileSizeBytes;
         }
         catch

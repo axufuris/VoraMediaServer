@@ -1134,7 +1134,7 @@ public static class MusicEndpoints
             : null;
 
         return transcoded == null
-            ? Results.File(path, AudioContentType(DirectContainer(path)), enableRangeProcessing: true)
+            ? LibraryFileResult.For(path, AudioContentType(DirectContainer(path)))
             : Results.File(transcoded, audioTranscodeService.ResolveContentType(TranscodedContainer), enableRangeProcessing: true);
     }
 

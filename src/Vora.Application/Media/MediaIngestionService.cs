@@ -588,7 +588,7 @@ public class MediaIngestionService : IMediaIngestionService
     }
 
     public Task MoveMediaPartAsync(string filePath, MediaItemHandle item) =>
-        _musicRepository.MovePartAsync(filePath, item.Value, FileSizes.OnDisk(filePath));
+        _musicRepository.MovePartAsync(filePath, item.Value, LinkedFiles.SizeOnDisk(filePath));
 
     public Task RemoveTrackIfItHasNoFilesAsync(MediaItemHandle track) =>
         _musicRepository.DeleteTrackIfItHasNoFilesAsync(track.Value);
@@ -645,7 +645,7 @@ public class MediaIngestionService : IMediaIngestionService
             FilePath = filePath,
             Resolution = resolution,
             Edition = edition,
-            FileSizeBytes = FileSizes.OnDisk(fileInfo) ?? fileInfo.Length,
+            FileSizeBytes = LinkedFiles.SizeOnDisk(fileInfo) ?? fileInfo.Length,
             MediaItemId = item.Value,
             Container = Path.GetExtension(filePath).TrimStart('.').ToLower()
         };
