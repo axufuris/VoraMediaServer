@@ -149,6 +149,7 @@ internal static class ContinueWatchingQuery
                coalesce(show."PosterUrl", i."PosterUrl") AS "PosterUrl",
                coalesce(show."BackgroundUrl", i."BackgroundUrl") AS "BackgroundUrl",
                CASE WHEN i."MediaType" = 'Episode' THEN i."PosterUrl" END AS "StillUrl",
+               coalesce(show."LogoUrl", i."LogoUrl") AS "LogoUrl",
                i."ReleaseDate",
                CASE WHEN show."Id" IS NULL THEN i."ContentRating" ELSE show."ContentRating" END AS "ContentRating",
                ARRAY(SELECT g."Name" FROM "MediaItemGenres" mg JOIN "Genres" g ON g."Id" = mg."GenresId"
