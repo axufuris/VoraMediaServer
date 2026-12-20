@@ -19,6 +19,9 @@ public static class ResilientDirectory
     public static IEnumerable<string> EnumerateFiles(string root, Action<string, Exception> onSkipped) =>
         EnumerateFiles(root, Directory.GetDirectories, Directory.GetFiles, LinkTarget, onSkipped);
 
+    public static IEnumerable<FileInfo> EnumerateFileInfos(string root, Action<string, Exception> onSkipped) =>
+        Walk(root, Directory.GetDirectories, folder => new DirectoryInfo(folder).GetFiles(), LinkTarget, onSkipped);
+
     internal static IEnumerable<string> EnumerateFiles(
         string root,
         Func<string, string[]> getDirectories,
@@ -30,6 +33,14 @@ public static class ResilientDirectory
         string root,
         Func<string, string[]> getDirectories,
         Func<string, string[]> getFiles,
+        Func<string, string?> linkTarget,
+        Action<string, Exception> onSkipped) =>
+        Walk(root, getDirectories, getFiles, linkTarget, onSkipped);
+
+    private static IEnumerable<T> Walk<T>(
+        string root,
+        Func<string, string[]> getDirectories,
+        Func<string, T[]> getFiles,
         Func<string, string?> linkTarget,
         Action<string, Exception> onSkipped)
     {
@@ -59,7 +70,7 @@ public static class ResilientDirectory
                 pending.Push(new Branch(subdirectory, realPath, current));
             }
 
-            string[] files;
+            T[] files;
             try
             {
                 files = getFiles(current.Folder);

@@ -43,6 +43,7 @@ public interface IMediaRepository
     Task<List<string>> GetLibraryItemFilePathsAsync(Guid libraryId);
     Task<Vora.Application.Media.Dtos.TitleOwnerDto?> GetTitleOwningFileAsync(Guid libraryId, string filePath);
     Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath);
+    Task<Guid?> GetItemOwningFileAsync(Guid libraryId, string filePath);
     Task<Vora.Application.Media.Dtos.LocalMediaSourceDto?> GetLocalMediaSourceAsync(Guid mediaItemId);
     Task<List<Vora.Application.Media.Dtos.LocalMediaSourceDto>> GetLibraryLocalMediaSourcesAsync(Guid libraryId);
     Task ClearMetadataRefreshAsync(IReadOnlyCollection<Guid> mediaItemIds);
@@ -54,6 +55,7 @@ public interface IMediaRepository
     Task<List<Guid>> GetFileAnalysisTargetIdsAsync(Guid libraryId);
     Task<List<PartFileStateDto>> GetLibraryPartFileStatesAsync(Guid libraryId);
     Task MarkPartsChangedOnDiskAsync(IReadOnlyCollection<Guid> partIds);
+    Task SetPartFileSizesAsync(IReadOnlyDictionary<Guid, long> sizes);
     Task<SilenceDetectionInputsDto?> GetSilenceDetectionInputsAsync(Guid mediaItemId);
     Task<List<FingerprintInputDto>> GetSeasonFingerprintInputsAsync(Guid seasonId);
     Task<Dictionary<Guid, StoredAudioFingerprintDto>> GetAudioFingerprintsForEpisodesAsync(IReadOnlyCollection<Guid> mediaItemIds);

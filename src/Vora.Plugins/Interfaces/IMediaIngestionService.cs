@@ -41,6 +41,11 @@ public interface IMediaIngestionService
 
     Task AddMediaPartAsync(MediaItemHandle item, string filePath, string? resolution, string? edition = null, bool syncEdition = true);
 
+    Task<KnownMusicFile?> GetKnownMusicFileAsync(LibraryHandle library, string filePath);
+    Task<MediaItemHandle> RefreshTrackFromFileAsync(MediaItemHandle track, string title, int trackNumber, int? discNumber, int? durationSeconds, string? audioCodec, int? sampleRate, int? bitrate, string? contentRating, string? trackArtist, string? isrc, string? musicBrainzRecordingId);
+    Task MoveMediaPartAsync(string filePath, MediaItemHandle item);
+    Task RemoveTrackIfItHasNoFilesAsync(MediaItemHandle track);
+
     Task AttachLocalExtraAsync(LibraryHandle library, string? featurePath, string parentTitle, int? parentYear, string filePath, string extraType, string title);
     Task AttachTvShowLocalExtraAsync(LibraryHandle library, string showTitle, int? seasonNumber, string filePath, string extraType, string title);
     Task<List<string>> GetTvShowExtraFilePathsAsync(LibraryHandle library);

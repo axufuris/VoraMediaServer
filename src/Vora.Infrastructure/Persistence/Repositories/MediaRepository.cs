@@ -386,6 +386,13 @@ public partial class MediaRepository : IMediaRepository
         return new Vora.Application.Media.Dtos.TitleOwnerDto(titleId, matchedByHand);
     }
 
+    public Task<Guid?> GetItemOwningFileAsync(Guid libraryId, string filePath) =>
+        _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.FilePath == filePath && p.MediaItem != null && p.MediaItem.LibraryId == libraryId && p.MediaItem.MissingSince == null)
+            .Select(p => (Guid?)p.MediaItemId)
+            .FirstOrDefaultAsync();
+
     public Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath) =>
         _context.MediaParts
             .AsNoTracking()
@@ -830,6 +837,16 @@ public partial class MediaRepository : IMediaRepository
 
         var parts = await _context.MediaParts.Where(p => partIds.Contains(p.Id)).ToListAsync();
         foreach (var part in parts) part.LastAnalyzedAt = null;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task SetPartFileSizesAsync(IReadOnlyDictionary<Guid, long> sizes)
+    {
+        if (sizes.Count == 0) return;
+
+        var ids = sizes.Keys.ToList();
+        var parts = await _context.MediaParts.Where(p => ids.Contains(p.Id)).ToListAsync();
+        foreach (var part in parts) part.FileSizeBytes = sizes[part.Id];
         await _context.SaveChangesAsync();
     }
 

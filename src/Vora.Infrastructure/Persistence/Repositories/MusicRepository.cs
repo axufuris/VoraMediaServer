@@ -333,6 +333,34 @@ public class MusicRepository : IMusicRepository
     public Task<Track?> GetTrackForUpdateAsync(Guid trackId) =>
         _context.Tracks.FirstOrDefaultAsync(t => t.Id == trackId);
 
+    public async Task<(Guid AlbumId, Guid TrackId, int FileCount)?> GetMusicFileOwnerAsync(Guid libraryId, string filePath)
+    {
+        var owner = await _context.Tracks.AsNoTracking()
+            .Where(t => t.LibraryId == libraryId && t.AlbumId != null && t.MediaParts.Any(p => p.FilePath == filePath))
+            .OrderBy(t => t.Id)
+            .Select(t => new { AlbumId = t.AlbumId ?? Guid.Empty, t.Id, Files = t.MediaParts.Count })
+            .FirstOrDefaultAsync();
+        return owner == null ? null : (owner.AlbumId, owner.Id, owner.Files);
+    }
+
+    public async Task MovePartAsync(string filePath, Guid trackId, long? sizeBytes)
+    {
+        var part = await _context.MediaParts.OrderBy(p => p.Id).FirstOrDefaultAsync(p => p.FilePath == filePath && p.MediaItemId != null);
+        if (part == null) return;
+        if (part.MediaItemId == trackId && (sizeBytes == null || part.FileSizeBytes == sizeBytes)) return;
+        part.MediaItemId = trackId;
+        if (sizeBytes != null) part.FileSizeBytes = sizeBytes;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task DeleteTrackIfItHasNoFilesAsync(Guid trackId)
+    {
+        var track = await _context.Tracks.OrderBy(t => t.Id).FirstOrDefaultAsync(t => t.Id == trackId && !t.MediaParts.Any());
+        if (track == null) return;
+        _context.Tracks.Remove(track);
+        await _context.SaveChangesAsync();
+    }
+
     public async Task UpdateTrackAsync(Track track)
     {
         _context.Tracks.Update(track);

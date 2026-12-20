@@ -19,6 +19,10 @@ public class FolderWatcherService : IFolderWatcherService
     private readonly IEnumerable<IFolderWatcherProvider> _providers;
     private readonly ConcurrentDictionary<Guid, IFolderWatcherProvider> _activeWatchers = new();
     private readonly ConcurrentDictionary<Guid, byte> _starting = new();
+    private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _changeChecks = new();
+    private readonly ConcurrentDictionary<string, long> _queuedChanges = new(StringComparer.Ordinal);
+
+    internal static readonly TimeSpan ChangedFileCheckInterval = TimeSpan.FromHours(1);
 
     public FolderWatcherService(IServiceProvider serviceProvider, ILogger<FolderWatcherService> logger, IEnumerable<IFolderWatcherProvider> providers)
     {
@@ -74,6 +78,7 @@ public class FolderWatcherService : IFolderWatcherService
                 // invisible forever (there is no nightly scan to catch it). Reconcile
                 // against the database now so any un-ingested file gets queued.
                 await ReconcileLibraryAsync(libraryId, directoryPaths);
+                StartChangedFileChecks(libraryId);
             }
             catch (Exception ex)
             {
@@ -92,6 +97,76 @@ public class FolderWatcherService : IFolderWatcherService
         {
             provider.StopWatching(libraryId);
         }
+        if (_changeChecks.TryRemove(libraryId, out var checks))
+        {
+            checks.Cancel();
+            checks.Dispose();
+        }
+    }
+
+    private void StartChangedFileChecks(Guid libraryId)
+    {
+        var stop = new CancellationTokenSource();
+        if (!_changeChecks.TryAdd(libraryId, stop))
+        {
+            stop.Dispose();
+            return;
+        }
+
+        var token = stop.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    await CheckChangedFilesAsync(libraryId, token);
+                    await Task.Delay(ChangedFileCheckInterval, token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, CancellationToken.None);
+    }
+
+    private async Task CheckChangedFilesAsync(Guid libraryId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var target = await GetWatchTargetAsync(scope, libraryId);
+            if (target == null) return;
+
+            var found = await scope.ServiceProvider.GetRequiredService<IChangedFileCheck>().FindAsync(libraryId, target.Type, cancellationToken);
+            var toQueue = NotYetQueued(found.Where(f => !LibraryFileFilter.IsExcluded(f.FilePath, target.ExcludeFilters)), _queuedChanges);
+            if (toQueue.Count == 0) return;
+
+            _logger.LogInformation(
+                "{Count} file(s) in library {LibraryName} changed on disk under the same name; re-reading them. First {SampleSize}: {Sample}",
+                toQueue.Count, target.Name, Math.Min(toQueue.Count, ReconcileLogSampleSize), string.Join(", ", toQueue.Take(ReconcileLogSampleSize)));
+            scope.ServiceProvider.GetRequiredService<ITaskQueueManager>().QueueRereadChangedFiles(libraryId, toQueue);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Checking library {LibraryId} for changed files failed.", libraryId);
+        }
+    }
+
+    internal static List<string> NotYetQueued(IEnumerable<ChangedFile> found, ConcurrentDictionary<string, long> queued)
+    {
+        var paths = new List<string>();
+        foreach (var file in found)
+        {
+            if (queued.TryGetValue(file.FilePath, out var size) && size == file.SizeBytes) continue;
+            queued[file.FilePath] = file.SizeBytes;
+            paths.Add(file.FilePath);
+        }
+        return paths;
     }
 
     public bool IsWatching(Guid libraryId) => _activeWatchers.ContainsKey(libraryId);

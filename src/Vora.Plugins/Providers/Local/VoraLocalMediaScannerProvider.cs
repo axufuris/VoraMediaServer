@@ -954,6 +954,20 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         return await IngestMusicFilesAsync(library, new[] { filePath });
     }
 
+    public async Task<Guid?> RereadMusicFileAsync(Guid libraryId, string filePath)
+    {
+        if (!MediaFileExtensions.IsAudio(filePath) || !File.Exists(filePath)) return null;
+
+        var library = LibraryHandle.FromGuid(libraryId);
+        var known = await _ingestionService.GetKnownMusicFileAsync(library, filePath);
+        if (known == null) return null;
+
+        var details = await _ingestionService.GetLibraryDetailsAsync(library);
+        if (IsExcluded(filePath, details.ExcludeFilters)) return null;
+
+        return await IngestMusicFilesAsync(library, new[] { filePath }, new Dictionary<string, KnownMusicFile>(StringComparer.Ordinal) { [filePath] = known });
+    }
+
     // Files ingested as standalone media items before extras existed (e.g. a
     // "Movie-trailer.mkv" that became a Movie) still linger as items and show up
     // in the library and search. Delete those items here; because the file is
@@ -1097,7 +1111,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         }
     }
 
-    private async Task<Guid?> IngestMusicFilesAsync(LibraryHandle library, IReadOnlyList<string> filesToProcess)
+    private async Task<Guid?> IngestMusicFilesAsync(LibraryHandle library, IReadOnlyList<string> filesToProcess, IReadOnlyDictionary<string, KnownMusicFile>? rereads = null)
     {
         if (filesToProcess.Count == 0) return null;
 
@@ -1347,21 +1361,13 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
                             // is the filesystem's, not alphabetical.
                             try
                             {
-                                var trackId = await _ingestionService.EnsureTrackAsync(
-                                    library,
-                                    albumId,
-                                    track.TrackTitle,
-                                    track.TrackNumber,
-                                    track.DiscNumber > 0 ? track.DiscNumber : null,
-                                    track.DurationSeconds,
-                                    track.AudioCodec,
-                                    track.SampleRate,
-                                    track.Bitrate,
-                                    track.ContentRating,
-                                    trackArtist: track.TrackArtist,
-                                    isrc: track.Isrc,
-                                    musicBrainzRecordingId: track.MusicBrainzRecordingId);
+                                if (rereads != null && rereads.TryGetValue(track.FilePath, out var before))
+                                {
+                                    lastTrackId = (await RereadTrackAsync(library, albumId, track, before)).Value;
+                                    continue;
+                                }
 
+                                var trackId = await EnsureTrackAsync(library, albumId, track);
                                 await _ingestionService.AddMediaPartAsync(trackId, track.FilePath, resolution: null, syncEdition: false);
                                 lastTrackId = trackId.Value;
                             }
@@ -1404,6 +1410,49 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         }
 
         return lastTrackId;
+    }
+
+    private Task<MediaItemHandle> EnsureTrackAsync(LibraryHandle library, AlbumHandle albumId, MusicFileMeta track) =>
+        _ingestionService.EnsureTrackAsync(
+            library,
+            albumId,
+            track.TrackTitle,
+            track.TrackNumber,
+            track.DiscNumber > 0 ? track.DiscNumber : null,
+            track.DurationSeconds,
+            track.AudioCodec,
+            track.SampleRate,
+            track.Bitrate,
+            track.ContentRating,
+            trackArtist: track.TrackArtist,
+            isrc: track.Isrc,
+            musicBrainzRecordingId: track.MusicBrainzRecordingId);
+
+    private async Task<MediaItemHandle> RereadTrackAsync(LibraryHandle library, AlbumHandle albumId, MusicFileMeta track, KnownMusicFile before)
+    {
+        var trackId = before.Album == albumId && before.TrackFileCount == 1
+            ? await _ingestionService.RefreshTrackFromFileAsync(
+                before.Track,
+                track.TrackTitle,
+                track.TrackNumber,
+                track.DiscNumber > 0 ? track.DiscNumber : null,
+                track.DurationSeconds,
+                track.AudioCodec,
+                track.SampleRate,
+                track.Bitrate,
+                track.ContentRating,
+                track.TrackArtist,
+                track.Isrc,
+                track.MusicBrainzRecordingId)
+            : await EnsureTrackAsync(library, albumId, track);
+
+        await _ingestionService.MoveMediaPartAsync(track.FilePath, trackId);
+        if (trackId != before.Track)
+        {
+            await _ingestionService.RemoveTrackIfItHasNoFilesAsync(before.Track);
+            _logger.LogInformation("{FilePath} was retagged onto another track; moved it there.", track.FilePath);
+        }
+        return trackId;
     }
 
     private static IEnumerable<IGrouping<string, MusicFileMeta>> AlbumsOf(IEnumerable<MusicFileMeta> artistFiles) =>
