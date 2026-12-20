@@ -1,5 +1,9 @@
+using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Analysis;
+using Vora.Application.Libraries;
+using Vora.Application.Media;
 using Vora.Application.Tasks;
+using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Tests.Tasks;
 
@@ -271,6 +275,51 @@ public class TaskQueueManagerTests
 
         keys["Analyze Library"].Should().NotBe(keys["Scan File"]);
         keys["Auto-Ingest Library"].Should().Be(keys["Scan File"]);
+    }
+
+    private async Task RunScanNewFileAsync(Guid libraryId, string filePath, ILibraryManager libraries, IMediaRepository media, IMediaAnalyzerManager analyzer)
+    {
+        _queue.QueueScanNewFile(libraryId, filePath);
+        using var provider = new ServiceCollection().AddSingleton(libraries).AddSingleton(media).AddSingleton(analyzer).BuildServiceProvider();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        await foreach (var task in _queue.DequeueAsync(cts.Token))
+        {
+            await task.WorkItem(cts.Token, provider);
+            break;
+        }
+    }
+
+    [Fact]
+    public async Task A_file_replaced_under_a_known_path_is_analysed_again_on_its_item()
+    {
+        var libraryId = Guid.NewGuid();
+        var episodeId = Guid.NewGuid();
+        const string path = "/tv/Show/Season 01/Show - S01E01.mkv";
+        var libraries = Substitute.For<ILibraryManager>();
+        libraries.TriggerFileScanAsync(libraryId, path, Arg.Any<CancellationToken>()).Returns(ScanFileResult.None);
+        var media = Substitute.For<IMediaRepository>();
+        media.GetItemOwningFileAsync(libraryId, path).Returns((Guid?)episodeId);
+        var analyzer = Substitute.For<IMediaAnalyzerManager>();
+
+        await RunScanNewFileAsync(libraryId, path, libraries, media, analyzer);
+
+        await analyzer.Received(1).TriggerMediaItemFileAnalysisAsync(episodeId, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_file_no_item_owns_is_left_alone_when_the_scan_adds_nothing()
+    {
+        var libraryId = Guid.NewGuid();
+        const string path = "/tv/Show/Season 01/Show - unreadable.mkv";
+        var libraries = Substitute.For<ILibraryManager>();
+        libraries.TriggerFileScanAsync(libraryId, path, Arg.Any<CancellationToken>()).Returns(ScanFileResult.None);
+        var media = Substitute.For<IMediaRepository>();
+        media.GetItemOwningFileAsync(libraryId, path).Returns((Guid?)null);
+        var analyzer = Substitute.For<IMediaAnalyzerManager>();
+
+        await RunScanNewFileAsync(libraryId, path, libraries, media, analyzer);
+
+        await analyzer.DidNotReceiveWithAnyArgs().TriggerMediaItemFileAnalysisAsync(default, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]

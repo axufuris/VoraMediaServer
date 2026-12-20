@@ -82,16 +82,11 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
         {
             var (currentFiles, complete, signatures) = GetCurrentFiles(paths);
             var changes = ResolveChanges(currentFiles, previousFiles, complete);
-            var previousSignatures = _knownSignatures.TryGetValue(libraryId, out var known) ? known : new Dictionary<string, string>();
+            var previousSignatures = _knownSignatures.TryGetValue(libraryId, out var known) ? known : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var replaced = ReplacedInPlace(previousSignatures, signatures);
 
             _knownFiles[libraryId] = changes.Known;
-            if (complete) _knownSignatures[libraryId] = signatures;
-            else
-            {
-                foreach (var (file, signature) in signatures) previousSignatures[file] = signature;
-                _knownSignatures[libraryId] = previousSignatures;
-            }
+            _knownSignatures[libraryId] = NextSignatures(previousSignatures, signatures, complete);
 
             foreach (var file in changes.Added) _ = callbacks.OnAdded(file);
             foreach (var file in replaced) _ = callbacks.OnAdded(file);
@@ -136,6 +131,14 @@ public class PollingFolderWatcherProvider : IFolderWatcherProvider, IDisposable
             .Where(entry => previous.TryGetValue(entry.Key, out var before) && before != entry.Value)
             .Select(entry => entry.Key)
             .ToList();
+
+    internal static Dictionary<string, string> NextSignatures(Dictionary<string, string> previous, Dictionary<string, string> current, bool complete)
+    {
+        if (complete) return current;
+        var merged = new Dictionary<string, string>(previous, StringComparer.OrdinalIgnoreCase);
+        foreach (var (file, signature) in current) merged[file] = signature;
+        return merged;
+    }
 
     internal static string? Signature(string path)
     {
