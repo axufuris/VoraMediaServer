@@ -19,6 +19,7 @@ import SynthVisualizer from './NowPlaying/SynthVisualizer';
 import SynthStyleMenu from './NowPlaying/SynthStyleMenu';
 import { NowPlayingSongBar } from './NowPlaying/NowPlayingSongBar';
 import { useCoverArt } from './NowPlaying/useCoverArt';
+import PlayingBars from '../Music/PlayingBars';
 
 const SYNTH_MENU_ID = 'now-playing-synth-style';
 const LYRICS_FADE = 'linear-gradient(180deg, transparent 0%, black 14%, black 82%, transparent 100%)';
@@ -639,6 +640,7 @@ export default function NowPlayingFullscreen() {
                                         <div className="truncate text-sm font-medium" style={{ color: isCurrent ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}>{item.title}</div>
                                         {item.subtitle && <div className="truncate text-xs" style={{ color: 'var(--vora-text-muted)' }}>{item.subtitle}</div>}
                                     </div>
+                                    {isCurrent && <span className="flex shrink-0 pr-1"><PlayingBars playing={isPlaying} /></span>}
                                 </button>
                             );
                         })}

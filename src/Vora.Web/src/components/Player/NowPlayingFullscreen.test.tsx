@@ -312,6 +312,28 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         await waitFor(() => expect(createPlaylistFromQueue).toHaveBeenCalledWith('Saturday queue', ['carousel', 'all-the-small-things'], undefined));
     });
 
+    it('marks the song playing in the queue with the small equalizer', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const next: PlayableMedia = { ...track, id: 'all-the-small-things', title: 'All the Small Things' };
+        renderScreen(player({ queue: [next, track], queueIndex: 1 }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+
+        const current = screen.getByRole('button', { name: /Carousel/ });
+        expect(within(current).getByRole('img', { name: 'Playing' })).toBeInTheDocument();
+        const other = screen.getByRole('button', { name: /All the Small Things/ });
+        expect(within(other).queryByRole('img')).not.toBeInTheDocument();
+    });
+
+    it('stills the queue equalizer while the song is paused', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        renderScreen(player({ isPlaying: false }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+
+        expect(screen.getByRole('img', { name: 'Paused' })).toBeInTheDocument();
+    });
+
     it("shows the song's quality and how it feels under the artwork", async () => {
         getTrackLyrics.mockResolvedValue(null);
         getTrackInfo.mockResolvedValue({
