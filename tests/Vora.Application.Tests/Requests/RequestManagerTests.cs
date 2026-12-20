@@ -557,7 +557,7 @@ public class RequestManagerTests
         outcome.Should().BeEquivalentTo(new WatchlistRequestVM { RequestStatus = RequestStatus.Processing, AutoApproved = true });
         (added?.AutoApproved).Should().BeTrue();
         (added?.MissingEpisodes).Should().Be(5);
-        await sonarr.ReceivedWithAnyArgs(1).SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
+        await sonarr.ReceivedWithAnyArgs(1).SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -575,7 +575,7 @@ public class RequestManagerTests
         (added?.ApprovalNotes).Should().ContainSingle().Which.Should().Contain("228");
         (added?.MissingEpisodes).Should().Be(228);
         (added?.MissingSeasons).Should().Be(10);
-        await sonarr.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
+        await sonarr.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -656,6 +656,6 @@ public class RequestManagerTests
         existing.AutoApproved.Should().BeTrue();
         existing.ApprovalReasons.Should().BeEmpty();
         existing.Requesters.Should().ContainSingle(r => r.ProfileId == profile.Id);
-        await sonarr.ReceivedWithAnyArgs(1).SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default);
+        await sonarr.ReceivedWithAnyArgs(1).SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
     }
 }

@@ -1082,12 +1082,13 @@ public sealed class LegacyDatabase : IAsyncDisposable
         ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "RequestApprovalRules";
         """;
 
-    public async Task BuildProgramRemindersStateAsync(Func<VoraDbContext, Task> seed, string afterRevertSql, CancellationToken cancellationToken)
+    public async Task BuildProgramRemindersStateAsync(Func<VoraDbContext, Task> seed, Func<VoraDbContext, Task> afterRevert, CancellationToken cancellationToken)
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceProgramReminders + afterRevertSql, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceProgramReminders, cancellationToken);
+        await afterRevert(db);
         await ReplaceCombinedMigrationAsync(db, ProgramRemindersMigration, "10.0.9", cancellationToken);
     }
 

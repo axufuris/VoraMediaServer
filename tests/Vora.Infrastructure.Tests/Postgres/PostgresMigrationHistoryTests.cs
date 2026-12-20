@@ -2634,10 +2634,11 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             db.AccessTemplates.Add(new AccessTemplate { Id = templateId, Name = "Trusted", CanRequestMedia = true });
             db.MediaRequests.Add(new MediaRequest { Id = requestId, ExternalId = "1396", Type = "TvShow", Title = "Breaking Bad", ProviderId = "tmdb_discovery" });
             await db.SaveChangesAsync(cancellationToken);
-        }, $"""
-            UPDATE "Users" SET "AutoApproveRequests" = TRUE WHERE "Id" = '{automaticId}';
-            UPDATE "AccessTemplates" SET "AutoApproveRequests" = TRUE WHERE "Id" = '{templateId}';
-            """, cancellationToken);
+        }, async db =>
+        {
+            await db.Database.ExecuteSqlAsync($"UPDATE \"Users\" SET \"AutoApproveRequests\" = TRUE WHERE \"Id\" = {automaticId}", cancellationToken);
+            await db.Database.ExecuteSqlAsync($"UPDATE \"AccessTemplates\" SET \"AutoApproveRequests\" = TRUE WHERE \"Id\" = {templateId}", cancellationToken);
+        }, cancellationToken);
 
         await using (var before = legacy.NewContext())
         {
