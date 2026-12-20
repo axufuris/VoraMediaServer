@@ -65,6 +65,8 @@ vi.mock('../../../components/Media/ItemMenu/useMediaItemActions', () => ({
 }));
 const backdrop = vi.hoisted(() => ({ autoPlay: true, last: null as { extraId?: string; active: boolean } | null, seen: [] as (string | undefined)[] }));
 vi.mock('../../../hooks/useAutoPlayTrailers', () => ({ useAutoPlayTrailers: () => backdrop.autoPlay }));
+const logos = vi.hoisted(() => ({ on: true }));
+vi.mock('../../../hooks/useTitleLogos', () => ({ useTitleLogos: () => logos.on }));
 vi.mock('../../../components/Client/Primitives/BackdropTrailer', () => ({
     useBackdropTrailer: (options: { extraId?: string; active: boolean }) => {
         backdrop.last = options;
@@ -172,6 +174,7 @@ beforeEach(() => {
     localStorage.setItem(StorageKeys.deviceId, 'device-1');
     prefs.episodeLayout = 'Row';
     backdrop.autoPlay = true;
+    logos.on = true;
     backdrop.last = null;
     backdrop.seen = [];
     playMedia.mockReset();
@@ -218,6 +221,21 @@ describe('the trailer in place of the backdrop', () => {
         await screen.findByRole('banner');
 
         expect(backdrop.last).toEqual(expect.objectContaining({ extraId: 'dune-trailer', active: true }));
+    });
+
+    it('shows the title logo, or the name on a device whose settings turn logos off', async () => {
+        dune.logoUrl = '/api/artwork/dune-logo.png';
+        openDune();
+        expect(within(await screen.findByRole('heading', { level: 1 })).getByRole('img', { name: 'Dune' }).getAttribute('src')).toContain('dune-logo');
+        cleanup();
+
+        logos.on = false;
+        openDune();
+        await screen.findByRole('banner');
+        const heading = screen.getByRole('heading', { level: 1, name: 'Dune' });
+        expect(within(heading).queryByRole('img')).toBeNull();
+        expect(heading).toHaveTextContent('Dune');
+        dune.logoUrl = undefined;
     });
 
     it('keeps the backdrop image on a device whose settings turn trailers off', async () => {

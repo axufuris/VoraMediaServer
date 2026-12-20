@@ -7,7 +7,7 @@ namespace Vora.Application.Tests.Users;
 
 public class DevicePlaybackTests
 {
-    private static readonly DeviceSettings Defaults = new(20, 1080, 15, 5, 10, false, false, true, false, false, ContinueWatchingTiles.Wide);
+    private static readonly DeviceSettings Defaults = new(20, 1080, 15, 5, 10, false, false, true, false, false, ContinueWatchingTiles.Wide, false);
 
     private static DeviceSettingsVM Valid() => DeviceSettings.Shipped.ToViewModel();
 
@@ -107,7 +107,7 @@ public class DevicePlaybackTests
     public void An_admin_write_sets_each_setting_it_changes_and_keeps_the_audio_layout_pick_and_any_other_key()
     {
         var written = DevicePlaybackBlob.Parse("""{"bitrate":4,"maxAudioChannels":6,"somethingElse":"kept"}""")
-            .With(new DeviceSettings(40, 2160, 5, 15, 2, true, true, false, true, true, ContinueWatchingTiles.Posters), Defaults);
+            .With(new DeviceSettings(40, 2160, 5, 15, 2, true, true, false, true, true, ContinueWatchingTiles.Posters, true), Defaults);
 
         var json = JsonNode.Parse(written.ToJson())!.AsObject();
         json["bitrate"]!.GetValue<int>().Should().Be(40);
@@ -121,6 +121,7 @@ public class DevicePlaybackTests
         json["confirmExit"]!.GetValue<bool>().Should().BeTrue();
         json["autoPlayTrailers"]!.GetValue<bool>().Should().BeTrue();
         json["continueWatchingTiles"]!.GetValue<string>().Should().Be("Posters");
+        json["titleLogos"]!.GetValue<bool>().Should().BeTrue();
         json["maxAudioChannels"]!.GetValue<int>().Should().Be(6);
         json["somethingElse"]!.GetValue<string>().Should().Be("kept");
     }
@@ -193,9 +194,19 @@ public class DevicePlaybackTests
     }
 
     [Fact]
+    public void Title_logos_follow_the_server_default_until_the_device_saves_its_own()
+    {
+        DevicePlaybackBlob.Parse("""{"bitrate":4}""").Effective(Defaults).Settings.TitleLogos.Should().BeFalse();
+        DevicePlaybackBlob.Parse("""{"bitrate":4}""").Effective(Defaults with { TitleLogos = true }).Settings.TitleLogos.Should().BeTrue();
+        DevicePlaybackBlob.Parse("""{"titleLogos":true}""").Effective(Defaults).Settings.TitleLogos.Should().BeTrue();
+        DevicePlaybackBlob.Parse("""{"TitleLogos":false}""").Effective(Defaults with { TitleLogos = true }).Settings.TitleLogos.Should().BeFalse();
+        new DeviceSettingsVM().TitleLogos.Should().BeTrue();
+    }
+
+    [Fact]
     public void A_valid_set_of_settings_round_trips_through_its_view_model()
     {
-        var settings = new DeviceSettings(40, 2160, 30, 5, 2, false, true, false, false, true, ContinueWatchingTiles.Wide);
+        var settings = new DeviceSettings(40, 2160, 30, 5, 2, false, true, false, false, true, ContinueWatchingTiles.Wide, false);
 
         DeviceSettings.From(settings.ToViewModel()).Should().Be(settings);
     }
@@ -256,7 +267,7 @@ public class DevicePlaybackTests
     [Fact]
     public void The_shipped_settings_skip_back_10_and_forward_30()
     {
-        DeviceSettings.Shipped.Should().Be(new DeviceSettings(0, 0, 10, 30, 5, true, true, true, true, true, ContinueWatchingTiles.Posters));
+        DeviceSettings.Shipped.Should().Be(new DeviceSettings(0, 0, 10, 30, 5, true, true, true, true, true, ContinueWatchingTiles.Posters, true));
         DevicePlaybackBlob.Parse(null).Effective(DeviceSettings.Shipped).Settings.Should().Be(DeviceSettings.Shipped);
     }
 

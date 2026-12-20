@@ -292,6 +292,7 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
         var shogun = viewer.AddShow(db, "Shōgun", (1, 3), (2, 3));
         shogun.TvShow.Overview = "Lord Toranaga fights for his life.";
         shogun.TvShow.PosterUrl = "/show-poster.jpg";
+        shogun.TvShow.LogoUrl = "/show-logo.png";
         shogun.TvShow.ContentRating = "TV-MA";
         shogun.TvShow.Genres.Add(new Genre { Name = "Drama " + Guid.NewGuid().ToString("N")[..6] });
         var episode = shogun[2, 2];
@@ -314,6 +315,7 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
         tile.PosterUrl.Should().Be("/show-poster.jpg");
         tile.BackgroundUrl.Should().Be("/episode-backdrop.jpg");
         tile.StillUrl.Should().Be("/episode-still.jpg");
+        tile.LogoUrl.Should().Be("/show-logo.png");
         tile.ReleaseDate.Should().Be(new DateOnly(2026, 3, 5));
         tile.ContentRating.Should().Be("TV-MA");
         tile.Genres.Should().Equal(shogun.TvShow.Genres.Select(g => g.Name));
@@ -373,6 +375,7 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
         film.Overview = "A cop and a thief.";
         film.PosterUrl = "/poster.jpg";
         film.BackgroundUrl = "/backdrop.jpg";
+        film.LogoUrl = "/logo.png";
         film.ContentRating = "R";
         film.ReleaseDate = new DateOnly(1995, 12, 15);
         film.Genres.Add(new Genre { Name = "Crime " + Guid.NewGuid().ToString("N")[..6] });
@@ -388,6 +391,7 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
         tile.PosterUrl.Should().Be("/poster.jpg");
         tile.BackgroundUrl.Should().Be("/backdrop.jpg");
         tile.StillUrl.Should().BeNull();
+        tile.LogoUrl.Should().Be("/logo.png");
         tile.ContentRating.Should().Be("R");
         tile.ReleaseDate.Should().Be(new DateOnly(1995, 12, 15));
         tile.Genres.Should().Equal(film.Genres.Select(g => g.Name));
@@ -457,6 +461,6 @@ public class PostgresContinueWatchingTests(PostgresDatabase database) : IClassFi
     }
 
     private static string Describe(ContinueWatchingVM t) =>
-        $"{t.Id}|{t.Type}|{t.Title}|{t.SortTitle}|{t.Overview}|{t.PosterUrl}|{t.BackgroundUrl}|{t.StillUrl}|{t.ReleaseDate}|{t.ContentRating}|"
+        $"{t.Id}|{t.Type}|{t.Title}|{t.SortTitle}|{t.Overview}|{t.PosterUrl}|{t.BackgroundUrl}|{t.StillUrl}|{t.LogoUrl}|{t.ReleaseDate}|{t.ContentRating}|"
         + $"{string.Join(",", t.Genres.Order())}|{t.TvShowId}|{t.SeasonId}|{t.TvShowTitle}|{t.SeasonNumber}|{t.EpisodeNumber}|{t.ResumePositionSeconds}|{t.DurationSeconds}|{t.TrailerId}";
 }
