@@ -1,10 +1,11 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Analysis;
 using Vora.Application.Settings;
 using Vora.Application.Users;
 using Vora.Application.Users.ViewModels;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Tests.Users;
 
@@ -352,7 +353,7 @@ public class UserManagerTests
         _repo.GetUserByIdAsync(Arg.Any<Guid>()).Returns((User?)null);
 
         var act = async () => await _manager.UpdateUserAccessAsync(
-            Guid.NewGuid(), false, new List<Guid>(), false, false, false,
+            Guid.NewGuid(), false, new List<Guid>(), false, null, false, false,
             false, new List<Guid>(), false, 0, false, false);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*User not found*");
@@ -373,7 +374,7 @@ public class UserManagerTests
             userId,
             hasAllLibraryAccess: false,
             allowedLibraries: new List<Guid> { Guid.NewGuid() },
-            canRequest: true, autoApprove: true, enableAiRecommendations: true,
+            canRequest: true, requestApproval: AccountRequestApproval.Conditional, legacyAutoApprove: false, enableAiRecommendations: true,
             hasAllIptvAccess: false,
             allowedIptvPlaylists: new List<Guid> { Guid.NewGuid() },
             canRecordLiveTv: false, dvrStorageQuotaBytes: 0,
@@ -397,7 +398,7 @@ public class UserManagerTests
         await _manager.UpdateUserAccessAsync(
             userId,
             hasAllLibraryAccess: false, allowedLibraries: libIds,
-            canRequest: true, autoApprove: false, enableAiRecommendations: true,
+            canRequest: true, requestApproval: null, legacyAutoApprove: false, enableAiRecommendations: true,
             hasAllIptvAccess: false, allowedIptvPlaylists: iptvIds,
             canRecordLiveTv: true, dvrStorageQuotaBytes: 100,
             canTimeshiftIptv: true, canAddCustomPodcastFeeds: true);
@@ -419,7 +420,7 @@ public class UserManagerTests
         await _manager.UpdateUserAccessAsync(
             userId,
             hasAllLibraryAccess: true, allowedLibraries: new List<Guid>(),
-            canRequest: true, autoApprove: false, enableAiRecommendations: false,
+            canRequest: true, requestApproval: null, legacyAutoApprove: false, enableAiRecommendations: false,
             hasAllIptvAccess: true, allowedIptvPlaylists: new List<Guid>(),
             canRecordLiveTv: false, dvrStorageQuotaBytes: 0,
             canTimeshiftIptv: false, canAddCustomPodcastFeeds: false);

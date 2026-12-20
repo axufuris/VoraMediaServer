@@ -184,7 +184,7 @@ public class ClientDefaultsManagerTests
     [Fact]
     public async Task Saved_device_defaults_are_read_back_and_every_client_is_told()
     {
-        var device = new DeviceSettings(20, 1080, 30, 15, 2, false, true, false, false, false, ContinueWatchingTiles.Wide);
+        var device = new DeviceSettings(20, 1080, 30, 15, 2, false, true, false, false, false, ContinueWatchingTiles.Wide, false);
 
         var saved = await _manager.SaveAsync(new SaveClientDefaultsRequest { Device = device.ToViewModel() });
 
@@ -197,13 +197,14 @@ public class ClientDefaultsManagerTests
         _settings.DeviceDefaultConfirmExit.Should().BeFalse();
         _settings.DeviceDefaultAutoPlayTrailers.Should().BeFalse();
         _settings.DeviceDefaultContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Wide);
+        _settings.DeviceDefaultTitleLogos.Should().BeFalse();
         await _notifier.Received(1).NotifyClientDefaultsChangedAsync();
     }
 
     [Fact]
     public async Task A_save_without_the_device_section_leaves_the_device_defaults_and_tells_no_one()
     {
-        await _manager.SaveAsync(new SaveClientDefaultsRequest { Device = new DeviceSettings(20, 1080, 30, 15, 2, false, true, false, false, false, ContinueWatchingTiles.Wide).ToViewModel() });
+        await _manager.SaveAsync(new SaveClientDefaultsRequest { Device = new DeviceSettings(20, 1080, 30, 15, 2, false, true, false, false, false, ContinueWatchingTiles.Wide, false).ToViewModel() });
         _notifier.ClearReceivedCalls();
 
         await _manager.SaveAsync(Everything());
@@ -212,6 +213,7 @@ public class ClientDefaultsManagerTests
         _settings.DeviceDefaultConfirmExit.Should().BeFalse();
         _settings.DeviceDefaultAutoPlayTrailers.Should().BeFalse();
         _settings.DeviceDefaultContinueWatchingTiles.Should().Be(ContinueWatchingTiles.Wide);
+        _settings.DeviceDefaultTitleLogos.Should().BeFalse();
         await _notifier.DidNotReceive().NotifyClientDefaultsChangedAsync();
     }
 

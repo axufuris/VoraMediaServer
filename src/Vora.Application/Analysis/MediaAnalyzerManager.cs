@@ -11,6 +11,7 @@ using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Enums;
+using Vora.Plugins;
 
 namespace Vora.Application.Analysis;
 
@@ -18,6 +19,7 @@ public interface IMediaAnalyzerManager
 {
     Task TriggerMediaItemFileAnalysisAsync(Guid mediaItemId, string? name = null, CancellationToken cancellationToken = default);
     Task AnalyzeMediaFileAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
+    Task<bool> AnalyzeChangedFileAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task AnalyzeMediaItemMarkersAsync(Guid mediaItemId, bool isEpisode, bool forceOverride, DetectedMarker? fingerprintIntro = null, DateTime? analyzedBefore = null, CancellationToken cancellationToken = default);
     Task TriggerLibraryFileAnalysisAsync(Guid libraryId, string? name = null, CancellationToken cancellationToken = default);
     Task TriggerMediaItemSilenceDetectionAsync(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, bool isAdditionTrigger = false, bool isScheduleTrigger = false, DateTime? analyzedBefore = null, CancellationToken cancellationToken = default);
@@ -268,10 +270,10 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
     }
 
-    private async Task RunFileAnalysisAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
+    private async Task<bool> RunFileAnalysisAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
     {
         var item = await _mediaRepository.GetForAnalysisAsync(mediaItemId);
-        if (item == null || item.MediaParts.Count == 0) return;
+        if (item == null || item.MediaParts.Count == 0) return false;
 
         // Part-level skip guard: only (re)probe parts that were never analyzed or
         // whose file changed on disk (size differs). An unchanged, already-
@@ -280,7 +282,8 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         await SyncExternalSubtitleTracksAsync(item.MediaParts, cancellationToken);
 
         var partsToAnalyze = item.MediaParts.Where(PartNeedsAnalysis).ToHashSet();
-        if (partsToAnalyze.Count == 0) return;
+        if (partsToAnalyze.Count == 0) return false;
+        var probed = false;
 
         var primaryPart = item.MediaParts.First();
         var markersStale = false;
@@ -298,6 +301,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
                 _logger.LogWarning("Could not read {FilePath} for analysis; keeping its existing track data.", part.FilePath);
                 continue;
             }
+            probed = true;
 
             var incomingVideo = analysis.VideoTracks.Select(v => new MediaVideoTrack
             { StreamIndex = v.StreamIndex, Codec = v.Codec, CodecTag = v.CodecTag, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
@@ -353,9 +357,12 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         await _mediaRepository.UpdateMediaItemAsync(item);
 
         await _notifier.NotifyMediaAnalysisUpdatedAsync(mediaItemId);
+        return probed;
     }
 
     public Task AnalyzeMediaFileAsync(Guid mediaItemId, CancellationToken cancellationToken = default) => RunFileAnalysisAsync(mediaItemId, cancellationToken);
+
+    public Task<bool> AnalyzeChangedFileAsync(Guid mediaItemId, CancellationToken cancellationToken = default) => RunFileAnalysisAsync(mediaItemId, cancellationToken);
 
     private async Task SyncExternalSubtitleTracksAsync(IEnumerable<MediaPart> parts, CancellationToken cancellationToken)
     {
@@ -428,7 +435,12 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         {
             var directory = new DirectoryInfo(folder);
             if (!directory.Exists) return null;
-            return directory.EnumerateFiles().ToDictionary(f => f.Name, f => f.Length, StringComparer.Ordinal);
+            var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
+            foreach (var file in directory.EnumerateFiles())
+            {
+                if (FileSizes.OnDisk(file) is long size) sizes[file.Name] = size;
+            }
+            return sizes;
         }
         catch (Exception ex)
         {
@@ -450,9 +462,8 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
     {
         try
         {
-            var info = new FileInfo(part.FilePath);
-            if (!info.Exists) return false;
-            return part.LastAnalyzedAt == null || info.Length != part.FileSizeBytes;
+            if (FileSizes.OnDisk(part.FilePath) is not long size) return false;
+            return part.LastAnalyzedAt == null || size != part.FileSizeBytes;
         }
         catch
         {

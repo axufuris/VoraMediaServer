@@ -108,8 +108,17 @@ export function featureLabels(grant: AccessGrant, hasLiveTv: boolean): string[] 
     const labels: string[] = [];
     if (hasLiveTv && (grant.hasAllIptvAccess || grant.allowedIptvPlaylistIds.length > 0)) labels.push('Live TV');
     if (hasLiveTv && grant.canRecordLiveTv) labels.push('DVR');
-    if (grant.canRequestMedia) labels.push(grant.autoApproveRequests ? 'Requests (auto-approved)' : 'Requests');
+    if (grant.canRequestMedia) labels.push(requestFeatureLabel(grant.requestApproval));
     if (grant.enableAiRecommendations) labels.push('AI');
     if (grant.canAddCustomPodcastFeeds) labels.push('Podcast feeds');
     return labels;
+}
+
+function requestFeatureLabel(approval: AccessGrant['requestApproval']): string {
+    switch (approval) {
+        case 'Automatic': return 'Requests (auto-approved)';
+        case 'Conditional': return 'Requests (rules)';
+        case 'Manual': return 'Requests (you approve)';
+        default: return 'Requests';
+    }
 }

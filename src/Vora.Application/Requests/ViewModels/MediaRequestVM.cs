@@ -13,6 +13,11 @@ public class MediaRequestVM
     public string ProviderId { get; set; } = string.Empty;
     public int Status { get; set; }
     public DateTime CreatedAt { get; set; }
+    public bool AutoApproved { get; set; }
+    public List<string> ApprovalReasons { get; set; } = new();
+    public List<string> ApprovalMessages { get; set; } = new();
+    public int? MissingEpisodes { get; set; }
+    public int? MissingSeasons { get; set; }
     public IEnumerable<MediaRequestUserVM> Requesters { get; set; } = new List<MediaRequestUserVM>();
 
     public static Expression<Func<MediaRequest, MediaRequestVM>> Projection =>
@@ -26,6 +31,11 @@ public class MediaRequestVM
             Status = (int)r.Status,
             ProviderId = r.ProviderId,
             CreatedAt = r.CreatedAt,
+            AutoApproved = r.AutoApproved,
+            ApprovalReasons = r.ApprovalReasons,
+            ApprovalMessages = r.ApprovalNotes,
+            MissingEpisodes = r.MissingEpisodes,
+            MissingSeasons = r.MissingSeasons,
             Requesters = r.Requesters.Select(req => new MediaRequestUserVM
             {
                 ProfileId = req.ProfileId,

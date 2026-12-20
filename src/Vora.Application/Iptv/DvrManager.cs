@@ -75,6 +75,13 @@ public class DvrManager : IDvrManager
             title = program.Title;
         }
 
+        var existing = await _repository.FindActiveScheduleAsync(profileId, channelId, title, programId, isSeries);
+        if (existing != null)
+        {
+            _logger.LogInformation("[DVR] '{Title}' is already scheduled for Profile {ProfileId}; keeping that schedule.", existing.Title, profileId);
+            return existing;
+        }
+
         var schedule = new IptvRecordingSchedule
         {
             UserId = profile.UserId,
@@ -191,9 +198,18 @@ public class DvrManager : IDvrManager
         {
             await _repository.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Cancelled, errorMessage: "Manually cancelled by user.");
         }
+        else if (CouldRecordAgain(session))
+        {
+            await _repository.UpdateSessionStatusAsync(sessionId, IptvRecordingSessionStatus.Dismissed);
+        }
         else
         {
             await _repository.DeleteSessionAsync(sessionId);
+        }
+
+        if (session.Schedule is { IsSeriesRecording: false, IsActive: true })
+        {
+            await _repository.DisableScheduleAsync(session.ScheduleId);
         }
 
         await _notifier.NotifyDvrSessionsUpdatedAsync();
@@ -241,7 +257,14 @@ public class DvrManager : IDvrManager
                     if (settings.DvrConflictPolicy == DvrConflictPolicy.DropOldest)
                     {
                         var oldest = overlapping.OrderBy(s => s.StartTime).First();
-                        await _repository.DeleteSessionAsync(oldest.Id);
+                        if (oldest.Status == IptvRecordingSessionStatus.Recording)
+                        {
+                            await _recordings.StopEarlyAsync(oldest.Id);
+                        }
+                        else
+                        {
+                            await _repository.UpdateSessionStatusAsync(oldest.Id, IptvRecordingSessionStatus.Cancelled, errorMessage: $"Cancelled to make room for '{program.Title}'.");
+                        }
                         _logger.LogWarning("[DVR] Cancelled conflicting session '{OldTitle}' to make room for '{NewTitle}' (DropOldest policy).", oldest.Title, program.Title);
                     }
                 }
@@ -276,6 +299,9 @@ public class DvrManager : IDvrManager
             ?? named.FirstOrDefault()
             ?? programs.FirstOrDefault(p => p.StartTime <= now);
     }
+
+    private static bool CouldRecordAgain(IptvRecordingSession session) =>
+        session.Schedule is { IsSeriesRecording: true, IsActive: true } && session.EndTime > DateTime.UtcNow;
 
     private static bool IsScheduleMatch(IptvRecordingSchedule schedule, IptvProgramDto program)
     {

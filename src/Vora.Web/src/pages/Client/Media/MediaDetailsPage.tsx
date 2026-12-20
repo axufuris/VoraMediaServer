@@ -18,6 +18,7 @@ import TrailerOverlay, { type TrailerSource } from '../../../components/Client/P
 import { useBackdropTrailer } from '../../../components/Client/Primitives/BackdropTrailer';
 import { useIsPhone } from '../../../hooks/useIsPhone';
 import { useAutoPlayTrailers } from '../../../hooks/useAutoPlayTrailers';
+import { useTitleLogos } from '../../../hooks/useTitleLogos';
 import { backdropTrailerId, buttonTrailer } from '../../../utils/trailerPick';
 import { usePlayLocalExtra } from '../../../hooks/usePlayLocalExtra';
 import { PlayIcon, RestartIcon, FilmReelIcon, BookmarkIcon, CheckIcon, MoreIcon, StarIcon } from '../../../components/Client/Primitives/ActionIcons';
@@ -145,6 +146,7 @@ export default function MediaDetailsPage() {
     const { playMedia, isPlaying, currentMedia } = usePlayer();
     const isPhone = useIsPhone();
     const trailersAutoPlay = useAutoPlayTrailers(serverId);
+    const titleLogos = useTitleLogos(serverId);
     const playLocalExtra = usePlayLocalExtra(serverId);
     const [playStarting, setPlayStarting] = useState(false);
     const tracks = useTitleTrackChoices(qualityMedia, caps, serverId);
@@ -670,7 +672,7 @@ export default function MediaDetailsPage() {
                 posterSrc={media.posterUrl}
                 posterShape={isEpisode ? 'still' : 'poster'}
                 title={heroTitle}
-                logoUrl={media.logoUrl}
+                logoUrl={titleLogos ? media.logoUrl : null}
                 titleSuffix={heroSuffix}
                 subtitle={heroSubtitle}
                 chips={heroChips}

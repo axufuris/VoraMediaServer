@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { DiscoveryRequestStatus } from '../Discovery/discoveryService';
 
 // The watchlist spans library items and titles that aren't in the library, so
 // it lives outside the Discovery API — those endpoints are gated on the Discover
@@ -35,6 +36,18 @@ interface ToggleBody extends Partial<{ mediaItemId: string; externalId: string; 
     releaseDate?: string;
 }
 
+type ToggleDetails = { type: string; title: string; posterUrl?: string; expectedReleaseDate?: string; releaseDate?: string };
+
+export interface WatchlistRequestOutcome {
+    requestStatus: DiscoveryRequestStatus;
+    autoApproved: boolean;
+}
+
+export interface WatchlistToggleResult {
+    inWatchlist: boolean;
+    request: WatchlistRequestOutcome | null;
+}
+
 export const watchlistService = {
     getWatchlist: async (serverId?: string): Promise<WatchlistItem[]> => {
         const response = await apiClient.get<WatchlistItem[]>('/watchlist', { serverId });
@@ -52,13 +65,14 @@ export const watchlistService = {
     },
 
     // Returns the state the title is in after the toggle.
-    toggle: async (
-        target: WatchlistTarget,
-        details: { type: string; title: string; posterUrl?: string; expectedReleaseDate?: string; releaseDate?: string },
-        serverId?: string
-    ): Promise<boolean> => {
+    toggle: async (target: WatchlistTarget, details: ToggleDetails, serverId?: string): Promise<boolean> =>
+        (await watchlistService.toggleWithRequest(target, details, serverId)).inWatchlist,
+
+    // The same toggle, with the request an addition made, if it made one: whether it
+    // waits for the administrator or was approved automatically.
+    toggleWithRequest: async (target: WatchlistTarget, details: ToggleDetails, serverId?: string): Promise<WatchlistToggleResult> => {
         const body: ToggleBody = { ...target, ...details };
-        const response = await apiClient.post<{ inWatchlist: boolean }>('/watchlist/toggle', body, { serverId });
-        return response.data.inWatchlist;
+        const response = await apiClient.post<WatchlistToggleResult>('/watchlist/toggle', body, { serverId });
+        return { inWatchlist: response.data.inWatchlist, request: response.data.request ?? null };
     },
 };

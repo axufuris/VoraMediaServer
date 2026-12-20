@@ -763,11 +763,53 @@ CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_ChannelId"" ON ""ProgramReminde
 CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_EndTime"" ON ""ProgramReminders"" (""EndTime"");
 CREATE INDEX IF NOT EXISTS ""IX_ProgramReminders_NotifiedAt_StartTime"" ON ""ProgramReminders"" (""NotifiedAt"", ""StartTime"");
 CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ProgramReminders_ProfileId_ChannelId_StartTime"" ON ""ProgramReminders"" (""ProfileId"", ""ChannelId"", ""StartTime"");");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultTitleLogos"" boolean NOT NULL DEFAULT TRUE;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalMode"" integer NOT NULL DEFAULT 1;
+ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""RequestApprovalRules"" text;
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""AutoApproved"" boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""ApprovalReasons"" text[] NOT NULL DEFAULT '{}';
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""ApprovalNotes"" text[] NOT NULL DEFAULT '{}';
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""MissingEpisodes"" integer;
+ALTER TABLE ""MediaRequests"" ADD COLUMN IF NOT EXISTS ""MissingSeasons"" integer;
+ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""RequestApprovalRules"" text;
+DO $$
+DECLARE
+    target text;
+BEGIN
+    FOREACH target IN ARRAY ARRAY['Users', 'AccessTemplates'] LOOP
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = target AND column_name = 'RequestApproval') THEN
+            EXECUTE format('ALTER TABLE %I ADD COLUMN ""RequestApproval"" integer NOT NULL DEFAULT 0', target);
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = target AND column_name = 'AutoApproveRequests') THEN
+                EXECUTE format('UPDATE %I SET ""RequestApproval"" = 2 WHERE ""AutoApproveRequests""', target);
+            END IF;
+        END IF;
+        EXECUTE format('ALTER TABLE %I DROP COLUMN IF EXISTS ""AutoApproveRequests""', target);
+    END LOOP;
+END $$;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""AutoApproveRequests"" boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""AutoApproveRequests"" boolean NOT NULL DEFAULT FALSE;
+UPDATE ""Users"" SET ""AutoApproveRequests"" = TRUE WHERE ""RequestApproval"" = 2;
+UPDATE ""AccessTemplates"" SET ""AutoApproveRequests"" = TRUE WHERE ""RequestApproval"" = 2;
+ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""RequestApproval"";
+ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""RequestApprovalRules"";
+ALTER TABLE ""AccessTemplates"" DROP COLUMN IF EXISTS ""RequestApproval"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""MissingSeasons"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""MissingEpisodes"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""ApprovalNotes"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""ApprovalReasons"";
+ALTER TABLE ""MediaRequests"" DROP COLUMN IF EXISTS ""AutoApproved"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalRules"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""RequestApprovalMode"";
+ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultTitleLogos"";");
+
             migrationBuilder.Sql(@"
 DROP TABLE IF EXISTS ""ProgramReminders"";");
 

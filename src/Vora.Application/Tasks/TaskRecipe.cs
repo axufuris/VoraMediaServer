@@ -46,6 +46,11 @@ public sealed class TaskRecipe
     public bool Flag(string name) =>
         _arguments[name] is JsonValue value && value.TryGetValue<bool>(out var flag) && flag;
 
+    public List<string> Texts(string name) =>
+        _arguments[name] is JsonArray items
+            ? items.OfType<JsonValue>().Select(item => item.TryGetValue<string>(out var text) ? text : null).OfType<string>().ToList()
+            : [];
+
     public int Number(string name) =>
         _arguments[name] is JsonValue value && value.TryGetValue<int>(out var number) ? number : 0;
 

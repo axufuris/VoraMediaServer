@@ -1,5 +1,13 @@
+using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Analysis;
+using Vora.Application.Libraries;
+using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Application.Tasks;
+using Vora.Application.Thumbnails;
+using Vora.Domain.Entities.Library;
+using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Tests.Tasks;
 
@@ -271,6 +279,127 @@ public class TaskQueueManagerTests
 
         keys["Analyze Library"].Should().NotBe(keys["Scan File"]);
         keys["Auto-Ingest Library"].Should().Be(keys["Scan File"]);
+    }
+
+    private sealed record FileServices(ILibraryManager Libraries, IMediaRepository Media, IMediaAnalyzerManager Analyzer, IPosterOverlayManager Overlays, IVideoThumbnailManager Thumbnails, ILibraryRepository LibraryRepository);
+
+    private static FileServices NewFileServices() => new(
+        Substitute.For<ILibraryManager>(),
+        Substitute.For<IMediaRepository>(),
+        Substitute.For<IMediaAnalyzerManager>(),
+        Substitute.For<IPosterOverlayManager>(),
+        Substitute.For<IVideoThumbnailManager>(),
+        Substitute.For<ILibraryRepository>());
+
+    private async Task RunFirstQueuedTaskAsync(FileServices services)
+    {
+        using var provider = new ServiceCollection()
+            .AddSingleton(services.Libraries).AddSingleton(services.Media).AddSingleton(services.Analyzer)
+            .AddSingleton(services.Overlays).AddSingleton(services.Thumbnails).AddSingleton(services.LibraryRepository)
+            .AddSingleton<ITaskQueueManager>(_queue)
+            .AddSingleton<Vora.Plugins.Interfaces.ITaskProgressReporter>(new Vora.Plugins.Interfaces.NullTaskProgressReporter())
+            .BuildServiceProvider();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        await foreach (var task in _queue.DequeueAsync(cts.Token))
+        {
+            await task.WorkItem(cts.Token, provider);
+            break;
+        }
+    }
+
+    private Task RunScanNewFileAsync(Guid libraryId, string filePath, FileServices services)
+    {
+        _queue.QueueScanNewFile(libraryId, filePath);
+        return RunFirstQueuedTaskAsync(services);
+    }
+
+    [Fact]
+    public async Task A_file_replaced_under_a_known_path_is_analysed_again_on_its_item()
+    {
+        var libraryId = Guid.NewGuid();
+        var episodeId = Guid.NewGuid();
+        const string path = "/tv/Show/Season 01/Show - S01E01.mkv";
+        var services = NewFileServices();
+        services.Libraries.TriggerFileScanAsync(libraryId, path, Arg.Any<CancellationToken>()).Returns(ScanFileResult.None);
+        services.Media.GetItemOwningFileAsync(libraryId, path).Returns((Guid?)episodeId);
+        services.Analyzer.AnalyzeChangedFileAsync(episodeId, Arg.Any<CancellationToken>()).Returns(true);
+
+        await RunScanNewFileAsync(libraryId, path, services);
+
+        await services.Analyzer.Received(1).AnalyzeChangedFileAsync(episodeId, Arg.Any<CancellationToken>());
+        await services.Analyzer.Received(1).TriggerMediaItemSilenceDetectionAsync(episodeId, null, false, true, false, null, Arg.Any<CancellationToken>());
+        await services.Overlays.Received(1).GenerateOverlaysForMediaAsync(episodeId, Arg.Any<CancellationToken>());
+        _queue.GetAllTasks().Select(t => t.Name).Should().ContainSingle(n => n.StartsWith("Pre-extract Subtitles"));
+    }
+
+    [Fact]
+    public async Task A_known_file_that_reads_the_same_keeps_its_badges_and_markers()
+    {
+        var libraryId = Guid.NewGuid();
+        var movieId = Guid.NewGuid();
+        const string path = "/movies/Heat (1995)/Heat.mkv";
+        var services = NewFileServices();
+        services.Libraries.TriggerFileScanAsync(libraryId, path, Arg.Any<CancellationToken>()).Returns(ScanFileResult.None);
+        services.Media.GetItemOwningFileAsync(libraryId, path).Returns((Guid?)movieId);
+        services.Analyzer.AnalyzeChangedFileAsync(movieId, Arg.Any<CancellationToken>()).Returns(false);
+
+        await RunScanNewFileAsync(libraryId, path, services);
+
+        await services.Overlays.DidNotReceiveWithAnyArgs().GenerateOverlaysForMediaAsync(default, TestContext.Current.CancellationToken);
+        await services.Analyzer.DidNotReceiveWithAnyArgs().TriggerMediaItemSilenceDetectionAsync(default, cancellationToken: TestContext.Current.CancellationToken);
+        _queue.GetAllTasks().Should().NotContain(t => t.Name.StartsWith("Pre-extract Subtitles", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Changed_video_files_are_read_again_in_one_task_with_one_thumbnail_pass()
+    {
+        var libraryId = Guid.NewGuid();
+        var heat = Guid.NewGuid();
+        var ronin = Guid.NewGuid();
+        var services = NewFileServices();
+        services.LibraryRepository.GetProjectedByIdAsync(libraryId, Arg.Any<System.Linq.Expressions.Expression<Func<MediaLibrary, LibraryType?>>>()).Returns(LibraryType.Movie);
+        services.LibraryRepository.GetProjectedByIdAsync(libraryId, Arg.Any<System.Linq.Expressions.Expression<Func<MediaLibrary, string>>>()).Returns("Movies");
+        services.Media.GetItemOwningFileAsync(libraryId, "/movies/Heat.mkv").Returns((Guid?)heat);
+        services.Media.GetItemOwningFileAsync(libraryId, "/movies/Ronin.mkv").Returns((Guid?)ronin);
+        services.Analyzer.AnalyzeChangedFileAsync(heat, Arg.Any<CancellationToken>()).Returns(true);
+        services.Analyzer.AnalyzeChangedFileAsync(ronin, Arg.Any<CancellationToken>()).Returns(true);
+        services.Thumbnails.WantsAdditionThumbnailsAsync(libraryId).Returns(true);
+
+        _queue.QueueRereadChangedFiles(libraryId, ["/movies/Heat.mkv", "/movies/Ronin.mkv", "/movies/Heat.mkv"]);
+        _queue.GetAllTasks().Select(t => t.Name).Should().Equal("Re-read 2 Changed Files");
+        await RunFirstQueuedTaskAsync(services);
+
+        await services.Overlays.Received(1).GenerateOverlaysForMediaAsync(heat, Arg.Any<CancellationToken>());
+        await services.Overlays.Received(1).GenerateOverlaysForMediaAsync(ronin, Arg.Any<CancellationToken>());
+        _queue.GetAllTasks().Select(t => t.Name).Count(n => n.Contains("Thumbnails", StringComparison.Ordinal)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Changed_music_files_are_read_again_through_the_music_scanner()
+    {
+        var libraryId = Guid.NewGuid();
+        var services = NewFileServices();
+        services.LibraryRepository.GetProjectedByIdAsync(libraryId, Arg.Any<System.Linq.Expressions.Expression<Func<MediaLibrary, LibraryType?>>>()).Returns(LibraryType.Music);
+
+        _queue.QueueRereadChangedFiles(libraryId, ["/music/Muse/Absolution/01 - Intro.flac"]);
+        await RunFirstQueuedTaskAsync(services);
+
+        await services.Libraries.Received(1).TriggerMusicFileRereadAsync(libraryId, "/music/Muse/Absolution/01 - Intro.flac", Arg.Any<CancellationToken>());
+        await services.Media.DidNotReceiveWithAnyArgs().GetItemOwningFileAsync(default, "");
+    }
+
+    [Fact]
+    public async Task A_file_no_item_owns_is_left_alone_when_the_scan_adds_nothing()
+    {
+        var libraryId = Guid.NewGuid();
+        const string path = "/tv/Show/Season 01/Show - unreadable.mkv";
+        var services = NewFileServices();
+        services.Libraries.TriggerFileScanAsync(libraryId, path, Arg.Any<CancellationToken>()).Returns(ScanFileResult.None);
+        services.Media.GetItemOwningFileAsync(libraryId, path).Returns((Guid?)null);
+
+        await RunScanNewFileAsync(libraryId, path, services);
+
+        await services.Analyzer.DidNotReceiveWithAnyArgs().AnalyzeChangedFileAsync(default, TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -224,6 +224,25 @@ public partial class MediaRepository : IMediaRepository
         return titleMatches.Count == 1 ? titleMatches[0].Id : (Guid?)null;
     }
 
+    public async Task<Guid?> GetTvShowIdByFolderAsync(Guid libraryId, string showFolder)
+    {
+        var trimmed = showFolder.TrimEnd('/', '\\');
+        if (trimmed.Length == 0) return null;
+        var slashed = trimmed + "/";
+        var backslashed = trimmed + "\\";
+
+        var shows = await _context.Set<Episode>()
+            .AsNoTracking()
+            .Where(e => e.LibraryId == libraryId && e.MediaParts.Any(p => p.FilePath.StartsWith(slashed) || p.FilePath.StartsWith(backslashed)))
+            .Select(e => e.Season.TvShowId)
+            .Distinct()
+            .OrderBy(id => id)
+            .Take(2)
+            .ToListAsync();
+
+        return shows.Count == 1 ? shows[0] : null;
+    }
+
     private static string StripTrailingYear(string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return string.Empty;
@@ -385,6 +404,13 @@ public partial class MediaRepository : IMediaRepository
         var matchedByHand = locks != null && Vora.Application.Metadata.MediaMatchManager.IdentityChosenByHand(locks);
         return new Vora.Application.Media.Dtos.TitleOwnerDto(titleId, matchedByHand);
     }
+
+    public Task<Guid?> GetItemOwningFileAsync(Guid libraryId, string filePath) =>
+        _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.FilePath == filePath && p.MediaItem != null && p.MediaItem.LibraryId == libraryId && p.MediaItem.MissingSince == null)
+            .Select(p => (Guid?)p.MediaItemId)
+            .FirstOrDefaultAsync();
 
     public Task<Guid?> GetMovieOwningFileAsync(Guid libraryId, string filePath) =>
         _context.MediaParts
@@ -830,6 +856,16 @@ public partial class MediaRepository : IMediaRepository
 
         var parts = await _context.MediaParts.Where(p => partIds.Contains(p.Id)).ToListAsync();
         foreach (var part in parts) part.LastAnalyzedAt = null;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task SetPartFileSizesAsync(IReadOnlyDictionary<Guid, long> sizes)
+    {
+        if (sizes.Count == 0) return;
+
+        var ids = sizes.Keys.ToList();
+        var parts = await _context.MediaParts.Where(p => ids.Contains(p.Id)).ToListAsync();
+        foreach (var part in parts) part.FileSizeBytes = sizes[part.Id];
         await _context.SaveChangesAsync();
     }
 

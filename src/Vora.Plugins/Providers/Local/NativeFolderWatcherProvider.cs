@@ -19,10 +19,12 @@ public class NativeFolderWatcherProvider : IFolderWatcherProvider, IDisposable
 
     public const int WindowsBufferSize = 64 * 1024;
     public static readonly TimeSpan CatchUpDelay = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan RewriteQuietPeriod = TimeSpan.FromSeconds(30);
 
     private readonly ILogger<NativeFolderWatcherProvider> _logger;
     private readonly ConcurrentDictionary<Guid, List<FileSystemWatcher>> _watchers = new();
     private readonly ConcurrentDictionary<Guid, byte> _catchingUp = new();
+    private readonly ConcurrentDictionary<Guid, QuietPeriods> _rewrites = new();
 
     public NativeFolderWatcherProvider(ILogger<NativeFolderWatcherProvider> logger)
     {
@@ -37,12 +39,13 @@ public class NativeFolderWatcherProvider : IFolderWatcherProvider, IDisposable
         if (_watchers.ContainsKey(libraryId)) return;
 
         var libraryWatchers = new List<FileSystemWatcher>();
+        var rewrites = new QuietPeriods(RewriteQuietPeriod, path => SafeInvokeAsync(onFileAdded, path, "Rewritten"));
 
         foreach (var dir in directories.Where(Directory.Exists))
         {
             var watcher = new FileSystemWatcher(dir)
             {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size | NotifyFilters.LastWrite,
                 Filter = "*.*",
                 IncludeSubdirectories = true,
                 EnableRaisingEvents = true
@@ -51,6 +54,10 @@ public class NativeFolderWatcherProvider : IFolderWatcherProvider, IDisposable
             watcher.Created += async (s, e) => await SafeInvokeAsync(onFileAdded, e.FullPath, "Created");
             watcher.Renamed += async (s, e) => await SafeInvokeAsync(onFileAdded, e.FullPath, "Renamed");
             watcher.Deleted += async (s, e) => await SafeInvokeAsync(onFileDeleted, e.FullPath, "Deleted");
+            watcher.Changed += (s, e) =>
+            {
+                if (MediaFileExtensions.IsMedia(e.FullPath)) rewrites.Touch(e.FullPath);
+            };
             if (OperatingSystem.IsWindows())
             {
                 watcher.InternalBufferSize = WindowsBufferSize;
@@ -60,7 +67,8 @@ public class NativeFolderWatcherProvider : IFolderWatcherProvider, IDisposable
             libraryWatchers.Add(watcher);
         }
 
-        if (libraryWatchers.Any()) _watchers.TryAdd(libraryId, libraryWatchers);
+        if (libraryWatchers.Any() && _watchers.TryAdd(libraryId, libraryWatchers)) _rewrites[libraryId] = rewrites;
+        else rewrites.Dispose();
     }
 
     private void OnChangesMissed(Guid libraryId, FileSystemWatcher watcher, Exception error, Func<Task> onChangesMissed)
@@ -108,6 +116,7 @@ public class NativeFolderWatcherProvider : IFolderWatcherProvider, IDisposable
 
     public void StopWatching(Guid libraryId)
     {
+        if (_rewrites.TryRemove(libraryId, out var rewrites)) rewrites.Dispose();
         if (_watchers.TryRemove(libraryId, out var watcherList))
         {
             foreach (var watcher in watcherList)

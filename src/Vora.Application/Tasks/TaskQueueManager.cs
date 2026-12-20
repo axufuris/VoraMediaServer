@@ -34,6 +34,7 @@ public interface ITaskQueueManager
     void QueueAnalyzeLibraryMediaContent(Guid libraryId, string? libraryName = null, bool forceOverride = false, bool isScheduleTrigger = false);
     void QueueScanMediaItem(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, Guid? libraryId = null);
     void QueueScanNewFile(Guid libraryId, string filePath);
+    void QueueRereadChangedFiles(Guid libraryId, IReadOnlyList<string> filePaths);
     void QueueLibraryPostScan(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null);
     void QueueLibraryAnalysis(Guid libraryId, string? libraryName, LibraryAnalysisReason reason, DateTime? since = null);
     void QueueScanNewMusicFile(Guid libraryId, string filePath);
@@ -310,7 +311,12 @@ public class TaskQueueManager : ITaskQueueManager
         {
             var libraryManager = sp.GetRequiredService<ILibraryManager>();
             var result = await libraryManager.TriggerFileScanAsync(libraryId, filePath, ct);
-            if (result.MediaItemId == null) return;
+            if (result.MediaItemId == null)
+            {
+                if (await RereadKnownFileAsync(sp, libraryId, filePath, ct))
+                    await QueueAdditionThumbnailsIfWantedAsync(sp, libraryId, null);
+                return;
+            }
             var itemId = result.MediaItemId.Value;
 
             var analyzerManager = sp.GetRequiredService<IMediaAnalyzerManager>();
@@ -362,6 +368,46 @@ public class TaskQueueManager : ITaskQueueManager
 
             await QueueAdditionThumbnailsIfWantedAsync(sp, libraryId, null);
         }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanNewFile), new { libraryId, filePath }));
+    }
+
+    public void QueueRereadChangedFiles(Guid libraryId, IReadOnlyList<string> filePaths)
+    {
+        var paths = filePaths.Distinct(StringComparer.Ordinal).ToList();
+        if (paths.Count == 0) return;
+
+        Enqueue(paths.Count == 1 ? $"Re-read Changed File: {Path.GetFileName(paths[0])}" : $"Re-read {paths.Count} Changed Files", async (ct, sp) =>
+        {
+            var libraryType = await sp.GetRequiredService<ILibraryRepository>().GetProjectedByIdAsync(libraryId, l => (LibraryType?)l.Type);
+            if (libraryType == null) return;
+
+            var progress = sp.GetRequiredService<ITaskProgressReporter>();
+            var libraryManager = sp.GetRequiredService<ILibraryManager>();
+            var reread = 0;
+            for (var i = 0; i < paths.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                progress.Report($"{Path.GetFileName(paths[i])} ({i + 1}/{paths.Count})");
+                var changed = libraryType == LibraryType.Music
+                    ? await libraryManager.TriggerMusicFileRereadAsync(libraryId, paths[i], ct) != null
+                    : await RereadKnownFileAsync(sp, libraryId, paths[i], ct);
+                if (changed) reread++;
+            }
+
+            if (reread > 0 && libraryType != LibraryType.Music) await QueueAdditionThumbnailsIfWantedAsync(sp, libraryId, null);
+        }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRereadChangedFiles), new { libraryId, filePaths = paths }));
+    }
+
+    internal static async Task<bool> RereadKnownFileAsync(IServiceProvider sp, Guid libraryId, string filePath, CancellationToken ct)
+    {
+        if (await sp.GetRequiredService<IMediaRepository>().GetItemOwningFileAsync(libraryId, filePath) is not Guid itemId) return false;
+
+        var analyzer = sp.GetRequiredService<IMediaAnalyzerManager>();
+        if (!await analyzer.AnalyzeChangedFileAsync(itemId, ct)) return false;
+
+        sp.GetRequiredService<ITaskQueueManager>().QueuePreExtractMediaItemSubtitles(itemId, libraryId: libraryId);
+        await analyzer.TriggerMediaItemSilenceDetectionAsync(itemId, null, isAdditionTrigger: true, cancellationToken: ct);
+        await sp.GetRequiredService<IPosterOverlayManager>().GenerateOverlaysForMediaAsync(itemId, ct);
+        return true;
     }
 
     public void QueueRefreshMediaItemMetadata(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, Guid? libraryId = null)

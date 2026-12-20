@@ -17,6 +17,10 @@ public class ServerSetting
     public string? SetupGuideStep { get; set; }
     public SetupGuideContent SetupGuideContent { get; set; } = SetupGuideContent.MoviesAndShows | SetupGuideContent.Music;
 
+    public const RequestApprovalMode DefaultRequestApprovalMode = RequestApprovalMode.Manual;
+    public RequestApprovalMode RequestApprovalMode { get; set; } = DefaultRequestApprovalMode;
+    public string? RequestApprovalRules { get; set; }
+
     public RegistrationMode RegistrationMode { get; set; } = RegistrationMode.SecretWord;
 
     public bool PasswordSignInEnabled { get; set; } = true;
@@ -239,6 +243,7 @@ public class ServerSetting
     public bool DeviceDefaultConfirmExit { get; set; } = true;
     public bool DeviceDefaultAutoPlayTrailers { get; set; } = true;
     public ContinueWatchingTiles DeviceDefaultContinueWatchingTiles { get; set; } = ContinueWatchingTiles.Posters;
+    public bool DeviceDefaultTitleLogos { get; set; } = true;
 
     public bool EmailEnabled { get; set; }
     public string? SmtpHost { get; set; }

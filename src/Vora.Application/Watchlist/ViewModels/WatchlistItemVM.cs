@@ -1,3 +1,5 @@
+using Vora.Application.Requests.Approval;
+
 namespace Vora.Application.Watchlist.ViewModels;
 
 public class WatchlistItemVM
@@ -25,4 +27,5 @@ public class WatchlistItemVM
 public class WatchlistStatusVM
 {
     public bool InWatchlist { get; set; }
+    public WatchlistRequestVM? Request { get; set; }
 }

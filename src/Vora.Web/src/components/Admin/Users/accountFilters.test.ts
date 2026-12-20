@@ -13,7 +13,7 @@ const user = (id: string, overrides: Partial<UserVM> = {}): UserVM => ({
     hasAllLibraryAccess: true,
     allowedLibraryIds: [],
     canRequestMedia: false,
-    autoApproveRequests: false,
+    requestApproval: 'ServerDefault',
     enableAiRecommendations: false,
     emailNotifyOnRequestAvailable: false,
     hasAllIptvAccess: false,
@@ -102,7 +102,7 @@ describe('lastActiveLabel', () => {
 describe('featureLabels', () => {
     it('names what an account can do beyond its libraries', () => {
         expect(featureLabels(user('a'), true)).toEqual([]);
-        expect(featureLabels(user('b', { allowedIptvPlaylistIds: ['p'], canRecordLiveTv: true, canRequestMedia: true, autoApproveRequests: true, enableAiRecommendations: true }), true))
+        expect(featureLabels(user('b', { allowedIptvPlaylistIds: ['p'], canRecordLiveTv: true, canRequestMedia: true, requestApproval: 'Automatic', enableAiRecommendations: true }), true))
             .toEqual(['Live TV', 'DVR', 'Requests (auto-approved)', 'AI']);
     });
 

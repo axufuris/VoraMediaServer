@@ -84,6 +84,61 @@ public class SonarrRequestProvider : IRequestProvider
         return matches.ValueKind == JsonValueKind.Array && matches.GetArrayLength() > 0 && IsInSonarr(matches[0]);
     }
 
+    public async Task<IReadOnlyList<SeasonHoldingDto>?> GetSeasonHoldingsAsync(string tmdbId, string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default)
+    {
+        var client = CreateClient(host, port, useSsl, urlBase, apiKey);
+        var lookup = await client.GetAsync($"api/v3/series/lookup?term=tmdb:{Uri.EscapeDataString(tmdbId)}", cancellationToken);
+        if (!lookup.IsSuccessStatusCode) return null;
+
+        var matches = JsonSerializer.Deserialize<JsonElement>(await lookup.Content.ReadAsStringAsync(cancellationToken));
+        if (matches.ValueKind != JsonValueKind.Array || matches.GetArrayLength() == 0 || !IsInSonarr(matches[0])) return [];
+
+        var seriesId = matches[0].GetProperty("id").GetInt32();
+        var episodesResponse = await client.GetAsync($"api/v3/episode?seriesId={seriesId}", cancellationToken);
+        if (!episodesResponse.IsSuccessStatusCode) return null;
+        var episodes = JsonSerializer.Deserialize<JsonElement>(await episodesResponse.Content.ReadAsStringAsync(cancellationToken));
+
+        var queueResponse = await client.GetAsync($"api/v3/queue?seriesIds={seriesId}&pageSize=1000", cancellationToken);
+        var queued = new HashSet<int>();
+        if (queueResponse.IsSuccessStatusCode)
+        {
+            var queue = JsonSerializer.Deserialize<JsonElement>(await queueResponse.Content.ReadAsStringAsync(cancellationToken));
+            if (queue.ValueKind == JsonValueKind.Object && queue.TryGetProperty("records", out var records) && records.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var record in records.EnumerateArray())
+                {
+                    if (record.TryGetProperty("episodeId", out var episodeId) && episodeId.ValueKind == JsonValueKind.Number) queued.Add(episodeId.GetInt32());
+                }
+            }
+        }
+
+        return SeasonHoldings(episodes, queued);
+    }
+
+    internal static IReadOnlyList<SeasonHoldingDto> SeasonHoldings(JsonElement episodes, IReadOnlySet<int> queuedEpisodeIds)
+    {
+        var seasons = new SortedDictionary<int, SeasonHoldingDto>();
+        if (episodes.ValueKind != JsonValueKind.Array) return [];
+
+        foreach (var episode in episodes.EnumerateArray())
+        {
+            if (!episode.TryGetProperty("seasonNumber", out var seasonNumber) || seasonNumber.ValueKind != JsonValueKind.Number) continue;
+            var number = seasonNumber.GetInt32();
+            if (!seasons.TryGetValue(number, out var season))
+            {
+                season = new SeasonHoldingDto { SeasonNumber = number };
+                seasons[number] = season;
+            }
+
+            var hasFile = episode.TryGetProperty("hasFile", out var file) && file.ValueKind == JsonValueKind.True;
+            var id = episode.TryGetProperty("id", out var idValue) && idValue.ValueKind == JsonValueKind.Number ? idValue.GetInt32() : 0;
+            if (hasFile) season.DownloadedEpisodes++;
+            else if (queuedEpisodeIds.Contains(id)) season.QueuedEpisodes++;
+        }
+
+        return seasons.Values.ToList();
+    }
+
     private static bool IsInSonarr(JsonElement series) =>
         series.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.GetInt32() > 0;
 

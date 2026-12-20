@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { IptvPlaylistVM } from '../../../api/Iptv/iptvAdminService';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
+import type { AccountRequestApproval, RequestApprovalMode } from '../../../api/Discovery/requestApprovalService';
 import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
 import { deviceService, type ClientDeviceVM } from '../../../api/Users/deviceService';
 import type { UserProfileVM } from '../../../api/Users/profileService';
@@ -25,12 +26,27 @@ const TABS: { key: AccountPanelTab; label: string }[] = [
 
 const MIN_PASSWORD_LENGTH = 8;
 
+const REQUEST_APPROVAL_ROW: Record<AccountRequestApproval, string> = {
+    ServerDefault: 'Yes, approved by the server default',
+    Conditional: 'Yes, approved by your rules',
+    Manual: 'Yes, you approve them',
+    Automatic: 'Yes, approved automatically',
+};
+
+function requestsRow(user: UserVM, serverApprovalMode?: RequestApprovalMode | null) {
+    if (!user.canRequestMedia) return 'No';
+    if (serverApprovalMode === 'Disabled') return 'No, requests are off for the whole server';
+    return REQUEST_APPROVAL_ROW[user.requestApproval];
+}
+
 interface AccountPanelProps {
     user: UserVM;
     libraries: LibrarySummary[];
     iptvPlaylists: IptvPlaylistVM[];
     templates: AccessTemplateVM[];
     serverId?: string;
+    // The server's approval mode, once read: Disabled stops every account's requests.
+    serverApprovalMode?: RequestApprovalMode | null;
     isSelf: boolean;
     busy: boolean;
     escapeCloses: boolean;
@@ -59,7 +75,7 @@ function formatQuota(bytes: number): string {
     return gb >= 1024 ? `${(gb / 1024).toFixed(1)} TB` : `${Math.round(gb)} GB`;
 }
 
-function AccessTab({ user, libraries, iptvPlaylists, templates, busy, onEditAccess, onApplyTemplate }: Pick<AccountPanelProps, 'user' | 'libraries' | 'iptvPlaylists' | 'templates' | 'busy' | 'onEditAccess' | 'onApplyTemplate'>) {
+function AccessTab({ user, libraries, iptvPlaylists, templates, serverApprovalMode, busy, onEditAccess, onApplyTemplate }: Pick<AccountPanelProps, 'user' | 'libraries' | 'iptvPlaylists' | 'templates' | 'serverApprovalMode' | 'busy' | 'onEditAccess' | 'onApplyTemplate'>) {
     const template = templateOf(user, templates);
     const others = templates.filter(t => t.id !== template?.id);
     const libraryNames = libraries.filter(l => user.allowedLibraryIds.includes(l.id)).map(l => l.name);
@@ -97,7 +113,7 @@ function AccessTab({ user, libraries, iptvPlaylists, templates, busy, onEditAcce
                 <AccessRow label="Live TV" value={liveTv} />
                 {hasLiveTv && <AccessRow label="Record (DVR)" value={user.canRecordLiveTv ? `Yes, ${formatQuota(user.dvrStorageQuotaBytes)}` : 'No'} />}
                 {hasLiveTv && <AccessRow label="Pause live TV" value={user.canTimeshiftIptv ? 'Yes' : 'No'} />}
-                <AccessRow label="Requests" value={user.canRequestMedia ? (user.autoApproveRequests ? 'Yes, approved automatically' : 'Yes, you approve them') : 'No'} />
+                <AccessRow label="Requests" value={requestsRow(user, serverApprovalMode)} />
                 <AccessRow label="AI recommendations" value={user.enableAiRecommendations ? 'Yes' : 'No'} />
                 <AccessRow label="Own podcast feeds" value={user.canAddCustomPodcastFeeds ? 'Yes' : 'No'} />
             </dl>

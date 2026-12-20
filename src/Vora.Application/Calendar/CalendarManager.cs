@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using Vora.Application.Media;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -48,12 +49,10 @@ public class CalendarManager(
             LinkToLibrary(ev, libraryMap);
         }
 
-        var filtered = allEvents
+        return DeduplicateAndMerge(allEvents)
             .Where(ev => PassesContentRating(ev, allowedMovieRatings, allowedTvRatings, blockUnrated))
             .Where(ev => PassesLibraryAccess(ev, hasAllAccess, allowedLibs))
             .ToList();
-
-        return DeduplicateAndMerge(filtered);
     }
 
     private async Task<List<CalendarEventDto>> CollectEventsFromActiveProvidersAsync(DateTime startDate, DateTime endDate, CancellationToken cancellationToken = default)
@@ -179,13 +178,40 @@ public class CalendarManager(
         return deduplicated.OrderBy(e => e.ReleaseDate).ToList();
     }
 
+    private static readonly Regex EpisodeCode = new(@"^S\d+E\d+\b", RegexOptions.CultureInvariant);
+
+    private static string ConcreteEventKey(CalendarEventDto e)
+    {
+        if (e.MediaType.Equals("Episode", StringComparison.OrdinalIgnoreCase) && e.SubTitle is not null)
+        {
+            var code = EpisodeCode.Match(e.SubTitle);
+            if (code.Success) return code.Value;
+        }
+
+        return $"{e.ReleaseDate:yyyyMMdd}_{e.SubTitle}";
+    }
+
     private static List<CalendarEventDto> DeduplicateConcreteEvents(List<CalendarEventDto> concreteEvents) =>
         concreteEvents
-            .GroupBy(e => $"{e.ReleaseDate:yyyyMMdd}_{e.SubTitle}")
-            .Select(g => g
-                .OrderByDescending(x => x.IsInLibrary)
-                .ThenByDescending(x => x.AirTime != null)
-                .First())
+            .GroupBy(ConcreteEventKey)
+            .Select(g =>
+            {
+                var ordered = g
+                    .OrderByDescending(x => x.IsInLibrary)
+                    .ThenByDescending(x => x.AirTime != null)
+                    .ToList();
+                var kept = ordered[0];
+                foreach (var other in ordered.Skip(1))
+                {
+                    kept.PosterUrl ??= other.PosterUrl;
+                    kept.BackgroundUrl ??= other.BackgroundUrl;
+                    kept.LibraryId ??= other.LibraryId;
+                    kept.LibraryItemId ??= other.LibraryItemId;
+                    if (kept.ContentRating.Equals(UnratedRating, StringComparison.OrdinalIgnoreCase)) kept.ContentRating = other.ContentRating;
+                }
+
+                return kept;
+            })
             .ToList();
 
     private static void MergeWatchlistDots(

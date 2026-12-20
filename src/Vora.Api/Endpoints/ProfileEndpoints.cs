@@ -107,6 +107,7 @@ public class ClientPlaybackSettingsDto
     public bool ConfirmExit { get; set; } = true;
     public bool AutoPlayTrailers { get; set; } = true;
     public ContinueWatchingTiles ContinueWatchingTiles { get; set; }
+    public bool TitleLogos { get; set; } = true;
 }
 
 public class UpdateNavPrefsDto
@@ -551,7 +552,8 @@ public static class ProfileEndpoints
             SoundOnMove = playback.Settings.SoundOnMove,
             ConfirmExit = playback.Settings.ConfirmExit,
             AutoPlayTrailers = playback.Settings.AutoPlayTrailers,
-            ContinueWatchingTiles = playback.Settings.ContinueWatchingTiles
+            ContinueWatchingTiles = playback.Settings.ContinueWatchingTiles,
+            TitleLogos = playback.Settings.TitleLogos
         });
     }
 

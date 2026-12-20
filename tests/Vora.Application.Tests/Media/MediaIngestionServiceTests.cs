@@ -298,7 +298,7 @@ public class MediaIngestionServiceTests : IDisposable
         _mediaRepo.GetTvShowIdByTitleAndYearAsync("Breaking Bad", null, Arg.Any<Guid>()).Returns((Guid?)showId);
         _mediaRepo.GetSeasonIdByNumberAsync(showId, 2).Returns((Guid?)seasonId);
 
-        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), "Breaking Bad", 2, "/tv/Breaking Bad/Season 02/Trailers/Season Two.mkv", "Trailer", "Season Two");
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new TvShowOfExtra("/tv/Breaking Bad", "Breaking Bad", null), 2, "/tv/Breaking Bad/Season 02/Trailers/Season Two.mkv", "Trailer", "Season Two");
 
         await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == seasonId && extra.ExtraType == MediaExtraType.Trailer && extra.Title == "Season Two"));
     }
@@ -310,9 +310,48 @@ public class MediaIngestionServiceTests : IDisposable
         _mediaRepo.GetTvShowIdByTitleAndYearAsync("Breaking Bad", null, Arg.Any<Guid>()).Returns((Guid?)showId);
         _mediaRepo.GetSeasonIdByNumberAsync(showId, 9).Returns((Guid?)null);
 
-        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), "Breaking Bad", 9, "/tv/Breaking Bad/Season 09/Teaser-trailer.mkv", "Trailer", "Teaser");
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new TvShowOfExtra("/tv/Breaking Bad", "Breaking Bad", null), 9, "/tv/Breaking Bad/Season 09/Teaser-trailer.mkv", "Trailer", "Teaser");
 
         await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == showId));
+    }
+
+    [Fact]
+    public async Task A_show_extra_goes_to_the_show_whose_episodes_share_its_folder_before_any_title()
+    {
+        var showId = Guid.NewGuid();
+        _mediaRepo.GetTvShowIdByFolderAsync(Arg.Any<Guid>(), "/tv/Scrubs (2001)").Returns((Guid?)showId);
+
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new TvShowOfExtra("/tv/Scrubs (2001)", "Scrubs", 2001), null, "/tv/Scrubs (2001)/Trailers/Scrubs-trailer.mp4", "Trailer", "Scrubs");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == showId));
+        await _mediaRepo.DidNotReceive().GetTvShowIdByTitleAndYearAsync(Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task A_show_extra_with_no_episodes_beside_it_goes_by_title_and_year_then_title()
+    {
+        var original = Guid.NewGuid();
+        _mediaRepo.GetTvShowIdByTitleAndYearAsync("Scrubs", 2001, Arg.Any<Guid>()).Returns((Guid?)original);
+
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new TvShowOfExtra("/tv/Scrubs (2001)", "Scrubs", 2001), null, "/tv/Scrubs (2001)/Trailers/Scrubs-trailer.mp4", "Trailer", "Scrubs");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == original));
+
+        var lioness = Guid.NewGuid();
+        _mediaRepo.GetTvShowIdByTitleAndYearAsync("Lioness", null, Arg.Any<Guid>()).Returns((Guid?)lioness);
+
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new TvShowOfExtra("/tv/Lioness (2022)", "Lioness", 2022), null, "/tv/Lioness (2022)/Trailers/Lioness-trailer.mp4", "Trailer", "Lioness");
+
+        await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == lioness));
+    }
+
+    [Fact]
+    public async Task A_show_extra_no_show_holds_is_left_out()
+    {
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new TvShowOfExtra("/tv/Unknown", "Unknown", null), null, "/tv/Unknown/Trailers/Unknown-trailer.mp4", "Trailer", "Unknown");
+
+        await _mediaRepo.DidNotReceive().AddMediaExtraAsync(Arg.Any<MediaExtra>());
+        await _mediaRepo.DidNotReceive().AddMediaPartAsync(Arg.Any<MediaPart>());
     }
 
     [Fact]
@@ -321,7 +360,7 @@ public class MediaIngestionServiceTests : IDisposable
         var showId = Guid.NewGuid();
         _mediaRepo.GetTvShowIdByTitleAndYearAsync("Breaking Bad", null, Arg.Any<Guid>()).Returns((Guid?)showId);
 
-        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), "Breaking Bad", null, "/tv/Breaking Bad/Extras/Making Of.mkv", "Other", "Making Of");
+        await _service.AttachTvShowLocalExtraAsync(LibraryHandle.FromGuid(Guid.NewGuid()), new TvShowOfExtra("/tv/Breaking Bad", "Breaking Bad", null), null, "/tv/Breaking Bad/Extras/Making Of.mkv", "Other", "Making Of");
 
         await _mediaRepo.Received(1).AddMediaExtraAsync(Arg.Is<MediaExtra>(extra => extra.MediaItemId == showId));
         await _mediaRepo.DidNotReceive().GetSeasonIdByNumberAsync(Arg.Any<Guid>(), Arg.Any<int>());

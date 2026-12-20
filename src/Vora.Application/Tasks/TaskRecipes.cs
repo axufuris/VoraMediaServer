@@ -36,6 +36,9 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueScanNewMusicFile):
                 queue.QueueScanNewMusicFile(r.Guid("libraryId"), r.Text("filePath") ?? string.Empty);
                 return true;
+            case nameof(ITaskQueueManager.QueueRereadChangedFiles):
+                queue.QueueRereadChangedFiles(r.Guid("libraryId"), r.Texts("filePaths"));
+                return true;
             case nameof(ITaskQueueManager.QueueRefreshMediaItemMetadata):
                 queue.QueueRefreshMediaItemMetadata(r.Guid("mediaItemId"), r.Text("mediaItemName"), r.Flag("forceOverride"), r.OptionalGuid("libraryId"));
                 return true;
