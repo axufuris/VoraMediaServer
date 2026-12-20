@@ -2648,4 +2648,51 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken)).DeviceDefaultTitleLogos.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task A_database_on_the_title_logos_migration_gains_more_ratings_that_survive_a_second_run()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"], ThirdPartyRating1ProviderId = "omdb_imdb" };
+        var movie = new Movie { Title = "Arrival", LibraryId = library.Id, ThirdPartyRating1 = 7.9m, ThirdPartyRating1Name = "IMDb" };
+        await legacy.BuildTitleLogosStateAsync(async db =>
+        {
+            db.AddRange(library, movie);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "MediaLibraries", cancellationToken)).Should().NotContain("MoreRatingProviderIds");
+            (await ColumnsAsync(before, "MediaItems", cancellationToken)).Should().NotContain("MoreRatings");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            var migratedLibrary = await after.MediaLibraries.SingleAsync(l => l.Id == library.Id, cancellationToken);
+            migratedLibrary.ThirdPartyRating1ProviderId.Should().Be("omdb_imdb");
+            migratedLibrary.MoreRatingProviderIds.Should().BeEmpty();
+            var migratedMovie = await after.MediaItems.SingleAsync(m => m.Id == movie.Id, cancellationToken);
+            migratedMovie.ThirdPartyRating1.Should().Be(7.9m);
+            migratedMovie.MoreRatings.Should().BeEmpty();
+
+            migratedLibrary.MoreRatingProviderIds = ["omdb_metacritic", "tmdb_rating"];
+            migratedMovie.MoreRatings = [new ThirdPartyScore("Metacritic", 84m), new ThirdPartyScore("TMDB", 7.6m)];
+            await after.SaveChangesAsync(cancellationToken);
+            await after.Database.ExecuteSqlAsync($"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {MigrationHistoryTests.ChangesSinceInitial}", cancellationToken);
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var again = legacy.NewContext();
+        (await again.MediaLibraries.AsNoTracking().SingleAsync(l => l.Id == library.Id, cancellationToken)).MoreRatingProviderIds
+            .Should().Equal("omdb_metacritic", "tmdb_rating");
+        (await again.MediaItems.AsNoTracking().SingleAsync(m => m.Id == movie.Id, cancellationToken)).MoreRatings
+            .Should().Equal(new ThirdPartyScore("Metacritic", 84m), new ThirdPartyScore("TMDB", 7.6m));
+    }
 }

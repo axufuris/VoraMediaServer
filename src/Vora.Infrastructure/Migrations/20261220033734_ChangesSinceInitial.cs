@@ -766,11 +766,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ProgramReminders_ProfileId_ChannelId_Star
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" ADD COLUMN IF NOT EXISTS ""DeviceDefaultTitleLogos"" boolean NOT NULL DEFAULT TRUE;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaLibraries"" ADD COLUMN IF NOT EXISTS ""MoreRatingProviderIds"" text NOT NULL DEFAULT '[]';
+ALTER TABLE ""MediaItems"" ADD COLUMN IF NOT EXISTS ""MoreRatings"" text NOT NULL DEFAULT '[]';");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""MediaItems"" DROP COLUMN IF EXISTS ""MoreRatings"";
+ALTER TABLE ""MediaLibraries"" DROP COLUMN IF EXISTS ""MoreRatingProviderIds"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""ServerSettings"" DROP COLUMN IF EXISTS ""DeviceDefaultTitleLogos"";");
 

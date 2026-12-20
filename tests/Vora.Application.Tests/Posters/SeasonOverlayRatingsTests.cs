@@ -18,6 +18,15 @@ public sealed class SeasonOverlayRatingsTests : IDisposable
     private static readonly OverlayRatings Show = new(8m, "TMDB", 7.9m, "Rotten Tomatoes", 91m);
 
     [Fact]
+    public void A_season_borrows_the_shows_further_ratings_unless_it_draws_that_source_already()
+    {
+        var show = Show with { More = [new ThirdPartyScore("Metacritic", 81m), new ThirdPartyScore("IMDb", 8.7m)] };
+        var season = new OverlayRatings(null, "IMDb", 8.1m, null, null);
+
+        season.OrShows(show).Should().Be(new OverlayRatings(8m, "IMDb", 8.1m, "Rotten Tomatoes", 91m, [new ThirdPartyScore("Metacritic", 81m)]));
+    }
+
+    [Fact]
     public void A_season_without_ratings_draws_the_shows()
     {
         new OverlayRatings(null, null, null, null, null).OrShows(Show).Should().Be(Show);

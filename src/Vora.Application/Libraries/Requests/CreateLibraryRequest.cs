@@ -19,6 +19,7 @@ public class CreateLibraryRequest
     public string MetadataProviderId { get; set; } = string.Empty;
     public string? ThirdPartyRating1ProviderId { get; set; }
     public string? ThirdPartyRating2ProviderId { get; set; }
+    public List<string>? MoreRatingProviderIds { get; set; }
     public string? ArtworkProviderId { get; set; }
     public int LocalMetadataMode { get; set; }
     public bool PreferLocalArtwork { get; set; }

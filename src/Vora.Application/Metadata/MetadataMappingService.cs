@@ -25,6 +25,7 @@ public interface IMetadataMappingService
     Task<bool> ApplySecondaryDataAsync(MediaItem item, (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) ratings, List<MediaArtwork> artwork, bool forceOverride);
     Task<bool> ApplyArtworkAsync(MediaItem item, List<MediaArtwork> artworkEntities, bool forceOverride);
     Task<bool> ApplyRatingsAsync(MediaItem item, (decimal? Rating1, string? Name1, decimal? Rating2, string? Name2) ratingsData, bool forceOverride);
+    Task<bool> ApplyMoreRatingsAsync(MediaItem item, IReadOnlyList<FetchedScore> fetched, bool forceOverride);
 }
 
 public class MetadataMappingService : IMetadataMappingService
@@ -231,15 +232,32 @@ public class MetadataMappingService : IMetadataMappingService
 
         if (drawnOnOverlay != (item.ThirdPartyRating1, item.ThirdPartyRating1Name, item.ThirdPartyRating2, item.ThirdPartyRating2Name))
         {
-            item.LastOverlayGeneratedAt = null;
-            // Its seasons draw the show's scores they have none of their own for.
-            if (item is TvShow)
-            {
-                await _repository.MarkSeasonOverlaysStaleAsync(item.Id);
-            }
+            await RedrawRatingsAsync(item);
         }
 
         return updated;
+    }
+
+    public async Task<bool> ApplyMoreRatingsAsync(MediaItem item, IReadOnlyList<FetchedScore> fetched, bool forceOverride)
+    {
+        if (item.IsLocked(nameof(item.MoreRatings)) && !forceOverride) return false;
+
+        var scores = MoreRatings.Merge(item.MoreRatings, fetched);
+        if (scores.SequenceEqual(item.MoreRatings)) return false;
+
+        item.MoreRatings = scores;
+        await RedrawRatingsAsync(item);
+        return true;
+    }
+
+    private async Task RedrawRatingsAsync(MediaItem item)
+    {
+        item.LastOverlayGeneratedAt = null;
+        // Its seasons draw the show's scores they have none of their own for.
+        if (item is TvShow)
+        {
+            await _repository.MarkSeasonOverlaysStaleAsync(item.Id);
+        }
     }
 
     private void ApplyCoreMetadata(MediaItem item, MetadataResult metadata, bool forceOverride, string providerName)

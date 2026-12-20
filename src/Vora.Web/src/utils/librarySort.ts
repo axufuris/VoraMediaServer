@@ -15,10 +15,23 @@ export type SortKey =
 
 export type SortDir = 'asc' | 'desc';
 
+export type RatingSortKey = `rating:${string}`;
+
+export type LibrarySortKey = SortKey | RatingSortKey;
+
 export interface LibrarySort {
-    sortBy: SortKey;
+    sortBy: LibrarySortKey;
     sortDir: SortDir;
 }
+
+const RatingSortPrefix = 'rating:';
+
+export const ratingSortKey = (ratingName: string): RatingSortKey => `${RatingSortPrefix}${ratingName}`;
+
+export const isRatingSortKey = (value: unknown): value is RatingSortKey =>
+    typeof value === 'string' && value.startsWith(RatingSortPrefix) && value.length > RatingSortPrefix.length;
+
+export const ratingNameOfSortKey = (key: RatingSortKey): string => key.slice(RatingSortPrefix.length);
 
 export const SORT_LABELS: Record<SortKey, string> = {
     title: 'Title',
@@ -87,7 +100,7 @@ interface RememberedSort extends LibrarySort {
 const isRememberedSort = (value: unknown): value is RememberedSort => {
     if (typeof value !== 'object' || value === null) return false;
     const candidate = value as Partial<RememberedSort>;
-    return isSortKey(candidate.sortBy) && isSortDir(candidate.sortDir) && typeof candidate.chosenUnder === 'string';
+    return (isSortKey(candidate.sortBy) || isRatingSortKey(candidate.sortBy)) && isSortDir(candidate.sortDir) && typeof candidate.chosenUnder === 'string';
 };
 
 export function activeProfileId(): string {

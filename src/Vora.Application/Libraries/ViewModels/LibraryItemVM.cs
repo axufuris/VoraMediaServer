@@ -1,6 +1,7 @@
 ﻿using System.Linq.Expressions;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Users;
+using Vora.Application.Media.ViewModels;
 
 namespace Vora.Application.Libraries.ViewModels;
 
@@ -36,6 +37,7 @@ public class LibraryItemVM
     public string? ThirdPartyRating1Name { get; set; }
     public decimal? ThirdPartyRating2 { get; set; }
     public string? ThirdPartyRating2Name { get; set; }
+    public List<ThirdPartyScoreVM> MoreRatings { get; set; } = new();
     public decimal? MyRating { get; set; }
     public Guid? TrailerId { get; set; }
     public List<string> Genres { get; set; } = new();
@@ -91,6 +93,7 @@ public class LibraryItemVM
             ThirdPartyRating1Name = item.ThirdPartyRating1Name,
             ThirdPartyRating2 = item.ThirdPartyRating2,
             ThirdPartyRating2Name = item.ThirdPartyRating2Name,
+            MoreRatings = ThirdPartyScoreVM.ListOf(item.MoreRatings),
             NumberOfSeasons = item is TvShow ? ((TvShow)item).Seasons.Count(s => s.MissingSince == null) : (int?)null,
             TvShowTitle = item is Season ? ((Season)item).TvShow.Title
                 : item is Episode ? ((Episode)item).Season.TvShow.Title

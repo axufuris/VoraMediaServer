@@ -75,6 +75,7 @@ public class LibraryManager : ILibraryManager
             MetadataProviderId = string.IsNullOrEmpty(request.MetadataProviderId) ? "tmdb_metadata" : request.MetadataProviderId,
             ThirdPartyRating1ProviderId = request.ThirdPartyRating1ProviderId,
             ThirdPartyRating2ProviderId = request.ThirdPartyRating2ProviderId,
+            MoreRatingProviderIds = RatingProviderLists.More(request.ThirdPartyRating1ProviderId, request.ThirdPartyRating2ProviderId, request.MoreRatingProviderIds),
             ArtworkProviderId = request.ArtworkProviderId,
             LocalMetadataMode = LocalMetadataSettings.Mode(request.LocalMetadataMode, request.Type),
             PreferLocalArtwork = LocalMetadataSettings.PreferArtwork(request.PreferLocalArtwork, request.Type),
@@ -186,8 +187,10 @@ public class LibraryManager : ILibraryManager
         var pathsChanged = addedPaths.Any() || removedPaths.Any();
 
         bool artworkProviderChanged = library.ArtworkProviderId != request.ArtworkProviderId;
+        var moreRatingProviderIds = RatingProviderLists.More(request.ThirdPartyRating1ProviderId, request.ThirdPartyRating2ProviderId, request.MoreRatingProviderIds ?? library.MoreRatingProviderIds);
         bool ratingsSourcesChanged = !SameProvider(library.ThirdPartyRating1ProviderId, request.ThirdPartyRating1ProviderId)
-            || !SameProvider(library.ThirdPartyRating2ProviderId, request.ThirdPartyRating2ProviderId);
+            || !SameProvider(library.ThirdPartyRating2ProviderId, request.ThirdPartyRating2ProviderId)
+            || !library.MoreRatingProviderIds.SequenceEqual(moreRatingProviderIds);
         var localMetadataMode = request.LocalMetadataMode is int requestedMode
             ? LocalMetadataSettings.Mode(requestedMode, library.Type)
             : library.LocalMetadataMode;
@@ -228,6 +231,7 @@ public class LibraryManager : ILibraryManager
         library.FindMarkersOnPlayback = (request.FindMarkersOnPlayback ?? library.FindMarkersOnPlayback) && MarkerSources.LooksOnline(markerSource);
         library.ThirdPartyRating1ProviderId = request.ThirdPartyRating1ProviderId;
         library.ThirdPartyRating2ProviderId = request.ThirdPartyRating2ProviderId;
+        library.MoreRatingProviderIds = moreRatingProviderIds;
         library.ArtworkProviderId = request.ArtworkProviderId;
         library.LocalMetadataMode = localMetadataMode;
         library.PreferLocalArtwork = preferLocalArtwork;

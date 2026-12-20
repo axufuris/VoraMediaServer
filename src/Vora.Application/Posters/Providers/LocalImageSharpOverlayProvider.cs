@@ -172,6 +172,10 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         builder.Append(item.ThirdPartyRating1?.ToString(CultureInfo.InvariantCulture)).Append('|');
         builder.Append(item.ThirdPartyRating2Name).Append('|');
         builder.Append(item.ThirdPartyRating2?.ToString(CultureInfo.InvariantCulture));
+        foreach (var more in item.MoreRatings)
+        {
+            builder.Append('|').Append(more.Name).Append('|').Append(more.Score.ToString(CultureInfo.InvariantCulture));
+        }
 
         // Only a title that draws the tag adds to the key, so every other poster keeps
         // the file name it already has.
@@ -283,6 +287,7 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         var gap = (int)Math.Max(2, containerHeight * CompositeGapPct);
         var boxHeight = (containerHeight - (gap * (CompositeMaxItems - 1))) / CompositeMaxItems;
         var radius = containerWidth * 0.1f;
+        targetY = CompositeTop(targetY, ratings[^1].Slot + 1, boxHeight, gap, baseImage.Height);
 
         var padding = (int)Math.Max(4, containerWidth * 0.1f);
         var innerWidth = Math.Max(1, containerWidth - (padding * 2));
@@ -295,6 +300,14 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         }
     }
 
+    internal static int CompositeTop(int targetY, int rows, int boxHeight, int gap, int imageHeight)
+    {
+        if (rows <= CompositeMaxItems) return targetY;
+
+        var columnHeight = (rows * boxHeight) + ((rows - 1) * gap);
+        return Math.Max(0, Math.Min(targetY, imageHeight - columnHeight));
+    }
+
     private static List<(int Slot, (string ImagePath, decimal Score) Rating)> ResolveRatingSlots(OverlayMediaDto item, string basePath)
     {
         var sources = new[]
@@ -302,7 +315,9 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
             (Path: BadgeResolver.GetPlatformLogoPath("Vora", item.ServerAdminRating, basePath), Score: item.ServerAdminRating),
             (Path: BadgeResolver.GetPlatformLogoPath(item.ThirdPartyRating1Name, item.ThirdPartyRating1, basePath), Score: item.ThirdPartyRating1),
             (Path: BadgeResolver.GetPlatformLogoPath(item.ThirdPartyRating2Name, item.ThirdPartyRating2, basePath), Score: item.ThirdPartyRating2),
-        };
+        }.Concat(item.MoreRatings.Select(more =>
+            (Path: BadgeResolver.GetPlatformLogoPath(more.Name, more.Score, basePath), Score: (decimal?)more.Score)))
+        .ToArray();
 
         var ratings = new List<(int Slot, (string ImagePath, decimal Score) Rating)>();
         for (var slot = 0; slot < sources.Length; slot++)

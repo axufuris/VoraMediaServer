@@ -61,6 +61,7 @@ export interface CreateLibraryRequest {
     metadataProviderId: string;
     thirdPartyRating1ProviderId?: string;
     thirdPartyRating2ProviderId?: string;
+    moreRatingProviderIds?: string[];
     artworkProviderId?: string;
     episodeSorting: number;
     episodeOrder: number;

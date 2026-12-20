@@ -2,6 +2,11 @@ import { apiClient } from '../client';
 
 export type MarkerSource = 'ServerDetection' | 'OnlinePreferred' | 'OnlineOnly';
 
+export interface ThirdPartyScore {
+    name: string;
+    value: number;
+}
+
 export interface MediaLibrary {
     id: string;
     name: string;
@@ -28,6 +33,7 @@ export interface MediaLibrary {
     metadataProviderId: string;
     thirdPartyRating1ProviderId?: string;
     thirdPartyRating2ProviderId?: string;
+    moreRatingProviderIds?: string[];
     artworkProviderId?: string;
     localMetadataMode: number;
     preferLocalArtwork: boolean;
@@ -70,6 +76,7 @@ export interface LibraryItem {
     thirdPartyRating1Name?: string;
     thirdPartyRating2?: number;
     thirdPartyRating2Name?: string;
+    moreRatings?: ThirdPartyScore[];
     myRating?: number;
     genres?: string[];
     networks?: string[] | null;

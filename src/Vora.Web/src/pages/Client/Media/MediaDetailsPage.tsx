@@ -525,6 +525,7 @@ export default function MediaDetailsPage() {
             )}
             {described.thirdPartyRating1 != null && <RatingBadge value={described.thirdPartyRating1} name={described.thirdPartyRating1Name} />}
             {described.thirdPartyRating2 != null && <RatingBadge value={described.thirdPartyRating2} name={described.thirdPartyRating2Name} />}
+            {described.moreRatings?.map(rating => <RatingBadge key={rating.name} value={rating.value} name={rating.name} />)}
         </>
     );
 

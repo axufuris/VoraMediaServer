@@ -194,7 +194,7 @@ public class SeasonBatchedEpisodeRefreshTests
     }
 
     private void EpisodesToRate(bool missingOnly, DateTime? checkedBefore, params Episode[] episodes) =>
-        _media.GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(missingOnly), Arg.Is(checkedBefore), Arg.Any<IReadOnlySet<string>?>())
+        _media.GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(missingOnly), Arg.Is(checkedBefore), Arg.Any<IReadOnlySet<string>?>(), Arg.Any<IReadOnlyDictionary<string, string>?>())
             .Returns(episodes.Select(episode => (_show.Id, episode.Id)).ToList());
 
     [Theory]
@@ -347,7 +347,7 @@ public class SeasonBatchedEpisodeRefreshTests
         _tmdbRatings.AskedAbout.Should().Equal(nameof(TvShow));
         new MediaItem[] { _show, episode }.Should().OnlyContain(item => item.RatingsCheckedAt != null);
         await _media.Received(1).GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(false), Arg.Is<DateTime?>(Clicked),
-            Arg.Is<IReadOnlySet<string>?>(off => off != null && off.SetEquals(new[] { "omdb_imdb" })));
+            Arg.Is<IReadOnlySet<string>?>(off => off != null && off.SetEquals(new[] { "omdb_imdb" })), Arg.Any<IReadOnlyDictionary<string, string>?>());
     }
 
     [Fact]
@@ -378,7 +378,7 @@ public class SeasonBatchedEpisodeRefreshTests
 
         _omdb.Asked.Should().BeEmpty();
         _show.RatingsCheckedAt.Should().BeNull();
-        await _media.DidNotReceive().GetEpisodeIdsToRateAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTime?>(), Arg.Any<IReadOnlySet<string>?>());
+        await _media.DidNotReceive().GetEpisodeIdsToRateAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTime?>(), Arg.Any<IReadOnlySet<string>?>(), Arg.Any<IReadOnlyDictionary<string, string>?>());
     }
 
     [Fact]
@@ -386,7 +386,7 @@ public class SeasonBatchedEpisodeRefreshTests
     {
         await NewManager().TriggerLibraryRatingsRefreshAsync(_library.Id, cancellationToken: TestContext.Current.CancellationToken);
 
-        await _media.Received(1).GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(true), Arg.Is<DateTime?>(when => when == null), Arg.Any<IReadOnlySet<string>?>());
+        await _media.Received(1).GetEpisodeIdsToRateAsync(Arg.Is(_library.Id), Arg.Is(true), Arg.Is<DateTime?>(when => when == null), Arg.Any<IReadOnlySet<string>?>(), Arg.Any<IReadOnlyDictionary<string, string>?>());
     }
 
     [Fact]

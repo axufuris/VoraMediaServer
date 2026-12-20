@@ -1131,13 +1131,14 @@ public partial class MediaRepository : IMediaRepository
         var providers = await _context.MediaLibraries
             .AsNoTracking()
             .Where(l => l.Id == libraryId)
-            .Select(l => new { l.ThirdPartyRating1ProviderId, l.ThirdPartyRating2ProviderId })
+            .Select(l => new { l.ThirdPartyRating1ProviderId, l.ThirdPartyRating2ProviderId, l.MoreRatingProviderIds })
             .FirstOrDefaultAsync();
         if (providers == null) return Array.Empty<Guid>();
 
         var wantsRating1 = IsWanted(providers.ThirdPartyRating1ProviderId, switchedOffProviderIds);
         var wantsRating2 = IsWanted(providers.ThirdPartyRating2ProviderId, switchedOffProviderIds);
-        if (!wantsRating1 && !wantsRating2) return Array.Empty<Guid>();
+        var moreSources = MoreSourcesWanted(providers.ThirdPartyRating1ProviderId, providers.ThirdPartyRating2ProviderId, providers.MoreRatingProviderIds, ratingSourceNames, switchedOffProviderIds);
+        if (!wantsRating1 && !wantsRating2 && moreSources.Count == 0) return Array.Empty<Guid>();
 
         // Skip items we already consulted the provider for recently and that still
         // came back empty — the provider simply has no score for them, so re-asking
@@ -1147,14 +1148,33 @@ public partial class MediaRepository : IMediaRepository
         var source1 = SourceNameOf(providers.ThirdPartyRating1ProviderId, ratingSourceNames);
         var source2 = SourceNameOf(providers.ThirdPartyRating2ProviderId, ratingSourceNames);
 
-        return await _context.MediaItems
+        var dueForACheck = _context.MediaItems
             .Where(MediaCapabilities.HasProviderIdentity)
-            .Where(m => m.LibraryId == libraryId
-                && ((wantsRating1 && (m.ThirdPartyRating1 == null || (source1 != null && m.ThirdPartyRating1Name != source1)))
+            .Where(m => m.LibraryId == libraryId && (m.RatingsCheckedAt == null || m.RatingsCheckedAt < recheckCutoff));
+
+        if (moreSources.Count == 0)
+        {
+            return await dueForACheck
+                .Where(m => (wantsRating1 && (m.ThirdPartyRating1 == null || (source1 != null && m.ThirdPartyRating1Name != source1)))
                     || (wantsRating2 && (m.ThirdPartyRating2 == null || (source2 != null && m.ThirdPartyRating2Name != source2))))
-                && (m.RatingsCheckedAt == null || m.RatingsCheckedAt < recheckCutoff))
-            .Select(m => m.Id)
+                .Select(m => m.Id)
+                .ToListAsync();
+        }
+
+        var rows = await dueForACheck
+            .Select(m => new
+            {
+                m.Id,
+                MissesOneOfTheFirstTwo = (wantsRating1 && (m.ThirdPartyRating1 == null || (source1 != null && m.ThirdPartyRating1Name != source1)))
+                    || (wantsRating2 && (m.ThirdPartyRating2 == null || (source2 != null && m.ThirdPartyRating2Name != source2))),
+                m.MoreRatings
+            })
             .ToListAsync();
+
+        return rows
+            .Where(row => row.MissesOneOfTheFirstTwo || MissesAny(row.MoreRatings, moreSources))
+            .Select(row => row.Id)
+            .ToList();
     }
 
     private static bool IsWanted(string? providerId, IReadOnlySet<string>? switchedOffProviderIds) =>
@@ -1163,21 +1183,40 @@ public partial class MediaRepository : IMediaRepository
     private static string? SourceNameOf(string? providerId, IReadOnlyDictionary<string, string>? ratingSourceNames) =>
         providerId != null && ratingSourceNames != null && ratingSourceNames.TryGetValue(providerId, out var name) ? name : null;
 
+    private static List<string> MoreSourcesWanted(string? provider1, string? provider2, IEnumerable<string> moreProviderIds, IReadOnlyDictionary<string, string>? ratingSourceNames, IReadOnlySet<string>? switchedOffProviderIds)
+    {
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        if (SourceNameOf(provider1, ratingSourceNames) is { } name1) taken.Add(name1);
+        if (SourceNameOf(provider2, ratingSourceNames) is { } name2) taken.Add(name2);
+
+        var sources = new List<string>();
+        foreach (var providerId in moreProviderIds)
+        {
+            if (SourceNameOf(providerId, ratingSourceNames) is not { } source || !taken.Add(source)) continue;
+            if (IsWanted(providerId, switchedOffProviderIds)) sources.Add(source);
+        }
+        return sources;
+    }
+
+    private static bool MissesAny(List<ThirdPartyScore> stored, List<string> sources) =>
+        sources.Any(source => !stored.Any(score => score.Name == source));
+
     private static readonly Expression<Func<Episode, bool>> FoundByAnIdOfItsOwn =
         e => (e.ImdbId != null && e.ImdbId != "") || (e.TvdbId != null && e.TvdbId != "");
 
-    public async Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null, IReadOnlySet<string>? switchedOffProviderIds = null)
+    public async Task<IReadOnlyList<(Guid ShowId, Guid EpisodeId)>> GetEpisodeIdsToRateAsync(Guid libraryId, bool missingOnly, DateTime? checkedBefore = null, IReadOnlySet<string>? switchedOffProviderIds = null, IReadOnlyDictionary<string, string>? ratingSourceNames = null)
     {
         var providers = await _context.MediaLibraries
             .AsNoTracking()
             .Where(l => l.Id == libraryId)
-            .Select(l => new { l.ThirdPartyRating1ProviderId, l.ThirdPartyRating2ProviderId })
+            .Select(l => new { l.ThirdPartyRating1ProviderId, l.ThirdPartyRating2ProviderId, l.MoreRatingProviderIds })
             .FirstOrDefaultAsync();
         if (providers == null) return [];
 
         var wantsRating1 = IsWanted(providers.ThirdPartyRating1ProviderId, switchedOffProviderIds);
         var wantsRating2 = IsWanted(providers.ThirdPartyRating2ProviderId, switchedOffProviderIds);
-        if (!wantsRating1 && !wantsRating2) return [];
+        var moreSources = MoreSourcesWanted(providers.ThirdPartyRating1ProviderId, providers.ThirdPartyRating2ProviderId, providers.MoreRatingProviderIds, ratingSourceNames, switchedOffProviderIds);
+        if (!wantsRating1 && !wantsRating2 && moreSources.Count == 0) return [];
 
         var episodes = _context.Set<Episode>()
             .AsNoTracking()
@@ -1187,8 +1226,11 @@ public partial class MediaRepository : IMediaRepository
         if (missingOnly)
         {
             var recheckCutoff = DateTime.UtcNow.AddDays(-RatingsRecheckDays);
-            episodes = episodes.Where(e => ((wantsRating1 && e.ThirdPartyRating1 == null) || (wantsRating2 && e.ThirdPartyRating2 == null))
-                && (e.RatingsCheckedAt == null || e.RatingsCheckedAt < recheckCutoff));
+            episodes = episodes.Where(e => e.RatingsCheckedAt == null || e.RatingsCheckedAt < recheckCutoff);
+            if (moreSources.Count == 0)
+            {
+                episodes = episodes.Where(e => (wantsRating1 && e.ThirdPartyRating1 == null) || (wantsRating2 && e.ThirdPartyRating2 == null));
+            }
         }
 
         if (checkedBefore != null)
@@ -1196,15 +1238,32 @@ public partial class MediaRepository : IMediaRepository
             episodes = episodes.Where(e => e.RatingsCheckedAt == null || e.RatingsCheckedAt < checkedBefore);
         }
 
-        var rows = await episodes
+        var ordered = episodes
             .OrderBy(e => e.Season.TvShow.SortTitle ?? e.Season.TvShow.Title)
             .ThenBy(e => e.Season.TvShowId)
             .ThenBy(e => e.Season.SeasonNumber)
-            .ThenBy(e => e.EpisodeNumber)
-            .Select(e => new { e.Season.TvShowId, e.Id })
+            .ThenBy(e => e.EpisodeNumber);
+
+        if (!missingOnly || moreSources.Count == 0)
+        {
+            var rows = await ordered.Select(e => new { e.Season.TvShowId, e.Id }).ToListAsync();
+            return rows.Select(row => (row.TvShowId, row.Id)).ToList();
+        }
+
+        var candidates = await ordered
+            .Select(e => new
+            {
+                e.Season.TvShowId,
+                e.Id,
+                MissesOneOfTheFirstTwo = (wantsRating1 && e.ThirdPartyRating1 == null) || (wantsRating2 && e.ThirdPartyRating2 == null),
+                e.MoreRatings
+            })
             .ToListAsync();
 
-        return rows.Select(row => (row.TvShowId, row.Id)).ToList();
+        return candidates
+            .Where(row => row.MissesOneOfTheFirstTwo || MissesAny(row.MoreRatings, moreSources))
+            .Select(row => (row.TvShowId, row.Id))
+            .ToList();
     }
 
     public Task<MediaItem?> GetForRatingsRefreshAsync(Guid id) =>
@@ -2341,7 +2400,8 @@ public partial class MediaRepository : IMediaRepository
                 m.ThirdPartyRating1Name,
                 m.ThirdPartyRating1,
                 m.ThirdPartyRating2Name,
-                m.ThirdPartyRating2))
+                m.ThirdPartyRating2,
+                m.MoreRatings))
             .FirstOrDefaultAsync();
     }
 

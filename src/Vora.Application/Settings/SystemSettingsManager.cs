@@ -244,7 +244,8 @@ public class SystemSettingsManager : ISystemSettingsManager
         var taskQueue = _serviceProvider.GetRequiredService<ITaskQueueManager>();
         foreach (var library in libraries)
         {
-            if (providerIds.Contains(library.ThirdPartyRating1ProviderId ?? "") || providerIds.Contains(library.ThirdPartyRating2ProviderId ?? ""))
+            if (providerIds.Contains(library.ThirdPartyRating1ProviderId ?? "") || providerIds.Contains(library.ThirdPartyRating2ProviderId ?? "")
+                || library.MoreRatingProviderIds.Any(providerIds.Contains))
             {
                 taskQueue.QueueRefreshLibraryRatings(library.Id);
             }

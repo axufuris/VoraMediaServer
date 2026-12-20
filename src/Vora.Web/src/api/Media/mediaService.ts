@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { ThirdPartyScore } from './libraryService';
 
 export interface MediaVideo {
     videoKey: string;
@@ -190,6 +191,7 @@ export interface MediaItem {
     thirdPartyRating1Name?: string;
     thirdPartyRating2?: number;
     thirdPartyRating2Name?: string;
+    moreRatings?: ThirdPartyScore[];
     serverAdminRating?: number;
     myRating?: number;
     mediaParts?: MediaPart[];

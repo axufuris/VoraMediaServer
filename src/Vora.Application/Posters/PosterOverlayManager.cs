@@ -302,6 +302,7 @@ public class PosterOverlayManager : IPosterOverlayManager
             ThirdPartyRating1 = ratings.Rating1,
             ThirdPartyRating2Name = ratings.Rating2Name,
             ThirdPartyRating2 = ratings.Rating2,
+            MoreRatings = ratings.More.Select(score => new OverlayRatingDto { Name = score.Name, Score = score.Value }).ToList(),
             PosterUrl = item.PosterUrl,
             OriginalPosterUrl = item.OriginalPosterUrl
         };

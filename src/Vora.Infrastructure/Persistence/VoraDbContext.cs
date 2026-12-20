@@ -258,6 +258,10 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.TvdbId).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating1Name).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating2Name).HasMaxLength(64);
+            entity.Property(e => e.MoreRatings)
+                  .HasConversion(converters.ScoreList)
+                  .HasDefaultValueSql("'[]'")
+                  .Metadata.SetValueComparer(converters.ScoreListComparer);
             entity.Property(e => e.PosterUrl).HasMaxLength(1024);
             entity.Property(e => e.OriginalPosterUrl).HasMaxLength(1024);
             entity.Property(e => e.BackgroundUrl).HasMaxLength(1024);
@@ -728,6 +732,10 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ArtworkProviderId).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating1ProviderId).HasMaxLength(64);
             entity.Property(e => e.ThirdPartyRating2ProviderId).HasMaxLength(64);
+            entity.Property(e => e.MoreRatingProviderIds)
+                  .HasConversion(converters.StringList)
+                  .HasDefaultValueSql("'[]'")
+                  .Metadata.SetValueComparer(converters.StringListComparer);
             entity.Property(e => e.MarkerSource)
                   .HasConversion<string>()
                   .HasMaxLength(16)
@@ -1815,6 +1823,8 @@ public class VoraDbContext : DbContext
         public ValueComparer<List<string>> StringListComparer { get; }
         public ValueConverter<List<Guid>, string> GuidList { get; }
         public ValueComparer<List<Guid>> GuidListComparer { get; }
+        public ValueConverter<List<ThirdPartyScore>, string> ScoreList { get; }
+        public ValueComparer<List<ThirdPartyScore>> ScoreListComparer { get; }
 
         public ListValueConverters()
         {
@@ -1839,6 +1849,19 @@ public class VoraDbContext : DbContext
             );
 
             GuidListComparer = new ValueComparer<List<Guid>>(
+                (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
+                c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
+                c => c.ToList()
+            );
+
+            ScoreList = new ValueConverter<List<ThirdPartyScore>, string>(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v => string.IsNullOrWhiteSpace(v)
+                    ? new List<ThirdPartyScore>()
+                    : JsonSerializer.Deserialize<List<ThirdPartyScore>>(v, (JsonSerializerOptions?)null) ?? new List<ThirdPartyScore>()
+            );
+
+            ScoreListComparer = new ValueComparer<List<ThirdPartyScore>>(
                 (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
                 c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
                 c => c.ToList()
