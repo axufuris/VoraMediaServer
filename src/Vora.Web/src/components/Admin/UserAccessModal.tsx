@@ -89,6 +89,7 @@ export default function UserAccessModal({ user, libraries, iptvPlaylists, templa
                         libraries={libraries}
                         iptvPlaylists={iptvPlaylists}
                         isAdmin={user.isAdmin}
+                        serverApprovalMode={approval?.mode}
                         requestRules={approval && usesRules && (
                             <AccountApprovalRules settings={approval} customRules={customRules} onChange={changeRules} />
                         )}

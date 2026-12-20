@@ -3,7 +3,7 @@ import type { AccessGrant } from '../../../api/Users/accessTemplateService';
 import type { IptvPlaylistVM } from '../../../api/Iptv/iptvAdminService';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
 import ProviderAccessList from '../../Common/ProviderAccessList';
-import type { AccountRequestApproval } from '../../../api/Discovery/requestApprovalService';
+import type { AccountRequestApproval, RequestApprovalMode } from '../../../api/Discovery/requestApprovalService';
 import { ACCOUNT_APPROVAL_ORDER, ACCOUNT_APPROVAL_TEXT } from '../Requests/approvalText';
 
 type AccessTab = 'libraries' | 'liveTv' | 'podcasts' | 'requests';
@@ -24,6 +24,8 @@ interface AccessFieldsProps {
     iptvPlaylists: IptvPlaylistVM[];
     isAdmin?: boolean;
     requestRules?: ReactNode;
+    // The server's approval mode, when known: Disabled stops this account's requests too.
+    serverApprovalMode?: RequestApprovalMode;
 }
 
 function Checkbox({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
@@ -56,7 +58,7 @@ const toggled = (list: string[], id: string) => list.includes(id) ? list.filter(
 // What an account can reach, edited in four tabs. The same fields edit one account
 // (UserAccessModal) and a template (AccessTemplateModal). An admin always has every
 // library and channel list, timeshift, recording and their own podcast feeds.
-export default function AccessFields({ value, onChange, libraries, iptvPlaylists, isAdmin = false, requestRules }: AccessFieldsProps) {
+export default function AccessFields({ value, onChange, libraries, iptvPlaylists, isAdmin = false, requestRules, serverApprovalMode }: AccessFieldsProps) {
     const [activeTab, setActiveTab] = useState<AccessTab>('libraries');
     const [quotaGb, setQuotaGb] = useState(() => value.dvrStorageQuotaBytes / GB || 0);
     const set = (change: Partial<AccessGrant>) => onChange({ ...value, ...change });
@@ -210,6 +212,11 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                     ))}
                                 </select>
                                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{APPROVAL_HINTS[value.requestApproval]}</p>
+                                {serverApprovalMode === 'Disabled' && (
+                                    <p role="note" className="text-xs text-[var(--vora-text-secondary)] mt-1.5">
+                                        Requests are off for the whole server (Request Queue → Approval rules), so this account sends none until they are turned back on.
+                                    </p>
+                                )}
                             </div>
                             {value.canRequestMedia && requestRules}
                         </div>

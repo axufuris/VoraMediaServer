@@ -6,12 +6,12 @@ Adding a title to a watchlist can send a request to Radarr or Sonarr. Whether it
 
 `ServerSettings.RequestApprovalMode` (`RequestApprovalMode`):
 
-- **Disabled**: adding to a watchlist never makes a request.
+- **Disabled**: adding to a watchlist never makes a request, on any account.
 - **Manual** (the default, so existing servers behave as before): every request waits.
 - **Automatic**: every request is sent at once.
 - **Conditional** (recommended): a request that passes every rule is sent; one failed rule holds it.
 
-An account's `Users.RequestApproval` (`AccountRequestApproval`) is **ServerDefault** unless an admin picks Conditional, Manual or Automatic for it (`RequestApprovalManager.EffectiveMode`). An account without *Allow requesting media* never makes a request. Access templates carry the same field.
+An account's `Users.RequestApproval` (`AccountRequestApproval`) is **ServerDefault** unless an admin picks Conditional, Manual or Automatic for it (`RequestApprovalManager.EffectiveMode`). A server set to Disabled wins over the account's own mode. An account without *Allow requesting media* never makes a request. Access templates carry the same field.
 
 `AutoApproveRequests` was replaced: the migration turned `true` into `Automatic` and `false` into `ServerDefault`. View models still send `autoApproveRequests` (true for Automatic), and the access endpoints still take it from older clients (`AccountRequestApprovals.Resolve`: a `requestApproval` in the body wins).
 

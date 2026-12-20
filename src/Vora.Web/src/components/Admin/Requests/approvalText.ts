@@ -1,7 +1,7 @@
 import type { AccountRequestApproval, ApprovalLimit, RequestApprovalMode, RequestApprovalRules } from '../../../api/Discovery/requestApprovalService';
 
 export const MODE_TEXT: Record<RequestApprovalMode, { label: string; description: string }> = {
-    Disabled: { label: 'Disabled', description: 'Adding a title to a watchlist never sends a request.' },
+    Disabled: { label: 'Disabled', description: 'Adding a title to a watchlist never sends a request, whatever an account is set to.' },
     Manual: { label: 'Manual', description: 'Every request waits in the queue for you.' },
     Automatic: { label: 'Automatic', description: 'Every request is sent at once.' },
     Conditional: { label: 'Conditional', description: 'Requests that pass your rules are sent at once; the rest wait for you.' },

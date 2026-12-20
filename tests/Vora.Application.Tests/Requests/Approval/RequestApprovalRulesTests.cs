@@ -75,11 +75,20 @@ public class RequestApprovalRulesTests
     [InlineData(AccountRequestApproval.ServerDefault, RequestApprovalMode.Conditional, RequestApprovalMode.Conditional)]
     [InlineData(AccountRequestApproval.ServerDefault, RequestApprovalMode.Disabled, RequestApprovalMode.Disabled)]
     [InlineData(AccountRequestApproval.Manual, RequestApprovalMode.Automatic, RequestApprovalMode.Manual)]
-    [InlineData(AccountRequestApproval.Automatic, RequestApprovalMode.Disabled, RequestApprovalMode.Automatic)]
+    [InlineData(AccountRequestApproval.Automatic, RequestApprovalMode.Manual, RequestApprovalMode.Automatic)]
     [InlineData(AccountRequestApproval.Conditional, RequestApprovalMode.Manual, RequestApprovalMode.Conditional)]
     public void An_account_follows_the_server_unless_it_has_its_own_mode(AccountRequestApproval account, RequestApprovalMode server, RequestApprovalMode expected)
     {
         RequestApprovalManager.EffectiveMode(account, server).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(AccountRequestApproval.Automatic)]
+    [InlineData(AccountRequestApproval.Conditional)]
+    [InlineData(AccountRequestApproval.Manual)]
+    public void A_server_with_requests_disabled_stops_every_accounts_requests_whatever_its_own_mode(AccountRequestApproval account)
+    {
+        RequestApprovalManager.EffectiveMode(account, RequestApprovalMode.Disabled).Should().Be(RequestApprovalMode.Disabled);
     }
 
     [Theory]

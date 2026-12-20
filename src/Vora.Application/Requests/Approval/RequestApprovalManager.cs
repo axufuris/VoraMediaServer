@@ -94,13 +94,15 @@ public sealed class RequestApprovalManager(
         return new ApprovalPolicyChoice(EffectiveMode(user.RequestApproval, settings.RequestApprovalMode), rules);
     }
 
-    public static RequestApprovalMode EffectiveMode(AccountRequestApproval account, RequestApprovalMode server) => account switch
-    {
-        AccountRequestApproval.Manual => RequestApprovalMode.Manual,
-        AccountRequestApproval.Automatic => RequestApprovalMode.Automatic,
-        AccountRequestApproval.Conditional => RequestApprovalMode.Conditional,
-        _ => server
-    };
+    public static RequestApprovalMode EffectiveMode(AccountRequestApproval account, RequestApprovalMode server) => server == RequestApprovalMode.Disabled
+        ? RequestApprovalMode.Disabled
+        : account switch
+        {
+            AccountRequestApproval.Manual => RequestApprovalMode.Manual,
+            AccountRequestApproval.Automatic => RequestApprovalMode.Automatic,
+            AccountRequestApproval.Conditional => RequestApprovalMode.Conditional,
+            _ => server
+        };
 
     public async Task<RequestApprovalDecision> DecideAsync(ApprovalPolicyChoice policy, string externalId, string providerId, string type, CancellationToken cancellationToken = default)
     {
