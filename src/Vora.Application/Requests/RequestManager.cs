@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Vora.Application.Analysis;
 using Vora.Application.Media;
+using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
 using Vora.Application.Requests.ViewModels;
 using Vora.Application.Users;
@@ -17,7 +18,7 @@ namespace Vora.Application.Requests;
 
 public interface IRequestManager
 {
-    Task ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate);
+    Task<WatchlistRequestVM?> ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate);
 
     Task<bool> ApproveRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default);
     Task<List<RequestServerVM>> GetAllServersAsync();
@@ -42,6 +43,7 @@ public class RequestManager : IRequestManager
     private readonly IClientNotifier _clients;
     private readonly ILogger<RequestManager> _logger;
     private readonly IServiceProvider _serviceProvider;
+    private readonly IRequestApprovalManager _approval;
 
     public RequestManager(
         IRequestRepository requestRepo,
@@ -50,7 +52,8 @@ public class RequestManager : IRequestManager
         IRequestNotificationService notificationService,
         IClientNotifier clients,
         ILogger<RequestManager> logger,
-        IServiceProvider serviceProvider)
+        IServiceProvider serviceProvider,
+        IRequestApprovalManager approval)
     {
         _requestRepo = requestRepo;
         _mediaRepo = mediaRepo;
@@ -59,6 +62,7 @@ public class RequestManager : IRequestManager
         _clients = clients;
         _logger = logger;
         _serviceProvider = serviceProvider;
+        _approval = approval;
     }
 
     private async Task NotifyQueueChangedAsync()
@@ -73,16 +77,19 @@ public class RequestManager : IRequestManager
         }
     }
 
-    public async Task ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate)
+    public async Task<WatchlistRequestVM?> ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate)
     {
         var alreadyInLibrary = await _mediaRepo.MediaExistsByExternalIdAsync(externalId, type);
-        if (alreadyInLibrary) return;
+        if (alreadyInLibrary) return null;
 
         var profile = await _userRepo.GetProfileByIdAsync(profileId);
-        if (profile == null) return;
+        if (profile == null) return null;
 
         var user = await _userRepo.GetUserByIdAsync(profile.UserId);
-        if (user == null || !user.CanRequestMedia) return;
+        if (user == null || !user.CanRequestMedia) return null;
+
+        var policy = await _approval.ForAccountAsync(user);
+        if (policy.Mode == RequestApprovalMode.Disabled) return null;
 
         var activeServers = await _requestRepo.GetAllServersAsync();
         var hasValidServer = activeServers.Any(s =>
@@ -91,7 +98,7 @@ public class RequestManager : IRequestManager
 
         if (!hasValidServer)
         {
-            return;
+            return null;
         }
 
         var existingRequest = await _requestRepo.GetRequestAsync(externalId, type);
@@ -103,8 +110,19 @@ public class RequestManager : IRequestManager
                 existingRequest.Requesters.Add(new MediaRequestUser { ProfileId = profileId });
                 await _requestRepo.UpdateRequestAsync(existingRequest);
             }
-            return;
+
+            if (existingRequest.Status != RequestStatus.Pending) return Outcome(existingRequest.Status, existingRequest.AutoApproved);
+
+            var decisionForExisting = await _approval.DecideAsync(policy, externalId, existingRequest.ProviderId, type);
+            if (!decisionForExisting.Approve) return Outcome(existingRequest.Status, false);
+
+            Record(existingRequest, decisionForExisting);
+            await _requestRepo.UpdateRequestAsync(existingRequest);
+            var sent = await ApproveRequestAsync(existingRequest.Id);
+            return Outcome(sent ? RequestStatus.Processing : existingRequest.Status, true);
         }
+
+        var decision = await _approval.DecideAsync(policy, externalId, providerId, type);
 
         var newRequest = new MediaRequest
         {
@@ -116,20 +134,33 @@ public class RequestManager : IRequestManager
             Status = RequestStatus.Pending,
             ExpectedReleaseDate = expectedReleaseDate
         };
+        Record(newRequest, decision);
         newRequest.Requesters.Add(new MediaRequestUser { ProfileId = profileId });
 
         await _requestRepo.AddRequestAsync(newRequest);
         await NotifyQueueChangedAsync();
 
-        if (user.AutoApproveRequests)
+        if (decision.Approve)
         {
-            await ApproveRequestAsync(newRequest.Id);
+            var sent = await ApproveRequestAsync(newRequest.Id);
+            return Outcome(sent ? RequestStatus.Processing : newRequest.Status, true);
         }
-        else
-        {
-            await MarkSentIfAServerHasItAsync(newRequest, CancellationToken.None);
-        }
+
+        await MarkSentIfAServerHasItAsync(newRequest, CancellationToken.None);
+        return Outcome(newRequest.Status, false);
     }
+
+    private static void Record(MediaRequest request, RequestApprovalDecision decision)
+    {
+        request.AutoApproved = decision.Approve;
+        request.ApprovalReasons = decision.Reasons.ToList();
+        request.ApprovalNotes = decision.Messages.ToList();
+        request.MissingEpisodes = decision.MissingEpisodes;
+        request.MissingSeasons = decision.MissingSeasons;
+    }
+
+    private static WatchlistRequestVM Outcome(RequestStatus status, bool autoApproved) =>
+        new() { RequestStatus = status, AutoApproved = autoApproved };
 
     public async Task<bool> ApproveRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default)
     {

@@ -2,9 +2,11 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
+using Vora.Application.Requests.Approval;
 using Vora.Application.Settings;
 using Vora.Application.Users.ViewModels;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Users;
 
@@ -18,7 +20,7 @@ public interface IUserManager
     Task UpdateManagedProfileAsync(Guid profileId, string name, string? imageUrl, string? pin, List<string> allowedMovieRatings, List<string> allowedTvRatings, List<string> allowedMusicRatings, bool hasAllLibraryAccess, bool blockUnrated, List<Guid> allowedLibraries, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, List<ProfileScheduleVM> schedules, bool canAddCustomPodcastFeeds, bool? canRecordLiveTv, string? showtimesLocation);
     Task DeleteManagedProfileAsync(Guid profileId);
     Task<bool> AccountOwnsProfileAsync(Guid accountId, Guid profileId);
-    Task UpdateUserAccessAsync(Guid userId, bool hasAllLibraryAccess, List<Guid> allowedLibraries, bool canRequest, bool autoApprove, bool enableAiRecommendations, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, bool canRecordLiveTv, long dvrStorageQuotaBytes, bool canTimeshiftIptv, bool canAddCustomPodcastFeeds);
+    Task UpdateUserAccessAsync(Guid userId, bool hasAllLibraryAccess, List<Guid> allowedLibraries, bool canRequest, AccountRequestApproval? requestApproval, bool legacyAutoApprove, bool enableAiRecommendations, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, bool canRecordLiveTv, long dvrStorageQuotaBytes, bool canTimeshiftIptv, bool canAddCustomPodcastFeeds);
     Task<(List<UserProfileHistoryDto> Data, int Total)> GetUserPlayHistoryAsync(Guid userId, Guid? profileId, int page, int pageSize, string search, string typeFilter);
 
     Task<string?> GetProfileDeviceNavPrefsAsync(Guid profileId, string deviceId);
@@ -233,7 +235,8 @@ public class UserManager(
         bool hasAllLibraryAccess,
         List<Guid> allowedLibraries,
         bool canRequest,
-        bool autoApprove,
+        AccountRequestApproval? requestApproval,
+        bool legacyAutoApprove,
         bool enableAiRecommendations,
         bool hasAllIptvAccess,
         List<Guid> allowedIptvPlaylists,
@@ -261,7 +264,7 @@ public class UserManager(
         }
 
         user.CanRequestMedia = canRequest;
-        user.AutoApproveRequests = autoApprove;
+        user.RequestApproval = AccountRequestApprovals.Resolve(requestApproval, legacyAutoApprove, user.RequestApproval);
         user.EnableAiRecommendations = enableAiRecommendations;
         user.CanRecordLiveTv = canRecordLiveTv;
         user.DvrStorageQuotaBytes = dvrStorageQuotaBytes;

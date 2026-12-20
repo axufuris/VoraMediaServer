@@ -6,6 +6,7 @@ import type { UserVM } from '../../api/Users/userService';
 import type { LibrarySummary } from '../../api/Media/libraryService';
 import type { ClientDeviceVM } from '../../api/Users/deviceService';
 import type { AccessGrant, AccessTemplateVM, ApplyAccessTemplateResponse, SaveAccessTemplateRequest } from '../../api/Users/accessTemplateService';
+import type { RequestApprovalMode } from '../../api/Discovery/requestApprovalService';
 
 const mocks = vi.hoisted(() => {
     const alert = vi.fn();
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => {
         updateTemplate: vi.fn<(id: string, request: SaveAccessTemplateRequest, serverId?: string) => Promise<AccessTemplateVM>>(),
         removeTemplate: vi.fn<(id: string, serverId?: string) => Promise<void>>(),
         applyTemplate: vi.fn<(id: string, userIds: string[], serverId?: string) => Promise<ApplyAccessTemplateResponse>>(),
+        getApprovalSettings: vi.fn<(serverId?: string) => Promise<{ mode: RequestApprovalMode }>>(),
         alert,
         confirm,
         dialog: { alert, confirm, prompt: vi.fn() },
@@ -56,6 +58,10 @@ vi.mock('../../api/Media/libraryService', () => ({ libraryService: { getLibrarie
 vi.mock('../../api/Iptv/iptvAdminService', () => ({ iptvAdminService: { getPlaylists: () => Promise.resolve([]) } }));
 vi.mock('../../api/Users/deviceService', () => ({ deviceService: { getDevices: mocks.getDevices } }));
 vi.mock('../../api/client', () => ({ userIdForServer: mocks.userIdForServer }));
+vi.mock('../../api/Discovery/requestApprovalService', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../api/Discovery/requestApprovalService')>();
+    return { ...actual, requestApprovalService: { ...actual.requestApprovalService, getSettings: mocks.getApprovalSettings } };
+});
 vi.mock('../../dialogs', () => ({ useDialog: () => mocks.dialog }));
 vi.mock('../../components/Admin/Users/SignUpCard', () => ({ default: () => <div>Sign-up card</div> }));
 vi.mock('../../components/Admin/Users/InvitationsPanel', () => ({ default: () => <div>Invitations panel</div> }));
@@ -68,7 +74,7 @@ const user = (id: string, displayName: string, overrides: Partial<UserVM> = {}):
     hasAllLibraryAccess: true,
     allowedLibraryIds: [],
     canRequestMedia: false,
-    autoApproveRequests: false,
+    requestApproval: 'ServerDefault',
     enableAiRecommendations: false,
     emailNotifyOnRequestAvailable: false,
     hasAllIptvAccess: false,
@@ -97,7 +103,7 @@ const template = (id: string, name: string, overrides: Partial<AccessTemplateVM>
     hasAllIptvAccess: true,
     allowedIptvPlaylistIds: [],
     canRequestMedia: false,
-    autoApproveRequests: false,
+    requestApproval: 'ServerDefault',
     enableAiRecommendations: false,
     canRecordLiveTv: false,
     dvrStorageQuotaBytes: 0,
@@ -145,6 +151,7 @@ describe('UserManagementPage', () => {
         mocks.updateTemplate.mockResolvedValue(family);
         mocks.createTemplate.mockResolvedValue(kids);
         mocks.removeTemplate.mockResolvedValue(undefined);
+        mocks.getApprovalSettings.mockResolvedValue({ mode: 'Conditional' });
     });
 
     afterEach(() => cleanup());
@@ -225,6 +232,25 @@ describe('UserManagementPage', () => {
         const panel = screen.getByRole('dialog', { name: 'Sam' });
         expect(within(panel).getByText('Movies')).toBeInTheDocument();
         expect(within(panel).getByRole('button', { name: 'Edit access' })).toBeInTheDocument();
+    });
+
+    it("says an account's requests are off while the server has requests disabled, whatever its own mode", async () => {
+        mocks.getAllUsers.mockResolvedValue([me, { ...sam, canRequestMedia: true, requestApproval: 'Automatic' }]);
+        mocks.getApprovalSettings.mockResolvedValue({ mode: 'Disabled' });
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+
+        const panel = screen.getByRole('dialog', { name: 'Sam' });
+        expect(await within(panel).findByText('No, requests are off for the whole server')).toBeInTheDocument();
+    });
+
+    it("shows an account's own approval mode while the server sends requests", async () => {
+        mocks.getAllUsers.mockResolvedValue([me, { ...sam, canRequestMedia: true, requestApproval: 'Automatic' }]);
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+
+        const panel = screen.getByRole('dialog', { name: 'Sam' });
+        expect(await within(panel).findByText('Yes, approved automatically')).toBeInTheDocument();
     });
 
     it('lists the devices an account last signed in on', async () => {

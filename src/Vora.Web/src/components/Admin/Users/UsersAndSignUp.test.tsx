@@ -43,7 +43,7 @@ const template = (id: string, name: string, isDefault = false): AccessTemplateVM
     hasAllIptvAccess: true,
     allowedIptvPlaylistIds: [],
     canRequestMedia: false,
-    autoApproveRequests: false,
+    requestApproval: 'ServerDefault',
     enableAiRecommendations: false,
     canRecordLiveTv: false,
     dvrStorageQuotaBytes: 0,

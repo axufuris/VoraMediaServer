@@ -267,6 +267,10 @@ public sealed class LegacyDatabase : IAsyncDisposable
         ALTER TABLE "AuthRefreshTokens" ADD COLUMN IF NOT EXISTS "SignInMethod" character varying(16) NOT NULL DEFAULT 'Password';
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "DisabledAt" timestamp with time zone;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "AccessTemplateId" uuid;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "RequestApproval" integer NOT NULL DEFAULT 0;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "RequestApprovalRules" text;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "AutoApproveRequests" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE "Users" ALTER COLUMN "AutoApproveRequests" SET DEFAULT FALSE;
         """;
 
     private const string ColumnsSinceSignInProviders = """
@@ -1065,7 +1069,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
 
     private const string ColumnsSinceProgramReminders = """
         ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "DeviceDefaultTitleLogos";
-        """;
+        """ + ColumnsSinceTitleLogos;
 
     public async Task BuildProgramRemindersStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
@@ -1074,6 +1078,33 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await seed(db);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceProgramReminders, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ProgramRemindersMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string TitleLogosMigration = "20261220015610_ChangesSinceInitial";
+
+    private const string ColumnsSinceTitleLogos = """
+        ALTER TABLE IF EXISTS "Users" ADD COLUMN IF NOT EXISTS "AutoApproveRequests" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE IF EXISTS "AccessTemplates" ADD COLUMN IF NOT EXISTS "AutoApproveRequests" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE IF EXISTS "Users" DROP COLUMN IF EXISTS "RequestApproval";
+        ALTER TABLE IF EXISTS "Users" DROP COLUMN IF EXISTS "RequestApprovalRules";
+        ALTER TABLE IF EXISTS "AccessTemplates" DROP COLUMN IF EXISTS "RequestApproval";
+        ALTER TABLE IF EXISTS "MediaRequests" DROP COLUMN IF EXISTS "AutoApproved";
+        ALTER TABLE IF EXISTS "MediaRequests" DROP COLUMN IF EXISTS "ApprovalReasons";
+        ALTER TABLE IF EXISTS "MediaRequests" DROP COLUMN IF EXISTS "ApprovalNotes";
+        ALTER TABLE IF EXISTS "MediaRequests" DROP COLUMN IF EXISTS "MissingEpisodes";
+        ALTER TABLE IF EXISTS "MediaRequests" DROP COLUMN IF EXISTS "MissingSeasons";
+        ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "RequestApprovalMode";
+        ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "RequestApprovalRules";
+        """;
+
+    public async Task BuildTitleLogosStateAsync(Func<VoraDbContext, Task> seed, Func<VoraDbContext, Task> afterRevert, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceTitleLogos, cancellationToken);
+        await afterRevert(db);
+        await ReplaceCombinedMigrationAsync(db, TitleLogosMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

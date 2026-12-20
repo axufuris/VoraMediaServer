@@ -35,6 +35,11 @@ const request = (id: string, title: string, type: 'Movie' | 'TvShow', status = 0
     title,
     status,
     createdAt: '2026-11-15T22:57:00Z',
+    autoApproved: false,
+    approvalReasons: [],
+    approvalMessages: [],
+    missingEpisodes: null,
+    missingSeasons: null,
     requesters: [{ profileId: 'p1', requestedAt: '2026-11-15T22:57:00Z', profile: { name: 'Andy' } }],
 });
 

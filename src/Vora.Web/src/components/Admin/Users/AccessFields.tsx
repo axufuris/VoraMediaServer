@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AccessGrant } from '../../../api/Users/accessTemplateService';
 import type { IptvPlaylistVM } from '../../../api/Iptv/iptvAdminService';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
 import ProviderAccessList from '../../Common/ProviderAccessList';
+import type { AccountRequestApproval, RequestApprovalMode } from '../../../api/Discovery/requestApprovalService';
+import { ACCOUNT_APPROVAL_ORDER, ACCOUNT_APPROVAL_TEXT } from '../Requests/approvalText';
 
 type AccessTab = 'libraries' | 'liveTv' | 'podcasts' | 'requests';
 
@@ -21,6 +23,9 @@ interface AccessFieldsProps {
     libraries: LibrarySummary[];
     iptvPlaylists: IptvPlaylistVM[];
     isAdmin?: boolean;
+    requestRules?: ReactNode;
+    // The server's approval mode, when known: Disabled stops this account's requests too.
+    serverApprovalMode?: RequestApprovalMode;
 }
 
 function Checkbox({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
@@ -41,12 +46,19 @@ function Checkbox({ checked, onChange, label, hint, disabled }: { checked: boole
     );
 }
 
+const APPROVAL_HINTS: Record<AccountRequestApproval, string> = {
+    ServerDefault: 'Follows the approval mode set under Request Queue → Approval rules.',
+    Conditional: 'Requests that pass the approval rules are sent at once; the rest wait for you.',
+    Manual: 'Every request from this account waits for you.',
+    Automatic: 'Every request from this account is sent at once.',
+};
+
 const toggled = (list: string[], id: string) => list.includes(id) ? list.filter(x => x !== id) : [...list, id];
 
 // What an account can reach, edited in four tabs. The same fields edit one account
 // (UserAccessModal) and a template (AccessTemplateModal). An admin always has every
 // library and channel list, timeshift, recording and their own podcast feeds.
-export default function AccessFields({ value, onChange, libraries, iptvPlaylists, isAdmin = false }: AccessFieldsProps) {
+export default function AccessFields({ value, onChange, libraries, iptvPlaylists, isAdmin = false, requestRules, serverApprovalMode }: AccessFieldsProps) {
     const [activeTab, setActiveTab] = useState<AccessTab>('libraries');
     const [quotaGb, setQuotaGb] = useState(() => value.dvrStorageQuotaBytes / GB || 0);
     const set = (change: Partial<AccessGrant>) => onChange({ ...value, ...change });
@@ -187,13 +199,26 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 label="Allow requesting media"
                             />
                             <div className={!value.canRequestMedia ? 'opacity-50' : ''}>
-                                <Checkbox
-                                    checked={value.autoApproveRequests}
-                                    onChange={v => set({ autoApproveRequests: v })}
-                                    label="Automatically approve their requests"
+                                <label htmlFor="access-request-approval" className="block text-sm font-medium text-[var(--vora-text-primary)] mb-1.5">Approving their requests</label>
+                                <select
+                                    id="access-request-approval"
+                                    value={value.requestApproval}
+                                    onChange={e => set({ requestApproval: e.target.value as AccountRequestApproval })}
                                     disabled={!value.canRequestMedia}
-                                />
+                                    className="vora-input w-full max-w-xs"
+                                >
+                                    {ACCOUNT_APPROVAL_ORDER.map(option => (
+                                        <option key={option} value={option}>{ACCOUNT_APPROVAL_TEXT[option]}</option>
+                                    ))}
+                                </select>
+                                <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{APPROVAL_HINTS[value.requestApproval]}</p>
+                                {serverApprovalMode === 'Disabled' && (
+                                    <p role="note" className="text-xs text-[var(--vora-text-secondary)] mt-1.5">
+                                        Requests are off for the whole server (Request Queue → Approval rules), so this account sends none until they are turned back on.
+                                    </p>
+                                )}
                             </div>
+                            {value.canRequestMedia && requestRules}
                         </div>
 
                         <div className="pt-5 border-t border-[var(--vora-border-subtle)]">

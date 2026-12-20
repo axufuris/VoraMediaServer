@@ -1,12 +1,16 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Analysis;
 using Vora.Application.Media;
 using Vora.Application.Requests;
+using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.ViewModels;
+using Vora.Application.Settings;
 using Vora.Application.Users;
 using Vora.Domain.Entities.Requests;
+using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 
 namespace Vora.Application.Tests.Requests;
@@ -19,6 +23,7 @@ public class RequestManagerTests
     private readonly IRequestNotificationService _notifier;
     private readonly IClientNotifier _clients;
     private readonly IServiceProvider _services;
+    private readonly ServerSetting _serverSettings = new();
     private readonly RequestManager _manager;
 
     public RequestManagerTests()
@@ -30,7 +35,11 @@ public class RequestManagerTests
         _clients = Substitute.For<IClientNotifier>();
         _services = Substitute.For<IServiceProvider>();
 
-        _manager = new RequestManager(_requests, _media, _users, _notifier, _clients, NullLogger<RequestManager>.Instance, _services);
+        var settings = Substitute.For<ISystemSettingsRepository>();
+        settings.GetSettingsAsync().Returns(_ => _serverSettings);
+        var approval = new RequestApprovalManager(settings, _users, _requests, _services, NullLogger<RequestApprovalManager>.Instance);
+
+        _manager = new RequestManager(_requests, _media, _users, _notifier, _clients, NullLogger<RequestManager>.Instance, _services, approval);
     }
 
     private static UserProfile NewProfile(Guid userId) => new()
@@ -45,7 +54,7 @@ public class RequestManagerTests
         Email = "tester@example.com",
         DisplayName = "Tester",
         CanRequestMedia = canRequest,
-        AutoApproveRequests = autoApprove
+        RequestApproval = autoApprove ? AccountRequestApproval.Automatic : AccountRequestApproval.ServerDefault
     };
 
     private static RequestServerVM NewServer(string mediaType, bool enabled = true) => new()
@@ -492,5 +501,161 @@ public class RequestManagerTests
         var result = await _manager.GetRequestStatusAsync("missing", "Movie");
 
         result.Should().BeNull();
+    }
+
+    private (UserProfile Profile, IDiscoveryProvider Tmdb, IRequestProvider Sonarr) GivenAWatchlistedShow(string externalId, SeriesFactsDto? facts, User? user = null)
+    {
+        var userId = Guid.NewGuid();
+        var profile = NewProfile(userId);
+        _media.MediaExistsByExternalIdAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        _users.GetProfileByIdAsync(profile.Id).Returns(profile);
+        _users.GetUserByIdAsync(userId).Returns(user ?? NewUser());
+        var server = NewServer("TvShow");
+        server.ProviderId = "sonarr";
+        server.IsDefault = true;
+        _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { server });
+        _requests.GetServerAsync(Arg.Any<Guid?>(), "TvShow").Returns(server);
+        _requests.GetRequestAsync(externalId, "TvShow").Returns((MediaRequest?)null);
+
+        var discovery = Substitute.For<IVoraPlugin, IDiscoveryProvider>();
+        discovery.Id.Returns("tmdb_discovery");
+        var tmdb = (IDiscoveryProvider)discovery;
+        tmdb.GetSeriesFactsAsync(externalId, Arg.Any<CancellationToken>()).Returns(facts);
+
+        var request = Substitute.For<IVoraPlugin, IRequestProvider>();
+        request.Id.Returns("sonarr");
+        var sonarr = (IRequestProvider)request;
+        sonarr.SupportedMediaTypes.Returns(new[] { "TvShow" });
+        sonarr.SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, default).ReturnsForAnyArgs(true);
+        _services.GetService(typeof(IEnumerable<IVoraPlugin>)).Returns((IEnumerable<IVoraPlugin>)new[] { discovery, request });
+        return (profile, tmdb, sonarr);
+    }
+
+    private static readonly int[] FriendsSeasons = [24, 24, 25, 23, 23, 23, 23, 23, 23, 17];
+
+    private static SeriesFactsDto ShowOf(string type, int[] genreIds, params int[] episodesPerSeason) => new()
+    {
+        SeriesType = type,
+        Status = "Ended",
+        Genres = genreIds.Select(id => new SeriesGenreDto { Id = id, Name = id.ToString() }).ToList(),
+        NumberOfSeasons = episodesPerSeason.Length,
+        NumberOfEpisodes = episodesPerSeason.Sum(),
+        Seasons = episodesPerSeason.Select((count, i) => new SeriesSeasonDto { SeasonNumber = i + 1, EpisodeCount = count }).ToList()
+    };
+
+    [Fact]
+    public async Task A_conditional_request_within_the_rules_is_sent_at_once()
+    {
+        _serverSettings.RequestApprovalMode = RequestApprovalMode.Conditional;
+        var (profile, _, sonarr) = GivenAWatchlistedShow("87108", ShowOf("Miniseries", [18], 5));
+        MediaRequest? added = null;
+        await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
+        _requests.GetRequestByIdAsync(Arg.Any<Guid>()).Returns(_ => added);
+
+        var outcome = await _manager.ProcessWatchlistAdditionAsync("87108", "tmdb_discovery", "Chernobyl", "TvShow", "p", profile.Id, null);
+
+        outcome.Should().BeEquivalentTo(new WatchlistRequestVM { RequestStatus = RequestStatus.Processing, AutoApproved = true });
+        (added?.AutoApproved).Should().BeTrue();
+        (added?.MissingEpisodes).Should().Be(5);
+        await sonarr.ReceivedWithAnyArgs(1).SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_conditional_request_that_breaks_a_rule_waits_with_its_reasons()
+    {
+        _serverSettings.RequestApprovalMode = RequestApprovalMode.Conditional;
+        var (profile, _, sonarr) = GivenAWatchlistedShow("1668", ShowOf("Scripted", [35], FriendsSeasons));
+        MediaRequest? added = null;
+        await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
+
+        var outcome = await _manager.ProcessWatchlistAdditionAsync("1668", "tmdb_discovery", "Friends", "TvShow", "p", profile.Id, null);
+
+        outcome.Should().BeEquivalentTo(new WatchlistRequestVM { RequestStatus = RequestStatus.Pending, AutoApproved = false });
+        (added?.ApprovalReasons).Should().Equal(RequestApprovalReasons.EpisodeLimitExceeded);
+        (added?.ApprovalNotes).Should().ContainSingle().Which.Should().Contain("228");
+        (added?.MissingEpisodes).Should().Be(228);
+        (added?.MissingSeasons).Should().Be(10);
+        await sonarr.DidNotReceiveWithAnyArgs().SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task An_account_on_manual_waits_even_when_the_server_is_conditional()
+    {
+        _serverSettings.RequestApprovalMode = RequestApprovalMode.Conditional;
+        var user = NewUser();
+        user.RequestApproval = AccountRequestApproval.Manual;
+        var (profile, tmdb, _) = GivenAWatchlistedShow("87108", ShowOf("Miniseries", [18], 5), user);
+        MediaRequest? added = null;
+        await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
+
+        var outcome = await _manager.ProcessWatchlistAdditionAsync("87108", "tmdb_discovery", "Chernobyl", "TvShow", "p", profile.Id, null);
+
+        (outcome?.AutoApproved).Should().BeFalse();
+        (added?.ApprovalReasons).Should().Equal(RequestApprovalReasons.ManualApprovalMode);
+        (added?.MissingEpisodes).Should().Be(5);
+        await tmdb.Received(1).GetSeriesFactsAsync("87108", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task An_account_with_its_own_rules_is_judged_by_them()
+    {
+        _serverSettings.RequestApprovalMode = RequestApprovalMode.Conditional;
+        var user = NewUser();
+        user.RequestApprovalRules = new RequestApprovalRules { MaxMissingEpisodes = new ApprovalLimit(true, 3) }.ToJson();
+        var (profile, _, _) = GivenAWatchlistedShow("87108", ShowOf("Miniseries", [18], 5), user);
+        MediaRequest? added = null;
+        await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
+
+        await _manager.ProcessWatchlistAdditionAsync("87108", "tmdb_discovery", "Chernobyl", "TvShow", "p", profile.Id, null);
+
+        (added?.ApprovalReasons).Should().Equal(RequestApprovalReasons.EpisodeLimitExceeded);
+    }
+
+    [Fact]
+    public async Task Episodes_sonarr_already_has_are_not_counted_as_missing()
+    {
+        _serverSettings.RequestApprovalMode = RequestApprovalMode.Conditional;
+        var (profile, _, sonarr) = GivenAWatchlistedShow("1668", ShowOf("Scripted", [35], FriendsSeasons));
+        sonarr.GetSeasonHoldingsAsync("1668", Arg.Any<string>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(FriendsSeasons.Take(9).Select((episodes, i) => new SeasonHoldingDto { SeasonNumber = i + 1, DownloadedEpisodes = episodes }).ToList());
+        MediaRequest? added = null;
+        await _requests.AddRequestAsync(Arg.Do<MediaRequest>(r => added = r));
+
+        await _manager.ProcessWatchlistAdditionAsync("1668", "tmdb_discovery", "Friends", "TvShow", "p", profile.Id, null);
+
+        (added?.MissingEpisodes).Should().Be(17);
+        (added?.MissingSeasons).Should().Be(1);
+        (added?.AutoApproved).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Requests_switched_off_on_the_server_only_add_to_the_watchlist()
+    {
+        _serverSettings.RequestApprovalMode = RequestApprovalMode.Disabled;
+        var (profile, _, _) = GivenAWatchlistedShow("87108", ShowOf("Miniseries", [18], 5));
+
+        var outcome = await _manager.ProcessWatchlistAdditionAsync("87108", "tmdb_discovery", "Chernobyl", "TvShow", "p", profile.Id, null);
+
+        outcome.Should().BeNull();
+        await _requests.DidNotReceive().AddRequestAsync(Arg.Any<MediaRequest>());
+    }
+
+    [Fact]
+    public async Task A_held_request_is_sent_when_someone_whose_request_would_pass_asks_for_it_too()
+    {
+        _serverSettings.RequestApprovalMode = RequestApprovalMode.Manual;
+        var user = NewUser(autoApprove: true);
+        var (profile, _, sonarr) = GivenAWatchlistedShow("87108", ShowOf("Miniseries", [18], 5), user);
+        var existing = new MediaRequest { Id = Guid.NewGuid(), ExternalId = "87108", Type = "TvShow", Title = "Chernobyl", ProviderId = "tmdb_discovery", ApprovalReasons = [RequestApprovalReasons.ManualApprovalMode] };
+        _requests.GetRequestAsync("87108", "TvShow").Returns(existing);
+        _requests.GetRequestByIdAsync(existing.Id).Returns(existing);
+
+        var outcome = await _manager.ProcessWatchlistAdditionAsync("87108", "tmdb_discovery", "Chernobyl", "TvShow", "p", profile.Id, null);
+
+        outcome.Should().BeEquivalentTo(new WatchlistRequestVM { RequestStatus = RequestStatus.Processing, AutoApproved = true });
+        existing.AutoApproved.Should().BeTrue();
+        existing.ApprovalReasons.Should().BeEmpty();
+        existing.Requesters.Should().ContainSingle(r => r.ProfileId == profile.Id);
+        await sonarr.ReceivedWithAnyArgs(1).SubmitRequestAsync(default!, default!, default!, default, default, default!, default!, default!, TestContext.Current.CancellationToken);
     }
 }
