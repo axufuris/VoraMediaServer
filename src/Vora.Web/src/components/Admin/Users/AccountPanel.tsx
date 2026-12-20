@@ -75,7 +75,7 @@ function formatQuota(bytes: number): string {
     return gb >= 1024 ? `${(gb / 1024).toFixed(1)} TB` : `${Math.round(gb)} GB`;
 }
 
-function AccessTab({ user, libraries, iptvPlaylists, templates, busy, onEditAccess, onApplyTemplate }: Pick<AccountPanelProps, 'user' | 'libraries' | 'iptvPlaylists' | 'templates' | 'busy' | 'onEditAccess' | 'onApplyTemplate'>) {
+function AccessTab({ user, libraries, iptvPlaylists, templates, serverApprovalMode, busy, onEditAccess, onApplyTemplate }: Pick<AccountPanelProps, 'user' | 'libraries' | 'iptvPlaylists' | 'templates' | 'serverApprovalMode' | 'busy' | 'onEditAccess' | 'onApplyTemplate'>) {
     const template = templateOf(user, templates);
     const others = templates.filter(t => t.id !== template?.id);
     const libraryNames = libraries.filter(l => user.allowedLibraryIds.includes(l.id)).map(l => l.name);

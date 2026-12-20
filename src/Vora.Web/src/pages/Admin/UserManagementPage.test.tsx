@@ -58,7 +58,10 @@ vi.mock('../../api/Media/libraryService', () => ({ libraryService: { getLibrarie
 vi.mock('../../api/Iptv/iptvAdminService', () => ({ iptvAdminService: { getPlaylists: () => Promise.resolve([]) } }));
 vi.mock('../../api/Users/deviceService', () => ({ deviceService: { getDevices: mocks.getDevices } }));
 vi.mock('../../api/client', () => ({ userIdForServer: mocks.userIdForServer }));
-vi.mock('../../api/Discovery/requestApprovalService', () => ({ requestApprovalService: { getSettings: mocks.getApprovalSettings } }));
+vi.mock('../../api/Discovery/requestApprovalService', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../api/Discovery/requestApprovalService')>();
+    return { ...actual, requestApprovalService: { ...actual.requestApprovalService, getSettings: mocks.getApprovalSettings } };
+});
 vi.mock('../../dialogs', () => ({ useDialog: () => mocks.dialog }));
 vi.mock('../../components/Admin/Users/SignUpCard', () => ({ default: () => <div>Sign-up card</div> }));
 vi.mock('../../components/Admin/Users/InvitationsPanel', () => ({ default: () => <div>Invitations panel</div> }));
