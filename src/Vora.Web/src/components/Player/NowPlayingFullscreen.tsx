@@ -54,6 +54,15 @@ export default function NowPlayingFullscreen() {
     }, []);
     const coverArt = useCoverArt(currentMedia?.posterUrl, isFullscreen && synthOn && currentMedia?.playbackContextType === 'Music');
     const [queueOpen, setQueueOpen] = useState(false);
+    const queueScrolledToCurrent = useRef(false);
+    useEffect(() => {
+        if (!queueOpen) queueScrolledToCurrent.current = false;
+    }, [queueOpen]);
+    const scrollQueueToCurrent = useCallback((element: HTMLButtonElement | null) => {
+        if (!element || queueScrolledToCurrent.current) return;
+        queueScrolledToCurrent.current = true;
+        element.scrollIntoView?.({ block: 'center' });
+    }, []);
     const dialog = useDialog();
     const queuedSongIds = useMemo(() => queue.filter(item => item.playbackContextType === 'Music').map(item => item.id), [queue]);
 
@@ -622,6 +631,7 @@ export default function NowPlayingFullscreen() {
                             return (
                                 <button
                                     key={`${item.id}-${idx}`}
+                                    ref={isCurrent ? scrollQueueToCurrent : undefined}
                                     type="button"
                                     onClick={() => jumpToQueueIndex(idx)}
                                     className="flex w-full cursor-pointer items-center gap-3 rounded-md p-2 text-left transition-colors"

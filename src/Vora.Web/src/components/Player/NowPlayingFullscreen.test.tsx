@@ -325,6 +325,26 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         expect(within(other).queryByRole('img')).not.toBeInTheDocument();
     });
 
+    it('scrolls the queue to the playing song each time it opens', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const scrolled: Element[] = [];
+        const scrollIntoView = vi.fn(function (this: Element) { scrolled.push(this); });
+        Element.prototype.scrollIntoView = scrollIntoView;
+        const others = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        renderScreen(player({ queue: [...others, track], queueIndex: 30 }));
+
+        const queueButton = screen.getByRole('button', { name: 'Queue' });
+        fireEvent.click(queueButton);
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrolled[0]).toBe(screen.getByRole('button', { name: /Carousel/ }));
+
+        fireEvent.click(queueButton);
+        fireEvent.click(queueButton);
+        expect(scrollIntoView).toHaveBeenCalledTimes(2);
+        expect(scrolled[1]).toBe(screen.getByRole('button', { name: /Carousel/ }));
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
     it('stills the queue equalizer while the song is paused', () => {
         getTrackLyrics.mockResolvedValue(null);
         renderScreen(player({ isPlaying: false }));
