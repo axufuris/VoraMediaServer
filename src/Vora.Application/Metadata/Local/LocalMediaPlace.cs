@@ -56,7 +56,7 @@ public sealed class LocalMediaPlace
             ? First(path => LocalNfoReader.ReadSeason(path, season, folders))
             : null,
         LocalMediaSourceDto.Episode => Source.SeasonNumber is int season && Source.EpisodeNumber is int episode
-            ? First(path => LocalNfoReader.ReadEpisode(path, season, episode, folders))
+            ? First(path => LocalNfoReader.ReadEpisodeRange(path, season, episode, Source.EndEpisodeNumber, folders))
             : null,
         _ => null
     };

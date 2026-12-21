@@ -578,6 +578,38 @@ public class LocalMetadataImportTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_holding_two_episodes_takes_both_titles_and_plots_from_its_nfo()
+    {
+        Write("Show/Season 01/Show.S01E01E02.nfo", """
+            <episodedetails><title>Part one</title><season>1</season><episode>1</episode><plot>First half.</plot><aired>2026-01-02</aired></episodedetails>
+            <episodedetails><title>Part two</title><season>1</season><episode>2</episode><plot>Second half.</plot><aired>2026-01-09</aired></episodedetails>
+            """);
+        OnlineAnswers(null);
+        var (_, _, episode) = Show("Show/Season 01", "Show.S01E01E02.mkv");
+        episode.EndEpisodeNumber = 2;
+        _repository.GetLocalMediaSourceAsync(episode.Id).Returns(
+            new LocalMediaSourceDto(episode.Id, LocalMediaSourceDto.Episode, 1, 1, [episode.MediaParts.Single().FilePath]) { EndEpisodeNumber = 2 });
+
+        var metadata = Assert.IsType<MetadataResult>((await Fetch().GetTextMetadataAsync(episode)).Metadata);
+
+        metadata.Title.Should().Be("Part one / Part two");
+        metadata.Overview.Should().Be("First half.\n\nSecond half.");
+        metadata.ReleaseDate.Should().Be(new DateOnly(2026, 1, 2));
+    }
+
+    [Fact]
+    public async Task An_nfo_with_one_entry_for_a_two_episode_file_keeps_that_one_title()
+    {
+        Write("Show/Season 01/Show.S01E01E02.nfo", "<episodedetails><title>The whole thing</title></episodedetails>");
+        OnlineAnswers(null);
+        var (_, _, episode) = Show("Show/Season 01", "Show.S01E01E02.mkv");
+        _repository.GetLocalMediaSourceAsync(episode.Id).Returns(
+            new LocalMediaSourceDto(episode.Id, LocalMediaSourceDto.Episode, 1, 1, [episode.MediaParts.Single().FilePath]) { EndEpisodeNumber = 2 });
+
+        Assert.IsType<MetadataResult>((await Fetch().GetTextMetadataAsync(episode)).Metadata).Title.Should().Be("The whole thing");
+    }
+
+    [Fact]
     public async Task Matching_only_never_reads_episode_or_season_nfo_files()
     {
         Write("Show/Season 01/Show.S01E01.nfo", "<episodedetails><title>Pilot</title></episodedetails>");

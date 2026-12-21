@@ -7,6 +7,7 @@ public sealed record LocalMediaSourceDto(Guid Id, string Kind, int? SeasonNumber
     public const string Season = "Season";
     public const string Episode = "Episode";
 
+    public int? EndEpisodeNumber { get; init; }
     public Guid? TvShowId { get; init; }
     public DateTime? LastMetadataRefresh { get; init; }
     public string? PosterUrl { get; init; }
