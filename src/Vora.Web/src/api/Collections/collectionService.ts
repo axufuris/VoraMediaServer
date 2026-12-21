@@ -67,6 +67,7 @@ export interface CollectionDetailsLibraryItem {
     seasonNumber?: number;
     seasonName?: string;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     edition?: string;
     posterUrl?: string;
     isPlayed?: boolean;

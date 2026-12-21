@@ -7,6 +7,7 @@ public class UserProfileHistoryDto
     public string? TvShowTitle { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public int? ReleaseYear { get; set; }
     public string Type { get; set; } = string.Empty;
     public string? ContentRating { get; set; }

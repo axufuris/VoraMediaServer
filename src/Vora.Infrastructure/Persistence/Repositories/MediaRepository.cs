@@ -338,6 +338,7 @@ public partial class MediaRepository : IMediaRepository
             var last = startingHere.Max(range => range.LastEpisode);
             if (last <= episode.EpisodeNumber || episode.EndEpisodeNumber == last) continue;
             episode.EndEpisodeNumber = last;
+            episode.LastMetadataRefresh = null;
             updated++;
         }
 
@@ -351,7 +352,52 @@ public partial class MediaRepository : IMediaRepository
         if (episode == null || endEpisodeNumber <= episode.EpisodeNumber || episode.EndEpisodeNumber >= endEpisodeNumber) return;
 
         episode.EndEpisodeNumber = endEpisodeNumber;
+        episode.LastMetadataRefresh = null;
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<Guid>> ForgetMetadataOfEpisodeRangesRefreshedBeforeAsync(DateTime cutoff)
+    {
+        var episodes = await _context.Set<Episode>()
+            .AsNoTracking()
+            .Where(e => e.EndEpisodeNumber != null && e.EndEpisodeNumber > e.EpisodeNumber && e.MissingSince == null
+                && e.LastMetadataRefresh != null && e.LastMetadataRefresh < cutoff)
+            .Select(e => new { e.Id, e.LibraryId, e.LockedFields })
+            .ToListAsync();
+
+        var wanted = episodes.Where(e => !e.LockedFields.Contains(nameof(MediaItem.Title), StringComparer.OrdinalIgnoreCase)).ToList();
+        foreach (var chunk in wanted.Select(e => e.Id).Chunk(500))
+        {
+            await _context.MediaItems
+                .Where(m => chunk.Contains(m.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastMetadataRefresh, (DateTime?)null));
+        }
+
+        return wanted.Select(e => e.LibraryId).Distinct().ToList();
+    }
+
+    public async Task<int> RestoreMeasuredLengthsAsync()
+    {
+        var replaced = await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => m.Analysis != null && m.Analysis.Duration != null
+                && m.MediaParts.Any(p => p.Duration != null && p.Duration > TimeSpan.Zero)
+                && !m.MediaParts.Any(p => p.Duration == m.Analysis.Duration))
+            .Select(m => new { m.Id, m.LockedFields, Measured = m.MediaParts.Where(p => p.Duration != null).Max(p => p.Duration) })
+            .ToListAsync();
+
+        var lengths = replaced
+            .Where(m => m.Measured is { } measured && measured > TimeSpan.Zero && !m.LockedFields.Contains("Duration", StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(m => m.Id, m => m.Measured);
+
+        foreach (var chunk in lengths.Keys.Chunk(500))
+        {
+            var rows = await _context.MediaItemAnalysis.Where(a => chunk.Contains(a.MediaItemId)).ToListAsync();
+            foreach (var row in rows) row.Duration = lengths[row.MediaItemId];
+            await _context.SaveChangesAsync();
+        }
+
+        return lengths.Count;
     }
 
     public async Task<HashSet<string>> GetExistingLibraryPathsAsync(Guid libraryId)
@@ -437,7 +483,7 @@ public partial class MediaRepository : IMediaRepository
                     .Select(s => new { s.SeasonNumber, s.TvShowId })
                     .FirstOrDefaultAsync();
                 return LocalSource(item, LocalMediaSourceDto.Episode, parent?.SeasonNumber, episode.EpisodeNumber, parent?.TvShowId,
-                    await parts.Where(p => p.MediaItemId == mediaItemId).Select(p => p.FilePath).ToListAsync());
+                    await parts.Where(p => p.MediaItemId == mediaItemId).Select(p => p.FilePath).ToListAsync()) with { EndEpisodeNumber = episode.EndEpisodeNumber };
 
             case Season season:
                 return LocalSource(item, LocalMediaSourceDto.Season, season.SeasonNumber, null, season.TvShowId,
@@ -485,6 +531,7 @@ public partial class MediaRepository : IMediaRepository
                     : m is Episode ? (int?)((Episode)m).Season.SeasonNumber
                     : null,
                 EpisodeNumber = m is Episode ? (int?)((Episode)m).EpisodeNumber : null,
+                EndEpisodeNumber = m is Episode ? ((Episode)m).EndEpisodeNumber : null,
                 SeasonId = m is Episode ? (Guid?)((Episode)m).SeasonId : null,
                 TvShowId = m is Season ? (Guid?)((Season)m).TvShowId
                     : m is Episode ? (Guid?)((Episode)m).Season.TvShowId
@@ -525,6 +572,7 @@ public partial class MediaRepository : IMediaRepository
 
             sources.Add(new LocalMediaSourceDto(item.Id, item.Kind, item.SeasonNumber, item.EpisodeNumber, filePaths)
             {
+                EndEpisodeNumber = item.EndEpisodeNumber,
                 TvShowId = item.Kind == LocalMediaSourceDto.TvShow ? item.Id : item.TvShowId,
                 LastMetadataRefresh = item.LastMetadataRefresh,
                 PosterUrl = item.OriginalPosterUrl,

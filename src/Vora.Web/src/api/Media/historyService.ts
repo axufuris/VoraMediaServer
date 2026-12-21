@@ -14,6 +14,7 @@ export interface HistorySessionDto {
     showTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     mediaType: string;
     libraryId: string;
     libraryName: string;

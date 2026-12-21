@@ -15,6 +15,7 @@ public class HistorySessionDto
     public string? ShowTitle { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public string MediaType { get; set; } = string.Empty;
 
     public Guid LibraryId { get; set; }

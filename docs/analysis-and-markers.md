@@ -4,7 +4,9 @@ This doc covers how Vora locates intros, end credits, mid- and post-credits scen
 
 ## Data model
 
-`MediaItemAnalysis` holds **only** the file's measured `Duration` (a TimeSpan). Duration has three writers, in priority order: TMDB runtime (set during metadata mapping as a fallback before any file is probed), ffprobe of the primary file (overwrites TMDB unless the `Duration` lock is set on the item), and nothing else — the silence-detection pass does **not** touch Duration anymore.
+`MediaItemAnalysis` holds **only** the file's measured `Duration` (a TimeSpan). Duration has two writers: ffprobe of the primary file (unless the `Duration` lock is set on the item), and the metadata runtime, **only while none of the item's files has a measured length** (`MeasuredLength.IsKnown`, in `MetadataMappingService`). A file holding several episodes gets the sum of their runtimes (`EpisodeRangeMetadata`). The silence-detection pass does **not** touch Duration.
+
+A refresh used to write the runtime over the measured length every time, so a two-episode file read as one episode long and a film as its listed runtime rather than its cut. At every start `RestoreMeasuredLengthsAsync` gives any item whose length matches none of its files' measured lengths the longest of them; items with the `Duration` lock are left alone, and an item with no measured file keeps its runtime.
 
 All marker positions live in `MediaItemMarker`:
 

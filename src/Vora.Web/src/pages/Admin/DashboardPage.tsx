@@ -95,7 +95,7 @@ function NowPlayingRow({ session, onPlay, onPause, onStop }: { session: NowPlayi
         ? `${session.tvShowTitle} — ${session.title}`
         : session.title;
     const subtitle = session.tvShowTitle && session.seasonNumber != null && session.episodeNumber != null
-        ? seasonEpisodeLabel(session.seasonNumber, session.episodeNumber, { separator: ' · ' })
+        ? seasonEpisodeLabel(session.seasonNumber, session.episodeNumber, { endEpisodeNumber: session.endEpisodeNumber, separator: ' · ' })
         : null;
 
     return (

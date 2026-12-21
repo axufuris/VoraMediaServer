@@ -81,7 +81,8 @@ internal static class StreamHistoryProjection
                     EpisodeId = e.Id,
                     ShowTitle = e.Season.TvShow.Title,
                     SeasonNumber = e.Season.SeasonNumber,
-                    EpisodeNumber = e.EpisodeNumber
+                    EpisodeNumber = e.EpisodeNumber,
+                    EndEpisodeNumber = e.EndEpisodeNumber
                 })
                 .ToDictionaryAsync(x => x.EpisodeId);
 
@@ -189,6 +190,7 @@ internal static class StreamHistoryProjection
         public string ShowTitle { get; set; } = string.Empty;
         public int SeasonNumber { get; set; }
         public int EpisodeNumber { get; set; }
+        public int? EndEpisodeNumber { get; set; }
     }
 
     private static HistorySessionDto BuildHistoryDto(List<StreamSession> sessions, IReadOnlyDictionary<Guid, EpisodeShowInfo> showInfo)
@@ -260,6 +262,7 @@ internal static class StreamHistoryProjection
             ShowTitle = episodeInfo?.ShowTitle,
             SeasonNumber = episodeInfo?.SeasonNumber,
             EpisodeNumber = episodeInfo?.EpisodeNumber,
+            EndEpisodeNumber = episodeInfo?.EndEpisodeNumber,
             MediaType = session.MediaItem?.BelongsToATvShow() == true ? "TvShow" : "Movie",
             LibraryId = session.MediaItem?.LibraryId ?? Guid.Empty,
             LibraryName = libName,

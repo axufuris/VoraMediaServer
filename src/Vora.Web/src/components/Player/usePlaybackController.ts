@@ -393,7 +393,7 @@ export function usePlaybackController(engine: PlaybackEngine) {
             playMedia({
                 id: item.id,
                 title: item.title,
-                subtitle: item.type === 'Episode' && item.seasonNumber != null && item.episodeNumber != null ? `${seasonEpisodeLabel(item.seasonNumber, item.episodeNumber)} - ${item.tvShowTitle}` : '',
+                subtitle: item.type === 'Episode' && item.seasonNumber != null && item.episodeNumber != null ? `${seasonEpisodeLabel(item.seasonNumber, item.episodeNumber, { endEpisodeNumber: item.endEpisodeNumber })} - ${item.tvShowTitle}` : '',
                 posterUrl: item.posterUrl,
                 backgroundUrl: item.backgroundUrl,
                 ...sessionInfo,

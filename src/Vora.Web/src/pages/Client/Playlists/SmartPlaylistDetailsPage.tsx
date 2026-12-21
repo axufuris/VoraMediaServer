@@ -12,6 +12,7 @@ import { serverVault } from '../../../utils/serverVault';
 import { audioQualityStore } from '../../../utils/audioQuality';
 import { songCredits, trackSubtitle } from '../../../utils/trackSubtitle';
 import { useDialog } from '../../../dialogs';
+import { episodeCode } from '../../../utils/seasonLabel';
 import SmartPlaylistEditorModal from './SmartPlaylistEditorModal';
 import { PlaylistSharingControls, PlaylistUnavailable, SavedCopyBanner, type SavedCopyState } from './PlaylistSharing';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
@@ -381,7 +382,7 @@ function MovieGrid({ movies, serverId, onChanged, onSelect }: { movies: { id: st
     );
 }
 
-function EpisodeList({ episodes, onSelect, formatDuration }: { episodes: { id: string; title: string; showTitle?: string; seasonNumber?: number; episodeNumber?: number; posterUrl?: string; durationSeconds?: number; isWatched: boolean }[]; onSelect: (i: number) => void; formatDuration: (s?: number) => string }) {
+function EpisodeList({ episodes, onSelect, formatDuration }: { episodes: { id: string; title: string; showTitle?: string; seasonNumber?: number; episodeNumber?: number; endEpisodeNumber?: number; posterUrl?: string; durationSeconds?: number; isWatched: boolean }[]; onSelect: (i: number) => void; formatDuration: (s?: number) => string }) {
     return (
         <div className="bg-[var(--vora-bg-canvas)]/40 border border-[var(--vora-border-subtle)] rounded overflow-hidden">
             <table className="w-full text-sm">
@@ -399,7 +400,7 @@ function EpisodeList({ episodes, onSelect, formatDuration }: { episodes: { id: s
                         <tr key={e.id} className="vora-row-interactive border-b border-[var(--vora-border-subtle)] cursor-pointer" onClick={() => onSelect(idx)}>
                             <td className="px-3 py-2 text-[var(--vora-text-muted)]">{idx + 1}</td>
                             <td className="px-3 py-2 text-[var(--vora-text-secondary)] truncate max-w-[200px]" title={e.showTitle ?? ''}>{e.showTitle ?? '—'}</td>
-                            <td className="px-3 py-2 text-[var(--vora-text-muted)] font-mono">{e.seasonNumber != null && e.episodeNumber != null ? `S${e.seasonNumber.toString().padStart(2, '0')}E${e.episodeNumber.toString().padStart(2, '0')}` : '—'}</td>
+                            <td className="px-3 py-2 text-[var(--vora-text-muted)] font-mono">{e.seasonNumber != null && e.episodeNumber != null ? episodeCode(e.seasonNumber, e.episodeNumber, e.endEpisodeNumber) : '—'}</td>
                             <td className="px-3 py-2">
                                 <div className="flex items-center gap-2">
                                     <span className="text-[var(--vora-text-primary)] truncate" title={e.title}>{e.title}</span>

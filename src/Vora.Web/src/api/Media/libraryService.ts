@@ -53,6 +53,7 @@ export interface LibraryItem {
     seasonNumber?: number;
     seasonName?: string;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     edition?: string;
     posterUrl?: string;
     backgroundUrl?: string;

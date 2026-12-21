@@ -4,6 +4,7 @@ import { type UserProfileHistoryDto, type UserVM, userService } from '../../api/
 import { StorageKeys } from '../../utils/storageKeys';
 import { profileIdForServer, userIdForServer } from '../../api/client';
 import { formatTime, parseServerDate } from '../../utils/serverTime';
+import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 export default function ProfileHistoryPage() {
     const { serverId } = useParams<{ serverId?: string }>();
     const [data, setData] = useState<UserProfileHistoryDto[]>([]);
@@ -181,7 +182,7 @@ export default function ProfileHistoryPage() {
                                                     </span>
                                                     {row.type === 'Episode' && (
                                                         <span className="text-xs font-semibold text-[var(--vora-text-disabled)] mt-0.5">
-                                                            S{row.seasonNumber} E{row.episodeNumber} - {row.title}
+                                                            {row.seasonNumber != null && row.episodeNumber != null && `${seasonEpisodeLabel(row.seasonNumber, row.episodeNumber, { endEpisodeNumber: row.endEpisodeNumber })} - `}{row.title}
                                                         </span>
                                                     )}
                                                 </div>
@@ -214,7 +215,7 @@ export default function ProfileHistoryPage() {
                                                         </span>
                                                         {sub.type === 'Episode' && (
                                                             <span className="text-xs font-semibold text-[var(--vora-text-muted)] mt-0.5">
-                                                                S{sub.seasonNumber} E{sub.episodeNumber} - {sub.title}
+                                                                {sub.seasonNumber != null && sub.episodeNumber != null && `${seasonEpisodeLabel(sub.seasonNumber, sub.episodeNumber, { endEpisodeNumber: sub.endEpisodeNumber })} - `}{sub.title}
                                                             </span>
                                                         )}
                                                     </div>

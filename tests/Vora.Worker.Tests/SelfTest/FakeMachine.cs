@@ -53,7 +53,7 @@ internal sealed class FakeMachine : IMachine
         Task.FromResult<string?>(File.Exists(segmentPath) ? SegmentDescription : null);
 }
 
-internal sealed record FakeOutcome(int ExitCode, int Segments, string Stderr, bool NeverExits = false)
+internal sealed record FakeOutcome(int ExitCode, int Segments, string Stderr, bool NeverExits = false, Action? Started = null)
 {
     public const int AllSegments = 3;
 
@@ -109,6 +109,7 @@ internal sealed class FakeRun(TranscodeJob job, FakeOutcome outcome) : ITranscod
             File.WriteAllText(SegmentFiles.SegmentPath(Job.TargetDir, Job.MediaItemId, segment), "segment");
         }
         callbacks.Progress(new TranscodeProgressReading(118.5, 3.94));
+        outcome.Started?.Invoke();
         if (!outcome.NeverExits) Report(outcome.ExitCode);
     }
 

@@ -3,6 +3,7 @@ import type { UpNextItemVM, UpNextResultVM } from '../../../api/Media/mediaServi
 import MediaCard from '../../Client/Primitives/MediaCard';
 import MediaRow from '../../Client/Primitives/MediaRow';
 import { useUpNextAutoPlay } from '../useUpNextAutoPlay';
+import { seasonEpisodeLabel } from '../../../utils/seasonLabel';
 
 interface CurrentMediaSummary {
     title: string;
@@ -54,7 +55,7 @@ function NextItem({ item, onPlay }: { item: UpNextItemVM; onPlay: (item: UpNextI
             <div className="min-w-64 flex-1 max-md:min-w-0">
                 {isEpisode && (
                     <p className="m-0 mb-2 text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--vora-accent-text)' }}>
-                        {item.tvShowTitle} · S{item.seasonNumber} E{item.episodeNumber}
+                        {item.tvShowTitle}{item.seasonNumber != null && item.episodeNumber != null && ` · ${seasonEpisodeLabel(item.seasonNumber, item.episodeNumber, { endEpisodeNumber: item.endEpisodeNumber })}`}
                     </p>
                 )}
                 <h3 className="m-0 mb-3 line-clamp-2 text-3xl font-semibold max-md:text-xl" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{item.title}</h3>

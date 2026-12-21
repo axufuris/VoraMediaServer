@@ -43,6 +43,18 @@ public static partial class LocalNfoReader
         return sidecar == null ? null : Episode(folders, sidecar, seasonNumber, episodeNumber);
     }
 
+    public static MetadataResult? ReadEpisodeRange(string videoPath, int seasonNumber, int firstEpisode, int? lastEpisode, LocalMediaFolders folders)
+    {
+        var sidecar = Sidecar(videoPath, folders);
+        if (sidecar == null) return null;
+
+        var first = Episode(folders, sidecar, seasonNumber, firstEpisode);
+        if (first == null || lastEpisode is not int last || last <= firstEpisode) return first;
+
+        var others = EpisodeRangeMetadata.Numbers(firstEpisode, last).Skip(1).Select(number => NumberedEpisode(folders, sidecar, seasonNumber, number));
+        return EpisodeRangeMetadata.Merge([first, .. others]);
+    }
+
     public static EpisodeNumbers? ReadEpisodeNumbers(string videoPath, LocalMediaFolders folders)
     {
         var sidecar = Sidecar(videoPath, folders);
@@ -90,6 +102,12 @@ public static partial class LocalNfoReader
         var roots = Roots(folders, path, EpisodeRoot).ToList();
         var root = roots.FirstOrDefault(r => Number(r, "episode") == episodeNumber && (Number(r, "season") ?? seasonNumber) == seasonNumber)
             ?? (roots.Count == 1 ? roots[0] : null);
+        return root == null ? null : Usable(Parse(root));
+    }
+
+    private static MetadataResult? NumberedEpisode(LocalMediaFolders folders, string path, int seasonNumber, int episodeNumber)
+    {
+        var root = Roots(folders, path, EpisodeRoot).FirstOrDefault(r => Number(r, "episode") == episodeNumber && (Number(r, "season") ?? seasonNumber) == seasonNumber);
         return root == null ? null : Usable(Parse(root));
     }
 

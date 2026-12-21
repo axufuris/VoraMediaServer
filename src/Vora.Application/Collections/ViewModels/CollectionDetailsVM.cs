@@ -105,6 +105,7 @@ public class CollectionDetailsVM
                 : item is Episode ? ((Episode)item).Season.Title
                 : null,
             EpisodeNumber = item is Episode ? ((Episode)item).EpisodeNumber : (int?)null,
+            EndEpisodeNumber = item is Episode ? ((Episode)item).EndEpisodeNumber : null,
             Edition = item is Movie ? item.Edition : null,
             PosterUrl = item is Episode
                 ? (((Episode)item).Season.PosterUrl ?? ((Episode)item).Season.TvShow.PosterUrl)

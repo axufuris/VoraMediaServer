@@ -186,9 +186,8 @@ public sealed class SelfTestRunnerTests : IDisposable
     [Fact]
     public async Task A_self_test_stopped_midway_stops_ffmpeg_and_still_cleans_up()
     {
-        _machine.Transcoder.Outcome = _ => FakeOutcome.Hangs;
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        stopping.CancelAfter(TimeSpan.FromMilliseconds(200));
+        _machine.Transcoder.Outcome = _ => FakeOutcome.Hangs with { Started = () => stopping.CancelAfter(TimeSpan.Zero) };
         var runner = new SelfTestRunner(_machine, new WorkerSettings(_temp), new SelfTestTimings(TimeSpan.FromSeconds(30), TimeSpan.Zero), NullLogger<SelfTestRunner>.Instance);
 
         var run = () => runner.RunAsync(stopping.Token);

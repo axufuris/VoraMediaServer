@@ -78,11 +78,18 @@ The duplicates page groups the files of one item. When an episode's files are na
 
 `RepairEpisodeRangesAsync` reads the range of every known file (explicit markers only) and `SetEpisodeEndNumbersAsync` records it only on the episode the file **starts** at (`EpisodeRange(FirstEpisode, LastEpisode)`), so a file still stacked on S01E01 cannot stretch that episode's range.
 
+## Files holding several episodes
+
+A refresh of an episode with a range looks up every episode in it (`MetadataFetchService.FetchEpisodeRangeAsync`, at most `EpisodeRangeMetadata.MaxEpisodes` = 10) and merges them (`EpisodeRangeMetadata.Merge`): the titles joined with ` / ` ("Abner Come Home / Pigs Is Pigs"; the same title twice is written once), the plots as paragraphs, the runtimes added only when every episode has one, the ratings averaged, the guest cast of all of them; the ids, air date and still stay the first episode's. TMDB and TVDB answer from the season's episode list the refresh already asked for, so a range costs no extra request; an episode missing from it is asked for on its own. When the provider knows only the first episode, the file keeps that episode's metadata. A title locked by hand stays.
+
+An NFO beside such a file holds one `<episodedetails>` per episode, picked by its `<episode>` number (`LocalNfoReader.ReadEpisodeRange`, used by the scanner and by `LocalMediaPlace` through `LocalMediaSourceDto.EndEpisodeNumber`); an NFO with a single entry keeps that title. A range that grows (`SetEpisodeEndNumbersAsync`, `WidenEpisodeRangeAsync`) clears the episode's `LastMetadataRefresh`, so the next scan merges again. Episodes with a range last refreshed before the merge existed (`EpisodeRangeTitles.MergedSince`) are cleared the same way at startup and their libraries get a metadata refresh (`ForgetMetadataOfEpisodeRangesRefreshedBeforeAsync`), once.
+
 ## Tests
 
 - `EpisodeFileNameTests`: every line of jc21's `cases.txt`, copied verbatim to `tests/Vora.Application.Tests/Scanner/tvshowregex-cases.txt`. Two lines put an absolute number before the `S01E01` marker; the default reads those first and keeps no absolute number, which the test lists. Also Sonarr names that must read as they always have, numeric titles, every range form, a custom pattern deciding first, the placement order, season folders and dates.
 - `VoraLocalMediaScannerProviderTests`: a Sonarr-default season becomes one episode per file; an `.nfo` places a name without numbers with local metadata off; an unreadable file is left out; stacked files are separated while a real S01E01 stays.
 - `EpisodeRangeTests`: a range is recorded only where its file starts; the first-episode query.
+- `MultiEpisodeFileTests`, `LocalMetadataImportTests` and `PostgresMultiEpisodeRepairTests`: the merged title, plot and runtime from TMDB, TVDB and the NFO, the measured length kept, and the startup repairs.
 - Before merging, the change was run over every episode file name on the QA server (25,130): the same season, episode and range for each, nothing taken off S01E01, and 7 numeric titles read in full.
 
 Thanks to jc21 for the issue, the naming survey and the test cases this is built on.

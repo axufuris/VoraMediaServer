@@ -81,7 +81,7 @@ describe('HistoryPage', () => {
 
         expect(await screen.findByTitle('Account')).toHaveTextContent('Andy');
         expect(screen.getAllByTitle('Account')).toHaveLength(1);
-        expect(screen.getByRole('cell', { name: 'AX Media Server Andy' })).toBeInTheDocument();
+        expect(screen.getByRole('cell', { name: /^AX Media Server\s*Andy$/ })).toBeInTheDocument();
     });
 
     it('pages through the history on the server', async () => {
