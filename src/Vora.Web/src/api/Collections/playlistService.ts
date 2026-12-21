@@ -30,6 +30,7 @@ export interface PlaylistItemVM {
     tvShowTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     releaseYear?: number;
     type: string;
     posterUrl?: string;

@@ -267,6 +267,7 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
                     ShowTitle = e.Season?.TvShow?.Title,
                     SeasonNumber = e.Season?.SeasonNumber,
                     EpisodeNumber = e.EpisodeNumber,
+                    EndEpisodeNumber = e.EndEpisodeNumber,
                     PosterUrl = e.PosterUrl ?? e.Season?.TvShow?.PosterUrl,
                     DurationSeconds = e.MediaParts.FirstOrDefault()?.Duration is TimeSpan ts ? (int)ts.TotalSeconds : (int?)null,
                     ContentRating = e.ContentRating,

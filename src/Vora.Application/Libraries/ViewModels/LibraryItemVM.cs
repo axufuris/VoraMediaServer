@@ -26,6 +26,7 @@ public class LibraryItemVM
     public int? SeasonNumber { get; set; }
     public string? SeasonName { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public string? Edition { get; set; }
     public Guid LibraryId { get; set; }
     public decimal? TimelineOrder { get; set; }
@@ -102,6 +103,7 @@ public class LibraryItemVM
                 : item is Episode ? ((Episode)item).Season.Title
                 : null,
             EpisodeNumber = item is Episode ? ((Episode)item).EpisodeNumber : (int?)null,
+            EndEpisodeNumber = item is Episode ? ((Episode)item).EndEpisodeNumber : null,
             Artist = item is Track ? ((Track)item).Artist : null,
             Edition = item is Movie ? item.Edition : null,
             Genres = item.Genres.Select(g => g.Name).ToList()

@@ -9,6 +9,7 @@ export interface TrashMediaItem {
     seriesTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     missingSince: string;
 }
 

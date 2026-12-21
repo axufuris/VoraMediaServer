@@ -195,7 +195,7 @@ public class PlaylistRepository : IPlaylistRepository
         var seasonIds = rawItems.Where(i => i.MediaItem is Vora.Domain.Entities.Media.Season).Select(i => i.MediaItem.Id).ToList();
         var trackIds = rawItems.Where(i => i.MediaItem is Vora.Domain.Entities.Media.Track).Select(i => i.MediaItem.Id).ToList();
 
-        var tvMetadata = new Dictionary<Guid, (string ShowTitle, int? SeasonNum, int? EpNum, string ContentRating)>();
+        var tvMetadata = new Dictionary<Guid, (string ShowTitle, int? SeasonNum, int? EpNum, int? EndEpNum, string ContentRating)>();
         var trackMetadata = new Dictionary<Guid, (string? ArtistName, string? AlbumTitle, Guid? AlbumId, string? AlbumArtworkUrl, int TrackNumber, int? DurationSeconds, long? GlobalListeners, Vora.Domain.Enums.MusicPopularitySource? PopularitySource)>();
 
         if (episodeIds.Any())
@@ -206,7 +206,7 @@ public class PlaylistRepository : IPlaylistRepository
                 .ToListAsync();
 
             foreach (var e in eps)
-                tvMetadata[e.Id] = (e.Season.TvShow.Title, e.Season.SeasonNumber, e.EpisodeNumber, e.Season.TvShow.ContentRating ?? "");
+                tvMetadata[e.Id] = (e.Season.TvShow.Title, e.Season.SeasonNumber, e.EpisodeNumber, e.EndEpisodeNumber, e.Season.TvShow.ContentRating ?? "");
         }
 
         if (seasonIds.Any())
@@ -217,7 +217,7 @@ public class PlaylistRepository : IPlaylistRepository
                 .ToListAsync();
 
             foreach (var s in seasons)
-                tvMetadata[s.Id] = (s.TvShow.Title, s.SeasonNumber, null, s.TvShow.ContentRating ?? "");
+                tvMetadata[s.Id] = (s.TvShow.Title, s.SeasonNumber, null, null, s.TvShow.ContentRating ?? "");
         }
 
         if (trackIds.Any())
@@ -265,6 +265,7 @@ public class PlaylistRepository : IPlaylistRepository
                 TvShowTitle = hasTvMeta ? meta.ShowTitle : null,
                 SeasonNumber = hasTvMeta ? meta.SeasonNum : null,
                 EpisodeNumber = hasTvMeta ? meta.EpNum : null,
+                EndEpisodeNumber = hasTvMeta ? meta.EndEpNum : null,
                 ReleaseYear = i.MediaItem.ReleaseDate?.Year,
                 Type = i.MediaItem is Vora.Domain.Entities.Media.Movie ? "Movie" :
                        i.MediaItem is Vora.Domain.Entities.Media.Episode ? "Episode" :

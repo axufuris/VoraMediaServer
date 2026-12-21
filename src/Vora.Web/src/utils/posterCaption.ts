@@ -102,8 +102,8 @@ export function posterCaption(item: PosterCaptionItem): PosterCaption {
             // faster than "S1 · E5" does. Falls back to the named-season label
             // ("Specials · E3") when there's no numeric season.
             const seasonEp = item.seasonNumber != null && item.episodeNumber != null
-                ? seasonEpisodeLabel(item.seasonNumber, item.episodeNumber, { separator: ' · ' })
-                : dotJoin([seasonLabel(item), item.episodeNumber != null ? `E${item.episodeNumber}` : null]);
+                ? seasonEpisodeLabel(item.seasonNumber, item.episodeNumber, { endEpisodeNumber: item.endEpisodeNumber, separator: ' · ' })
+                : dotJoin([seasonLabel(item), episodeCornerLabel(item)]);
             return {
                 title: item.tvShowTitle || item.title,
                 lines: [item.title, seasonEp].filter((l): l is string => !!l),

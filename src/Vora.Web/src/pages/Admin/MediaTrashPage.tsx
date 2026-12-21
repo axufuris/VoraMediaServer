@@ -5,7 +5,7 @@ import { thumbUrl } from '../../utils/thumbnails';
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
-import { seasonName } from '../../utils/seasonLabel';
+import { episodeCode, seasonName } from '../../utils/seasonLabel';
 
 const TYPE_LABELS: Record<string, string> = {
     Movie: 'Movie',
@@ -16,7 +16,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 function seasonEpisodeLabel(item: TrashMediaItem): string | null {
     if (item.type === 'Episode' && item.seasonNumber != null && item.episodeNumber != null) {
-        return `S${String(item.seasonNumber).padStart(2, '0')}E${String(item.episodeNumber).padStart(2, '0')}`;
+        return episodeCode(item.seasonNumber, item.episodeNumber, item.endEpisodeNumber);
     }
     if (item.type === 'Season' && item.seasonNumber != null) {
         return seasonName(item.seasonNumber);

@@ -157,6 +157,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                 TvShowTitle = s.MediaItem is Episode ? ((Episode)s.MediaItem).Season.TvShow.Title : null,
                 SeasonNumber = s.MediaItem is Episode ? (int?)((Episode)s.MediaItem).Season.SeasonNumber : null,
                 EpisodeNumber = s.MediaItem is Episode ? (int?)((Episode)s.MediaItem).EpisodeNumber : null,
+                EndEpisodeNumber = s.MediaItem is Episode ? ((Episode)s.MediaItem).EndEpisodeNumber : null,
                 PosterUrl = s.MediaItem.PosterUrl,
                 DurationSeconds = s.MediaItem.Analysis != null && s.MediaItem.Analysis.Duration.HasValue
                     ? s.MediaItem.Analysis.Duration.Value.TotalSeconds
