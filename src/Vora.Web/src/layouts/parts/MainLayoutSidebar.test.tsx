@@ -262,6 +262,9 @@ describe('Folding away on its own, in an installed app', () => {
     it('opens for a keyboard moving into it and folds back when focus leaves', () => {
         const { panel } = renderInstalled({ collapsed: true });
         const music = screen.getByRole('link', { name: 'Music' });
+        // jsdom never matches :focus-visible; a browser does after a key press.
+        const matches = music.matches.bind(music);
+        vi.spyOn(music, 'matches').mockImplementation(selector => selector === ':focus-visible' || matches(selector));
 
         act(() => music.focus());
 
