@@ -12,9 +12,12 @@ public class MarkerTitleDto
     public RemoteExternalIdsDto? EpisodeIds { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public TimeSpan? Duration { get; set; }
     public string? FilePath { get; set; }
     public EpisodeOrdering EpisodeOrder { get; set; }
+
+    public bool HoldsSeveralEpisodes => EpisodeNumber is { } first && EndEpisodeNumber is { } last && last > first;
 }
 
 public class OnlineMarkerTargetDto : MarkerTitleDto
@@ -37,6 +40,9 @@ public class OnlineMarkerTargetDto : MarkerTitleDto
 
     public bool AreMarkersLocked =>
         LockedFields != null && LockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+
+    public bool TakesOnline(MarkerType type) =>
+        !HoldsSeveralEpisodes || type is MarkerType.Intro or MarkerType.Recap;
 
     public bool Wants(MarkerType type) => type switch
     {

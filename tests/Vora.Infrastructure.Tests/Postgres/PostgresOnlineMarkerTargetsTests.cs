@@ -192,4 +192,52 @@ public class PostgresOnlineMarkerTargetsTests(PostgresDatabase database) : IClas
         origins.Where(k => k.MediaItemId == movie.Id).Select(k => k.Origin).Should().AllBeEquivalentTo(MarkerOrigin.Detected).And.HaveCount(2);
         origins.Single(k => k.MediaItemId == other.Id).Origin.Should().Be(MarkerOrigin.Manual);
     }
+
+    [Fact]
+    public async Task Online_end_markers_on_a_file_holding_two_episodes_are_removed_and_its_hand_edits_are_never_shared()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var analyzed = DateTime.UtcNow.AddDays(-3);
+        var shows = new MediaLibrary { Name = "Double shows", Type = LibraryType.TvShow, FolderPaths = ["/double-tv"], MarkerSource = MarkerSource.OnlinePreferred };
+        var show = new TvShow { Title = "Green Acres", LibraryId = shows.Id, TvdbId = "77847" };
+        var season = new Season { Title = "Season 3", SeasonNumber = 3, TvShowId = show.Id, LibraryId = shows.Id };
+        var both = new Episode { Title = "Abner Come Home / Pigs Is Pigs", EpisodeNumber = 32, EndEpisodeNumber = 33, SeasonId = season.Id, LibraryId = shows.Id, MarkersAnalyzedAt = analyzed };
+        var single = new Episode { Title = "The Ugly Duckling", EpisodeNumber = 34, SeasonId = season.Id, LibraryId = shows.Id, MarkersAnalyzedAt = analyzed };
+        var locked = new Episode { Title = "Locked double", EpisodeNumber = 35, EndEpisodeNumber = 36, SeasonId = season.Id, LibraryId = shows.Id, MarkersAnalyzedAt = analyzed, LockedFields = ["Markers"] };
+        var onlineIntro = Marker(both.Id, MarkerType.Intro, MarkerOrigin.Online, 20, 55);
+        var detectedCredits = Marker(both.Id, MarkerType.Credits, MarkerOrigin.Detected, 3000, 3060);
+        var handRecap = Marker(both.Id, MarkerType.Recap, MarkerOrigin.Manual, 0, 20);
+        var singleCredits = Marker(single.Id, MarkerType.Credits, MarkerOrigin.Online, 1500, 1560);
+        var lockedCredits = Marker(locked.Id, MarkerType.Credits, MarkerOrigin.Online, 1500, 1560);
+
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(shows, show, season, both, single, locked, onlineIntro, detectedCredits, handRecap, singleCredits, lockedCredits,
+                Marker(both.Id, MarkerType.Credits, MarkerOrigin.Online, 1500, 1560),
+                Marker(both.Id, MarkerType.Preview, MarkerOrigin.Online, 1560, 1590));
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using var db = database.NewContext();
+        var repository = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var offered = await repository.GetMarkersToShareAsync(100);
+        var cleared = await repository.RemoveOnlineEndMarkersFromEpisodeRangesAsync();
+        var clearedAgain = await repository.RemoveOnlineEndMarkersFromEpisodeRangesAsync();
+
+        offered.Should().NotContain(k => k.MediaItemId == both.Id);
+        cleared.Should().Be(1);
+        clearedAgain.Should().Be(0);
+        var left = await db.Set<MediaItemMarker>().AsNoTracking()
+            .Where(k => k.MediaItemId == both.Id || k.MediaItemId == single.Id || k.MediaItemId == locked.Id)
+            .Select(k => k.Id)
+            .ToListAsync(cancellationToken);
+        left.Should().BeEquivalentTo(new[] { onlineIntro.Id, detectedCredits.Id, handRecap.Id, singleCredits.Id, lockedCredits.Id });
+        var stamps = await db.MediaItems.AsNoTracking()
+            .Where(m => m.Id == both.Id || m.Id == single.Id || m.Id == locked.Id)
+            .ToDictionaryAsync(m => m.Id, m => m.MarkersAnalyzedAt, cancellationToken);
+        stamps[both.Id].Should().BeNull();
+        stamps[single.Id].Should().NotBeNull();
+        stamps[locked.Id].Should().NotBeNull();
+    }
 }

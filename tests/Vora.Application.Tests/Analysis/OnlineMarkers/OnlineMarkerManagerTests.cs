@@ -115,6 +115,41 @@ public class OnlineMarkerManagerTests
     }
 
     [Fact]
+    public async Task A_file_holding_two_episodes_asks_for_the_first_without_its_length_and_keeps_only_what_starts_it()
+    {
+        var episode = Target();
+        episode.IsMovie = false;
+        episode.IsEpisode = true;
+        episode.LibraryType = LibraryType.TvShow;
+        episode.ExternalIds = new RemoteExternalIdsDto { TvdbId = "77847" };
+        episode.SeasonNumber = 3;
+        episode.EpisodeNumber = 32;
+        episode.EndEpisodeNumber = 33;
+        episode.Duration = TimeSpan.FromMinutes(51);
+        _media.GetOnlineMarkerTargetAsync(_id).Returns(episode);
+        _media.GetMarkersAsync(_id).Returns(new List<MediaItemMarker>
+        {
+            new() { Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(50), End = TimeSpan.FromMinutes(51), Origin = MarkerOrigin.Detected },
+        });
+        _provider.Answer = Answer(
+            new OnlineSegment { Type = OnlineSegmentType.Recap, End = TimeSpan.FromSeconds(20) },
+            new OnlineSegment { Type = OnlineSegmentType.Intro, Start = TimeSpan.FromSeconds(20), End = TimeSpan.FromSeconds(55) },
+            new OnlineSegment { Type = OnlineSegmentType.Credits, Start = TimeSpan.FromMinutes(25) },
+            new OnlineSegment { Type = OnlineSegmentType.Preview, Start = TimeSpan.FromMinutes(25.5) });
+
+        await Manager().LookUpAsync(_id, askedBefore: null, TestContext.Current.CancellationToken);
+
+        var query = _provider.Queries.Single();
+        query.Episode.Should().Be(32);
+        query.Duration.Should().BeNull();
+        await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
+            ms.Count() == 3
+            && ms.Any(m => m.Type == MarkerType.Recap && m.Origin == MarkerOrigin.Online)
+            && ms.Any(m => m.Type == MarkerType.Intro && m.Origin == MarkerOrigin.Online)
+            && ms.Any(m => m.Type == MarkerType.Credits && m.Origin == MarkerOrigin.Detected && m.Start == TimeSpan.FromMinutes(50))), markAnalyzed: false);
+    }
+
+    [Fact]
     public async Task Only_the_kinds_the_library_switches_on_are_kept()
     {
         var target = Target();

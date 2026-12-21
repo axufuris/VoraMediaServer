@@ -93,6 +93,7 @@ public interface IMediaRepository
     Task SetMarkersAnalyzedAtAsync(Guid mediaItemId, DateTime analyzedAt);
     Task SetSeasonMarkersAnalyzedAtAsync(Guid seasonId, DateTime analyzedAt);
     Task<List<MarkerShareCandidateDto>> GetMarkersToShareAsync(int take);
+    Task<int> RemoveOnlineEndMarkersFromEpisodeRangesAsync();
     Task MarkMarkersSharedAsync(IReadOnlyCollection<MarkerShareCandidateDto> markers, DateTime sharedAt);
     Task TreatMarkersAsDetectedAsync(Guid mediaItemId);
     Task<int> RemoveLibraryMarkersAsync(Guid libraryId, CancellationToken cancellationToken = default);

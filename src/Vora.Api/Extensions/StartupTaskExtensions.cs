@@ -41,6 +41,7 @@ public static class StartupTaskExtensions
         await RemoveUnwantedLinkedVideosAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
         await QueueScrubSheetSplitAsync(services);
+        await RemoveOnlineEndMarkersFromEpisodeRangesAsync(services);
         await PreloadIptvEpgCacheAsync(services);
     }
 
@@ -267,6 +268,24 @@ public static class StartupTaskExtensions
     // disk, so booting ran that sweep twice and could queue two library scans for
     // the same library — which is what put two "Scan Library" tasks in the queue
     // on every restart.
+
+    private static async Task RemoveOnlineEndMarkersFromEpisodeRangesAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var cleared = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IMediaRepository>().RemoveOnlineEndMarkersFromEpisodeRangesAsync();
+            if (cleared > 0)
+            {
+                logger.LogInformation("Removed online credits and preview markers from {Count} files holding more than one episode, which were timed for their first episode alone; their markers are detected again at the next analysis.", cleared);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not remove the online credits markers timed for the first episode of files holding more than one episode; this is tried again at the next start.");
+        }
+    }
 
     private static async Task PreloadIptvEpgCacheAsync(IServiceProvider services)
     {

@@ -75,6 +75,12 @@ Merging (`OnlineMarkerMerge`):
 - **A scan** asks for its new titles whatever `RunDetections` says. With detection on addition the detection pass asks. Otherwise a new file is looked up on its own, and a library scan queues Sync Online Markers for the library (`QueueSyncIfOnlineAsync`).
 - No lookup happens before the file's length is known (`Analysis.Duration`). A title not probed yet is neither asked nor stamped, and the sync leaves it out.
 
+## Files holding more than one episode
+
+A file holding a range of episodes (`EndEpisodeNumber`, `S03E32-E33`; `docs/library-migration.md`) is one title, but providers time markers per episode. The lookup asks for the first episode in the range without the file's length (`MarkerTitleDto.HoldsSeveralEpisodes`), because that length is several episodes long and would pick the wrong cut. Only the intro and recap it answers are kept (`OnlineMarkerTargetDto.TakesOnline`): they start the file just as they start its first episode. Its credits and preview are timed from the start of that episode alone, so they would land in the middle of the file, where Skip credits or autoplay of the next episode would pass over the episodes after it. Detection on this server finds the file's own credits where the library allows it.
+
+None of the file's hand-edited markers are shared, for the same reason. At startup, `RemoveOnlineEndMarkersFromEpisodeRangesAsync` deletes online markers other than intro and recap that an older server stored on such files, except on titles with locked markers, and clears their `MarkersAnalyzedAt` so the next analysis detects them.
+
 ## Sharing
 
 `IOnlineMarkerManager.ShareAsync` sends `Manual` markers whose `SharedAt` is empty, in libraries with an online source, to every provider whose `IsSharingAsync` says yes. For TheIntroDB that means `allow_sharing` on and an API key set.
