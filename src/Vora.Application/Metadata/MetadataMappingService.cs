@@ -306,7 +306,7 @@ public class MetadataMappingService : IMetadataMappingService
             }
         }
 
-        if (!item.IsLocked("Duration") || forceOverride)
+        if ((!item.IsLocked("Duration") || forceOverride) && !MeasuredLength.IsKnown(item))
         {
             if (metadata.RuntimeMinutes.HasValue)
             {

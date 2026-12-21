@@ -329,16 +329,30 @@ public class MetadataFetchService : IMetadataFetchService
         {
             if (provider.Id == "tvdb_metadata" && !string.IsNullOrEmpty(episode.Season?.TvShow?.TvdbId))
             {
-                return await FetchEpisodeFromItsSeasonAsync(provider, episode.Season.TvShow.TvdbId, episode.Season.SeasonNumber, episode.EpisodeNumber);
+                return await FetchEpisodeRangeAsync(provider, episode.Season.TvShow.TvdbId, episode);
             }
 
             if (!string.IsNullOrEmpty(episode.Season?.TvShow?.TmdbId))
             {
-                return await FetchEpisodeFromItsSeasonAsync(provider, episode.Season.TvShow.TmdbId, episode.Season.SeasonNumber, episode.EpisodeNumber);
+                return await FetchEpisodeRangeAsync(provider, episode.Season.TvShow.TmdbId, episode);
             }
         }
 
         return null;
+    }
+
+    private async Task<MetadataResult?> FetchEpisodeRangeAsync(IMetadataProvider provider, string showId, Episode episode)
+    {
+        var seasonNumber = episode.Season.SeasonNumber;
+        var first = await FetchEpisodeFromItsSeasonAsync(provider, showId, seasonNumber, episode.EpisodeNumber);
+        if (first == null || episode.EndEpisodeNumber is not int last || last <= episode.EpisodeNumber) return first;
+
+        var episodes = new List<MetadataResult?> { first };
+        foreach (var number in EpisodeRangeMetadata.Numbers(episode.EpisodeNumber, last).Skip(1))
+        {
+            episodes.Add(await FetchEpisodeFromItsSeasonAsync(provider, showId, seasonNumber, number));
+        }
+        return EpisodeRangeMetadata.Merge(episodes);
     }
 
     private async Task<MetadataResult?> FetchEpisodeFromItsSeasonAsync(IMetadataProvider provider, string showId, int seasonNumber, int episodeNumber)

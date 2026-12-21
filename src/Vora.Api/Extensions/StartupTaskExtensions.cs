@@ -39,6 +39,8 @@ public static class StartupTaskExtensions
         await MoveLibrariesOffRetiredRatingsProvidersAsync(services);
         await RefreshSeasonRatingsAsync(services);
         await RemoveUnwantedLinkedVideosAsync(services);
+        await RestoreMeasuredLengthsAsync(services);
+        await MergeEpisodeRangeTitlesAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
         await QueueScrubSheetSplitAsync(services);
         await PreloadIptvEpgCacheAsync(services);
@@ -119,6 +121,38 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not set the seasons' ratings from their own scores; they are set at the next start or at their library's next ratings refresh.");
+        }
+    }
+
+    private static async Task RestoreMeasuredLengthsAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var restored = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IMediaRepository>().RestoreMeasuredLengthsAsync();
+            if (restored > 0)
+            {
+                logger.LogInformation("Set {Count} titles back to the length measured from their files in place of the runtime their metadata gave.", restored);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not set titles back to the length measured from their files; this is tried again at the next start.");
+        }
+    }
+
+    private static async Task MergeEpisodeRangeTitlesAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<Vora.Application.Metadata.IEpisodeRangeTitles>().QueueMergeAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not queue the refresh that gives files holding more than one episode every episode title; this is tried again at the next start.");
         }
     }
 

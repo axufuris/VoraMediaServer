@@ -713,6 +713,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMetadataMappingService, MetadataMappingService>();
         services.AddScoped<Vora.Application.Metadata.IRetiredRatingsProviders, Vora.Application.Metadata.RetiredRatingsProviders>();
         services.AddScoped<Vora.Application.Metadata.ISeasonRatingsRefresher, Vora.Application.Metadata.SeasonRatingsRefresher>();
+        services.AddScoped<Vora.Application.Metadata.IEpisodeRangeTitles, Vora.Application.Metadata.EpisodeRangeTitles>();
         services.AddSingleton<Vora.Application.Metadata.ReferenceWriteGate>();
         services.AddScoped<IRequestNotificationService, RequestNotificationService>();
         services.AddScoped<IUserProfileImageService, UserProfileImageService>();

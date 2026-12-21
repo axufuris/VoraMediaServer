@@ -814,7 +814,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
 
         if (local.PrefersDocuments)
         {
-            var localEpisode = LocalNfoReader.ReadEpisode(filePath, seasonNumber, episodeNumber, local.Folders);
+            var localEpisode = LocalNfoReader.ReadEpisodeRange(filePath, seasonNumber, episodeNumber, endEpisodeNumber, local.Folders);
             episodeTitle = localEpisode?.Title ?? episodeTitle;
             airDate = localEpisode?.ReleaseDate ?? airDate;
         }
