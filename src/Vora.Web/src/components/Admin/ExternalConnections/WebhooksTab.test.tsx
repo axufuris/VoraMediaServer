@@ -269,7 +269,7 @@ describe('WebhooksTab', () => {
 
             const first = within(rows[1]);
             expect(first.getByRole('cell', { name: formatDateTime(imported.at) })).toBeInTheDocument();
-            expect(first.getByRole('cell', { name: 'Movies 4K (4K)' })).toBeInTheDocument();
+            expect(first.getByRole('cell', { name: /^Movies 4K\s*\(4K\)$/ })).toBeInTheDocument();
             expect(first.getByText('Download')).toBeInTheDocument();
             expect(first.getByText(imported.path)).toBeInTheDocument();
             expect(first.getByText('OK')).toBeInTheDocument();
@@ -330,7 +330,7 @@ describe('WebhooksTab', () => {
 
             fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
-            expect(await screen.findByRole('cell', { name: 'Movies 4K (4K)' })).toBeInTheDocument();
+            expect(await screen.findByRole('cell', { name: /^Movies 4K\s*\(4K\)$/ })).toBeInTheDocument();
             expect(mocks.getDeliveries).toHaveBeenCalledTimes(2);
             expect(mocks.getConnections).toHaveBeenCalledTimes(2);
             expect(screen.queryByText(/Nothing received yet\. Press Test/)).not.toBeInTheDocument();
@@ -352,12 +352,12 @@ describe('WebhooksTab', () => {
         it('keeps the list and says so when a refresh fails', async () => {
             mocks.getDeliveries.mockResolvedValueOnce([imported]).mockRejectedValue(new Error('down'));
             renderPage();
-            await screen.findByRole('cell', { name: 'Movies 4K (4K)' });
+            await screen.findByRole('cell', { name: /^Movies 4K\s*\(4K\)$/ });
 
             fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
             await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith('Failed to refresh recent deliveries.'));
-            expect(screen.getByRole('cell', { name: 'Movies 4K (4K)' })).toBeInTheDocument();
+            expect(screen.getByRole('cell', { name: /^Movies 4K\s*\(4K\)$/ })).toBeInTheDocument();
         });
 
         it('says so when the first load fails', async () => {
