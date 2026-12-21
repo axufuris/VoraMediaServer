@@ -4,7 +4,7 @@ namespace Vora.Application.Auth;
 
 public static class RefreshRefusal
 {
-    public const string PasswordSignInOff = "password sign-in is turned off";
+    public const string SignInMethodOff = "password sign-in is turned off";
 
     public static string? For(User? user, AuthRefreshToken token) => user switch
     {

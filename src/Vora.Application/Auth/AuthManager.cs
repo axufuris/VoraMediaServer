@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Vora.Application.Auth.Dtos;
 using Vora.Application.Email;
+using Vora.Application.Logging;
 using Vora.Application.Settings;
 using Vora.Application.Users;
 using Vora.Application.Users.AccessTemplates;
@@ -519,13 +520,13 @@ public class AuthManager(
         var presented = await repository.GetAuthRefreshTokenByHashAsync(HashToken(refreshToken));
         if (presented == null)
         {
-            logger.LogInformation("Refresh refused: the refresh token is not one this server issued or it was removed (device {DeviceId})", deviceId);
+            logger.LogInformation("Refresh refused: the refresh token is not one this server issued or it was removed (device {DeviceId})", LogValue.SingleLine(deviceId));
             return null;
         }
 
         if (presented.ExpiresAt <= DateTime.UtcNow)
         {
-            logger.LogInformation("Refresh refused for account {UserId}: its refresh token expired at {ExpiresAt} (device {DeviceId})", presented.UserId, presented.ExpiresAt, deviceId);
+            logger.LogInformation("Refresh refused for account {UserId}: its refresh token expired at {ExpiresAt} (device {DeviceId})", presented.UserId, presented.ExpiresAt, LogValue.SingleLine(deviceId));
             return null;
         }
 
@@ -561,7 +562,7 @@ public class AuthManager(
         {
             logger.LogWarning(
                 "Refresh refused for account {UserId}: a refresh token that was already used or signed out was presented again (device {DeviceId}), so every token of that sign-in is revoked",
-                presented.UserId, deviceId);
+                presented.UserId, LogValue.SingleLine(deviceId));
             await repository.RevokeAuthRefreshTokenFamilyAsync(presented.FamilyId);
             return null;
         }
@@ -578,7 +579,7 @@ public class AuthManager(
         {
             logger.LogWarning(
                 "Refresh refused for account {UserId}: two refresh tokens of one sign-in were used at once (device {DeviceId}), so every token of that sign-in is revoked",
-                presented.UserId, deviceId);
+                presented.UserId, LogValue.SingleLine(deviceId));
             await repository.RevokeAuthRefreshTokenFamilyAsync(presented.FamilyId);
             return null;
         }
@@ -586,7 +587,7 @@ public class AuthManager(
         await repository.SetAuthRefreshTokenReplacementAsync(presented.Id, replacement.Id);
         logger.LogInformation(
             "Refresh for account {UserId} answered again: the device never received the reply to its last refresh (device {DeviceId})",
-            presented.UserId, deviceId);
+            presented.UserId, LogValue.SingleLine(deviceId));
         return await RefreshedResponseAsync(user, value, profileId);
     }
 
@@ -596,7 +597,7 @@ public class AuthManager(
         var refusal = RefreshRefusal.For(user, token);
         if (refusal == null && user is { IsAdmin: false } && token.SignInMethod == AuthSignInMethod.Password && !await IsPasswordSignInEnabledAsync())
         {
-            refusal = RefreshRefusal.PasswordSignInOff;
+            refusal = RefreshRefusal.SignInMethodOff;
         }
 
         if (refusal == null)
@@ -604,7 +605,7 @@ public class AuthManager(
             return user;
         }
 
-        logger.LogInformation("Refresh refused for account {UserId}: {Reason} (device {DeviceId})", token.UserId, refusal, deviceId);
+        logger.LogInformation("Refresh refused for account {UserId}: {Reason} (device {DeviceId})", token.UserId, refusal, LogValue.SingleLine(deviceId));
         await repository.RevokeAuthRefreshTokenFamilyAsync(token.FamilyId);
         return null;
     }
