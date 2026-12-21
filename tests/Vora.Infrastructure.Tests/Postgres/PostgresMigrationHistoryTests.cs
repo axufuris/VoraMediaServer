@@ -2704,4 +2704,34 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Users.AsNoTracking().SingleAsync(u => u.Id == automaticId, cancellationToken)).RequestApproval.Should().Be(AccountRequestApproval.Automatic);
     }
+
+    [Fact]
+    public async Task A_database_on_the_request_approval_migration_gains_the_refresh_token_replacement_with_its_sign_ins_kept()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var userId = Guid.NewGuid();
+        var tokenId = Guid.NewGuid();
+        await legacy.BuildRequestApprovalStateAsync(async db =>
+        {
+            db.Users.Add(new User { Id = userId, Email = "sam@example.test", DisplayName = "Sam" });
+            db.AuthRefreshTokens.Add(new AuthRefreshToken { Id = tokenId, FamilyId = Guid.NewGuid(), UserId = userId, TokenHash = "hash", SecurityStamp = "stamp", DeviceId = "tv", ExpiresAt = DateTime.UtcNow.AddDays(30) });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "AuthRefreshTokens", cancellationToken)).Should().NotContain("ReplacedById");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var after = legacy.NewContext();
+        var token = await after.AuthRefreshTokens.AsNoTracking().SingleAsync(t => t.Id == tokenId, cancellationToken);
+        token.ReplacedById.Should().BeNull();
+        token.RevokedAt.Should().BeNull();
+        token.DeviceId.Should().Be("tv");
+    }
 }

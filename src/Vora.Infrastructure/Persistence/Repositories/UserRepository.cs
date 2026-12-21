@@ -269,12 +269,23 @@ public class UserRepository(VoraDbContext context) : IUserRepository
     }
 
     public Task<AuthRefreshToken?> GetAuthRefreshTokenByHashAsync(string tokenHash) =>
-        context.AuthRefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
+        context.AuthRefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
 
-    public async Task UpdateAuthRefreshTokenAsync(AuthRefreshToken token)
+    public Task<AuthRefreshToken?> GetAuthRefreshTokenByIdAsync(Guid id) =>
+        context.AuthRefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
+
+    public async Task<bool> RetireAuthRefreshTokenAsync(Guid id, Guid? replacedById) =>
+        await context.AuthRefreshTokens
+            .Where(t => t.Id == id && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.RevokedAt, DateTime.UtcNow)
+                .SetProperty(t => t.ReplacedById, replacedById)) > 0;
+
+    public async Task SetAuthRefreshTokenReplacementAsync(Guid id, Guid replacedById)
     {
-        context.AuthRefreshTokens.Update(token);
-        await context.SaveChangesAsync();
+        await context.AuthRefreshTokens
+            .Where(t => t.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.ReplacedById, replacedById));
     }
 
     public async Task RevokeAuthRefreshTokenFamilyAsync(Guid familyId)

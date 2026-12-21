@@ -1095,7 +1095,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         ALTER TABLE IF EXISTS "MediaRequests" DROP COLUMN IF EXISTS "MissingSeasons";
         ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "RequestApprovalMode";
         ALTER TABLE IF EXISTS "ServerSettings" DROP COLUMN IF EXISTS "RequestApprovalRules";
-        """;
+        """ + ColumnsSinceRequestApproval;
 
     public async Task BuildTitleLogosStateAsync(Func<VoraDbContext, Task> seed, Func<VoraDbContext, Task> afterRevert, CancellationToken cancellationToken)
     {
@@ -1105,6 +1105,21 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceTitleLogos, cancellationToken);
         await afterRevert(db);
         await ReplaceCombinedMigrationAsync(db, TitleLogosMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string RequestApprovalMigration = "20261220035233_ChangesSinceInitial";
+
+    private const string ColumnsSinceRequestApproval = """
+        ALTER TABLE IF EXISTS "AuthRefreshTokens" DROP COLUMN IF EXISTS "ReplacedById";
+        """;
+
+    public async Task BuildRequestApprovalStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRequestApproval, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, RequestApprovalMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

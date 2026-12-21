@@ -31,11 +31,18 @@ Permissions are therefore fixed when a token is issued, and an admin edit makes 
 
 ## Refresh and sign-out
 
-`POST /auth/refresh { refreshToken, profileId? }` is anonymous and reads `X-Vora-Device-Id`. It returns a new account token and a **new** refresh token in the same family with another 90 days; the presented one is revoked. With a `profileId` it also returns `profileToken`, left empty for a PIN-protected profile (the client asks for the PIN and exchanges). It answers 401 for an unknown or expired token. Presenting a token that was already revoked (a replay, or one logged out) revokes the whole family, and so does a refresh whose stored stamp no longer matches the account.
+`POST /auth/refresh { refreshToken, profileId? }` is anonymous and reads `X-Vora-Device-Id`. It returns a new account token and a **new** refresh token in the same family with another 90 days. With a `profileId` it also returns `profileToken`, left empty for a PIN-protected profile (the client asks for the PIN and exchanges). It answers 401 for an unknown or expired token, and for every refusal below. Each refusal is logged at Information (Warning for a replay) with the account and device id, never a token.
+
+- **Rotation is one claim:** the new token is saved first, then the presented one is retired only if it is still live (`RetireAuthRefreshTokenAsync`, a conditional update that records the new token in `ReplacedById`). Two refreshes racing with one token can never both rotate it; the loser retires its own new token and is judged as a lost reply.
+- **A lost reply is answered again** (`UnansweredRotation`): a device whose refresh rotated on the server but whose reply never arrived comes back with the token it still holds. That token is accepted once more when its `ReplacedById` is still live (never used, unexpired), the request's device id is non-empty and matches both tokens, it was replaced at most 7 days ago, and the account checks below pass. The unreceived token is then retired with no replacement, so a copy of it presented later ends the sign-in, and the presented token points at the new one.
+- **Anything else that was revoked ends the sign-in:** an older token than the last one replaced, one logged out, one from another device, or one whose successor was already used revokes the whole family as a replay.
+- **The account must still allow it:** a missing or turned-off account, a stored stamp that no longer matches the account, or (below) password sign-in turned off revokes the family.
+
+Clients treat only a 400, 401 or 403 from `/auth/refresh` as the end of the session. A timeout, a lost connection, a 429 or a 5xx keeps every token and fails the request like any network error, so the next 401 tries again with the same refresh token (which the lost-reply rule then answers).
 
 `POST /auth/logout { refreshToken }` revokes the family and always answers 204. A new login from a device revokes that device's earlier refresh tokens first. Rows are kept, revoked or not. Each row records how the session began (`SignInMethod`: `Password` or `External`): when an admin turns password sign-in off, a refresh of a `Password` session by a non-admin revokes its family, and `External` sessions go on (`docs/sso.md`).
 
-Android, Roku and tvOS refresh once on a 401, retry the request, and only then treat the session as expired. The web client (and Vora Desktop, which loads it) never calls `/auth/refresh` or `/auth/logout`: it ignores `refreshToken`, so its session is the 7-day profile token, and any 401 clears the tokens and goes to `/login`.
+Android, Roku, iOS and tvOS refresh once on a 401, save the rotated refresh token durably before using it, retry the request, and only then treat the session as expired. The web client (and Vora Desktop, which loads it) never calls `/auth/refresh` or `/auth/logout`: it ignores `refreshToken`, so its session is the 7-day profile token, and any 401 clears the tokens and goes to `/login`.
 
 ## Passwords, lockout and rate limits
 

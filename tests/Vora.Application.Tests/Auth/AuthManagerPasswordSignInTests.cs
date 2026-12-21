@@ -221,6 +221,7 @@ public class AuthManagerPasswordSignInTests
     {
         var user = Account("sam@example.com", isAdmin: isAdmin);
         var stored = new AuthRefreshToken { FamilyId = Guid.NewGuid(), UserId = user.Id, TokenHash = "x", SecurityStamp = user.SecurityStamp, ExpiresAt = DateTime.UtcNow.AddDays(1), SignInMethod = method };
+        _users.RetireAuthRefreshTokenAsync(stored.Id, Arg.Any<Guid?>()).Returns(true);
         _users.GetAuthRefreshTokenByHashAsync(Arg.Any<string>()).Returns(stored);
         _serverSettings.PasswordSignInEnabled = false;
 

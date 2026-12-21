@@ -788,11 +788,17 @@ BEGIN
         EXECUTE format('ALTER TABLE %I DROP COLUMN IF EXISTS ""AutoApproveRequests""', target);
     END LOOP;
 END $$;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""AuthRefreshTokens"" ADD COLUMN IF NOT EXISTS ""ReplacedById"" uuid;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""AuthRefreshTokens"" DROP COLUMN IF EXISTS ""ReplacedById"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""AutoApproveRequests"" boolean NOT NULL DEFAULT FALSE;
 ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""AutoApproveRequests"" boolean NOT NULL DEFAULT FALSE;

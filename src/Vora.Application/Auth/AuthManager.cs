@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Vora.Application.Auth.Dtos;
 using Vora.Application.Email;
+using Vora.Application.Logging;
 using Vora.Application.Settings;
 using Vora.Application.Users;
 using Vora.Application.Users.AccessTemplates;
@@ -516,51 +517,120 @@ public class AuthManager(
 
     public async Task<AuthResponseDto?> RefreshAsync(string refreshToken, Guid? profileId, string? deviceId)
     {
-        var stored = await repository.GetAuthRefreshTokenByHashAsync(HashToken(refreshToken));
-        if (stored == null || stored.ExpiresAt <= DateTime.UtcNow)
+        var presented = await repository.GetAuthRefreshTokenByHashAsync(HashToken(refreshToken));
+        if (presented == null)
+        {
+            logger.LogInformation("Refresh refused: the refresh token is not one this server issued or it was removed (device {DeviceId})", LogValue.SingleLine(deviceId));
+            return null;
+        }
+
+        if (presented.ExpiresAt <= DateTime.UtcNow)
+        {
+            logger.LogInformation("Refresh refused for account {UserId}: its refresh token expired at {ExpiresAt} (device {DeviceId})", presented.UserId, presented.ExpiresAt, LogValue.SingleLine(deviceId));
+            return null;
+        }
+
+        if (presented.RevokedAt != null)
+        {
+            return await RefreshAfterUnansweredRotationAsync(presented, profileId, deviceId);
+        }
+
+        var user = await AccountThatMayRefreshAsync(presented, deviceId);
+        if (user == null)
         {
             return null;
         }
 
-        // A presented token that is already revoked means someone replayed a
-        // rotated (or logged-out) token — treat it as theft and kill the family.
-        if (stored.RevokedAt != null)
+        var replacement = NewRefreshToken(presented, user, deviceId, out var value);
+        await repository.AddAuthRefreshTokenAsync(replacement);
+        if (!await repository.RetireAuthRefreshTokenAsync(presented.Id, replacement.Id))
         {
-            await repository.RevokeAuthRefreshTokenFamilyAsync(stored.FamilyId);
+            await repository.RetireAuthRefreshTokenAsync(replacement.Id, null);
+            var used = await repository.GetAuthRefreshTokenByIdAsync(presented.Id);
+            return used == null ? null : await RefreshAfterUnansweredRotationAsync(used, profileId, deviceId);
+        }
+
+        return await RefreshedResponseAsync(user, value, profileId);
+    }
+
+    private async Task<AuthResponseDto?> RefreshAfterUnansweredRotationAsync(AuthRefreshToken presented, Guid? profileId, string? deviceId)
+    {
+        var successor = presented.ReplacedById is { } successorId
+            ? await repository.GetAuthRefreshTokenByIdAsync(successorId)
+            : null;
+        if (successor == null || !UnansweredRotation.Explains(presented, successor, deviceId, DateTime.UtcNow))
+        {
+            logger.LogWarning(
+                "Refresh refused for account {UserId}: a refresh token that was already used or signed out was presented again (device {DeviceId}), so every token of that sign-in is revoked",
+                presented.UserId, LogValue.SingleLine(deviceId));
+            await repository.RevokeAuthRefreshTokenFamilyAsync(presented.FamilyId);
             return null;
         }
 
-        var user = await repository.GetUserByIdAsync(stored.UserId);
-        if (user == null || user.DisabledAt is not null || user.SecurityStamp != stored.SecurityStamp)
+        var user = await AccountThatMayRefreshAsync(successor, deviceId);
+        if (user == null)
         {
-            await repository.RevokeAuthRefreshTokenFamilyAsync(stored.FamilyId);
             return null;
         }
 
-        if (stored.SignInMethod == AuthSignInMethod.Password && !user.IsAdmin && !await IsPasswordSignInEnabledAsync())
+        var replacement = NewRefreshToken(successor, user, deviceId, out var value);
+        await repository.AddAuthRefreshTokenAsync(replacement);
+        if (!await repository.RetireAuthRefreshTokenAsync(successor.Id, null))
         {
-            await repository.RevokeAuthRefreshTokenFamilyAsync(stored.FamilyId);
+            logger.LogWarning(
+                "Refresh refused for account {UserId}: two refresh tokens of one sign-in were used at once (device {DeviceId}), so every token of that sign-in is revoked",
+                presented.UserId, LogValue.SingleLine(deviceId));
+            await repository.RevokeAuthRefreshTokenFamilyAsync(presented.FamilyId);
             return null;
         }
 
-        var newToken = GenerateRefreshTokenValue();
-        await repository.AddAuthRefreshTokenAsync(new AuthRefreshToken
+        await repository.SetAuthRefreshTokenReplacementAsync(presented.Id, replacement.Id);
+        logger.LogInformation(
+            "Refresh for account {UserId} answered again: the device never received the reply to its last refresh (device {DeviceId})",
+            presented.UserId, LogValue.SingleLine(deviceId));
+        return await RefreshedResponseAsync(user, value, profileId);
+    }
+
+    private async Task<User?> AccountThatMayRefreshAsync(AuthRefreshToken token, string? deviceId)
+    {
+        var user = await repository.GetUserByIdAsync(token.UserId);
+        var refusal = RefreshRefusal.For(user, token);
+        if (refusal == null && user is { IsAdmin: false } && token.SignInMethod == AuthSignInMethod.Password && !await IsPasswordSignInEnabledAsync())
         {
-            FamilyId = stored.FamilyId,
+            refusal = RefreshRefusal.SignInMethodOff;
+        }
+
+        if (refusal == null)
+        {
+            return user;
+        }
+
+        logger.LogInformation("Refresh refused for account {UserId}: {Reason} (device {DeviceId})", token.UserId, refusal, LogValue.SingleLine(deviceId));
+        await repository.RevokeAuthRefreshTokenFamilyAsync(token.FamilyId);
+        return null;
+    }
+
+    private static AuthRefreshToken NewRefreshToken(AuthRefreshToken replacing, User user, string? deviceId, out string value)
+    {
+        value = GenerateRefreshTokenValue();
+        var now = DateTime.UtcNow;
+        return new AuthRefreshToken
+        {
+            FamilyId = replacing.FamilyId,
             UserId = user.Id,
-            TokenHash = HashToken(newToken),
+            TokenHash = HashToken(value),
             SecurityStamp = user.SecurityStamp,
-            DeviceId = deviceId ?? stored.DeviceId,
-            SignInMethod = stored.SignInMethod,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(RefreshTokenLifetimeDays)
-        });
+            DeviceId = deviceId ?? replacing.DeviceId,
+            SignInMethod = replacing.SignInMethod,
+            CreatedAt = now,
+            ExpiresAt = now.AddDays(RefreshTokenLifetimeDays)
+        };
+    }
 
-        stored.RevokedAt = DateTime.UtcNow;
-        await repository.UpdateAuthRefreshTokenAsync(stored);
-
+    private async Task<AuthResponseDto> RefreshedResponseAsync(User user, string refreshToken, Guid? profileId)
+    {
         var response = BuildAuthResponse(user);
-        response.RefreshToken = newToken;
+        response.RefreshToken = refreshToken;
         if (profileId.HasValue)
         {
             response.ProfileToken = (await GenerateProfileTokenAsync(user.Id, profileId.Value)).Token;
