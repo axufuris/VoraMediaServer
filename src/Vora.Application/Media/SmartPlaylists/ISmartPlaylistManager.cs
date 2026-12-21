@@ -84,6 +84,7 @@ public sealed class SmartPlaylistEpisodeVM
     public string? ShowTitle { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public string? PosterUrl { get; set; }
     public int? DurationSeconds { get; set; }
     public string? ContentRating { get; set; }

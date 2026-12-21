@@ -9,6 +9,7 @@ public class NowPlayingSessionDto
     public string? TvShowTitle { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public string? PosterUrl { get; set; }
     public double DurationSeconds { get; set; }
 

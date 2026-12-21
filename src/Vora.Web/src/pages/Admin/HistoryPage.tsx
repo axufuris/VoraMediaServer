@@ -5,6 +5,7 @@ import { libraryService, type LibrarySummary } from '../../api/Media/libraryServ
 import { userService, type UserVM } from '../../api/Users/userService';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import { formatTime, parseServerDate } from '../../utils/serverTime';
+import { episodeCode as seasonEpisodeCode } from '../../utils/seasonLabel';
 
 interface DecisionLogEntry {
     Reason?: string;
@@ -71,7 +72,7 @@ function NetworkCell({ ipAddress, location, muted = false }: { ipAddress: string
 
 const episodeCode = (row: HistorySessionDto): string | null =>
     row.seasonNumber != null && row.episodeNumber != null
-        ? `S${String(row.seasonNumber).padStart(2, '0')}E${String(row.episodeNumber).padStart(2, '0')}`
+        ? seasonEpisodeCode(row.seasonNumber, row.episodeNumber, row.endEpisodeNumber)
         : null;
 
 const episodeLine = (row: HistorySessionDto): string =>

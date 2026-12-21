@@ -105,6 +105,7 @@ export interface SmartPlaylistEpisodeVM {
     showTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     posterUrl?: string;
     durationSeconds?: number;
     contentRating?: string;

@@ -241,7 +241,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
         let startPos = selectedItem.resumePositionSeconds || 0;
         let playTitle = selectedItem.title;
         let playSubtitle = selectedItem.type === 'Episode' && selectedItem.seasonNumber != null && selectedItem.episodeNumber != null
-            ? `${seasonEpisodeLabel(selectedItem.seasonNumber, selectedItem.episodeNumber)} - ${selectedItem.tvShowTitle}`
+            ? `${seasonEpisodeLabel(selectedItem.seasonNumber, selectedItem.episodeNumber, { endEpisodeNumber: selectedItem.endEpisodeNumber })} - ${selectedItem.tvShowTitle}`
             : playlist?.name;
 
         if (selectedItem.type === 'Season') {
@@ -257,7 +257,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                 targetMediaId = firstUnwatched.id;
                 startPos = firstUnwatched.resumePositionSeconds || 0;
                 playTitle = firstUnwatched.title;
-                playSubtitle = `${seasonEpisodeLabel(seasonData.seasonNumber, firstUnwatched.episodeNumber)} - ${seasonData.tvShowTitle}`;
+                playSubtitle = `${seasonEpisodeLabel(seasonData.seasonNumber, firstUnwatched.episodeNumber, { endEpisodeNumber: firstUnwatched.endEpisodeNumber })} - ${seasonData.tvShowTitle}`;
             } catch (error) {
                 console.error("Failed to load season episodes", error);
                 await dialog.alert("Failed to resolve episodes for this season.");
@@ -545,7 +545,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                         )}
 
                         <div className="flex items-center gap-3 text-sm font-medium text-[var(--vora-text-muted)] mb-8 max-md:mb-5 max-md:flex-wrap">
-                            {selectedItem?.type === 'Episode' && <span>Season {selectedItem.seasonNumber} &nbsp;&nbsp; Episode {selectedItem.episodeNumber}</span>}
+                            {selectedItem?.type === 'Episode' && <span>Season {selectedItem.seasonNumber} &nbsp;&nbsp; {selectedItem.endEpisodeNumber != null && selectedItem.episodeNumber != null && selectedItem.endEpisodeNumber > selectedItem.episodeNumber ? `Episodes ${selectedItem.episodeNumber}-${selectedItem.endEpisodeNumber}` : `Episode ${selectedItem.episodeNumber}`}</span>}
                             {selectedItem?.releaseYear && <span>{selectedItem.releaseYear}</span>}
                             {selectedItem?.type === 'Track' && selectedItem.durationSeconds ? (
                                 <span>{formatTrackDuration(selectedItem.durationSeconds)}</span>
@@ -628,7 +628,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                                 )}
                                 <div className="flex-1 flex flex-col justify-center max-md:min-w-0">
                                     <h4 className={`flex items-center gap-2 font-bold text-lg max-md:text-base ${selectedItem?.id === item.id ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-secondary)]'}`}>
-                                        {item.type === 'Episode' ? `${item.episodeNumber}. ${item.title}` : item.title}
+                                        {item.type === 'Episode' ? `${item.endEpisodeNumber != null && item.episodeNumber != null && item.endEpisodeNumber > item.episodeNumber ? `${item.episodeNumber}-${item.endEpisodeNumber}` : item.episodeNumber}. ${item.title}` : item.title}
                                         {item.type === 'Track' && <ContentRatingBadge rating={item.contentRating} />}
                                     </h4>
                                     <div className="flex items-center gap-3 text-sm text-[var(--vora-text-muted)] font-medium max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-0 max-md:text-xs">

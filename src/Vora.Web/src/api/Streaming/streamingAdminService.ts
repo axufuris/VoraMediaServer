@@ -7,6 +7,7 @@ export interface NowPlayingSession {
     tvShowTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     posterUrl?: string;
     durationSeconds: number;
     clientName: string;

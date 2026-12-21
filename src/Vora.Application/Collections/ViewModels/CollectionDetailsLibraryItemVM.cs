@@ -13,6 +13,7 @@ public class CollectionDetailsLibraryItemVM
     public int? SeasonNumber { get; set; }
     public string? SeasonName { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public string? Edition { get; set; }
     public string? PosterUrl { get; set; }
     public bool IsPlayed { get; set; }

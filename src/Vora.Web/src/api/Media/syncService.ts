@@ -16,6 +16,7 @@ export interface ContinueWatchingItem {
     tvShowTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
 }
 
 export const syncService = {

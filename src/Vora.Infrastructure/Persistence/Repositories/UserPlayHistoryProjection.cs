@@ -144,7 +144,7 @@ internal static class UserPlayHistoryProjection
             .Where(e => episodeIds.Contains(e.Id))
             .ToDictionaryAsync(
                 e => e.Id,
-                e => new EpisodeMetadata(e.Season.TvShow.Title, e.Season.SeasonNumber, e.EpisodeNumber, e.Season.TvShow.ContentRating ?? string.Empty));
+                e => new EpisodeMetadata(e.Season.TvShow.Title, e.Season.SeasonNumber, e.EpisodeNumber, e.EndEpisodeNumber, e.Season.TvShow.ContentRating ?? string.Empty));
     }
 
     private static UserProfileHistoryDto BuildHistoryDto(
@@ -197,6 +197,7 @@ internal static class UserPlayHistoryProjection
             TvShowTitle = meta?.ShowTitle,
             SeasonNumber = meta?.SeasonNumber,
             EpisodeNumber = meta?.EpisodeNumber,
+            EndEpisodeNumber = meta?.EndEpisodeNumber,
             ReleaseYear = pair.Media.ReleaseDate?.Year,
             Type = pair.Media is Movie ? "Movie" : isEpisode ? "Episode" : "Unknown",
             ContentRating = meta != null && !string.IsNullOrEmpty(meta.ContentRating) ? meta.ContentRating : pair.Media.ContentRating,
@@ -232,5 +233,5 @@ internal static class UserPlayHistoryProjection
         public override int GetHashCode() => HashCode.Combine(Date, ProfileId, DeviceId, MediaItemId);
     }
 
-    private sealed record EpisodeMetadata(string ShowTitle, int SeasonNumber, int EpisodeNumber, string ContentRating);
+    private sealed record EpisodeMetadata(string ShowTitle, int SeasonNumber, int EpisodeNumber, int? EndEpisodeNumber, string ContentRating);
 }

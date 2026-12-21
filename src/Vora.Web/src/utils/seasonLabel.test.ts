@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { seasonEpisodeLabel, seasonName } from './seasonLabel';
+import { episodeCode, seasonEpisodeLabel, seasonName } from './seasonLabel';
 import { posterCaption } from './posterCaption';
 
 describe('seasonEpisodeLabel', () => {
@@ -18,6 +18,21 @@ describe('seasonEpisodeLabel', () => {
         const caption = posterCaption({ type: 'Episode', title: 'Hard Laughs Featurette', tvShowTitle: 'Titus', seasonNumber: 0, episodeNumber: 1 });
 
         expect(caption.lines).toEqual(['Hard Laughs Featurette', 'Specials · E1']);
+    });
+
+    it('captions a two-episode file with both numbers under a poster', () => {
+        const caption = posterCaption({ type: 'Episode', title: 'Abner Come Home / Pigs Is Pigs', tvShowTitle: 'Green Acres', seasonNumber: 3, episodeNumber: 32, endEpisodeNumber: 33 });
+
+        expect(caption.lines).toEqual(['Abner Come Home / Pigs Is Pigs', 'S3 · E32-E33']);
+    });
+});
+
+describe('episodeCode', () => {
+    it('pads the season and episode, and adds the last episode of a range', () => {
+        expect(episodeCode(1, 5)).toBe('S01E05');
+        expect(episodeCode(3, 32, 33)).toBe('S03E32-E33');
+        expect(episodeCode(3, 32, 32)).toBe('S03E32');
+        expect(episodeCode(3, 32, null)).toBe('S03E32');
     });
 });
 

@@ -13,6 +13,7 @@ public class TrashMediaItemVM
     public string? SeriesTitle { get; set; }
     public int? SeasonNumber { get; set; }
     public int? EpisodeNumber { get; set; }
+    public int? EndEpisodeNumber { get; set; }
     public DateTime MissingSince { get; set; }
 
     public static Expression<Func<MediaItem, TrashMediaItemVM>> Projection =>
@@ -34,6 +35,7 @@ public class TrashMediaItemVM
                 : item is Season ? ((Season)item).SeasonNumber
                 : null,
             EpisodeNumber = item is Episode ? ((Episode)item).EpisodeNumber : (int?)null,
+            EndEpisodeNumber = item is Episode ? ((Episode)item).EndEpisodeNumber : null,
             MissingSince = item.MissingSince ?? DateTime.MinValue
         };
 }

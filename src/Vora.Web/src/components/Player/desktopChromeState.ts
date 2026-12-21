@@ -57,7 +57,7 @@ export function readChromeTheme(element: HTMLElement): ChromeTheme {
 
 function episodeLine(item: UpNextItemVM): string | null {
     return item.type === 'Episode' && item.seasonNumber != null && item.episodeNumber != null
-        ? `${seasonEpisodeLabel(item.seasonNumber, item.episodeNumber)} - ${item.tvShowTitle}`
+        ? `${seasonEpisodeLabel(item.seasonNumber, item.episodeNumber, { endEpisodeNumber: item.endEpisodeNumber })} - ${item.tvShowTitle}`
         : null;
 }
 

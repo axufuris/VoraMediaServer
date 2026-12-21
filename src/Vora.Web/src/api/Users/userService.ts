@@ -23,6 +23,7 @@ export interface UserProfileHistoryDto {
     tvShowTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     releaseYear?: number;
     type: string;
     contentRating?: string;

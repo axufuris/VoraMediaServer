@@ -202,6 +202,7 @@ export interface UpNextItemVM {
     tvShowTitle?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    endEpisodeNumber?: number;
     type: string;
     posterUrl?: string;
     backgroundUrl?: string;
