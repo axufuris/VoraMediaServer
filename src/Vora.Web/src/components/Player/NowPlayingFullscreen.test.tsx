@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -10,13 +11,16 @@ const getTrackInfo = vi.fn<(trackId: string, serverId?: string) => Promise<Track
 const addToPlaylist = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
 const createPlaylistFromQueue = vi.fn<(name: string, ids: string[], serverId?: string) => Promise<{ id: string }>>(() => Promise.resolve({ id: 'new' }));
 const prompt = vi.fn<() => Promise<string | null>>(() => Promise.resolve(null));
+const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 
 vi.mock('../../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => prompt() }),
 }));
 
-// jsdom has no scrollTo on elements; the synced-lyrics auto-scroll calls it.
+// jsdom has no scrollTo or scrollIntoView on elements; the synced-lyrics
+// auto-scroll and the queue opening at the playing song call them.
 Element.prototype.scrollTo = vi.fn();
+Element.prototype.scrollIntoView = vi.fn();
 HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as unknown as HTMLCanvasElement['getContext'];
 
 vi.mock('../../api/Collections/playlistService', () => ({
@@ -327,23 +331,58 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
 
     it('scrolls the queue to the playing song and focuses it each time it opens', () => {
         getTrackLyrics.mockResolvedValue(null);
-        const scrolled: Element[] = [];
-        const scrollIntoView = vi.fn(function (this: Element) { scrolled.push(this); });
-        Element.prototype.scrollIntoView = scrollIntoView;
+        const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+        scrollIntoView.mockClear();
         const others = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
         renderScreen(player({ queue: [...others, track], queueIndex: 30 }));
 
         const queueButton = screen.getByRole('button', { name: 'Queue' });
         fireEvent.click(queueButton);
+        const playing = screen.getByRole('button', { name: /Carousel/ });
+        expect(playing).toHaveAttribute('aria-current', 'true');
         expect(scrollIntoView).toHaveBeenCalledTimes(1);
-        expect(scrolled[0]).toBe(screen.getByRole('button', { name: /Carousel/ }));
-        expect(screen.getByRole('button', { name: /Carousel/ })).toHaveFocus();
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+        expect(scrollIntoView.mock.contexts[0]).toBe(playing);
+        expect(playing).toHaveFocus();
 
         fireEvent.click(queueButton);
         fireEvent.click(queueButton);
         expect(scrollIntoView).toHaveBeenCalledTimes(2);
-        expect(scrolled[1]).toBe(screen.getByRole('button', { name: /Carousel/ }));
-        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+        expect(scrollIntoView.mock.contexts[1]).toBe(screen.getByRole('button', { name: /Carousel/ }));
+        expect(screen.getByRole('button', { name: /Carousel/ })).toHaveFocus();
+    });
+
+    it('pauses and plays from the playing song in the queue rather than starting it again', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const next: PlayableMedia = { ...track, id: 'all-the-small-things', title: 'All the Small Things' };
+        const value = player({ queue: [track, next], queueIndex: 0 });
+        renderScreen(value);
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+
+        fireEvent.click(screen.getByRole('button', { name: /Carousel/ }));
+        expect(value.togglePlayPause).toHaveBeenCalledTimes(1);
+        expect(value.jumpToQueueIndex).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: /All the Small Things/ }));
+        expect(value.jumpToQueueIndex).toHaveBeenCalledWith(1);
+        expect(value.togglePlayPause).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws the queue rows with the queue row style, the playing one marked current', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const next: PlayableMedia = { ...track, id: 'all-the-small-things', title: 'All the Small Things' };
+        renderScreen(player({ queue: [track, next], queueIndex: 0 }));
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+
+        const playing = screen.getByRole('button', { name: /Carousel/ });
+        const other = screen.getByRole('button', { name: /All the Small Things/ });
+        expect(playing).toHaveClass('vora-queue-row');
+        expect(other).toHaveClass('vora-queue-row');
+        expect(other).not.toHaveAttribute('aria-current');
+        expect(playing).not.toHaveAttribute('style');
+        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible\s*\{\s*outline:\s*none;\s*background:\s*var\(--vora-accent-500\);\s*border-color:\s*var\(--vora-accent-500\);\s*color:\s*var\(--vora-accent-contrast\);/);
+        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible \.vora-playing-bars > span\s*\{\s*background:\s*var\(--vora-accent-contrast\);/);
+        expect(tokensCss.indexOf('.vora-queue-row:focus-visible {')).toBeGreaterThan(tokensCss.indexOf('.vora-queue-row[aria-current="true"] {'));
     });
 
     it('stills the queue equalizer while the song is paused', () => {
