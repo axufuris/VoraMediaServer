@@ -48,7 +48,9 @@ public interface IUserRepository
 
     Task AddAuthRefreshTokenAsync(AuthRefreshToken token);
     Task<AuthRefreshToken?> GetAuthRefreshTokenByHashAsync(string tokenHash);
-    Task UpdateAuthRefreshTokenAsync(AuthRefreshToken token);
+    Task<AuthRefreshToken?> GetAuthRefreshTokenByIdAsync(Guid id);
+    Task<bool> RetireAuthRefreshTokenAsync(Guid id, Guid? replacedById);
+    Task SetAuthRefreshTokenReplacementAsync(Guid id, Guid replacedById);
     Task RevokeAuthRefreshTokenFamilyAsync(Guid familyId);
     Task RevokeAuthRefreshTokensForDeviceAsync(Guid userId, string deviceId);
 
