@@ -406,6 +406,46 @@
     [data-vora-client] .vora-playing-bars[data-playing="true"] > span { animation: none; height: 70%; }
 }
 
+/* A row of the now-playing queue, as on the TV apps: the playing song rests in
+   the soft accent, focus fills the row with the accent, and focus wins. */
+[data-vora-client] .vora-queue-row {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--vora-text-primary);
+    transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
+                border-color var(--vora-duration-fast) var(--vora-ease-out),
+                color var(--vora-duration-fast) var(--vora-ease-out);
+}
+
+[data-vora-client] .vora-queue-row-detail {
+    color: var(--vora-text-muted);
+}
+
+[data-vora-client] .vora-queue-row:hover,
+[data-vora-client] .vora-queue-row[aria-current="true"] {
+    background: var(--vora-accent-soft);
+    border-color: var(--vora-accent-soft-hover);
+}
+
+[data-vora-client] .vora-queue-row[aria-current="true"] {
+    color: var(--vora-accent-text);
+}
+
+[data-vora-client] .vora-queue-row:focus-visible {
+    outline: none;
+    background: var(--vora-accent-500);
+    border-color: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-queue-row:focus-visible .vora-queue-row-detail {
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-queue-row:focus-visible .vora-playing-bars > span {
+    background: var(--vora-accent-contrast);
+}
+
 [data-vora-client] *, [data-vora-admin] * {
     scrollbar-width: thin;
     scrollbar-color: var(--vora-border-strong) transparent;

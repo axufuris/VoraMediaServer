@@ -19,6 +19,7 @@ import SynthVisualizer from './NowPlaying/SynthVisualizer';
 import SynthStyleMenu from './NowPlaying/SynthStyleMenu';
 import { NowPlayingSongBar } from './NowPlaying/NowPlayingSongBar';
 import { useCoverArt } from './NowPlaying/useCoverArt';
+import PlayingBars from '../Music/PlayingBars';
 
 const SYNTH_MENU_ID = 'now-playing-synth-style';
 const LYRICS_FADE = 'linear-gradient(180deg, transparent 0%, black 14%, black 82%, transparent 100%)';
@@ -53,6 +54,12 @@ export default function NowPlayingFullscreen() {
     }, []);
     const coverArt = useCoverArt(currentMedia?.posterUrl, isFullscreen && synthOn && currentMedia?.playbackContextType === 'Music');
     const [queueOpen, setQueueOpen] = useState(false);
+    const showPlayingSongInQueue = useCallback((panel: HTMLElement | null) => {
+        const playing = panel?.querySelector<HTMLElement>('[aria-current="true"]');
+        if (!playing) return;
+        playing.scrollIntoView({ block: 'center' });
+        playing.focus({ preventScroll: true });
+    }, []);
     const dialog = useDialog();
     const queuedSongIds = useMemo(() => queue.filter(item => item.playbackContextType === 'Music').map(item => item.id), [queue]);
 
@@ -602,6 +609,7 @@ export default function NowPlayingFullscreen() {
 
             {queueOpen && (
                 <aside
+                    ref={showPlayingSongInQueue}
                     className="flex w-[340px] shrink-0 flex-col max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:bg-[var(--vora-bg-surface)]!"
                     style={{ background: 'color-mix(in srgb, var(--vora-bg-surface) 80%, transparent)', borderLeft: '1px solid var(--vora-border-subtle)' }}
                 >
@@ -622,12 +630,9 @@ export default function NowPlayingFullscreen() {
                                 <button
                                     key={`${item.id}-${idx}`}
                                     type="button"
-                                    onClick={() => jumpToQueueIndex(idx)}
-                                    className="flex w-full cursor-pointer items-center gap-3 rounded-md p-2 text-left transition-colors"
-                                    style={{
-                                        background: isCurrent ? 'var(--vora-accent-soft)' : 'transparent',
-                                        border: `1px solid ${isCurrent ? 'var(--vora-accent-soft-hover)' : 'transparent'}`,
-                                    }}
+                                    aria-current={isCurrent ? 'true' : undefined}
+                                    onClick={isCurrent ? togglePlayPause : () => jumpToQueueIndex(idx)}
+                                    className="vora-queue-row flex w-full cursor-pointer items-center gap-3 rounded-md p-2 text-left"
                                 >
                                     <div
                                         className="h-10 w-10 shrink-0 overflow-hidden rounded"
@@ -636,9 +641,10 @@ export default function NowPlayingFullscreen() {
                                         {item.posterUrl ? <img src={item.posterUrl} alt="" className="h-full w-full object-cover" /> : null}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <div className="truncate text-sm font-medium" style={{ color: isCurrent ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}>{item.title}</div>
-                                        {item.subtitle && <div className="truncate text-xs" style={{ color: 'var(--vora-text-muted)' }}>{item.subtitle}</div>}
+                                        <div className="truncate text-sm font-medium">{item.title}</div>
+                                        {item.subtitle && <div className="vora-queue-row-detail truncate text-xs">{item.subtitle}</div>}
                                     </div>
+                                    {isCurrent && <span className="flex shrink-0 pr-1"><PlayingBars playing={isPlaying} /></span>}
                                 </button>
                             );
                         })}
