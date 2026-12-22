@@ -400,6 +400,62 @@ public partial class MediaRepository : IMediaRepository
         return lengths.Count;
     }
 
+    public async Task<ResolutionsFilledIn> FillInMissingResolutionsAsync()
+    {
+        var partIds = await _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.Resolution == null && p.MediaItemId != null && p.VideoTracks.Any())
+            .Select(p => p.Id)
+            .ToListAsync();
+
+        var labelled = 0;
+        var unmeasured = 0;
+        var librariesToRedraw = new HashSet<Guid>();
+
+        foreach (var chunk in partIds.Chunk(500))
+        {
+            var parts = await _context.MediaParts
+                .Include(p => p.VideoTracks)
+                .Include(p => p.MediaItem)
+                .AsSplitQuery()
+                .Where(p => chunk.Contains(p.Id))
+                .ToListAsync();
+
+            var itemIds = new HashSet<Guid>();
+            foreach (var part in parts)
+            {
+                if (PartResolution.Of(part.FilePath, part.VideoTracks) is { } resolution)
+                {
+                    part.Resolution = resolution;
+                    labelled++;
+                    if (part.MediaItem is not { } item) continue;
+
+                    itemIds.Add(item.Id);
+                    if (item.LastOverlayGeneratedAt == null) continue;
+                    item.LastOverlayGeneratedAt = null;
+                    librariesToRedraw.Add(item.LibraryId);
+                }
+                else if (part.LastAnalyzedAt != null && PartResolution.AwaitsMeasuring(part.VideoTracks))
+                {
+                    part.LastAnalyzedAt = null;
+                    unmeasured++;
+                }
+            }
+            await _context.SaveChangesAsync();
+
+            var withSeveralFiles = await _context.MediaItems
+                .AsNoTracking()
+                .Where(m => itemIds.Contains(m.Id) && m.MediaParts.Count > 1)
+                .Select(m => m.Id)
+                .ToListAsync();
+            foreach (var itemId in withSeveralFiles) await SyncItemEditionFromPartsAsync(itemId);
+
+            _context.ChangeTracker.Clear();
+        }
+
+        return new ResolutionsFilledIn(labelled, unmeasured, librariesToRedraw);
+    }
+
     public async Task<HashSet<string>> GetExistingLibraryPathsAsync(Guid libraryId)
     {
         var existingPaths = await _context.MediaParts
@@ -2167,7 +2223,7 @@ public partial class MediaRepository : IMediaRepository
         if (item == null) return;
 
         var bestEdition = item.MediaParts
-            .OrderByDescending(p => ResolutionRank(p.Resolution))
+            .OrderByDescending(p => PartResolution.Rank(p.Resolution))
             .ThenBy(p => p.Id)
             .Select(p => p.Edition)
             .FirstOrDefault();
@@ -2177,13 +2233,6 @@ public partial class MediaRepository : IMediaRepository
             item.Edition = bestEdition;
             await _context.SaveChangesAsync();
         }
-    }
-
-    private static int ResolutionRank(string? resolution)
-    {
-        if (string.IsNullOrWhiteSpace(resolution)) return 0;
-        var digits = new string(resolution.Where(char.IsDigit).ToArray());
-        return int.TryParse(digits, out var value) ? value : 0;
     }
 
     public async Task AddMediaCastMembersAsync(IEnumerable<MediaCastMember> castMembers)
