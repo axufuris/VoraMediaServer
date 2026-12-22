@@ -1945,6 +1945,7 @@ public partial class MediaRepository : IMediaRepository
         }
 
         await _context.SaveChangesAsync();
+        await MarkSeriesMultiAudioStaleAsync(seasonId);
     }
 
     public async Task RefreshShowStateAsync(Guid showId)
@@ -2473,6 +2474,70 @@ public partial class MediaRepository : IMediaRepository
         await _context.Set<Season>()
             .Where(s => s.TvShowId == showId && s.LastOverlayGeneratedAt != null)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+    }
+
+    public async Task<bool> AnyEpisodeHasMultipleAudioAsync(Guid showOrSeasonId)
+    {
+        var tracks = await _context.MediaAudioTracks
+            .AsNoTracking()
+            .Where(t => t.Language != null && _context.Set<Episode>().Any(e =>
+                e.Id == t.MediaPart.MediaItemId && e.MissingSince == null &&
+                (e.SeasonId == showOrSeasonId || e.Season.TvShowId == showOrSeasonId)))
+            .Select(t => new { t.MediaPart.MediaItemId, t.Language })
+            .Distinct()
+            .ToListAsync();
+
+        return tracks
+            .GroupBy(t => t.MediaItemId)
+            .Any(episode => Vora.Application.Posters.OverlayAudioLanguages.HasMultipleLanguages(episode.Select(t => t.Language)));
+    }
+
+    public async Task<List<Guid>> GetSeriesPostersAwaitingMultiAudioAsync(Guid mediaItemId)
+    {
+        var (onShows, onSeasons) = await SeriesCanvasesWithMultiAudioAsync();
+        if (!onShows && !onSeasons) return [];
+
+        var showId = await _context.Set<Episode>().Where(e => e.Id == mediaItemId).Select(e => (Guid?)e.Season.TvShowId).FirstOrDefaultAsync()
+            ?? await _context.Set<Season>().Where(s => s.Id == mediaItemId).Select(s => (Guid?)s.TvShowId).FirstOrDefaultAsync()
+            ?? mediaItemId;
+
+        return await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => m.LastOverlayGeneratedAt == null && m.MissingSince == null && (
+                (onShows && m is TvShow && m.Id == showId) ||
+                (onSeasons && m is Season && ((Season)m).TvShowId == showId)))
+            .Select(m => m.Id)
+            .ToListAsync();
+    }
+
+    private async Task MarkSeriesMultiAudioStaleAsync(Guid seasonId)
+    {
+        var (onShows, onSeasons) = await SeriesCanvasesWithMultiAudioAsync();
+
+        if (onSeasons)
+        {
+            await _context.Set<Season>()
+                .Where(s => s.Id == seasonId && s.LastOverlayGeneratedAt != null)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+        }
+
+        if (onShows)
+        {
+            await _context.Set<TvShow>()
+                .Where(t => t.Seasons.Any(s => s.Id == seasonId) && t.LastOverlayGeneratedAt != null)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+        }
+    }
+
+    private async Task<(bool OnShows, bool OnSeasons)> SeriesCanvasesWithMultiAudioAsync()
+    {
+        var canvases = await _context.OverlayTemplates
+            .Where(t => (t.TargetMediaType == "TvShow" || t.TargetMediaType == "Season")
+                && t.ConfigurationJson.Contains(Vora.Application.Posters.OverlayAudioLanguages.ElementType))
+            .Select(t => t.TargetMediaType)
+            .ToListAsync();
+
+        return (canvases.Contains("TvShow"), canvases.Contains("Season"));
     }
 
     public async Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId)

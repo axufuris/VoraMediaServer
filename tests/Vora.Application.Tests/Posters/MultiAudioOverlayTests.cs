@@ -192,10 +192,31 @@ public sealed class MultiAudioOverlayTests : IDisposable
         dto.HasMultipleAudio.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task A_show_and_a_season_have_no_files_so_they_are_not_flagged()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_show_and_a_season_are_flagged_when_one_of_their_episodes_is(bool episodeIsMultiAudio)
     {
-        (await DrawnAsync(new TvShow { Title = "Show" }, "TvShow")).HasMultipleAudio.Should().BeFalse();
-        (await DrawnAsync(new Season { Title = "Season 1", SeasonNumber = 1 }, "Season")).HasMultipleAudio.Should().BeFalse();
+        var show = new TvShow { Title = "Show" };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1 };
+        _media.AnyEpisodeHasMultipleAudioAsync(show.Id).Returns(episodeIsMultiAudio);
+        _media.AnyEpisodeHasMultipleAudioAsync(season.Id).Returns(episodeIsMultiAudio);
+
+        (await DrawnAsync(show, "TvShow")).HasMultipleAudio.Should().Be(episodeIsMultiAudio);
+        (await DrawnAsync(season, "Season")).HasMultipleAudio.Should().Be(episodeIsMultiAudio);
+    }
+
+    [Fact]
+    public async Task The_posters_waiting_for_an_episodes_audio_are_drawn()
+    {
+        var episodeId = Guid.NewGuid();
+        var show = new TvShow { Title = "Show" };
+        await DrawnAsync(show, "TvShow");
+        _media.GetSeriesPostersAwaitingMultiAudioAsync(episodeId).Returns([show.Id]);
+        _drawn = null;
+
+        await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
+
+        _drawn!.Id.Should().Be(show.Id);
     }
 }

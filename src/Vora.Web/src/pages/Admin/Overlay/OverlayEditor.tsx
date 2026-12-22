@@ -24,12 +24,6 @@ const PORTRAIT_CANVASES: { value: MediaType; label: string; inSentence: string }
 
 const LARGEST_CARD_WIDTH = 192;
 
-// The Multi-Audio tag reads a title's audio files, and only a movie and an
-// episode have them: a show or season poster would never draw it, so the
-// editor leaves it off those canvases.
-const DRAWN_ON: Partial<Record<BadgeType, MediaType[]>> = { multi_audio: ['Movie', 'Episode'] };
-const drawnOn = (type: BadgeType, mediaType: MediaType) => DRAWN_ON[type]?.includes(mediaType) ?? true;
-
 // The corner box a viewer sees on most of these posters, shown from the start
 // so badges are never placed under it: a show or season has episodes left, a
 // film or an episode has been watched.
@@ -406,9 +400,7 @@ export default function OverlayEditor() {
         setElements(elements.filter(el => el.id !== id));
     };
 
-    // The layout as it is saved for one canvas: a badge that canvas never draws
-    // (the Multi-Audio tag on a show or season poster) is left out of it.
-    const layoutJson = (forMediaType: MediaType = mediaType) => JSON.stringify(elements.filter(e => drawnOn(e.type, forMediaType)).map(e => ({
+    const layoutJson = () => JSON.stringify(elements.map(e => ({
         type: e.type,
         xPct: e.xPct,
         yPct: e.yPct,
@@ -438,7 +430,7 @@ export default function OverlayEditor() {
         setCopying(true);
         try {
             for (const targetMediaType of [mediaType, ...targets]) {
-                await overlayService.saveTemplate({ targetMediaType, configurationJson: layoutJson(targetMediaType) }, serverId);
+                await overlayService.saveTemplate({ targetMediaType, configurationJson: layoutJson() }, serverId);
             }
         } catch (error) {
             console.error('Error copying the overlay layout:', error);
@@ -538,7 +530,7 @@ export default function OverlayEditor() {
                     <div className="mb-6">
                         <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Add Badges</label>
                         <div className="grid grid-cols-2 gap-2">
-                            {(['resolution', 'content_rating', 'audio_codec', 'edition', 'stinger', 'multi_audio'] as BadgeType[]).filter(type => drawnOn(type, mediaType)).map(type => {
+                            {(['resolution', 'content_rating', 'audio_codec', 'edition', 'stinger', 'multi_audio'] as BadgeType[]).map(type => {
                                 const label = type === 'resolution' ? 'Resolution' :
                                               type === 'content_rating' ? 'Content Rating' :
                                               type === 'audio_codec' ? 'Audio' :

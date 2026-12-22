@@ -15,6 +15,7 @@ public interface IPosterOverlayManager
     Task<bool> RunLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task<List<Guid>> GenerateOverlaysForShowSeasonsAsync(Guid showId, CancellationToken cancellationToken = default);
+    Task GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task<bool> HasPendingOverlayWorkAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> HasOverlaysFromAnOlderLayoutAsync();
     Task<int> SweepOrphanedOverlayFilesAsync(CancellationToken cancellationToken = default);
@@ -198,6 +199,19 @@ public class PosterOverlayManager : IPosterOverlayManager
         return seasonIds;
     }
 
+    // An episode's audio decides whether its season and show draw the Multi-Audio
+    // tag, so a task that reads one episode redraws those of the show's posters the
+    // new audio sent back to the overlay step. Nothing to do when neither canvas
+    // has the tag. The library pass reaches them itself.
+    public async Task GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
+    {
+        foreach (var posterId in await _mediaRepo.GetSeriesPostersAwaitingMultiAudioAsync(mediaItemId))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await GenerateOverlaysForMediaAsync(posterId, cancellationToken);
+        }
+    }
+
     public async Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
     {
         var item = await _mediaRepo.GetForPosterOverlayAsync(mediaItemId);
@@ -286,6 +300,10 @@ public class PosterOverlayManager : IPosterOverlayManager
             ratings = ratings.OrShows(showRatings);
         }
 
+        var hasMultipleAudio = item is TvShow or Season
+            ? OverlayAudioLanguages.IsOn(template) && await _mediaRepo.AnyEpisodeHasMultipleAudioAsync(item.Id)
+            : OverlayAudioLanguages.HasMultiple(item.MediaParts.SelectMany(p => p.AudioTracks));
+
         var dto = new OverlayMediaDto
         {
             Id = item.Id,
@@ -295,7 +313,7 @@ public class PosterOverlayManager : IPosterOverlayManager
             VideoFormat = bestVideoTrack?.HdrType,
             AudioCodec = bestAudioTrack?.Codec,
             HasStinger = item.HasMidCreditsStinger || item.HasPostCreditsStinger,
-            HasMultipleAudio = OverlayAudioLanguages.HasMultiple(item.MediaParts.SelectMany(p => p.AudioTracks)),
+            HasMultipleAudio = hasMultipleAudio,
             Edition = item.Edition,
             ServerAdminRating = ratings.ServerAdminRating,
             ThirdPartyRating1Name = ratings.Rating1Name,
