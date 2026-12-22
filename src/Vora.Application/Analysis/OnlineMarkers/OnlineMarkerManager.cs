@@ -206,7 +206,7 @@ public class OnlineMarkerManager : IOnlineMarkerManager
         Season = title.SeasonNumber,
         Episode = title.EpisodeNumber,
         Numbering = title.EpisodeOrder == EpisodeOrdering.Tmdb ? EpisodeNumbering.Tmdb : EpisodeNumbering.Tvdb,
-        Duration = title.Duration,
+        Duration = title.HoldsSeveralEpisodes ? null : title.Duration,
         FilePath = title.FilePath,
     };
 
@@ -246,7 +246,7 @@ public class OnlineMarkerManager : IOnlineMarkerManager
             segments.AddRange(result.Segments.Where(s => segments.All(taken => taken.Type != s.Type)));
         }
 
-        var online = OnlineMarkerMerge.FromSegments(segments, target.Duration).Where(m => target.Wants(m.Type)).ToList();
+        var online = OnlineMarkerMerge.FromSegments(segments, target.Duration).Where(m => target.Wants(m.Type) && target.TakesOnline(m.Type)).ToList();
         if (online.Count == 0 && unavailable) return OnlineMarkerOutcome.Unavailable;
 
         var title = Path.GetFileName(target.FilePath) ?? mediaItemId.ToString();

@@ -1399,6 +1399,7 @@ public partial class MediaRepository : IMediaRepository
                 EpisodeIds = m is Episode ? new RemoteExternalIdsDto { TmdbId = m.TmdbId, TvdbId = m.TvdbId, ImdbId = m.ImdbId } : null,
                 SeasonNumber = m is Episode ? ((Episode)m).Season.SeasonNumber : (int?)null,
                 EpisodeNumber = m is Episode ? ((Episode)m).EpisodeNumber : (int?)null,
+                EndEpisodeNumber = m is Episode ? ((Episode)m).EndEpisodeNumber : null,
                 Duration = m.Analysis.Duration,
                 FilePath = m.MediaParts.OrderBy(p => p.PartNumber).ThenBy(p => p.FilePath).Select(p => p.FilePath).FirstOrDefault(),
                 EpisodeOrder = m.Library.EpisodeOrder,
@@ -1462,12 +1463,40 @@ public partial class MediaRepository : IMediaRepository
             .Where(e => e.SeasonId == seasonId && e.MarkersAnalyzedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.MarkersAnalyzedAt, analyzedAt));
 
+    public async Task<int> RemoveOnlineEndMarkersFromEpisodeRangesAsync()
+    {
+        var found = await _context.Set<MediaItemMarker>()
+            .Where(k => k.Origin == MarkerOrigin.Online && k.Type != MarkerType.Intro && k.Type != MarkerType.Recap)
+            .Where(k => k.MediaItem is Episode && ((Episode)k.MediaItem).EndEpisodeNumber > ((Episode)k.MediaItem).EpisodeNumber)
+            .OrderBy(k => k.MediaItemId)
+            .ThenBy(k => k.Id)
+            .Select(k => new { k.Id, k.MediaItemId, k.MediaItem.LockedFields })
+            .ToListAsync();
+        var misplaced = found.Where(k => !AreMarkersLocked(k.LockedFields)).ToList();
+        if (misplaced.Count == 0) return 0;
+
+        foreach (var chunk in misplaced.Chunk(500))
+        {
+            var markerIds = chunk.Select(k => k.Id).ToList();
+            await _context.Set<MediaItemMarker>().Where(k => markerIds.Contains(k.Id)).ExecuteDeleteAsync();
+        }
+
+        var itemIds = misplaced.Select(k => k.MediaItemId).Distinct().ToList();
+        foreach (var chunk in itemIds.Chunk(500))
+        {
+            var ids = chunk.ToList();
+            await _context.MediaItems.Where(m => ids.Contains(m.Id)).ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null));
+        }
+        return itemIds.Count;
+    }
+
     public Task<List<MarkerShareCandidateDto>> GetMarkersToShareAsync(int take) =>
         _context.Set<MediaItemMarker>()
             .AsNoTracking()
             .Where(k => k.SharedAt == null && k.Origin == MarkerOrigin.Manual && k.Type != MarkerType.CreditsScene)
             .Where(MediaCapabilities.IsPlayableVideo.On((MediaItemMarker k) => k.MediaItem))
             .Where(k => k.MediaItem.MissingSince == null)
+            .Where(k => !(k.MediaItem is Episode) || ((Episode)k.MediaItem).EndEpisodeNumber == null || ((Episode)k.MediaItem).EndEpisodeNumber <= ((Episode)k.MediaItem).EpisodeNumber)
             .Where(k => k.MediaItem.Library.MarkerSource == MarkerSource.OnlinePreferred || k.MediaItem.Library.MarkerSource == MarkerSource.OnlineOnly)
             .OrderBy(k => k.MediaItemId)
             .ThenBy(k => k.Id)
