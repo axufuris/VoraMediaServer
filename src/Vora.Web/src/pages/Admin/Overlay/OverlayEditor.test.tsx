@@ -131,23 +131,13 @@ describe('the overlay editor', () => {
             types: (JSON.parse(payload.configurationJson) as { type: string }[]).map(element => element.type),
         }));
 
-        it.each([['Movie Poster (2:3)', 'Movie'], ['Episode Thumbnail (16:9)', 'Episode']])('is offered on the %s canvas', async (_name, value) => {
+        it.each([['Movie Poster (2:3)', 'Movie'], ['TV Show Poster (2:3)', 'TvShow'], ['Season Poster (2:3)', 'Season'], ['Episode Thumbnail (16:9)', 'Episode']])('is offered on the %s canvas', async (_name, value) => {
             renderEditor();
             await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
 
             fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
 
             expect(screen.getByRole('button', { name: 'Multi-Audio' })).toBeEnabled();
-        });
-
-        it.each([['TV Show Poster (2:3)', 'TvShow'], ['Season Poster (2:3)', 'Season']])('is left off the %s canvas, which has no audio files', async (_name, value) => {
-            renderEditor();
-            await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
-
-            fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
-
-            expect(screen.queryByRole('button', { name: 'Multi-Audio' })).toBeNull();
-            expect(screen.getByRole('button', { name: 'Resolution' })).toBeInTheDocument();
         });
 
         it('adds the tag to the canvas once, with its badge picture, and saves it as a multi_audio element', async () => {
@@ -177,7 +167,7 @@ describe('the overlay editor', () => {
             expect(screen.getByRole('button', { name: 'Multi-Audio' })).toBeDisabled();
         });
 
-        it('stays out of the layout copied to show and season posters, which never draw it', async () => {
+        it('is copied to show and season posters with the rest of the layout', async () => {
             mocks.getTemplateByMediaType.mockImplementation((type: string) => Promise.resolve(type === 'Movie'
                 ? {
                     id: 'movie-template',
@@ -196,8 +186,8 @@ describe('the overlay editor', () => {
             await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith('Layout copied to TV show posters and season posters.'));
             expect(savedLayouts()).toEqual([
                 { target: 'Movie', types: ['resolution', 'multi_audio'] },
-                { target: 'TvShow', types: ['resolution'] },
-                { target: 'Season', types: ['resolution'] },
+                { target: 'TvShow', types: ['resolution', 'multi_audio'] },
+                { target: 'Season', types: ['resolution', 'multi_audio'] },
             ]);
         });
     });

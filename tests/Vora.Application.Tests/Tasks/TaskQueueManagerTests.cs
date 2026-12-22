@@ -327,6 +327,7 @@ public class TaskQueueManagerTests
         await RunScanNewFileAsync(libraryId, path, services);
 
         await services.Analyzer.Received(1).AnalyzeChangedFileAsync(episodeId, Arg.Any<CancellationToken>());
+        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, Arg.Any<CancellationToken>());
         await services.Analyzer.Received(1).TriggerMediaItemSilenceDetectionAsync(episodeId, null, false, true, false, null, Arg.Any<CancellationToken>());
         await services.Overlays.Received(1).GenerateOverlaysForMediaAsync(episodeId, Arg.Any<CancellationToken>());
         _queue.GetAllTasks().Select(t => t.Name).Should().ContainSingle(n => n.StartsWith("Pre-extract Subtitles"));

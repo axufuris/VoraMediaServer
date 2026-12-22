@@ -286,6 +286,7 @@ public class TaskQueueManager : ITaskQueueManager
             await analyzerManager.TriggerMediaItemSilenceDetectionAsync(mediaItemId, mediaItemName, forceOverride: forceOverride, isAdditionTrigger: true, cancellationToken: ct);
 
             await overlayManager.GenerateOverlaysForMediaAsync(mediaItemId, ct);
+            await overlayManager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(mediaItemId, ct);
 
             var itemLibraryId = libraryId ?? await sp.GetRequiredService<IMediaRepository>().GetProjectedAsync(mediaItemId, m => (Guid?)m.LibraryId);
             if (itemLibraryId.HasValue) await QueueAdditionThumbnailsIfWantedAsync(sp, itemLibraryId.Value, null);
@@ -349,6 +350,7 @@ public class TaskQueueManager : ITaskQueueManager
             // scan and the full-library workflow.
             await analyzerManager.TriggerMediaItemSilenceDetectionAsync(itemId, null, isAdditionTrigger: true, cancellationToken: ct);
             await overlayManager.GenerateOverlaysForMediaAsync(itemId, ct);
+            await overlayManager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(itemId, ct);
 
             var collectionMembership = sp.GetRequiredService<CollectionMembershipService>();
             await collectionMembership.CheckMediaItemForCollectionsAsync(itemId, ct);
@@ -406,7 +408,9 @@ public class TaskQueueManager : ITaskQueueManager
 
         sp.GetRequiredService<ITaskQueueManager>().QueuePreExtractMediaItemSubtitles(itemId, libraryId: libraryId);
         await analyzer.TriggerMediaItemSilenceDetectionAsync(itemId, null, isAdditionTrigger: true, cancellationToken: ct);
-        await sp.GetRequiredService<IPosterOverlayManager>().GenerateOverlaysForMediaAsync(itemId, ct);
+        var overlayManager = sp.GetRequiredService<IPosterOverlayManager>();
+        await overlayManager.GenerateOverlaysForMediaAsync(itemId, ct);
+        await overlayManager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(itemId, ct);
         return true;
     }
 

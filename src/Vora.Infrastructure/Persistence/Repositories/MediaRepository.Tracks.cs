@@ -13,6 +13,8 @@ public partial class MediaRepository
             .Where(t => t.MediaPartId == mediaPartId && t.ExternalFilePath == null)
             .ToListAsync();
 
+        var audioLanguagesChanged = !existingAudio.Select(a => a.Language).ToHashSet().SetEquals(incomingAudio.Select(a => a.Language));
+
         var inVideoIdx = incomingVideo.Select(v => v.StreamIndex).ToHashSet();
         var inAudioIdx = incomingAudio.Select(a => a.StreamIndex).ToHashSet();
         var inSubIdx = incomingSubtitles.Select(s => s.StreamIndex).ToHashSet();
@@ -68,6 +70,15 @@ public partial class MediaRepository
         }
 
         await _context.SaveChangesAsync();
+
+        if (audioLanguagesChanged)
+        {
+            var seasonId = await _context.Set<Episode>()
+                .Where(e => e.MediaParts.Any(p => p.Id == mediaPartId))
+                .Select(e => (Guid?)e.SeasonId)
+                .FirstOrDefaultAsync();
+            if (seasonId.HasValue) await MarkSeriesMultiAudioStaleAsync(seasonId.Value);
+        }
     }
 
     // Sidecars reconcile by path, not by stream index, and are kept entirely

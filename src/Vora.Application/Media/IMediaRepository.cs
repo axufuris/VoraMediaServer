@@ -168,6 +168,14 @@ public interface IMediaRepository
     // the show's ratings they may be drawing changed.
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
 
+    // Whether any one episode of a show or season, leaving out missing ones, has
+    // audio in two or more languages, across all its files.
+    Task<bool> AnyEpisodeHasMultipleAudioAsync(Guid showOrSeasonId);
+
+    // The show and season posters of the show an item belongs to that wait to be
+    // drawn, when their canvas has the Multi-Audio tag. Empty for a movie.
+    Task<List<Guid>> GetSeriesPostersAwaitingMultiAudioAsync(Guid mediaItemId);
+
     Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
     Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);
 }
