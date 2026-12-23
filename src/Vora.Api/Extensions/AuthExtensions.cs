@@ -139,7 +139,4 @@ public static class AuthExtensions
         var claim = user.FindFirst("isAdmin");
         return claim != null && bool.TryParse(claim.Value, out var value) && value;
     }
-
-    public static bool IsAccountLevelToken(this ClaimsPrincipal user) =>
-        user.FindFirst("type")?.Value == "account_level";
 }

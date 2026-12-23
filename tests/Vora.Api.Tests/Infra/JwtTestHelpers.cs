@@ -75,4 +75,6 @@ internal sealed class AlwaysValidStampValidator : Vora.Application.Auth.IJwtSecu
 {
     public Task<bool> IsStampValidAsync(Guid userId, string stamp, Guid? profileId, string? profileStamp)
         => Task.FromResult(true);
+
+    public Task<bool> HoldsServerAdminAsync(Guid profileId) => Task.FromResult(true);
 }

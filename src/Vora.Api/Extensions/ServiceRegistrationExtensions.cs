@@ -1058,6 +1058,13 @@ public static class ServiceRegistrationExtensions
                         if (!isValid)
                         {
                             context.Fail("Stamp invalid.");
+                            return;
+                        }
+
+                        if (hasProfileToken && profileIdValue is Guid adminProfileId && principal.IsAdmin()
+                            && !await stampValidator.HoldsServerAdminAsync(adminProfileId))
+                        {
+                            context.Fail("Server admin no longer held.");
                         }
                     }
                 };
