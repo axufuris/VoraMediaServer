@@ -33,7 +33,7 @@ public class ClientDrawnSubtitleSessionTests
 
     private MediaPartStreamInfoDto Part() => new()
     {
-        Id = Guid.NewGuid(), Container = "mkv", Resolution = "1080p", OverallBitrate = 8_000_000,
+        Id = Guid.NewGuid(), FilePath = ExtraFiles.OnDisk, Container = "mkv", Resolution = "1080p", OverallBitrate = 8_000_000,
         VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), Codec = "h264", IsDefault = true, Width = 1920, Height = 1080, StreamIndex = 0 }],
         AudioTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), Codec = "aac", Channels = 2, IsDefault = true, Language = "eng", StreamIndex = 1 }],
         SubtitleTracks = [new SubtitleStreamInfoDto { Id = Guid.NewGuid(), Codec = "subrip", Language = "eng", IsExternal = true }, new SubtitleStreamInfoDto { Id = Guid.NewGuid(), Codec = "subrip", Language = "fra", StreamIndex = 2 }, _pgs]

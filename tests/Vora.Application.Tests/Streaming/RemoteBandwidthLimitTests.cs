@@ -35,7 +35,7 @@ public class RemoteBandwidthLimitTests
         _repository.ResolvePlayableMediaIdAsync(_mediaId, Arg.Any<Guid?>()).Returns(_mediaId);
         _repository.GetMediaStreamInfoAsync(_mediaId).Returns(stream);
         _repository.GetMediaExtraAsync(_extra.Id).Returns(_extra);
-        _repository.GetExtraStreamInfoAsync(_extra.Id).Returns(new MediaStreamInfoDto { Id = _extra.Id, Parts = [new MediaPartStreamInfoDto { Id = Guid.NewGuid(), Resolution = "1080p" }] });
+        _repository.GetExtraStreamInfoAsync(_extra.Id).Returns(new MediaStreamInfoDto { Id = _extra.Id, Parts = [new MediaPartStreamInfoDto { Id = Guid.NewGuid(), FilePath = ExtraFiles.OnDisk, Resolution = "1080p" }] });
         _repository.GetClientDeviceAsync(DeviceId).Returns(_ => new ClientDevice { DeviceId = DeviceId });
         _repository.GetNowPlayingSessionsAsync(Arg.Any<DateTime>()).Returns(_ => _playing);
         _repository.CreateSessionAsync(Arg.Any<StreamSession>()).Returns(call => call.Arg<StreamSession>());
