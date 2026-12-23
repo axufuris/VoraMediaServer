@@ -2245,27 +2245,32 @@ public partial class MediaRepository : IMediaRepository
 
     // Same match as GetExistingExternalIdsAsync, but returns which local item
     // each external id belongs to so the watchlist can link to it.
-    public async Task<Dictionary<string, Guid>> GetLocalIdsByExternalIdsAsync(IEnumerable<string> externalIds, string type)
+    public async Task<Dictionary<string, Guid>> GetLocalIdsByExternalIdsAsync(IEnumerable<string> externalIds, string type, MediaAccessFilter? access = null)
     {
         var ids = externalIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         if (ids.Count == 0) return new Dictionary<string, Guid>();
 
-        IQueryable<MediaItem> query = type switch
-        {
-            "Movie" => _context.MediaItems.OfType<Movie>(),
-            "TvShow" => _context.MediaItems.OfType<TvShow>(),
-            _ => _context.MediaItems
-        };
-
-        var found = await query
+        var found = await ReachableOfType(type, access)
             .AsNoTracking()
-            .Where(m => m.TmdbId != null && m.MissingSince == null && ids.Contains(m.TmdbId))
+            .Where(m => m.TmdbId != null && ids.Contains(m.TmdbId))
+            .OrderBy(m => m.Id)
             .Select(m => new { m.TmdbId, m.Id })
             .ToListAsync();
 
         return found
             .GroupBy(x => x.TmdbId!)
             .ToDictionary(g => g.Key, g => g.First().Id);
+    }
+
+    private IQueryable<MediaItem> ReachableOfType(string type, MediaAccessFilter? access)
+    {
+        var reachable = _context.MediaItems.ApplyAccessFilters(access ?? MediaAccessFilter.Everything);
+        return type switch
+        {
+            "Movie" => reachable.Where(m => m is Movie),
+            "TvShow" => reachable.Where(m => m is TvShow),
+            _ => reachable
+        };
     }
 
     public Task<string?> GetTmdbIdAsync(Guid mediaItemId) =>
@@ -2275,37 +2280,44 @@ public partial class MediaRepository : IMediaRepository
             .Select(m => m.TmdbId)
             .FirstOrDefaultAsync();
 
-    public async Task<HashSet<string>> GetExistingExternalIdsAsync(IEnumerable<string> externalIds, string type)
+    public async Task<HashSet<Guid>> GetAccessibleIdsAsync(IEnumerable<Guid> mediaItemIds, MediaAccessFilter access)
+    {
+        var ids = mediaItemIds.Distinct().ToList();
+        if (ids.Count == 0) return new HashSet<Guid>();
+
+        var found = await _context.MediaItems
+            .AsNoTracking()
+            .ApplyAccessFilters(access)
+            .Where(m => ids.Contains(m.Id))
+            .Select(m => m.Id)
+            .ToListAsync();
+
+        return found.ToHashSet();
+    }
+
+    public async Task<HashSet<string>> GetExistingExternalIdsAsync(IEnumerable<string> externalIds, string type, MediaAccessFilter? access = null)
     {
         var ids = externalIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         if (ids.Count == 0) return new HashSet<string>();
 
-        IQueryable<MediaItem> query = type switch
-        {
-            "Movie" => _context.MediaItems.OfType<Movie>(),
-            "TvShow" => _context.MediaItems.OfType<TvShow>(),
-            _ => _context.MediaItems
-        };
-
-        var found = await query
-            // Exclude trashed items (MissingSince != null): a title removed from
-            // the library still lingers in Trash awaiting purge, but it must NOT
-            // count as "in library" for Discovery's In-Library badge.
-            .Where(m => m.TmdbId != null && m.MissingSince == null && ids.Contains(m.TmdbId))
+        var found = await ReachableOfType(type, access)
+            .Where(m => m.TmdbId != null && ids.Contains(m.TmdbId))
             .Select(m => m.TmdbId ?? string.Empty)
             .ToListAsync();
 
         return found.ToHashSet();
     }
 
-    public async Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds)
+    public async Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds, MediaAccessFilter? access = null)
     {
         var ids = tmdbIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         if (ids.Count == 0) return new Dictionary<string, Vora.Application.Calendar.LibraryMatch>();
 
         var items = await _context.MediaItems
             .AsNoTracking()
-            .Where(m => m.TmdbId != null && ids.Contains(m.TmdbId) && m.MissingSince == null)
+            .ApplyAccessFilters(access ?? MediaAccessFilter.Everything)
+            .Where(m => m.TmdbId != null && ids.Contains(m.TmdbId))
+            .OrderBy(m => m.Id)
             .Select(m => new { m.TmdbId, m.Id, m.LibraryId })
             .ToListAsync();
 
