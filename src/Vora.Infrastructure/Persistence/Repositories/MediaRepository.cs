@@ -1862,19 +1862,19 @@ public partial class MediaRepository : IMediaRepository
         item.MediaParts.Remove(partToRemove);
         _context.Entry(partToRemove).State = EntityState.Deleted;
 
-        if (item.MediaParts.Count == 0)
+        if (item.MediaParts.Count == 0 && !item.CanBeSoftDeleted())
         {
-            if (!item.CanBeSoftDeleted())
-            {
-                _context.MediaItems.Remove(item);
-            }
-            else if (item.MissingSince == null)
-            {
-                item.MissingSince = DateTime.UtcNow;
-            }
+            _context.MediaItems.Remove(item);
         }
 
         await _context.SaveChangesAsync();
+
+        if (item.MediaParts.Count == 0 && item.CanBeSoftDeleted() && item.MissingSince == null
+            && !await _context.MediaParts.AnyAsync(p => p.MediaItemId == item.Id))
+        {
+            item.MissingSince = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+        }
 
         if (item is Episode episode)
         {
@@ -1924,6 +1924,27 @@ public partial class MediaRepository : IMediaRepository
         {
             await RefreshSeriesStateAsync(episode.SeasonId, contentAddedAt: null);
         }
+    }
+
+    public async Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId)
+    {
+        var restored = await _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.MissingSince != null && !(m is TvShow) && !(m is Season) && m.MediaParts.Any())
+            .ToListAsync();
+        if (restored.Count == 0) return 0;
+
+        foreach (var item in restored) item.MissingSince = null;
+        await _context.SaveChangesAsync();
+
+        foreach (var seasonId in restored.OfType<Episode>().Select(e => e.SeasonId).Distinct())
+        {
+            await RefreshSeriesStateAsync(seasonId, contentAddedAt: null);
+        }
+
+        _logger.LogInformation(
+            "Took {Count} titles out of Media Trash that still hold a file in the library: {Titles}.",
+            restored.Count, string.Join(", ", restored.Take(10).Select(m => m.Title)));
+        return restored.Count;
     }
 
     public async Task RefreshSeriesStateAsync(Guid seasonId, DateTime? contentAddedAt)
