@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Media;
+using Vora.Application.Playlists.ViewModels;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Users;
@@ -60,6 +62,40 @@ public class MusicRestrictedAccessEndpointTests : IClassFixture<VoraApiTestFacto
     private HttpClient CleanOnly() => Client(JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), allowedMusicRatings: ["Clean"]));
 
     private HttpClient Everything() => Client(JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid()));
+
+    private async Task<List<Guid>> PlaylistSongsAsync(Guid playlistId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VoraDbContext>();
+        return await db.PlaylistItems.AsNoTracking()
+            .Where(i => i.PlaylistId == playlistId)
+            .OrderBy(i => i.Order)
+            .Select(i => i.MediaItemId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_playlist_keeps_only_the_songs_the_profile_can_play()
+    {
+        var shelf = await SeedMusicAsync();
+        var (accountId, profileId) = await SeedProfileAsync();
+        var ct = TestContext.Current.CancellationToken;
+        using var client = Client(JwtTestHelpers.IssueProfileToken(accountId, profileId, allowedMusicRatings: ["Clean"]));
+
+        using var created = await client.PostAsJsonAsync("/api/playlists", new
+        {
+            Name = "Mix",
+            MediaType = "Music",
+            MediaItemIds = new[] { shelf.CleanTrackId, shelf.ExplicitTrackId }
+        }, ct);
+        created.StatusCode.Should().Be(HttpStatusCode.OK);
+        var playlist = await created.Content.ReadFromJsonAsync<CreatePlaylistResponse>(ct);
+
+        using var added = await client.PostAsync($"/api/playlists/{playlist!.Id}/items/{shelf.ExplicitTrackId}", null, ct);
+
+        added.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await PlaylistSongsAsync(playlist.Id)).Should().Equal(shelf.CleanTrackId);
+    }
 
     [Fact]
     public async Task Liking_a_song_out_of_reach_is_not_found()
