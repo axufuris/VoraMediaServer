@@ -145,11 +145,12 @@ public interface IMediaRepository
     Task SetMediaGenresAsync(Guid mediaItemId, IEnumerable<int> genreIds);
     Task SetTvNetworksAsync(Guid tvShowId, IEnumerable<Network> networks);
     Task<bool> MediaExistsByExternalIdAsync(string externalId, string type);
-    Task<HashSet<string>> GetExistingExternalIdsAsync(IEnumerable<string> externalIds, string type);
-    Task<Dictionary<string, Guid>> GetLocalIdsByExternalIdsAsync(IEnumerable<string> externalIds, string type);
+    Task<HashSet<string>> GetExistingExternalIdsAsync(IEnumerable<string> externalIds, string type, MediaAccessFilter? access = null);
+    Task<Dictionary<string, Guid>> GetLocalIdsByExternalIdsAsync(IEnumerable<string> externalIds, string type, MediaAccessFilter? access = null);
+    Task<HashSet<Guid>> GetAccessibleIdsAsync(IEnumerable<Guid> mediaItemIds, MediaAccessFilter access);
     Task<string?> GetTmdbIdAsync(Guid mediaItemId);
     Task<Dictionary<string, Guid>> GetLibraryIdsByTmdbIdsAsync(IEnumerable<string> tmdbIds);
-    Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds);
+    Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds, MediaAccessFilter? access = null);
     Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, DateTime maxTemplateUpdatedDate, int currentLayoutVersion);
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);

@@ -94,6 +94,15 @@ public static class AuthExtensions
         BlockUnratedContent = user.BlockUnratedContent()
     };
 
+    public static MediaAccessFilter GetMediaAccessFilter(this ClaimsPrincipal user) => new()
+    {
+        HasAllLibraryAccess = user.HasAllLibraryAccess(),
+        AllowedLibraryIds = user.GetAllowedLibraryIds(),
+        AllowedMovieRatings = user.GetAllowedMovieRatings(),
+        AllowedTvRatings = user.GetAllowedTvRatings(),
+        BlockUnratedContent = user.BlockUnratedContent()
+    };
+
     public static PlaylistAccessFilter GetPlaylistAccessFilter(this ClaimsPrincipal user) => new()
     {
         HasAllLibraryAccess = user.HasAllLibraryAccess(),

@@ -57,6 +57,16 @@ Folded into `ChangesSinceInitial` (`docs/database.md`): existing accounts start 
 | `PUT /password` `{ newPassword }` | Sets the password (8 characters or more), sets `HasPassword`, rotates the stamp, revokes refresh tokens: signed out everywhere. | 204; 400 *Password too short*; 404 |
 | `POST /password-reset-email` | Sends the normal reset email (`IAuthManager.RequestPasswordResetAsync`) to the account's address. | 204; 409 *Email is off*; 404 |
 
+## What a restricted account sees
+
+An account limited to some libraries or ratings sees only titles it can open, wherever a title turns up. One rule decides: `MediaAccessRules.Visible`, built from the token's claims as a `MediaAccessFilter` (`GetMediaAccessFilter`). It is the same rule as `ApplyAccessFilters`, which now calls it. Every caller left with no filter (`MediaAccessFilter.Everything`) behaves as before.
+
+- **Collections** list, count and open only the titles the account can open (`CollectionSummaryVM.StandardProjectionFor`, `LibraryProjectionFor`, `CollectionDetailsVM.ProjectionFor` with the filter). A collection with nothing it can open is left out of the lists and collection search, and opening one answers not found.
+- **Discover** rows, details, actor pages and search say *in your library*, and carry a `mediaItemId`, only for a copy it can open (the external-id lookups take the filter). A request marked Available counts only when it can open the title.
+- **Request marks** (requested, pending, available) go only to an account that can request: its `CanRequestMedia` is on and the approval mode isn't Disabled (`IRequestManager.CanRequestAsync`; an admin always sees them). Discover, the watchlist and `GET /api/requests/status` all follow it. The endpoints pass both facts as a `MediaViewer` (`GetMediaViewerAsync`).
+- **The watchlist** puts an entry under *in Library* only when the account can open it. Otherwise the entry opens in Discover, by the title's TMDB id when the entry was saved from the library. An entry with neither is left out.
+- **The calendar** prefers a copy the account can open when one TMDB id is in several libraries. It drops events in libraries the account can't see, and shows the library dot only for a title it can open. A dot from Sonarr's or Radarr's "has file" alone is cleared (`ForgetCopiesOutOfReachAsync`).
+
 ## A turned-off account
 
 `Users.DisabledAt` (null = on). Turning off keeps everything; it only stops sign-in:
