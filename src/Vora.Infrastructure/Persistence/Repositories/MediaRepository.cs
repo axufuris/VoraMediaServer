@@ -2353,6 +2353,9 @@ public partial class MediaRepository : IMediaRepository
             .Select(m => m.TmdbId)
             .FirstOrDefaultAsync();
 
+    public Task<Guid?> GetExtraOwnerIdAsync(Guid extraId) =>
+        _context.MediaExtras.AsNoTracking().Where(x => x.Id == extraId).Select(x => (Guid?)x.MediaItemId).FirstOrDefaultAsync();
+
     public async Task<HashSet<Guid>> GetAccessibleIdsAsync(IEnumerable<Guid> mediaItemIds, MediaAccessFilter access)
     {
         var ids = mediaItemIds.Distinct().ToList();

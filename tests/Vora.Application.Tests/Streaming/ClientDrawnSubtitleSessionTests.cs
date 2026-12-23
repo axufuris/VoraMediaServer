@@ -10,6 +10,7 @@ using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Streaming;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Application.Media;
 
 namespace Vora.Application.Tests.Streaming;
 
@@ -65,8 +66,8 @@ public class ClientDrawnSubtitleSessionTests
     [InlineData(true)]
     public async Task The_decision_and_the_stream_it_starts_agree_on_the_subtitle(bool? drawsImageSubtitles)
     {
-        var preview = await Manager().PreviewDecisionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, subtitleTrackId: _pgs.Id, capabilities: Caps(drawsImageSubtitles), clientAddress: "192.168.1.30");
-        var started = await Manager().StartSessionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, 0, subtitleTrackId: _pgs.Id, capabilities: Caps(drawsImageSubtitles), clientAddress: "192.168.1.30");
+        var preview = await Manager().PreviewDecisionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, MediaAccessFilter.Everything, subtitleTrackId: _pgs.Id, capabilities: Caps(drawsImageSubtitles), clientAddress: "192.168.1.30");
+        var started = await Manager().StartSessionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, MediaAccessFilter.Everything, 0, subtitleTrackId: _pgs.Id, capabilities: Caps(drawsImageSubtitles), clientAddress: "192.168.1.30");
 
         started.Session.Strategy.Should().Be(preview.Strategy.ToString());
         started.Session.SubtitleStrategy.Should().Be(preview.SubtitleStrategy);
