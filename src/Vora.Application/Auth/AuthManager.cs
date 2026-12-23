@@ -466,7 +466,7 @@ public class AuthManager(
             new("hasAllRatings", hasAllRatings.ToString()),
             new("blockUnrated", profile.BlockUnratedContent.ToString()),
             new("canTimeshiftIptv", userAccount.CanTimeshiftIptv.ToString()),
-            new("canRecordLiveTv", userAccount.CanRecordLiveTv.ToString()),
+            new("canRecordLiveTv", Vora.Application.Iptv.LiveTvPermissions.CanRecord(userAccount, profile).ToString()),
             new("canAddCustomPodcastFeeds", ((userAccount.IsAdmin || userAccount.CanAddCustomPodcastFeeds) && (profile.IsAdmin || profile.CanAddCustomPodcastFeeds)).ToString())
         };
 
