@@ -281,6 +281,25 @@ public class TaskQueueManagerTests
         keys["Auto-Ingest Library"].Should().Be(keys["Scan File"]);
     }
 
+    [Fact]
+    public async Task A_renamed_files_old_name_is_cleaned_up_only_after_its_new_name_is_scanned()
+    {
+        var libraryId = Guid.NewGuid();
+        _queue.QueueScanNewFile(libraryId, "/movies/Runner (2026)/Runner.mkv");
+        _queue.QueueRemoveOrphanedMedia("/movies/Runner (2026)/Runner-GROUP.mkv", libraryId);
+        _queue.QueueRemoveMissingMediaUnder("/movies/Gone (2020)", libraryId);
+
+        var keys = new List<string>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        await foreach (var task in _queue.DequeueAsync(cts.Token))
+        {
+            keys.Add(task.ResourceKey);
+            if (keys.Count == 3) break;
+        }
+
+        keys.Distinct().Should().ContainSingle();
+    }
+
     private sealed record FileServices(ILibraryManager Libraries, IMediaRepository Media, IMediaAnalyzerManager Analyzer, IPosterOverlayManager Overlays, IVideoThumbnailManager Thumbnails, ILibraryRepository LibraryRepository);
 
     private static FileServices NewFileServices() => new(

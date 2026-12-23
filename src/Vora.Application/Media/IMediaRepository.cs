@@ -130,6 +130,7 @@ public interface IMediaRepository
     Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile);
     Task DeleteMediaByFilePathAsync(string filePath);
     Task MarkMediaMissingByFilePathAsync(string filePath);
+    Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId);
     Task<bool> AnyMediaUnderPathAsync(string folderPath);
     Task<int> MarkMediaMissingUnderPathAsync(string folderPath);
     Task<List<TrashMediaItemVM>> GetMissingMediaAsync();
