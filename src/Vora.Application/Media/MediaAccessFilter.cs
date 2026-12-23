@@ -8,6 +8,7 @@ public sealed class MediaAccessFilter
     public List<Guid> AllowedLibraryIds { get; init; } = new();
     public List<string> AllowedMovieRatings { get; init; } = new();
     public List<string> AllowedTvRatings { get; init; } = new();
+    public List<string> AllowedMusicRatings { get; init; } = new();
     public bool BlockUnratedContent { get; init; }
 
     public bool AllowsLibrary(Guid? libraryId) =>

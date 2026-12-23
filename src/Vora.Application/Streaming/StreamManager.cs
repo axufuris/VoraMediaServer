@@ -143,7 +143,7 @@ public class StreamManager : IStreamManager
     private async Task<(StreamDecisionDto Decision, MediaStreamInfoDto MediaInfo, ClientDevice Client, Guid MediaId)> ComputeDecisionAsync(Guid mediaId, string deviceId, Guid? profileId, MediaAccessFilter access, Guid? videoTrackId, Guid? audioTrackId, Guid? subtitleTrackId, DeviceCapsDto? capabilities, Guid? mediaPartId, string? clientAddress)
     {
         mediaId = await _repository.ResolvePlayableMediaIdAsync(mediaId, profileId);
-        if (access.IsRestricted() && !await _repository.IsOpenableAsync(mediaId, access))
+        if (access.LimitsAnyTitle() && !await _repository.IsOpenableAsync(mediaId, access))
         {
             throw new InvalidOperationException("Media not found or has no parts.");
         }

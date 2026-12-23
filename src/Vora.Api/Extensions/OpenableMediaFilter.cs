@@ -9,7 +9,7 @@ public sealed class OpenableMediaFilter(string routeKey) : IEndpointFilter
     {
         var http = context.HttpContext;
         var access = http.User.GetMediaAccessFilter();
-        if (access.IsRestricted()
+        if (access.LimitsAnyTitle()
             && http.Request.RouteValues.TryGetValue(routeKey, out var raw)
             && Guid.TryParse(raw?.ToString(), out var mediaItemId)
             && !await http.RequestServices.GetRequiredService<IMediaAccessGuard>().CanOpenAsync(mediaItemId, access))

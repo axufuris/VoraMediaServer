@@ -10,14 +10,14 @@ public interface IMediaAccessGuard
 public sealed class MediaAccessGuard(IMediaRepository media) : IMediaAccessGuard
 {
     public async Task<bool> CanOpenAsync(Guid mediaItemId, MediaAccessFilter access) =>
-        !access.IsRestricted() || (await media.GetAccessibleIdsAsync([mediaItemId], access)).Contains(mediaItemId);
+        !access.LimitsAnyTitle() || (await media.GetAccessibleIdsAsync([mediaItemId], access)).Contains(mediaItemId);
 
     public async Task<bool> CanOpenExtraAsync(Guid extraId, MediaAccessFilter access)
     {
-        if (!access.IsRestricted()) return true;
+        if (!access.LimitsAnyTitle()) return true;
         return await media.GetExtraOwnerIdAsync(extraId) is Guid owner && await CanOpenAsync(owner, access);
     }
 
     public async Task<HashSet<Guid>> OpenableAsync(IEnumerable<Guid> mediaItemIds, MediaAccessFilter access) =>
-        access.IsRestricted() ? await media.GetAccessibleIdsAsync(mediaItemIds, access) : mediaItemIds.ToHashSet();
+        access.LimitsAnyTitle() ? await media.GetAccessibleIdsAsync(mediaItemIds, access) : mediaItemIds.ToHashSet();
 }

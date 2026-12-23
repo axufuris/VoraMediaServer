@@ -135,8 +135,8 @@ public static class PlaylistEndpoints
 
     private static async Task<IResult> AddItemAsync(Guid id, Guid mediaId, ClaimsPrincipal user, IPlaylistManager manager)
     {
-        await manager.AddToPlaylistAsync(id, RequireProfileId(user), mediaId);
-        return Results.NoContent();
+        var found = await manager.AddToPlaylistAsync(id, RequireProfileId(user), mediaId, user.GetPlaylistAccessFilter());
+        return found ? Results.NoContent() : Results.NotFound();
     }
 
     private static async Task<IResult> MarkAllUnplayedAsync(Guid id, ClaimsPrincipal user, IPlaylistManager manager)
