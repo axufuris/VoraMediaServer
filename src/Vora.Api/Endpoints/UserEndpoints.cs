@@ -48,7 +48,8 @@ public static class UserEndpoints
 
     private static void MapClientEndpoints(IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup("/api/users").WithTags("Users").RequireAuthorization();
+        var group = routes.MapGroup("/api/users").WithTags("Users").RequireAuthorization()
+            .AddEndpointFilter<AccountOwnershipFilter>();
 
         group.MapGet("/{userId:guid}", GetUserAsync)
             .WithName("GetUserAccount")
