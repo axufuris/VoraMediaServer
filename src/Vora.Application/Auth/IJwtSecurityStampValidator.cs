@@ -6,12 +6,14 @@ namespace Vora.Application.Auth;
 public interface IJwtSecurityStampValidator
 {
     Task<bool> IsStampValidAsync(Guid userId, string stamp, Guid? profileId, string? profileStamp);
+    Task<bool> HoldsServerAdminAsync(Guid profileId);
 }
 
 public class JwtSecurityStampValidator(IUserRepository repository, IMemoryCache cache) : IJwtSecurityStampValidator
 {
     private const string UserStampCachePrefix = "auth:stamp:user:";
     private const string ProfileStampCachePrefix = "auth:stamp:profile:";
+    private const string ServerAdminCachePrefix = "auth:admin:profile:";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(30);
 
     public async Task<bool> IsStampValidAsync(Guid userId, string stamp, Guid? profileId, string? profileStamp)
@@ -26,6 +28,16 @@ public class JwtSecurityStampValidator(IUserRepository repository, IMemoryCache 
 
         var profileKey = ProfileStampCachePrefix + profile.ToString("N");
         return await MatchesAsync(profileKey, profileStamp, () => repository.GetProfileSecurityStampAsync(profile));
+    }
+
+    public async Task<bool> HoldsServerAdminAsync(Guid profileId)
+    {
+        var key = ServerAdminCachePrefix + profileId.ToString("N");
+        if (cache.TryGetValue<bool>(key, out var held)) return held;
+
+        held = await repository.IsServerAdminProfileAsync(profileId);
+        cache.Set(key, held, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = CacheLifetime });
+        return held;
     }
 
     private async Task<bool> MatchesAsync(string key, string presented, Func<Task<string?>> readCurrent)

@@ -39,6 +39,27 @@ public class JwtSecurityStampValidatorTests
     }
 
     [Fact]
+    public async Task Server_admin_is_held_only_by_the_main_profile_of_an_admin_account()
+    {
+        var child = Guid.NewGuid();
+        _users.IsServerAdminProfileAsync(_profile).Returns(true);
+        _users.IsServerAdminProfileAsync(child).Returns(false);
+
+        (await Validator().HoldsServerAdminAsync(_profile)).Should().BeTrue();
+        (await Validator().HoldsServerAdminAsync(child)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Whether_a_profile_holds_server_admin_is_answered_from_the_cache()
+    {
+        _users.IsServerAdminProfileAsync(_profile).Returns(true);
+
+        for (var i = 0; i < 3; i++) (await Validator().HoldsServerAdminAsync(_profile)).Should().BeTrue();
+
+        await _users.Received(1).IsServerAdminProfileAsync(_profile);
+    }
+
+    [Fact]
     public async Task A_matching_stamp_is_answered_from_the_cache()
     {
         _users.GetUserSecurityStampAsync(_account).Returns("stamp");

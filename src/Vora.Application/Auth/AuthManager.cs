@@ -442,6 +442,7 @@ public class AuthManager(
             return ProfileTokenResult.NotFound();
         }
 
+        var isServerAdmin = userAccount.IsAdmin && profile.IsAdmin;
         var effectiveHasAllAccess = userAccount.HasAllLibraryAccess && profile.HasAllLibraryAccess;
         var effectiveAllowedLibs = ResolveEffectiveLibraries(userAccount, profile, effectiveHasAllAccess);
         var hasAllRatings = profile.AllowedMovieRatings.Count == 0
@@ -458,7 +459,7 @@ public class AuthManager(
         {
             new(JwtRegisteredClaimNames.Sub, profile.Id.ToString()),
             new("accountId", accountId.ToString()),
-            new("isAdmin", userAccount.IsAdmin.ToString()),
+            new("isAdmin", isServerAdmin.ToString()),
             new("stamp", userAccount.SecurityStamp),
             new("profileStamp", profile.SecurityStamp),
             new("hasAllLibraryAccess", effectiveHasAllAccess.ToString()),
@@ -482,7 +483,7 @@ public class AuthManager(
             claims.AddRange(profile.AllowedMusicRatings.Select(r => new Claim("allowedMusicRating", r)));
         }
 
-        return ProfileTokenResult.Issued(CreateToken(claims, TimeSpan.FromDays(ProfileTokenLifetimeDays)));
+        return ProfileTokenResult.Issued(CreateToken(claims, TimeSpan.FromDays(ProfileTokenLifetimeDays)), isServerAdmin);
     }
 
     public async Task<string> IssueRefreshTokenAsync(Guid accountId, string? deviceId, AuthSignInMethod method = AuthSignInMethod.Password)
@@ -633,7 +634,9 @@ public class AuthManager(
         response.RefreshToken = refreshToken;
         if (profileId.HasValue)
         {
-            response.ProfileToken = (await GenerateProfileTokenAsync(user.Id, profileId.Value)).Token;
+            var profileToken = await GenerateProfileTokenAsync(user.Id, profileId.Value);
+            response.ProfileToken = profileToken.Token;
+            if (profileToken.Succeeded) response.IsAdmin = profileToken.IsServerAdmin;
         }
 
         return response;

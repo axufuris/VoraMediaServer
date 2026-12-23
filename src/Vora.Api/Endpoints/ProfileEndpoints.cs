@@ -306,7 +306,6 @@ public static class ProfileEndpoints
 
     private static async Task<bool> ManagesProfilesAsync(ClaimsPrincipal user, Guid accountId, IUserManager manager) =>
         user.IsAdmin()
-        || user.IsAccountLevelToken()
         || user.GetProfileId() is Guid profileId && await manager.IsMainProfileAsync(accountId, profileId);
 
     private static async Task<IResult> CreateProfileAsync(Guid userId, [FromBody] CreateProfileDto request, ClaimsPrincipal user, IUserManager manager)
