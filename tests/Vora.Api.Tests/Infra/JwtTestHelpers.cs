@@ -34,7 +34,9 @@ internal static class JwtTestHelpers
         bool hasAllLibraryAccess = true,
         bool hasAllRatings = true,
         string accountStamp = "test-account-stamp",
-        string profileStamp = "test-profile-stamp")
+        string profileStamp = "test-profile-stamp",
+        IEnumerable<string>? allowedMusicRatings = null,
+        IEnumerable<Guid>? allowedLibraryIds = null)
     {
         var claims = new List<Claim>
         {
@@ -47,6 +49,8 @@ internal static class JwtTestHelpers
             new("hasAllRatings", hasAllRatings.ToString()),
             new("type", "profile_level")
         };
+        claims.AddRange((allowedMusicRatings ?? []).Select(r => new Claim("allowedMusicRating", r)));
+        claims.AddRange((allowedLibraryIds ?? []).Select(id => new Claim("allowedLibrary", id.ToString())));
         return Build(claims);
     }
 

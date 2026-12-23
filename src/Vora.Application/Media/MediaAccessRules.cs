@@ -23,10 +23,12 @@ public static class MediaAccessRules
 
         var allowedMovieRatings = access.AllowedMovieRatings;
         var allowedTvRatings = access.AllowedTvRatings;
+        var allowedMusicRatings = access.AllowedMusicRatings;
         var blockUnrated = access.BlockUnratedContent;
         var restrictMovies = allowedMovieRatings.Count > 0;
         var restrictTv = allowedTvRatings.Count > 0;
-        if (!restrictMovies && !restrictTv && !blockUnrated) return visible;
+        var restrictMusic = allowedMusicRatings.Count > 0;
+        if (!restrictMovies && !restrictTv && !restrictMusic && !blockUnrated) return visible;
 
         return visible.And(m =>
             (m is Movie && (m.ContentRating != null ? !restrictMovies || allowedMovieRatings.Contains(m.ContentRating ?? string.Empty) : !blockUnrated)) ||
@@ -36,7 +38,7 @@ public static class MediaAccessRules
             (m is Episode && (((Episode)m).ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Episode)m).ContentRating ?? string.Empty) :
                              ((Episode)m).Season.ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Episode)m).Season.ContentRating ?? string.Empty) :
                              ((Episode)m).Season.TvShow.ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Episode)m).Season.TvShow.ContentRating ?? string.Empty) : !blockUnrated)) ||
-            (m is Track));
+            (m is Track && (m.ContentRating != null ? !restrictMusic || allowedMusicRatings.Contains(m.ContentRating ?? string.Empty) : !blockUnrated)));
     }
 
     private static Expression<Func<MediaItem, bool>> And(this Expression<Func<MediaItem, bool>> left, Expression<Func<MediaItem, bool>> right)

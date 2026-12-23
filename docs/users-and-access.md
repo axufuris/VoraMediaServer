@@ -66,6 +66,7 @@ An account limited to some libraries or ratings sees only titles it can open, wh
 - **Request marks** (requested, pending, available) go only to an account that can request: its `CanRequestMedia` is on and the approval mode isn't Disabled (`IRequestManager.CanRequestAsync`; an admin always sees them). Discover, the watchlist and `GET /api/requests/status` all follow it. The endpoints pass both facts as a `MediaViewer` (`GetMediaViewerAsync`).
 - **The watchlist** puts an entry under *in Library* only when the account can open it. Otherwise the entry opens in Discover, by the title's TMDB id when the entry was saved from the library. An entry with neither is left out.
 - **The calendar** prefers a copy the account can open when one TMDB id is in several libraries. It drops events in libraries the account can't see, and shows the library dot only for a title it can open. A dot from Sonarr's or Radarr's "has file" alone is cleared (`ForgetCopiesOutOfReachAsync`).
+- **Music** follows `MusicAccessFilter` everywhere: search, artist and album pages (not found when nothing on them can be opened), top, also-played and similar artists, mixes, AI playlists, Recently Played tiles (songs and covers from openable songs only) and stations. Likes, ratings, plays, now-playing, resume points and playlist adds refuse a song out of reach. Listening Now shows only the viewer's own account (an admin sees all) and only songs it can open (`ListeningNowManager`).
 
 ## A turned-off account
 

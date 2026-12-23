@@ -77,6 +77,7 @@ public class PostgresMusicPageTests(PostgresDatabase database) : IClassFixture<P
         db.AddRange(open, hidden, user, profile, artist, stranger, newer, older, borrowing);
         db.AddRange(newSongs);
         db.AddRange(oldSongs);
+        db.Add(Song(borrowing, 1));
         db.Add(new ArtistTag { ArtistId = artist.Id, Tag = "emo", Weight = 1 });
         db.Add(new ArtistTag { ArtistId = artist.Id, Tag = "pop punk", Weight = 2 });
         db.Add(new TrackLike { ProfileId = profile.Id, TrackId = newSongs[0].Id });

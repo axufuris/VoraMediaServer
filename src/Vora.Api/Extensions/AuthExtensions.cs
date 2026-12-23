@@ -100,6 +100,7 @@ public static class AuthExtensions
         AllowedLibraryIds = user.GetAllowedLibraryIds(),
         AllowedMovieRatings = user.GetAllowedMovieRatings(),
         AllowedTvRatings = user.GetAllowedTvRatings(),
+        AllowedMusicRatings = user.GetAllowedMusicRatings(),
         BlockUnratedContent = user.BlockUnratedContent()
     };
 

@@ -98,7 +98,7 @@ ListenBrainz (popularity, similar artists, scrobbling) and MusicBrainz (ids, gen
 - `PlayerContext` sends a heartbeat every 10s while music is playing (`POST /api/music/playback/heartbeat`).
 - Stop on close → `POST /api/music/playback/stop`.
 - SignalR `ServerPlaybackUpdated` event fires after each heartbeat/stop.
-- Music tab "Listening Now" panel listens for the event and re-fetches `/api/music/playback/active` (excluding current profile).
+- Music tab "Listening Now" panel listens for the event and re-fetches `/api/music/playback/active` (excluding current profile). A non-admin sees only profiles on its own account; a restricted profile sees only songs it can open (`ListeningNowManager`).
 
 No persistence — restart wipes it.
 
@@ -106,7 +106,7 @@ No persistence — restart wipes it.
 
 `POST /api/music/tracks/{trackId}/played` with `{ durationListenedSeconds, completed, source?, sourceId? }`. **Every client posts here** — web, TV, phone — so the rules below are the contract, not the web player's implementation.
 
-Returns `200 { recorded, outcome }`, where `outcome` is `Recorded`, `BelowThreshold` or `UnknownTrack`. A post that does not qualify is discarded on purpose, which is a correct result rather than a client error, so it is not a 4xx — but it is reported, because otherwise a client posting at the wrong moment sees success and no history and has nothing on either side to connect the two. `UnknownTrack` is kept distinct so a bad track id is not mistaken for a threshold bug.
+Returns `200 { recorded, outcome }`, where `outcome` is `Recorded`, `BelowThreshold` or `UnknownTrack`. A post that does not qualify is discarded on purpose, which is a correct result rather than a client error, so it is not a 4xx — but it is reported, because otherwise a client posting at the wrong moment sees success and no history and has nothing on either side to connect the two. `UnknownTrack` is kept distinct so a bad track id is not mistaken for a threshold bug. A song the profile's music access does not reach is also `UnknownTrack`, so nothing is recorded or scrobbled for it.
 
 - **Post once, when the listen ENDS**: the track finished, the queue moved on, or the app is closing. Not when a threshold is crossed. The web player held a `recordedPlayTrackIdRef` set at the threshold and checked the same ref in `onEnded`, so `onEnded` never fired and every row stored "~30 seconds, not completed" regardless of what was heard.
 - **`durationListenedSeconds` is the FURTHEST position reached**, not the latest. Seeking back to replay a passage must not reduce it.
