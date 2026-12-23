@@ -274,6 +274,8 @@ public class StreamManager : IStreamManager
 
         var streamInfo = await _repository.GetExtraStreamInfoAsync(extraId);
         if (streamInfo == null || !streamInfo.Parts.Any()) throw new InvalidOperationException("Extra has not been analyzed yet.");
+        streamInfo.Parts = streamInfo.Parts.Where(part => File.Exists(part.FilePath)).ToList();
+        if (streamInfo.Parts.Count == 0) throw new InvalidOperationException("Extra not found.");
         await FillVideoGeometryAsync(streamInfo);
         MatroskaTrackOrder.Mark(streamInfo);
 

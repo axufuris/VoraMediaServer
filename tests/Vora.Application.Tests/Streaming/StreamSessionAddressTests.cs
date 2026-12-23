@@ -27,7 +27,7 @@ public class StreamSessionAddressTests
 
     public StreamSessionAddressTests()
     {
-        var stream = new MediaStreamInfoDto { Id = _mediaId, Parts = [new MediaPartStreamInfoDto { Id = Guid.NewGuid(), Resolution = "1080p" }] };
+        var stream = new MediaStreamInfoDto { Id = _mediaId, Parts = [new MediaPartStreamInfoDto { Id = Guid.NewGuid(), FilePath = ExtraFiles.OnDisk, Resolution = "1080p" }] };
         _repository.ResolvePlayableMediaIdAsync(_mediaId, Arg.Any<Guid?>()).Returns(_mediaId);
         _repository.GetMediaStreamInfoAsync(_mediaId).Returns(stream);
         _repository.GetClientDeviceAsync(DeviceId).Returns(_device);
