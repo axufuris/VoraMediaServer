@@ -129,10 +129,12 @@ public interface IMediaRepository
     Task<List<string>> GetTvShowExtraFilePathsAsync(Guid libraryId);
     Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile);
     Task DeleteMediaByFilePathAsync(string filePath);
-    Task MarkMediaMissingByFilePathAsync(string filePath);
+    Task<Guid?> MarkMediaMissingByFilePathAsync(string filePath);
     Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId);
     Task<bool> AnyMediaUnderPathAsync(string folderPath);
-    Task<int> MarkMediaMissingUnderPathAsync(string folderPath);
+    Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath);
+    Task<List<LocalExtraFile>> GetLocalExtraFilesAsync(Guid libraryId, Guid? titleId = null);
+    Task<List<Guid>> RemoveExtraPartsAsync(IReadOnlyCollection<Guid> partIds);
     Task<List<TrashMediaItemVM>> GetMissingMediaAsync();
     Task<List<Guid>> GetExpiredMissingMediaIdsAsync(DateTime cutoffUtc);
     Task RestoreMissingMediaAsync(Guid id);
@@ -149,6 +151,7 @@ public interface IMediaRepository
     Task<HashSet<string>> GetExistingExternalIdsAsync(IEnumerable<string> externalIds, string type, MediaAccessFilter? access = null);
     Task<Dictionary<string, Guid>> GetLocalIdsByExternalIdsAsync(IEnumerable<string> externalIds, string type, MediaAccessFilter? access = null);
     Task<HashSet<Guid>> GetAccessibleIdsAsync(IEnumerable<Guid> mediaItemIds, MediaAccessFilter access);
+    Task<Guid?> GetExtraOwnerIdAsync(Guid extraId);
     Task<string?> GetTmdbIdAsync(Guid mediaItemId);
     Task<Dictionary<string, Guid>> GetLibraryIdsByTmdbIdsAsync(IEnumerable<string> tmdbIds);
     Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds, MediaAccessFilter? access = null);

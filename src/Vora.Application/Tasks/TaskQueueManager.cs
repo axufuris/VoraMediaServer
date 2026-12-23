@@ -277,6 +277,9 @@ public class TaskQueueManager : ITaskQueueManager
             var analyzerManager = sp.GetRequiredService<IMediaAnalyzerManager>();
             var overlayManager = sp.GetRequiredService<IPosterOverlayManager>();
 
+            var itemLibraryId = libraryId ?? await sp.GetRequiredService<IMediaRepository>().GetProjectedAsync(mediaItemId, m => (Guid?)m.LibraryId);
+            if (itemLibraryId.HasValue) await sp.GetRequiredService<IDeletedExtrasManager>().RemoveDeletedExtrasAsync(itemLibraryId.Value, mediaItemId, ct);
+
             await mediaManager.TriggerTargetedScanAsync(mediaItemId, ct);
             await analyzerManager.TriggerMediaItemFileAnalysisAsync(mediaItemId, mediaItemName, ct);
 
@@ -287,7 +290,6 @@ public class TaskQueueManager : ITaskQueueManager
 
             await overlayManager.GenerateOverlaysForMediaAsync(mediaItemId, ct);
 
-            var itemLibraryId = libraryId ?? await sp.GetRequiredService<IMediaRepository>().GetProjectedAsync(mediaItemId, m => (Guid?)m.LibraryId);
             if (itemLibraryId.HasValue) await QueueAdditionThumbnailsIfWantedAsync(sp, itemLibraryId.Value, null);
         },
         mediaItemName == null ? MediaLabel(mediaItemId, "Scan Media Item: {0}") : null,
@@ -612,7 +614,10 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue($"Auto-Cleanup: {Path.GetFileName(filePath)}", async (ct, sp) =>
         {
             var mediaRepo = sp.GetRequiredService<IMediaRepository>();
-            await mediaRepo.MarkMediaMissingByFilePathAsync(filePath);
+            if (await mediaRepo.MarkMediaMissingByFilePathAsync(filePath) is Guid title)
+            {
+                await sp.GetRequiredService<IClientNotifier>().NotifyMediaItemUpdatedAsync(title);
+            }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveOrphanedMedia), new { filePath, libraryId }));
     }
 
@@ -621,7 +626,12 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue($"Auto-Cleanup: {Path.GetFileName(folderPath.TrimEnd('/', '\\'))}", async (ct, sp) =>
         {
             var mediaRepo = sp.GetRequiredService<IMediaRepository>();
-            await mediaRepo.MarkMediaMissingUnderPathAsync(folderPath);
+            var missing = await mediaRepo.MarkMediaMissingUnderPathAsync(folderPath);
+            var notifier = sp.GetRequiredService<IClientNotifier>();
+            foreach (var title in missing.TitlesWithRemovedExtras)
+            {
+                await notifier.NotifyMediaItemUpdatedAsync(title);
+            }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveMissingMediaUnder), new { folderPath, libraryId }));
     }
 
@@ -1347,7 +1357,7 @@ public class TaskQueueManager : ITaskQueueManager
         }, dedupeKey: "video-thumbnails:split-sheets", recipe: TaskRecipe.Of(nameof(QueueSplitVideoThumbnailSheets)));
     }
 
-    private static async Task RunFullLibraryWorkflowAsync(IServiceProvider sp, Guid libraryId, string? libraryName, bool forceOverride, DateTime? since, CancellationToken ct = default)
+    internal static async Task RunFullLibraryWorkflowAsync(IServiceProvider sp, Guid libraryId, string? libraryName, bool forceOverride, DateTime? since, CancellationToken ct = default)
     {
         var metadataManager = sp.GetRequiredService<IMetadataManager>();
         var libraryManager = sp.GetRequiredService<ILibraryManager>();
@@ -1373,6 +1383,7 @@ public class TaskQueueManager : ITaskQueueManager
         ct.ThrowIfCancellationRequested();
         progress.Report("Scanning & loading…");
         await libraryManager.ReportUnreachableFoldersAsync(libraryId, ct);
+        await sp.GetRequiredService<IDeletedExtrasManager>().RemoveDeletedExtrasAsync(libraryId, cancellationToken: ct);
         await sp.GetRequiredService<IMediaRepository>().RestoreTrashedTitlesWithFilesAsync(libraryId);
 
         var libraryVm = await libraryManager.GetLibraryByIdAsync(libraryId);

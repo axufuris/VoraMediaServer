@@ -11,6 +11,9 @@ public static class MediaAccessRules
         || access.AllowedTvRatings.Count > 0
         || access.BlockUnratedContent;
 
+    public static bool LimitsAnyTitle(this MediaAccessFilter access) =>
+        access.IsRestricted() || access.AllowedMusicRatings.Count > 0;
+
     public static Expression<Func<MediaItem, bool>> Visible(MediaAccessFilter access)
     {
         Expression<Func<MediaItem, bool>> visible = m => m.MissingSince == null;

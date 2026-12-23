@@ -78,6 +78,23 @@ public class MusicRestrictedAccessEndpointTests : IClassFixture<VoraApiTestFacto
     }
 
     [Fact]
+    public async Task A_song_beyond_the_music_ratings_is_not_found_as_a_title()
+    {
+        var shelf = await SeedMusicAsync();
+        var ct = TestContext.Current.CancellationToken;
+        using var restricted = CleanOnly();
+        using var everything = Everything();
+
+        using var hidden = await restricted.GetAsync($"/api/media/{shelf.ExplicitTrackId}", ct);
+        using var open = await restricted.GetAsync($"/api/media/{shelf.CleanTrackId}", ct);
+        using var shown = await everything.GetAsync($"/api/media/{shelf.ExplicitTrackId}", ct);
+
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        open.StatusCode.Should().Be(shown.StatusCode);
+        shown.StatusCode.Should().NotBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task An_artist_with_nothing_the_profile_can_play_is_not_found()
     {
         var shelf = await SeedMusicAsync();

@@ -1816,7 +1816,7 @@ public partial class MediaRepository : IMediaRepository
         return await _context.MediaParts.AsNoTracking().AnyAsync(p => p.FilePath.StartsWith(prefix));
     }
 
-    public async Task<int> MarkMediaMissingUnderPathAsync(string folderPath)
+    public async Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath)
     {
         var prefix = FolderPrefix(folderPath);
         var paths = await _context.MediaParts
@@ -1826,38 +1826,96 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync();
 
         var missing = 0;
+        var titlesWithRemovedExtras = new List<Guid>();
         foreach (var path in paths)
         {
             if (System.IO.File.Exists(path)) continue;
 
-            await MarkMediaMissingByFilePathAsync(path);
+            if (await MarkMediaMissingByFilePathAsync(path) is Guid title && !titlesWithRemovedExtras.Contains(title))
+            {
+                titlesWithRemovedExtras.Add(title);
+            }
             _context.ChangeTracker.Clear();
             missing++;
         }
 
-        return missing;
+        return new MissingUnderPath(missing, titlesWithRemovedExtras);
+    }
+
+    public Task<List<LocalExtraFile>> GetLocalExtraFilesAsync(Guid libraryId, Guid? titleId = null)
+    {
+        var parts = _context.MediaParts
+            .AsNoTracking()
+            .Where(p => p.MediaExtra != null && p.MediaExtra.MediaItem.LibraryId == libraryId);
+
+        if (titleId is Guid title)
+        {
+            var owners = _context.MediaItems
+                .Where(m => m.Id == title
+                    || (m is Season && ((Season)m).TvShowId == title)
+                    || (m is Episode && _context.Set<Season>().Any(s => s.Id == ((Episode)m).SeasonId && s.TvShowId == title)))
+                .Select(m => m.Id);
+            parts = parts.Where(p => p.MediaExtra != null && owners.Contains(p.MediaExtra.MediaItemId));
+        }
+
+        return parts
+            .OrderBy(p => p.Id)
+            .Select(p => new LocalExtraFile(p.Id, p.FilePath))
+            .ToListAsync();
+    }
+
+    public async Task<List<Guid>> RemoveExtraPartsAsync(IReadOnlyCollection<Guid> partIds)
+    {
+        if (partIds.Count == 0) return [];
+
+        var parts = await _context.MediaParts
+            .Where(p => partIds.Contains(p.Id) && p.MediaExtraId != null)
+            .ToListAsync();
+        if (parts.Count == 0) return [];
+
+        var extraIds = parts.Select(p => p.MediaExtraId).OfType<Guid>().Distinct().ToList();
+        var titles = await _context.MediaExtras
+            .Where(e => extraIds.Contains(e.Id))
+            .Select(e => e.MediaItemId)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToListAsync();
+
+        _context.MediaParts.RemoveRange(parts);
+        await _context.SaveChangesAsync();
+
+        var emptied = await _context.MediaExtras
+            .Where(e => extraIds.Contains(e.Id) && !_context.MediaParts.Any(p => p.MediaExtraId == e.Id))
+            .ToListAsync();
+        if (emptied.Count > 0)
+        {
+            _context.MediaExtras.RemoveRange(emptied);
+            await _context.SaveChangesAsync();
+        }
+
+        return titles;
     }
 
     private static string FolderPrefix(string folderPath) =>
         folderPath.TrimEnd('/', '\\') + System.IO.Path.DirectorySeparatorChar;
 
-    public async Task MarkMediaMissingByFilePathAsync(string filePath)
+    public async Task<Guid?> MarkMediaMissingByFilePathAsync(string filePath)
     {
         // The folder watcher fires this from a "file deleted" event, but on a
         // network share a transient enumeration blip (or an atomic move/rename
         // during an import) can report a deletion for a file that is still there.
         // Re-verify the file is actually gone before dropping the part and
         // trashing the item, so a present file is never soft-deleted.
-        if (System.IO.File.Exists(filePath)) return;
+        if (System.IO.File.Exists(filePath)) return null;
 
         var item = await _context.MediaItems
             .Include(m => m.MediaParts)
             .FirstOrDefaultAsync(m => m.MediaParts.Any(p => p.FilePath == filePath));
 
-        if (item == null) return;
+        if (item == null) return await RemoveExtraFileAsync(filePath);
 
         var partToRemove = item.MediaParts.FirstOrDefault(p => p.FilePath == filePath);
-        if (partToRemove == null) return;
+        if (partToRemove == null) return null;
 
         item.MediaParts.Remove(partToRemove);
         _context.Entry(partToRemove).State = EntityState.Deleted;
@@ -1880,6 +1938,21 @@ public partial class MediaRepository : IMediaRepository
         {
             await RefreshSeriesStateAsync(episode.SeasonId, contentAddedAt: null);
         }
+
+        return null;
+    }
+
+    private async Task<Guid?> RemoveExtraFileAsync(string filePath)
+    {
+        var partIds = await _context.MediaParts
+            .Where(p => p.FilePath == filePath && p.MediaExtraId != null)
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync();
+        if (partIds.Count == 0) return null;
+
+        var titles = await RemoveExtraPartsAsync(partIds);
+        return titles.Count > 0 ? titles[0] : null;
     }
 
     public Task<List<TrashMediaItemVM>> GetMissingMediaAsync() =>
@@ -2279,6 +2352,9 @@ public partial class MediaRepository : IMediaRepository
             .Where(m => m.Id == mediaItemId)
             .Select(m => m.TmdbId)
             .FirstOrDefaultAsync();
+
+    public Task<Guid?> GetExtraOwnerIdAsync(Guid extraId) =>
+        _context.MediaExtras.AsNoTracking().Where(x => x.Id == extraId).Select(x => (Guid?)x.MediaItemId).FirstOrDefaultAsync();
 
     public async Task<HashSet<Guid>> GetAccessibleIdsAsync(IEnumerable<Guid> mediaItemIds, MediaAccessFilter access)
     {
