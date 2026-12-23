@@ -77,3 +77,7 @@ An account limited to some libraries or ratings sees only titles it can open, wh
 - Tokens already issued die at once: `GetUserSecurityStampAsync` filters on `DisabledAt == null`, so the stamp check fails on the next request.
 
 Folded into `ChangesSinceInitial` (`docs/database.md`); every existing account is left on.
+
+## Recording Live TV
+
+*Record Live TV* is set on the account and on each profile, and both count: a profile records only when its account may (or is the server admin) and it is the main profile or has the switch itself (`LiveTvPermissions.CanRecord`). A profile that may not record sees no DVR tab and no Record action on any client. See `docs/iptv-and-dvr.md` → Series recording vs single.
