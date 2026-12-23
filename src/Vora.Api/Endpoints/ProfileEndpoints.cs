@@ -167,6 +167,9 @@ public static class ProfileEndpoints
             .WithName("DeleteProfile")
             .Produces(StatusCodes.Status204NoContent);
 
+        group.MapGet("/profiles/me/live-tv-permissions", GetMyLiveTvPermissionsAsync)
+            .WithName("GetMyLiveTvPermissions")
+            .Produces<LiveTvPermissionsVM>(StatusCodes.Status200OK);
         group.MapGet("/profiles/me/showtimes-location", GetMyShowtimesLocationAsync)
             .WithName("GetMyShowtimesLocation")
             .Produces<ShowtimesLocationDto>(StatusCodes.Status200OK);
@@ -384,6 +387,13 @@ public static class ProfileEndpoints
         if (!profileId.HasValue) return Results.Unauthorized();
         var location = await manager.GetShowtimesLocationAsync(profileId.Value);
         return Results.Ok(new ShowtimesLocationDto { Location = location });
+    }
+
+    private static async Task<IResult> GetMyLiveTvPermissionsAsync(HttpContext ctx, IDvrManager dvr)
+    {
+        var profileId = ctx.User.GetProfileId();
+        if (!profileId.HasValue) return Results.Unauthorized();
+        return Results.Ok(await dvr.GetPermissionsAsync(profileId.Value));
     }
 
     private static async Task<IResult> SaveMyShowtimesLocationAsync(HttpContext ctx, [FromBody] ShowtimesLocationDto body, IUserManager manager)
