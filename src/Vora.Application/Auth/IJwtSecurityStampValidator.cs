@@ -16,63 +16,33 @@ public class JwtSecurityStampValidator(IUserRepository repository, IMemoryCache 
 
     public async Task<bool> IsStampValidAsync(Guid userId, string stamp, Guid? profileId, string? profileStamp)
     {
-        if (string.IsNullOrEmpty(stamp))
+        if (string.IsNullOrEmpty(stamp)) return false;
+
+        var userKey = UserStampCachePrefix + userId.ToString("N");
+        if (!await MatchesAsync(userKey, stamp, () => repository.GetUserSecurityStampAsync(userId))) return false;
+
+        if (profileId is not Guid profile) return true;
+        if (string.IsNullOrEmpty(profileStamp)) return false;
+
+        var profileKey = ProfileStampCachePrefix + profile.ToString("N");
+        return await MatchesAsync(profileKey, profileStamp, () => repository.GetProfileSecurityStampAsync(profile));
+    }
+
+    private async Task<bool> MatchesAsync(string key, string presented, Func<Task<string?>> readCurrent)
+    {
+        if (cache.TryGetValue<string>(key, out var cached) && string.Equals(cached, presented, StringComparison.Ordinal))
         {
+            return true;
+        }
+
+        var current = await readCurrent();
+        if (current is null)
+        {
+            cache.Remove(key);
             return false;
         }
 
-        var currentUserStamp = await GetUserStampAsync(userId);
-        if (currentUserStamp is null || !string.Equals(currentUserStamp, stamp, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        if (profileId.HasValue)
-        {
-            if (string.IsNullOrEmpty(profileStamp))
-            {
-                return false;
-            }
-
-            var currentProfileStamp = await GetProfileStampAsync(profileId.Value);
-            if (currentProfileStamp is null || !string.Equals(currentProfileStamp, profileStamp, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private async Task<string?> GetUserStampAsync(Guid userId)
-    {
-        var key = UserStampCachePrefix + userId.ToString("N");
-        if (cache.TryGetValue<string>(key, out var cached) && cached is not null)
-        {
-            return cached;
-        }
-
-        var stamp = await repository.GetUserSecurityStampAsync(userId);
-        if (stamp is not null)
-        {
-            cache.Set(key, stamp, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = CacheLifetime });
-        }
-        return stamp;
-    }
-
-    private async Task<string?> GetProfileStampAsync(Guid profileId)
-    {
-        var key = ProfileStampCachePrefix + profileId.ToString("N");
-        if (cache.TryGetValue<string>(key, out var cached) && cached is not null)
-        {
-            return cached;
-        }
-
-        var stamp = await repository.GetProfileSecurityStampAsync(profileId);
-        if (stamp is not null)
-        {
-            cache.Set(key, stamp, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = CacheLifetime });
-        }
-        return stamp;
+        cache.Set(key, current, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = CacheLifetime });
+        return string.Equals(current, presented, StringComparison.Ordinal);
     }
 }

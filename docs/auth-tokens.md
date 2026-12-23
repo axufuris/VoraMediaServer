@@ -18,7 +18,7 @@ Signing: `Jwt:SecretKey` (env `Jwt__SecretKey`), `Jwt:Issuer` and `Jwt:Audience`
 
 ## What makes a valid token
 
-The bearer handler checks signature, issuer, audience and lifetime. Then every request compares the token's `stamp` with the account's current `User.SecurityStamp` and, for a profile token, `profileStamp` with `UserProfile.SecurityStamp`. A mismatch or a missing stamp is a 401. Both stamps are cached in memory for 30 seconds. SignalR (`/hubs/Vora`) accepts the token as the `access_token` query parameter.
+The bearer handler checks signature, issuer, audience and lifetime. Then every request compares the token's `stamp` with the account's current `User.SecurityStamp` and, for a profile token, `profileStamp` with `UserProfile.SecurityStamp`. A mismatch or a missing stamp is a 401. Both stamps are cached in memory for 30 seconds; a token whose stamp differs from the cached one is checked against the database before it is refused (`JwtSecurityStampValidator`), so a token signed in after a password change works at once. SignalR (`/hubs/Vora`) accepts the token as the `access_token` query parameter.
 
 The stamps rotate, so every token and refresh token of that account or profile dies:
 
