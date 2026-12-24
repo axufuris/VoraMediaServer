@@ -24,6 +24,7 @@ const user = (id: string, overrides: Partial<UserVM> = {}): UserVM => ({
     canAddCustomPodcastFeeds: false,
     canUseDiscover: true,
     canUseReleaseCalendar: true,
+    canSearchSubtitles: true,
     hasPassword: true,
     signInProviders: [],
     profiles: [],
@@ -111,6 +112,11 @@ describe('featureLabels', () => {
     it('names Discover and the release calendar only when the account has lost them', () => {
         expect(featureLabels(user('a', { canUseDiscover: false, canUseReleaseCalendar: false }), true)).toEqual(['No Discover', 'No calendar']);
         expect(featureLabels(user('b', { canUseReleaseCalendar: false }), true)).toEqual(['No calendar']);
+    });
+
+    it('names subtitle downloads only when the account has lost them', () => {
+        expect(featureLabels(user('a', { canSearchSubtitles: false }), true)).toEqual(['No subtitle downloads']);
+        expect(featureLabels(user('b'), true)).toEqual([]);
     });
 
     it('leaves out Live TV and DVR on a server with no channel list', () => {

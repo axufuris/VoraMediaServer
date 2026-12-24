@@ -51,6 +51,7 @@ const template = (id: string, name: string, isDefault = false): AccessTemplateVM
     canAddCustomPodcastFeeds: false,
     canUseDiscover: true,
     canUseReleaseCalendar: true,
+    canSearchSubtitles: true,
 });
 
 const family = template('t-family', 'Family', true);

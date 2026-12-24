@@ -3,7 +3,7 @@ import type { LibrarySummary } from '../../../api/Media/libraryService';
 import type { UserVM } from '../../../api/Users/userService';
 
 // What a new account gets when no template applies: every library and channel list,
-// Discover and the release calendar, nothing else. The server builds the same in AuthManager.BuildUser.
+// Discover, the release calendar and subtitle downloads, nothing else. The server builds the same in AuthManager.BuildUser.
 export const NEW_ACCOUNT_GRANT: AccessGrant = {
     hasAllLibraryAccess: true,
     allowedLibraryIds: [],
@@ -18,6 +18,7 @@ export const NEW_ACCOUNT_GRANT: AccessGrant = {
     canAddCustomPodcastFeeds: false,
     canUseDiscover: true,
     canUseReleaseCalendar: true,
+    canSearchSubtitles: true,
 };
 
 export function grantOf(source: AccessGrant): AccessGrant {
@@ -35,6 +36,7 @@ export function grantOf(source: AccessGrant): AccessGrant {
         canAddCustomPodcastFeeds: source.canAddCustomPodcastFeeds,
         canUseDiscover: source.canUseDiscover,
         canUseReleaseCalendar: source.canUseReleaseCalendar,
+        canSearchSubtitles: source.canSearchSubtitles,
     };
 }
 

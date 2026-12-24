@@ -4172,6 +4172,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("CanRequestMedia")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("CanSearchSubtitles")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("CanTimeshiftIptv")
                         .HasColumnType("boolean");
 
@@ -4904,6 +4907,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRequestMedia")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanSearchSubtitles")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanTimeshiftIptv")

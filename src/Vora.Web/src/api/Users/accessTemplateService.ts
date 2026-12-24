@@ -16,6 +16,7 @@ export interface AccessGrant {
     canAddCustomPodcastFeeds: boolean;
     canUseDiscover: boolean;
     canUseReleaseCalendar: boolean;
+    canSearchSubtitles: boolean;
 }
 
 export interface AccessTemplateVM extends AccessGrant {

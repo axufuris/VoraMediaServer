@@ -148,6 +148,7 @@ public static class SettingsEndpoints
         {
             flags.Discover &= user.CanUseDiscover();
             flags.ReleaseCalendar &= user.CanUseReleaseCalendar();
+            flags.SubtitleSearch &= user.CanSearchSubtitles();
         }
 
         return Results.Ok(flags);
