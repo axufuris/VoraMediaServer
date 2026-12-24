@@ -577,9 +577,9 @@ public static class MusicEndpoints
         }
     }
 
-    private static async Task<IResult> GetTrackLyricsAsync(Guid trackId, ClaimsPrincipal user, IMusicManager manager, CancellationToken cancellationToken)
+    private static async Task<IResult> GetTrackLyricsAsync(Guid trackId, ClaimsPrincipal user, ILyricsManager lyricsManager, CancellationToken cancellationToken)
     {
-        var lyrics = await manager.GetTrackLyricsAsync(trackId, user.GetMusicAccessFilter(), cancellationToken);
+        var lyrics = await lyricsManager.GetTrackLyricsAsync(trackId, user.GetMusicAccessFilter(), cancellationToken);
         if (lyrics == null) return Results.NotFound();
         return Results.Ok(new TrackLyricsVM
         {

@@ -606,6 +606,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMediaManager, MediaManager>();
         services.AddScoped<IDeletedExtrasManager, DeletedExtrasManager>();
         services.AddScoped<IMusicManager, MusicManager>();
+        services.AddScoped<ILyricsManager, LyricsManager>();
+        services.AddSingleton<ILocalLyricsReader, Vora.Plugins.Providers.Local.LocalLyricsReader>();
         services.AddScoped<IRecentlyPlayedManager, RecentlyPlayedManager>();
         services.AddScoped<IListeningNowManager, ListeningNowManager>();
         services.AddScoped<IMusicResumeManager, MusicResumeManager>();

@@ -55,8 +55,6 @@ public interface IMusicManager
     Task<SetMusicRatingResult> SetAlbumRatingAsync(Guid profileId, Guid albumId, decimal? rating, bool isAdmin, MusicAccessFilter access);
     Task<SetMusicRatingResult> SetArtistRatingAsync(Guid profileId, Guid artistId, decimal? rating, bool isAdmin, MusicAccessFilter access);
 
-    Task<LyricsResult?> GetTrackLyricsAsync(Guid trackId, MusicAccessFilter access, CancellationToken cancellationToken);
-
     Task<RecordPlayOutcome> RecordTrackPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicAccessFilter access, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null);
     Task UpdateNowPlayingAsync(Guid profileId, Guid trackId, MusicAccessFilter access, CancellationToken cancellationToken);
     Task<List<ArtistTrackVM>> GetRecentlyPlayedAsync(Guid profileId, MusicAccessFilter access, int limit);
@@ -108,20 +106,18 @@ public class MusicManager : IMusicManager
     private readonly IMusicRepository _repository;
     private readonly IUserRepository _userRepository;
     private readonly IEnumerable<IMusicArtworkProvider> _artworkProviders;
-    private readonly IEnumerable<ILyricsProvider> _lyricsProviders;
     private readonly IMusicDataSources _sources;
     private readonly IClientNotifier _notifier;
     private readonly Vora.Plugins.Interfaces.ITaskProgressReporter _progress;
     private readonly ILogger<MusicManager> _logger;
     private readonly string _artworkBasePath;
 
-    public MusicManager(IMusicRepository repository, IUserRepository userRepository, IEnumerable<IMusicArtworkProvider> artworkProviders, IEnumerable<ILyricsProvider> lyricsProviders, IMusicDataSources sources, IClientNotifier notifier, IOptions<StoragePathsOptions> storagePaths, Vora.Plugins.Interfaces.ITaskProgressReporter progress, ILogger<MusicManager> logger)
+    public MusicManager(IMusicRepository repository, IUserRepository userRepository, IEnumerable<IMusicArtworkProvider> artworkProviders, IMusicDataSources sources, IClientNotifier notifier, IOptions<StoragePathsOptions> storagePaths, Vora.Plugins.Interfaces.ITaskProgressReporter progress, ILogger<MusicManager> logger)
     {
         _progress = progress;
         _repository = repository;
         _userRepository = userRepository;
         _artworkProviders = artworkProviders;
-        _lyricsProviders = lyricsProviders;
         _sources = sources;
         _notifier = notifier;
         _logger = logger;
@@ -1176,44 +1172,6 @@ public class MusicManager : IMusicManager
         PopularitySource = t.PopularitySource,
         GlobalPlays = t.GlobalPlays
     };
-
-    public async Task<LyricsResult?> GetTrackLyricsAsync(Guid trackId, MusicAccessFilter access, CancellationToken cancellationToken)
-    {
-        var track = await _repository.GetTrackByIdAsync(trackId, access);
-        if (track == null) return null;
-
-        Domain.Entities.Media.Album? album = null;
-        if (track.AlbumId.HasValue)
-        {
-            album = await _repository.GetAlbumByIdAsync(track.AlbumId.Value, MusicAccessFilter.Unrestricted);
-        }
-
-        var artistName = album?.Artist?.Name ?? string.Empty;
-        var albumTitle = album?.Title;
-        var trackTitle = track.Title;
-        var duration = track.DurationSeconds;
-
-        if (string.IsNullOrWhiteSpace(artistName) || string.IsNullOrWhiteSpace(trackTitle)) return null;
-
-        var orderedProviders = _lyricsProviders
-            .OrderBy(p => string.Equals(p.ProviderName, "LRClib", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-            .ThenBy(p => p.ProviderName, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var provider in orderedProviders)
-        {
-            try
-            {
-                var result = await provider.GetLyricsAsync(artistName, trackTitle, albumTitle, duration, cancellationToken);
-                if (result != null && result.HasAnyLyrics) return result;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Lyrics provider {Provider} failed for {Artist} / {Track}", provider.ProviderName, artistName, trackTitle);
-            }
-        }
-
-        return null;
-    }
 
     private static List<MusicArtworkResult> MergeAndDedupe(IEnumerable<IReadOnlyList<MusicArtworkResult>> results)
     {

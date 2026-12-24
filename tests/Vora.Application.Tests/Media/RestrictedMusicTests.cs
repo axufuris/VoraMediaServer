@@ -49,7 +49,6 @@ public class RestrictedMusicTests
         _music,
         Substitute.For<IUserRepository>(),
         Array.Empty<IMusicArtworkProvider>(),
-        Array.Empty<ILyricsProvider>(),
         MusicDataSourcesFixture.None(),
         Substitute.For<IClientNotifier>(),
         Options.Create(new StoragePathsOptions()),
