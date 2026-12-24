@@ -227,7 +227,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                         <h2 className="text-xl font-bold text-[var(--vora-text-secondary)] mb-4 flex items-center gap-2">
                             <span className="text-[var(--vora-accent-text)]">⚙</span> Smart Playlists
                         </h2>
-                        <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-8 gap-4">
+                        <MediaGrid>
                             {visibleSmart.map(sp => (
                                 <SmartPlaylistTile
                                     key={sp.id}
@@ -235,7 +235,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                                     onOpen={() => open('SmartPlaylist', sp.id)}
                                 />
                             ))}
-                        </div>
+                        </MediaGrid>
                     </div>
                 )}
 
@@ -342,28 +342,29 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
 // One smart playlist tile, for your own and for other people's shared ones. Its
 // markup used to be written inline in the page; the Shared tab would have been
 // the second copy.
-function SmartPlaylistTile({ playlist: sp, onOpen }: { playlist: SmartPlaylistSummaryVM; onOpen: () => void }) {
-    const grad = sp.mediaType === 'Music'
-        ? 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-accent-500)_70%,var(--vora-bg-canvas)),var(--vora-bg-sunken))]'
-        : sp.mediaType === 'Movies'
-            ? 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-info-500)_70%,var(--vora-bg-canvas)),var(--vora-bg-sunken))]'
-            : 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-warning-500)_65%,var(--vora-bg-canvas)),color-mix(in_srgb,var(--vora-danger-500)_35%,var(--vora-bg-sunken)))]';
-    const unit = sp.mediaType === 'Shows' ? 'episodes' : sp.mediaType === 'Movies' ? 'movies' : 'tracks';
-
+function SmartRulesIcon() {
     return (
-        <button type="button" onClick={onOpen} className="group text-left cursor-pointer" title={sp.name}>
-            <div className={`w-full aspect-square rounded ${grad} border border-[var(--vora-border-subtle)] group-hover:border-[var(--vora-accent-500)] transition-all overflow-hidden mb-2 relative`}>
-                {sp.artworkUrl ? <img src={sp.artworkUrl} alt="" className="w-full h-full object-cover opacity-70" /> : <div className="absolute inset-0 flex items-center justify-center text-5xl text-[var(--vora-text-primary)]/50">⚙</div>}
-                <div className="absolute top-2 right-2 px-2 py-0.5 text-[10px] uppercase tracking-widest font-bold rounded bg-[color-mix(in_srgb,var(--vora-accent-500)_30%,transparent)] text-[var(--vora-text-primary)] border border-[color-mix(in_srgb,var(--vora-accent-500)_40%,transparent)]">{sp.mediaType}</div>
-            </div>
-            <div className="text-sm font-bold text-[var(--vora-text-secondary)] truncate" title={sp.name}>{sp.name}</div>
-            <div className="text-xs text-[var(--vora-text-muted)]">
-                {sp.trackCount} {unit}{sp.isOwner && sp.isShared ? ' · Shared' : ''}
-            </div>
-            {!sp.isOwner && sp.ownerName && (
-                <div className="text-xs text-[var(--vora-text-muted)] truncate">by {sp.ownerName}</div>
-            )}
-        </button>
+        <svg viewBox="0 0 24 24" className="h-full w-full" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+            <circle cx="9" cy="6" r="2" fill="currentColor" />
+            <circle cx="15" cy="12" r="2" fill="currentColor" />
+            <circle cx="7" cy="18" r="2" fill="currentColor" />
+        </svg>
+    );
+}
+
+function SmartPlaylistTile({ playlist: sp, onOpen }: { playlist: SmartPlaylistSummaryVM; onOpen: () => void }) {
+    return (
+        <MediaCard
+            item={{ type: 'Playlist', title: sp.name, itemCount: sp.trackCount, mediaTypeLabel: sp.mediaType, sharedByYou: sp.isOwner && sp.isShared, ownerName: sp.isOwner ? undefined : sp.ownerName }}
+            shape="square"
+            imageUrl={sp.artworkUrl}
+            placeholderIcon={<SmartRulesIcon />}
+            onClick={onOpen}
+            fill
+        />
     );
 }
 
@@ -401,9 +402,9 @@ function SharedPlaylists({ manual, smart, openManual, openSmart }: SharedPlaylis
             {smart.length > 0 && (
                 <div className="mb-10">
                     <h2 className="text-xl font-bold text-[var(--vora-text-secondary)] mb-4">Smart Playlists</h2>
-                    <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-8 gap-4">
+                    <MediaGrid>
                         {smart.map(sp => <SmartPlaylistTile key={sp.id} playlist={sp} onOpen={() => openSmart(sp.id)} />)}
-                    </div>
+                    </MediaGrid>
                 </div>
             )}
 
