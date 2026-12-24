@@ -22,7 +22,7 @@ public interface IUserManager
     Task<bool> IsMainProfileAsync(Guid accountId, Guid profileId);
     Task UpdateOwnProfileDetailsAsync(Guid profileId, string name, string? imageUrl, string? pin);
     Task<bool> AccountOwnsProfileAsync(Guid accountId, Guid profileId);
-    Task UpdateUserAccessAsync(Guid userId, bool hasAllLibraryAccess, List<Guid> allowedLibraries, bool canRequest, AccountRequestApproval? requestApproval, bool legacyAutoApprove, bool enableAiRecommendations, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, bool canRecordLiveTv, long dvrStorageQuotaBytes, bool canTimeshiftIptv, bool canAddCustomPodcastFeeds);
+    Task UpdateUserAccessAsync(Guid userId, bool hasAllLibraryAccess, List<Guid> allowedLibraries, bool canRequest, AccountRequestApproval? requestApproval, bool legacyAutoApprove, bool enableAiRecommendations, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, bool canRecordLiveTv, long dvrStorageQuotaBytes, bool canTimeshiftIptv, bool canAddCustomPodcastFeeds, bool canUseDiscover, bool canUseReleaseCalendar);
     Task<(List<UserProfileHistoryDto> Data, int Total)> GetUserPlayHistoryAsync(Guid userId, Guid? profileId, int page, int pageSize, string search, string typeFilter);
 
     Task<string?> GetProfileDeviceNavPrefsAsync(Guid profileId, string deviceId);
@@ -273,7 +273,9 @@ public class UserManager(
         bool canRecordLiveTv,
         long dvrStorageQuotaBytes,
         bool canTimeshiftIptv,
-        bool canAddCustomPodcastFeeds)
+        bool canAddCustomPodcastFeeds,
+        bool canUseDiscover,
+        bool canUseReleaseCalendar)
     {
         var user = await repository.GetUserByIdAsync(userId)
             ?? throw new InvalidOperationException("User not found.");
@@ -300,6 +302,8 @@ public class UserManager(
         user.DvrStorageQuotaBytes = dvrStorageQuotaBytes;
         user.CanTimeshiftIptv = user.IsAdmin || canTimeshiftIptv;
         user.CanAddCustomPodcastFeeds = user.IsAdmin || canAddCustomPodcastFeeds;
+        user.CanUseDiscover = user.IsAdmin || canUseDiscover;
+        user.CanUseReleaseCalendar = user.IsAdmin || canUseReleaseCalendar;
         user.AccessTemplateId = null;
         user.SecurityStamp = Guid.NewGuid().ToString("N");
 
