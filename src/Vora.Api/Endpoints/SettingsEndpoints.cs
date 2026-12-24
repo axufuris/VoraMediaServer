@@ -144,6 +144,12 @@ public static class SettingsEndpoints
             flags.InternetRadio &= radio;
         }
 
+        if (!user.IsAdmin())
+        {
+            flags.Discover &= user.CanUseDiscover();
+            flags.ReleaseCalendar &= user.CanUseReleaseCalendar();
+        }
+
         return Results.Ok(flags);
     }
 

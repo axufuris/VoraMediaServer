@@ -36,7 +36,8 @@ internal static class JwtTestHelpers
         string accountStamp = "test-account-stamp",
         string profileStamp = "test-profile-stamp",
         IEnumerable<string>? allowedMusicRatings = null,
-        IEnumerable<Guid>? allowedLibraryIds = null)
+        IEnumerable<Guid>? allowedLibraryIds = null,
+        IEnumerable<Claim>? extraClaims = null)
     {
         var claims = new List<Claim>
         {
@@ -51,6 +52,7 @@ internal static class JwtTestHelpers
         };
         claims.AddRange((allowedMusicRatings ?? []).Select(r => new Claim("allowedMusicRating", r)));
         claims.AddRange((allowedLibraryIds ?? []).Select(id => new Claim("allowedLibrary", id.ToString())));
+        claims.AddRange(extraClaims ?? []);
         return Build(claims);
     }
 

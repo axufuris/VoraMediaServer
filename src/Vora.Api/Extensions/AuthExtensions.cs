@@ -134,6 +134,13 @@ public static class AuthExtensions
         return claim != null && bool.TryParse(claim.Value, out var value) && value;
     }
 
+    public static bool CanUseDiscover(this ClaimsPrincipal user) => !DeniedBy(user, "canUseDiscover");
+
+    public static bool CanUseReleaseCalendar(this ClaimsPrincipal user) => !DeniedBy(user, "canUseReleaseCalendar");
+
+    private static bool DeniedBy(ClaimsPrincipal user, string claimType) =>
+        user.FindFirst(claimType) is { } claim && bool.TryParse(claim.Value, out var value) && !value;
+
     public static bool IsAdmin(this ClaimsPrincipal user)
     {
         var claim = user.FindFirst("isAdmin");

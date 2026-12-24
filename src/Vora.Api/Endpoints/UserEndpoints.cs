@@ -30,6 +30,8 @@ public class UpdateUserAccessDto
     public long DvrStorageQuotaBytes { get; set; }
     public bool CanTimeshiftIptv { get; set; }
     public bool CanAddCustomPodcastFeeds { get; set; }
+    public bool CanUseDiscover { get; set; } = true;
+    public bool CanUseReleaseCalendar { get; set; } = true;
 }
 
 public class SetAccountPasswordDto
@@ -255,7 +257,9 @@ public static class UserEndpoints
             request.CanRecordLiveTv,
             request.DvrStorageQuotaBytes,
             request.CanTimeshiftIptv,
-            request.CanAddCustomPodcastFeeds);
+            request.CanAddCustomPodcastFeeds,
+            request.CanUseDiscover,
+            request.CanUseReleaseCalendar);
         return Results.NoContent();
     }
 }
