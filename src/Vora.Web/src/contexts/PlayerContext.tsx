@@ -21,6 +21,7 @@ import {
 import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlaybackTransport';
 import { useMusicResumeSaver } from './useMusicResumeSaver';
 import { useMediaSession } from './useMediaSession';
+import { SleepTimerContext, useSleepTimerState } from './useSleepTimer';
 import type { EngineSnapshot, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 interface PendingPlay {
@@ -80,6 +81,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const isPlayingRef = useRef(false);
     useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+
+    const stopForSleep = useCallback(() => {
+        const video = videoRef.current;
+        if (video && !video.paused) {
+            video.pause();
+            return true;
+        }
+        return !isPlayingRef.current;
+    }, []);
+    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer } = useSleepTimerState({
+        isMusic: currentMedia?.playbackContextType === 'Music',
+        stopPlayback: stopForSleep,
+    });
 
     const [queue, setQueue] = useState<PlayableMedia[]>([]);
     const [queueIndex, setQueueIndex] = useState(0);
@@ -285,6 +299,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             try { gain.gain.cancelScheduledValues(audioContextRef.current.currentTime); gain.gain.value = 1; } catch { /* ignore */ }
             return;
         }
+        if (stopsAtTrackEnd) {
+            if (fadingOutRef.current) {
+                fadingOutRef.current = false;
+                try { gain.gain.cancelScheduledValues(audioContextRef.current.currentTime); gain.gain.value = 1; } catch { /* ignore */ }
+            }
+            return;
+        }
         const crossfade = crossfadeStore.get();
         if (crossfade <= 0 || duration <= 0) return;
         const remaining = duration - currentTime;
@@ -303,7 +324,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             gain.gain.setValueAtTime(gain.gain.value, now);
             gain.gain.linearRampToValueAtTime(0.01, now + remaining);
         } catch { /* ignore */ }
-    }, [currentTime, duration, queue, queueIndex, currentMedia?.playbackContextType]);
+    }, [currentTime, duration, queue, queueIndex, currentMedia?.playbackContextType, stopsAtTrackEnd]);
 
     useEffect(() => {
         fadingOutRef.current = false;
@@ -476,6 +497,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 pending.completed = true;
                 flushPendingPlay();
             }
+            if (stopsAtTrackEndRef.current) {
+                cancelSleepTimer();
+                return;
+            }
             const q = queueRef.current;
             const idx = queueIndexRef.current;
             const mode = repeatModeRef.current;
@@ -520,7 +545,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // element re-mounts when it changes (e.g. a quality switch starts a new
         // session). Re-run so these listeners bind to the new element — otherwise
         // timeupdate/duration stop updating and the scrubber freezes at 0:00.
-    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay]);
+    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay, cancelSleepTimer, stopsAtTrackEndRef]);
 
     useEffect(() => {
         if (!sessionId) return;
@@ -1026,7 +1051,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         <PlayerContext.Provider value={contextValue}>
             <PlayerTimeContext.Provider value={timeValue}>
                 <PlaybackTransportContext.Provider value={transportHost}>
-                    {children}
+                    <SleepTimerContext.Provider value={sleepTimerValue}>
+                        {children}
+                    </SleepTimerContext.Provider>
                 </PlaybackTransportContext.Provider>
                 <audio ref={preloadAudioRef} preload="auto" style={{ display: 'none' }} muted />
 

@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useSpatialNavigation } from '../../../hooks/useSpatialNavigation';
 import { usePlayerKeyboard } from '../Controls/usePlayerKeyboard';
 import PlayerKeyIndicator from '../Controls/PlayerKeyIndicator';
+import { useElementHeight } from '../useElementHeight';
 
 // The player's keys on an audio screen. Space plays and pauses; Shift with
 // Left/Right seeks and Shift with Up/Down changes the volume, because the plain
@@ -53,6 +54,8 @@ export function NowPlayingShell({
     playerKeys,
 }: NowPlayingShellProps) {
     const screenRef = useRef<HTMLDivElement>(null);
+    const [controlsRef, controlsHeight] = useElementHeight<HTMLDivElement>();
+    const controlsStyle: CSSProperties & Record<'--now-playing-controls-h', string> = { '--now-playing-controls-h': `${controlsHeight}px` };
 
     useSpatialNavigation(screenRef, true);
 
@@ -138,7 +141,7 @@ export function NowPlayingShell({
                 {children}
             </div>
 
-            <div className="relative z-10 shrink-0 px-8 pb-7 pt-2 max-md:px-4 max-md:pb-5">
+            <div ref={controlsRef} style={controlsStyle} className="relative z-10 shrink-0 px-8 pb-7 pt-2 max-md:px-4 max-md:pb-5">
                 {controls}
             </div>
 

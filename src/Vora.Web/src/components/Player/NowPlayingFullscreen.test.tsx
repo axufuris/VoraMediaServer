@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import NowPlayingFullscreen from './NowPlayingFullscreen';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
+import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
 import type { LyricsVM, TrackInfoVM } from '../../api/Music/musicService';
 
 const getTrackLyrics = vi.fn<(trackId: string, serverId?: string) => Promise<LyricsVM | null>>();
@@ -92,13 +93,17 @@ const player = (overrides: Partial<PlayerContextType> = {}): PlayerContextType =
     ...overrides,
 });
 
-const renderScreen = (value: PlayerContextType) => render(
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+
+const renderScreen = (value: PlayerContextType, sleep: SleepTimerContextType = noSleepTimer) => render(
     <MemoryRouter>
         <PlayerContext.Provider value={value}>
             <PlayerTimeContext.Provider value={{ currentTime: 30, duration: 191 }}>
-                <div data-vora-client="">
-                    <NowPlayingFullscreen />
-                </div>
+                <SleepTimerContext.Provider value={sleep}>
+                    <div data-vora-client="">
+                        <NowPlayingFullscreen />
+                    </div>
+                </SleepTimerContext.Provider>
             </PlayerTimeContext.Provider>
         </PlayerContext.Provider>
     </MemoryRouter>,
@@ -180,6 +185,37 @@ describe('music now playing', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
 
         expect(document.getElementById('now-playing-audio-settings')).not.toBeNull();
+    });
+
+    it('starts a sleep timer from the audio settings', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const startSleepTimer = vi.fn();
+        renderScreen(player(), { sleepTimer: null, startSleepTimer, cancelSleepTimer: vi.fn() });
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+
+        const picker = screen.getByRole('group', { name: 'Sleep timer' });
+        expect(within(picker).getByText('Sleep timer: Off')).toBeInTheDocument();
+        expect(within(picker).getAllByRole('button').map(button => button.textContent)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current track']);
+
+        fireEvent.click(within(picker).getByRole('button', { name: '30 minutes' }));
+        fireEvent.click(within(picker).getByRole('button', { name: 'End of current track' }));
+        expect(startSleepTimer.mock.calls).toEqual([[30], ['endOfTrack']]);
+    });
+
+    it('shows the time left and turns the sleep timer off when its choice is pressed again', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const cancelSleepTimer = vi.fn();
+        const startSleepTimer = vi.fn();
+        renderScreen(player(), { sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 11.5 * 60_000 }, startSleepTimer, cancelSleepTimer });
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+
+        expect(screen.getByText('Sleep timer: 12 min left')).toBeInTheDocument();
+        const picked = screen.getByRole('button', { name: '30 minutes' });
+        expect(picked).toHaveAttribute('aria-pressed', 'true');
+
+        fireEvent.click(picked);
+        expect(cancelSleepTimer).toHaveBeenCalledTimes(1);
+        expect(startSleepTimer).not.toHaveBeenCalled();
     });
 
     it('minimizes on Escape', () => {
