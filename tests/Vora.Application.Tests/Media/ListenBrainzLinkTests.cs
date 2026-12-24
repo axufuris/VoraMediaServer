@@ -34,7 +34,6 @@ public class ListenBrainzLinkTests
             _music,
             _users,
             Array.Empty<IMusicArtworkProvider>(),
-            Array.Empty<ILyricsProvider>(),
             _sources,
             Substitute.For<IClientNotifier>(),
             Options.Create(new StoragePathsOptions()),

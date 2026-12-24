@@ -85,7 +85,7 @@ Surfaced through `/api/music/recommendations/mixes`, rendered in the Music tab "
 
 ## Lyrics
 
-`ILyricsProvider` is a Vora plugin. Implementations: `LrcLibLyricsProvider` (primary, free), `GeniusLyricsProvider` (fallback). `MusicManager.GetTrackLyricsAsync` tries embedded → external `.lrc` file → providers in registration order. Returns `LyricsResult` with `PlainLyrics`, `SyncedLyrics`, `IsSynced`. Surfaced in `NowPlayingFullscreen`. The For You song rows (Because you played, Recently Played) show each song's listeners (ListenBrainz or Last.fm, with that service's mark) under it, as Recently Added shows album plays; `MusicManager.MapArtistTracksWithLikesAsync` and `MusicRecommendationManager.MapArtistTrack` carry `GlobalListeners` / `GlobalPlays` / `PopularitySource`.
+Where a song's lyrics come from (a `.lrc` file beside it, its tags, then LRCLIB and Genius, asked by the song's own artist on a compilation) is in [`lyrics.md`](lyrics.md). They are shown in `NowPlayingFullscreen`. The For You song rows (Because you played, Recently Played) show each song's listeners (ListenBrainz or Last.fm, with that service's mark) under it, as Recently Added shows album plays; `MusicManager.MapArtistTracksWithLikesAsync` and `MusicRecommendationManager.MapArtistTrack` carry `GlobalListeners` / `GlobalPlays` / `PopularitySource`.
 
 ## Listening data and scrobbling
 
