@@ -160,6 +160,13 @@ That makes the common add-a-season case self-heal. By hand, a library's Manage p
 
 `IMediaIngestionService.EnsureMovieAsync` must not create a second `MediaItem` for a movie that's already in the library under a differently-cased or metadata-rewritten title. It resolves an existing item by **external id**, then **normalized title + year**, skipping a film whose stored ids contradict the file's. The full order, the movie-folder fallback for file names without a year, and the repair pass that takes another film's file off a movie are in [`movie-file-names.md`](movie-file-names.md).
 
+### A file's resolution
+
+`MediaPart.Resolution` is the resolution in the file name (`480p`, `720p`, `1080p`, `4k`, `2160p`), and for a name without one, the measured size of the main video track (`PartResolution.Of`): `John Wick (2014).mkv` once had no resolution at all, so its poster lost the badge. The measured one goes by `OutputSize.HeightClass`, so a 1920x800 film is 1080p, and a picture under about 400 lines gets none.
+
+- **File analysis** sets it after a probe (`RunFileAnalysisAsync`), so a file replaced by another resolution under the same name follows. A change clears `LastOverlayGeneratedAt`, and the overlay step after the analysis redraws the poster.
+- **At every start** `FillInMissingResolutionsAsync` gives it to files scanned before this, picks the edition of the best file again and queues Generate Poster Overlays for libraries with a poster to redraw. A file analyzed before Vora stored picture sizes is marked for analysis instead, and its library's next scan reads it. After that there is nothing left to do.
+
 ### Editions live on the part
 
 Each `MediaPart` carries its own `Edition` (Director's Cut, IMAX, …), parsed from the filename during ingest. `AddMediaPartAsync` sets `part.Edition` and calls `SyncItemEditionFromPartsAsync`, which denormalizes `MediaItem.Edition` from the **best (highest-resolution) part** for display/sort. Adding a part also clears `MediaItem.LastOverlayGeneratedAt` (so the poster overlay regenerates against the new best part — see `docs/artwork-image-cache.md`) and `MediaItem.MissingSince` (a re-added file un-trashes the item). At play time the client picks a part through the "Version" selector; the choice flows as `StartStreamRequest.MediaPartId` → `BestPathDecisionManager` → `StreamSession.MediaPartId`.

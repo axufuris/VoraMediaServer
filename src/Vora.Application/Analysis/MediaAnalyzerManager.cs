@@ -289,6 +289,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var markersStale = false;
         var timelineChanged = false;
         var thumbnailsStale = false;
+        var resolutionChanged = false;
 
         foreach (var part in item.MediaParts)
         {
@@ -305,6 +306,13 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
 
             var incomingVideo = analysis.VideoTracks.Select(v => new MediaVideoTrack
             { StreamIndex = v.StreamIndex, Codec = v.Codec, CodecTag = v.CodecTag, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
+
+            var resolution = PartResolution.Of(part.FilePath, incomingVideo) ?? part.Resolution;
+            if (resolution != part.Resolution)
+            {
+                part.Resolution = resolution;
+                resolutionChanged = true;
+            }
 
             var probedBefore = part.LastAnalyzedAt != null || part.Duration != null;
             if (probedBefore && PartTimeline.Unchanged(part, analysis.Duration, incomingVideo))
@@ -354,7 +362,10 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
         if (thumbnailsStale) item.VideoThumbnailSpriteVersion = null;
 
+        if (resolutionChanged) item.LastOverlayGeneratedAt = null;
+
         await _mediaRepository.UpdateMediaItemAsync(item);
+        if (resolutionChanged && item.MediaParts.Count > 1) await _mediaRepository.SyncItemEditionFromPartsAsync(item.Id);
 
         await _notifier.NotifyMediaAnalysisUpdatedAsync(mediaItemId);
         return probed;
