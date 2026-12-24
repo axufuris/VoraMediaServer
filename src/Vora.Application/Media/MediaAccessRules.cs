@@ -33,24 +33,48 @@ public static class MediaAccessRules
         var restrictMusic = allowedMusicRatings.Count > 0;
         if (!restrictMovies && !restrictTv && !restrictMusic && !blockUnrated) return visible;
 
-        return visible.And(m =>
-            (m is Movie && (m.ContentRating != null ? !restrictMovies || allowedMovieRatings.Contains(m.ContentRating ?? string.Empty) : !blockUnrated)) ||
-            (m is TvShow && (m.ContentRating != null ? !restrictTv || allowedTvRatings.Contains(m.ContentRating ?? string.Empty) : !blockUnrated)) ||
-            (m is Season && (((Season)m).ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Season)m).ContentRating ?? string.Empty) :
-                            ((Season)m).TvShow.ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Season)m).TvShow.ContentRating ?? string.Empty) : !blockUnrated)) ||
-            (m is Episode && (((Episode)m).ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Episode)m).ContentRating ?? string.Empty) :
-                             ((Episode)m).Season.ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Episode)m).Season.ContentRating ?? string.Empty) :
-                             ((Episode)m).Season.TvShow.ContentRating != null ? !restrictTv || allowedTvRatings.Contains(((Episode)m).Season.TvShow.ContentRating ?? string.Empty) : !blockUnrated)) ||
-            (m is Track && (m.ContentRating != null ? !restrictMusic || allowedMusicRatings.Contains(m.ContentRating ?? string.Empty) : !blockUnrated)));
+        var movieRule = Rating(allowedMovieRatings, restrictMovies, blockUnrated);
+        var tvRule = Rating(allowedTvRatings, restrictTv, blockUnrated);
+        var musicRule = Rating(allowedMusicRatings, restrictMusic, blockUnrated);
+
+        return visible.And(Either(
+            Of<Movie>(movieRule, m => m.ContentRating),
+            Of<TvShow>(tvRule, m => m.ContentRating),
+            Of<Season>(tvRule, m => ((Season)m).ContentRating ?? ((Season)m).TvShow.ContentRating),
+            Of<Episode>(tvRule, m => ((Episode)m).ContentRating ?? ((Episode)m).Season.ContentRating ?? ((Episode)m).Season.TvShow.ContentRating),
+            Of<Track>(musicRule, m => m.ContentRating)));
+    }
+
+    private static Expression<Func<string?, bool>> Rating(List<string> allowed, bool restrict, bool blockUnrated)
+    {
+        var unrated = ContentRatingLabels.UnratedUpper;
+        return r => r != null && r.Trim() != "" && !unrated.Contains(r.Trim().ToUpper())
+            ? !restrict || allowed.Contains(r)
+            : !blockUnrated && (r == null || !restrict || allowed.Contains(r));
+    }
+
+    private static Expression<Func<MediaItem, bool>> Of<T>(Expression<Func<string?, bool>> rule, Expression<Func<MediaItem, string?>> rating) where T : MediaItem
+    {
+        var m = rating.Parameters[0];
+        var applied = new Substitution(rule.Parameters[0], rating.Body).Visit(rule.Body);
+        return Expression.Lambda<Func<MediaItem, bool>>(Expression.AndAlso(Expression.TypeIs(m, typeof(T)), applied), m);
+    }
+
+    private static Expression<Func<MediaItem, bool>> Either(params Expression<Func<MediaItem, bool>>[] rules)
+    {
+        var m = rules[0].Parameters[0];
+        var body = rules.Skip(1).Aggregate(rules[0].Body, (acc, rule) =>
+            Expression.OrElse(acc, new Substitution(rule.Parameters[0], m).Visit(rule.Body)));
+        return Expression.Lambda<Func<MediaItem, bool>>(body, m);
     }
 
     private static Expression<Func<MediaItem, bool>> And(this Expression<Func<MediaItem, bool>> left, Expression<Func<MediaItem, bool>> right)
     {
-        var body = new ParameterRebinder(right.Parameters[0], left.Parameters[0]).Visit(right.Body);
+        var body = new Substitution(right.Parameters[0], left.Parameters[0]).Visit(right.Body);
         return Expression.Lambda<Func<MediaItem, bool>>(Expression.AndAlso(left.Body, body), left.Parameters);
     }
 
-    private sealed class ParameterRebinder(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    private sealed class Substitution(ParameterExpression from, Expression to) : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node) =>
             node == from ? to : base.VisitParameter(node);

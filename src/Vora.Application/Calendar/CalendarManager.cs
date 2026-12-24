@@ -28,7 +28,6 @@ public class CalendarManager(
     private const string EnabledSettingKey = "is_enabled";
     private const string DisabledValue = "false";
     private const string TmdbDiscoveryProviderId = "tmdb_discovery";
-    private const string UnratedRating = "Unrated";
     private const int TimezoneToleranceDays = 2;
 
     public async Task<IEnumerable<CalendarEventDto>> GetCalendarEventsAsync(
@@ -157,7 +156,7 @@ public class CalendarManager(
 
     private static bool PassesContentRating(CalendarEventDto ev, List<string> allowedMovieRatings, List<string> allowedTvRatings, bool blockUnrated)
     {
-        var isUnrated = ev.ContentRating.Equals(UnratedRating, StringComparison.OrdinalIgnoreCase);
+        var isUnrated = ContentRatingLabels.IsUnrated(ev.ContentRating);
         if (isUnrated)
         {
             return !blockUnrated;
@@ -242,7 +241,7 @@ public class CalendarManager(
                     kept.BackgroundUrl ??= other.BackgroundUrl;
                     kept.LibraryId ??= other.LibraryId;
                     kept.LibraryItemId ??= other.LibraryItemId;
-                    if (kept.ContentRating.Equals(UnratedRating, StringComparison.OrdinalIgnoreCase)) kept.ContentRating = other.ContentRating;
+                    if (ContentRatingLabels.IsUnrated(kept.ContentRating)) kept.ContentRating = other.ContentRating;
                 }
 
                 return kept;
