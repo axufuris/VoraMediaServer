@@ -17,6 +17,7 @@ import { playlistService } from '../../api/Collections/playlistService';
 import { nowPlayingViewStore, type SynthColors, type SynthStyle } from '../../utils/nowPlayingView';
 import SynthVisualizer from './NowPlaying/SynthVisualizer';
 import SynthStyleMenu from './NowPlaying/SynthStyleMenu';
+import SleepTimerPicker from './NowPlaying/SleepTimerPicker';
 import { NowPlayingSongBar } from './NowPlaying/NowPlayingSongBar';
 import { useCoverArt } from './NowPlaying/useCoverArt';
 import PlayingBars from '../Music/PlayingBars';
@@ -387,7 +388,7 @@ export default function NowPlayingFullscreen() {
                     {audioSettingsOpen && (
                         <div
                             id="now-playing-audio-settings"
-                            className="absolute bottom-full right-4 z-20 mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl p-5 md:right-8"
+                            className="absolute bottom-full right-4 z-20 mb-2 w-80 max-h-[calc(100dvh-var(--now-playing-controls-h)-5.5rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-5 md:right-8"
                             style={{
                                 background: 'var(--vora-bg-raised)',
                                 border: '1px solid var(--vora-border-strong)',
@@ -408,6 +409,8 @@ export default function NowPlayingFullscreen() {
                             </div>
 
                             <div className="space-y-4">
+                                <SleepTimerPicker />
+
                                 <div>
                                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Audio quality</label>
                                     <select
