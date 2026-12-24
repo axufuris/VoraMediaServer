@@ -148,7 +148,7 @@ GET  /api/media/{id}/subtitles/search?languages=en,es   → results
 POST /api/media/{id}/subtitles/download {providerFileId, language}
 ```
 
-Both are authenticated and both **404 when no provider is configured**. An empty list would read as "this title has no subtitles"; a 404 says the feature is not on.
+Both are authenticated, both **403 for an account without subtitle downloads** (`canSearchSubtitles`, `docs/users-and-access.md` → Subtitle downloads; `/api/server/features` then answers `subtitleSearch` false for it), and both **404 when no provider is configured**. An empty list would read as "this title has no subtitles"; a 404 says the feature is not on.
 
 **OpenSubtitles supports two authentication modes**, one source either way, chosen by the `auth_mode` plugin setting (default **API key only**):
 

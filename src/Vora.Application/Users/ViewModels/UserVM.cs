@@ -29,6 +29,7 @@ public class UserVM
     public bool CanAddCustomPodcastFeeds { get; set; }
     public bool CanUseDiscover { get; set; } = true;
     public bool CanUseReleaseCalendar { get; set; } = true;
+    public bool CanSearchSubtitles { get; set; } = true;
     public bool HasPassword { get; set; } = true;
     public List<string> SignInProviders { get; set; } = new();
 
@@ -58,6 +59,7 @@ public class UserVM
             CanAddCustomPodcastFeeds = u.CanAddCustomPodcastFeeds,
             CanUseDiscover = u.CanUseDiscover,
             CanUseReleaseCalendar = u.CanUseReleaseCalendar,
+            CanSearchSubtitles = u.CanSearchSubtitles,
             HasPassword = u.HasPassword,
             SignInProviders = u.ExternalIdentities
                 .Select(i => i.Provider == null ? string.Empty : i.Provider.DisplayName)

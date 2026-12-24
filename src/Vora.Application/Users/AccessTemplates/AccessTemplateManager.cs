@@ -151,7 +151,8 @@ public sealed class AccessTemplateManager(
         t.CanTimeshiftIptv,
         t.CanAddCustomPodcastFeeds,
         t.CanUseDiscover,
-        t.CanUseReleaseCalendar);
+        t.CanUseReleaseCalendar,
+        t.CanSearchSubtitles);
 
     private static void Grant(AccessTemplate template, User user)
     {
@@ -199,5 +200,6 @@ public sealed class AccessTemplateManager(
         template.CanAddCustomPodcastFeeds = request.CanAddCustomPodcastFeeds;
         template.CanUseDiscover = request.CanUseDiscover;
         template.CanUseReleaseCalendar = request.CanUseReleaseCalendar;
+        template.CanSearchSubtitles = request.CanSearchSubtitles;
     }
 }

@@ -58,8 +58,8 @@ const toggled = (list: string[], id: string) => list.includes(id) ? list.filter(
 
 // What an account can reach, edited in five tabs. The same fields edit one account
 // (UserAccessModal) and a template (AccessTemplateModal). An admin always has every
-// library and channel list, timeshift, recording, their own podcast feeds, Discover
-// and the release calendar.
+// library and channel list, timeshift, recording, their own podcast feeds, Discover,
+// the release calendar and subtitle downloads.
 export default function AccessFields({ value, onChange, libraries, iptvPlaylists, isAdmin = false, requestRules, serverApprovalMode }: AccessFieldsProps) {
     const [activeTab, setActiveTab] = useState<AccessTab>('libraries');
     const [quotaGb, setQuotaGb] = useState(() => value.dvrStorageQuotaBytes / GB || 0);
@@ -112,6 +112,16 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 ))}
                             </div>
                         )}
+
+                        <div className="mt-5 pt-5 border-t border-[var(--vora-border-subtle)]">
+                            <Checkbox
+                                checked={isAdmin || value.canSearchSubtitles}
+                                onChange={v => set({ canSearchSubtitles: v })}
+                                label="Allow subtitle downloads"
+                                hint="Find Subtitles in the player searches the server's subtitle provider and adds the file they pick to the title, for everyone. When off, every app hides Find Subtitles for this account."
+                                disabled={isAdmin}
+                            />
+                        </div>
                     </>
                 )}
 

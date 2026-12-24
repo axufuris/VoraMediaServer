@@ -113,6 +113,7 @@ export function featureLabels(grant: AccessGrant, hasLiveTv: boolean): string[] 
     if (grant.canAddCustomPodcastFeeds) labels.push('Podcast feeds');
     if (!grant.canUseDiscover) labels.push('No Discover');
     if (!grant.canUseReleaseCalendar) labels.push('No calendar');
+    if (!grant.canSearchSubtitles) labels.push('No subtitle downloads');
     return labels;
 }
 
