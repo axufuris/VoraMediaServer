@@ -82,6 +82,29 @@ public sealed class ScrubSheetFileTests : IDisposable
     }
 
     [Fact]
+    public async Task An_open_gop_film_whose_keyframes_decode_to_nothing_on_their_own_still_gets_its_sheet()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var film = Path.Combine(_root, "open-gop.mkv");
+        await FfmpegTool.RunAsync(cancellationToken,
+            "-f", "lavfi", "-i", "testsrc2=size=64x36:rate=24:duration=120",
+            "-c:v", "libx264", "-preset", "ultrafast", "-x264-params", "open-gop=1:keyint=18:bframes=2", "-pix_fmt", "yuv420p", film);
+        var folder = Path.Combine(_root, "open-gop");
+        Directory.CreateDirectory(folder);
+
+        var result = await _generator.GenerateAsync(
+            new VideoThumbnailGenerationParameters { InputPath = film, IntervalSeconds = 10, Width = 160, Height = 90, JpegQuality = 9, SpriteColumns = 10 },
+            folder,
+            cancellationToken);
+
+        result.SpriteCount.Should().Be(12);
+        result.Sheets.Should().Be(1);
+        Directory.GetFiles(folder).Select(Path.GetFileName).Should().Equal("sheet-0.webp");
+        (await SizeOfAsync(Path.Combine(folder, "sheet-0.webp"), cancellationToken)).Should().Be((1600, 180));
+    }
+
+    [Fact]
     public async Task A_sprite_that_fits_one_sheet_is_kept_as_it_is()
     {
         Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
