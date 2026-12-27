@@ -180,7 +180,7 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
     }
 
     [Fact]
-    public async Task A_dolby_vision_stream_gets_its_master_playlist_from_play_itself_naming_the_media_playlist_by_absolute_path()
+    public async Task A_dolby_vision_stream_with_a_compatible_base_layer_is_redirected_to_its_media_playlist_without_a_master()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var (client, signer) = Host(followRedirects: false);
@@ -190,11 +190,27 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
 
         var response = await client.GetAsync(PlayUrl(signer, id), cancellationToken);
 
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location?.OriginalString.Should().StartWith("/api/streaming/hls/s/").And.EndWith($"/{mediaItemId}.m3u8");
+    }
+
+    [Fact]
+    public async Task A_dolby_vision_stream_without_a_compatible_base_layer_gets_its_master_playlist_from_play_itself_naming_the_media_playlist_by_absolute_path()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (client, signer) = Host(followRedirects: false);
+        var (id, mediaItemId) = RemuxSession("DoVi");
+        await File.WriteAllBytesAsync(Path.Combine(_root, $"{mediaItemId}_init.mp4"), HevcInit(), cancellationToken);
+        _transcoder.PackagingOf(mediaItemId).Returns(new FragmentedMp4Packaging(new DolbyVisionConfiguration(5, 6, 0), "aac"));
+
+        var response = await client.GetAsync(PlayUrl(signer, id), cancellationToken);
+
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/vnd.apple.mpegurl");
         response.Headers.CacheControl?.NoStore.Should().BeTrue();
         var lines = (await response.Content.ReadAsStringAsync(cancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        lines.Should().Contain(line => line.StartsWith("#EXT-X-STREAM-INF:") && line.Contains("SUPPLEMENTAL-CODECS=\"dvh1.08.06/db1p\""));
+        lines.Should().Contain(line => line.StartsWith("#EXT-X-STREAM-INF:") && line.Contains("CODECS=\"dvh1.05.06"));
+        lines.Should().NotContain(line => line.Contains("SUPPLEMENTAL-CODECS"));
         lines[^1].Should().StartWith("/api/streaming/hls/s/").And.EndWith($"/{mediaItemId}.m3u8");
         File.Exists(Path.Combine(_root, $"{mediaItemId}_master.m3u8")).Should().BeFalse();
     }
