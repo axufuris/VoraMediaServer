@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
 using System.Net;
+using System.Text;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -36,7 +39,7 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
 
-    private (HttpClient Client, IStreamingTokenSigner Signer) Host()
+    private (HttpClient Client, IStreamingTokenSigner Signer) Host(bool followRedirects = true)
     {
         var factory = _factory.WithWebHostBuilder(builder =>
         {
@@ -51,7 +54,7 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
                 services.AddSingleton(_transcoder);
             });
         });
-        return (factory.CreateClient(), factory.Services.GetRequiredService<IStreamingTokenSigner>());
+        return (factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = followRedirects }), factory.Services.GetRequiredService<IStreamingTokenSigner>());
     }
 
     private Guid Session(string strategy, string? path = null)
@@ -174,5 +177,87 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+    }
+
+    [Fact]
+    public async Task A_dolby_vision_stream_gets_its_master_playlist_from_play_itself_naming_the_media_playlist_by_absolute_path()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (client, signer) = Host(followRedirects: false);
+        var (id, mediaItemId) = RemuxSession("DoVi/HDR10Plus");
+        await File.WriteAllBytesAsync(Path.Combine(_root, $"{mediaItemId}_init.mp4"), HevcInit(), cancellationToken);
+        _transcoder.PackagingOf(mediaItemId).Returns(new FragmentedMp4Packaging(new DolbyVisionConfiguration(8, 6, 1), "aac"));
+
+        var response = await client.GetAsync(PlayUrl(signer, id), cancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/vnd.apple.mpegurl");
+        response.Headers.CacheControl?.NoStore.Should().BeTrue();
+        var lines = (await response.Content.ReadAsStringAsync(cancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        lines.Should().Contain(line => line.StartsWith("#EXT-X-STREAM-INF:") && line.Contains("SUPPLEMENTAL-CODECS=\"dvh1.08.06/db1p\""));
+        lines[^1].Should().StartWith("/api/streaming/hls/s/").And.EndWith($"/{mediaItemId}.m3u8");
+        File.Exists(Path.Combine(_root, $"{mediaItemId}_master.m3u8")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_stream_without_dolby_vision_is_still_redirected_to_its_media_playlist()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (client, signer) = Host(followRedirects: false);
+        var (id, mediaItemId) = RemuxSession("HDR10");
+        _transcoder.PackagingOf(mediaItemId).Returns(FragmentedMp4Packaging.Plain);
+
+        var response = await client.GetAsync(PlayUrl(signer, id), cancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location?.OriginalString.Should().StartWith("/api/streaming/hls/s/").And.EndWith($"/{mediaItemId}.m3u8");
+    }
+
+    private (Guid Session, Guid MediaItem) RemuxSession(string outputHdrType)
+    {
+        var id = Guid.NewGuid();
+        var mediaItemId = Guid.NewGuid();
+        _sessions.GetSessionAsync(id).Returns(new StreamSession
+        {
+            Id = id,
+            MediaItemId = mediaItemId,
+            Strategy = "Remux",
+            VideoStrategy = "DirectStream",
+            AudioStrategy = "DirectStream",
+            VideoCodec = "hevc",
+            AudioCodec = "aac",
+            Container = "hls",
+            HdrType = outputHdrType,
+            OutputHdrType = outputHdrType,
+            BandwidthKbps = 23155
+        });
+        _sessions.GetSessionDeviceTypeAsync(id).Returns("iPhone");
+        _streams.GetPlayableFilePathAsync(id).Returns(_movie);
+        _transcoder.StartTranscodeSessionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<PlaybackDecisionVM>(), Arg.Any<CancellationToken>())
+            .Returns(Path.Combine(_root, $"{mediaItemId}.m3u8"));
+        return (id, mediaItemId);
+    }
+
+    private static byte[] HevcInit()
+    {
+        var hvcC = new byte[23];
+        hvcC[0] = 1;
+        hvcC[1] = 0x02;
+        BinaryPrimitives.WriteUInt32BigEndian(hvcC.AsSpan(2), 0x20000000);
+        hvcC[6] = 0xB0;
+        hvcC[12] = 153;
+        var sampleEntry = Box("hvc1", [.. new byte[78], .. Box("hvcC", hvcC)]);
+        var stsd = Box("stsd", [0, 0, 0, 0, 0, 0, 0, 1, .. sampleEntry]);
+        var moov = Box("moov", [.. Box("mvhd", new byte[100]), .. Box("trak", [.. Box("tkhd", new byte[84]), .. Box("mdia", [.. Box("mdhd", new byte[24]), .. Box("minf", Box("stbl", stsd))])])]);
+        return [.. Box("ftyp", Encoding.ASCII.GetBytes("iso5\0\0\0\u0001iso5iso6mp41")), .. moov];
+    }
+
+    private static byte[] Box(string type, byte[] payload)
+    {
+        var box = new byte[8 + payload.Length];
+        BinaryPrimitives.WriteUInt32BigEndian(box, (uint)box.Length);
+        Encoding.ASCII.GetBytes(type).CopyTo(box, 4);
+        payload.CopyTo(box, 8);
+        return box;
     }
 }
