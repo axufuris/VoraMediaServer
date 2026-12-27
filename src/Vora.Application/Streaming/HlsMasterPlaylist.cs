@@ -23,6 +23,7 @@ public static class HlsMasterPlaylist
         if (!decision.FragmentedMp4 || !HlsSegmentFormat.KeepsDolbyVision(decision)) return null;
         var packaging = transcodeService.PackagingOf(decision.MediaItemId);
         if (packaging.DolbyVision is not { } dolbyVision) return null;
+        if (dolbyVision.HasCompatibleBaseLayer) return null;
 
         var audio = AudioCodecString(packaging.AudioCodec);
         if (decision.SelectedAudioStreamIndex is not null && audio is null)
