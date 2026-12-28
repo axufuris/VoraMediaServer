@@ -1,6 +1,8 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Application.Subtitles;
 using Vora.Application.Subtitles.ViewModels;
+using Vora.Api.Extensions;
 
 namespace Vora.Api.Endpoints;
 
@@ -8,16 +10,18 @@ public static class SubtitleSearchEndpoints
 {
     public static RouteGroupBuilder MapSubtitleSearchEndpoints(this IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup("/api/media").WithTags("Subtitle Search").RequireAuthorization();
+        var group = routes.MapGroup("/api/media").WithTags("Subtitle Search").RequireAuthorization().RequireOpenableMedia();
 
         group.MapGet("/{id:guid}/subtitles/search", SearchAsync)
             .WithName("SearchSubtitles")
             .Produces<List<SubtitleSearchResultVM>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapPost("/{id:guid}/subtitles/download", DownloadAsync)
             .WithName("DownloadSubtitle")
             .Produces<DownloadedSubtitleVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
         return group;
@@ -30,9 +34,11 @@ public static class SubtitleSearchEndpoints
     private static async Task<IResult> SearchAsync(
         Guid id,
         [FromQuery] string? languages,
+        ClaimsPrincipal user,
         ISubtitleSearchManager manager,
         CancellationToken ct)
     {
+        if (!user.CanSearchSubtitles()) return Results.StatusCode(StatusCodes.Status403Forbidden);
         if (!await manager.IsAvailableAsync(ct)) return Results.NotFound();
 
         var requested = ParseLanguages(languages);
@@ -43,9 +49,11 @@ public static class SubtitleSearchEndpoints
     private static async Task<IResult> DownloadAsync(
         Guid id,
         [FromBody] DownloadSubtitleRequest request,
+        ClaimsPrincipal user,
         ISubtitleSearchManager manager,
         CancellationToken ct)
     {
+        if (!user.CanSearchSubtitles()) return Results.StatusCode(StatusCodes.Status403Forbidden);
         if (!await manager.IsAvailableAsync(ct)) return Results.NotFound();
         if (string.IsNullOrWhiteSpace(request.ProviderFileId)) return Results.BadRequest("A providerFileId is required.");
 

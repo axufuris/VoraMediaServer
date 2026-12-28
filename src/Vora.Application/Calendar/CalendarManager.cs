@@ -28,7 +28,6 @@ public class CalendarManager(
     private const string EnabledSettingKey = "is_enabled";
     private const string DisabledValue = "false";
     private const string TmdbDiscoveryProviderId = "tmdb_discovery";
-    private const string UnratedRating = "Unrated";
     private const int TimezoneToleranceDays = 2;
 
     public async Task<IEnumerable<CalendarEventDto>> GetCalendarEventsAsync(
@@ -41,18 +40,46 @@ public class CalendarManager(
         bool blockUnrated,
         CancellationToken cancellationToken = default)
     {
+        var access = new MediaAccessFilter
+        {
+            HasAllLibraryAccess = hasAllAccess,
+            AllowedLibraryIds = allowedLibs,
+            AllowedMovieRatings = allowedMovieRatings,
+            AllowedTvRatings = allowedTvRatings,
+            BlockUnratedContent = blockUnrated
+        };
+        var restricted = access.IsRestricted();
+
         var allEvents = await CollectEventsFromActiveProvidersAsync(startDate, endDate, cancellationToken);
-        var libraryMap = await BuildExternalIdToLibraryMapAsync(allEvents);
+        var libraryMap = await BuildExternalIdToLibraryMapAsync(allEvents, restricted ? access : null);
 
         foreach (var ev in allEvents)
         {
             LinkToLibrary(ev, libraryMap);
         }
 
-        return DeduplicateAndMerge(allEvents)
+        var shown = DeduplicateAndMerge(allEvents)
             .Where(ev => PassesContentRating(ev, allowedMovieRatings, allowedTvRatings, blockUnrated))
             .Where(ev => PassesLibraryAccess(ev, hasAllAccess, allowedLibs))
             .ToList();
+
+        if (restricted) await ForgetCopiesOutOfReachAsync(shown, access);
+        return shown;
+    }
+
+    private async Task ForgetCopiesOutOfReachAsync(List<CalendarEventDto> events, MediaAccessFilter access)
+    {
+        var linked = events.Select(e => e.LibraryItemId).OfType<Guid>().Distinct().ToList();
+        var reachable = await mediaRepository.GetAccessibleIdsAsync(linked, access);
+
+        foreach (var ev in events)
+        {
+            if (ev.LibraryItemId is Guid id && reachable.Contains(id)) continue;
+
+            ev.IsInLibrary = false;
+            ev.LibraryItemId = null;
+            ev.LibraryId = null;
+        }
     }
 
     private async Task<List<CalendarEventDto>> CollectEventsFromActiveProvidersAsync(DateTime startDate, DateTime endDate, CancellationToken cancellationToken = default)
@@ -104,7 +131,7 @@ public class CalendarManager(
         ev.IsInLibrary = true;
     }
 
-    private async Task<Dictionary<string, LibraryMatch>> BuildExternalIdToLibraryMapAsync(IEnumerable<CalendarEventDto> events)
+    private async Task<Dictionary<string, LibraryMatch>> BuildExternalIdToLibraryMapAsync(IEnumerable<CalendarEventDto> events, MediaAccessFilter? reachableFirst)
     {
         var externalTmdbIds = events
             .Where(e => !e.LibraryId.HasValue && e.ExternalProviderId == TmdbDiscoveryProviderId && !string.IsNullOrEmpty(e.ExternalId))
@@ -117,12 +144,19 @@ public class CalendarManager(
             return new Dictionary<string, LibraryMatch>();
         }
 
-        return await mediaRepository.GetLibraryMatchesByTmdbIdsAsync(externalTmdbIds);
+        var matches = await mediaRepository.GetLibraryMatchesByTmdbIdsAsync(externalTmdbIds);
+        if (reachableFirst is null) return matches;
+
+        foreach (var (tmdbId, match) in await mediaRepository.GetLibraryMatchesByTmdbIdsAsync(externalTmdbIds, reachableFirst))
+        {
+            matches[tmdbId] = match;
+        }
+        return matches;
     }
 
     private static bool PassesContentRating(CalendarEventDto ev, List<string> allowedMovieRatings, List<string> allowedTvRatings, bool blockUnrated)
     {
-        var isUnrated = ev.ContentRating.Equals(UnratedRating, StringComparison.OrdinalIgnoreCase);
+        var isUnrated = ContentRatingLabels.IsUnrated(ev.ContentRating);
         if (isUnrated)
         {
             return !blockUnrated;
@@ -207,7 +241,7 @@ public class CalendarManager(
                     kept.BackgroundUrl ??= other.BackgroundUrl;
                     kept.LibraryId ??= other.LibraryId;
                     kept.LibraryItemId ??= other.LibraryItemId;
-                    if (kept.ContentRating.Equals(UnratedRating, StringComparison.OrdinalIgnoreCase)) kept.ContentRating = other.ContentRating;
+                    if (ContentRatingLabels.IsUnrated(kept.ContentRating)) kept.ContentRating = other.ContentRating;
                 }
 
                 return kept;

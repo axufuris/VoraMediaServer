@@ -28,6 +28,10 @@ public class AccessTemplate
 
     public bool CanAddCustomPodcastFeeds { get; set; }
 
+    public bool CanUseDiscover { get; set; } = true;
+    public bool CanUseReleaseCalendar { get; set; } = true;
+    public bool CanSearchSubtitles { get; set; } = true;
+
     public void ApplyTo(User user)
     {
         user.AccessTemplateId = Id;
@@ -42,6 +46,9 @@ public class AccessTemplate
         user.DvrStorageQuotaBytes = DvrStorageQuotaBytes;
         user.CanTimeshiftIptv = CanTimeshiftIptv;
         user.CanAddCustomPodcastFeeds = CanAddCustomPodcastFeeds;
+        user.CanUseDiscover = CanUseDiscover;
+        user.CanUseReleaseCalendar = CanUseReleaseCalendar;
+        user.CanSearchSubtitles = CanSearchSubtitles;
     }
 }
 

@@ -271,6 +271,9 @@ public sealed class LegacyDatabase : IAsyncDisposable
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "RequestApprovalRules" text;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "AutoApproveRequests" boolean NOT NULL DEFAULT FALSE;
         ALTER TABLE "Users" ALTER COLUMN "AutoApproveRequests" SET DEFAULT FALSE;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanUseDiscover" boolean NOT NULL DEFAULT TRUE;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanUseReleaseCalendar" boolean NOT NULL DEFAULT TRUE;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanSearchSubtitles" boolean NOT NULL DEFAULT TRUE;
         """;
 
     private const string ColumnsSinceSignInProviders = """
@@ -1111,7 +1114,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
 
     private const string ColumnsSinceRequestApproval = """
         ALTER TABLE IF EXISTS "AuthRefreshTokens" DROP COLUMN IF EXISTS "ReplacedById";
-        """;
+        """ + ColumnsSinceRefreshReplacement;
 
     public async Task BuildRequestApprovalStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
@@ -1120,6 +1123,40 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await seed(db);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceRequestApproval, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, RequestApprovalMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string RefreshReplacementMigration = "20261221035610_ChangesSinceInitial";
+
+    private const string ColumnsSinceRefreshReplacement = """
+        ALTER TABLE IF EXISTS "Users" DROP COLUMN IF EXISTS "CanUseDiscover";
+        ALTER TABLE IF EXISTS "Users" DROP COLUMN IF EXISTS "CanUseReleaseCalendar";
+        ALTER TABLE IF EXISTS "AccessTemplates" DROP COLUMN IF EXISTS "CanUseDiscover";
+        ALTER TABLE IF EXISTS "AccessTemplates" DROP COLUMN IF EXISTS "CanUseReleaseCalendar";
+        """ + ColumnsSinceDiscoverSwitches;
+
+    public async Task BuildRefreshReplacementStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRefreshReplacement, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, RefreshReplacementMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string DiscoverSwitchesMigration = "20261224022647_ChangesSinceInitial";
+
+    private const string ColumnsSinceDiscoverSwitches = """
+        ALTER TABLE IF EXISTS "Users" DROP COLUMN IF EXISTS "CanSearchSubtitles";
+        ALTER TABLE IF EXISTS "AccessTemplates" DROP COLUMN IF EXISTS "CanSearchSubtitles";
+        """;
+
+    public async Task BuildDiscoverSwitchesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceDiscoverSwitches, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, DiscoverSwitchesMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

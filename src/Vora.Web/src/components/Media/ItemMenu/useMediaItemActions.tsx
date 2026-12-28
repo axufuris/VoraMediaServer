@@ -236,7 +236,7 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
     entries.push(menuSeparator('before-organise'));
     if (isAdmin) entries.push(menuAction('edit', 'Edit metadata', () => setOpenDialog('edit')));
     entries.push(menuAction('playlist', 'Add to playlist', () => setOpenDialog('playlist')));
-    entries.push(menuAction('collection', 'Add to collection', () => setOpenDialog('collection')));
+    if (isAdmin) entries.push(menuAction('collection', 'Add to collection', () => setOpenDialog('collection')));
 
     if (isAdmin) {
         const manage: MenuEntry[] = [];

@@ -49,6 +49,9 @@ const template = (id: string, name: string, isDefault = false): AccessTemplateVM
     dvrStorageQuotaBytes: 0,
     canTimeshiftIptv: false,
     canAddCustomPodcastFeeds: false,
+    canUseDiscover: true,
+    canUseReleaseCalendar: true,
+    canSearchSubtitles: true,
 });
 
 const family = template('t-family', 'Family', true);

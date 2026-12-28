@@ -32,9 +32,11 @@ public static class CollectionEndpoints
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapPost("/", CreateCollectionAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status201Created);
 
         group.MapPost("/{id:guid}/items/{mediaId:guid}", AddItemAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status204NoContent);
 
         group.MapPost("/{id:guid}/description/refresh", RefreshDescriptionAsync)
@@ -43,10 +45,12 @@ public static class CollectionEndpoints
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapPost("/{id:guid}/sync-chronology", ApplyChronologyAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status202Accepted)
             .Produces(StatusCodes.Status400BadRequest);
 
         group.MapPut("/{id:guid}", UpdateCollectionAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/hidden", SetCollectionHiddenAsync)
@@ -55,15 +59,19 @@ public static class CollectionEndpoints
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapPut("/{id:guid}/items/reorder", ReorderItemsAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/items/{mediaId:guid}/chronology", SetItemChronologyAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status204NoContent);
 
         group.MapDelete("/{id:guid}/items/{mediaId:guid}", RemoveItemAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status204NoContent);
 
         group.MapDelete("/{id:guid}", DeleteCollectionAsync)
+            .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status400BadRequest);
 
@@ -72,13 +80,13 @@ public static class CollectionEndpoints
 
     private static async Task<IResult> GetAllCollectionsAsync(ClaimsPrincipal user, ICollectionManager manager)
     {
-        var collections = await manager.GetAllCollectionsAsync(user.HasAllLibraryAccess(), user.GetAllowedLibraryIds());
+        var collections = await manager.GetAllCollectionsAsync(user.GetMediaAccessFilter());
         return Results.Ok(collections);
     }
 
     private static async Task<IResult> GetGlobalCollectionsAsync([FromQuery] bool? includeHidden, ClaimsPrincipal user, ICollectionManager manager)
     {
-        var collections = await manager.GetGlobalCollectionsAsync(user.HasAllLibraryAccess(), user.GetAllowedLibraryIds(), includeHidden == true && user.IsAdmin());
+        var collections = await manager.GetGlobalCollectionsAsync(user.GetMediaAccessFilter(), includeHidden == true && user.IsAdmin());
         return Results.Ok(collections);
     }
 
@@ -90,13 +98,13 @@ public static class CollectionEndpoints
 
     private static async Task<IResult> GetLibraryCollectionsAsync(Guid libraryId, [FromQuery] bool? includeHidden, ClaimsPrincipal user, ICollectionManager manager)
     {
-        var collections = await manager.GetLibraryCollectionsAsync(libraryId, user.HasAllLibraryAccess(), user.GetAllowedLibraryIds(), includeHidden == true && user.IsAdmin());
+        var collections = await manager.GetLibraryCollectionsAsync(libraryId, user.GetMediaAccessFilter(), includeHidden == true && user.IsAdmin());
         return Results.Ok(collections);
     }
 
     private static async Task<IResult> GetCollectionAsync(Guid id, [FromQuery] CollectionSortOrder? sort, ClaimsPrincipal user, ICollectionManager manager)
     {
-        var collection = await manager.GetCollectionDetailsAsync(id, user.GetProfileId(), user.HasAllLibraryAccess(), user.GetAllowedLibraryIds(), sort);
+        var collection = await manager.GetCollectionDetailsAsync(id, user.GetProfileId(), user.GetMediaAccessFilter(), sort);
         return collection != null ? Results.Ok(collection) : Results.NotFound();
     }
 

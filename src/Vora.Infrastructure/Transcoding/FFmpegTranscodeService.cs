@@ -643,7 +643,6 @@ public class FFmpegTranscodeService : ITranscodeService
                 try { File.Delete(f); } catch { /* keep going */ }
             }
             try { File.Delete(Path.Combine(targetDir, FragmentedMp4Segments.InitFileName(mediaItemId))); } catch { /* keep going */ }
-            try { File.Delete(Path.Combine(targetDir, HlsMasterPlaylist.FileName(mediaItemId))); } catch { /* keep going */ }
             foreach (var d in Directory.EnumerateDirectories(targetDir, $"_fmp4_{mediaItemId}_*"))
             {
                 try { Directory.Delete(d, recursive: true); } catch { /* keep going */ }
