@@ -603,6 +603,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailManager, Vora.Application.Thumbnails.VideoThumbnailManager>();
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailReader, Vora.Application.Thumbnails.VideoThumbnailReader>();
         services.AddScoped<IMediaDedupeManager, MediaDedupeManager>();
+        services.AddScoped<IPartResolutionManager, PartResolutionManager>();
         services.AddScoped<IMediaManager, MediaManager>();
         services.AddScoped<IDeletedExtrasManager, DeletedExtrasManager>();
         services.AddScoped<IMusicManager, MusicManager>();

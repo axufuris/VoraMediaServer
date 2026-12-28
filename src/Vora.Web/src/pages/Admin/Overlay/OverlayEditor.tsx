@@ -64,6 +64,14 @@ const PREVIEW_OPTIONS: Record<BadgeType, { label: string, path: string }[]> = {
         { label: '4K HLG', path: '/Overlays/Resolution/4khlg.png' },
         { label: '4K HDR10+', path: '/Overlays/Resolution/4kplus.png' },
 
+        { label: '1440p QHD', path: '/Overlays/Resolution/1440p.png' },
+        { label: '1440p Dolby Vision', path: '/Overlays/Resolution/1440pdv.png' },
+        { label: '1440p DV+HDR', path: '/Overlays/Resolution/1440pdvhdr.png' },
+        { label: '1440p DV+HDR10+', path: '/Overlays/Resolution/1440pdvhdrplus.png' },
+        { label: '1440p HDR', path: '/Overlays/Resolution/1440phdr.png' },
+        { label: '1440p HLG', path: '/Overlays/Resolution/1440phlg.png' },
+        { label: '1440p HDR10+', path: '/Overlays/Resolution/1440pplus.png' },
+
         { label: '1080p FHD', path: '/Overlays/Resolution/1080p.png' },
         { label: '1080p Dolby Vision', path: '/Overlays/Resolution/1080pdv.png' },
         { label: '1080p DV+HDR', path: '/Overlays/Resolution/1080pdvhdr.png' },
@@ -85,6 +93,7 @@ const PREVIEW_OPTIONS: Record<BadgeType, { label: string, path: string }[]> = {
         { label: '576p DV+HDR', path: '/Overlays/Resolution/576pdvhdr.png' },
         { label: '576p DV+HDR10+', path: '/Overlays/Resolution/576pdvhdrplus.png' },
         { label: '576p HDR', path: '/Overlays/Resolution/576phdr.png' },
+        { label: '576p HLG', path: '/Overlays/Resolution/576phlg.png' },
         { label: '576p HDR10+', path: '/Overlays/Resolution/576pplus.png' },
 
         { label: '480p SD', path: '/Overlays/Resolution/480p.png' },
@@ -92,6 +101,7 @@ const PREVIEW_OPTIONS: Record<BadgeType, { label: string, path: string }[]> = {
         { label: '480p DV+HDR', path: '/Overlays/Resolution/480pdvhdr.png' },
         { label: '480p DV+HDR10+', path: '/Overlays/Resolution/480pdvhdrplus.png' },
         { label: '480p HDR', path: '/Overlays/Resolution/480phdr.png' },
+        { label: '480p HLG', path: '/Overlays/Resolution/480phlg.png' },
         { label: '480p HDR10+', path: '/Overlays/Resolution/480pplus.png' }
     ],
     content_rating: [

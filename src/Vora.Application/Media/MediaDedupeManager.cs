@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Media.ViewModels;
 using Vora.Domain.Entities.Media;
+using Vora.Plugins;
 using Vora.Plugins.Providers.Local;
 
 namespace Vora.Application.Media;
@@ -71,7 +72,7 @@ public class MediaDedupeManager : IMediaDedupeManager
         var libraryMap = libraryOverrides.ToDictionary(o => o.LibraryId!.Value, o => o);
 
         var ignored = await _repository.GetIgnoredGroupsAsync();
-        var ignoredKeys = new HashSet<string>(ignored.Select(i => BuildIgnoreKey(i.MediaItemId, i.Resolution)));
+        var ignoredKeys = new HashSet<string>(ignored.Select(i => BuildIgnoreKey(i.MediaItemId, IgnoredGroupKey(i.Resolution))));
 
         var result = new List<DedupeGroupVM>();
 
@@ -105,7 +106,7 @@ public class MediaDedupeManager : IMediaDedupeManager
         var resolutionGroups = settings.GroupAcrossResolutions
             ? new[] { new ResolutionGrouping(string.Empty, eligibleParts) }
             : eligibleParts
-                .GroupBy(p => NormalizeResolution(p.Resolution))
+                .GroupBy(p => GroupKey(p.Resolution))
                 .Select(g => new ResolutionGrouping(g.Key, g.ToList()))
                 .ToArray();
 
@@ -121,7 +122,7 @@ public class MediaDedupeManager : IMediaDedupeManager
 
                 var groupResolutionLabel = settings.GroupAcrossResolutions
                     ? "ALL"
-                    : (string.IsNullOrEmpty(resolutionGroup.Key) ? "UNKNOWN" : resolutionGroup.Key.ToUpperInvariant());
+                    : resolutionGroup.Key;
 
                 if (ignoredKeys.Contains(BuildIgnoreKey(item.Id, groupResolutionLabel)))
                 {
@@ -338,10 +339,10 @@ public class MediaDedupeManager : IMediaDedupeManager
         var video = CoverImageTracks.MainVideoTrack(part.VideoTracks);
         long score = 0;
 
-        var res = part.Resolution?.ToLowerInvariant() ?? string.Empty;
-        if (res.Contains("4k") || res.Contains("2160")) score += settings.ScoreResolution4k;
-        else if (res.Contains("1080")) score += settings.ScoreResolution1080;
-        else if (res.Contains("720")) score += settings.ScoreResolution720;
+        var height = VideoResolution.Height(part.Resolution);
+        if (height >= 2160) score += settings.ScoreResolution4k;
+        else if (height >= 1080) score += settings.ScoreResolution1080;
+        else if (height >= 720) score += settings.ScoreResolution720;
         else score += settings.ScoreResolutionOther;
 
         var (sourceLabel, sourceScore) = DetectSource(part.FilePath, settings);
@@ -588,10 +589,13 @@ public class MediaDedupeManager : IMediaDedupeManager
         return buckets;
     }
 
-    private static string NormalizeResolution(string? resolution)
-    {
-        return resolution?.ToLowerInvariant().Trim() ?? "unknown";
-    }
+    public const string UnknownResolution = "UNKNOWN";
+
+    public static string GroupKey(string? resolution) =>
+        VideoResolution.Height(resolution) is > 0 and var height ? VideoResolution.Label(height).ToUpperInvariant() : UnknownResolution;
+
+    private static string IgnoredGroupKey(string resolution) =>
+        resolution is "ALL" or UnknownResolution ? resolution : GroupKey(resolution);
 
     private static string BuildTitle(MediaItem item)
     {

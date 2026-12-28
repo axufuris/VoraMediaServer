@@ -150,18 +150,15 @@ public static class StartupTaskExtensions
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         try
         {
-            var filledIn = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IMediaRepository>().FillInMissingResolutionsAsync();
-            if (filledIn.Labelled > 0)
+            var filledIn = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IPartResolutionManager>().FillInMissingAsync();
+            if (filledIn.Labelled.Count > 0)
             {
-                logger.LogInformation("Gave {Count} files without a resolution in their name the one measured from their video.", filledIn.Labelled);
+                logger.LogInformation("Gave {Count} files without a resolution in their name the one measured from their video.", filledIn.Labelled.Count);
             }
             if (filledIn.Unmeasured > 0)
             {
                 logger.LogInformation("{Count} files have no resolution in their name and were analyzed before Vora measured the picture; their library's next scan reads them again.", filledIn.Unmeasured);
             }
-
-            var taskQueue = scope.ServiceProvider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>();
-            foreach (var libraryId in filledIn.LibrariesToRedraw) taskQueue.QueueGenerateLibraryPosterOverlays(libraryId);
         }
         catch (Exception ex)
         {

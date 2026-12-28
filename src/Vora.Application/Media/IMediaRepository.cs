@@ -39,7 +39,7 @@ public interface IMediaRepository
     Task WidenEpisodeRangeAsync(Guid episodeId, int endEpisodeNumber);
     Task<IReadOnlyList<Guid>> ForgetMetadataOfEpisodeRangesRefreshedBeforeAsync(DateTime cutoff);
     Task<int> RestoreMeasuredLengthsAsync();
-    Task<ResolutionsFilledIn> FillInMissingResolutionsAsync();
+    Task<ResolutionsFilledIn> FillInMissingResolutionsAsync(IReadOnlyCollection<Guid>? partIds = null);
     Task<List<Guid>> GetMediaIdsByExternalIdsAsync(List<string> tmdbIds, List<string> imdbIds);
     Task<CollectionMatchCandidatesDto> GetCollectionMatchCandidatesAsync(Guid? libraryId);
     Task<Dictionary<Guid, SeasonShowInfoDto>> GetSeasonShowInfoAsync(IReadOnlyCollection<Guid> seasonIds);

@@ -1,4 +1,5 @@
 using Vora.Domain.Enums;
+using Vora.Plugins;
 using Vora.Transcoding;
 
 namespace Vora.Application.Streaming;
@@ -27,7 +28,7 @@ public static class OutputSize
     {
         if (width is > 0 && height is > 0) return new FrameSize(width.Value, height.Value);
         if (string.IsNullOrWhiteSpace(resolutionLabel)) return null;
-        var labelHeight = BestPathDecisionManager.ParseHeightFromResolution(resolutionLabel);
+        var labelHeight = VideoResolution.Height(resolutionLabel);
         return labelHeight > 0 ? new FrameSize(Widescreen(labelHeight), labelHeight) : null;
     }
 

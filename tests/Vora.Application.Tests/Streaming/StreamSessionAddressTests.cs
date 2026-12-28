@@ -52,7 +52,8 @@ public class StreamSessionAddressTests
         _locations,
         Substitute.For<IMediaAnalyzerService>(),
         Substitute.For<Vora.Application.Settings.IHardwareCapabilityService>(),
-        Substitute.For<IWatchlistManager>());
+        Substitute.For<IWatchlistManager>(),
+        Substitute.For<IPartResolutionManager>());
 
     private async Task<(StreamSession Session, string StreamUrl)> StartAsync(string? clientAddress)
     {

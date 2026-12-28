@@ -27,7 +27,7 @@ public class PostgresMissingResolutionTests(PostgresDatabase database) : IClassF
         await using (var db = database.NewContext())
         {
             var filledIn = await new MediaRepository(NullLogger<MediaRepository>.Instance, db).FillInMissingResolutionsAsync();
-            filledIn.Labelled.Should().Be(1);
+            filledIn.Labelled.Values.Should().Equal("2160p");
             filledIn.LibrariesToRedraw.Should().Equal(library.Id);
         }
 
