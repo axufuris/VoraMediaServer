@@ -3,6 +3,7 @@ import { SYNTH_BANDS, bandEdges, bandLevels, fallPeaks, idleLevels, settle } fro
 import { lighten, type SynthPalette } from '../../../utils/artPalette';
 import type { SynthStyle } from '../../../utils/nowPlayingView';
 import { drawSynthFrame } from './synthRenderers';
+import { prefersReducedMotion } from '../../../utils/reducedMotion';
 
 interface SynthVisualizerProps {
     getAnalyser: () => AnalyserNode | null;
@@ -44,7 +45,7 @@ export default function SynthVisualizer({ getAnalyser, style, palette, cover }: 
         const ctx = canvas?.getContext('2d');
         if (!canvas || !ctx) return;
 
-        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        const reduceMotion = prefersReducedMotion();
         const frameInterval = reduceMotion ? 100 : 0;
         let theme = themePalette(canvas);
         let scale = 1;

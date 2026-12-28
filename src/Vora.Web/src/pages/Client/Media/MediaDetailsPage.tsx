@@ -47,6 +47,7 @@ import { useEpisodeLayout } from './useEpisodeLayout';
 import { mediaMenuTarget } from '../../../components/Media/ItemMenu/mediaItemMenu';
 import { useMediaItemActions } from '../../../components/Media/ItemMenu/useMediaItemActions';
 import { toggleWatched, toggleWatchlist } from '../../../components/Media/ItemMenu/watchActions';
+import { prefersReducedMotion } from '../../../utils/reducedMotion';
 
 interface UpcomingEpisodeParsed {
     SeasonNumber: number;
@@ -54,8 +55,6 @@ interface UpcomingEpisodeParsed {
     Title: string;
     AirDate: string;
 }
-
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 interface UpNextQuality {
     titleId: string;
