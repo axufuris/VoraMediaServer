@@ -138,6 +138,8 @@ public static class AuthExtensions
 
     public static bool CanUseReleaseCalendar(this ClaimsPrincipal user) => !DeniedBy(user, "canUseReleaseCalendar");
 
+    public static bool CanSearchSubtitles(this ClaimsPrincipal user) => !DeniedBy(user, "canSearchSubtitles");
+
     private static bool DeniedBy(ClaimsPrincipal user, string claimType) =>
         user.FindFirst(claimType) is { } claim && bool.TryParse(claim.Value, out var value) && !value;
 

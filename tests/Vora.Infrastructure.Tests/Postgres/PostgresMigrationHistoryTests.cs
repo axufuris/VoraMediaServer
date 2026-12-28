@@ -2788,4 +2788,58 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         user.CanUseDiscover.Should().BeFalse();
         user.CanUseReleaseCalendar.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task A_database_with_the_discover_switches_gives_every_account_and_template_subtitle_downloads()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var userId = Guid.NewGuid();
+        var templateId = Guid.NewGuid();
+        await legacy.BuildDiscoverSwitchesStateAsync(async db =>
+        {
+            db.Users.Add(new User { Id = userId, Email = "sam@example.test", DisplayName = "Sam", CanUseDiscover = false });
+            db.AccessTemplates.Add(new AccessTemplate { Id = templateId, Name = "Guests", CanUseReleaseCalendar = false });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("CanSearchSubtitles").And.Contain("CanUseDiscover");
+            (await ColumnsAsync(before, "AccessTemplates", cancellationToken)).Should().NotContain("CanSearchSubtitles").And.Contain("CanUseReleaseCalendar");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var after = legacy.NewContext();
+        var user = await after.Users.AsNoTracking().SingleAsync(u => u.Id == userId, cancellationToken);
+        user.CanSearchSubtitles.Should().BeTrue();
+        user.CanUseDiscover.Should().BeFalse();
+        var template = await after.AccessTemplates.AsNoTracking().SingleAsync(t => t.Id == templateId, cancellationToken);
+        template.CanSearchSubtitles.Should().BeTrue();
+        template.CanUseReleaseCalendar.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task An_account_and_template_saved_without_subtitle_downloads_keep_them_off()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        await legacy.MigrateAsync(cancellationToken);
+        var userId = Guid.NewGuid();
+        var templateId = Guid.NewGuid();
+        await using (var db = legacy.NewContext())
+        {
+            db.Users.Add(new User { Id = userId, Email = "rev@example.test", DisplayName = "Reviewer", CanSearchSubtitles = false });
+            db.AccessTemplates.Add(new AccessTemplate { Id = templateId, Name = "Reviewers", CanSearchSubtitles = false });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await using var again = legacy.NewContext();
+        (await again.Users.AsNoTracking().SingleAsync(u => u.Id == userId, cancellationToken)).CanSearchSubtitles.Should().BeFalse();
+        (await again.AccessTemplates.AsNoTracking().SingleAsync(t => t.Id == templateId, cancellationToken)).CanSearchSubtitles.Should().BeFalse();
+    }
 }

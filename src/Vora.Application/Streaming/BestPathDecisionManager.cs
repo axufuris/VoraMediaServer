@@ -96,8 +96,8 @@ public class BestPathDecisionManager : IBestPathDecisionManager
             // and no encoder can produce. clientMaxRes stays raw for the
             // capability test below: that one is about the device's limit, and
             // snapping it would let a 1440p source through to this panel.
-            int deliverableMaxRes = SnapToDeliverableHeight(screenBox.Height);
-            int ceilingDeliverableRes = SnapToDeliverableHeight(clientMaxRes);
+            int deliverableMaxRes = VideoResolution.Deliverable(screenBox.Height);
+            int ceilingDeliverableRes = VideoResolution.Deliverable(clientMaxRes);
 
             // Effective output height for THIS part once any auto-downscale
             // rules fire. Used by the resolution-fit penalty below so the
@@ -418,7 +418,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                 // resolution and HDR characteristics pass straight through.
                 if (needsVideoTranscode)
                 {
-                    option.Decision.OutputResolution = FormatHeightAsResolution(outputHeight);
+                    option.Decision.OutputResolution = VideoResolution.Label(VideoResolution.Deliverable(outputHeight));
                     option.Decision.OutputHdrType = keptHdr ?? "SDR";
                     if (outputSize is { } size)
                     {
@@ -495,53 +495,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
         return family.Count > 0 ? family : options;
     }
 
-    // Parse a video height from MediaPart.Resolution, which is a
-    // freeform string that the analyzer produces. Supports common
-    // forms: "4K", "UHD", "2160p", "3840x2160", "1440p", "1080p",
-    // "1920x1080", "720p", "540p", "480p", "360p", "240p". Matches
-    // are substring-based and ordered highest-first so e.g. "1440"
-    // can't accidentally hit the "1080" branch on a string like
-    // "1440p". Unknown formats fall through to 480 as a conservative
-    // baseline (matches the prior implementation's default).
-    // Format a height value as the resolution string we surface to
-    // clients in the badges / now-playing / watch-history rows. Matches
-    // the labels the existing source-side `Resolution` strings use so
-    // the web's `'2160p' → '4K'` translation in GlobalVideoPlayer keeps
-    // working when reading from `OutputResolution`.
     private static string FrameText(FrameSize? size) => size is { } known ? $"{known.Width}x{known.Height}" : "unknown";
-
-    private static string FormatHeightAsResolution(int height)
-    {
-        if (height >= 2160) return "2160p";
-        if (height >= 1440) return "1440p";
-        if (height >= 1080) return "1080p";
-        if (height >= 720) return "720p";
-        if (height >= 540) return "540p";
-        if (height >= 480) return "480p";
-        if (height >= 360) return "360p";
-        if (height >= 240) return "240p";
-        return $"{height}p";
-    }
-
-    // The heights the transcoder can actually emit. A client ceiling that falls
-    // between rungs (a 1344p phone panel, a 1600p tablet) can only be served at
-    // the rung below it, so that is what the scorer must compare against.
-    //
-    // The rungs are deliberately identical to FormatHeightAsResolution: if the
-    // two ever diverge, the resolution the decision declares and the one it
-    // scored disagree, which is the whole of the bug this exists to stop.
-    private static int SnapToDeliverableHeight(int height)
-    {
-        if (height >= 2160) return 2160;
-        if (height >= 1440) return 1440;
-        if (height >= 1080) return 1080;
-        if (height >= 720) return 720;
-        if (height >= 540) return 540;
-        if (height >= 480) return 480;
-        if (height >= 360) return 360;
-        if (height >= 240) return 240;
-        return height;
-    }
 
     private static int LadderKbpsForHeight(int height)
     {
@@ -663,19 +617,4 @@ public class BestPathDecisionManager : IBestPathDecisionManager
             or "xsub";
     }
 
-    public static int ParseHeightFromResolution(string? resolution)
-    {
-        if (string.IsNullOrWhiteSpace(resolution)) return 480;
-        if (resolution.Contains("4k", StringComparison.OrdinalIgnoreCase)
-            || resolution.Contains("uhd", StringComparison.OrdinalIgnoreCase)
-            || resolution.Contains("2160", StringComparison.Ordinal)) return 2160;
-        if (resolution.Contains("1440", StringComparison.Ordinal)) return 1440;
-        if (resolution.Contains("1080", StringComparison.Ordinal)) return 1080;
-        if (resolution.Contains("720", StringComparison.Ordinal)) return 720;
-        if (resolution.Contains("540", StringComparison.Ordinal)) return 540;
-        if (resolution.Contains("480", StringComparison.Ordinal)) return 480;
-        if (resolution.Contains("360", StringComparison.Ordinal)) return 360;
-        if (resolution.Contains("240", StringComparison.Ordinal)) return 240;
-        return 480;
-    }
 }

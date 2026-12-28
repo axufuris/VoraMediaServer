@@ -470,7 +470,8 @@ public class AuthManager(
             new("canRecordLiveTv", Vora.Application.Iptv.LiveTvPermissions.CanRecord(userAccount, profile).ToString()),
             new("canAddCustomPodcastFeeds", ((userAccount.IsAdmin || userAccount.CanAddCustomPodcastFeeds) && (profile.IsAdmin || profile.CanAddCustomPodcastFeeds)).ToString()),
             new("canUseDiscover", (userAccount.IsAdmin || userAccount.CanUseDiscover).ToString()),
-            new("canUseReleaseCalendar", (userAccount.IsAdmin || userAccount.CanUseReleaseCalendar).ToString())
+            new("canUseReleaseCalendar", (userAccount.IsAdmin || userAccount.CanUseReleaseCalendar).ToString()),
+            new("canSearchSubtitles", (userAccount.IsAdmin || userAccount.CanSearchSubtitles).ToString())
         };
 
         if (!effectiveHasAllAccess)

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Devices;
 using Vora.Application.Settings;
+using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Streaming;
@@ -32,7 +33,8 @@ public class WatchlistOnFinishTests
             Substitute.For<IClientLocationResolver>(),
             Substitute.For<IMediaAnalyzerService>(),
             Substitute.For<IHardwareCapabilityService>(),
-            _watchlist);
+            _watchlist,
+            Substitute.For<IPartResolutionManager>());
     }
 
     private StreamSession Session(double position, Guid? extraId = null)

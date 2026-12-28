@@ -122,13 +122,21 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
 
         var ignoreCoverImages = await CoverImageStreams.ProbeIgnoreArgumentsAsync(parameters.InputPath, _logger, cancellationToken);
         var output = Path.Combine(building, "sheet-%d.webp");
-        var (ok, exitCode, stderrTail) = await RunSpriteProcessAsync(parameters, filter, output, ignoreCoverImages, parameters.HardwareDecoder, cancellationToken);
-
-        if ((!ok || !File.Exists(SheetIn(building, 0))) && parameters.HardwareDecoder is not null && !cancellationToken.IsCancellationRequested)
+        var ok = false;
+        var exitCode = 0;
+        var stderrTail = "";
+        var passes = SpritePasses(parameters.HardwareDecoder);
+        for (var attempt = 0; attempt < passes.Count; attempt++)
         {
-            _logger.LogWarning("Hardware-accelerated sprite generation failed for {Input}; retrying in software.", parameters.InputPath);
-            building = FreshBuildingFolder(partDirectory);
-            (ok, exitCode, stderrTail) = await RunSpriteProcessAsync(parameters, filter, output, ignoreCoverImages, hardware: null, cancellationToken);
+            var pass = passes[attempt];
+            if (cancellationToken.IsCancellationRequested) break;
+            if (attempt > 0)
+            {
+                LogRetry(parameters.InputPath, passes[attempt - 1], pass);
+                building = FreshBuildingFolder(partDirectory);
+            }
+            (ok, exitCode, stderrTail) = await RunSpriteProcessAsync(parameters, filter, output, ignoreCoverImages, pass.Hardware, pass.KeyframesOnly, cancellationToken);
+            if (ok && File.Exists(SheetIn(building, 0))) break;
         }
 
         if (!ok || !File.Exists(SheetIn(building, 0)))
@@ -298,12 +306,37 @@ public class FFmpegVideoThumbnailGeneratorService : IVideoThumbnailGeneratorServ
         return (process.ExitCode == 0, process.ExitCode, Tail(stderr.ToString(), 1000));
     }
 
+    private sealed record SpritePass(HardwareAccelerator? Hardware, bool KeyframesOnly);
+
+    private static List<SpritePass> SpritePasses(HardwareAccelerator? hardware)
+    {
+        var passes = new List<SpritePass>();
+        if (hardware is not null) passes.Add(new SpritePass(hardware, KeyframesOnly: true));
+        passes.Add(new SpritePass(null, KeyframesOnly: true));
+        if (hardware is not null) passes.Add(new SpritePass(hardware, KeyframesOnly: false));
+        passes.Add(new SpritePass(null, KeyframesOnly: false));
+        return passes;
+    }
+
+    private void LogRetry(string inputPath, SpritePass failed, SpritePass pass)
+    {
+        if (failed.KeyframesOnly == pass.KeyframesOnly)
+        {
+            _logger.LogWarning("Hardware-accelerated sprite generation failed for {Input}; retrying in software.", inputPath);
+        }
+        else
+        {
+            _logger.LogInformation("Decoding only keyframes gave no scrub-bar frames for {Input} (often an open-GOP encode); decoding every frame {Decoder}.",
+                inputPath, pass.Hardware is null ? "in software" : "on the GPU");
+        }
+    }
+
     private static Task<(bool Ok, int ExitCode, string StderrTail)> RunSpriteProcessAsync(
-        VideoThumbnailGenerationParameters parameters, string filter, string outputPattern, IReadOnlyList<string> ignoreCoverImages, HardwareAccelerator? hardware, CancellationToken cancellationToken)
+        VideoThumbnailGenerationParameters parameters, string filter, string outputPattern, IReadOnlyList<string> ignoreCoverImages, HardwareAccelerator? hardware, bool keyframesOnly, CancellationToken cancellationToken)
     {
         var arguments = new List<string> { "-y" };
         if (hardware is not null) arguments.AddRange(HardwareArguments.InitAndDecode(hardware, keepFramesOnGpu: false));
-        arguments.AddRange(["-skip_frame", "nokey"]);
+        if (keyframesOnly) arguments.AddRange(["-skip_frame", "nokey"]);
         arguments.AddRange(ignoreCoverImages);
         arguments.AddRange(["-i", parameters.InputPath, "-vf", filter, "-an", "-sn",
             "-c:v", "libwebp", "-quality", SpriteSheets.WebpQuality(parameters.JpegQuality).ToString(CultureInfo.InvariantCulture), "-preset", "picture",

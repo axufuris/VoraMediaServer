@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
 import type { MusicSource } from '../api/Music/musicService';
 import { usePlayer } from '../contexts/usePlayer';
+import { prefersReducedMotion } from '../utils/reducedMotion';
 
 export interface NowPlaying {
     trackId: string | null;
@@ -32,10 +33,6 @@ function isComfortablyVisible(element: HTMLElement): boolean {
     const scroller = element.closest('main');
     const top = Math.max(bar ? bar.getBoundingClientRect().bottom : 0, scroller ? scroller.getBoundingClientRect().top : 0);
     return row.top >= top && row.bottom <= window.innerHeight * PLAYER_BAR_ALLOWANCE;
-}
-
-function prefersReducedMotion(): boolean {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 // A ref for the row of the song playing from this list: each time a new song

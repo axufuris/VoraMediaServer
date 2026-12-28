@@ -85,6 +85,7 @@ const user = (id: string, displayName: string, overrides: Partial<UserVM> = {}):
     canAddCustomPodcastFeeds: false,
     canUseDiscover: true,
     canUseReleaseCalendar: true,
+    canSearchSubtitles: true,
     hasPassword: true,
     signInProviders: [],
     isDisabled: false,
@@ -113,6 +114,7 @@ const template = (id: string, name: string, overrides: Partial<AccessTemplateVM>
     canAddCustomPodcastFeeds: false,
     canUseDiscover: true,
     canUseReleaseCalendar: true,
+    canSearchSubtitles: true,
     ...overrides,
 });
 
@@ -380,6 +382,18 @@ describe('UserManagementPage', () => {
         await waitFor(() => expect(mocks.updateUserAccess).toHaveBeenCalledWith('u-sam', expect.objectContaining({ canUseDiscover: false, canUseReleaseCalendar: false }), undefined));
     });
 
+    it('takes subtitle downloads away from one account and saves it off', async () => {
+        renderPage('/admin/users/accounts');
+        fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
+        fireEvent.click(within(screen.getByRole('dialog', { name: 'Sam' })).getByRole('button', { name: 'Edit access' }));
+
+        expect(screen.getByRole('checkbox', { name: /Allow subtitle downloads/ })).toBeChecked();
+        fireEvent.click(screen.getByRole('checkbox', { name: /Allow subtitle downloads/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save access levels' }));
+
+        await waitFor(() => expect(mocks.updateUserAccess).toHaveBeenCalledWith('u-sam', expect.objectContaining({ canSearchSubtitles: false, canUseDiscover: true }), undefined));
+    });
+
     it('lists the templates with the default first marked', async () => {
         renderPage('/admin/users/templates');
 
@@ -415,7 +429,7 @@ describe('UserManagementPage', () => {
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Guests' } });
         fireEvent.click(screen.getByRole('button', { name: 'Create template' }));
 
-        await waitFor(() => expect(mocks.createTemplate).toHaveBeenCalledWith(expect.objectContaining({ name: 'Guests', isDefault: false, canUseDiscover: true, canUseReleaseCalendar: true }), undefined));
+        await waitFor(() => expect(mocks.createTemplate).toHaveBeenCalledWith(expect.objectContaining({ name: 'Guests', isDefault: false, canUseDiscover: true, canUseReleaseCalendar: true, canSearchSubtitles: true }), undefined));
     });
 
     it('deletes a template only after a warning that names what happens to its accounts', async () => {

@@ -25,12 +25,6 @@ public static partial class HomeVideoNames
         return null;
     }
 
-    public static string? Resolution(string filePath)
-    {
-        var match = NamedResolution().Match(Path.GetFileNameWithoutExtension(filePath));
-        return match.Success ? match.Value.ToLowerInvariant() : null;
-    }
-
     private static DateOnly? FileDate(string filePath)
     {
         try
@@ -45,7 +39,4 @@ public static partial class HomeVideoNames
 
     [GeneratedRegex(@"(?<!\d)(?<Year>(19|20)\d{2})(?<Separator>[-._ ]?)(?<Month>0[1-9]|1[0-2])\k<Separator>(?<Day>0[1-9]|[12]\d|3[01])(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex NamedDate();
-
-    [GeneratedRegex(@"480p|720p|1080p|4k|2160p", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex NamedResolution();
 }

@@ -48,7 +48,7 @@ public sealed class PlaybackWish
         if (Version == null) return true;
         if (Version.PartId.HasValue) return part.Id == Version.PartId && (Version.VideoTrackId == null || video.Id == Version.VideoTrackId);
         return VersionFamily(part)
-            && BestPathDecisionManager.ParseHeightFromResolution(part.Resolution) == Version.Height
+            && VideoResolution.Height(part.Resolution) == Version.Height
             && SameText(video.Codec, Version.VideoCodec)
             && SameText(Hdr(video.HdrType), Hdr(Version.HdrType));
     }
@@ -87,7 +87,7 @@ public sealed class PlaybackWish
 
         var picked = part.VideoTracks.FirstOrDefault(track => track.Id == videoTrackId);
         var video = picked ?? part.VideoTracks.FirstOrDefault(track => track.IsDefault) ?? part.VideoTracks.FirstOrDefault();
-        return new VersionWish(part.Id, picked?.Id, part.Edition, BestPathDecisionManager.ParseHeightFromResolution(part.Resolution), video?.Codec, video?.HdrType);
+        return new VersionWish(part.Id, picked?.Id, part.Edition, VideoResolution.Height(part.Resolution), video?.Codec, video?.HdrType);
     }
 
     private static AudioWish? RequestedAudio(MediaStreamInfoDto media, Guid? trackId)

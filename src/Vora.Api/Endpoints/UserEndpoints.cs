@@ -32,6 +32,7 @@ public class UpdateUserAccessDto
     public bool CanAddCustomPodcastFeeds { get; set; }
     public bool CanUseDiscover { get; set; } = true;
     public bool CanUseReleaseCalendar { get; set; } = true;
+    public bool CanSearchSubtitles { get; set; } = true;
 }
 
 public class SetAccountPasswordDto
@@ -259,7 +260,8 @@ public static class UserEndpoints
             request.CanTimeshiftIptv,
             request.CanAddCustomPodcastFeeds,
             request.CanUseDiscover,
-            request.CanUseReleaseCalendar);
+            request.CanUseReleaseCalendar,
+            request.CanSearchSubtitles);
         return Results.NoContent();
     }
 }

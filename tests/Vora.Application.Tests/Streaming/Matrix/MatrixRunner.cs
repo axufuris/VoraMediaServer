@@ -74,7 +74,7 @@ public static class MatrixRunner
         bool converted = decision.AudioStrategy == "Transcode";
         int heardChannels = converted ? decision.TargetAudioChannels : heard.Channels;
         string heardCodec = converted ? decision.TargetAudioCodec : heard.Codec;
-        int outputHeight = string.IsNullOrEmpty(decision.OutputResolution) ? chosenVersion.Height : BestPathDecisionManager.ParseHeightFromResolution(decision.OutputResolution);
+        int outputHeight = string.IsNullOrEmpty(decision.OutputResolution) ? chosenVersion.Height : Vora.Plugins.VideoResolution.Height(decision.OutputResolution);
 
         return new MatrixOutcome(decision.Strategy, decision.VideoStrategy, decision.AudioStrategy, chosenVersion, selected, heard, heardChannels, heardCodec, outputHeight,
             decision.Reason, MarginOverADifferentKindOfOutcome(decision), decision.BandwidthKbps, decision.RequiresSubtitleBurnIn,

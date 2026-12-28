@@ -77,7 +77,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var library = LibraryHandle.FromGuid(libraryId);
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
         var existing = await _ingestionService.GetExistingLibraryPathsAsync(library);
-        var (regex, _, _) = BuildMovieRegexes(details.ScannerRegex);
+        var (regex, _) = BuildMovieRegexes(details.ScannerRegex);
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
         await SeparateFilesOfOtherFilmsAsync(library, details.FolderPaths, existing, regex, local);
         var newFiles = GetNewFilesInDirectories(details.FolderPaths, existing)
@@ -95,7 +95,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var library = LibraryHandle.FromGuid(libraryId);
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
         var existing = await _ingestionService.GetExistingLibraryPathsAsync(library);
-        var (episodeNames, _, _, _) = BuildTvRegexes(details.ScannerRegex);
+        var (episodeNames, _, _) = BuildTvRegexes(details.ScannerRegex);
         var folders = new LocalMediaFolders(_logger);
         await SeparateFilesStackedOnTheFirstEpisodeAsync(library, details.FolderPaths, existing, episodeNames, folders);
         await RepairEpisodeRangesAsync(library, details.FolderPaths, existing, episodeNames);
@@ -121,7 +121,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
     {
         var library = LibraryHandle.FromGuid(libraryId);
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        var (regex, resolutionRegex, editionRegex) = BuildMovieRegexes(details.ScannerRegex);
+        var (regex, editionRegex) = BuildMovieRegexes(details.ScannerRegex);
         var existing = await _ingestionService.GetExistingLibraryPathsAsync(library);
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
 
@@ -133,7 +133,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
                 await IngestMovieExtraAsync(library, filePath, regex, local);
                 continue;
             }
-            var id = await IngestMovieFileAsync(library, filePath, regex, resolutionRegex, editionRegex, local);
+            var id = await IngestMovieFileAsync(library, filePath, regex, editionRegex, local);
             if (id != Guid.Empty) movieId ??= id;
         }
         return movieId;
@@ -143,7 +143,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
     {
         var library = LibraryHandle.FromGuid(libraryId);
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        var (episodeNames, showFolderRegex, resolutionRegex, editionRegex) = BuildTvRegexes(details.ScannerRegex);
+        var (episodeNames, showFolderRegex, editionRegex) = BuildTvRegexes(details.ScannerRegex);
         var existing = await _ingestionService.GetExistingLibraryPathsAsync(library);
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
 
@@ -157,7 +157,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
                 // abort the rest of the show (which left the show created but with
                 // no episodes — an orphan) and must be logged with its path so the
                 // failure is diagnosable instead of silently swallowed upstream.
-                var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, resolutionRegex, editionRegex, local);
+                var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, editionRegex, local);
                 if (result.ParentShowId.HasValue) showId ??= result.ParentShowId;
             }
             catch (Exception ex)
@@ -220,7 +220,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
     private async Task<Guid> IngestHomeVideoFileAsync(LibraryHandle library, string filePath)
     {
         var video = await _ingestionService.AddHomeVideoAsync(library, HomeVideoNames.Title(filePath), HomeVideoNames.Date(filePath));
-        await _ingestionService.AddMediaPartAsync(video, filePath, HomeVideoNames.Resolution(filePath));
+        await _ingestionService.AddMediaPartAsync(video, filePath, VideoResolution.InFileName(filePath));
         return video.Value;
     }
 
@@ -302,18 +302,17 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         return keyword.Success ? keyword.Value.Trim() : null;
     }
 
-    private (Regex titleRegex, Regex resolutionRegex, Regex editionRegex) BuildMovieRegexes(string? customRegex)
+    private (Regex titleRegex, Regex editionRegex) BuildMovieRegexes(string? customRegex)
     {
         var regexPattern = customRegex ?? @"^(?<Title>.*?(?=\s*\(\d{4}\)|\s*\{|\s*\[|$))(?:\s*\((?<Year>\d{4})\))?(?:\s*\{(?<Provider>imdb|tmdb|tvdb)-(?<ProviderId>[^}]+)\})?";
         var regex = new Regex(regexPattern, RegexOptions.IgnoreCase);
-        var resolutionRegex = new Regex(@"(?<Resolution>480p|720p|1080p|4k|2160p)", RegexOptions.IgnoreCase);
         var editionRegex = new Regex(@"(?i)\b(Extended|Director'?s\s*Cut|Unrated|Theatrical|Remastered|Ultimate|Final\s*Cut|Special\s*Edition|Collector'?s\s*Edition|Uncut|IMAX\s*Enhanced|IMAX|Alternate|Criterion|Anniversary|Black\s*Chrome|Coda|Definitive|Diamond|Platinum|Producer'?s\s*Cut|Richard\s*Donner|Ulysses|Open\s*Matte)\b", RegexOptions.IgnoreCase);
-        return (regex, resolutionRegex, editionRegex);
+        return (regex, editionRegex);
     }
 
     private async Task ProcessMovieDirectoriesAsync(LibraryHandle library, IEnumerable<string> directories, string? customRegex, IReadOnlyList<string> excludeFilters, IReadOnlyList<string> libraryRoots)
     {
-        var (regex, resolutionRegex, editionRegex) = BuildMovieRegexes(customRegex);
+        var (regex, editionRegex) = BuildMovieRegexes(customRegex);
 
         await CleanupLegacyExtrasAsync(library);
 
@@ -331,7 +330,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         {
             var filePath = movieFiles[i];
             _progress.Report($"Scanning {Path.GetFileNameWithoutExtension(filePath)} ({i + 1}/{movieFiles.Count})");
-            await IngestMovieFileAsync(library, filePath, regex, resolutionRegex, editionRegex, local);
+            await IngestMovieFileAsync(library, filePath, regex, editionRegex, local);
         }
 
         foreach (var extraPath in extraFiles)
@@ -428,12 +427,10 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         return feature != null && LocalMediaAssets.HoldsOneFilm(files, feature) ? feature : null;
     }
 
-    private async Task<Guid> IngestMovieFileAsync(LibraryHandle library, string filePath, Regex regex, Regex resolutionRegex, Regex editionRegex, LocalScan local)
+    private async Task<Guid> IngestMovieFileAsync(LibraryHandle library, string filePath, Regex regex, Regex editionRegex, LocalScan local)
     {
         var fileName = Path.GetFileNameWithoutExtension(filePath);
 
-        var resMatch = resolutionRegex.Match(fileName);
-        string? resolution = resMatch.Success ? resMatch.Groups["Resolution"].Value.ToLower() : null;
 
         string? edition = ExtractEdition(fileName, editionRegex);
 
@@ -444,7 +441,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             movieId = await _ingestionService.EnsureMovieAsync(library, identity.Title, identity.Year, identity.Ids.TmdbId, identity.Ids.ImdbId, identity.Ids.TvdbId, edition);
         }
 
-        await _ingestionService.AddMediaPartAsync(movieId.Value, filePath, resolution, edition);
+        await _ingestionService.AddMediaPartAsync(movieId.Value, filePath, VideoResolution.InFileName(filePath), edition);
         return movieId.Value.Value;
     }
 
@@ -564,7 +561,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             provider == "imdb" ? providerId : null,
             provider == "tvdb" ? providerId : null);
 
-    private (EpisodeFileNames episodeNames, Regex showFolderRegex, Regex resolutionRegex, Regex editionRegex) BuildTvRegexes(string? customRegex)
+    private (EpisodeFileNames episodeNames, Regex showFolderRegex, Regex editionRegex) BuildTvRegexes(string? customRegex)
     {
         var episodeNames = new EpisodeFileNames(customRegex);
         if (episodeNames.PatternProblem is { } problem)
@@ -572,14 +569,13 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             _logger.LogWarning("The library's episode pattern can't be used, so file names are read the automatic way: {Problem}", problem);
         }
         var showFolderRegex = new Regex(@"^(?<SeriesTitle>.+?)(?:\s*\((?<Year>\d{4})\))?(?:\s*\[(?<Provider>imdb|tmdb|tvdb)-(?<ProviderId>[^\]]+)\])?$", RegexOptions.IgnoreCase);
-        var resolutionRegex = new Regex(@"(?<Resolution>480p|720p|1080p|4k|2160p)", RegexOptions.IgnoreCase);
         var editionRegex = new Regex(@"(?i)\b(Extended|Director'?s\s*Cut|Unrated|Theatrical|Remastered|Ultimate|Final\s*Cut|Special\s*Edition|Collector'?s\s*Edition|Uncut|IMAX\s*Enhanced|IMAX|Alternate|Criterion|Anniversary|Black\s*Chrome|Coda|Definitive|Diamond|Platinum|Producer'?s\s*Cut|Richard\s*Donner|Ulysses|Open\s*Matte)\b", RegexOptions.IgnoreCase);
-        return (episodeNames, showFolderRegex, resolutionRegex, editionRegex);
+        return (episodeNames, showFolderRegex, editionRegex);
     }
 
     private async Task ProcessTvDirectoriesAsync(LibraryHandle library, IEnumerable<string> directories, string? customRegex, IReadOnlyList<string> excludeFilters, IReadOnlyList<string> libraryRoots)
     {
-        var (episodeNames, showFolderRegex, resolutionRegex, editionRegex) = BuildTvRegexes(customRegex);
+        var (episodeNames, showFolderRegex, editionRegex) = BuildTvRegexes(customRegex);
 
         await CleanupLegacyExtrasAsync(library);
 
@@ -601,7 +597,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         {
             var filePath = episodeFiles[i];
             _progress.Report($"Scanning {Path.GetFileNameWithoutExtension(filePath)} ({i + 1}/{episodeFiles.Count})");
-            var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, resolutionRegex, editionRegex, local);
+            var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, editionRegex, local);
             if (result.MediaItemId == null) unreadable.Add(filePath);
         }
         await ReportUnreadableEpisodeFilesAsync(library, unreadable);
@@ -775,7 +771,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
     private static bool SameFolder(string left, string right) =>
         left.TrimEnd('/', '\\').Equals(right.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase);
 
-    private async Task<ScanFileResult> IngestTvFileAsync(LibraryHandle library, string filePath, EpisodeFileNames episodeNames, Regex showFolderRegex, Regex resolutionRegex, Regex editionRegex, LocalScan local)
+    private async Task<ScanFileResult> IngestTvFileAsync(LibraryHandle library, string filePath, EpisodeFileNames episodeNames, Regex showFolderRegex, Regex editionRegex, LocalScan local)
     {
         var fileName = Path.GetFileNameWithoutExtension(filePath);
         var directoryInfo = new DirectoryInfo(Path.GetDirectoryName(filePath)!);
@@ -807,8 +803,6 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         string? episodeTitle = placement.Title;
         DateOnly? airDate = placement.AirDate;
 
-        var resMatch = resolutionRegex.Match(fileName);
-        string? resolution = resMatch.Success ? resMatch.Groups["Resolution"].Value.ToLower() : null;
 
         string? edition = ExtractEdition(fileName, editionRegex);
 
@@ -833,7 +827,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
 
         var episodeId = await _ingestionService.EnsureEpisodeAsync(library, seasonId, episodeNumber, finalTitle, airDate, edition, endEpisodeNumber);
 
-        await _ingestionService.AddMediaPartAsync(episodeId, filePath, resolution, edition);
+        await _ingestionService.AddMediaPartAsync(episodeId, filePath, VideoResolution.InFileName(filePath), edition);
 
         return new ScanFileResult(episodeId.Value, showId.Value, newSeason);
     }
@@ -849,7 +843,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
         if (IsExcluded(filePath, details.ExcludeFilters)) return null;
 
-        var (regex, resolutionRegex, editionRegex) = BuildMovieRegexes(details.ScannerRegex);
+        var (regex, editionRegex) = BuildMovieRegexes(details.ScannerRegex);
 
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
 
@@ -859,7 +853,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             return null;
         }
 
-        return await IngestMovieFileAsync(library, filePath, regex, resolutionRegex, editionRegex, local);
+        return await IngestMovieFileAsync(library, filePath, regex, editionRegex, local);
     }
 
     public async Task<ScanFileResult> ScanTvFileAsync(Guid libraryId, string filePath)
@@ -873,7 +867,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
         if (IsExcluded(filePath, details.ExcludeFilters)) return ScanFileResult.None;
 
-        var (episodeNames, showFolderRegex, resolutionRegex, editionRegex) = BuildTvRegexes(details.ScannerRegex);
+        var (episodeNames, showFolderRegex, editionRegex) = BuildTvRegexes(details.ScannerRegex);
 
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
 
@@ -883,7 +877,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             return ScanFileResult.None;
         }
 
-        var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, resolutionRegex, editionRegex, local);
+        var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, editionRegex, local);
         if (result.MediaItemId == null) await ReportUnreadableEpisodeFilesAsync(library, [filePath]);
         return result;
     }
