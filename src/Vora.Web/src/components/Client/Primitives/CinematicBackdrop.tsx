@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { thumbUrl } from '../../../utils/thumbnails';
+import { prefersReducedMotion } from '../../../utils/reducedMotion';
 
 export type BackdropIntensity = 'hero' | 'detail' | 'ambient';
 
@@ -52,9 +53,7 @@ export default function CinematicBackdrop({ src, intensity = 'detail', mask = 's
     }, [src, transitionKey]);
 
     useEffect(() => {
-        if (!parallax || typeof window === 'undefined') return;
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduce) return;
+        if (!parallax || prefersReducedMotion()) return;
         const onScroll = () => {
             const el = containerRef.current;
             if (!el) return;

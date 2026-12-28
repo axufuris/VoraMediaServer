@@ -92,7 +92,7 @@ const player = (overrides: Partial<PlayerContextType> = {}): PlayerContextType =
     ...overrides,
 });
 
-const renderScreen = (value: PlayerContextType) => render(
+const screenWith = (value: PlayerContextType) => (
     <MemoryRouter>
         <PlayerContext.Provider value={value}>
             <PlayerTimeContext.Provider value={{ currentTime: 30, duration: 191 }}>
@@ -101,8 +101,10 @@ const renderScreen = (value: PlayerContextType) => render(
                 </div>
             </PlayerTimeContext.Provider>
         </PlayerContext.Provider>
-    </MemoryRouter>,
+    </MemoryRouter>
 );
+
+const renderScreen = (value: PlayerContextType) => render(screenWith(value));
 
 describe('music now playing', () => {
     beforeEach(() => {
@@ -350,6 +352,115 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         expect(scrollIntoView).toHaveBeenCalledTimes(2);
         expect(scrollIntoView.mock.contexts[1]).toBe(screen.getByRole('button', { name: /Carousel/ }));
         expect(screen.getByRole('button', { name: /Carousel/ })).toHaveFocus();
+    });
+
+    it('keeps the playing song in the middle of the open queue as the songs move on', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+        const songs = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        const { rerender } = renderScreen(player({ queue: songs, queueIndex: 10 }));
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+        scrollIntoView.mockClear();
+
+        rerender(screenWith(player({ queue: songs, queueIndex: 11 })));
+
+        const next = screen.getByRole('button', { name: /^Song 11\b/ });
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView.mock.contexts[0]).toBe(next);
+        expect(scrollIntoView.mock.calls[0][0]).toMatchObject({ block: 'center' });
+        expect(next).toHaveFocus();
+    });
+
+    it('leaves focus where it is when the songs move on and focus is outside the queue', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const songs = Array.from({ length: 5 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        const { rerender } = renderScreen(player({ queue: songs, queueIndex: 1 }));
+        const queueButton = screen.getByRole('button', { name: 'Queue' });
+        fireEvent.click(queueButton);
+        queueButton.focus();
+
+        rerender(screenWith(player({ queue: songs, queueIndex: 2 })));
+
+        expect(queueButton).toHaveFocus();
+    });
+
+    it('leaves focus on another song in the queue when the songs move on', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+        const songs = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        const { rerender } = renderScreen(player({ queue: songs, queueIndex: 10 }));
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+        const picking = screen.getByRole('button', { name: /^Song 20\b/ });
+        picking.focus();
+        scrollIntoView.mockClear();
+
+        rerender(screenWith(player({ queue: songs, queueIndex: 11 })));
+
+        expect(picking).toHaveFocus();
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('button', { name: /^Song 11\b/ }));
+    });
+
+    it('stays where the listener scrolled when the songs move on', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+        const songs = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        const { rerender } = renderScreen(player({ queue: songs, queueIndex: 10 }));
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+        const finished = screen.getByRole('button', { name: /^Song 10\b/ });
+        vi.spyOn(finished, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -400, 300, 40));
+        screen.getByRole('button', { name: 'Queue' }).focus();
+        scrollIntoView.mockClear();
+
+        rerender(screenWith(player({ queue: songs, queueIndex: 11 })));
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('moves focus with the song even when the listener scrolled away', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+        const songs = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        const { rerender } = renderScreen(player({ queue: songs, queueIndex: 10 }));
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+        const finished = screen.getByRole('button', { name: /^Song 10\b/ });
+        expect(finished).toHaveFocus();
+        vi.spyOn(finished, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 900, 300, 40));
+        scrollIntoView.mockClear();
+
+        rerender(screenWith(player({ queue: songs, queueIndex: 11 })));
+
+        expect(screen.getByRole('button', { name: /^Song 11\b/ })).toHaveFocus();
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('does not scroll when the queue changes around the song still playing', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+        const songs = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        const { rerender } = renderScreen(player({ queue: songs, queueIndex: 10 }));
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+        scrollIntoView.mockClear();
+
+        rerender(screenWith(player({ queue: songs.filter((_, i) => i !== 3), queueIndex: 9 })));
+        rerender(screenWith(player({ queue: songs.filter((_, i) => i !== 3).map(song => ({ ...song })), queueIndex: 9 })));
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('scrolls to the new song when a new queue starts at the same place', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+        const songs = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `song-${i}`, title: `Song ${i}` }));
+        const album = Array.from({ length: 30 }, (_, i): PlayableMedia => ({ ...track, id: `album-${i}`, title: `Album song ${i}` }));
+        const { rerender } = renderScreen(player({ queue: songs, queueIndex: 10 }));
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+        scrollIntoView.mockClear();
+
+        rerender(screenWith(player({ queue: album, queueIndex: 10 })));
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('button', { name: /^Album song 10\b/ }));
     });
 
     it('pauses and plays from the playing song in the queue rather than starting it again', () => {

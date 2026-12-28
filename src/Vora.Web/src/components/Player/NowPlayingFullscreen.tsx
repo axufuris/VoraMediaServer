@@ -20,6 +20,7 @@ import SynthStyleMenu from './NowPlaying/SynthStyleMenu';
 import { NowPlayingSongBar } from './NowPlaying/NowPlayingSongBar';
 import { useCoverArt } from './NowPlaying/useCoverArt';
 import PlayingBars from '../Music/PlayingBars';
+import { prefersReducedMotion } from '../../utils/reducedMotion';
 
 const SYNTH_MENU_ID = 'now-playing-synth-style';
 const LYRICS_FADE = 'linear-gradient(180deg, transparent 0%, black 14%, black 82%, transparent 100%)';
@@ -54,12 +55,31 @@ export default function NowPlayingFullscreen() {
     }, []);
     const coverArt = useCoverArt(currentMedia?.posterUrl, isFullscreen && synthOn && currentMedia?.playbackContextType === 'Music');
     const [queueOpen, setQueueOpen] = useState(false);
+    const queueListRef = useRef<HTMLDivElement | null>(null);
+    const playingRowRef = useRef<HTMLElement | null>(null);
     const showPlayingSongInQueue = useCallback((panel: HTMLElement | null) => {
-        const playing = panel?.querySelector<HTMLElement>('[aria-current="true"]');
+        const playing = panel?.querySelector<HTMLElement>('[aria-current="true"]') ?? null;
+        playingRowRef.current = playing;
         if (!playing) return;
         playing.scrollIntoView({ block: 'center' });
         playing.focus({ preventScroll: true });
     }, []);
+    const followedEntry = useRef({ queue, queueIndex });
+    useEffect(() => {
+        const followed = followedEntry.current;
+        followedEntry.current = { queue, queueIndex };
+        const songMovedOn = followed.queue === queue
+            ? followed.queueIndex !== queueIndex
+            : followed.queue[followed.queueIndex]?.id !== queue[queueIndex]?.id;
+        const list = queueListRef.current;
+        const finished = playingRowRef.current;
+        const playing = list?.querySelector<HTMLElement>('[aria-current="true"]') ?? null;
+        playingRowRef.current = playing;
+        if (!songMovedOn || !list || !playing || !finished || finished === playing) return;
+        if (document.activeElement === finished) playing.focus({ preventScroll: true });
+        if (finished.isConnected && !isInView(finished, list)) return;
+        playing.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    }, [queue, queueIndex]);
     const dialog = useDialog();
     const queuedSongIds = useMemo(() => queue.filter(item => item.playbackContextType === 'Music').map(item => item.id), [queue]);
 
@@ -621,7 +641,7 @@ export default function NowPlayingFullscreen() {
                             </button>
                         )}
                     </div>
-                    <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+                    <div ref={queueListRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
                         {queue.length === 0 ? (
                             <div className="py-12 text-center text-xs" style={{ color: 'var(--vora-text-disabled)' }}>Queue is empty.</div>
                         ) : queue.map((item, idx) => {
@@ -653,4 +673,10 @@ export default function NowPlayingFullscreen() {
             )}
         </NowPlayingShell>
     );
+}
+
+function isInView(row: HTMLElement, list: HTMLElement): boolean {
+    const rowBox = row.getBoundingClientRect();
+    const listBox = list.getBoundingClientRect();
+    return rowBox.bottom >= listBox.top && rowBox.top <= listBox.bottom;
 }
