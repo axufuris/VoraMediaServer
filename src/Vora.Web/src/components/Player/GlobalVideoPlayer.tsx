@@ -12,6 +12,7 @@ import { PlayPauseButton, SkipButton, SkipPromptButton, VolumeControl, Fullscree
 import PlayerSettingsPanel from './Panels/PlayerSettingsPanel';
 import SubtitleTracksPanel from './Panels/SubtitleTracksPanel';
 import MediaInfoDialog from '../Media/MediaInfoDialog';
+import { DynamicRangePill } from '../Media/DynamicRangePill';
 import PlaybackStatsSections from './Panels/PlaybackStatsSections';
 import UpNextOverlay from './Panels/UpNextOverlay';
 import { isNoSubtitle, NoSubtitle } from '../../utils/subtitleKind';
@@ -357,7 +358,7 @@ export default function GlobalVideoPlayer() {
 
                             <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
                                 {display.resolution && <span className="rounded-md px-2 py-0.5 text-[11px] font-semibold" style={chipStyle}>{display.resolution}</span>}
-                                {display.hdr && <span className="rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase" style={{ ...chipStyle, color: 'var(--vora-warning-text)', borderColor: 'color-mix(in srgb, var(--vora-warning-500) 45%, transparent)' }}>{display.hdr}</span>}
+                                <DynamicRangePill hdrType={display.hdr} size="md" />
                                 {display.videoCodec && <span className="rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase" style={chipStyle}>{display.videoCodec}{currentMedia.videoStrategy === 'Transcode' ? ' (transcode)' : ''}</span>}
                                 {display.audioCodec && <span className="rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase" style={chipStyle}>{display.audioCodec}{currentMedia.audioStrategy === 'Transcode' ? ' (transcode)' : ''}</span>}
                                 {audioLayout(display.audioChannels) && <span className="rounded-md px-2 py-0.5 text-[11px] font-semibold" style={chipStyle}>{audioLayout(display.audioChannels)}</span>}

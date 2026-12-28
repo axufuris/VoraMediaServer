@@ -603,9 +603,14 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailManager, Vora.Application.Thumbnails.VideoThumbnailManager>();
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailReader, Vora.Application.Thumbnails.VideoThumbnailReader>();
         services.AddScoped<IMediaDedupeManager, MediaDedupeManager>();
+        services.AddScoped<IPartResolutionManager, PartResolutionManager>();
         services.AddScoped<IMediaManager, MediaManager>();
+        services.AddScoped<IDeletedExtrasManager, DeletedExtrasManager>();
         services.AddScoped<IMusicManager, MusicManager>();
+        services.AddScoped<ILyricsManager, LyricsManager>();
+        services.AddSingleton<ILocalLyricsReader, Vora.Plugins.Providers.Local.LocalLyricsReader>();
         services.AddScoped<IRecentlyPlayedManager, RecentlyPlayedManager>();
+        services.AddScoped<IListeningNowManager, ListeningNowManager>();
         services.AddScoped<IMusicResumeManager, MusicResumeManager>();
         services.AddScoped<IContinueListeningManager, ContinueListeningManager>();
         services.AddScoped<IMusicPopularityRefresher, MusicPopularityRefresher>();
@@ -652,6 +657,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService(sp => sp.GetRequiredService<Vora.Application.Webhooks.MediaWebhookProcessor>());
         services.AddScoped<ISmartListSourceResolver, SmartListSourceResolver>();
         services.AddScoped<IStreamManager, StreamManager>();
+        services.AddScoped<IMediaAccessGuard, MediaAccessGuard>();
         services.AddScoped<IPlaybackStatsManager, PlaybackStatsManager>();
         services.AddSingleton<StreamFactsCache>();
         services.AddScoped<IPlaybackChoiceManager, PlaybackChoiceManager>();
@@ -1055,6 +1061,13 @@ public static class ServiceRegistrationExtensions
                         if (!isValid)
                         {
                             context.Fail("Stamp invalid.");
+                            return;
+                        }
+
+                        if (hasProfileToken && profileIdValue is Guid adminProfileId && principal.IsAdmin()
+                            && !await stampValidator.HoldsServerAdminAsync(adminProfileId))
+                        {
+                            context.Fail("Server admin no longer held.");
                         }
                     }
                 };

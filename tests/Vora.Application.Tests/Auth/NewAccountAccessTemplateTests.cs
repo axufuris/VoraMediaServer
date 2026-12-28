@@ -30,7 +30,9 @@ public class NewAccountAccessTemplateTests
         HasAllIptvAccess = false,
         CanRequestMedia = true,
         RequestApproval = AccountRequestApproval.Conditional,
-        CanTimeshiftIptv = true
+        CanTimeshiftIptv = true,
+        CanUseDiscover = false,
+        CanSearchSubtitles = false
     };
 
     public NewAccountAccessTemplateTests()
@@ -58,6 +60,9 @@ public class NewAccountAccessTemplateTests
         user.CanRequestMedia.Should().BeTrue();
         user.RequestApproval.Should().Be(AccountRequestApproval.Conditional);
         user.CanTimeshiftIptv.Should().BeTrue();
+        user.CanUseDiscover.Should().BeFalse();
+        user.CanUseReleaseCalendar.Should().BeTrue();
+        user.CanSearchSubtitles.Should().BeFalse();
     }
 
     [Fact]
@@ -103,6 +108,9 @@ public class NewAccountAccessTemplateTests
         user.CanRequestMedia.Should().BeFalse();
         user.EnableAiRecommendations.Should().BeFalse();
         user.CanRecordLiveTv.Should().BeFalse();
+        user.CanUseDiscover.Should().BeTrue();
+        user.CanUseReleaseCalendar.Should().BeTrue();
+        user.CanSearchSubtitles.Should().BeTrue();
     }
 
     [Fact]

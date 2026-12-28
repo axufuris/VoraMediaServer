@@ -149,7 +149,10 @@ public sealed class AccessTemplateManager(
         t.CanRecordLiveTv,
         t.DvrStorageQuotaBytes,
         t.CanTimeshiftIptv,
-        t.CanAddCustomPodcastFeeds);
+        t.CanAddCustomPodcastFeeds,
+        t.CanUseDiscover,
+        t.CanUseReleaseCalendar,
+        t.CanSearchSubtitles);
 
     private static void Grant(AccessTemplate template, User user)
     {
@@ -195,5 +198,8 @@ public sealed class AccessTemplateManager(
         template.DvrStorageQuotaBytes = request.DvrStorageQuotaBytes;
         template.CanTimeshiftIptv = request.CanTimeshiftIptv;
         template.CanAddCustomPodcastFeeds = request.CanAddCustomPodcastFeeds;
+        template.CanUseDiscover = request.CanUseDiscover;
+        template.CanUseReleaseCalendar = request.CanUseReleaseCalendar;
+        template.CanSearchSubtitles = request.CanSearchSubtitles;
     }
 }

@@ -10,6 +10,7 @@ using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Transcoding;
 using Vora.Transcoding;
+using Vora.Application.Media;
 
 namespace Vora.Api.Endpoints;
 
@@ -67,14 +68,17 @@ public static class StreamingEndpoints
             .Produces<StreamDecisionResponse>(StatusCodes.Status200OK)
             .RequireAuthorization();
         group.MapGet("/choices/{mediaId:guid}", GetRememberedChoiceAsync)
+            .RequireOpenableMedia("mediaId")
             .WithName("GetRememberedPlaybackChoice")
             .Produces<RememberedChoiceVM>(StatusCodes.Status200OK)
             .RequireAuthorization();
         group.MapPut("/choices/{mediaId:guid}", RememberChoiceAsync)
+            .RequireOpenableMedia("mediaId")
             .WithName("RememberPlaybackChoice")
             .Produces<RememberedChoiceVM>(StatusCodes.Status200OK)
             .RequireAuthorization();
         group.MapDelete("/choices/{mediaId:guid}", ForgetChoicesAsync)
+            .RequireOpenableMedia("mediaId")
             .WithName("ForgetPlaybackChoices")
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization();
@@ -134,6 +138,7 @@ public static class StreamingEndpoints
                 deviceId,
                 accountId,
                 profileId,
+                user.GetMediaAccessFilter(),
                 req.StartPosition,
                 req.VideoTrackId,
                 req.AudioTrackId,
@@ -244,6 +249,7 @@ public static class StreamingEndpoints
                 deviceId,
                 accountId,
                 profileId,
+                user.GetMediaAccessFilter(),
                 req.VideoTrackId,
                 req.AudioTrackId,
                 req.SubtitleTrackId,
@@ -282,6 +288,7 @@ public static class StreamingEndpoints
         HttpContext context,
         ClaimsPrincipal user,
         IStreamManager streamManager,
+        IMediaAccessGuard accessGuard,
         [FromBody] StartExtraStreamRequest req)
     {
         try
@@ -293,6 +300,11 @@ public static class StreamingEndpoints
             if (string.IsNullOrEmpty(deviceId))
             {
                 return Results.BadRequest("Missing X-Vora-Device-Id header");
+            }
+
+            if (!await accessGuard.CanOpenExtraAsync(req.ExtraId, user.GetMediaAccessFilter()))
+            {
+                return Results.BadRequest("Extra not found.");
             }
 
             var result = req.Preview
@@ -500,8 +512,14 @@ public static class StreamingEndpoints
             var playlistFileName = Path.GetFileName(playlistPath);
             var prefix = ComputeHlsPrefix(playlistFileName);
             var hlsToken = signer.Sign(HlsTokenScope, prefix, HlsTokenTtl);
-            var entryPlaylist = await HlsMasterPlaylist.WriteForDolbyVisionAsync(Path.GetDirectoryName(playlistPath) ?? tempDir, decision, transcodeService, log, CancellationToken.None) ?? playlistFileName;
-            return Results.Redirect($"/api/streaming/hls/s/{hlsToken}/{entryPlaylist}");
+            var mediaPlaylistUrl = $"/api/streaming/hls/s/{hlsToken}/{playlistFileName}";
+            var master = await HlsMasterPlaylist.ForDolbyVisionAsync(Path.GetDirectoryName(playlistPath) ?? tempDir, decision, mediaPlaylistUrl, transcodeService, log, CancellationToken.None);
+            if (master is not null)
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.Text(master, "application/vnd.apple.mpegurl");
+            }
+            return Results.Redirect(mediaPlaylistUrl);
         }
         catch (Exception ex)
         {
@@ -721,8 +739,8 @@ public static class StreamingEndpoints
             return 0;
         }
 
-        var decidedHeight = BestPathDecisionManager.ParseHeightFromResolution(session.OutputResolution);
-        var sourceHeight = BestPathDecisionManager.ParseHeightFromResolution(session.Resolution);
+        var decidedHeight = Vora.Plugins.VideoResolution.Height(session.OutputResolution);
+        var sourceHeight = Vora.Plugins.VideoResolution.Height(session.Resolution);
         return decidedHeight > 0 && decidedHeight < sourceHeight ? decidedHeight : 0;
     }
 

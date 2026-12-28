@@ -6,12 +6,13 @@ import ProviderAccessList from '../../Common/ProviderAccessList';
 import type { AccountRequestApproval, RequestApprovalMode } from '../../../api/Discovery/requestApprovalService';
 import { ACCOUNT_APPROVAL_ORDER, ACCOUNT_APPROVAL_TEXT } from '../Requests/approvalText';
 
-type AccessTab = 'libraries' | 'liveTv' | 'podcasts' | 'requests';
+type AccessTab = 'libraries' | 'liveTv' | 'podcasts' | 'discover' | 'requests';
 
 const TABS: { id: AccessTab; label: string }[] = [
     { id: 'libraries', label: 'Libraries' },
     { id: 'liveTv', label: 'Live TV' },
     { id: 'podcasts', label: 'Podcasts' },
+    { id: 'discover', label: 'Discover' },
     { id: 'requests', label: 'Requests & AI' },
 ];
 
@@ -55,9 +56,10 @@ const APPROVAL_HINTS: Record<AccountRequestApproval, string> = {
 
 const toggled = (list: string[], id: string) => list.includes(id) ? list.filter(x => x !== id) : [...list, id];
 
-// What an account can reach, edited in four tabs. The same fields edit one account
+// What an account can reach, edited in five tabs. The same fields edit one account
 // (UserAccessModal) and a template (AccessTemplateModal). An admin always has every
-// library and channel list, timeshift, recording and their own podcast feeds.
+// library and channel list, timeshift, recording, their own podcast feeds, Discover,
+// the release calendar and subtitle downloads.
 export default function AccessFields({ value, onChange, libraries, iptvPlaylists, isAdmin = false, requestRules, serverApprovalMode }: AccessFieldsProps) {
     const [activeTab, setActiveTab] = useState<AccessTab>('libraries');
     const [quotaGb, setQuotaGb] = useState(() => value.dvrStorageQuotaBytes / GB || 0);
@@ -110,6 +112,16 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 ))}
                             </div>
                         )}
+
+                        <div className="mt-5 pt-5 border-t border-[var(--vora-border-subtle)]">
+                            <Checkbox
+                                checked={isAdmin || value.canSearchSubtitles}
+                                onChange={v => set({ canSearchSubtitles: v })}
+                                label="Allow subtitle downloads"
+                                hint="Find Subtitles in the player searches the server's subtitle provider and adds the file they pick to the title, for everyone. When off, every app hides Find Subtitles for this account."
+                                disabled={isAdmin}
+                            />
+                        </div>
                     </>
                 )}
 
@@ -187,6 +199,25 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                         hint="When on, they can paste any RSS URL and use iTunes search to subscribe to podcasts. When off, they can only subscribe to shows in the server's curated catalog. An account's main profile can also restrict its other profiles from Account Settings."
                         disabled={isAdmin}
                     />
+                )}
+
+                {activeTab === 'discover' && (
+                    <div className="space-y-4">
+                        <Checkbox
+                            checked={isAdmin || value.canUseDiscover}
+                            onChange={v => set({ canUseDiscover: v })}
+                            label="Show Discover"
+                            hint="Trending, popular and upcoming titles from the discovery providers, including ones that aren't on this server. When off, every app hides Discover for this account."
+                            disabled={isAdmin}
+                        />
+                        <Checkbox
+                            checked={isAdmin || value.canUseReleaseCalendar}
+                            onChange={v => set({ canUseReleaseCalendar: v })}
+                            label="Show the release calendar"
+                            hint="Upcoming movie and episode release dates. When off, every app hides the calendar for this account."
+                            disabled={isAdmin}
+                        />
+                    </div>
                 )}
 
                 {activeTab === 'requests' && (

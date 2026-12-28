@@ -8,8 +8,6 @@ namespace Vora.Application.Streaming;
 
 public static class HlsMasterPlaylist
 {
-    public static string FileName(Guid mediaItemId) => $"{mediaItemId}_master.m3u8";
-
     public static string? AudioCodecString(string? codec) => codec?.ToLowerInvariant() switch
     {
         "aac" => "mp4a.40.2",
@@ -20,11 +18,12 @@ public static class HlsMasterPlaylist
         _ => null
     };
 
-    public static async Task<string?> WriteForDolbyVisionAsync(string directory, PlaybackDecisionVM decision, ITranscodeService transcodeService, ILogger logger, CancellationToken cancellationToken)
+    public static async Task<string?> ForDolbyVisionAsync(string directory, PlaybackDecisionVM decision, string mediaPlaylistUri, ITranscodeService transcodeService, ILogger logger, CancellationToken cancellationToken)
     {
         if (!decision.FragmentedMp4 || !HlsSegmentFormat.KeepsDolbyVision(decision)) return null;
         var packaging = transcodeService.PackagingOf(decision.MediaItemId);
         if (packaging.DolbyVision is not { } dolbyVision) return null;
+        if (dolbyVision.HasCompatibleBaseLayer) return null;
 
         var audio = AudioCodecString(packaging.AudioCodec);
         if (decision.SelectedAudioStreamIndex is not null && audio is null)
@@ -41,10 +40,7 @@ public static class HlsMasterPlaylist
             return null;
         }
 
-        var fileName = FileName(decision.MediaItemId);
-        var playlist = DolbyVision($"{decision.MediaItemId}.m3u8", hevc, dolbyVision, audio, decision.BandwidthKbps, decision.SourceWidth, decision.SourceHeight);
-        await File.WriteAllTextAsync(Path.Combine(directory, fileName), playlist, cancellationToken);
-        return fileName;
+        return DolbyVision(mediaPlaylistUri, hevc, dolbyVision, audio, decision.BandwidthKbps, decision.SourceWidth, decision.SourceHeight);
     }
 
     public static string DolbyVision(string mediaPlaylist, string hevcCodec, DolbyVisionConfiguration dolbyVision, string? audioCodec, int bandwidthKbps, int width, int height)

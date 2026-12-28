@@ -13,6 +13,7 @@ using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Streaming;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Application.Media;
 
 namespace Vora.Application.Streaming;
 
@@ -25,8 +26,8 @@ public record DeviceCapsDto(string[] VideoCodecs, string[] AudioCodecs, string[]
 
 public interface IStreamManager
 {
-    Task<StartedStream> StartSessionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, double startPosition, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null);
-    Task<StreamDecisionDto> PreviewDecisionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null);
+    Task<StartedStream> StartSessionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, MediaAccessFilter access, double startPosition, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null);
+    Task<StreamDecisionDto> PreviewDecisionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, MediaAccessFilter access, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null);
     Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null);
     Task<StartedStream?> StartExtraPreviewAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, DeviceCapsDto? capabilities = null, string? clientAddress = null);
     Task<(List<HistorySessionDto> Data, int Total)> GetGroupedHistoryAsync(int page, int pageSize, string search, Guid? profileId = null, IReadOnlyCollection<Guid>? libraryIds = null, IReadOnlyCollection<HistoryDelivery>? deliveries = null);
@@ -56,10 +57,12 @@ public class StreamManager : IStreamManager
     private readonly IMediaAnalyzerService _analyzer;
     private readonly IHardwareCapabilityService _hardware;
     private readonly IWatchlistManager _watchlist;
+    private readonly IPartResolutionManager _resolutions;
     private readonly ILogger<StreamManager>? _logger;
 
-    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, ILogger<StreamManager>? logger = null)
+    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, IPartResolutionManager resolutions, ILogger<StreamManager>? logger = null)
     {
+        _resolutions = resolutions;
         _logger = logger;
         _watchlist = watchlist;
         _hardware = hardware;
@@ -74,9 +77,9 @@ public class StreamManager : IStreamManager
         _storagePaths = storagePaths.Value;
     }
 
-    public async Task<StartedStream> StartSessionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, double startPosition, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null)
+    public async Task<StartedStream> StartSessionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, MediaAccessFilter access, double startPosition, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null)
     {
-        var (decision, mediaInfo, client, resolvedMediaId) = await ComputeDecisionAsync(mediaId, deviceId, profileId, videoTrackId, audioTrackId, subtitleTrackId, capabilities, mediaPartId, clientAddress);
+        var (decision, mediaInfo, client, resolvedMediaId) = await ComputeDecisionAsync(mediaId, deviceId, profileId, access, videoTrackId, audioTrackId, subtitleTrackId, capabilities, mediaPartId, clientAddress);
 
         await _repository.EndActiveSessionsForDeviceAsync(client.Id);
         var (address, location) = await WhereFromAsync(client, clientAddress);
@@ -133,19 +136,23 @@ public class StreamManager : IStreamManager
         _logger.LogInformation("Stream decision for {MediaItemId}: {Decision}", mediaId, StreamDecisionLog.Describe(client, capabilities, part, video, audio, decision));
     }
 
-    public async Task<StreamDecisionDto> PreviewDecisionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null)
+    public async Task<StreamDecisionDto> PreviewDecisionAsync(Guid mediaId, string deviceId, Guid userId, Guid? profileId, MediaAccessFilter access, Guid? videoTrackId = null, Guid? audioTrackId = null, Guid? subtitleTrackId = null, DeviceCapsDto? capabilities = null, Guid? mediaPartId = null, string? clientAddress = null)
     {
-        var (decision, _, _, _) = await ComputeDecisionAsync(mediaId, deviceId, profileId, videoTrackId, audioTrackId, subtitleTrackId, capabilities, mediaPartId, clientAddress);
+        var (decision, _, _, _) = await ComputeDecisionAsync(mediaId, deviceId, profileId, access, videoTrackId, audioTrackId, subtitleTrackId, capabilities, mediaPartId, clientAddress);
         return decision;
     }
 
-    private async Task<(StreamDecisionDto Decision, MediaStreamInfoDto MediaInfo, ClientDevice Client, Guid MediaId)> ComputeDecisionAsync(Guid mediaId, string deviceId, Guid? profileId, Guid? videoTrackId, Guid? audioTrackId, Guid? subtitleTrackId, DeviceCapsDto? capabilities, Guid? mediaPartId, string? clientAddress)
+    private async Task<(StreamDecisionDto Decision, MediaStreamInfoDto MediaInfo, ClientDevice Client, Guid MediaId)> ComputeDecisionAsync(Guid mediaId, string deviceId, Guid? profileId, MediaAccessFilter access, Guid? videoTrackId, Guid? audioTrackId, Guid? subtitleTrackId, DeviceCapsDto? capabilities, Guid? mediaPartId, string? clientAddress)
     {
         mediaId = await _repository.ResolvePlayableMediaIdAsync(mediaId, profileId);
+        if (access.LimitsAnyTitle() && !await _repository.IsOpenableAsync(mediaId, access))
+        {
+            throw new InvalidOperationException("Media not found or has no parts.");
+        }
 
         var mediaInfo = await _repository.GetMediaStreamInfoAsync(mediaId);
         if (mediaInfo == null || !mediaInfo.Parts.Any()) throw new InvalidOperationException("Media not found or has no parts.");
-        await FillVideoGeometryAsync(mediaInfo);
+        await FillVideoGeometryAsync(mediaInfo, namesParts: true);
         MatroskaTrackOrder.Mark(mediaInfo);
 
         var client = await _repository.GetClientDeviceAsync(deviceId);
@@ -249,15 +256,25 @@ public class StreamManager : IStreamManager
         return accelerator?.EncodesHdr == true;
     }
 
-    private async Task FillVideoGeometryAsync(MediaStreamInfoDto media)
+    private async Task FillVideoGeometryAsync(MediaStreamInfoDto media, bool namesParts)
     {
         var updates = new List<VideoTrackGeometry>();
+        var unnamed = new List<MediaPartStreamInfoDto>();
         foreach (var part in media.Parts.Where(VideoTrackGeometryFill.IsMissing))
         {
             var facts = await _analyzer.ReadVideoStreamsAsync(part.FilePath);
-            updates.AddRange(VideoTrackGeometryFill.Apply(part, facts));
+            var filled = VideoTrackGeometryFill.Apply(part, facts);
+            updates.AddRange(filled);
+            if (part.Resolution == null && filled.Any(track => track.Width is > 0 && track.Height is > 0)) unnamed.Add(part);
         }
         if (updates.Count > 0) await _repository.SaveVideoTrackGeometryAsync(updates);
+        if (!namesParts || unnamed.Count == 0) return;
+
+        var named = await _resolutions.FillInMissingAsync(unnamed.Select(part => part.Id).ToList());
+        foreach (var part in unnamed)
+        {
+            if (named.Labelled.TryGetValue(part.Id, out var resolution)) part.Resolution = resolution;
+        }
     }
 
     public async Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null) =>
@@ -274,7 +291,9 @@ public class StreamManager : IStreamManager
 
         var streamInfo = await _repository.GetExtraStreamInfoAsync(extraId);
         if (streamInfo == null || !streamInfo.Parts.Any()) throw new InvalidOperationException("Extra has not been analyzed yet.");
-        await FillVideoGeometryAsync(streamInfo);
+        streamInfo.Parts = streamInfo.Parts.Where(part => File.Exists(part.FilePath)).ToList();
+        if (streamInfo.Parts.Count == 0) throw new InvalidOperationException("Extra not found.");
+        await FillVideoGeometryAsync(streamInfo, namesParts: false);
         MatroskaTrackOrder.Mark(streamInfo);
 
         var client = await _repository.GetClientDeviceAsync(deviceId);

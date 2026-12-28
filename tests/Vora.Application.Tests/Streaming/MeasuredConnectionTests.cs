@@ -8,6 +8,7 @@ using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Application.Media;
 
 namespace Vora.Application.Tests.Streaming;
 
@@ -48,13 +49,14 @@ public class MeasuredConnectionTests
         Substitute.For<IClientLocationResolver>(),
         Substitute.For<IMediaAnalyzerService>(),
         _hardware,
-        Substitute.For<IWatchlistManager>());
+        Substitute.For<IWatchlistManager>(),
+        Substitute.For<IPartResolutionManager>());
 
     private static DeviceCapsDto Caps(int measuredKbps = 0, int bitratePickKbps = 0, int displayWidth = 0, int displayHeight = 0) =>
         new(["hevc", "h264"], ["aac"], ["mp4"], 2, 10_000, bitratePickKbps, DisplayWidth: displayWidth, DisplayHeight: displayHeight, MeasuredBandwidthKbps: measuredKbps);
 
     private Task DecideAsync(DeviceCapsDto caps) =>
-        Manager().PreviewDecisionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, capabilities: caps, clientAddress: "192.168.1.20");
+        Manager().PreviewDecisionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, MediaAccessFilter.Everything, capabilities: caps, clientAddress: "192.168.1.20");
 
     [Theory]
     [InlineData(StreamingProfile.ClientPreference)]

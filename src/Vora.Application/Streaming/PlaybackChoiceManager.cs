@@ -3,6 +3,7 @@ using Vora.Application.Streaming.Requests;
 using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Plugins;
 
 namespace Vora.Application.Streaming;
 
@@ -63,7 +64,7 @@ public sealed class PlaybackChoiceManager : IPlaybackChoiceManager
         var video = part.VideoTracks.FirstOrDefault(track => track.IsDefault) ?? part.VideoTracks.FirstOrDefault();
         choice.RemembersVersion = true;
         choice.Edition = part.Edition;
-        choice.VersionHeight = BestPathDecisionManager.ParseHeightFromResolution(part.Resolution);
+        choice.VersionHeight = VideoResolution.Height(part.Resolution);
         choice.VideoCodec = video?.Codec;
         choice.HdrType = video?.HdrType;
     }

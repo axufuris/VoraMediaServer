@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 using Vora.Application.Iptv.Dtos;
+using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Users;
 using Vora.Domain.Entities.Iptv;
@@ -41,7 +42,6 @@ public class IptvEpgService : IIptvEpgService
     private const int EpgPastWindowHours = 4;
     private const int EpgFutureWindowDays = 3;
     private const string GzipExtension = ".gz";
-    private const string UnratedRating = "NR";
     private const string RestrictedTitle = "Restricted Content";
     private const string RestrictedDescription = "This program exceeds the content rating limits for this profile.";
 
@@ -253,7 +253,7 @@ public class IptvEpgService : IIptvEpgService
 
         var rawGuide = GetProgramsForChannels(allowedIds, startTime, endTime);
 
-        if (profile == null || profile.HasAllLibraryAccess) return rawGuide;
+        if (profile == null) return rawGuide;
 
         return ApplyParentalControls(rawGuide, profile.AllowedTvRatings ?? new List<string>(), profile.BlockUnratedContent);
     }
@@ -530,8 +530,8 @@ public class IptvEpgService : IIptvEpgService
 
     internal static bool IsProgramAllowed(IptvProgramDto program, List<string> allowedRatings, bool blockUnratedContent)
     {
-        if (allowedRatings.Contains(program.ContentRating)) return true;
-        var isUnrated = string.IsNullOrWhiteSpace(program.ContentRating) || program.ContentRating == UnratedRating;
-        return isUnrated && !blockUnratedContent;
+        var isUnrated = ContentRatingLabels.IsUnrated(program.ContentRating);
+        if (isUnrated) return !blockUnratedContent;
+        return allowedRatings.Count == 0 || allowedRatings.Contains(program.ContentRating);
     }
 }

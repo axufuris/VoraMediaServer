@@ -12,6 +12,13 @@ separately on `Collection` (`src/Vora.Domain/Entities/Library/Collection.cs`):
 A collection's poster can also be one of the posters that ship with Vora; see
 [`vora-posters.md`](vora-posters.md).
 
+**Only an admin changes collections.** Every write route under
+`/api/collections` is `AdminOnly`: create, edit, delete, hide, add or remove a
+title, reorder, a title's in-universe year, the chronology sync and the artwork
+routes. Anyone signed in can read them. Collections belong to the whole server,
+so a viewer's profile, a child's included, must not be able to change what
+everyone sees. Every client offers **Add to collection** to admins only.
+
 Providers implement `ICollectionSyncProvider` (content) and `IChronologyProvider`
 (sort). Built-ins: AI (`openai_list`, `openai_theme`, `openai_chronology`), Trakt, MDbList, IMDb. AI Theme fills a holiday or occasion collection from the library, and a collection can show only in its season, every year: [`theme-collections.md`](theme-collections.md).
 

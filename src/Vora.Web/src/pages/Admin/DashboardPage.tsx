@@ -18,6 +18,8 @@ import AppStorageBreakdown from '../../components/Admin/Storage/AppStorageBreakd
 import { FOCUS_CONTRAST_TEXT, FOCUS_FILL, dataDriveHealth, storageSummary, type HealthTone } from '../../components/Admin/Storage/storageKinds';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { memoryDetail, memoryHealth, memorySummary } from '../../components/Admin/SystemHealth/memoryHealth';
+import { DynamicRangePill } from '../../components/Media/DynamicRangePill';
+import { classifyDynamicRange, effectiveDynamicRange } from '../../utils/dynamicRange';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 
 function formatRelative(iso: string): string {
@@ -67,21 +69,18 @@ function renderResolutionChip(
     outputHdr: string | undefined,
     isTranscoding: boolean,
 ) {
-    const fmt = (res: string | undefined, hdr: string | undefined) => {
-        const r = res === '2160p' ? '4K' : res ?? '';
-        const h = hdr && hdr.toLowerCase() !== 'sdr' && hdr.toLowerCase() !== 'none' ? hdr : '';
-        if (!r && !h) return '';
-        return [r, h].filter(Boolean).join(' ');
-    };
-    const sourceText = fmt(sourceRes, sourceHdr);
-    const outputText = fmt(outputRes, outputHdr);
-    const changed = isTranscoding && outputText && sourceText && outputText !== sourceText;
-    const label = changed ? `${sourceText} → ${outputText}` : (outputText || sourceText);
-    if (!label) return null;
+    const res = (r: string | undefined) => r === '2160p' ? '4K' : r ?? '';
+    const sourceR4 = res(sourceRes);
+    const outputR4 = res(outputRes);
+    const resChanged = isTranscoding && outputR4 && sourceR4 && outputR4 !== sourceR4;
+    const resLabel = resChanged ? `${sourceR4} → ${outputR4}` : (outputR4 || sourceR4);
+    const effectiveHdr = effectiveDynamicRange(sourceHdr, outputHdr, isTranscoding);
+    if (!resLabel && classifyDynamicRange(effectiveHdr).kind === 'sdr') return null;
     return (
         <>
             <span>·</span>
-            <span className="font-medium text-[var(--vora-text-secondary)]">{label}</span>
+            {resLabel && <span className="font-medium text-[var(--vora-text-secondary)]">{resLabel}</span>}
+            <DynamicRangePill hdrType={effectiveHdr} />
         </>
     );
 }

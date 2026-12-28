@@ -6,6 +6,7 @@ import { safeMediaUrl } from '../../../utils/safeUrl';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { HeroIconButton } from './DetailHero';
 import { SoundOffIcon, SoundOnIcon } from './ActionIcons';
+import { prefersReducedMotion } from '../../../utils/reducedMotion';
 
 export const BACKDROP_TRAILER_FADE_IN_MS = 3000;
 export const BACKDROP_TRAILER_FADE_OUT_MS = 4000;
@@ -50,9 +51,6 @@ function rampVolume(video: HTMLVideoElement, target: number, ms: number): () => 
 function isAutoplayRefusal(error: unknown): boolean {
     return error instanceof DOMException && error.name === 'NotAllowedError';
 }
-
-const prefersReducedMotion = () =>
-    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface BackdropTrailerOptions {
     // The trailer file the server picked for the page (its own, or on a season

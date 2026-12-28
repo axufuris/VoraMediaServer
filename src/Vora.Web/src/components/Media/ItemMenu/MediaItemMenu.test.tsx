@@ -251,7 +251,7 @@ describe('the menu on a poster', () => {
 
         await openMenuFor(movie);
 
-        expect(labels()).toEqual(['Mark as watched', 'Add to watchlist', 'Media info', 'Add to playlist', 'Add to collection']);
+        expect(labels()).toEqual(['Mark as watched', 'Add to watchlist', 'Media info', 'Add to playlist']);
         expect(admin.getThumbnailsLock).not.toHaveBeenCalled();
     });
 
@@ -668,7 +668,7 @@ describe('the menu on the title page', () => {
             </MemoryRouter>,
         );
 
-        expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Media info', 'Add to playlist', 'Add to collection']);
+        expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Media info', 'Add to playlist']);
         expect(watchlist.check).not.toHaveBeenCalled();
     });
 });

@@ -40,6 +40,7 @@ public static class StartupTaskExtensions
         await RefreshSeasonRatingsAsync(services);
         await RemoveUnwantedLinkedVideosAsync(services);
         await RestoreMeasuredLengthsAsync(services);
+        await FillInMissingResolutionsAsync(services);
         await MergeEpisodeRangeTitlesAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
         await QueueScrubSheetSplitAsync(services);
@@ -140,6 +141,28 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not set titles back to the length measured from their files; this is tried again at the next start.");
+        }
+    }
+
+    private static async Task FillInMissingResolutionsAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var filledIn = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IPartResolutionManager>().FillInMissingAsync();
+            if (filledIn.Labelled.Count > 0)
+            {
+                logger.LogInformation("Gave {Count} files without a resolution in their name the one measured from their video.", filledIn.Labelled.Count);
+            }
+            if (filledIn.Unmeasured > 0)
+            {
+                logger.LogInformation("{Count} files have no resolution in their name and were analyzed before Vora measured the picture; their library's next scan reads them again.", filledIn.Unmeasured);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not fill in the resolution of files that don't name it; this is tried again at the next start.");
         }
     }
 
