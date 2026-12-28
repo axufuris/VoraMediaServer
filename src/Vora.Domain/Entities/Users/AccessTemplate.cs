@@ -30,6 +30,7 @@ public class AccessTemplate
 
     public bool CanUseDiscover { get; set; } = true;
     public bool CanUseReleaseCalendar { get; set; } = true;
+    public bool CanSearchSubtitles { get; set; } = true;
 
     public void ApplyTo(User user)
     {
@@ -47,6 +48,7 @@ public class AccessTemplate
         user.CanAddCustomPodcastFeeds = CanAddCustomPodcastFeeds;
         user.CanUseDiscover = CanUseDiscover;
         user.CanUseReleaseCalendar = CanUseReleaseCalendar;
+        user.CanSearchSubtitles = CanSearchSubtitles;
     }
 }
 

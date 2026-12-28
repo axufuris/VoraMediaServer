@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261224022647_ChangesSinceInitial")]
+    [Migration("20261224194701_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -4175,6 +4175,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("CanRequestMedia")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("CanSearchSubtitles")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("CanTimeshiftIptv")
                         .HasColumnType("boolean");
 
@@ -4907,6 +4910,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRequestMedia")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanSearchSubtitles")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanTimeshiftIptv")

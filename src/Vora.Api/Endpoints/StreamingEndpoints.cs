@@ -512,8 +512,14 @@ public static class StreamingEndpoints
             var playlistFileName = Path.GetFileName(playlistPath);
             var prefix = ComputeHlsPrefix(playlistFileName);
             var hlsToken = signer.Sign(HlsTokenScope, prefix, HlsTokenTtl);
-            var entryPlaylist = await HlsMasterPlaylist.WriteForDolbyVisionAsync(Path.GetDirectoryName(playlistPath) ?? tempDir, decision, transcodeService, log, CancellationToken.None) ?? playlistFileName;
-            return Results.Redirect($"/api/streaming/hls/s/{hlsToken}/{entryPlaylist}");
+            var mediaPlaylistUrl = $"/api/streaming/hls/s/{hlsToken}/{playlistFileName}";
+            var master = await HlsMasterPlaylist.ForDolbyVisionAsync(Path.GetDirectoryName(playlistPath) ?? tempDir, decision, mediaPlaylistUrl, transcodeService, log, CancellationToken.None);
+            if (master is not null)
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.Text(master, "application/vnd.apple.mpegurl");
+            }
+            return Results.Redirect(mediaPlaylistUrl);
         }
         catch (Exception ex)
         {

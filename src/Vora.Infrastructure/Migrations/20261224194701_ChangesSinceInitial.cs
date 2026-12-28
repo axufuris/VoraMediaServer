@@ -797,11 +797,19 @@ ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""CanUseDiscover"" boolean NOT NU
 ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""CanUseReleaseCalendar"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""CanUseDiscover"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""CanUseReleaseCalendar"" boolean NOT NULL DEFAULT TRUE;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""CanSearchSubtitles"" boolean NOT NULL DEFAULT TRUE;
+ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""CanSearchSubtitles"" boolean NOT NULL DEFAULT TRUE;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""CanSearchSubtitles"";
+ALTER TABLE ""AccessTemplates"" DROP COLUMN IF EXISTS ""CanSearchSubtitles"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""CanUseDiscover"";
 ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""CanUseReleaseCalendar"";
