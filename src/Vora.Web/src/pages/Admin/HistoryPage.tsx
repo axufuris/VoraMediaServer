@@ -6,6 +6,8 @@ import { userService, type UserVM } from '../../api/Users/userService';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import { formatTime, parseServerDate } from '../../utils/serverTime';
 import { episodeCode as seasonEpisodeCode } from '../../utils/seasonLabel';
+import { DynamicRangePill } from '../../components/Media/DynamicRangePill';
+import { effectiveDynamicRange } from '../../utils/dynamicRange';
 
 interface DecisionLogEntry {
     Reason?: string;
@@ -28,25 +30,33 @@ function StrategyTag({ strategy }: { strategy: string }) {
     );
 }
 
-// Format the row's resolution / HDR for the watch-history Player
-// column. Shows "4K HDR10 → 1080p SDR" when transcoding changed the
-// output, or just the active form when it matched (or only one side
-// is known). Returns "" when there's nothing meaningful to render.
+// Resolution text for the watch-history Player column: "4K → 1080p"
+// when transcoding changed it, else the active form (or "" when
+// unknown). The dynamic range rides alongside as a DynamicRangePill.
+function historyIsTranscoding(row: HistorySessionDto): boolean {
+    return (row.videoStrategy?.toLowerCase().includes('transcode')
+        || row.audioStrategy?.toLowerCase().includes('transcode')) ?? false;
+}
+
 function formatHistoryResolution(row: HistorySessionDto): string {
-    const fmt = (res: string | undefined, hdr: string | undefined) => {
-        const r = res === '2160p' ? '4K' : res ?? '';
-        const h = hdr && hdr.toLowerCase() !== 'sdr' && hdr.toLowerCase() !== 'none' ? hdr : '';
-        if (!r && !h) return '';
-        return [r, h].filter(Boolean).join(' ');
-    };
-    const source = fmt(row.sourceResolution, row.sourceHdrType);
-    const output = fmt(row.outputResolution, row.outputHdrType);
-    const isTranscoding = row.videoStrategy?.toLowerCase().includes('transcode')
-        || row.audioStrategy?.toLowerCase().includes('transcode');
-    if (isTranscoding && source && output && source !== output) {
+    const res = (r: string | undefined) => r === '2160p' ? '4K' : r ?? '';
+    const source = res(row.sourceResolution);
+    const output = res(row.outputResolution);
+    if (historyIsTranscoding(row) && source && output && source !== output) {
         return `${source} → ${output}`;
     }
     return output || source;
+}
+
+function HistoryQualityCell({ row }: { row: HistorySessionDto }) {
+    const resolution = formatHistoryResolution(row);
+    const hdr = effectiveDynamicRange(row.sourceHdrType, row.outputHdrType, historyIsTranscoding(row));
+    return (
+        <div className="flex items-center gap-1.5">
+            {resolution && <span className="text-[var(--vora-text-muted)] text-[10px]">{resolution}</span>}
+            <DynamicRangePill hdrType={hdr} />
+        </div>
+    );
 }
 
 const ALL_DELIVERIES: HistoryDelivery[] = ['DirectPlay', 'DirectStream', 'Transcode'];
@@ -446,9 +456,7 @@ export default function HistoryPage() {
                                                     <div className="flex flex-col">
                                                         <span className="text-[var(--vora-text-secondary)]">{row.player}</span>
                                                         <span className="text-[var(--vora-text-muted)] text-[10px] tabular-nums">{(row.bandwidthKbps / 1000).toFixed(1)} Mbps</span>
-                                                        {formatHistoryResolution(row) && (
-                                                            <span className="text-[var(--vora-text-muted)] text-[10px]">{formatHistoryResolution(row)}</span>
-                                                        )}
+                                                        <HistoryQualityCell row={row} />
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-2.5 font-medium">
@@ -488,9 +496,7 @@ export default function HistoryPage() {
                                                         <div className="flex flex-col">
                                                             <span className="text-[var(--vora-text-secondary)]">{sub.player}</span>
                                                             <span className="text-[var(--vora-text-muted)] text-[10px] tabular-nums">{(sub.bandwidthKbps / 1000).toFixed(1)} Mbps</span>
-                                                            {formatHistoryResolution(sub) && (
-                                                                <span className="text-[var(--vora-text-muted)] text-[10px]">{formatHistoryResolution(sub)}</span>
-                                                            )}
+                                                            <HistoryQualityCell row={sub} />
                                                         </div>
                                                     </td>
                                                     <td className="px-4 py-2 text-[var(--vora-text-secondary)]">
