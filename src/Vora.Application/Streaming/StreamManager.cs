@@ -57,10 +57,12 @@ public class StreamManager : IStreamManager
     private readonly IMediaAnalyzerService _analyzer;
     private readonly IHardwareCapabilityService _hardware;
     private readonly IWatchlistManager _watchlist;
+    private readonly IPartResolutionManager _resolutions;
     private readonly ILogger<StreamManager>? _logger;
 
-    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, ILogger<StreamManager>? logger = null)
+    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, IPartResolutionManager resolutions, ILogger<StreamManager>? logger = null)
     {
+        _resolutions = resolutions;
         _logger = logger;
         _watchlist = watchlist;
         _hardware = hardware;
@@ -150,7 +152,7 @@ public class StreamManager : IStreamManager
 
         var mediaInfo = await _repository.GetMediaStreamInfoAsync(mediaId);
         if (mediaInfo == null || !mediaInfo.Parts.Any()) throw new InvalidOperationException("Media not found or has no parts.");
-        await FillVideoGeometryAsync(mediaInfo);
+        await FillVideoGeometryAsync(mediaInfo, namesParts: true);
         MatroskaTrackOrder.Mark(mediaInfo);
 
         var client = await _repository.GetClientDeviceAsync(deviceId);
@@ -254,15 +256,25 @@ public class StreamManager : IStreamManager
         return accelerator?.EncodesHdr == true;
     }
 
-    private async Task FillVideoGeometryAsync(MediaStreamInfoDto media)
+    private async Task FillVideoGeometryAsync(MediaStreamInfoDto media, bool namesParts)
     {
         var updates = new List<VideoTrackGeometry>();
+        var unnamed = new List<MediaPartStreamInfoDto>();
         foreach (var part in media.Parts.Where(VideoTrackGeometryFill.IsMissing))
         {
             var facts = await _analyzer.ReadVideoStreamsAsync(part.FilePath);
-            updates.AddRange(VideoTrackGeometryFill.Apply(part, facts));
+            var filled = VideoTrackGeometryFill.Apply(part, facts);
+            updates.AddRange(filled);
+            if (part.Resolution == null && filled.Any(track => track.Width is > 0 && track.Height is > 0)) unnamed.Add(part);
         }
         if (updates.Count > 0) await _repository.SaveVideoTrackGeometryAsync(updates);
+        if (!namesParts || unnamed.Count == 0) return;
+
+        var named = await _resolutions.FillInMissingAsync(unnamed.Select(part => part.Id).ToList());
+        foreach (var part in unnamed)
+        {
+            if (named.Labelled.TryGetValue(part.Id, out var resolution)) part.Resolution = resolution;
+        }
     }
 
     public async Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null) =>
@@ -281,7 +293,7 @@ public class StreamManager : IStreamManager
         if (streamInfo == null || !streamInfo.Parts.Any()) throw new InvalidOperationException("Extra has not been analyzed yet.");
         streamInfo.Parts = streamInfo.Parts.Where(part => File.Exists(part.FilePath)).ToList();
         if (streamInfo.Parts.Count == 0) throw new InvalidOperationException("Extra not found.");
-        await FillVideoGeometryAsync(streamInfo);
+        await FillVideoGeometryAsync(streamInfo, namesParts: false);
         MatroskaTrackOrder.Mark(streamInfo);
 
         var client = await _repository.GetClientDeviceAsync(deviceId);

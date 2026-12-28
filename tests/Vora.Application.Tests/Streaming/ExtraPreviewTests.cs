@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.Results;
 using Vora.Application.Devices;
+using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Dtos;
@@ -53,7 +54,8 @@ public class ExtraPreviewTests
         Substitute.For<IClientLocationResolver>(),
         _analyzer,
         Substitute.For<IHardwareCapabilityService>(),
-        Substitute.For<IWatchlistManager>());
+        Substitute.For<IWatchlistManager>(),
+        Substitute.For<IPartResolutionManager>());
 
     [Fact]
     public async Task A_preview_leaves_the_devices_other_streams_playing()

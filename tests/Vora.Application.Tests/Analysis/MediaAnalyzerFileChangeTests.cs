@@ -253,4 +253,46 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
         movie.MarkersAnalyzedAt.Should().NotBeNull();
         await _media.DidNotReceive().SyncMediaTracksAsync(Arg.Any<Guid>(), Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>());
     }
+
+    [Fact]
+    public async Task A_file_without_a_resolution_in_its_name_takes_the_measured_one_and_is_redrawn()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: null);
+        var movie = ItemWithThumbnails(part);
+        movie.LastOverlayGeneratedAt = DateTime.UtcNow;
+        ProbesAs(part, Runtime, 1920, 800);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        part.Resolution.Should().Be("1080p");
+        movie.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_file_replaced_by_another_resolution_under_the_same_name_takes_the_new_one()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: DateTime.UtcNow);
+        part.Resolution = "1080p";
+        var movie = ItemWithThumbnails(part);
+        ProbesAs(part, Runtime);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        part.Resolution.Should().Be("2160p");
+    }
+
+    [Fact]
+    public async Task A_file_whose_resolution_is_unchanged_keeps_its_poster()
+    {
+        var drawnAt = DateTime.UtcNow.AddDays(-1);
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: DateTime.UtcNow);
+        part.Resolution = "2160p";
+        var movie = ItemWithThumbnails(part);
+        movie.LastOverlayGeneratedAt = drawnAt;
+        ProbesAs(part, Runtime);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.LastOverlayGeneratedAt.Should().Be(drawnAt);
+    }
 }

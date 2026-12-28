@@ -9,6 +9,8 @@ public static class CoverImageTracks
         "mjpeg", "png", "bmp", "gif", "tiff", "webp"
     };
 
+    public static IReadOnlyCollection<string> StillImageCodecNames => StillImageCodecs;
+
     public static bool IsStillImageCodec(string? codec) => codec != null && StillImageCodecs.Contains(codec);
 
     public static List<T> Without<T>(IEnumerable<T> videoTracks, Func<T, string?> codec)

@@ -5,6 +5,7 @@ using Vora.Application.FileSystem;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Media;
+using Vora.Plugins;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 
@@ -264,7 +265,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         // arbitrary one — so when a 4K file is added alongside an existing 1080p,
         // the resolution/video/audio badges reflect the 4K version.
         var bestPart = item.MediaParts
-            .OrderByDescending(p => ParseResolutionHeight(p.Resolution))
+            .OrderByDescending(p => VideoResolution.Height(p.Resolution))
             .ThenBy(p => p.Id)
             .FirstOrDefault();
         var bestVideoTrack = CoverImageTracks.MainVideoTrack(bestPart?.VideoTracks);
@@ -391,13 +392,6 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
 
         return url;
-    }
-
-    private static int ParseResolutionHeight(string? resolution)
-    {
-        if (string.IsNullOrWhiteSpace(resolution)) return 0;
-        var digits = new string(resolution.Where(char.IsDigit).ToArray());
-        return int.TryParse(digits, out var value) ? value : 0;
     }
 
     private static int AudioQualityTier(Domain.Entities.Media.MediaAudioTrack track)

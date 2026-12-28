@@ -1,3 +1,4 @@
+using Vora.Plugins;
 using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Posters.Providers;
@@ -39,16 +40,16 @@ internal static class BadgeResolver
 
     private static string? GetResolutionBadge(string? resolution, string? hdrType, string basePath)
     {
-        var resBase = string.Empty;
-        if (!string.IsNullOrWhiteSpace(resolution))
+        var resBase = VideoResolution.Height(resolution) switch
         {
-            var r = resolution.ToLower();
-            if (r.Contains("4k") || r == "2160p") resBase = "4k";
-            else if (r.Contains("1080")) resBase = "1080p";
-            else if (r.Contains("720")) resBase = "720p";
-            else if (r.Contains("576")) resBase = "576p";
-            else if (r.Contains("480") || r == "sd") resBase = "480p";
-        }
+            2160 => "4k",
+            1440 => "1440p",
+            1080 => "1080p",
+            720 => "720p",
+            576 => "576p",
+            480 => "480p",
+            _ => string.Empty
+        };
 
         var mod = ResolveHdrModifier(hdrType);
         if (string.IsNullOrEmpty(resBase) && string.IsNullOrEmpty(mod))

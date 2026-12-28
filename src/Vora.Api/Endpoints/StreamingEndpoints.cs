@@ -739,8 +739,8 @@ public static class StreamingEndpoints
             return 0;
         }
 
-        var decidedHeight = BestPathDecisionManager.ParseHeightFromResolution(session.OutputResolution);
-        var sourceHeight = BestPathDecisionManager.ParseHeightFromResolution(session.Resolution);
+        var decidedHeight = Vora.Plugins.VideoResolution.Height(session.OutputResolution);
+        var sourceHeight = Vora.Plugins.VideoResolution.Height(session.Resolution);
         return decidedHeight > 0 && decidedHeight < sourceHeight ? decidedHeight : 0;
     }
 
