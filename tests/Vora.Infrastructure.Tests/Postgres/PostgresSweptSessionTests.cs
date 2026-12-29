@@ -23,7 +23,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
     private const double Duration = 3600;
 
     private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
-    private readonly PlaybackAnnouncementGate _announcements = new();
+    private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
 
     private sealed class World
     {
@@ -529,6 +529,116 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         await _webhooks.Received(1).StartedAsync(phone.Id, Arg.Any<DateTime?>());
     }
 
+    private async Task ChangeByHandAsync(World world, string change, Guid mediaItemId)
+    {
+        await using var db = database.NewContext();
+        var states = new UserMediaStateRepository(db);
+        switch (change)
+        {
+            case "watched":
+                await states.SetMediaPlayedStateAsync(mediaItemId, world.Profile.Id, true);
+                break;
+            case "unwatched":
+                await states.SetMediaPlayedStateAsync(mediaItemId, world.Profile.Id, false);
+                break;
+            case "hidden":
+                await states.HideFromContinueWatchingAsync(world.Profile.Id, mediaItemId);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(change), change, null);
+        }
+    }
+
+    [Theory]
+    [InlineData("watched", true)]
+    [InlineData("watched", false)]
+    [InlineData("unwatched", true)]
+    [InlineData("unwatched", false)]
+    [InlineData("hidden", true)]
+    [InlineData("hidden", false)]
+    public async Task A_quiet_device_does_not_come_back_over_a_state_changed_by_hand_after_its_last_ping(string change, bool swept)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var phone = world.Play(DateTime.UtcNow.AddMinutes(-30), startedAt: DateTime.UtcNow.AddMinutes(-70), paused: true, position: 2400);
+        await AddAsync(database, phone);
+        await SeedStateAsync(world, 2400, phone.LastPingAt);
+        if (swept) await SweepAsync();
+        await ChangeByHandAsync(world, change, world.Movie.Id);
+        var changed = await StateAsync(world);
+        _webhooks.ClearReceivedCalls();
+
+        await PingAsync(world, phone.Id, 2400, paused: true);
+        await PingAsync(world, phone.Id, 2410);
+
+        var ended = await ReadAsync(phone.Id);
+        ended.EndedAt.Should().Be(ended.LastPingAt);
+        ended.CurrentPosition.Should().Be(2400);
+        var state = await StateAsync(world);
+        state.Should().BeEquivalentTo(changed);
+        state?.StateChangedAt.Should().BeAfter(phone.LastPingAt);
+        await _webhooks.Received(swept ? 0 : 1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(phone.Id)));
+        await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
+        await _webhooks.DidNotReceiveWithAnyArgs().PauseChangedAsync(default, default);
+    }
+
+    [Fact]
+    public async Task A_swept_episode_does_not_come_back_after_its_season_is_marked_watched_by_hand()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var shows = new MediaLibrary { Name = "Shows " + world.Tag, Type = LibraryType.TvShow, FolderPaths = ["/shows"] };
+        var show = new TvShow { Title = "Severance " + world.Tag, LibraryId = shows.Id };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, LibraryId = shows.Id };
+        var episode = new Episode { Title = "Good News About Hell", EpisodeNumber = 1, SeasonId = season.Id, LibraryId = shows.Id };
+        var later = new Episode { Title = "Half Loop", EpisodeNumber = 2, SeasonId = season.Id, LibraryId = shows.Id };
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(shows, show, season, episode, later);
+            seed.UserMediaStates.Add(new UserMediaState { ProfileId = world.Profile.Id, MediaItemId = episode.Id, ResumePositionSeconds = 1500, LastPlayedAt = DateTime.UtcNow.AddMinutes(-30) });
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var phone = world.Play(DateTime.UtcNow.AddMinutes(-30), paused: true, position: 1500);
+        phone.MediaItemId = episode.Id;
+        await AddAsync(database, phone);
+        await SweepAsync();
+        await ChangeByHandAsync(world, "watched", season.Id);
+        _webhooks.ClearReceivedCalls();
+
+        await PingAsync(world, phone.Id, 1500, paused: true);
+
+        (await ReadAsync(phone.Id)).EndedAt.Should().NotBeNull();
+        await using var db = database.NewContext();
+        var states = await db.UserMediaStates.AsNoTracking().Where(s => s.ProfileId == world.Profile.Id && s.MediaItem is Episode).ToListAsync(TestContext.Current.CancellationToken);
+        states.Should().HaveCount(2).And.OnlyContain(s => s.IsPlayed && s.ResumePositionSeconds == 0 && s.StateChangedAt > phone.LastPingAt);
+        await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_quiet_device_still_goes_on_when_the_state_was_last_changed_by_hand_before_its_last_ping(bool swept)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var phone = world.Play(DateTime.UtcNow.AddMinutes(-30), startedAt: DateTime.UtcNow.AddMinutes(-70), paused: true, position: 2400);
+        await AddAsync(database, phone);
+        await using (var seed = database.NewContext())
+        {
+            seed.UserMediaStates.Add(new UserMediaState { ProfileId = world.Profile.Id, MediaItemId = world.Movie.Id, ResumePositionSeconds = 2400, LastPlayedAt = phone.LastPingAt, StateChangedAt = phone.StartedAt.AddMinutes(-5) });
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        if (swept) await SweepAsync();
+
+        await PingAsync(world, phone.Id, 2410);
+
+        var back = await ReadAsync(phone.Id);
+        back.EndedAt.Should().BeNull();
+        back.CurrentPosition.Should().Be(2410);
+        (await StateAsync(world))?.ResumePositionSeconds.Should().Be(2410);
+        await _webhooks.Received(swept ? 1 : 0).StartedAsync(phone.Id, Arg.Any<DateTime?>());
+    }
+
     [Fact]
     public async Task A_swept_session_silent_for_longer_than_its_stream_addresses_last_never_comes_back()
     {
@@ -697,6 +807,74 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         swept.EndedAt.Should().Be(swept.LastPingAt);
         swept.EndedAt.Should().BeCloseTo(lastHeard, TimeSpan.FromMilliseconds(1));
         await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(stranded.Id)));
+    }
+
+    [Theory]
+    [InlineData(10, false)]
+    [InlineData(120, true)]
+    public async Task An_open_session_pinged_further_ahead_of_the_clock_than_pings_cross_is_brought_to_now_by_the_sweep(int aheadSeconds, bool broughtToNow)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var stranded = world.Play(DateTime.UtcNow.AddSeconds(aheadSeconds));
+        await AddAsync(database, stranded);
+
+        await SweepAsync();
+
+        var after = await ReadAsync(stranded.Id);
+        after.EndedAt.Should().BeNull();
+        if (broughtToNow) after.LastPingAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(30));
+        else after.LastPingAt.Should().BeCloseTo(stranded.LastPingAt, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_swept_session_last_pinged_before_the_clock_stepped_back_is_brought_to_now_so_later_plays_keep_it_ended(bool playedSince)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var phone = world.Play(DateTime.UtcNow.AddHours(1), paused: true, position: 2400);
+        phone.EndedAt = phone.LastPingAt;
+        await AddAsync(database, phone);
+        await SeedStateAsync(world, 2400, phone.LastPingAt);
+
+        await SweepAsync();
+
+        var clamped = await ReadAsync(phone.Id);
+        clamped.EndedAt.Should().Be(clamped.LastPingAt);
+        clamped.LastPingAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        (await StateAsync(world))?.LastPlayedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        var passed = TimeSpan.FromMinutes(2);
+        await using (var db = database.NewContext())
+        {
+            await db.StreamSessions.Where(s => s.Id == phone.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastPingAt, s => s.LastPingAt - passed).SetProperty(s => s.EndedAt, s => s.EndedAt - passed), TestContext.Current.CancellationToken);
+            await db.UserMediaStates.Where(s => s.ProfileId == world.Profile.Id && s.MediaItemId == world.Movie.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastPlayedAt, s => s.LastPlayedAt - passed), TestContext.Current.CancellationToken);
+        }
+        if (playedSince)
+        {
+            var tv = world.Play(DateTime.UtcNow, world.OtherDevice, startedAt: DateTime.UtcNow.AddMinutes(-1), position: 3000);
+            await AddAsync(database, tv);
+            await PingAsync(world, tv.Id, 3100);
+        }
+        _webhooks.ClearReceivedCalls();
+
+        await PingAsync(world, phone.Id, 2410);
+
+        var after = await ReadAsync(phone.Id);
+        if (playedSince)
+        {
+            after.EndedAt.Should().Be(after.LastPingAt);
+            (await StateAsync(world))?.ResumePositionSeconds.Should().Be(3100);
+        }
+        else
+        {
+            after.EndedAt.Should().BeNull();
+            (await StateAsync(world))?.ResumePositionSeconds.Should().Be(2410);
+        }
+        await _webhooks.Received(playedSince ? 0 : 1).StartedAsync(phone.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]

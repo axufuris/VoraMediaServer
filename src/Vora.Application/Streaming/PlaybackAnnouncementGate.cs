@@ -7,13 +7,17 @@ public interface IPlaybackAnnouncementGate
     Task<T> ForDeviceAndTitleAsync<T>(Guid clientDeviceId, Guid? profileId, Guid mediaItemId, Func<Task<T>> writeAndAnnounce);
 
     Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce);
+
+    Task ForEveryDeviceUnlessRanWithinAsync<T>(TimeSpan within, Func<Task<T>> writeAndAnnounce);
 }
 
-public sealed class PlaybackAnnouncementGate : IPlaybackAnnouncementGate, IDisposable
+public sealed class PlaybackAnnouncementGate(TimeProvider clock) : IPlaybackAnnouncementGate, IDisposable
 {
     public const int Stripes = 64;
 
     private readonly SemaphoreSlim[] _stripes = Enumerable.Range(0, Stripes).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+    private readonly Lock _lastRunGate = new();
+    private long? _lastRun;
 
     public static int StripeOf(Guid clientDeviceId) => Stripe(clientDeviceId.GetHashCode());
 
@@ -25,8 +29,22 @@ public sealed class PlaybackAnnouncementGate : IPlaybackAnnouncementGate, IDispo
     public Task<T> ForDeviceAndTitleAsync<T>(Guid clientDeviceId, Guid? profileId, Guid mediaItemId, Func<Task<T>> writeAndAnnounce) =>
         RunAsync([StripeOf(clientDeviceId), StripeOf(profileId, mediaItemId)], writeAndAnnounce);
 
-    public Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce) =>
-        RunAsync(Enumerable.Range(0, Stripes), writeAndAnnounce);
+    public Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce)
+    {
+        lock (_lastRunGate) _lastRun = clock.GetTimestamp();
+        return RunAsync(Enumerable.Range(0, Stripes), writeAndAnnounce);
+    }
+
+    public Task ForEveryDeviceUnlessRanWithinAsync<T>(TimeSpan within, Func<Task<T>> writeAndAnnounce)
+    {
+        var now = clock.GetTimestamp();
+        lock (_lastRunGate)
+        {
+            if (_lastRun is { } last && clock.GetElapsedTime(last, now) < within) return Task.CompletedTask;
+            _lastRun = now;
+        }
+        return RunAsync(Enumerable.Range(0, Stripes), writeAndAnnounce);
+    }
 
     private async Task<T> RunAsync<T>(IEnumerable<int> stripes, Func<Task<T>> writeAndAnnounce)
     {

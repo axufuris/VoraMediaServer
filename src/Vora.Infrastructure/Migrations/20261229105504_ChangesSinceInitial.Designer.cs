@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20261229002646_ChangesSinceInitial")]
+    [Migration("20261229105504_ChangesSinceInitial")]
     partial class ChangesSinceInitial
     {
         /// <inheritdoc />
@@ -5212,6 +5212,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<double>("ResumePositionSeconds")
                         .HasColumnType("double precision");
+
+                    b.Property<DateTime?>("StateChangedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 

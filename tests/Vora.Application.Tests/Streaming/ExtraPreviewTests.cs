@@ -24,7 +24,7 @@ public class ExtraPreviewTests
     private readonly IBestPathDecisionManager _decisions = Substitute.For<IBestPathDecisionManager>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
-    private readonly PlaybackAnnouncementGate _announcements = new();
+    private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
     private readonly IMediaAnalyzerService _analyzer = Substitute.For<IMediaAnalyzerService>();
     private readonly Guid _mediaId = Guid.NewGuid();
     private readonly Guid _extraId = Guid.NewGuid();

@@ -36,7 +36,7 @@ public class WatchlistOnFinishTests
             Substitute.For<IHardwareCapabilityService>(),
             _watchlist,
             Substitute.For<IPartResolutionManager>(),
-            new PlaybackAnnouncementGate());
+            new PlaybackAnnouncementGate(TimeProvider.System));
     }
 
     private StreamSession Session(double position, Guid? extraId = null)

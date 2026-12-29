@@ -1173,7 +1173,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
         );
         INSERT INTO "WebhookConfigs" ("Id", "Name", "PayloadUrl", "SubscribedEvents")
         VALUES ('6f1c2a4e-1d3b-4f6a-9c2e-0a1b2c3d4e5f', 'Old hook', 'https://example.test/hook', '[0]');
-        """;
+        """ + ColumnsSinceApiKeys;
 
     public async Task BuildSubtitleSwitchStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
@@ -1182,6 +1182,21 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await seed(db);
         await db.Database.ExecuteSqlRawAsync(TablesSinceSubtitleSwitch, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, SubtitleSwitchMigration, "10.0.9", cancellationToken);
+    }
+
+    public const string ApiKeysMigration = "20261229002646_ChangesSinceInitial";
+
+    private const string ColumnsSinceApiKeys = """
+        ALTER TABLE IF EXISTS "UserMediaStates" DROP COLUMN IF EXISTS "StateChangedAt";
+        """;
+
+    public async Task BuildApiKeysStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceApiKeys, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, ApiKeysMigration, "10.0.9", cancellationToken);
     }
 
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)

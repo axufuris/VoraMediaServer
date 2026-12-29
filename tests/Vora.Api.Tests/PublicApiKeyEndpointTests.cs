@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Integrations;
+using Vora.Application.Media;
 using Vora.Domain.Entities.Integrations;
 using Vora.Domain.Entities.Users;
 using Vora.Infrastructure.Persistence;
@@ -344,6 +345,42 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         type.GetProperty("in").GetString().Should().Be("query");
         type.GetProperty("schema").GetProperty("enum").EnumerateArray().Select(v => v.GetString()).Should().Equal("Movie", "TvShow", "Season", "Episode", "Track");
         type.GetProperty("description").GetString().Should().Contain("tvshow");
+    }
+
+    [Theory]
+    [InlineData("007", "7")]
+    [InlineData("438631", "438631")]
+    public async Task A_lookup_by_tmdb_id_drops_leading_zeros_as_a_request_does(string sent, string looked)
+    {
+        var queries = Substitute.For<IPublicMediaQueries>();
+        queries.FindByExternalIdAsync(Arg.Any<ApiExternalIdKind>(), Arg.Any<string>(), Arg.Any<MediaAccessFilter>()).Returns([]);
+        using var host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPublicMediaQueries>();
+            services.AddSingleton(queries);
+        }));
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", await SeedKeyAsync(host, true, ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync($"/api/v1/items/lookup?tmdbId={sent}", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await queries.Received(1).FindByExternalIdAsync(ApiExternalIdKind.Tmdb, looked, Arg.Any<MediaAccessFilter>());
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1.5")]
+    [InlineData("-3")]
+    [InlineData("tt0133093")]
+    public async Task A_lookup_by_a_tmdb_id_that_is_not_a_positive_whole_number_is_400(string sent)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync($"/api/v1/items/lookup?tmdbId={Uri.EscapeDataString(sent)}", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ErrorAsync(response)).Should().Be(PublicApiManager.TmdbIdMustBeWhole);
     }
 
     [Fact]

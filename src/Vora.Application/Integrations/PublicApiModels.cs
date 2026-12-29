@@ -44,6 +44,15 @@ public enum ApiMediaType
     Track
 }
 
+public static class ApiTmdbIds
+{
+    public static bool TryNormalize(string tmdbId, out string normalized)
+    {
+        normalized = tmdbId.TrimStart('0');
+        return tmdbId.All(char.IsAsciiDigit) && normalized.Length is > 0 and <= PublicApiManager.MostTmdbIdDigits;
+    }
+}
+
 public static class ApiMediaTypes
 {
     private static readonly (ApiMediaType Type, string[] Names)[] Names =

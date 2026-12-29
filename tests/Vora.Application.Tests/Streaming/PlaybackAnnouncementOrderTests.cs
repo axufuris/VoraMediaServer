@@ -26,7 +26,7 @@ public class PlaybackAnnouncementOrderTests
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
-    private readonly PlaybackAnnouncementGate _announcements = new();
+    private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
     private readonly ClientDevice _device = new() { DeviceId = DeviceId, LastIpAddress = "192.168.1.20", Location = ClientAddress.LocalNetwork };
     private readonly Guid _accountId = Guid.NewGuid();
     private readonly Guid _profileId = Guid.NewGuid();
@@ -341,5 +341,18 @@ public class PlaybackAnnouncementOrderTests
         await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
         await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
         await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 2400, Duration, Arg.Any<DateTime>());
+    }
+
+    [Fact]
+    public async Task Reading_what_is_playing_right_after_a_sweep_does_not_sweep_again()
+    {
+        _repository.GetNowPlayingSessionsAsync(Arg.Any<DateTime>()).Returns([]);
+
+        await Manager().GetNowPlayingSessionsAsync();
+        await Manager().GetNowPlayingSessionsAsync();
+        await Manager().EndDeadSessionsAsync();
+
+        await _repository.Received(2).EndDeadSessionsAsync();
+        await _repository.Received(2).GetNowPlayingSessionsAsync(Arg.Any<DateTime>());
     }
 }

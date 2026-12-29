@@ -11,7 +11,7 @@ public class StreamCommandManagerTests
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
 
-    private StreamCommandManager Manager() => new(_streams, _notifier, _webhooks, new PlaybackAnnouncementGate());
+    private StreamCommandManager Manager() => new(_streams, _notifier, _webhooks, new PlaybackAnnouncementGate(TimeProvider.System));
 
     private StreamSession Session(DateTime? endedAt = null, Guid? extraId = null)
     {

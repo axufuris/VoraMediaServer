@@ -56,7 +56,7 @@ public class ClientDrawnSubtitleSessionTests
             Substitute.For<IHardwareCapabilityService>(),
             Substitute.For<IWatchlistManager>(),
             Substitute.For<IPartResolutionManager>(),
-            new PlaybackAnnouncementGate());
+            new PlaybackAnnouncementGate(TimeProvider.System));
     }
 
     private static DeviceCapsDto Caps(bool? drawsImageSubtitles) =>

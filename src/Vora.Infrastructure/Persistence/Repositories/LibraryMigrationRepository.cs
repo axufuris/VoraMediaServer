@@ -106,6 +106,7 @@ public class LibraryMigrationRepository : ILibraryMigrationRepository
             .Where(s => s.ProfileId == profileId && targetIds.Contains(s.MediaItemId))
             .ToListAsync();
         var byItem = existing.ToDictionary(s => s.MediaItemId);
+        var changedAt = DateTime.UtcNow;
 
         foreach (var entry in entries)
         {
@@ -114,6 +115,7 @@ public class LibraryMigrationRepository : ILibraryMigrationRepository
                 if (WatchedInVoraSince(state, entry)) continue;
                 state.IsPlayed = entry.IsPlayed;
                 state.ResumePositionSeconds = entry.ResumePositionSeconds;
+                state.StateChangedAt = changedAt;
                 if (entry.LastPlayedAt.HasValue)
                 {
                     state.LastPlayedAt = entry.LastPlayedAt.Value;
@@ -127,7 +129,8 @@ public class LibraryMigrationRepository : ILibraryMigrationRepository
                     MediaItemId = entry.MediaItemId,
                     IsPlayed = entry.IsPlayed,
                     ResumePositionSeconds = entry.ResumePositionSeconds,
-                    LastPlayedAt = entry.LastPlayedAt ?? ImportedWatchStates.Stamp(DateTime.UtcNow)
+                    LastPlayedAt = entry.LastPlayedAt ?? ImportedWatchStates.Stamp(changedAt),
+                    StateChangedAt = changedAt
                 });
             }
         }

@@ -165,6 +165,7 @@ public class MediaDedupeRepository : IMediaDedupeRepository
                     to.ResumePositionSeconds = Math.Max(to.ResumePositionSeconds, from.ResumePositionSeconds);
                     to.LastPlayedAt = to.LastPlayedAt >= from.LastPlayedAt ? to.LastPlayedAt : from.LastPlayedAt;
                     to.IsHiddenFromContinueWatching = to.IsHiddenFromContinueWatching && from.IsHiddenFromContinueWatching;
+                    to.StateChangedAt = from.StateChangedAt > to.StateChangedAt || to.StateChangedAt == null ? from.StateChangedAt : to.StateChangedAt;
                     _context.Remove(from);
                 }
                 else

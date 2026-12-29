@@ -16,7 +16,7 @@ public class WatchedWebhookTests
 
     private readonly IStreamRepository _repository = Substitute.For<IStreamRepository>();
     private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
-    private readonly PlaybackAnnouncementGate _announcements = new();
+    private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly Guid _accountId = Guid.NewGuid();
     private readonly Guid _mediaId = Guid.NewGuid();

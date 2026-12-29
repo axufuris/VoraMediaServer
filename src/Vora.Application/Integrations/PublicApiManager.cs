@@ -139,8 +139,7 @@ public class PublicApiManager(
         {
             return Refused(ApiRequestOutcome.Invalid, "Send a TMDB id and a type of movie or show.");
         }
-        var significant = tmdbId.TrimStart('0');
-        if (!tmdbId.All(char.IsAsciiDigit) || significant.Length is 0 or > MostTmdbIdDigits)
+        if (!ApiTmdbIds.TryNormalize(tmdbId, out var significant))
         {
             return Refused(ApiRequestOutcome.Invalid, TmdbIdMustBeWhole);
         }

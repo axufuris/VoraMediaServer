@@ -834,11 +834,17 @@ CREATE TABLE IF NOT EXISTS ""OutgoingWebhooks"" (
     ""CreatedAt"" timestamp with time zone NOT NULL,
     CONSTRAINT ""PK_OutgoingWebhooks"" PRIMARY KEY (""Id"")
 );");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""UserMediaStates"" ADD COLUMN IF NOT EXISTS ""StateChangedAt"" timestamp with time zone;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""UserMediaStates"" DROP COLUMN IF EXISTS ""StateChangedAt"";");
+
             migrationBuilder.Sql(@"
 DROP TABLE IF EXISTS ""ApiKeys"";
 DROP TABLE IF EXISTS ""OutgoingWebhooks"";

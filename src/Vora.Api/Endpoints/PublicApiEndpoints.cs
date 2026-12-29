@@ -266,7 +266,9 @@ public static class PublicApiEndpoints
         if (given.Count != 1) return Results.BadRequest(new { error = "Send exactly one of tmdbId, tvdbId or imdbId." });
 
         var (kind, value) = given[0];
-        return Results.Ok(await queries.FindByExternalIdAsync(kind, value ?? string.Empty, user.GetMediaAccessFilter()));
+        var id = value ?? string.Empty;
+        if (kind == ApiExternalIdKind.Tmdb && !ApiTmdbIds.TryNormalize(id, out id)) return Results.BadRequest(new { error = PublicApiManager.TmdbIdMustBeWhole });
+        return Results.Ok(await queries.FindByExternalIdAsync(kind, id, user.GetMediaAccessFilter()));
     }
 
     private static async Task<IResult> SearchAsync([FromQuery] string? q, [FromQuery] int? offset, [FromQuery] int? limit, ClaimsPrincipal user, IPublicMediaQueries queries)

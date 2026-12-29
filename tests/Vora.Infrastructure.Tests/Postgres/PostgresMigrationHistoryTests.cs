@@ -2883,4 +2883,36 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             (await again.ApiKeys.AsNoTracking().CountAsync(cancellationToken)).Should().Be(0);
         }
     }
+
+    [Fact]
+    public async Task A_database_with_api_keys_keeps_its_watch_states_with_no_change_by_hand_recorded()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var stateId = Guid.NewGuid();
+        await legacy.BuildApiKeysStateAsync(async db =>
+        {
+            var user = new User { Email = "sam@example.test", DisplayName = "Sam" };
+            var profile = new UserProfile { Name = "Sam", UserId = user.Id };
+            var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"] };
+            var movie = new Movie { Title = "Arrival", LibraryId = library.Id };
+            db.AddRange(user, profile, library, movie);
+            db.UserMediaStates.Add(new UserMediaState { Id = stateId, ProfileId = profile.Id, MediaItemId = movie.Id, IsPlayed = true });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().NotContain("StateChangedAt");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var after = legacy.NewContext();
+        var state = await after.UserMediaStates.AsNoTracking().SingleAsync(s => s.Id == stateId, cancellationToken);
+        state.IsPlayed.Should().BeTrue();
+        state.StateChangedAt.Should().BeNull();
+    }
 }

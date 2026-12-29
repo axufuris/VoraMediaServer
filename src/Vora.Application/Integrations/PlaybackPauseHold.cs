@@ -15,6 +15,10 @@ public interface IPlaybackPauseHold
     void Announced(Guid sessionId, DateTime pausedAt);
 
     DateTime? TakeAnnounced(Guid sessionId);
+
+    void Revived(Guid sessionId, DateTime revivedAt);
+
+    DateTime NotBeforeRevival(Guid sessionId, DateTime at);
 }
 
 public sealed class HeldPause
@@ -41,6 +45,7 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, HeldPause> _held = new();
     private readonly Dictionary<Guid, DateTime> _announced = new();
+    private readonly Dictionary<Guid, DateTime> _revived = new();
 
     public HeldPause Reserve(Guid sessionId)
     {
@@ -88,6 +93,7 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
         lock (_gate)
         {
             _announced.Remove(sessionId);
+            _revived.Remove(sessionId);
             if (!_held.Remove(sessionId, out pause)) return;
         }
         pause.Timer?.Dispose();
@@ -95,10 +101,9 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
 
     public void Announced(Guid sessionId, DateTime pausedAt)
     {
-        var forgetBefore = clock.GetUtcNow().UtcDateTime - AnnouncedPausesKeptFor;
         lock (_gate)
         {
-            foreach (var stale in _announced.Where(entry => entry.Value < forgetBefore).Select(entry => entry.Key).ToList()) _announced.Remove(stale);
+            ForgetOldPauses();
             _announced[sessionId] = pausedAt;
         }
     }
@@ -107,7 +112,26 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
     {
         lock (_gate)
         {
+            ForgetOldPauses();
             return _announced.Remove(sessionId, out var pausedAt) ? pausedAt : null;
+        }
+    }
+
+    public void Revived(Guid sessionId, DateTime revivedAt)
+    {
+        lock (_gate)
+        {
+            ForgetOldPauses();
+            _revived[sessionId] = _revived.TryGetValue(sessionId, out var earlier) && earlier > revivedAt ? earlier : revivedAt;
+        }
+    }
+
+    public DateTime NotBeforeRevival(Guid sessionId, DateTime at)
+    {
+        lock (_gate)
+        {
+            ForgetOldPauses();
+            return _revived.TryGetValue(sessionId, out var revivedAt) && revivedAt > at ? revivedAt : at;
         }
     }
 
@@ -130,8 +154,21 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
             held = _held.Values.ToList();
             _held.Clear();
             _announced.Clear();
+            _revived.Clear();
         }
         foreach (var pause in held) pause.Timer?.Dispose();
+    }
+
+    private void ForgetOldPauses()
+    {
+        var forgetBefore = clock.GetUtcNow().UtcDateTime - AnnouncedPausesKeptFor;
+        Forget(_announced, forgetBefore);
+        Forget(_revived, forgetBefore);
+    }
+
+    private static void Forget(Dictionary<Guid, DateTime> times, DateTime before)
+    {
+        foreach (var stale in times.Where(entry => entry.Value < before).Select(entry => entry.Key).ToList()) times.Remove(stale);
     }
 
     private bool IsHeld(HeldPause pause) => _held.TryGetValue(pause.SessionId, out var current) && ReferenceEquals(current, pause);

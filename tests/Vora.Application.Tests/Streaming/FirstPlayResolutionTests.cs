@@ -62,7 +62,7 @@ public class FirstPlayResolutionTests
             Substitute.For<IHardwareCapabilityService>(),
             Substitute.For<IWatchlistManager>(),
             _resolutions,
-            new PlaybackAnnouncementGate());
+            new PlaybackAnnouncementGate(TimeProvider.System));
     }
 
     [Fact]

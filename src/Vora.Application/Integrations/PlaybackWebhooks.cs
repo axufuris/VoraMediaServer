@@ -6,7 +6,7 @@ namespace Vora.Application.Integrations;
 
 public interface IPlaybackWebhooks
 {
-    Task StartedAsync(Guid sessionId, DateTime? at = null);
+    Task StartedAsync(Guid sessionId, DateTime? revivedAt = null);
 
     HeldPause? HoldPause(Guid sessionId);
 
@@ -30,7 +30,11 @@ public class PlaybackWebhooks(
     IServiceScopeFactory scopes,
     ILogger<PlaybackWebhooks> logger) : IPlaybackWebhooks
 {
-    public Task StartedAsync(Guid sessionId, DateTime? at = null) => AnnounceAsync(OutgoingWebhookEvents.PlaybackStarted, [sessionId], at);
+    public Task StartedAsync(Guid sessionId, DateTime? revivedAt = null)
+    {
+        if (revivedAt is { } at) pauses.Revived(sessionId, at);
+        return AnnounceAsync(OutgoingWebhookEvents.PlaybackStarted, [sessionId], revivedAt);
+    }
 
     public HeldPause? HoldPause(Guid sessionId) => WantsPauses() ? pauses.Reserve(sessionId) : null;
 
@@ -70,8 +74,9 @@ public class PlaybackWebhooks(
         void Announce() => _ = AnnounceOnDeviceAsync(OutgoingWebhookEvents.PlaybackPaused, facts, async repository =>
         {
             if (!await repository.IsStillPausedAsync(sessionId)) return null;
-            pauses.Announced(sessionId, pausedAt);
-            return pausedAt;
+            var announcedAt = pauses.NotBeforeRevival(sessionId, pausedAt);
+            pauses.Announced(sessionId, announcedAt);
+            return announcedAt;
         });
         if (!pauses.Arm(pause, Announce)) pauses.Arm(pauses.Reserve(sessionId), Announce);
         await facts;
@@ -81,7 +86,9 @@ public class PlaybackWebhooks(
         AnnounceOnDeviceAsync(OutgoingWebhookEvents.PlaybackResumed, FactsAsync(OutgoingWebhookEvents.PlaybackResumed, [sessionId]), async repository =>
         {
             if (!await repository.IsStillOpenAsync(sessionId)) return null;
-            return pauses.TakeAnnounced(sessionId) is { } pausedAt ? (pausedAt > resumedAt ? pausedAt : resumedAt) : null;
+            if (pauses.TakeAnnounced(sessionId) is not { } pausedAt) return null;
+            var at = pauses.NotBeforeRevival(sessionId, resumedAt);
+            return pausedAt > at ? pausedAt : at;
         });
 
     private async Task AnnounceOnDeviceAsync(string eventName, Task<List<PlaybackFacts>> pending, Func<IStreamRepository, Task<DateTime?>> decide)

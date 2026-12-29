@@ -49,6 +49,7 @@ public class StreamManager : IStreamManager
     public static readonly TimeSpan SweptSessionsComeBackWithin = HlsTokenTtl;
     public static readonly TimeSpan PingsCrossWithin = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan QuietSessionsEndAfter = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan ReadsSweepAtMostEvery = TimeSpan.FromSeconds(5);
     public const int UploadFloorKbps = 1_500;
 
     private readonly IStreamRepository _repository;
@@ -468,7 +469,7 @@ public class StreamManager : IStreamManager
             case AfterSilence.Revived:
                 if (_playbackWebhooks == null) return PingOutcome.Revived;
                 var revivedAt = DateTime.UtcNow;
-                await _playbackWebhooks.StartedAsync(ping.SessionId, revivedAt);
+                await _playbackWebhooks.StartedAsync(ping.SessionId, revivedAt: revivedAt);
                 if (ping.IsPaused) await _playbackWebhooks.PauseChangedAsync(ping.SessionId, true, pause, revivedAt);
                 return PingOutcome.Revived;
             case AfterSilence.Ended:
@@ -521,7 +522,7 @@ public class StreamManager : IStreamManager
 
     public async Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync()
     {
-        await EndDeadSessionsAsync();
+        await _announcements.ForEveryDeviceUnlessRanWithinAsync(ReadsSweepAtMostEvery, () => EndAndAnnounceAsync(_repository.EndDeadSessionsAsync));
         var cutoffTime = DateTime.UtcNow.AddMinutes(-1);
         var sessions = await _repository.GetNowPlayingSessionsAsync(cutoffTime);
         return sessions.Where(s => !s.IsExtra).ToList();

@@ -66,7 +66,7 @@ public class PlaybackWebhooksTests
     private readonly Guid _sessionId = Guid.NewGuid();
     private readonly Guid _mediaId = Guid.NewGuid();
     private readonly Guid _deviceId = Guid.NewGuid();
-    private readonly PlaybackAnnouncementGate _announcements = new();
+    private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
     private readonly PlaybackPauseHold _hold;
     private readonly PlaybackWebhooks _webhooks;
 
@@ -351,6 +351,7 @@ public class PlaybackWebhooksTests
         gate.SetResult(true);
         await Task.WhenAll(sweeping, resuming);
         await WaitForAsync(() => _streams.ReceivedCalls().Any(call => call.GetMethodInfo().Name == nameof(IStreamRepository.IsStillPausedAsync)));
+        await _announcements.ForDeviceAsync(_deviceId, () => Task.FromResult(true));
 
         ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
         ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
@@ -431,6 +432,56 @@ public class PlaybackWebhooksTests
     }
 
     [Fact]
+    public async Task An_announced_pause_kept_longer_than_a_day_is_forgotten_with_no_pause_after_it()
+    {
+        await AnnouncedPauseAsync();
+        _clock.Advance(PlaybackPauseHold.AnnouncedPausesKeptFor + TimeSpan.FromSeconds(1));
+
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+    }
+
+    [Fact]
+    public async Task A_pause_and_resume_written_before_their_session_came_back_are_sent_no_earlier_than_its_start()
+    {
+        var pausedAt = _clock.Now.UtcDateTime;
+        var revivedAt = pausedAt.AddSeconds(1);
+
+        await _webhooks.PauseChangedAsync(_sessionId, true, at: pausedAt);
+        await _webhooks.StartedAsync(_sessionId, revivedAt);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+        await _webhooks.PauseChangedAsync(_sessionId, false, at: pausedAt.AddMilliseconds(500));
+
+        Received.InOrder(() =>
+        {
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackStarted, Arg.Any<object>(), _mediaId, revivedAt);
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, Arg.Any<object>(), _mediaId, revivedAt);
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackResumed, Arg.Any<object>(), _mediaId, revivedAt);
+        });
+    }
+
+    [Fact]
+    public async Task A_stop_forgets_when_its_session_came_back()
+    {
+        var revivedAt = _clock.Now.UtcDateTime.AddMinutes(1);
+        await _webhooks.StartedAsync(_sessionId, revivedAt);
+        await _webhooks.StoppedAsync([_sessionId]);
+
+        _hold.NotBeforeRevival(_sessionId, _clock.Now.UtcDateTime).Should().Be(_clock.Now.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task When_a_session_came_back_is_forgotten_after_a_day()
+    {
+        var revivedAt = _clock.Now.UtcDateTime;
+        await _webhooks.StartedAsync(_sessionId, revivedAt);
+        _clock.Advance(PlaybackPauseHold.AnnouncedPausesKeptFor + TimeSpan.FromSeconds(1));
+
+        _hold.NotBeforeRevival(_sessionId, revivedAt.AddSeconds(-1)).Should().Be(revivedAt.AddSeconds(-1));
+    }
+
+    [Fact]
     public async Task A_held_pause_is_announced_only_once_the_device_s_gate_is_free()
     {
         var stop = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -449,7 +500,12 @@ public class PlaybackWebhooksTests
 
     private static async Task WaitForAsync(Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        var giveUpAt = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > giveUpAt) throw new TimeoutException("What the test waited for never happened.");
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
     }
 
     [Fact]
