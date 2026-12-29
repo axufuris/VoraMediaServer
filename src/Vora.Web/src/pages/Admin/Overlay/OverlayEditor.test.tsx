@@ -158,10 +158,10 @@ describe('the overlay editor', () => {
         });
 
         it.each([
-            ['Movie', 'Shown when the movie has audio in two or more languages.'],
-            ['Episode', 'Shown when the episode has audio in two or more languages.'],
-            ['Season', 'Shown when every episode of the season has audio in two or more languages. Episodes not analysed yet are left out.'],
-            ['TvShow', 'Shown when every episode of at least one season has audio in two or more languages. Episodes not analysed yet are left out.'],
+            ['Movie', 'Shown when the movie has audio in two or more languages. Commentary tracks don\'t count.'],
+            ['Episode', 'Shown when the episode has audio in two or more languages. Commentary tracks don\'t count.'],
+            ['Season', 'Shown when every episode of the season has audio in two or more languages. Episodes Vora hasn\'t checked yet, or that are missing, are left out. Commentary tracks don\'t count.'],
+            ['TvShow', 'Shown when at least one season qualifies: every episode in it has audio in two or more languages. Specials don\'t count, and neither do commentary tracks.'],
         ])('says when the %s canvas draws it', async (value, hint) => {
             renderEditor();
             await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
@@ -173,6 +173,7 @@ describe('the overlay editor', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Multi-Audio' }));
 
             expect(screen.getByText(hint)).toBeInTheDocument();
+            expect(screen.getByRole('combobox', { description: hint })).toBeInTheDocument();
         });
 
         it('loads a saved tag back onto the canvas', async () => {

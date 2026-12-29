@@ -25,10 +25,10 @@ const PORTRAIT_CANVASES: { value: MediaType; label: string; inSentence: string }
 const LARGEST_CARD_WIDTH = 192;
 
 const MULTI_AUDIO_HINT: Record<MediaType, string> = {
-    Movie: 'Shown when the movie has audio in two or more languages.',
-    Episode: 'Shown when the episode has audio in two or more languages.',
-    Season: 'Shown when every episode of the season has audio in two or more languages. Episodes not analysed yet are left out.',
-    TvShow: 'Shown when every episode of at least one season has audio in two or more languages. Episodes not analysed yet are left out.',
+    Movie: 'Shown when the movie has audio in two or more languages. Commentary tracks don\'t count.',
+    Episode: 'Shown when the episode has audio in two or more languages. Commentary tracks don\'t count.',
+    Season: 'Shown when every episode of the season has audio in two or more languages. Episodes Vora hasn\'t checked yet, or that are missing, are left out. Commentary tracks don\'t count.',
+    TvShow: 'Shown when at least one season qualifies: every episode in it has audio in two or more languages. Specials don\'t count, and neither do commentary tracks.',
 };
 
 // The corner box a viewer sees on most of these posters, shown from the start
@@ -622,9 +622,9 @@ export default function OverlayEditor() {
                                         ) : (
                                             <>
                                                 {el.type === 'multi_audio' && (
-                                                    <p className="m-0 text-xs leading-snug text-[var(--vora-text-muted)]">{MULTI_AUDIO_HINT[mediaType]}</p>
+                                                    <p id={`multi-audio-hint-${el.id}`} className="m-0 text-xs leading-snug text-[var(--vora-text-muted)]">{MULTI_AUDIO_HINT[mediaType]}</p>
                                                 )}
-                                                <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} className="vora-input !py-1 text-xs">
+                                                <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} aria-describedby={el.type === 'multi_audio' ? `multi-audio-hint-${el.id}` : undefined} className="vora-input !py-1 text-xs">
                                                     {PREVIEW_OPTIONS[el.type].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
                                                 </select>
                                             </>
