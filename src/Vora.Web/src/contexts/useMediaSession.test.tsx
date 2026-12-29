@@ -146,12 +146,12 @@ describe('useMediaSession', () => {
     });
 
     it('lets a Play from the lock screen take back a song the sleep timer is waiting to stop', () => {
-        const c = controls({ releasePendingStop: vi.fn() });
+        const c = controls({ takeBackPlayback: vi.fn() });
         renderHook(() => useMediaSession(c));
 
         press('play');
 
-        expect(c.releasePendingStop).toHaveBeenCalledTimes(1);
+        expect(c.takeBackPlayback).toHaveBeenCalledTimes(1);
         expect(c.togglePlayPause).not.toHaveBeenCalled();
     });
 

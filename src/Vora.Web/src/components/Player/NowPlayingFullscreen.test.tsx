@@ -200,6 +200,25 @@ describe('music now playing', () => {
         expect(within(document.getElementById('now-playing-audio-settings') as HTMLElement).getByRole('button', { name: /close/i })).toHaveClass('vora-focus-fill');
     });
 
+    it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const pill = screen.getByRole('button', { name: 'Audio' });
+
+        fireEvent.click(pill);
+        const panel = screen.getByRole('dialog', { name: 'Audio settings' });
+        fireEvent.keyDown(within(panel).getByRole('button', { name: '15 minutes' }), { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(value.setFullscreen).not.toHaveBeenCalled();
+        expect(pill).toHaveFocus();
+
+        fireEvent.click(pill);
+        fireEvent.click(within(screen.getByRole('dialog', { name: 'Audio settings' })).getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(pill).toHaveFocus();
+    });
+
     it('starts a sleep timer from the audio settings, with the last pick lit', () => {
         getTrackLyrics.mockResolvedValue(null);
         const startSleepTimer = vi.fn();

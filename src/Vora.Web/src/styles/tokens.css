@@ -597,13 +597,13 @@
     background: var(--vora-accent-soft);
 }
 
-[data-vora-client] .vora-split-pill > button:focus-visible {
+[data-vora-client] .vora-split-pill > button:not(:disabled):focus-visible {
     outline: none;
     background: var(--vora-accent-500);
     color: var(--vora-accent-contrast);
 }
 
-[data-vora-client] .vora-focus-fill:focus-visible {
+[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {
     outline: none;
     background: var(--vora-accent-500);
     border-color: var(--vora-accent-500);

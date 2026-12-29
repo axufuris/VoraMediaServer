@@ -27,9 +27,22 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
         if (focusRequest > 0) bodyRef.current?.querySelector<HTMLElement>('button, select, input')?.focus();
     }, [focusRequest]);
 
+    const close = () => {
+        onClose();
+        document.querySelector<HTMLElement>(`[aria-controls="${id}"]`)?.focus();
+    };
+
     return (
         <div
             id={id}
+            role="dialog"
+            aria-label="Audio settings"
+            onKeyDown={e => {
+                if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    close();
+                }
+            }}
             className="absolute bottom-full right-4 z-20 mb-2 w-80 max-h-[calc(100dvh-var(--now-playing-controls-h)-5.5rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-5 md:right-8"
             style={{
                 background: 'var(--vora-bg-raised)',
@@ -41,7 +54,7 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
                 <h3 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Audio settings</h3>
                 <button
                     type="button"
-                    onClick={onClose}
+                    onClick={close}
                     aria-label="Close"
                     className="vora-icon-button vora-focus-fill inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors"
                     style={{ color: 'var(--vora-text-muted)' }}

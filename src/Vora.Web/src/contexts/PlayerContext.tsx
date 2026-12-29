@@ -22,6 +22,7 @@ import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlayb
 import { useMusicResumeSaver } from './useMusicResumeSaver';
 import { useMediaSession } from './useMediaSession';
 import { SleepTimerContext, endsByItself, takesSleepTimer, useSleepTimerState } from './useSleepTimer';
+import { onProfileLeft } from '../utils/profileSessionEvents';
 import type { EngineSnapshot, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 interface PendingPlay {
@@ -114,7 +115,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const pauseForSleep = useCallback(() => {
         videoRef.current?.pause();
     }, []);
-    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, releasePendingStop } = useSleepTimerState({
+    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, releasePendingStop, takeBackPlayback, endForPause } = useSleepTimerState({
         active: takesSleepTimer(currentMedia?.playbackContextType),
         canEndAtTrackEnd: endsByItself(currentMedia?.playbackContextType),
         isRunning: isAudioRunning,
@@ -122,6 +123,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         pause: pauseForSleep,
         setLevel: setSleepLevel,
     });
+    useEffect(() => onProfileLeft(cancelSleepTimer), [cancelSleepTimer]);
 
     const [queue, setQueue] = useState<PlayableMedia[]>([]);
     const [queueIndex, setQueueIndex] = useState(0);
@@ -468,9 +470,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const playMedia = useCallback((media: PlayableMedia) => {
-        releasePendingStop();
+        takeBackPlayback();
         startMedia(media);
-    }, [releasePendingStop, startMedia]);
+    }, [takeBackPlayback, startMedia]);
 
     const playMediaRef = useRef(startMedia);
     useEffect(() => { playMediaRef.current = startMedia; }, [startMedia]);
@@ -660,7 +662,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     );
 
     const playQueue = useCallback((items: PlayableMedia[], startIndex = 0, startPosition?: number) => {
-        releasePendingStop();
+        takeBackPlayback();
         if (items.length === 0) return;
         setRadioSeed(null);
         setRadioLabel(null);
@@ -687,10 +689,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (usesNowPlayingScreen(finalItems[finalIndex])) setIsFullscreen(true);
         const first = finalItems[finalIndex];
         playMediaRef.current(startPosition && startPosition > 0 ? { ...first, startPosition } : first);
-    }, [isShuffled, releasePendingStop]);
+    }, [isShuffled, takeBackPlayback]);
 
     const startRadio = useCallback((seed: RadioSeed, label: string, items: PlayableMedia[]) => {
-        releasePendingStop();
+        takeBackPlayback();
         if (items.length === 0) return;
         linearQueueRef.current = [...items];
         setQueue(items);
@@ -701,7 +703,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setRadioLabel(label);
         if (usesNowPlayingScreen(items[0])) setIsFullscreen(true);
         playMediaRef.current(items[0]);
-    }, [releasePendingStop]);
+    }, [takeBackPlayback]);
 
     useEffect(() => {
         if (!radioSeed) return;
@@ -788,7 +790,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (items.length === 0) return;
         const q = queueRef.current;
         if (q.length === 0) {
-            releasePendingStop();
+            takeBackPlayback();
             const newQueue = [...items];
             setQueue(newQueue);
             setQueueIndex(0);
@@ -804,14 +806,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (linearQueueRef.current.length > 0) {
             linearQueueRef.current = [...linearQueueRef.current, ...items];
         }
-    }, [releasePendingStop]);
+    }, [takeBackPlayback]);
 
     const playNext = useCallback((items: PlayableMedia[]) => {
         if (items.length === 0) return;
         const q = queueRef.current;
         const idx = queueIndexRef.current;
         if (q.length === 0) {
-            releasePendingStop();
+            takeBackPlayback();
             const newQueue = [...items];
             setQueue(newQueue);
             setQueueIndex(0);
@@ -832,19 +834,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 ...linearQueueRef.current.slice(linearIdx + 1)
             ];
         }
-    }, [releasePendingStop]);
+    }, [takeBackPlayback]);
 
     const jumpToQueueIndex = useCallback((idx: number) => {
-        releasePendingStop();
+        takeBackPlayback();
         const q = queueRef.current;
         if (idx < 0 || idx >= q.length) return;
         setQueueIndex(idx);
         queueIndexRef.current = idx;
         playMediaRef.current(q[idx]);
-    }, [releasePendingStop]);
+    }, [takeBackPlayback]);
 
     const nextTrack = useCallback(() => {
-        releasePendingStop();
+        takeBackPlayback();
         const q = queueRef.current;
         const idx = queueIndexRef.current;
         if (q.length === 0) return;
@@ -867,10 +869,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             }
             setIsPlaying(false);
         }
-    }, [releasePendingStop]);
+    }, [takeBackPlayback]);
 
     const previousTrack = useCallback(() => {
-        releasePendingStop();
+        takeBackPlayback();
         const q = queueRef.current;
         const idx = queueIndexRef.current;
         const video = videoRef.current;
@@ -888,7 +890,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             video.currentTime = 0;
             setCurrentTime(0);
         }
-    }, [releasePendingStop]);
+    }, [takeBackPlayback]);
 
     const hasNext = queue.length > 0 && queueIndex < queue.length - 1;
     const hasPrevious = queue.length > 0 && queueIndex > 0;
@@ -935,17 +937,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, [sessionId, dialog, readPlayback]);
 
     const togglePlayPause = useCallback(() => {
-        releasePendingStop();
         const transport = transportRef.current;
         if (transport) {
             if (isPlayingRef.current) transport.pause();
             else transport.play();
             return;
         }
-        if (!videoRef.current) return;
-        if (isPlayingRef.current) videoRef.current.pause();
-        else videoRef.current.play();
-    }, [releasePendingStop]);
+        const video = videoRef.current;
+        if (!video) return;
+        if (isPlayingRef.current) {
+            video.pause();
+            if (endForPause()) {
+                isPlayingRef.current = false;
+                setIsPlaying(false);
+            }
+            return;
+        }
+        takeBackPlayback();
+        video.play();
+    }, [endForPause, takeBackPlayback]);
 
     const seek = useCallback((time: number) => {
         const transport = transportRef.current;
@@ -1015,7 +1025,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         skipBackward,
         nextTrack,
         previousTrack,
-        releasePendingStop,
+        takeBackPlayback,
     });
 
     const contextValue = useMemo<PlayerContextType>(() => ({

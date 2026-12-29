@@ -133,6 +133,23 @@ describe('radio now playing', () => {
         expect(props.onMinimize).toHaveBeenCalledOnce();
     });
 
+    it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {
+        const props = renderRadio();
+        const pill = screen.getByRole('button', { name: 'Audio' });
+
+        fireEvent.click(pill);
+        const panel = screen.getByRole('dialog', { name: 'Audio settings' });
+        fireEvent.keyDown(within(panel).getByRole('button', { name: '15 minutes' }), { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(props.onMinimize).not.toHaveBeenCalled();
+        expect(pill).toHaveFocus();
+
+        fireEvent.click(pill);
+        fireEvent.click(within(screen.getByRole('dialog', { name: 'Audio settings' })).getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(pill).toHaveFocus();
+    });
+
     it('focuses play on open so a remote has somewhere to start', () => {
         renderRadio();
 

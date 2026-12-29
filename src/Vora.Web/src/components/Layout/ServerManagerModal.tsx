@@ -4,7 +4,8 @@ import { serverVault, type VoraServer } from '../../utils/serverVault';
 import { Modal } from '../Common/Modal';
 import { authService } from '../../api/Auth/authService';
 import { useDialog } from '../../dialogs';
-import { StorageKeys, decodeJwtPayload, isServerAdminToken } from '../../utils/storageKeys';
+import { StorageKeys, decodeJwtPayload, getProfileIdFromToken, isServerAdminToken } from '../../utils/storageKeys';
+import { announceProfileLeft } from '../../utils/profileSessionEvents';
 
 import { type UserProfileVM } from '../../api/Users/profileService';
 import { type UserVM, userService } from '../../api/Users/userService';
@@ -223,6 +224,7 @@ export default function ServerManagerModal({
             });
 
             if (serverVault.getActiveServerId() === targetServerId) {
+                if (getProfileIdFromToken(localStorage.getItem(StorageKeys.profileToken)) !== getProfileIdFromToken(profileToken)) announceProfileLeft();
                 localStorage.setItem(StorageKeys.profileName, pName);
                 localStorage.setItem(StorageKeys.profileToken, profileToken);
                 localStorage.setItem(StorageKeys.isServerAdmin, isServerAdminToken(profileToken) ? 'true' : 'false');

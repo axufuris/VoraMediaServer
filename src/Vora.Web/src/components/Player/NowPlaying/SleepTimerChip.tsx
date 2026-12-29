@@ -74,7 +74,11 @@ export function SleepTimerBadge({ unit }: { unit: SleepTimerUnit }) {
         >
             {moonIcon(10)}
             <span className="sr-only">Sleep timer </span>
-            {stopping ? STOPPING_LABEL : sleepTimer.kind === 'endOfTrack' ? endOfTrackLabel(unit) : <SleepTimeLeft endsAt={sleepTimer.endsAt} />}
+            {stopping
+                ? <span className="max-md:sr-only">{STOPPING_LABEL}</span>
+                : sleepTimer.kind === 'endOfTrack'
+                    ? <span className="max-md:sr-only">{endOfTrackLabel(unit)}</span>
+                    : <SleepTimeLeft endsAt={sleepTimer.endsAt} />}
         </span>
     );
 }

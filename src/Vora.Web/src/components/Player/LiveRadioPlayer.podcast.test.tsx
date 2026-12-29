@@ -219,14 +219,17 @@ describe('LiveRadioPlayer mini bar', () => {
         expect(badge).toHaveTextContent('Sleep timer 15:00');
         expect(badge).not.toHaveAttribute('aria-label');
         expect(within(badge).getByText('Sleep timer')).toHaveClass('sr-only');
+        expect(badge.querySelector('.max-md\\:sr-only')).toBeNull();
 
         sleep = { ...sleep, sleepTimer: { kind: 'endOfTrack' } };
         rerender(<LiveRadioPlayer />);
         expect(screen.getByRole('timer')).toHaveTextContent('End of episode');
+        expect(within(screen.getByRole('timer')).getByText('End of episode')).toHaveClass('max-md:sr-only');
 
         sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() }, stopping: true };
         rerender(<LiveRadioPlayer />);
         expect(screen.getByRole('timer')).toHaveTextContent('Stopping…');
+        expect(within(screen.getByRole('timer')).getByText('Stopping…')).toHaveClass('max-md:sr-only');
         expect(screen.getByRole('timer')).not.toHaveTextContent('0:00');
     });
 });

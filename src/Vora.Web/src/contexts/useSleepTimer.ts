@@ -54,6 +54,7 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
     const fadeRef = useRef<number | null>(null);
     const waitRef = useRef<number | null>(null);
     const levelRef = useRef(1);
+    const pauseNextStartRef = useRef(false);
 
     const applyLevel = useCallback((level: number) => {
         levelRef.current = level;
@@ -115,13 +116,26 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
     }, [isRunning, stopPlayback, applyLevel]);
 
     const notifyPlaybackStarted = useCallback(() => {
-        if (waitRef.current === null) return;
+        if (waitRef.current === null && !pauseNextStartRef.current) return;
+        pauseNextStartRef.current = false;
         pause();
         finish();
     }, [pause, finish]);
 
     const releasePendingStop = useCallback(() => {
         if (waitRef.current !== null) finish();
+    }, [finish]);
+
+    const takeBackPlayback = useCallback(() => {
+        pauseNextStartRef.current = false;
+        if (fadeRef.current !== null || waitRef.current !== null) finish();
+    }, [finish]);
+
+    const endForPause = useCallback((): boolean => {
+        const waiting = waitRef.current !== null;
+        if (waiting) pauseNextStartRef.current = true;
+        if (waiting || fadeRef.current !== null) finish();
+        return waiting;
     }, [finish]);
 
     const startSleepTimer = useCallback((choice: SleepTimerChoice) => {
@@ -144,10 +158,15 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
     }
 
     useEffect(() => {
-        if (!active) stopActivity();
+        if (active) return;
+        pauseNextStartRef.current = false;
+        stopActivity();
     }, [active, stopActivity]);
 
-    useEffect(() => stopActivity, [stopActivity]);
+    useEffect(() => () => {
+        pauseNextStartRef.current = false;
+        stopActivity();
+    }, [stopActivity]);
 
     useEffect(() => {
         if (sleepTimer?.kind !== 'duration') return;
@@ -167,5 +186,7 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
         cancelSleepTimer: finish,
         notifyPlaybackStarted,
         releasePendingStop,
+        takeBackPlayback,
+        endForPause,
     };
 }
