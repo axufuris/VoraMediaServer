@@ -310,9 +310,12 @@ public class TaskQueueManagerTests
         Substitute.For<IVideoThumbnailManager>(),
         Substitute.For<ILibraryRepository>());
 
-    private async Task RunFirstQueuedTaskAsync(FileServices services)
+    private Task RunFirstQueuedTaskAsync(FileServices services) => RunQueuedTasksAsync(services, 1);
+
+    private async Task RunQueuedTasksAsync(FileServices services, int count)
     {
         using var provider = new ServiceCollection()
+            .AddSingleton(Substitute.For<ISeriesMultiAudioCanvases>())
             .AddSingleton(services.Libraries).AddSingleton(services.Media).AddSingleton(services.Analyzer)
             .AddSingleton(services.Overlays).AddSingleton(services.Thumbnails).AddSingleton(services.LibraryRepository)
             .AddSingleton<ITaskQueueManager>(_queue)
@@ -320,10 +323,12 @@ public class TaskQueueManagerTests
             .AddSingleton<Vora.Plugins.Interfaces.ITaskProgressReporter>(new Vora.Plugins.Interfaces.NullTaskProgressReporter())
             .BuildServiceProvider();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var ran = 0;
         await foreach (var task in _queue.DequeueAsync(cts.Token))
         {
             await task.WorkItem(cts.Token, provider);
-            break;
+            _queue.RemoveTask(task.Id);
+            if (++ran == count) break;
         }
     }
 
@@ -358,39 +363,43 @@ public class TaskQueueManagerTests
     }
 
     [Fact]
-    public async Task A_deleted_episode_redraws_its_season_and_show_posters_straight_away_and_tells_clients()
+    public async Task A_deleted_episode_that_changes_its_show_queues_the_shows_redraw_which_tells_clients()
     {
         var seasonId = Guid.NewGuid();
         var showId = Guid.NewGuid();
         const string path = "/tv/Dark/Season 1/Dark - S01E01.mkv";
         var services = NewFileServices();
-        services.Media.MarkMediaMissingByFilePathAsync(path).Returns(new MissingFile(null, seasonId));
-        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(seasonId, Arg.Any<CancellationToken>()).Returns([seasonId, showId]);
+        services.Media.MarkMediaMissingByFilePathAsync(path).Returns(new MissingFile(null, showId));
+        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, Arg.Any<CancellationToken>()).Returns([seasonId, showId]);
 
         _queue.QueueRemoveOrphanedMedia(path, Guid.NewGuid());
         await RunFirstQueuedTaskAsync(services);
 
-        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(seasonId, Arg.Any<CancellationToken>());
+        await services.Overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+        _queue.GetAllTasks().Should().ContainSingle(t => t.Name == $"Redraw Show and Season Posters: {showId}");
+
+        await RunFirstQueuedTaskAsync(services);
+
+        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, Arg.Any<CancellationToken>());
         await _notifier.Received(1).NotifyMediaItemUpdatedAsync(seasonId);
         await _notifier.Received(1).NotifyMediaItemUpdatedAsync(showId);
     }
 
     [Fact]
-    public async Task The_queued_series_redraw_draws_the_awaiting_posters_and_tells_clients()
+    public async Task A_series_redraw_that_drew_nothing_tells_no_client()
     {
-        var episodeId = Guid.NewGuid();
-        var seasonId = Guid.NewGuid();
+        var showId = Guid.NewGuid();
         var services = NewFileServices();
-        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, Arg.Any<CancellationToken>()).Returns([seasonId]);
+        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, Arg.Any<CancellationToken>()).Returns([]);
 
-        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(episodeId);
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
         await RunFirstQueuedTaskAsync(services);
 
-        await _notifier.Received(1).NotifyMediaItemUpdatedAsync(seasonId);
+        await _notifier.DidNotReceive().NotifyMediaItemUpdatedAsync(Arg.Any<Guid>());
     }
 
     [Fact]
-    public async Task A_deleted_season_folder_redraws_the_posters_of_every_season_that_lost_an_episode()
+    public async Task A_deleted_season_folder_queues_one_redraw_per_show_it_changed()
     {
         var one = Guid.NewGuid();
         var two = Guid.NewGuid();
@@ -400,8 +409,83 @@ public class TaskQueueManagerTests
         _queue.QueueRemoveMissingMediaUnder("/tv/Dark", Guid.NewGuid());
         await RunFirstQueuedTaskAsync(services);
 
-        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(one, Arg.Any<CancellationToken>());
-        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(two, Arg.Any<CancellationToken>());
+        _queue.GetAllTasks().Select(t => t.Name).Should().BeEquivalentTo(
+            $"Redraw Show and Season Posters: {one}", $"Redraw Show and Season Posters: {two}");
+    }
+
+    [Fact]
+    public void Redraws_asked_for_the_same_show_are_one_task()
+    {
+        var showId = Guid.NewGuid();
+
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+
+        _queue.GetAllTasks().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_series_redraw_waits_its_turn_behind_the_library_overlay_pass()
+    {
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.NewGuid(), "TV");
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid.NewGuid());
+
+        var keys = new List<string>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        await foreach (var task in _queue.DequeueAsync(cts.Token))
+        {
+            keys.Add(task.ResourceKey);
+            if (keys.Count == 2) break;
+        }
+
+        keys.Distinct().Should().ContainSingle();
+    }
+
+    private static IServiceProvider RereadServices(FileServices services, ISeriesMultiAudioCanvases canvases, ITaskQueueManager queue) =>
+        new ServiceCollection()
+            .AddSingleton(services.Media).AddSingleton(services.Analyzer).AddSingleton(services.Overlays)
+            .AddSingleton(canvases)
+            .AddSingleton(queue)
+            .BuildServiceProvider();
+
+    [Fact]
+    public async Task A_reread_episode_queues_its_shows_redraw_when_one_of_its_posters_awaits_one()
+    {
+        var libraryId = Guid.NewGuid();
+        var episodeId = Guid.NewGuid();
+        var showId = Guid.NewGuid();
+        const string path = "/tv/Dark/Season 1/Dark - S01E01.mkv";
+        var services = NewFileServices();
+        var canvases = Substitute.For<ISeriesMultiAudioCanvases>();
+        var queue = Substitute.For<ITaskQueueManager>();
+        canvases.AnyAsync().Returns(true);
+        services.Media.GetItemOwningFileAsync(libraryId, path).Returns(episodeId);
+        services.Media.GetShowWithPostersAwaitingOverlayAsync(episodeId).Returns(showId);
+        services.Analyzer.AnalyzeChangedFileAsync(episodeId, Arg.Any<CancellationToken>()).Returns(true);
+
+        await TaskQueueManager.RereadKnownFileAsync(RereadServices(services, canvases, queue), libraryId, path, TestContext.Current.CancellationToken);
+
+        queue.Received(1).QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+        await services.Overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_reread_title_looks_for_no_series_poster_when_no_show_or_season_canvas_draws_the_tag()
+    {
+        var libraryId = Guid.NewGuid();
+        var movieId = Guid.NewGuid();
+        const string path = "/movies/Heat (1995)/Heat (1995).mkv";
+        var services = NewFileServices();
+        var canvases = Substitute.For<ISeriesMultiAudioCanvases>();
+        var queue = Substitute.For<ITaskQueueManager>();
+        canvases.AnyAsync().Returns(false);
+        services.Media.GetItemOwningFileAsync(libraryId, path).Returns(movieId);
+        services.Analyzer.AnalyzeChangedFileAsync(movieId, Arg.Any<CancellationToken>()).Returns(true);
+
+        await TaskQueueManager.RereadKnownFileAsync(RereadServices(services, canvases, queue), libraryId, path, TestContext.Current.CancellationToken);
+
+        await services.Media.DidNotReceiveWithAnyArgs().GetShowWithPostersAwaitingOverlayAsync(default);
+        queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
     }
 
     [Fact]
@@ -427,6 +511,7 @@ public class TaskQueueManagerTests
         var extras = Substitute.For<IDeletedExtrasManager>();
         var media = Substitute.For<IMediaRepository>();
         using var provider = new ServiceCollection()
+            .AddSingleton(Substitute.For<ISeriesMultiAudioCanvases>())
             .AddSingleton(libraries).AddSingleton(extras).AddSingleton(media)
             .AddSingleton(Substitute.For<Vora.Application.Metadata.IMetadataManager>())
             .AddSingleton(Substitute.For<IMediaDedupeManager>())
@@ -456,6 +541,7 @@ public class TaskQueueManagerTests
         var mediaManager = Substitute.For<IMediaManager>();
         var services = NewFileServices();
         using var provider = new ServiceCollection()
+            .AddSingleton(Substitute.For<ISeriesMultiAudioCanvases>())
             .AddSingleton(extras).AddSingleton(mediaManager).AddSingleton(services.Media).AddSingleton(services.Analyzer)
             .AddSingleton(services.Overlays).AddSingleton(services.Thumbnails).AddSingleton(services.LibraryRepository)
             .AddSingleton(Substitute.For<Vora.Application.Metadata.IMetadataManager>())
@@ -497,7 +583,6 @@ public class TaskQueueManagerTests
         await RunScanNewFileAsync(libraryId, path, services);
 
         await services.Analyzer.Received(1).AnalyzeChangedFileAsync(episodeId, Arg.Any<CancellationToken>());
-        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, Arg.Any<CancellationToken>());
         await services.Analyzer.Received(1).TriggerMediaItemSilenceDetectionAsync(episodeId, null, false, true, false, null, Arg.Any<CancellationToken>());
         await services.Overlays.Received(1).GenerateOverlaysForMediaAsync(episodeId, Arg.Any<CancellationToken>());
         _queue.GetAllTasks().Select(t => t.Name).Should().ContainSingle(n => n.StartsWith("Pre-extract Subtitles"));

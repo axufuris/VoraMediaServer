@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Analysis.Results;
 using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Application.Subtitles;
 using Vora.Application.Tasks;
@@ -48,6 +49,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
     private static readonly AudioIntroDetectionOptions FingerprintOptions = new();
 
     private readonly IMediaRepository _mediaRepository;
+    private readonly ISeriesMultiAudioCanvases _seriesCanvases;
     private readonly IMediaAnalyzerService _analyzerService;
     private readonly IMarkerAssembler _markerAssembler;
     private readonly IAudioIntroDetector _audioIntroDetector;
@@ -66,6 +68,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
 
     public MediaAnalyzerManager(
         IMediaRepository mediaRepository,
+        ISeriesMultiAudioCanvases seriesCanvases,
         IMediaAnalyzerService analyzerService,
         IMarkerAssembler markerAssembler,
         IAudioIntroDetector audioIntroDetector,
@@ -82,6 +85,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         ILogger<MediaAnalyzerManager> logger)
     {
         _mediaRepository = mediaRepository;
+        _seriesCanvases = seriesCanvases;
         _analyzerService = analyzerService;
         _markerAssembler = markerAssembler;
         _audioIntroDetector = audioIntroDetector;
@@ -290,6 +294,8 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var timelineChanged = false;
         var thumbnailsStale = false;
         var resolutionChanged = false;
+        var seriesCanvases = item.BelongsToATvShow() ? await _seriesCanvases.InLibraryAsync(item.LibraryId) : SeriesCanvases.None;
+        var showsToRedraw = new HashSet<Guid>();
 
         foreach (var part in item.MediaParts)
         {
@@ -351,7 +357,12 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             var incomingSubtitles = analysis.SubtitleTracks.Select(s => new MediaSubtitleTrack
             { StreamIndex = s.StreamIndex, Codec = s.Codec, Language = s.Language, Title = s.Title, IsDefault = s.IsDefault, IsForced = s.IsForced, IsHearingImpaired = s.IsHearingImpaired }).ToList();
 
-            await _mediaRepository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles);
+            showsToRedraw.UnionWith(await _mediaRepository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles, seriesCanvases));
+        }
+
+        foreach (var show in showsToRedraw)
+        {
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }
 
         if (markersStale) item.MarkersAnalyzedAt = null;

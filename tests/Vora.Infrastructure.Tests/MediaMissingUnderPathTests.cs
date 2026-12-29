@@ -58,7 +58,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show"));
 
         trashed.Missing.Should().Be(2);
-        trashed.Seasons.Should().BeEquivalentTo([goneOne.SeasonId, goneTwo.SeasonId]);
+        trashed.Shows.Should().BeEmpty();
         (await MissingSinceAsync(present)).Should().BeNull();
         (await MissingSinceAsync(goneOne)).Should().NotBeNull();
         (await MissingSinceAsync(goneTwo)).Should().NotBeNull();

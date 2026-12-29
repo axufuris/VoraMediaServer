@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Artwork;
@@ -22,25 +24,30 @@ public sealed class PosterOverlaySourceTests : IDisposable
     private readonly ILocalArtworkLocator _localArtwork = Substitute.For<ILocalArtworkLocator>();
     private readonly IHttpClientFactory _httpClients = Substitute.For<IHttpClientFactory>();
     private readonly PosterOverlayManager _manager;
+    private readonly List<PosterOverlayWrite> _written = [];
 
     public PosterOverlaySourceTests()
     {
+        _media.SetPosterOverlayAsync(Arg.Do<PosterOverlayWrite>(_written.Add)).Returns(true);
         Directory.CreateDirectory(_root);
         _templates.GetAllTemplatesAsync()
             .Returns(new List<OverlayTemplate> { new() { TargetMediaType = "Movie", ConfigurationJson = Layout } });
 
-        _manager = new PosterOverlayManager(
-            _media,
-            _templates,
-            [_provider],
-            Microsoft.Extensions.Options.Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "custom"), OriginalArtworkCache = Path.Combine(_root, "original") }),
-            _httpClients,
-            new NullTaskProgressReporter(),
-            Substitute.For<IArtworkThumbnailService>(),
-            _localArtwork,
-            Substitute.For<IServiceScopeFactory>(),
-            NullLogger<PosterOverlayManager>.Instance);
+        _manager = Manager(new MemoryCache(new MemoryCacheOptions()));
     }
+
+    private PosterOverlayManager Manager(IMemoryCache cache) => new(
+        _media,
+        _templates,
+        [_provider],
+        Microsoft.Extensions.Options.Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "custom"), OriginalArtworkCache = Path.Combine(_root, "original") }),
+        _httpClients,
+        new NullTaskProgressReporter(),
+        Substitute.For<IArtworkThumbnailService>(),
+        _localArtwork,
+        Substitute.For<IServiceScopeFactory>(),
+        cache,
+        NullLogger<PosterOverlayManager>.Instance);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
@@ -65,8 +72,9 @@ public sealed class PosterOverlaySourceTests : IDisposable
 
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
-        movie.PosterUrl.Should().Be("/api/artwork/custom/alien_overlay_1.jpg");
-        movie.LastOverlayGeneratedAt.Should().NotBeNull();
+        var written = _written.Should().ContainSingle().Subject;
+        written.Drawn.PosterUrl.Should().Be("/api/artwork/custom/alien_overlay_1.jpg");
+        written.Drawn.LastOverlayGeneratedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -78,7 +86,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
 
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
-        movie.PosterUrl.Should().Be(address);
+        _written.Should().ContainSingle().Which.Drawn.PosterUrl.Should().Be(address);
     }
 
     [Theory]
@@ -95,7 +103,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
 
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
-        movie.PosterUrl.Should().Be("/api/artwork/custom/alien_overlay_1.jpg");
+        _written.Should().ContainSingle().Which.Drawn.PosterUrl.Should().Be("/api/artwork/custom/alien_overlay_1.jpg");
         _httpClients.DidNotReceive().CreateClient(Arg.Any<string>());
     }
 
@@ -109,7 +117,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
 
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
-        movie.PosterUrl.Should().Be(address);
+        _written.Should().BeEmpty();
         await _provider.DidNotReceive().GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -121,7 +129,98 @@ public sealed class PosterOverlaySourceTests : IDisposable
 
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
-        movie.PosterUrl.Should().Be(address);
+        _written.Should().BeEmpty();
         await _provider.DidNotReceive().GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    private sealed class Artwork(Func<CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        public int Requests;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Requests);
+            return respond(cancellationToken);
+        }
+    }
+
+    private Artwork Serving(Func<CancellationToken, Task<HttpResponseMessage>> respond)
+    {
+        var artwork = new Artwork(respond);
+        _httpClients.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(artwork, disposeHandler: false));
+        return artwork;
+    }
+
+    private static Task<HttpResponseMessage> Fails(CancellationToken _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+
+    private static Task<HttpResponseMessage> Downloads(CancellationToken _) =>
+        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1]) });
+
+    private Movie MovieWithRemotePoster()
+    {
+        const string posterUrl = "https://image.tmdb.org/t/p/w500/Unreachable.jpg";
+        var movie = new Movie { Title = "Alien", PosterUrl = posterUrl, OriginalPosterUrl = posterUrl };
+        _media.GetForPosterOverlayAsync(movie.Id).Returns(movie);
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), Arg.Any<string>(), Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns("/api/artwork/custom/alien_overlay_1.jpg");
+        return movie;
+    }
+
+    [Fact]
+    public async Task A_poster_that_failed_to_download_is_not_asked_for_again_within_the_hour()
+    {
+        var movie = MovieWithRemotePoster();
+        var artwork = Serving(Fails);
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        artwork.Requests.Should().Be(1);
+        _written.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_failed_download_is_remembered_by_the_servers_cache_and_not_by_the_class()
+    {
+        var movie = MovieWithRemotePoster();
+        var artwork = Serving(Fails);
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        await Manager(new MemoryCache(new MemoryCacheOptions())).GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        artwork.Requests.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_poster_whose_download_was_cancelled_is_asked_for_again_next_time()
+    {
+        var movie = MovieWithRemotePoster();
+        using var cancelled = new CancellationTokenSource();
+        Serving(_ =>
+        {
+            cancelled.Cancel();
+            return Task.FromCanceled<HttpResponseMessage>(cancelled.Token);
+        });
+
+        var cancelledRun = () => _manager.GenerateOverlaysForMediaAsync(movie.Id, cancelled.Token);
+        await cancelledRun.Should().ThrowAsync<OperationCanceledException>();
+
+        var artwork = Serving(Downloads);
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        artwork.Requests.Should().Be(1);
+        _written.Should().ContainSingle().Which.Drawn.PosterUrl.Should().Be("/api/artwork/custom/alien_overlay_1.jpg");
+    }
+
+    [Fact]
+    public async Task A_download_that_timed_out_counts_as_a_failure()
+    {
+        var movie = MovieWithRemotePoster();
+        var artwork = Serving(_ => Task.FromException<HttpResponseMessage>(new TaskCanceledException("timed out")));
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        artwork.Requests.Should().Be(1);
     }
 }

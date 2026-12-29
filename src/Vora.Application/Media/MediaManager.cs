@@ -283,20 +283,12 @@ public class MediaManager : IMediaManager
         _thumbnailStorage.DeleteItemDirectory(id);
         await _subtitlePreExtraction.PurgeItemAsync(id);
 
-        await _repository.DeleteMediaItemAsync(id);
-        if (item.MissingSince == null && SeriesOf(item) is Guid series)
+        if (await _repository.DeleteMediaItemAsync(id) is Guid show)
         {
-            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(series);
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }
         await _notifier.NotifyLibraryUpdatedAsync(libraryId);
     }
-
-    private static Guid? SeriesOf(MediaItem item) => item switch
-    {
-        Episode episode => episode.SeasonId,
-        Season season => season.TvShowId,
-        _ => null
-    };
 
     public Task<List<TrashMediaItemVM>> GetTrashAsync() =>
         _repository.GetMissingMediaAsync();
@@ -306,10 +298,9 @@ public class MediaManager : IMediaManager
         var item = await _repository.GetForBasicUpdateAsync(id);
         if (item == null || item.MissingSince == null) return;
 
-        await _repository.RestoreMissingMediaAsync(id);
-        if (SeriesOf(item) is Guid series)
+        if (await _repository.RestoreMissingMediaAsync(id) is Guid show)
         {
-            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(series);
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }
         await _notifier.NotifyLibraryUpdatedAsync(item.LibraryId);
     }

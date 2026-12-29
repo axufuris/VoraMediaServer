@@ -70,6 +70,7 @@ public sealed class SeasonOverlayRatingsTests : IDisposable
 
     public SeasonOverlayRatingsTests()
     {
+        _media.SetPosterOverlayAsync(Arg.Any<PosterOverlayWrite>()).Returns(true);
         Directory.CreateDirectory(_root);
         _templates.GetAllTemplatesAsync()
             .Returns(new List<OverlayTemplate> { new() { TargetMediaType = "Season", ConfigurationJson = Layout } });
@@ -86,6 +87,7 @@ public sealed class SeasonOverlayRatingsTests : IDisposable
             Substitute.For<IArtworkThumbnailService>(),
             Substitute.For<ILocalArtworkLocator>(),
             Substitute.For<IServiceScopeFactory>(),
+            new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
             NullLogger<PosterOverlayManager>.Instance);
     }
 
@@ -129,7 +131,7 @@ public sealed class SeasonOverlayRatingsTests : IDisposable
         var redrawn = await _manager.GenerateOverlaysForShowSeasonsAsync(showId, TestContext.Current.CancellationToken);
 
         redrawn.Should().Equal(one.Id, two.Id);
-        one.PosterUrl.Should().Be($"/api/artwork/custom/{one.Id}_overlay_x.jpg");
-        two.PosterUrl.Should().Be($"/api/artwork/custom/{two.Id}_overlay_x.jpg");
+        await _media.Received(1).SetPosterOverlayAsync(Arg.Is<PosterOverlayWrite>(w => w.MediaItemId == one.Id && w.Drawn.PosterUrl == $"/api/artwork/custom/{one.Id}_overlay_x.jpg"));
+        await _media.Received(1).SetPosterOverlayAsync(Arg.Is<PosterOverlayWrite>(w => w.MediaItemId == two.Id && w.Drawn.PosterUrl == $"/api/artwork/custom/{two.Id}_overlay_x.jpg"));
     }
 }

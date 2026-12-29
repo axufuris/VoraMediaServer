@@ -87,7 +87,7 @@ public interface IMediaRepository
     Task<MediaItem?> GetForRatingsRefreshAsync(Guid id);
     Task<List<Guid>> GetMediaIdsMissingTvdbIdAsync();
     Task<MediaItem?> GetForBasicUpdateAsync(Guid id);
-    Task SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles);
+    Task<IReadOnlyList<Guid>> SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles, SeriesCanvases canvases);
     Task SyncExternalSubtitleTracksAsync(Guid mediaPartId, List<MediaSubtitleTrack> incomingExternal);
     Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers, bool markAnalyzed = true);
     Task<OnlineMarkerTargetDto?> GetOnlineMarkerTargetAsync(Guid mediaItemId);
@@ -139,8 +139,8 @@ public interface IMediaRepository
     Task<List<Guid>> RemoveExtraPartsAsync(IReadOnlyCollection<Guid> partIds);
     Task<List<TrashMediaItemVM>> GetMissingMediaAsync();
     Task<List<Guid>> GetExpiredMissingMediaIdsAsync(DateTime cutoffUtc);
-    Task RestoreMissingMediaAsync(Guid id);
-    Task DeleteMediaItemAsync(Guid id);
+    Task<Guid?> RestoreMissingMediaAsync(Guid id);
+    Task<Guid?> DeleteMediaItemAsync(Guid id);
     Task AddMediaPartAsync(MediaPart part);
     Task SyncItemEditionFromPartsAsync(Guid mediaItemId);
     Task AddMediaCastMembersAsync(IEnumerable<MediaCastMember> castMembers);
@@ -176,7 +176,9 @@ public interface IMediaRepository
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
 
     Task<List<SeriesAudioTrack>> GetSeriesAudioTracksAsync(Guid showOrSeasonId);
-    Task<List<SeriesPoster>> GetSeriesPostersAwaitingOverlayAsync(Guid mediaItemId);
+    Task<List<SeriesPoster>> GetSeriesPostersAwaitingOverlayAsync(Guid showId);
+    Task<Guid?> GetShowWithPostersAwaitingOverlayAsync(Guid mediaItemId);
+    Task<bool> SetPosterOverlayAsync(PosterOverlayWrite write);
 
     Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
     Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);

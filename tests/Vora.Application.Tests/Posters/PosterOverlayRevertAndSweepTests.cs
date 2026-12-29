@@ -42,6 +42,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
             Substitute.For<Vora.Application.Artwork.IArtworkThumbnailService>(),
             Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
             scopes,
+            new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
             NullLogger<PosterOverlayManager>.Instance);
     }
 

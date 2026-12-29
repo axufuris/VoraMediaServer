@@ -50,7 +50,7 @@ public class MediaAnalyzerManagerDetectionTests
         scope.ServiceProvider.Returns(scopedProvider);
 
         _manager = new MediaAnalyzerManager(
-            _media, _analyzer, _assembler,
+            _media, Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(), _analyzer, _assembler,
             new AudioIntroDetector(new AudioFingerprintComparer()),
             _settings,
             Substitute.For<Vora.Application.Settings.IHardwareCapabilityService>(),

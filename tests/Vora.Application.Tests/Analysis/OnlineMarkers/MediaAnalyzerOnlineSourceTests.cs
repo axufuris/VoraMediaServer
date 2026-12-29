@@ -32,6 +32,7 @@ public class MediaAnalyzerOnlineSourceTests
 
         _manager = new MediaAnalyzerManager(
             _media,
+            Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
             _analyzer,
             _assembler,
             new AudioIntroDetector(new AudioFingerprintComparer()),

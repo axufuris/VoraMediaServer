@@ -277,7 +277,8 @@ public class MediaDedupeRepository : IMediaDedupeRepository
         _context.MediaParts.Remove(part);
         await _context.SaveChangesAsync();
 
-        return await watch.MarkChangedPostersAsync() ? seasonId : null;
+        var marked = await watch.MarkChangedPostersAsync();
+        return marked.Count > 0 ? marked[0] : null;
     }
 
     public async Task<MediaDedupeSettings?> GetGlobalSettingsAsync()

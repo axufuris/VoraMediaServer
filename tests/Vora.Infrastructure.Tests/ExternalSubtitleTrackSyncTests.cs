@@ -44,7 +44,7 @@ public class ExternalSubtitleTrackSyncTests
         using var db = NewContext();
         Seed(db, Embedded(2), External("/media/Movie.en.srt"), External("/media/Movie.fr.srt"));
 
-        await Repo(db).SyncMediaTracksAsync(PartId, [], [], [Embedded(2)]);
+        await Repo(db).SyncMediaTracksAsync(PartId, [], [], [Embedded(2)], Vora.Application.Posters.SeriesCanvases.None);
 
         Tracks(db).Where(t => t.ExternalFilePath != null).Should().HaveCount(2);
     }
@@ -57,7 +57,7 @@ public class ExternalSubtitleTrackSyncTests
         using var db = NewContext();
         Seed(db, External("/media/Movie.en.srt"), External("/media/Movie.fr.srt"), External("/media/Movie.de.srt"));
 
-        var act = async () => await Repo(db).SyncMediaTracksAsync(PartId, [], [], [Embedded(2)]);
+        var act = async () => await Repo(db).SyncMediaTracksAsync(PartId, [], [], [Embedded(2)], Vora.Application.Posters.SeriesCanvases.None);
 
         await act.Should().NotThrowAsync();
     }
@@ -68,7 +68,7 @@ public class ExternalSubtitleTrackSyncTests
         using var db = NewContext();
         Seed(db, Embedded(2), Embedded(3), External("/media/Movie.en.srt"));
 
-        await Repo(db).SyncMediaTracksAsync(PartId, [], [], [Embedded(2)]);
+        await Repo(db).SyncMediaTracksAsync(PartId, [], [], [Embedded(2)], Vora.Application.Posters.SeriesCanvases.None);
 
         Tracks(db).Where(t => t.ExternalFilePath == null).Should().ContainSingle().Which.StreamIndex.Should().Be(2);
     }
@@ -144,7 +144,7 @@ public class ExternalSubtitleTrackSyncTests
 
         var reprobed = Embedded(2);
         reprobed.IsHearingImpaired = true;
-        await Repo(db).SyncMediaTracksAsync(PartId, [], [], [reprobed]);
+        await Repo(db).SyncMediaTracksAsync(PartId, [], [], [reprobed], Vora.Application.Posters.SeriesCanvases.None);
 
         Tracks(db).Should().ContainSingle().Which.IsHearingImpaired.Should().BeTrue();
     }

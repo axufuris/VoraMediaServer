@@ -17,9 +17,13 @@ public static class OverlayAudioLanguages
         "und", "undetermined", "unknown", "zxx", "mis", "mul",
     };
 
-    private const int SpecialsSeasonNumber = 0;
+    public const int SpecialsSeasonNumber = 0;
 
     public const string ElementType = "multi_audio";
+    public const string ShowCanvas = "TvShow";
+    public const string SeasonCanvas = "Season";
+
+    public static bool IsRegularSeason(int seasonNumber) => seasonNumber != SpecialsSeasonNumber;
 
     public static bool HasMultiple(IEnumerable<MediaAudioTrack> tracks) =>
         Spoken(tracks.Select(t => (t.Language, t.Title))).Count >= 2;
@@ -56,7 +60,7 @@ public static class OverlayAudioLanguages
 
         return new SeriesMultiAudio(
             qualifying.Select(season => season.SeasonId).ToHashSet(),
-            qualifying.Any(season => season.SeasonNumber != SpecialsSeasonNumber));
+            qualifying.Any(season => IsRegularSeason(season.SeasonNumber)));
     }
 }
 

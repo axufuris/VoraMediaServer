@@ -6,10 +6,12 @@ namespace Vora.Application.Posters;
 public class OverlayTemplateManager : IOverlayTemplateManager
 {
     private readonly IOverlayTemplateRepository _repository;
+    private readonly ISeriesMultiAudioCanvases _seriesCanvases;
 
-    public OverlayTemplateManager(IOverlayTemplateRepository repository)
+    public OverlayTemplateManager(IOverlayTemplateRepository repository, ISeriesMultiAudioCanvases seriesCanvases)
     {
         _repository = repository;
+        _seriesCanvases = seriesCanvases;
     }
 
     public async Task<IReadOnlyList<OverlayTemplateDto>> GetTemplatesAsync(Guid? libraryId)
@@ -30,6 +32,7 @@ public class OverlayTemplateManager : IOverlayTemplateManager
         };
 
         await _repository.AddTemplateAsync(template);
+        _seriesCanvases.Forget();
         return ToDto(template);
     }
 
@@ -48,10 +51,15 @@ public class OverlayTemplateManager : IOverlayTemplateManager
         existing.UpdatedAt = DateTime.UtcNow;
 
         await _repository.UpdateTemplateAsync(existing);
+        _seriesCanvases.Forget();
         return ToDto(existing);
     }
 
-    public Task DeleteTemplateAsync(Guid id) => _repository.DeleteTemplateAsync(id);
+    public async Task DeleteTemplateAsync(Guid id)
+    {
+        await _repository.DeleteTemplateAsync(id);
+        _seriesCanvases.Forget();
+    }
 
     private static OverlayTemplateDto ToDto(OverlayTemplate template) => new()
     {

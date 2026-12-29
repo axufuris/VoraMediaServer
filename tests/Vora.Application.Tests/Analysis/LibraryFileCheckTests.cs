@@ -37,6 +37,7 @@ public sealed class LibraryFileCheckTests : IDisposable
 
         _manager = new MediaAnalyzerManager(
             _media,
+            Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
             Substitute.For<IMediaAnalyzerService>(),
             Substitute.For<IMarkerAssembler>(),
             new AudioIntroDetector(new AudioFingerprintComparer()),

@@ -56,7 +56,7 @@ public interface ITaskQueueManager
     void QueueCollectionChronologySync(Guid collectionId, string title, bool force = false);
     void QueueCollectionContentSync(Guid collectionId, string title);
     void QueueGeneratePosterOverlays(Guid mediaItemId);
-    void QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid mediaItemId);
+    void QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid showId);
     void QueueFullCollectionSync(Guid collectionId, string title, bool hasContentSync, bool hasChronologySort);
     void QueueReevaluateCollectionOrder(Guid collectionId);
     Guid EnqueueTask(string name, Func<CancellationToken, IServiceProvider, Task> workItem, Func<IServiceProvider, Task<string?>>? nameResolver = null, string? resourceKey = null, string? dedupeKey = null, bool rerunIfRunning = false);
@@ -290,7 +290,7 @@ public class TaskQueueManager : ITaskQueueManager
             await analyzerManager.TriggerMediaItemSilenceDetectionAsync(mediaItemId, mediaItemName, forceOverride: forceOverride, isAdditionTrigger: true, cancellationToken: ct);
 
             await overlayManager.GenerateOverlaysForMediaAsync(mediaItemId, ct);
-            await GenerateSeriesOverlaysAwaitingMultiAudioAsync(sp, mediaItemId, ct);
+            await QueueSeriesOverlaysAwaitingMultiAudioAsync(sp, mediaItemId);
 
             if (itemLibraryId.HasValue) await QueueAdditionThumbnailsIfWantedAsync(sp, itemLibraryId.Value, null);
         },
@@ -353,7 +353,7 @@ public class TaskQueueManager : ITaskQueueManager
             // scan and the full-library workflow.
             await analyzerManager.TriggerMediaItemSilenceDetectionAsync(itemId, null, isAdditionTrigger: true, cancellationToken: ct);
             await overlayManager.GenerateOverlaysForMediaAsync(itemId, ct);
-            await GenerateSeriesOverlaysAwaitingMultiAudioAsync(sp, itemId, ct);
+            await QueueSeriesOverlaysAwaitingMultiAudioAsync(sp, itemId);
 
             var collectionMembership = sp.GetRequiredService<CollectionMembershipService>();
             await collectionMembership.CheckMediaItemForCollectionsAsync(itemId, ct);
@@ -412,7 +412,7 @@ public class TaskQueueManager : ITaskQueueManager
         sp.GetRequiredService<ITaskQueueManager>().QueuePreExtractMediaItemSubtitles(itemId, libraryId: libraryId);
         await analyzer.TriggerMediaItemSilenceDetectionAsync(itemId, null, isAdditionTrigger: true, cancellationToken: ct);
         await sp.GetRequiredService<IPosterOverlayManager>().GenerateOverlaysForMediaAsync(itemId, ct);
-        await GenerateSeriesOverlaysAwaitingMultiAudioAsync(sp, itemId, ct);
+        await QueueSeriesOverlaysAwaitingMultiAudioAsync(sp, itemId);
         return true;
     }
 
@@ -623,9 +623,9 @@ public class TaskQueueManager : ITaskQueueManager
             {
                 await sp.GetRequiredService<IClientNotifier>().NotifyMediaItemUpdatedAsync(title);
             }
-            if (missing.SeasonId is Guid season)
+            if (missing.ShowId is Guid show)
             {
-                await GenerateSeriesOverlaysAwaitingMultiAudioAsync(sp, season, ct);
+                QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
             }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveOrphanedMedia), new { filePath, libraryId }));
     }
@@ -641,9 +641,9 @@ public class TaskQueueManager : ITaskQueueManager
             {
                 await notifier.NotifyMediaItemUpdatedAsync(title);
             }
-            foreach (var season in missing.Seasons)
+            foreach (var show in missing.Shows)
             {
-                await GenerateSeriesOverlaysAwaitingMultiAudioAsync(sp, season, ct);
+                QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
             }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveMissingMediaUnder), new { folderPath, libraryId }));
     }
@@ -695,25 +695,34 @@ public class TaskQueueManager : ITaskQueueManager
         }, MediaLabel(mediaItemId, "Generate Poster Overlays: {0}"), mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueGeneratePosterOverlays), new { mediaItemId }));
     }
 
-    public void QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid mediaItemId)
+    public void QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid showId)
     {
-        Enqueue($"Redraw Show and Season Posters: {mediaItemId}", (ct, sp) => GenerateSeriesOverlaysAwaitingMultiAudioAsync(sp, mediaItemId, ct),
-            MediaLabel(mediaItemId, "Redraw Show and Season Posters: {0}"),
-            dedupeKey: $"series-multi-audio:{mediaItemId}",
+        Enqueue($"Redraw Show and Season Posters: {showId}", async (ct, sp) =>
+        {
+            var drawn = await sp.GetRequiredService<IPosterOverlayManager>().GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, ct);
+            if (drawn.Count == 0) return;
+
+            var notifier = sp.GetRequiredService<IClientNotifier>();
+            foreach (var posterId in drawn)
+            {
+                await notifier.NotifyMediaItemUpdatedAsync(posterId);
+            }
+        },
+            MediaLabel(showId, "Redraw Show and Season Posters: {0}"),
+            resourceKey: OverlaySyncKey,
+            dedupeKey: $"series-multi-audio:{showId}",
             rerunIfRunning: true,
-            mediaItemId: mediaItemId,
-            recipe: TaskRecipe.Of(nameof(QueueGenerateSeriesOverlaysAwaitingMultiAudio), new { mediaItemId }));
+            mediaItemId: showId,
+            recipe: TaskRecipe.Of(nameof(QueueGenerateSeriesOverlaysAwaitingMultiAudio), new { showId }));
     }
 
-    private static async Task GenerateSeriesOverlaysAwaitingMultiAudioAsync(IServiceProvider sp, Guid mediaItemId, CancellationToken ct)
+    private static async Task QueueSeriesOverlaysAwaitingMultiAudioAsync(IServiceProvider sp, Guid mediaItemId)
     {
-        var drawn = await sp.GetRequiredService<IPosterOverlayManager>().GenerateSeriesOverlaysAwaitingMultiAudioAsync(mediaItemId, ct);
-        if (drawn.Count == 0) return;
+        if (!await sp.GetRequiredService<ISeriesMultiAudioCanvases>().AnyAsync()) return;
 
-        var notifier = sp.GetRequiredService<IClientNotifier>();
-        foreach (var posterId in drawn)
+        if (await sp.GetRequiredService<IMediaRepository>().GetShowWithPostersAwaitingOverlayAsync(mediaItemId) is Guid show)
         {
-            await notifier.NotifyMediaItemUpdatedAsync(posterId);
+            sp.GetRequiredService<ITaskQueueManager>().QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }
     }
 

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Libraries;
 using Vora.Application.Notifications;
+using Vora.Application.Posters;
 using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
@@ -736,7 +737,7 @@ public class MediaIngestionService : IMediaIngestionService
         var incomingSubtitles = analysis.SubtitleTracks.Select(s => new MediaSubtitleTrack
         { StreamIndex = s.StreamIndex, Codec = s.Codec, Language = s.Language, Title = s.Title, IsDefault = s.IsDefault, IsForced = s.IsForced, IsHearingImpaired = s.IsHearingImpaired }).ToList();
 
-        await _repository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles);
+        await _repository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles, SeriesCanvases.None);
     }
 
     private string? SaveArtworkBytes(string kind, string identityKey, byte[] bytes, string? mimeType)

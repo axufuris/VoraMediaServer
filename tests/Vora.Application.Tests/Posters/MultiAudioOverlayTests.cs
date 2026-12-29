@@ -35,6 +35,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
 
     public MultiAudioOverlayTests()
     {
+        _media.SetPosterOverlayAsync(Arg.Any<PosterOverlayWrite>()).Returns(true);
         Directory.CreateDirectory(_root);
         _media.GetSeriesAudioTracksAsync(Arg.Any<Guid>()).Returns([]);
         _provider.GenerateOverlayAsync(Arg.Do<OverlayMediaDto>(d => _drawn = d), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -50,6 +51,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
             Substitute.For<IArtworkThumbnailService>(),
             Substitute.For<ILocalArtworkLocator>(),
             Substitute.For<IServiceScopeFactory>(),
+            new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
             NullLogger<PosterOverlayManager>.Instance);
     }
 
@@ -249,31 +251,100 @@ public sealed class MultiAudioOverlayTests : IDisposable
     [Fact]
     public async Task The_series_posters_awaiting_a_redraw_are_drawn_and_returned()
     {
-        var episodeId = Guid.NewGuid();
         var show = new TvShow { Title = "Show" };
         await DrawnAsync(show, "TvShow");
-        _media.GetSeriesPostersAwaitingOverlayAsync(episodeId).Returns([new SeriesPoster(show.Id, show.LibraryId, IsShow: true)]);
+        _media.GetSeriesPostersAwaitingOverlayAsync(show.Id).Returns([new SeriesPoster(show.Id, show.LibraryId, IsShow: true)]);
         _drawn = null;
 
-        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(show.Id, TestContext.Current.CancellationToken);
 
         drawn.Should().BeEquivalentTo([show.Id]);
         _drawn.Should().NotBeNull().And.Subject.As<OverlayMediaDto>().Id.Should().Be(show.Id);
     }
 
     [Fact]
+    public async Task An_awaiting_poster_that_changed_while_it_was_drawn_is_not_reported_as_drawn()
+    {
+        var show = new TvShow { Title = "Show" };
+        await DrawnAsync(show, "TvShow");
+        _media.GetSeriesPostersAwaitingOverlayAsync(show.Id).Returns([new SeriesPoster(show.Id, show.LibraryId, IsShow: true)]);
+        _media.SetPosterOverlayAsync(Arg.Any<PosterOverlayWrite>()).Returns(false);
+
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(show.Id, TestContext.Current.CancellationToken);
+
+        drawn.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task An_awaiting_poster_whose_artwork_cannot_be_read_is_not_reported_as_drawn()
+    {
+        var show = new TvShow { Title = "Show", PosterUrl = "/nowhere/poster.jpg", OriginalPosterUrl = "/nowhere/poster.jpg" };
+        _media.GetForPosterOverlayAsync(show.Id).Returns(show);
+        _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate> { new() { TargetMediaType = "TvShow", ConfigurationJson = Layout } });
+        _media.GetSeriesPostersAwaitingOverlayAsync(show.Id).Returns([new SeriesPoster(show.Id, show.LibraryId, IsShow: true)]);
+
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(show.Id, TestContext.Current.CancellationToken);
+
+        drawn.Should().BeEmpty();
+        await _media.DidNotReceive().SetPosterOverlayAsync(Arg.Any<PosterOverlayWrite>());
+    }
+
+    [Fact]
+    public async Task A_drawn_poster_writes_only_its_overlay_columns_and_only_over_the_row_it_loaded()
+    {
+        var movie = new Movie { Title = "Film", LastOverlayGeneratedAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc) };
+
+        await DrawnAsync(movie, "Movie", [Track("eng")]);
+
+        await _media.Received(1).SetPosterOverlayAsync(Arg.Is<PosterOverlayWrite>(w =>
+            w.MediaItemId == movie.Id
+            && w.Loaded.LastOverlayGeneratedAt == new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc)
+            && w.Loaded.PosterUrl == movie.PosterUrl
+            && w.Drawn.PosterUrl == $"/api/artwork/custom/{movie.Id}_overlay_x.jpg"
+            && w.Drawn.LastOverlayGeneratedAt != null));
+        await _media.DidNotReceive().UpdateMediaItemAsync(Arg.Any<MediaItem>());
+    }
+
+    [Fact]
+    public async Task A_season_whose_episodes_changed_while_it_was_drawn_is_left_unstamped_for_the_next_redraw()
+    {
+        var season = new Season { Title = "Season 1", SeasonNumber = 1 };
+        var episode = Guid.NewGuid();
+        _media.GetSeriesAudioTracksAsync(season.Id).Returns(
+            [new SeriesAudioTrack(season.Id, 1, episode, "eng", null)],
+            [new SeriesAudioTrack(season.Id, 1, episode, "eng", null), new SeriesAudioTrack(season.Id, 1, episode, "jpn", null)]);
+
+        (await DrawnAsync(season, "Season")).HasMultipleAudio.Should().BeFalse();
+
+        await _media.Received(1).SetPosterOverlayAsync(Arg.Is<PosterOverlayWrite>(w =>
+            w.MediaItemId == season.Id && w.Loaded.LastOverlayGeneratedAt != null && w.Drawn.LastOverlayGeneratedAt == null));
+    }
+
+    [Fact]
+    public async Task A_season_whose_episodes_held_still_keeps_its_stamp()
+    {
+        var season = new Season { Title = "Season 1", SeasonNumber = 1 };
+        var episode = Guid.NewGuid();
+        _media.GetSeriesAudioTracksAsync(season.Id).Returns([new SeriesAudioTrack(season.Id, 1, episode, "eng", null), new SeriesAudioTrack(season.Id, 1, episode, "jpn", null)]);
+
+        (await DrawnAsync(season, "Season")).HasMultipleAudio.Should().BeTrue();
+
+        await _media.Received(1).SetPosterOverlayAsync(Arg.Any<PosterOverlayWrite>());
+    }
+
+    [Fact]
     public async Task Awaiting_posters_on_a_canvas_without_the_tag_are_left_for_the_library_pass()
     {
-        var episodeId = Guid.NewGuid();
+        var showId = Guid.NewGuid();
         var library = Guid.NewGuid();
         _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate>
         {
             new() { TargetMediaType = "TvShow", ConfigurationJson = Layout },
             new() { TargetMediaType = "Season", ConfigurationJson = """[{"type":"resolution"}]""" },
         });
-        _media.GetSeriesPostersAwaitingOverlayAsync(episodeId).Returns([new SeriesPoster(Guid.NewGuid(), library, IsShow: false)]);
+        _media.GetSeriesPostersAwaitingOverlayAsync(showId).Returns([new SeriesPoster(Guid.NewGuid(), library, IsShow: false)]);
 
-        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, TestContext.Current.CancellationToken);
 
         drawn.Should().BeEmpty();
         await _media.DidNotReceive().GetForPosterOverlayAsync(Arg.Any<Guid>());
@@ -282,7 +353,6 @@ public sealed class MultiAudioOverlayTests : IDisposable
     [Fact]
     public async Task A_template_kept_for_every_library_as_an_empty_target_draws_the_tag_on_awaiting_posters()
     {
-        var episodeId = Guid.NewGuid();
         var library = Guid.NewGuid();
         var season = new Season { Title = "Season 1", SeasonNumber = 1, LibraryId = library };
         var poster = Path.Combine(_root, $"{season.Id:N}.jpg");
@@ -295,9 +365,9 @@ public sealed class MultiAudioOverlayTests : IDisposable
             new() { TargetMediaType = "Season", TargetLibraryId = Guid.Empty, ConfigurationJson = Layout },
             new() { TargetMediaType = "Season", TargetLibraryId = Guid.NewGuid(), ConfigurationJson = """[{"type":"resolution"}]""" },
         });
-        _media.GetSeriesPostersAwaitingOverlayAsync(episodeId).Returns([new SeriesPoster(season.Id, library, IsShow: false)]);
+        _media.GetSeriesPostersAwaitingOverlayAsync(season.TvShowId).Returns([new SeriesPoster(season.Id, library, IsShow: false)]);
 
-        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(season.TvShowId, TestContext.Current.CancellationToken);
 
         drawn.Should().BeEquivalentTo([season.Id]);
     }

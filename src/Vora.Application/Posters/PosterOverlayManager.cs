@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
-﻿using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vora.Application.FileSystem;
 using Vora.Application.Media;
@@ -16,7 +17,7 @@ public interface IPosterOverlayManager
     Task<bool> RunLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task<List<Guid>> GenerateOverlaysForShowSeasonsAsync(Guid showId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid showId, CancellationToken cancellationToken = default);
     Task<bool> HasPendingOverlayWorkAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> HasOverlaysFromAnOlderLayoutAsync();
     Task<int> SweepOrphanedOverlayFilesAsync(CancellationToken cancellationToken = default);
@@ -31,6 +32,7 @@ public class PosterOverlayManager : IPosterOverlayManager
     private readonly ITaskProgressReporter _progress;
     private readonly Vora.Application.Artwork.IArtworkThumbnailService _thumbnails;
     private readonly Vora.Application.Artwork.ILocalArtworkLocator _localArtwork;
+    private readonly IMemoryCache _cache;
     private readonly ILogger<PosterOverlayManager> _logger;
     private readonly string _overlayDirectory;
     private readonly string _originalArtworkCacheDir;
@@ -39,7 +41,6 @@ public class PosterOverlayManager : IPosterOverlayManager
     private static readonly TimeSpan OrphanGracePeriod = TimeSpan.FromMinutes(10);
     private const int OriginalArtworkCacheNameMaxBytes = 255;
     private static readonly TimeSpan FailedDownloadRetryDelay = TimeSpan.FromHours(1);
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> FailedDownloads = new(StringComparer.Ordinal);
 
     public PosterOverlayManager(
         IMediaRepository mediaRepo,
@@ -51,6 +52,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         Vora.Application.Artwork.IArtworkThumbnailService thumbnails,
         Vora.Application.Artwork.ILocalArtworkLocator localArtwork,
         IServiceScopeFactory scopeFactory,
+        IMemoryCache cache,
         ILogger<PosterOverlayManager> logger)
     {
         _mediaRepo = mediaRepo;
@@ -61,6 +63,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         _thumbnails = thumbnails;
         _localArtwork = localArtwork;
         _scopeFactory = scopeFactory;
+        _cache = cache;
         _logger = logger;
 
         _overlayDirectory = StorageRoots.CustomArtwork(storagePaths.Value);
@@ -197,58 +200,57 @@ public class PosterOverlayManager : IPosterOverlayManager
         return seasonIds;
     }
 
-    public async Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid showId, CancellationToken cancellationToken = default)
     {
-        var awaiting = await _mediaRepo.GetSeriesPostersAwaitingOverlayAsync(mediaItemId);
+        var awaiting = await _mediaRepo.GetSeriesPostersAwaitingOverlayAsync(showId);
         if (awaiting.Count == 0) return [];
 
         var allTemplates = await _templateRepo.GetAllTemplatesAsync();
         var drawn = new List<Guid>();
         foreach (var library in awaiting.GroupBy(poster => poster.LibraryId))
         {
-            var inEffect = OverlayLayouts.InEffect(allTemplates, library.Key);
-            var onShows = OverlayLayouts.DrawnOn(inEffect, "TvShow", OverlayAudioLanguages.ElementType);
-            var onSeasons = OverlayLayouts.DrawnOn(inEffect, "Season", OverlayAudioLanguages.ElementType);
-
-            foreach (var poster in library.Where(poster => poster.IsShow ? onShows : onSeasons))
+            var canvases = SeriesCanvases.InLibrary(allTemplates, library.Key);
+            foreach (var poster in library.Where(poster => poster.IsShow ? canvases.Shows : canvases.Seasons))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (await GenerateOverlaysForMediaAsync(poster.Id, allTemplates, cancellationToken)) drawn.Add(poster.Id);
+                if (await GenerateOverlaysForMediaAsync(poster.Id, allTemplates, cancellationToken) == OverlayRun.Changed) drawn.Add(poster.Id);
             }
         }
 
         return drawn;
     }
 
-    public Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default) =>
-        GenerateOverlaysForMediaAsync(mediaItemId, null, cancellationToken);
+    public async Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default) =>
+        await GenerateOverlaysForMediaAsync(mediaItemId, null, cancellationToken) != OverlayRun.Failed;
 
-    private async Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, List<Vora.Domain.Entities.Posters.OverlayTemplate>? allTemplates, CancellationToken cancellationToken)
+    private enum OverlayRun { Changed, Unchanged, Failed }
+
+    private async Task<OverlayRun> GenerateOverlaysForMediaAsync(Guid mediaItemId, List<Vora.Domain.Entities.Posters.OverlayTemplate>? allTemplates, CancellationToken cancellationToken)
     {
         var item = await _mediaRepo.GetForPosterOverlayAsync(mediaItemId);
-        if (item == null) return false;
+        if (item == null) return OverlayRun.Failed;
 
         var templates = OverlayLayouts.InEffect(allTemplates ?? await _templateRepo.GetAllTemplatesAsync(), item.LibraryId);
 
-        if (!templates.Any()) return true;
+        if (!templates.Any()) return OverlayRun.Unchanged;
 
         var activeProvider = _providers.FirstOrDefault();
-        if (activeProvider == null) return false;
+        if (activeProvider == null) return OverlayRun.Failed;
 
         try
         {
-            await ProcessSingleItemAsync(item, templates, activeProvider, cancellationToken);
-            return true;
+            return await ProcessSingleItemAsync(item, templates, activeProvider, cancellationToken) ? OverlayRun.Changed : OverlayRun.Unchanged;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogError(ex, "Failed to generate overlay for {MediaItemId}.", item.Id);
-            return false;
+            return OverlayRun.Failed;
         }
     }
 
-    private async Task ProcessSingleItemAsync(MediaItem item, IEnumerable<Vora.Domain.Entities.Posters.OverlayTemplate> templates, IOverlayProvider activeProvider, CancellationToken cancellationToken = default)
+    private async Task<bool> ProcessSingleItemAsync(MediaItem item, IEnumerable<Vora.Domain.Entities.Posters.OverlayTemplate> templates, IOverlayProvider activeProvider, CancellationToken cancellationToken = default)
     {
+        var loaded = PosterOverlayState.Of(item);
         string mediaType = item switch
         {
             Movie => "Movie",
@@ -265,8 +267,9 @@ public class PosterOverlayManager : IPosterOverlayManager
             if (item.LastOverlayGeneratedAt != null && !string.IsNullOrEmpty(item.OriginalPosterUrl))
             {
                 await RevertToOriginalPosterAsync(_mediaRepo, item);
+                return true;
             }
-            return;
+            return false;
         }
 
         if (string.IsNullOrEmpty(item.OriginalPosterUrl))
@@ -274,11 +277,11 @@ public class PosterOverlayManager : IPosterOverlayManager
             item.OriginalPosterUrl = item.PosterUrl;
         }
 
-        if (string.IsNullOrEmpty(item.OriginalPosterUrl)) return;
+        if (string.IsNullOrEmpty(item.OriginalPosterUrl)) return false;
 
         string? physicalSourcePath = await EnsureLocalArtworkAsync(item.OriginalPosterUrl, cancellationToken);
 
-        if (string.IsNullOrEmpty(physicalSourcePath) || !File.Exists(physicalSourcePath)) return;
+        if (string.IsNullOrEmpty(physicalSourcePath) || !File.Exists(physicalSourcePath)) return false;
 
         // Badge attributes come from the best (highest-resolution) part, not an
         // arbitrary one — so when a 4K file is added alongside an existing 1080p,
@@ -306,9 +309,10 @@ public class PosterOverlayManager : IPosterOverlayManager
             ratings = ratings.OrShows(showRatings);
         }
 
-        var hasMultipleAudio = item is TvShow or Season
-            ? OverlayLayouts.Draws(template, OverlayAudioLanguages.ElementType) && await SeriesHasMultipleAudioAsync(item)
-            : OverlayAudioLanguages.HasMultiple(item.MediaParts.SelectMany(p => p.AudioTracks));
+        bool? seriesMultiAudio = !item.CanHavePlayableParts() && OverlayLayouts.Draws(template, OverlayAudioLanguages.ElementType)
+            ? await SeriesHasMultipleAudioAsync(item)
+            : null;
+        var hasMultipleAudio = seriesMultiAudio ?? OverlayAudioLanguages.HasMultiple(item.MediaParts.SelectMany(p => p.AudioTracks));
 
         var dto = new OverlayMediaDto
         {
@@ -333,16 +337,24 @@ public class PosterOverlayManager : IPosterOverlayManager
         var generated = await activeProvider.GenerateOverlayAsync(dto, physicalSourcePath, template.ConfigurationJson, _overlayDirectory, cancellationToken);
         var newPosterUrl = string.Equals(generated, physicalSourcePath, StringComparison.Ordinal) ? item.OriginalPosterUrl : generated;
 
-        if (!string.Equals(newPosterUrl, item.PosterUrl, StringComparison.Ordinal))
+        var drawn = new PosterOverlayState(newPosterUrl, item.OriginalPosterUrl, PosterOverlayState.StampNow());
+        if (!await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, loaded, drawn, activeProvider.LayoutVersion)))
         {
-            CleanupOldOverlay(item.PosterUrl, item.OriginalPosterUrl);
-            item.PosterUrl = newPosterUrl;
+            _logger.LogInformation("The poster of {Title} ({MediaItemId}) changed while its overlay was drawn; the next overlay pass draws it again.", item.Title, item.Id);
+            return false;
         }
 
-        item.LastOverlayGeneratedAt = DateTime.UtcNow;
-        item.OverlayLayoutVersion = activeProvider.LayoutVersion;
+        if (!string.Equals(newPosterUrl, loaded.PosterUrl, StringComparison.Ordinal))
+        {
+            CleanupOldOverlay(loaded.PosterUrl, item.OriginalPosterUrl);
+        }
 
-        await _mediaRepo.UpdateMediaItemAsync(item);
+        if (seriesMultiAudio is bool drawnVerdict && await SeriesHasMultipleAudioAsync(item) != drawnVerdict)
+        {
+            await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, drawn, drawn with { LastOverlayGeneratedAt = null }, activeProvider.LayoutVersion));
+        }
+
+        return true;
     }
 
     private async Task<bool> SeriesHasMultipleAudioAsync(MediaItem item)
@@ -381,7 +393,8 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (File.Exists(localPath)) return localPath;
 
-        if (FailedDownloads.TryGetValue(fetchUrl, out var retryAfter) && retryAfter > DateTime.UtcNow)
+        var failedKey = FailedDownloadKey(fetchUrl);
+        if (_cache.TryGetValue(failedKey, out DateTime retryAfter))
         {
             _logger.LogDebug("Skipping artwork from {Url}: its last download failed; trying again after {RetryAfter:u}.", fetchUrl, retryAfter);
             return string.Empty;
@@ -392,17 +405,17 @@ public class PosterOverlayManager : IPosterOverlayManager
             var httpClient = _httpClientFactory.CreateClient();
             var imageBytes = await httpClient.GetByteArrayAsync(fetchUrl, cancellationToken);
             await File.WriteAllBytesAsync(localPath, imageBytes, cancellationToken);
-
-            FailedDownloads.TryRemove(fetchUrl, out _);
             return localPath;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            FailedDownloads[fetchUrl] = DateTime.UtcNow + FailedDownloadRetryDelay;
+            _cache.Set(failedKey, DateTime.UtcNow + FailedDownloadRetryDelay, FailedDownloadRetryDelay);
             _logger.LogError(ex, "Failed to download artwork from {Url}; trying it again in {Delay}.", fetchUrl, FailedDownloadRetryDelay);
             return string.Empty;
         }
     }
+
+    private static string FailedDownloadKey(string url) => $"overlay-artwork-download-failed:{url}";
 
     public static string? OriginalArtworkCacheFileName(string url)
     {

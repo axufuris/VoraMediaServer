@@ -94,7 +94,7 @@ public static class TaskRecipes
                 queue.QueueGeneratePosterOverlays(r.Guid("mediaItemId"));
                 return true;
             case nameof(ITaskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio):
-                queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(r.Guid("mediaItemId"));
+                queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(r.Guid("showId"));
                 return true;
             case nameof(ITaskQueueManager.QueueFullCollectionSync):
                 queue.QueueFullCollectionSync(r.Guid("collectionId"), r.Text("title") ?? string.Empty, r.Flag("hasContentSync"), r.Flag("hasChronologySort"));

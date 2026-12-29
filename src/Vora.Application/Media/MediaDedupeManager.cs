@@ -216,9 +216,9 @@ public class MediaDedupeManager : IMediaDedupeManager
             }
         }
 
-        if (await _repository.DeleteMediaPartAsync(part) is Guid seasonId)
+        if (await _repository.DeleteMediaPartAsync(part) is Guid show)
         {
-            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(seasonId);
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }
     }
 
