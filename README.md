@@ -979,9 +979,12 @@ to manage it through the UI from then on.
 Vora can add badges to your posters and episode thumbnails: resolution
 (4K, HDR, Dolby Vision…), audio codec, content rating, edition
 (Director's Cut, Extended…), a post-credits "stinger" tag, a
-"Multi-Audio" tag for a movie or episode with audio in more than one
-language, commentary tracks aside (and for a season whose episodes all have
-it, or a show with such a season, specials aside), and a cluster of ratings. Design the layout in **Admin → Poster Overlays**, with a
+"Multi-Audio" tag, and a cluster of ratings. A movie or episode gets the
+tag when its audio is in two or more languages; commentary tracks don't
+count. A season gets it when every episode whose audio languages are
+known has two or more (episodes not analysed yet, with untagged audio, or
+missing are left out), and a show when any of its seasons, Specials
+aside, has it. Design the layout in **Admin → Poster Overlays**, with a
 template each for movie, TV show and season posters (2:3) and episode
 thumbnails (16:9).
 Vora applies it after a library is scanned and analysed, and can also
