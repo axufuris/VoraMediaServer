@@ -269,7 +269,7 @@ export default function AccountSettingsPage() {
 
             {shownProfile && (
                 <div className="fixed inset-0 bg-[var(--vora-bg-overlay)] flex items-center justify-center z-[200] p-4">
-                    <div className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scrollbar">
+                    <div role="dialog" aria-modal="true" aria-label={shownProfile.id === 'NEW' ? 'Create Profile' : `Edit Profile: ${shownProfile.name}`} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scrollbar">
                         <div className="flex justify-between items-center mb-6 border-b border-[var(--vora-border-subtle)] pb-4">
                             <h2 className="text-2xl font-bold">{shownProfile.id === 'NEW' ? 'Create Profile' : `Edit Profile: ${shownProfile.name}`}</h2>
                             <button onClick={closeProfileEditor} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)]">✕</button>

@@ -30,6 +30,10 @@ export function topModalCard(): HTMLElement | null {
     return topModal()?.card ?? null;
 }
 
+export function isStackedModal(layer: Element): boolean {
+    return openModals.some(open => layer.contains(open.card) || open.card.contains(layer));
+}
+
 export function useModalEscape(cardRef: RefObject<HTMLElement | null>, open: boolean, onEscape: () => void, answersEscape = true) {
     const id = useId();
     const escapeRef = useRef(onEscape);

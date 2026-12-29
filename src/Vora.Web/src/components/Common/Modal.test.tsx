@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from './Modal';
+import { appRoot } from '../../test/appRoot';
 
 describe('Modal', () => {
     it('renders nothing when isOpen is false', () => {
@@ -222,7 +223,8 @@ describe('Modal', () => {
                     <input type="text" aria-label="Title" />
                     <input type="date" aria-label="Expires" />
                 </Modal>
-            </>
+            </>,
+            { container: appRoot() }
         );
         const released = screen.getByLabelText('Release date');
         const expires = screen.getByLabelText('Expires');
@@ -236,6 +238,26 @@ describe('Modal', () => {
 
         act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
         expect(released).toHaveFocus();
+    });
+
+    it('holds focus on its card when it has nothing to tab to', () => {
+        render(
+            <>
+                <button type="button">Page</button>
+                <Modal isOpen onClose={() => { }}>
+                    <p>Working</p>
+                </Modal>
+            </>,
+            { container: appRoot() }
+        );
+        const card = screen.getByRole('dialog');
+        expect(card).not.toHaveAttribute('tabindex');
+
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(card).toHaveFocus();
+        expect(card).toHaveAttribute('tabindex', '-1');
+        expect(fireEvent.keyDown(card, { key: 'Tab' })).toBe(false);
+        expect(card).toHaveFocus();
     });
 
     it('does not fire onClose on non-Escape keys', () => {

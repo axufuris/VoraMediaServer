@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { mediaService, type MediaMarker, type MediaMarkerOrigin, type MediaMarkerType } from '../../api/Media/mediaService';
 import { useDialog } from '../../dialogs';
+import { useModalEscape } from '../../hooks/useModalEscape';
+import { useFocusTrap } from '../../hooks/useModalFocus';
 
 interface MarkerEditorModalProps {
     isOpen: boolean;
@@ -47,6 +49,9 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [dirty, setDirty] = useState(false);
+    const cardRef = useRef<HTMLDivElement>(null);
+    useModalEscape(cardRef, isOpen, onClose);
+    useFocusTrap(cardRef, isOpen);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -136,6 +141,10 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
             onClick={onClose}
         >
             <div
+                ref={cardRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Edit markers"
                 className="vora-card w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col"
                 onClick={e => e.stopPropagation()}
             >

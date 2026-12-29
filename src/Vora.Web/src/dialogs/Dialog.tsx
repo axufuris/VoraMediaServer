@@ -46,6 +46,30 @@ const noFullscreenElement = (): Element | null => null;
 
 const interactiveSelector = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]';
 
+const holdLapsesAfterMs = 1000;
+
+interface KeyPress {
+    event: KeyboardEvent;
+    at: number;
+    continuesHold: boolean;
+}
+
+type KeyPresses = Map<string, KeyPress>;
+
+function pressOf(presses: KeyPresses, event: KeyboardEvent): KeyPress {
+    const last = presses.get(event.key);
+    if (last?.event === event) return last;
+    const at = Date.now();
+    const press = { event, at, continuesHold: last !== undefined && at - last.at < holdLapsesAfterMs };
+    presses.set(event.key, press);
+    return press;
+}
+
+function isHeld(presses: KeyPresses, key: string): boolean {
+    const last = presses.get(key);
+    return last !== undefined && Date.now() - last.at < holdLapsesAfterMs;
+}
+
 export function DialogProvider({ children }: { children: ReactNode }) {
     const [stack, setStack] = useState<DialogState[]>([]);
     const handoffRef = useRef<FocusHandoff | null>(null);
@@ -88,11 +112,11 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         element.setAttribute('data-vora-dialog-host', '');
         return element;
     });
-    const [heldKeys] = useState(() => new Set<string>());
+    const [heldKeys] = useState<KeyPresses>(() => new Map());
     const open = stack.length > 0;
 
     useEffect(() => {
-        const press = (e: KeyboardEvent) => { heldKeys.add(e.key); };
+        const press = (e: KeyboardEvent) => { pressOf(heldKeys, e); };
         const release = (e: KeyboardEvent) => { heldKeys.delete(e.key); };
         const forget = () => heldKeys.clear();
         window.addEventListener('keydown', press, true);
@@ -148,7 +172,7 @@ interface DialogShellProps {
     onClose: (handoff: FocusHandoff) => void;
     settleHandoff: (id: number) => void;
     isTop: boolean;
-    heldKeys: ReadonlySet<string>;
+    heldKeys: KeyPresses;
 }
 
 const answerKeys = ['Enter', 'Escape'];
@@ -199,24 +223,31 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
     useEffect(() => {
         if (!isTop) return;
         freshEnterRef.current = false;
-        heldSinceTopRef.current = new Set(answerKeys.filter(key => heldKeys.has(key)));
+        heldSinceTopRef.current = new Set(answerKeys.filter(key => isHeld(heldKeys, key)));
     }, [isTop, heldKeys]);
 
     useEffect(() => {
         if (!isTop) return;
-        const heldSinceTop = (key: string) => heldSinceTopRef.current.has(key);
+        const heldSinceTop = (e: KeyboardEvent) => {
+            if (!heldSinceTopRef.current.has(e.key)) return false;
+            if (pressOf(heldKeys, e).continuesHold) return true;
+            heldSinceTopRef.current.delete(e.key);
+            return false;
+        };
         const handler = (e: KeyboardEvent) => {
             if (isComposing(e)) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
-                if (!e.repeat && !heldSinceTop('Escape')) handleCancel();
+                const held = heldSinceTop(e);
+                if (!e.repeat && !held) handleCancel();
             } else if (e.key === 'Tab') {
                 if (rootRef.current) keepTabInside(rootRef.current, e);
             } else if (e.key === 'Enter') {
                 const target = e.target;
                 const inside = target instanceof Element && rootRef.current?.contains(target) === true;
-                if (!e.repeat && !heldSinceTop('Enter')) freshEnterRef.current = true;
-                if (heldSinceTop('Enter') || (e.repeat && !freshEnterRef.current)) {
+                const held = heldSinceTop(e);
+                if (!e.repeat && !held) freshEnterRef.current = true;
+                if (held || (e.repeat && !freshEnterRef.current)) {
                     e.preventDefault();
                 } else if (enterConfirms(target)) {
                     e.preventDefault();
@@ -226,19 +257,16 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
                 }
             }
         };
-        const release = (e: KeyboardEvent) => { heldSinceTopRef.current.delete(e.key); };
         const pullBack = (e: FocusEvent) => {
             if (rootRef.current) keepFocusInside(rootRef.current, e);
         };
         window.addEventListener('keydown', handler, true);
-        window.addEventListener('keyup', release, true);
         document.addEventListener('focusin', pullBack);
         return () => {
             window.removeEventListener('keydown', handler, true);
-            window.removeEventListener('keyup', release, true);
             document.removeEventListener('focusin', pullBack);
         };
-    }, [isTop, handleCancel, handleConfirm, enterConfirms]);
+    }, [isTop, heldKeys, handleCancel, handleConfirm, enterConfirms]);
 
     useEffect(() => () => {
         returnFocusTo(dialog.origin);

@@ -6,6 +6,7 @@ import MediaInfoDialog from '../components/Media/MediaInfoDialog';
 import GuideProgramModal from '../components/Iptv/GuideProgramModal';
 import type { IptvChannelVM } from '../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../api/Iptv/iptvClientService';
+import { appRoot } from '../test/appRoot';
 
 const channel = { id: 'c1', name: 'News' } as IptvChannelVM;
 const program = { id: 'p1', title: 'Late News', startTime: '2026-12-29T22:00:00Z', endTime: '2026-12-29T23:00:00Z' } as IptvProgramDto;
@@ -133,7 +134,7 @@ describe('the open-modal stack', () => {
             act(() => { window.dispatchEvent(event); });
             return event;
         };
-        const page = render(<button type="button">Page</button>);
+        const page = render(<button type="button">Page</button>, { container: appRoot() });
         const pageButton = screen.getByRole('button', { name: 'Page' });
         const modal = render(
             <Modal isOpen onClose={vi.fn()}>

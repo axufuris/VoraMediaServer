@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import TrailerOverlay, { type TrailerSource } from './TrailerOverlay';
 import { PlayerCoversPageContext } from '../../../contexts/playerCover';
+import { appRoot } from '../../../test/appRoot';
 
 function TrailerPage() {
     const [playing, setPlaying] = useState<TrailerSource | null>(null);
@@ -62,7 +63,7 @@ describe('TrailerOverlay', () => {
     });
 
     it('leaves Tab from Close into the video to the browser, wraps Tab from the video to Close, and brings focus back from the page behind', async () => {
-        render(<TrailerPage />);
+        render(<TrailerPage />, { container: appRoot() });
 
         await userEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
         const close = screen.getByTitle('Close video');

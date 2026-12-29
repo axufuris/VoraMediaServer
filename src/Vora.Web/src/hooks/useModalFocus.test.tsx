@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { focusOriginOf, returnFocusTo, useFocusReturn, useFocusTrap } from './useModalFocus';
 import { useModalEscape } from './useModalEscape';
+import { appRoot } from '../test/appRoot';
 
 function Panel({ open, onShut }: { open: boolean; onShut: () => void }) {
     useFocusReturn(open);
@@ -62,7 +63,8 @@ describe('useFocusTrap', () => {
             <>
                 <button type="button">Page</button>
                 <TrappedCard id="Card" />
-            </>
+            </>,
+            { container: appRoot() }
         );
 
         act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
@@ -84,6 +86,57 @@ describe('useFocusTrap', () => {
 
         act(() => { screen.getByRole('button', { name: 'Dialog button' }).focus(); });
         expect(screen.getByRole('button', { name: 'Dialog button' })).toHaveFocus();
+    });
+
+    it('leaves focus in a dialog layer over it that is not in the modal stack, such as a palette without aria-modal', () => {
+        render(
+            <>
+                <TrappedCard id="Card" />
+                <div role="dialog" aria-label="Palette"><input aria-label="Jump to" /></div>
+            </>,
+            { container: appRoot() }
+        );
+
+        act(() => { screen.getByLabelText('Jump to').focus(); });
+        expect(screen.getByLabelText('Jump to')).toHaveFocus();
+    });
+
+    it('pulls focus back up from a modal of the stack under it', () => {
+        render(
+            <>
+                <TrappedCard id="Lower" />
+                <TrappedCard id="Upper" />
+            </>,
+            { container: appRoot() }
+        );
+
+        act(() => { screen.getByRole('button', { name: 'Lower last' }).focus(); });
+        expect(screen.getByRole('button', { name: 'Upper first' })).toHaveFocus();
+    });
+
+    it('stands down while a dialog sits in the dialog host, so it never grabs focus before the dialog can', () => {
+        render(
+            <>
+                <button type="button">Page</button>
+                <TrappedCard id="Card" />
+            </>,
+            { container: appRoot() }
+        );
+        const host = document.createElement('div');
+        host.setAttribute('data-vora-dialog-host', '');
+        host.innerHTML = '<div role="dialog" aria-modal="true" data-vora-portal=""><button type="button">Confirm</button></div>';
+        document.body.appendChild(host);
+
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(screen.getByRole('button', { name: 'Page' })).toHaveFocus();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        act(() => { window.dispatchEvent(tab); });
+        expect(tab.defaultPrevented).toBe(false);
+
+        host.remove();
+        act(() => { screen.getByRole('button', { name: 'Card last' }).focus(); });
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(screen.getByRole('button', { name: 'Card first' })).toHaveFocus();
     });
 
     it('lets a modal under a full-size player give focus up to the player', () => {

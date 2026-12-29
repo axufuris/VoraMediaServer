@@ -562,7 +562,7 @@ function LogLevelsDrawer({ serverId, onClose }: { serverId?: string; onClose: ()
     return (
         <div className="fixed inset-0 z-[200] flex">
             <div className="flex-1 bg-[var(--vora-bg-overlay)]" onClick={onClose} />
-            <div className="w-[420px] h-full bg-[var(--vora-bg-canvas)] border-l border-[var(--vora-border-subtle)] flex flex-col">
+            <div role="dialog" aria-modal="true" aria-label="Log Levels" className="w-[420px] h-full bg-[var(--vora-bg-canvas)] border-l border-[var(--vora-border-subtle)] flex flex-col">
                 <div className="p-5 border-b border-[var(--vora-border-subtle)] flex items-center justify-between">
                     <div>
                         <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Log Levels</h2>

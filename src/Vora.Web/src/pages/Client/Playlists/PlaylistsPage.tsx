@@ -288,7 +288,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
 
             {manualCreatorType && (
                 <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-                    <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
+                    <div role="dialog" aria-modal="true" aria-label="Create Playlist" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
                         <h2 className="text-2xl font-bold text-[var(--vora-text-primary)] mb-2">Create Playlist</h2>
                         <div className="text-xs uppercase tracking-widest text-[var(--vora-accent-500)] font-bold mb-6">{manualCreatorType}</div>
                         <form onSubmit={handleManualCreate} className="space-y-4">
@@ -445,7 +445,7 @@ function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }
     if (!pickedType) {
         return (
             <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-                <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-lg w-full p-6">
+                <div role="dialog" aria-modal="true" aria-label="What kind of playlist?" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-lg w-full p-6">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-xl font-bold text-[var(--vora-text-primary)]">What kind of playlist?</h2>
                         <button onClick={onCancel} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer text-2xl leading-none">×</button>
@@ -463,7 +463,7 @@ function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-            <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-lg w-full p-6">
+            <div role="dialog" aria-modal="true" aria-label="Manual or Smart?" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-lg w-full p-6">
                 <div className="flex items-center justify-between mb-2">
                     <h2 className="text-xl font-bold text-[var(--vora-text-primary)]">Manual or Smart?</h2>
                     <button onClick={onCancel} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer text-2xl leading-none">×</button>

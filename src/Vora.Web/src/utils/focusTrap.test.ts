@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { focusIsInOtherModal, keepFocusInside, keepTabInside, passesFocusOn, tabbablesIn } from './focusTrap';
+import { keepFocusInside, keepTabInside, layerHoldingFocusOutside, passesFocusOn, tabbablesIn } from './focusTrap';
+import { appRoot } from '../test/appRoot';
 
 const build = (html: string): HTMLElement => {
     const root = document.createElement('div');
     root.innerHTML = html;
-    document.body.appendChild(root);
+    appRoot().appendChild(root);
     return root;
 };
 
@@ -262,15 +263,86 @@ describe('focusTrap', () => {
         expect(document.getElementById('close')).toHaveFocus();
     });
 
-    it('tells when focus sits in another modal that does not hold this one', () => {
+    it('names the dialog or modal layer outside this one that focus sits in', () => {
         const root = build('<button>Mine</button>');
         root.setAttribute('aria-modal', 'true');
         const other = build('<button>Theirs</button>');
         other.setAttribute('aria-modal', 'true');
+        const palette = build('<input aria-label="Search" />');
+        palette.setAttribute('role', 'dialog');
+        const page = build('<button>Page</button>');
 
         (root.firstElementChild as HTMLElement).focus();
-        expect(focusIsInOtherModal(root)).toBe(false);
+        expect(layerHoldingFocusOutside(root)).toBeNull();
         (other.firstElementChild as HTMLElement).focus();
-        expect(focusIsInOtherModal(root)).toBe(true);
+        expect(layerHoldingFocusOutside(root)).toBe(other);
+        (palette.firstElementChild as HTMLElement).focus();
+        expect(layerHoldingFocusOutside(root)).toBe(palette);
+        (page.firstElementChild as HTMLElement).focus();
+        expect(layerHoldingFocusOutside(root)).toBeNull();
+    });
+
+    it('leaves focus alone when it goes to something outside the app, such as a password manager\'s menu on the body', () => {
+        const root = build('<button id="a">A</button><button id="b">B</button>');
+        const guard = (e: FocusEvent) => keepFocusInside(root, e);
+        document.addEventListener('focusin', guard);
+        const extension = document.createElement('div');
+        extension.innerHTML = '<button id="fill">Fill</button>';
+        document.body.appendChild(extension);
+        const portal = document.createElement('div');
+        portal.setAttribute('data-vora-portal', '');
+        portal.innerHTML = '<button id="portalled">Portalled</button>';
+        document.body.appendChild(portal);
+        const page = build('<button id="page">Page</button>');
+
+        document.getElementById('fill')?.focus();
+        expect(document.getElementById('fill')).toHaveFocus();
+        document.getElementById('portalled')?.focus();
+        expect(document.getElementById('a')).toHaveFocus();
+        page.querySelector<HTMLElement>('#page')?.focus();
+        expect(document.getElementById('a')).toHaveFocus();
+        document.removeEventListener('focusin', guard);
+    });
+
+    it('forgets a Shift+Tab the browser kept inside a date field once that key is done, so a later stray focus enters at the first control', async () => {
+        const root = build('<button id="a">A</button><input id="date" type="date" /><button id="c">C</button>');
+        const outside = build('<button id="outside">Outside</button>');
+        const guard = (e: FocusEvent) => keepFocusInside(root, e);
+        document.addEventListener('focusin', guard);
+
+        document.getElementById('date')?.focus();
+        const back = tab(true);
+        keepTabInside(root, back);
+        expect(back.defaultPrevented).toBe(false);
+        await new Promise(resolve => setTimeout(resolve));
+
+        outside.querySelector<HTMLElement>('#outside')?.focus();
+        expect(document.getElementById('a')).toHaveFocus();
+        document.removeEventListener('focusin', guard);
+    });
+
+    it('enters a radio group with nothing checked at its last shown radio on Shift+Tab, skipping a hidden one', () => {
+        const root = build(`
+            <button id="first">First</button>
+            <input type="radio" name="size" id="small" />
+            <input type="radio" name="size" id="large" />
+            <input type="radio" name="size" id="huge" hidden />
+        `);
+
+        document.getElementById('first')?.focus();
+        keepTabInside(root, tab(true));
+        expect(document.getElementById('large')).toHaveFocus();
+    });
+
+    it('enters a frame at its end on Shift+Tab from outside the modal, as on the wrap from its first control', () => {
+        const root = build('<button id="close">Close</button><iframe id="frame" title="Video"></iframe><span tabindex="0" data-focus-sentinel="" id="after"></span>');
+        const outside = build('<button id="outside">Outside</button>');
+
+        outside.querySelector<HTMLElement>('#outside')?.focus();
+        const back = tab(true);
+        keepTabInside(root, back);
+
+        expect(back.defaultPrevented).toBe(false);
+        expect(document.getElementById('after')).toHaveFocus();
     });
 });

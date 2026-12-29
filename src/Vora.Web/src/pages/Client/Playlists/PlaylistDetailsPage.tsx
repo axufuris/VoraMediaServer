@@ -384,7 +384,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
 
     const editModal = isEditModalOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-            <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
+            <div role="dialog" aria-modal="true" aria-label="Edit Playlist" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
                 <h2 className="text-2xl font-bold text-[var(--vora-text-primary)] mb-6">Edit Playlist</h2>
 
                 <div className="mb-5 flex items-center gap-4">

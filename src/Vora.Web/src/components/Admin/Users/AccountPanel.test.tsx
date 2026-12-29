@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { UserVM } from '../../../api/Users/userService';
+import type { UserProfileVM } from '../../../api/Users/profileService';
+import { DialogProvider } from '../../../dialogs';
 import AccountPanel from './AccountPanel';
+import ShowtimesLocationModal from './ShowtimesLocationModal';
 
 const user: UserVM = {
     id: 'u1',
@@ -77,6 +80,40 @@ describe('AccountPanel', () => {
         document.removeEventListener('keydown', claim);
 
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('sits in the modal stack, so the showtimes modal opened over it closes first and the panel on the next Escape', () => {
+        const closePanel = vi.fn();
+        const closeShowtimes = vi.fn();
+        const profile: UserProfileVM = {
+            id: 'p1', name: 'Sam', isAdmin: false, hasPin: false,
+            allowedMovieRatings: [], allowedTvRatings: [], allowedMusicRatings: [], blockUnratedContent: false,
+            hasAllLibraryAccess: true, allowedLibraryIds: [], hasAllIptvAccess: false, allowedIptvPlaylistIds: [],
+            accessSchedules: [], canRecordLiveTv: false, canAddCustomPodcastFeeds: false,
+        };
+        const withShowtimes = (shown: boolean) => (
+            <DialogProvider>
+                <MemoryRouter>
+                    <AccountPanel
+                        user={user} libraries={[]} iptvPlaylists={[]} templates={[]} isSelf={false} busy={false}
+                        escapeCloses onClose={closePanel}
+                        onEditAccess={vi.fn()} onApplyTemplate={vi.fn(() => Promise.resolve())} onShowtimes={vi.fn()} onClearHistory={vi.fn()}
+                        onTurnOff={vi.fn(() => Promise.resolve())} onTurnOn={vi.fn(() => Promise.resolve())} onDelete={vi.fn(() => Promise.resolve())}
+                    />
+                    {shown && <ShowtimesLocationModal profile={profile} onClose={closeShowtimes} onSaved={vi.fn()} />}
+                </MemoryRouter>
+            </DialogProvider>
+        );
+        const { rerender } = render(withShowtimes(true));
+        expect(screen.getByRole('dialog', { name: 'Movie showtimes location' })).toHaveAttribute('aria-modal', 'true');
+
+        expect(pressEscape().defaultPrevented).toBe(true);
+        expect(closeShowtimes).toHaveBeenCalledOnce();
+        expect(closePanel).not.toHaveBeenCalled();
+
+        rerender(withShowtimes(false));
+        pressEscape();
+        expect(closePanel).toHaveBeenCalledOnce();
     });
 
     it('leaves Escape alone while a dialog of its own is open', () => {

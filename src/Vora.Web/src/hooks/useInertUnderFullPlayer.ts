@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { usePlayerCoversPage } from '../contexts/playerCover';
+import { focusLayer } from '../utils/focusTrap';
 import { focusStrayedToPlayer, isUnderFullPlayer } from '../utils/playerLayer';
 
 function focusBackInto(dialog: HTMLElement, lastFocused: HTMLElement | null) {
@@ -8,11 +9,7 @@ function focusBackInto(dialog: HTMLElement, lastFocused: HTMLElement | null) {
         lastFocused.focus({ preventScroll: true });
         return;
     }
-    if (!dialog.hasAttribute('tabindex')) {
-        dialog.setAttribute('tabindex', '-1');
-        dialog.addEventListener('blur', () => dialog.removeAttribute('tabindex'), { once: true });
-    }
-    dialog.focus({ preventScroll: true });
+    focusLayer(dialog);
 }
 
 export function useInertUnderFullPlayer(dialogRef: RefObject<HTMLElement | null>, layerRef: RefObject<HTMLElement | null>, shown = true) {

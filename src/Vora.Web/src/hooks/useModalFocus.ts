@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { focusIsInOtherModal, keepFocusInside, keepTabInside } from '../utils/focusTrap';
+import { keepFocusInside, keepTabInside, layerHoldingFocusOutside } from '../utils/focusTrap';
 import { isUnderFullPlayer } from '../utils/playerLayer';
-import { topModalCard } from './useModalEscape';
+import { isStackedModal, topModalCard } from './useModalEscape';
 
 export interface FocusOrigin {
     opener: Element | null;
@@ -12,7 +12,14 @@ const focusableSelector = 'a[href], button, input, select, textarea, iframe, sum
 
 function coveredByOtherModal(root: HTMLElement): boolean {
     const top = topModalCard();
-    return top !== null && !top.contains(root);
+    if (top !== null && !top.contains(root)) return true;
+    const dialog = document.querySelector('[data-vora-dialog-host] [aria-modal="true"]');
+    return dialog !== null && !dialog.contains(root);
+}
+
+function focusIsInLayerOutsideStack(root: HTMLElement): boolean {
+    const layer = layerHoldingFocusOutside(root);
+    return layer !== null && !isStackedModal(layer);
 }
 
 function holdsFocus(root: HTMLElement | null): root is HTMLElement {
@@ -20,7 +27,7 @@ function holdsFocus(root: HTMLElement | null): root is HTMLElement {
         && root.isConnected
         && root.closest('[inert]') === null
         && !isUnderFullPlayer(root)
-        && !focusIsInOtherModal(root)
+        && !focusIsInLayerOutsideStack(root)
         && !coveredByOtherModal(root);
 }
 

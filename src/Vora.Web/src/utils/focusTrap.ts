@@ -14,6 +14,8 @@ const tabbableSelector = [
 
 const focusSentinel = '[data-focus-sentinel]';
 
+const appScope = '#root, [data-vora-portal], [data-vora-dialog-host]';
+
 function summaryOf(details: Element): Element | undefined {
     return Array.from(details.children).find(child => child.tagName === 'SUMMARY');
 }
@@ -113,8 +115,9 @@ export function passesFocusOn(element: Element): boolean {
 function entryOf(root: HTMLElement, stop: HTMLElement, backward: boolean): HTMLElement {
     const radio = namedRadio(stop);
     if (radio === null || !backward) return stop;
+    const displayed = new Map<Element, boolean>();
     const group = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
-        .filter(other => sameRadioGroup(other, radio) && !other.matches(':disabled'));
+        .filter(other => sameRadioGroup(other, radio) && !other.matches(':disabled') && other.closest('[inert]') === null && isRendered(other, displayed));
     return group.some(other => other.checked) ? stop : group[group.length - 1] ?? stop;
 }
 
@@ -140,6 +143,14 @@ function focusEdge(root: HTMLElement, tabbables: HTMLElement[], backward: boolea
     entryOf(root, stop, backward).focus({ preventScroll: true });
 }
 
+export function focusLayer(layer: HTMLElement): void {
+    if (!layer.hasAttribute('tabindex')) {
+        layer.setAttribute('tabindex', '-1');
+        layer.addEventListener('blur', () => layer.removeAttribute('tabindex'), { once: true });
+    }
+    layer.focus({ preventScroll: true });
+}
+
 export function keepTabInside(root: HTMLElement, event: KeyboardEvent): void {
     if (event.key !== 'Tab' || event.defaultPrevented) return;
     const backward = event.shiftKey;
@@ -147,17 +158,14 @@ export function keepTabInside(root: HTMLElement, event: KeyboardEvent): void {
     const tabbables = tabbablesIn(root);
     if (tabbables.length === 0) {
         event.preventDefault();
-        root.focus({ preventScroll: true });
+        focusLayer(root);
         return;
     }
     const focused = document.activeElement;
-    if (focused instanceof HTMLElement && focused !== document.body && !root.contains(focused)) {
-        event.preventDefault();
-        focusEdge(root, tabbables, backward);
-        return;
-    }
-    if (!leavesFrom(root, tabbables, focused, backward)) {
+    const outside = focused instanceof HTMLElement && focused !== document.body && !root.contains(focused);
+    if (!outside && !leavesFrom(root, tabbables, focused, backward)) {
         tabbingBackward = backward;
+        if (backward) setTimeout(() => { tabbingBackward = false; });
         return;
     }
     const wrapTo = backward ? tabbables[tabbables.length - 1] : tabbables[0];
@@ -176,14 +184,14 @@ export function keepFocusInside(root: HTMLElement, event: FocusEvent): void {
     const backward = tabbingBackward;
     tabbingBackward = false;
     const target = event.target;
-    if (!(target instanceof Node) || root.contains(target)) return;
+    if (!(target instanceof Element) || root.contains(target) || target.closest(appScope) === null) return;
     const tabbables = tabbablesIn(root);
-    if (tabbables.length === 0) root.focus({ preventScroll: true });
+    if (tabbables.length === 0) focusLayer(root);
     else focusEdge(root, tabbables, backward);
 }
 
-export function focusIsInOtherModal(root: HTMLElement): boolean {
+export function layerHoldingFocusOutside(root: HTMLElement): Element | null {
     const focused = document.activeElement;
-    const modal = focused instanceof Element ? focused.closest('[aria-modal="true"]') : null;
-    return modal !== null && !modal.contains(root);
+    const layer = focused instanceof Element ? focused.closest('[role="dialog"], [aria-modal="true"]') : null;
+    return layer !== null && !layer.contains(root) ? layer : null;
 }

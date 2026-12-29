@@ -6,6 +6,7 @@ import { DialogProvider } from './Dialog';
 import { useDialog } from './useDialog';
 import { Modal } from '../components/Common/Modal';
 import { declarationsOf, readTokensCss, ruleComesAfter } from '../test/cssRules';
+import { appRoot } from '../test/appRoot';
 
 function AlertButton({ message = 'You clicked' }: { message?: string }) {
     const dialog = useDialog();
@@ -516,7 +517,8 @@ describe('Dialog system', () => {
                 <button>Before</button>
                 <PromptButton onResult={() => { }} />
                 <button>After</button>
-            </DialogProvider>
+            </DialogProvider>,
+            { container: appRoot() }
         );
 
         await userEvent.click(screen.getByText('Open Prompt'));
@@ -798,6 +800,71 @@ describe('Dialog system', () => {
         expect(results).toEqual([true]);
     });
 
+    it('counts an Enter whose keyup never came as let go a second after its last keydown, as after Cmd+Enter on macOS', async () => {
+        let now = 1_000_000;
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        fireEvent.keyDown(screen.getByText('Open Confirm'), { key: 'Enter', metaKey: true });
+        await userEvent.click(screen.getByText('Open Confirm'));
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+        now += 400;
+        expect(fireEvent.keyDown(confirm, { key: 'Enter' })).toBe(false);
+        await act(async () => { });
+        expect(results).toEqual([]);
+
+        now += 1500;
+        fireEvent.keyDown(confirm, { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual([true]);
+        clock.mockRestore();
+    });
+
+    it('answers the first Enter when the last one, with no keyup, was over a second before it opened', async () => {
+        let now = 1_000_000;
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        fireEvent.keyDown(document.body, { key: 'Enter' });
+        now += 1500;
+        await userEvent.click(screen.getByText('Open Confirm'));
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Confirm' }), { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual([true]);
+        clock.mockRestore();
+    });
+
+    it('forgets an Enter held when it opened once the window loses focus, so the next Enter answers', async () => {
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        fireEvent.keyDown(screen.getByText('Open Confirm'), { key: 'Enter' });
+        await userEvent.click(screen.getByText('Open Confirm'));
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+        expect(fireEvent.keyDown(confirm, { key: 'Enter' })).toBe(false);
+        await act(async () => { });
+        expect(results).toEqual([]);
+
+        fireEvent.blur(window);
+        fireEvent.keyDown(confirm, { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual([true]);
+    });
+
     it('waits for an Escape already down when it opened to be let go before it cancels', async () => {
         const closeModal = vi.fn();
         const results: boolean[] = [];
@@ -868,7 +935,8 @@ describe('Dialog system', () => {
             <DialogProvider>
                 <button>Page</button>
                 <PromptButton onResult={() => { }} />
-            </DialogProvider>
+            </DialogProvider>,
+            { container: appRoot() }
         );
 
         await userEvent.click(screen.getByText('Open Prompt'));
@@ -1007,7 +1075,7 @@ describe('Dialog system', () => {
             .toEqual(declarationsOf(tokensCss, '[data-vora-client] *:focus-visible'));
     });
 
-    it('opens in a host that puts back the page\'s type and colour, so in a fullscreen player it does not take the client\'s', async () => {
+    it('renders inside the data-vora-dialog-host element, whose rule resets the font, its features, smoothing and colour the client wrapper sets', async () => {
         const tokensCss = readTokensCss();
         expect(declarationsOf(tokensCss, '[data-vora-dialog-host]')).toEqual([
             'font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")',

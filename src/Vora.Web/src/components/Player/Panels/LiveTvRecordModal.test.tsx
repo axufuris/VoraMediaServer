@@ -7,6 +7,7 @@ import type { IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
 import LiveTvRecordModal from './LiveTvRecordModal';
 import { DialogProvider, useDialog } from '../../../dialogs';
+import { appRoot } from '../../../test/appRoot';
 
 const channel = { id: 'c1', name: 'News' } as IptvChannelVM;
 const program = { id: 'p1', title: 'Evening News', startTime: '2026-12-29T18:00:00Z', endTime: '2026-12-29T19:00:00Z' } as IptvProgramDto;
@@ -74,7 +75,7 @@ describe('LiveTvRecordModal', () => {
     });
 
     it('keeps Tab inside the dialog, round its buttons and the retention list', async () => {
-        render(<PlayerWithRecord />);
+        render(<PlayerWithRecord />, { container: appRoot() });
 
         await userEvent.click(screen.getByRole('button', { name: 'Record' }));
         const episode = screen.getByRole('button', { name: 'Record this episode' });
