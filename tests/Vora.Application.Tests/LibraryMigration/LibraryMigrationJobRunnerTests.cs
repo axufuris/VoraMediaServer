@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Vora.Application.Integrations;
 using Vora.Application.LibraryMigration;
 using Vora.Application.LibraryMigration.ViewModels;
+using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -20,9 +22,13 @@ public class LibraryMigrationJobRunnerTests
     private readonly ILibraryMigrationRepository _repository = Substitute.For<ILibraryMigrationRepository>();
     private readonly ITaskQueueManager _taskQueue = Substitute.For<ITaskQueueManager>();
     private readonly ILibrarySyncProvider _plex = Substitute.For<ILibrarySyncProvider>();
+    private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
+    private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
+    private IPlaybackAnnouncementGate _gate;
 
     public LibraryMigrationJobRunnerTests()
     {
+        _gate = _announcements;
         _plex.Id.Returns("plex");
         _plex.ResolveServerTokenAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("user-token");
         _plex.FindReachableConnectionAsync("server", "admin-token", Arg.Any<CancellationToken>()).Returns(PlexAddress);
@@ -41,6 +47,7 @@ public class LibraryMigrationJobRunnerTests
         _repository.FindEpisodeMatchesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>())
             .Returns(new List<EpisodeMatchRow> { new() { Id = _doubleEpisodeId, ShowTmdbId = "126027", SeasonNumber = 5, EpisodeNumber = 9, EndEpisodeNumber = 10 } });
         _repository.BulkSetAdminRatingsAsync(Arg.Any<IReadOnlyCollection<RatingUpsert>>()).Returns(new List<Guid> { _libraryId });
+        _repository.ClearImportedWatchStatesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>()).Returns(new ImportedWatchStatesCleared(0, []));
     }
 
     private async Task<LibraryMigrationJobVM> RunAsync(bool setAdminRatings, string plexAccountId = "1", string? pin = null)
@@ -50,6 +57,8 @@ public class LibraryMigrationJobRunnerTests
             .AddSingleton(_repository)
             .AddSingleton(_taskQueue)
             .AddSingleton(_notifier)
+            .AddSingleton(_gate)
+            .AddSingleton(_webhooks)
             .BuildServiceProvider();
         var runner = new LibraryMigrationJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<LibraryMigrationJobRunner>.Instance);
 
@@ -136,12 +145,70 @@ public class LibraryMigrationJobRunnerTests
                 ],
                 Ratings = [],
             });
-        _repository.ClearImportedWatchStatesAsync(_profileId, Arg.Any<IReadOnlyCollection<Guid>>()).Returns(1);
+        var quiet = Guid.NewGuid();
+        _repository.ClearImportedWatchStatesAsync(_profileId, Arg.Any<IReadOnlyCollection<Guid>>()).Returns(new ImportedWatchStatesCleared(1, [quiet]));
 
         var user = (await RunAsync(setAdminRatings: false)).Users.Single();
 
         await _repository.Received(1).ClearImportedWatchStatesAsync(_profileId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { nextEpisodeId })));
         user.WatchStatesCleared.Should().Be(1);
+        await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { quiet })));
+    }
+
+    private void PlexHasUnwatched(int episodes)
+    {
+        var showIds = new RemoteExternalIdsDto { TmdbId = "126027" };
+        var rows = Enumerable.Range(1, episodes).Select(n => new EpisodeMatchRow { Id = Guid.NewGuid(), ShowTmdbId = "126027", SeasonNumber = 1, EpisodeNumber = n }).ToList();
+        _repository.FindEpisodeMatchesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>()).Returns(rows);
+        _plex.FetchUserDataAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<RemoteSyncScopeDto>(), Arg.Any<CancellationToken>())
+            .Returns(new RemoteUserDataDto
+            {
+                WatchStates = [],
+                Unwatched = rows.Select(r => new RemoteWatchStateDto { Kind = RemoteMediaKind.Episode, ExternalIds = showIds, SeasonNumber = 1, EpisodeNumber = r.EpisodeNumber }).ToList(),
+                Ratings = [],
+            });
+    }
+
+    private IPlaybackAnnouncementGate CountingGate()
+    {
+        var gate = Substitute.For<IPlaybackAnnouncementGate>();
+        gate.ForEveryDeviceAsync(Arg.Any<Func<Task<int>>>()).Returns(call => _announcements.ForEveryDeviceAsync(call.Arg<Func<Task<int>>>()));
+        return gate;
+    }
+
+    [Fact]
+    public async Task An_import_with_nothing_unwatched_on_Plex_never_holds_every_device()
+    {
+        _gate = CountingGate();
+
+        var job = await RunAsync(setAdminRatings: false);
+
+        job.State.Should().Be(LibraryMigrationJobState.Completed);
+        await _gate.DidNotReceive().ForEveryDeviceAsync(Arg.Any<Func<Task<int>>>());
+        await _repository.DidNotReceive().ClearImportedWatchStatesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>());
+    }
+
+    [Fact]
+    public async Task A_large_undo_holds_every_device_once_per_chunk_and_a_later_chunk_failing_keeps_the_stops_already_announced()
+    {
+        _gate = CountingGate();
+        PlexHasUnwatched(LibraryMigrationJobRunner.ImportedStatesClearedAtOnce + 1);
+        var quiet = Guid.NewGuid();
+        _repository.ClearImportedWatchStatesAsync(_profileId, Arg.Any<IReadOnlyCollection<Guid>>())
+            .Returns(Task.FromResult(new ImportedWatchStatesCleared(1, [quiet])), Task.FromException<ImportedWatchStatesCleared>(new InvalidOperationException("The database went away.")));
+
+        await RunAsync(setAdminRatings: false);
+
+        Received.InOrder(() =>
+        {
+            _gate.ForEveryDeviceAsync(Arg.Any<Func<Task<int>>>());
+            _repository.ClearImportedWatchStatesAsync(_profileId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == LibraryMigrationJobRunner.ImportedStatesClearedAtOnce));
+            _webhooks.StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { quiet })));
+            _gate.ForEveryDeviceAsync(Arg.Any<Func<Task<int>>>());
+            _repository.ClearImportedWatchStatesAsync(_profileId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1));
+        });
+        await _gate.Received(2).ForEveryDeviceAsync(Arg.Any<Func<Task<int>>>());
+        await _webhooks.Received(1).StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
     }
 
     [Fact]
@@ -208,7 +275,7 @@ public class LibraryMigrationJobRunnerTests
     [Fact]
     public async Task Another_account_cannot_read_the_job()
     {
-        var services = new ServiceCollection().AddSingleton(_plex).AddSingleton(_repository).AddSingleton(_taskQueue).AddSingleton(_notifier).BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton(_plex).AddSingleton(_repository).AddSingleton(_taskQueue).AddSingleton(_notifier).AddSingleton<IPlaybackAnnouncementGate>(_announcements).BuildServiceProvider();
         var runner = new LibraryMigrationJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<LibraryMigrationJobRunner>.Instance);
         var job = runner.StartJob(new LibraryMigrationJobInput
         {

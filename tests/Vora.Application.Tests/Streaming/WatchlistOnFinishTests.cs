@@ -17,6 +17,7 @@ public class WatchlistOnFinishTests
     private readonly IStreamRepository _repository = Substitute.For<IStreamRepository>();
     private readonly IWatchlistManager _watchlist = Substitute.For<IWatchlistManager>();
     private readonly Guid _profileId = Guid.NewGuid();
+    private readonly Guid _accountId = Guid.NewGuid();
     private readonly Guid _mediaId = Guid.NewGuid();
 
     private StreamManager Manager()
@@ -34,13 +35,15 @@ public class WatchlistOnFinishTests
             Substitute.For<IMediaAnalyzerService>(),
             Substitute.For<IHardwareCapabilityService>(),
             _watchlist,
-            Substitute.For<IPartResolutionManager>());
+            Substitute.For<IPartResolutionManager>(),
+            new PlaybackAnnouncementGate(TimeProvider.System));
     }
 
     private StreamSession Session(double position, Guid? extraId = null)
     {
-        var session = new StreamSession { MediaItemId = _mediaId, UserProfileId = _profileId, CurrentPosition = position, ExtraId = extraId };
+        var session = new StreamSession { UserId = _accountId, MediaItemId = _mediaId, UserProfileId = _profileId, CurrentPosition = position, ExtraId = extraId };
         _repository.GetSessionAsync(session.Id).Returns(session);
+        _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id)).Returns(new RecordedPing(WasPaused: false));
         return session;
     }
 
@@ -49,7 +52,7 @@ public class WatchlistOnFinishTests
     {
         var session = Session(position: Duration * 0.85);
 
-        await Manager().PingSessionAsync(session.Id, Duration * 0.91, Duration, isPaused: false);
+        await Manager().PingSessionAsync(session.Id, _accountId, Duration * 0.91, Duration, isPaused: false);
 
         await _watchlist.Received(1).RemoveIfFinishedAsync(_profileId, _mediaId);
     }
@@ -59,7 +62,7 @@ public class WatchlistOnFinishTests
     {
         var session = Session(position: 600);
 
-        await Manager().PingSessionAsync(session.Id, 610, Duration, isPaused: false);
+        await Manager().PingSessionAsync(session.Id, _accountId, 610, Duration, isPaused: false);
 
         await _watchlist.DidNotReceive().RemoveIfFinishedAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
     }
@@ -69,7 +72,7 @@ public class WatchlistOnFinishTests
     {
         var session = Session(position: Duration * 0.92);
 
-        await Manager().PingSessionAsync(session.Id, Duration * 0.93, Duration, isPaused: false);
+        await Manager().PingSessionAsync(session.Id, _accountId, Duration * 0.93, Duration, isPaused: false);
 
         await _watchlist.DidNotReceive().RemoveIfFinishedAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
     }
@@ -79,7 +82,7 @@ public class WatchlistOnFinishTests
     {
         var session = Session(position: Duration * 0.85, extraId: Guid.NewGuid());
 
-        await Manager().PingSessionAsync(session.Id, Duration * 0.95, Duration, isPaused: false);
+        await Manager().PingSessionAsync(session.Id, _accountId, Duration * 0.95, Duration, isPaused: false);
 
         await _watchlist.DidNotReceive().RemoveIfFinishedAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
     }

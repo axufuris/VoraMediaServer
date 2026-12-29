@@ -263,12 +263,14 @@ public class OutgoingWebhookDispatcherTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         (await dispatcher.WantsAsync(OutgoingWebhookEvents.MediaWatched, cancellationToken)).Should().BeFalse();
-        _webhooks.GetAllAsync().Returns([Hook(OutgoingWebhookFormat.Json, OutgoingWebhookEvents.MediaWatched)]);
+        var reload = new TaskCompletionSource<List<OutgoingWebhook>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _webhooks.GetAllAsync().Returns(_ => reload.Task);
         (await dispatcher.WantsAsync(OutgoingWebhookEvents.MediaWatched, cancellationToken)).Should().BeFalse();
 
         dispatcher.WebhooksChanged();
 
         dispatcher.Wants(OutgoingWebhookEvents.UpdateAvailable).Should().BeTrue();
+        reload.SetResult([Hook(OutgoingWebhookFormat.Json, OutgoingWebhookEvents.MediaWatched)]);
         (await dispatcher.WantsAsync(OutgoingWebhookEvents.MediaWatched, cancellationToken)).Should().BeTrue();
         (await dispatcher.WantsAsync(OutgoingWebhookEvents.RequestCreated, cancellationToken)).Should().BeFalse();
     }

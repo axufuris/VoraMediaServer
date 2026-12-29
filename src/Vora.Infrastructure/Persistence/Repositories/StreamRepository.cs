@@ -147,11 +147,79 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
 
     public Task<List<Guid>> EndDeadSessionsAsync() => StreamHistoryProjection.EndDeadSessionsAsync(context);
 
-    public Task<List<Guid>> GetActiveSessionIdsForDeviceAsync(Guid clientDeviceId) =>
-        context.StreamSessions
-            .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null && s.ExtraId == null)
-            .Select(s => s.Id)
+    public async Task<List<Guid>> EndActiveSessionsForDeviceAsync(Guid clientDeviceId)
+    {
+        await EndActiveExtraSessionsForDeviceAsync(clientDeviceId);
+        var now = DateTime.UtcNow;
+        var mayComeBack = now - StreamManager.SweptSessionsComeBackWithin;
+        return await context.Database
+            .SqlQuery<Guid>($@"WITH target AS (SELECT ""Id"", ""EndedAt"" IS NULL AS ""WasPlaying"" FROM ""StreamSessions"" WHERE ""ClientDeviceId"" = {clientDeviceId} AND ""ExtraId"" IS NULL AND (""EndedAt"" IS NULL OR (""EndedAt"" = ""LastPingAt"" AND ""LastPingAt"" >= {mayComeBack})) FOR UPDATE),
+ended AS (UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL THEN GREATEST({now}, s.""LastPingAt"" + interval '1 microsecond') ELSE s.""LastPingAt"" + interval '1 microsecond' END FROM target WHERE s.""Id"" = target.""Id"" RETURNING s.""Id"", target.""WasPlaying"")
+SELECT ""Id"" AS ""Value"" FROM ended WHERE ""WasPlaying""")
             .ToListAsync();
+    }
+
+    public async Task<bool> StopVideoSessionAsync(Guid sessionId)
+    {
+        var now = DateTime.UtcNow;
+        var wasPlaying = await context.Database
+            .SqlQuery<bool>($@"WITH target AS (SELECT ""Id"", ""EndedAt"" IS NULL AS ""WasPlaying"" FROM ""StreamSessions"" WHERE ""Id"" = {sessionId} AND ""ExtraId"" IS NULL AND (""EndedAt"" IS NULL OR ""EndedAt"" = ""LastPingAt"") FOR UPDATE)
+UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL THEN GREATEST({now}, s.""LastPingAt"" + interval '1 microsecond') ELSE s.""LastPingAt"" + interval '1 microsecond' END FROM target WHERE s.""Id"" = target.""Id"" RETURNING target.""WasPlaying"" AS ""Value""")
+            .ToListAsync();
+        return wasPlaying.Contains(true);
+    }
+
+    public async Task<RecordedPing?> RecordPingAsync(StreamPing ping)
+    {
+        var clockStepped = ping.At + StreamManager.PingsCrossWithin;
+        var quietSince = ping.At - StreamManager.QuietSessionsEndAfter;
+        var wasPaused = await context.Database
+            .SqlQuery<bool?>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"", (""LastPingAt"" <= {ping.At} OR ""LastPingAt"" > {clockStepped}) AS ""InOrder"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL AND (""ExtraId"" IS NOT NULL OR ""LastPingAt"" >= {quietSince}) FOR UPDATE),
+written AS (UPDATE ""StreamSessions"" AS s SET ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
+""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN {ping.IsPaused} THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
+FROM playing WHERE s.""Id"" = playing.""Id"" AND playing.""InOrder"" RETURNING s.""Id"")
+SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
+            .ToListAsync();
+        return wasPaused switch
+        {
+            [] => null,
+            [{ } paused] => new RecordedPing(paused),
+            _ => new RecordedPing(false, Outdated: true)
+        };
+    }
+
+    public async Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping, DateTime? playedOnSince)
+    {
+        var oldest = ping.At - StreamManager.SweptSessionsComeBackWithin;
+        var quietSince = ping.At - StreamManager.QuietSessionsEndAfter;
+        var clockStepped = ping.At + StreamManager.PingsCrossWithin;
+        var playedOn = playedOnSince.HasValue;
+        var heardAt = playedOnSince ?? ping.At;
+        var outcome = await context.Database
+            .SqlQuery<string>($@"WITH quiet AS (SELECT s.""Id"", s.""EndedAt"" IS NULL AS ""Open"", s.""IsPaused"" AS ""WasPaused"",
+(s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})) AS ""InOrder"",
+(s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
+AND ((NOT {ping.IsPaused} AND {playedOn} AND {heardAt} > s.""LastPingAt""
+AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"" AND later.""EndedAt"" IS NULL AND NOT later.""IsPaused"" AND later.""LastPingAt"" >= {quietSince}))
+OR (NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")
+AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"" + interval '1 second')))) AS ""MayGoOn""
+FROM ""StreamSessions"" AS s WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND (s.""EndedAt"" = s.""LastPingAt"" OR (s.""EndedAt"" IS NULL AND s.""LastPingAt"" < {quietSince})) FOR UPDATE OF s),
+written AS (UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN quiet.""MayGoOn"" THEN NULL ELSE s.""LastPingAt"" END,
+""CurrentPosition"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.Position} ELSE s.""CurrentPosition"" END,
+""IsPaused"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.IsPaused} ELSE s.""IsPaused"" END,
+""LastPingAt"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.At} ELSE s.""LastPingAt"" END,
+""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN quiet.""MayGoOn"" THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
+FROM quiet WHERE s.""Id"" = quiet.""Id"" AND (quiet.""MayGoOn"" OR quiet.""Open"") RETURNING s.""Id"")
+SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" THEN 'Revived' WHEN quiet.""WasPaused"" THEN 'WasPaused' ELSE 'WasPlaying' END AS ""Value"" FROM quiet WHERE quiet.""MayGoOn"" OR quiet.""Open"" OR quiet.""InOrder""")
+            .ToListAsync();
+        return outcome is [var value] ? Enum.Parse<AfterSilence>(value) : null;
+    }
+
+    public Task<bool> IsStillPausedAsync(Guid sessionId) =>
+        context.StreamSessions.AsNoTracking().AnyAsync(s => s.Id == sessionId && s.EndedAt == null && s.IsPaused);
+
+    public Task<bool> IsStillOpenAsync(Guid sessionId) =>
+        context.StreamSessions.AsNoTracking().AnyAsync(s => s.Id == sessionId && s.EndedAt == null);
 
     public async Task<List<PlaybackFacts>> GetPlaybackFactsAsync(IReadOnlyCollection<Guid> sessionIds)
     {
@@ -163,6 +231,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             {
                 s.Id,
                 s.MediaItemId,
+                s.ClientDeviceId,
                 s.UserProfileId,
                 ProfileName = s.UserProfile != null ? s.UserProfile.Name : s.User.DisplayName,
                 AccountName = s.User.DisplayName,
@@ -175,7 +244,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             })
             .ToListAsync();
 
-        return rows.Select(r => new PlaybackFacts(r.MediaItemId, new PlaybackEventData(
+        return rows.Select(r => new PlaybackFacts(r.MediaItemId, r.ClientDeviceId, new PlaybackEventData(
             r.Id, "video", r.UserProfileId, r.ProfileName, r.AccountName, r.Client, r.Device, r.Address, r.Strategy, r.CurrentPosition, r.Duration))).ToList();
     }
 
@@ -260,14 +329,6 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             .Select(s => (string?)s.ClientDevice.DeviceType)
             .FirstOrDefaultAsync();
 
-    public async Task EndActiveSessionsForDeviceAsync(Guid clientDeviceId)
-    {
-        await EndActiveExtraSessionsForDeviceAsync(clientDeviceId);
-        await context.StreamSessions
-            .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, DateTime.UtcNow));
-    }
-
     public Task EndActiveExtraSessionsForDeviceAsync(Guid clientDeviceId) =>
         context.StreamSessions
             .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null && s.ExtraId != null)
@@ -276,22 +337,21 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
     public Task DeleteSessionAsync(Guid sessionId) =>
         context.StreamSessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync();
 
-    public async Task UpdateSessionAsync(StreamSession session)
+    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool heardLive, PingMovement movement, DateTime lastHeardAt)
     {
-        context.StreamSessions.Update(session);
-        await context.SaveChangesAsync();
-    }
-
-    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration)
-    {
+        var writing = DateTime.UtcNow;
         var isComplete = WatchStateTransition.IsComplete(currentPosition, mediaDuration);
         var isRestarted = WatchStateTransition.IsRestarted(currentPosition, mediaDuration);
         var resumePosition = WatchStateTransition.ResolveResumePosition(currentPosition, mediaDuration);
-        var wasPlayed = isComplete && await context.UserMediaStates
-            .AnyAsync(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId && s.IsPlayed);
+        var state = context.UserMediaStates.Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId);
+        var wasPlayed = isComplete && await state.AnyAsync(s => s.IsPlayed);
 
-        var rowsAffected = await context.UserMediaStates
-            .Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId)
+        var stampedBeforeAClockStep = (writing > playedAt ? writing : playedAt) + StreamManager.PingsCrossWithin;
+        var writable = state.Where(s => s.StateChangedAt == null || s.StateChangedAt <= keepsHandChangesAfter || (heardLive && s.StateChangedAt > stampedBeforeAClockStep));
+        if (movement != PingMovement.Played) writable = writable.Where(s => s.StateChangedAt == null || s.StateChangedAt < s.LastPlayedAt || (heardLive && s.StateChangedAt > stampedBeforeAClockStep));
+        var itsOwnLastProgress = lastHeardAt.AddSeconds(1);
+        if (movement == PingMovement.Unmoved) writable = writable.Where(s => s.LastPlayedAt <= itsOwnLastProgress || s.LastPlayedAt > stampedBeforeAClockStep);
+        var rowsAffected = await writable
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.ResumePositionSeconds, resumePosition)
                 // Watching a finished item again un-finishes it. The flag used to
@@ -299,7 +359,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                 // true — so a re-watch stored a resume position that the details
                 // page and Continue Watching both ignored.
                 .SetProperty(x => x.IsPlayed, x => isComplete || (x.IsPlayed && !isRestarted))
-                .SetProperty(x => x.LastPlayedAt, DateTime.UtcNow)
+                .SetProperty(x => x.LastPlayedAt, playedAt)
                 .SetProperty(x => x.IsHiddenFromContinueWatching, false));
 
         if (rowsAffected > 0)
@@ -307,13 +367,15 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             return isComplete && !wasPlayed;
         }
 
+        if (movement == PingMovement.Unmoved || await state.AnyAsync()) return false;
+
         context.UserMediaStates.Add(new UserMediaState
         {
             ProfileId = profileId,
             MediaItemId = mediaItemId,
             ResumePositionSeconds = resumePosition,
             IsPlayed = isComplete,
-            LastPlayedAt = DateTime.UtcNow,
+            LastPlayedAt = playedAt,
             IsHiddenFromContinueWatching = false
         });
         await context.SaveChangesAsync();

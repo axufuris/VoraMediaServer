@@ -1,6 +1,8 @@
 ﻿using Vora.Application.Analysis;
+using Vora.Application.Integrations;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Streaming;
 using Vora.Application.Watchlist;
 using Vora.Plugins.Interfaces;
 
@@ -21,9 +23,13 @@ public class UserMediaStateManager : IUserMediaStateManager
     private readonly IClientNotifier _notifier;
     private readonly Vora.Application.Tasks.ITaskQueueManager _taskQueueManager;
     private readonly IWatchlistManager _watchlist;
+    private readonly IPlaybackAnnouncementGate _announcements;
+    private readonly IPlaybackWebhooks? _playbackWebhooks;
 
-    public UserMediaStateManager(IUserMediaStateRepository repository, IClientNotifier notifier, Vora.Application.Tasks.ITaskQueueManager taskQueueManager, IWatchlistManager watchlist)
+    public UserMediaStateManager(IUserMediaStateRepository repository, IClientNotifier notifier, Vora.Application.Tasks.ITaskQueueManager taskQueueManager, IWatchlistManager watchlist, IPlaybackAnnouncementGate announcements, IPlaybackWebhooks? playbackWebhooks = null)
     {
+        _announcements = announcements;
+        _playbackWebhooks = playbackWebhooks;
         _repository = repository;
         _notifier = notifier;
         _taskQueueManager = taskQueueManager;
@@ -75,10 +81,15 @@ public class UserMediaStateManager : IUserMediaStateManager
             throw new ArgumentException("Pick the watch history, the ratings or both.", nameof(request));
         }
 
-        var cleared = await _repository.ClearViewingHistoryAsync(profileId, request.WatchHistory, request.Ratings);
+        var cleared = await _announcements.ForEveryDeviceAsync(async () =>
+        {
+            var done = await _repository.ClearViewingHistoryAsync(profileId, request.WatchHistory, request.Ratings);
+            if (done is { EndedSessionIds.Count: > 0 } && _playbackWebhooks != null) await _playbackWebhooks.StoppedAsync(done.EndedSessionIds);
+            return done;
+        });
         if (cleared is null) return null;
 
         await _notifier.NotifyUserMediaStateUpdatedAsync(profileId);
-        return cleared;
+        return cleared.Removed;
     }
 }

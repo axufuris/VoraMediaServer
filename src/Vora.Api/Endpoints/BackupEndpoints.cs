@@ -43,9 +43,9 @@ public static class BackupEndpoints
         return Results.Ok(list);
     }
 
-    private static async Task<IResult> CreateAsync([FromBody] CreateBackupRequest? body, IBackupManager manager)
+    private static async Task<IResult> CreateAsync(OptionalJsonBody<CreateBackupRequest> body, IBackupManager manager)
     {
-        var reason = string.IsNullOrWhiteSpace(body?.Reason) ? "manual" : body.Reason;
+        var reason = body.Value?.Reason is { } given && !string.IsNullOrWhiteSpace(given) ? given : "manual";
         try
         {
             var summary = await manager.CreateBackupAsync(reason);

@@ -12,6 +12,8 @@ public class UserMediaState
 
     public DateTime LastPlayedAt { get; set; } = DateTime.UtcNow;
 
+    public DateTime? StateChangedAt { get; set; }
+
     public Guid ProfileId { get; set; }
     public virtual UserProfile Profile { get; set; } = null!;
 

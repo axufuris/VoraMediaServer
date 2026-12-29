@@ -30,7 +30,7 @@ public sealed class ApiKeyAuthenticationHandler(
         var presented = Request.Headers[HeaderName].ToString();
         if (string.IsNullOrWhiteSpace(presented)) return AuthenticateResult.NoResult();
 
-        var address = Context.GetApiKeyClientAddress(forwarding.Value);
+        var address = Context.GetCallerAddress(forwarding.Value);
         var attemptKey = address ?? UnknownAddress;
 
         var check = await keys.AuthenticateAsync(presented, address);

@@ -13,6 +13,7 @@ import {
     type TextSubtitleResult,
     type TextSubtitleSource,
 } from './PlaybackEngine';
+import { hasWaitedLongEnough } from './mediaWaiting';
 
 export const DESKTOP_ENGINE_LABEL = 'Vora player (mpv)';
 
@@ -37,6 +38,7 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
     private position = 0;
     private duration = 0;
     private paused = false;
+    private bufferingSince: number | null = null;
 
     constructor(bridge: VoraDesktopBridge) {
         this.bridge = bridge;
@@ -49,7 +51,8 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
         this.failed = false;
         this.position = source.startPosition;
         this.duration = 0;
-        this.paused = false;
+        if (!this.open) this.paused = false;
+        this.bufferingSince = null;
 
         const url = streamAddress(source.url);
         if (!url) {
@@ -95,7 +98,7 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
     }
 
     snapshot(): EngineSnapshot {
-        return { position: this.position, duration: this.duration, paused: this.paused };
+        return { position: this.position, duration: this.duration, paused: this.paused, waiting: hasWaitedLongEnough(this.bufferingSince, Date.now()) };
     }
 
     async stop(): Promise<void> {
@@ -183,6 +186,7 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
                 this.events.emit({ type: 'paused', paused: event.paused });
                 return;
             case 'buffering':
+                this.bufferingSince = event.buffering ? this.bufferingSince ?? Date.now() : null;
                 this.events.emit({ type: 'buffering', buffering: event.buffering });
                 return;
             case 'ended':

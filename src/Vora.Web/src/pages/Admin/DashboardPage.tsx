@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import SetupGuideBanner from '../../components/Admin/SetupGuide/SetupGuideBanner';
 import { streamingAdminService, type NowPlayingSession, type SystemStats } from '../../api/Streaming/streamingAdminService';
@@ -21,6 +21,7 @@ import { memoryDetail, memoryHealth, memorySummary } from '../../components/Admi
 import { DynamicRangePill } from '../../components/Media/DynamicRangePill';
 import { classifyDynamicRange, effectiveDynamicRange } from '../../utils/dynamicRange';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
+import { isNotFound } from '../../utils/apiError';
 
 function formatRelative(iso: string): string {
     const diffMs = Date.now() - new Date(iso).getTime();
@@ -192,6 +193,7 @@ export default function DashboardPage() {
     const [viewAllOpen, setViewAllOpen] = useState(false);
     const [allNotifications, setAllNotifications] = useState<AdminNotificationVM[]>([]);
     const [allLoading, setAllLoading] = useState(false);
+    const liveIsCurrent = useRef<() => boolean>(() => false);
 
     const openDetail = useCallback((n: AdminNotificationVM) => {
         setDetail(n);
@@ -225,14 +227,15 @@ export default function DashboardPage() {
     }, [serverId, dialog]);
 
     useEffect(() => {
-        let isMounted = true;
+        let current = true;
+        liveIsCurrent.current = () => current;
         const fetchLive = async () => {
             try {
                 const [sessionsData, statsData] = await Promise.all([
                     streamingAdminService.getNowPlaying(serverId),
                     streamingAdminService.getSystemStats(serverId),
                 ]);
-                if (!isMounted) return;
+                if (!current) return;
                 setSessions(sessionsData);
                 setStats(statsData);
             } catch (error) {
@@ -241,7 +244,7 @@ export default function DashboardPage() {
         };
         fetchLive();
         const interval = setInterval(fetchLive, 5000);
-        return () => { isMounted = false; clearInterval(interval); };
+        return () => { current = false; clearInterval(interval); };
     }, [serverId]);
 
     useEffect(() => {
@@ -275,6 +278,16 @@ export default function DashboardPage() {
         return { tone: 'ok' as const, label: `${enabled} of ${installed} enabled` };
     }, [plugins]);
 
+    const refreshSessions = async () => {
+        const isCurrent = liveIsCurrent.current;
+        try {
+            const latest = await streamingAdminService.getNowPlaying(serverId);
+            if (isCurrent()) setSessions(latest);
+        } catch (error) {
+            console.error('Failed to fetch live dashboard data:', error);
+        }
+    };
+
     const handleSessionCommand = async (sessionId: string, command: 'play' | 'pause') => {
         try {
             await streamingAdminService.sendCommand(sessionId, command, undefined, serverId);
@@ -286,11 +299,16 @@ export default function DashboardPage() {
     const handleSessionStop = async (sessionId: string) => {
         const message = await dialog.prompt('Reason for stopping (optional):');
         if (message === null) return;
+        const isCurrent = liveIsCurrent.current;
         try {
             await streamingAdminService.sendCommand(sessionId, 'stop', message, serverId);
-        } catch {
-            await dialog.alert('Failed to terminate stream.');
+        } catch (error) {
+            if (!(error instanceof Error && isNotFound(error))) {
+                if (isCurrent()) await dialog.alert('Failed to terminate stream.');
+                return;
+            }
         }
+        if (isCurrent()) await refreshSessions();
     };
 
     return (

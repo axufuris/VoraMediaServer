@@ -7,12 +7,13 @@ import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
 import { FOCUS_FILL, FOCUS_FILL_PRIMARY } from '../ExternalConnections/libraryUpdates';
 import ApiKeyModal from './ApiKeyModal';
 import Pill from './Pill';
+import ReplaceExpiredKeyModal from './ReplaceExpiredKeyModal';
 import SecretOnceModal from './SecretOnceModal';
 import { apiBaseUrl, expiryText, lastUsedText, saveFile } from './integrations';
 
 const MINUTE = 60_000;
 
-type ModalState = { kind: 'add' } | { kind: 'edit'; id: string } | null;
+type ModalState = { kind: 'add' } | { kind: 'edit'; id: string } | { kind: 'replace-expired'; id: string } | null;
 
 interface ApiKeysTabProps {
     serverId?: string;
@@ -69,6 +70,10 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
     const isServerWide = (id: string) => scopes?.find(scope => scope.id === id)?.serverWide ?? false;
 
     const replace = async (key: ApiKey) => {
+        if (key.isExpired) {
+            setModal({ kind: 'replace-expired', id: key.id });
+            return;
+        }
         const confirmed = await dialog.confirm({
             title: 'Replace this API key?',
             message: `${key.name} gets a new key with the same settings. The old one (${key.prefix}…) stops working at once, so whatever uses it must be given the new one.`,
@@ -122,6 +127,7 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
     };
 
     const editing = modal?.kind === 'edit' ? keys?.find(key => key.id === modal.id) ?? null : null;
+    const replacingExpired = modal?.kind === 'replace-expired' ? keys?.find(key => key.id === modal.id) ?? null : null;
     const closeModal = () => setModal(null);
 
     return (
@@ -247,6 +253,20 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
                     onCreated={closeModal}
                     onSaved={() => {
                         closeModal();
+                        reloadKeys();
+                    }}
+                    onClose={closeModal}
+                />
+            )}
+            {replacingExpired && (
+                <ReplaceExpiredKeyModal
+                    key={replacingExpired.id}
+                    apiKey={replacingExpired}
+                    now={now}
+                    serverId={serverId}
+                    onReplaced={result => {
+                        closeModal();
+                        setCreated({ result, replaced: true });
                         reloadKeys();
                     }}
                     onClose={closeModal}

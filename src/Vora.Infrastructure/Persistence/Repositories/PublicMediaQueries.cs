@@ -175,7 +175,7 @@ public class PublicMediaQueries(VoraDbContext context) : IPublicMediaQueries
             .OrderBy(p => p.User.DisplayName)
             .ThenBy(p => p.Name)
             .ThenBy(p => p.Id)
-            .Select(p => new ApiProfileVM { Id = p.Id, Name = p.Name, AccountId = p.UserId, AccountName = p.User.DisplayName })
+            .Select(p => new ApiProfileVM { Id = p.Id, Name = p.Name, AccountName = p.User.DisplayName })
             .ToListAsync();
 
     private static IQueryable<MediaItem> OfType(IQueryable<MediaItem> query, ApiMediaType? type, Expression<Func<MediaItem, bool>> otherwise) => type switch

@@ -1,7 +1,9 @@
 using Vora.Application.Analysis;
+using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Application.Watchlist;
 
@@ -13,6 +15,7 @@ public class UserMediaStateManagerTests
     private readonly IClientNotifier _notifier;
     private readonly ITaskQueueManager _tasks;
     private readonly IWatchlistManager _watchlist;
+    private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
     private readonly UserMediaStateManager _manager;
 
     public UserMediaStateManagerTests()
@@ -21,7 +24,7 @@ public class UserMediaStateManagerTests
         _notifier = Substitute.For<IClientNotifier>();
         _tasks = Substitute.For<ITaskQueueManager>();
         _watchlist = Substitute.For<IWatchlistManager>();
-        _manager = new UserMediaStateManager(_repo, _notifier, _tasks, _watchlist);
+        _manager = new UserMediaStateManager(_repo, _notifier, _tasks, _watchlist, new PlaybackAnnouncementGate(TimeProvider.System), _webhooks);
     }
 
     [Fact]
@@ -150,12 +153,26 @@ public class UserMediaStateManagerTests
     {
         var profileId = Guid.NewGuid();
         _repo.ClearViewingHistoryAsync(profileId, true, false)
-            .Returns(new ClearedViewingHistoryVM { WatchStatesRemoved = 12, RatingsRemoved = 0 });
+            .Returns(new ViewingHistoryCleared(new ClearedViewingHistoryVM { WatchStatesRemoved = 12, RatingsRemoved = 0 }, []));
 
         var cleared = await _manager.ClearViewingHistoryAsync(profileId, new ClearViewingHistoryRequest { WatchHistory = true });
 
         cleared!.WatchStatesRemoved.Should().Be(12);
         await _notifier.Received(1).NotifyUserMediaStateUpdatedAsync(profileId);
+        await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+    }
+
+    [Fact]
+    public async Task Clearing_a_profiles_history_announces_the_quiet_streams_it_ended_as_stopped()
+    {
+        var profileId = Guid.NewGuid();
+        var quiet = Guid.NewGuid();
+        _repo.ClearViewingHistoryAsync(profileId, true, false)
+            .Returns(new ViewingHistoryCleared(new ClearedViewingHistoryVM { WatchStatesRemoved = 3 }, [quiet]));
+
+        await _manager.ClearViewingHistoryAsync(profileId, new ClearViewingHistoryRequest { WatchHistory = true });
+
+        await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { quiet })));
     }
 
     [Fact]
@@ -170,7 +187,7 @@ public class UserMediaStateManagerTests
     [Fact]
     public async Task Clearing_an_unknown_profile_tells_nobody()
     {
-        _repo.ClearViewingHistoryAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns((ClearedViewingHistoryVM?)null);
+        _repo.ClearViewingHistoryAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns((ViewingHistoryCleared?)null);
 
         var cleared = await _manager.ClearViewingHistoryAsync(Guid.NewGuid(), new ClearViewingHistoryRequest { WatchHistory = true, Ratings = true });
 
