@@ -23,6 +23,10 @@ public sealed class PosterOverlaySourceTests : IDisposable
     private readonly IOverlayProvider _provider = Substitute.For<IOverlayProvider>();
     private readonly ILocalArtworkLocator _localArtwork = Substitute.For<ILocalArtworkLocator>();
     private readonly IHttpClientFactory _httpClients = Substitute.For<IHttpClientFactory>();
+    private readonly Vora.Application.Tasks.ITaskQueueManager _taskQueue = Substitute.For<Vora.Application.Tasks.ITaskQueueManager>();
+    private readonly Timers _timers = new();
+    private readonly Guid _library = Guid.NewGuid();
+    private static readonly DateTime Drawn = new(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
     private readonly PosterOverlayManager _manager;
     private readonly List<PosterOverlayWrite> _written = [];
 
@@ -47,8 +51,8 @@ public sealed class PosterOverlaySourceTests : IDisposable
         _localArtwork,
         Substitute.For<IServiceScopeFactory>(),
         cache,
-        new PosterOverlayGate(),
-        Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
+        new PosterOverlayGate(_timers),
+        _taskQueue,
         NullLogger<PosterOverlayManager>.Instance);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
@@ -161,11 +165,139 @@ public sealed class PosterOverlaySourceTests : IDisposable
     private Movie MovieWithRemotePoster()
     {
         const string posterUrl = "https://image.tmdb.org/t/p/w500/Unreachable.jpg";
-        var movie = new Movie { Title = "Alien", PosterUrl = posterUrl, OriginalPosterUrl = posterUrl };
+        var movie = new Movie { Title = "Alien", PosterUrl = posterUrl, OriginalPosterUrl = posterUrl, LibraryId = _library };
         _media.GetForPosterOverlayAsync(movie.Id).Returns(movie);
         _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), Arg.Any<string>(), Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("/api/artwork/custom/alien_overlay_1.jpg");
         return movie;
+    }
+
+    private sealed class Timers : TimeProvider
+    {
+        public List<Timer> Created { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Timer(() => callback(state), dueTime);
+            Created.Add(timer);
+            return timer;
+        }
+
+        public sealed class Timer(Action fire, TimeSpan dueTime) : ITimer
+        {
+            public TimeSpan DueTime { get; } = dueTime;
+            public void Fire() => fire();
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    private void LibraryPassQueued(int times) =>
+        _taskQueue.Received(times).QueueGenerateLibraryPosterOverlays(_library, Arg.Any<string?>());
+
+    [Fact]
+    public async Task A_poster_the_artwork_server_could_not_serve_for_now_is_drawn_again_once_the_failed_download_is_forgotten()
+    {
+        var movie = MovieWithRemotePoster();
+        movie.LastOverlayGeneratedAt = Drawn;
+        var artwork = Serving(Fails);
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _written.Should().ContainSingle().Which.Drawn.LastOverlayGeneratedAt.Should().BeNull();
+        var retry = _timers.Created.Should().ContainSingle().Subject;
+        retry.DueTime.Should().BeGreaterThan(TimeSpan.FromHours(1));
+        LibraryPassQueued(0);
+
+        retry.Fire();
+
+        LibraryPassQueued(1);
+        artwork.Requests.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Gone)]
+    public async Task A_poster_the_artwork_server_no_longer_has_is_not_tried_again_by_itself(HttpStatusCode status)
+    {
+        var movie = MovieWithRemotePoster();
+        movie.LastOverlayGeneratedAt = Drawn;
+        Serving(_ => Task.FromResult(new HttpResponseMessage(status)));
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _written.Should().ContainSingle().Which.Drawn.LastOverlayGeneratedAt.Should().BeNull();
+        _timers.Created.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_local_poster_gone_from_the_media_folder_is_not_tried_again_by_itself()
+    {
+        var (movie, address, _) = MovieWithLocalPoster();
+        movie.LastOverlayGeneratedAt = Drawn;
+        _localArtwork.ResolveAsync(address).Returns((string?)null);
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _written.Should().ContainSingle().Which.Drawn.LastOverlayGeneratedAt.Should().BeNull();
+        _timers.Created.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_poster_whose_drawing_failed_is_drawn_again_later()
+    {
+        var (movie, _, file) = MovieWithLocalPoster();
+        movie.LibraryId = _library;
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), file, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<string>(new IOException("the canvas was locked")));
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _timers.Created.Should().ContainSingle().Which.Fire();
+        LibraryPassQueued(1);
+    }
+
+    [Fact]
+    public async Task A_poster_that_keeps_failing_stops_asking_for_passes_of_its_own_after_three_tries()
+    {
+        var (movie, _, file) = MovieWithLocalPoster();
+        movie.LibraryId = _library;
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), file, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<string>(new InvalidOperationException("the drawing failed")));
+
+        for (var tries = 1; tries <= 3; tries++)
+        {
+            await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+            _timers.Created.Should().HaveCount(tries);
+            _timers.Created[^1].Fire();
+        }
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _timers.Created.Should().HaveCount(3);
+        LibraryPassQueued(3);
+    }
+
+    [Fact]
+    public async Task A_poster_drawn_after_failing_for_now_starts_its_tries_over()
+    {
+        var (movie, _, file) = MovieWithLocalPoster();
+        movie.LibraryId = _library;
+        var failing = true;
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), file, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => failing ? Task.FromException<string>(new InvalidOperationException("the drawing failed")) : Task.FromResult("/api/artwork/custom/alien_overlay_1.jpg"));
+        for (var tries = 1; tries <= 3; tries++)
+        {
+            await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+            _timers.Created[^1].Fire();
+        }
+
+        failing = false;
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+        failing = true;
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _timers.Created.Should().HaveCount(4);
     }
 
     [Fact]

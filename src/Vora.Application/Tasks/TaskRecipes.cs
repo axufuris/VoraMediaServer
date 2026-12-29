@@ -43,7 +43,7 @@ public static class TaskRecipes
                 queue.QueueRefreshMediaItemMetadata(r.Guid("mediaItemId"), r.Text("mediaItemName"), r.Flag("forceOverride"), r.OptionalGuid("libraryId"));
                 return true;
             case nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem):
-                queue.QueueRefreshMatchedMediaItem(r.Guid("mediaItemId"), r.Guid("libraryId"), r.Flag("isTvShow"), r.Flag("sameMatch"));
+                queue.QueueRefreshMatchedMediaItem(r.Guid("mediaItemId"), r.Guid("libraryId"), r.Flag("isTvShow"), r.Flag("forgetOldMatch"));
                 return true;
             case nameof(ITaskQueueManager.QueueLocalMetadataSync):
                 queue.QueueLocalMetadataSync(r.Guid("libraryId"), r.Text("libraryName"), r.Time("since") ?? queuedAt);

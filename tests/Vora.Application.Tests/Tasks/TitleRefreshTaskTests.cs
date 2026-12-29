@@ -45,11 +45,11 @@ public class TitleRefreshTaskTests
     {
         var show = Guid.NewGuid();
         _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>()).Returns([]);
-        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, sameMatch: false);
+        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, forgetOldMatch: true);
 
         await RunNextAsync();
 
-        await _metadata.Received(1).RefreshMatchedTitleAsync(show, false, Arg.Any<CancellationToken>());
+        await _metadata.Received(1).RefreshMatchedTitleAsync(show, true, Arg.Any<CancellationToken>());
         await _metadata.DidNotReceive().RefreshTitleAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         await _overlays.Received(1).GenerateOverlaysForMediaAsync(show, Arg.Any<CancellationToken>());
     }
@@ -61,7 +61,7 @@ public class TitleRefreshTaskTests
         var season = Guid.NewGuid();
         var library = Guid.NewGuid();
         _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>()).Returns([season]);
-        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, sameMatch: false);
+        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, forgetOldMatch: true);
 
         await RunNextAsync();
 
@@ -80,11 +80,11 @@ public class TitleRefreshTaskTests
     public async Task A_fix_match_of_a_movie_draws_only_the_movie()
     {
         var movie = Guid.NewGuid();
-        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false, sameMatch: true);
+        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false, forgetOldMatch: false);
 
         await RunNextAsync();
 
-        await _metadata.Received(1).RefreshMatchedTitleAsync(movie, true, Arg.Any<CancellationToken>());
+        await _metadata.Received(1).RefreshMatchedTitleAsync(movie, false, Arg.Any<CancellationToken>());
         await _overlays.Received(1).GenerateOverlaysForMediaAsync(movie, Arg.Any<CancellationToken>());
         await _overlays.DidNotReceive().GenerateOverlaysForShowSeasonsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _overlays.DidNotReceive().GenerateOverlaysForShowEpisodesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());

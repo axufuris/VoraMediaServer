@@ -25,7 +25,8 @@ public interface IMetadataManager
     Task TriggerMediaItemArtworkRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task TriggerMediaItemMetadataRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshTitleAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
-    Task RefreshMatchedTitleAsync(Guid mediaItemId, bool sameMatch, CancellationToken cancellationToken = default);
+    Task RefreshMatchedTitleAsync(Guid mediaItemId, bool forgetOldMatch, CancellationToken cancellationToken = default);
+    Task ForgetShowMatchAsync(Guid showId);
     Task TriggerLibraryArtworkRefreshAsync(Guid libraryId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task<bool> RefreshShowEpisodeRatingsAsync(Guid showId, IReadOnlyList<Guid> episodeIds, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshMetadataAsync(Guid mediaItemId, bool forceOverride = false, bool notify = true);
@@ -398,15 +399,17 @@ public class MetadataManager : IMetadataManager
         await RefreshRatingsAsync(mediaItemId, forceOverride);
     }
 
-    public async Task RefreshMatchedTitleAsync(Guid mediaItemId, bool sameMatch, CancellationToken cancellationToken = default)
+    public async Task RefreshMatchedTitleAsync(Guid mediaItemId, bool forgetOldMatch, CancellationToken cancellationToken = default)
     {
-        if (!sameMatch && await _repository.GetForMetadataSyncAsync(mediaItemId) is TvShow show) await ForgetOldMatchAsync(show);
+        if (forgetOldMatch) await ForgetShowMatchAsync(mediaItemId);
 
         await RefreshTitleAsync(mediaItemId, true, cancellationToken);
     }
 
-    private async Task ForgetOldMatchAsync(TvShow show)
+    public async Task ForgetShowMatchAsync(Guid showId)
     {
+        if (await _repository.GetForMetadataSyncAsync(showId) is not TvShow show) return;
+
         var episodes = await _repository.GetEpisodesForMatchResetAsync(show.Id);
         List<MediaItem> reset = [show, .. show.Seasons, .. episodes];
         var ids = reset.Select(item => item.Id).ToList();
@@ -416,7 +419,7 @@ public class MetadataManager : IMetadataManager
 
         await SaveDroppingReplacedOverlaysAsync(() => reset, async () =>
         {
-            MetadataReset.ForgetShowArtwork(show, uploaded);
+            MetadataReset.ForgetShowMatch(show, uploaded);
             foreach (var season in show.Seasons) MetadataReset.ForgetSeasonMatch(season, uploaded);
             foreach (var episode in episodes)
             {
@@ -426,6 +429,8 @@ public class MetadataManager : IMetadataManager
             await _repository.SaveChangesAsync();
         });
         await _artworkRepository.ClearProviderArtworkAsync(ids);
+        await _repository.RemoveCastAndVideosAsync([.. show.Seasons.Select(season => season.Id), .. episodes.Select(episode => episode.Id)]);
+        await _repository.RemoveOnlineMarkersAsync(episodes.Where(episode => !episode.IsLocked(MetadataReset.MarkersLock)).Select(episode => episode.Id).ToList());
     }
 
     private async Task<Guid?> ShowOfSeasonAsync(Guid seasonId) =>

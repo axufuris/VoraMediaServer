@@ -186,6 +186,43 @@ public class EditKeepsManualMatchTests
     }
 
     [Fact]
+    public async Task A_dialog_opened_before_the_overlay_was_redrawn_never_makes_the_old_overlay_the_original()
+    {
+        var movie = Held();
+        var stale = $"{Vora.Application.Posters.OverlayAddress.Prefix}{movie.Id}_overlay_1.jpg";
+        var redrawn = $"{Vora.Application.Posters.OverlayAddress.Prefix}{movie.Id}_overlay_2.jpg";
+        var drawnAt = DateTime.UtcNow;
+        movie.PosterUrl = redrawn;
+        movie.OriginalPosterUrl = NewPoster;
+        movie.BackgroundUrl = NewBackdrop;
+        movie.LogoUrl = NewLogo;
+        movie.LastOverlayGeneratedAt = drawnAt;
+
+        await Manager().UpdateMediaMetadataAsync(movie.Id, new UpdateMediaRequest { Title = "Alien", PosterUrl = stale, BackgroundUrl = stale, LogoUrl = stale });
+
+        movie.PosterUrl.Should().Be(redrawn);
+        movie.OriginalPosterUrl.Should().Be(NewPoster);
+        movie.BackgroundUrl.Should().Be(NewBackdrop);
+        movie.LogoUrl.Should().Be(NewLogo);
+        movie.LastOverlayGeneratedAt.Should().Be(drawnAt);
+    }
+
+    [Fact]
+    public async Task A_seasons_own_form_opened_before_its_overlay_was_redrawn_keeps_the_original()
+    {
+        var season = HeldSeasonWithoutArtwork();
+        var stale = $"{Vora.Application.Posters.OverlayAddress.Prefix}{season.Id}_overlay_1.jpg";
+        var redrawn = $"{Vora.Application.Posters.OverlayAddress.Prefix}{season.Id}_overlay_2.jpg";
+        season.PosterUrl = redrawn;
+        season.OriginalPosterUrl = NewPoster;
+
+        await Manager().UpdateSeasonMetadataAsync(season.Id, new UpdateSeasonRequest { Title = "Season 1", PosterUrl = stale });
+
+        season.PosterUrl.Should().Be(redrawn);
+        season.OriginalPosterUrl.Should().Be(NewPoster);
+    }
+
+    [Fact]
     public async Task Choosing_a_new_backdrop_for_an_episode_shows_it_as_the_episodes_still()
     {
         var episode = HeldEpisode();

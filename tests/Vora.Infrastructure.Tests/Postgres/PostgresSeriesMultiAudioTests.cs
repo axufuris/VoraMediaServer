@@ -1111,6 +1111,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         services.AddSingleton(Substitute.For<Vora.Application.Artwork.IArtworkThumbnailService>());
         services.AddSingleton(Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>());
         services.AddSingleton<IMemoryCache>(new MemoryCache(new MemoryCacheOptions()));
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<PosterOverlayGate>();
         services.AddSingleton(Substitute.For<Vora.Application.Tasks.ITaskQueueManager>());
         services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayManager>>(NullLogger<PosterOverlayManager>.Instance);

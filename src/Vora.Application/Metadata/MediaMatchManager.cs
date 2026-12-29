@@ -28,6 +28,7 @@ public class MediaMatchManager(
     ITaskQueueManager taskQueue,
     ILocalMediaReader localMedia,
     IMediaArtworkRepository artwork,
+    IMetadataManager metadataManager,
     ILogger<MediaMatchManager> logger) : IMediaMatchManager
 {
     public const string MatchLock = "Match";
@@ -105,7 +106,7 @@ public class MediaMatchManager(
         var isTvShow = item is TvShow;
 
         var existing = await repository.FindOtherItemByExternalIdAsync(item.LibraryId, item.Id, isTvShow, source, externalId);
-        var sameMatch = MediaMatchIds.IdOf(item, source) == externalId;
+        var forgetsOldMatch = isTvShow && MediaMatchIds.IdOf(item, source) != externalId;
 
         item.TmdbId = null;
         item.ImdbId = null;
@@ -128,6 +129,8 @@ public class MediaMatchManager(
 
         if (isTvShow && existing != null)
         {
+            if (forgetsOldMatch) await metadataManager.ForgetShowMatchAsync(item.Id);
+
             var merge = await dedupeManager.MergeDuplicateTvShowsAsync(item.LibraryId, cancellationToken);
             mergedDuplicate = merge.ShowsRemoved > 0;
             if (!await repository.MediaItemExistsAsync(item.Id))
@@ -136,7 +139,7 @@ public class MediaMatchManager(
             }
         }
 
-        taskQueue.QueueRefreshMatchedMediaItem(targetId, item.LibraryId, isTvShow, sameMatch);
+        taskQueue.QueueRefreshMatchedMediaItem(targetId, item.LibraryId, isTvShow, forgetsOldMatch && existing == null);
 
         logger.LogInformation(
             "Matched {MediaType} {MediaItemId} to {Source} {ExternalId}; refreshing {TargetId} (merged duplicate: {Merged}).",

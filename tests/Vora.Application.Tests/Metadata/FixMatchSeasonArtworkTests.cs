@@ -31,6 +31,8 @@ public sealed class FixMatchSeasonArtworkTests
     private const string OldShowBackdrop = "https://artworks.thetvdb.com/banners/fanart/old.jpg";
     private const string OldShowLogo = "https://artworks.thetvdb.com/banners/v4/series/old/clearlogo.png";
     private const string OldStill = "https://artworks.thetvdb.com/banners/episodes/old-still.jpg";
+    private const string OldShowPoster = "https://artworks.thetvdb.com/banners/posters/old.jpg";
+    private const string UploadedShowPoster = "/api/artwork/custom/show-upload.jpg";
     private static readonly DateTime Drawn = new(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
 
     private readonly MediaLibrary _library = new() { Name = "Shows", Type = LibraryType.TvShow, MetadataProviderId = "tvdb_metadata", ArtworkProviderId = "tvdb_artwork" };
@@ -156,8 +158,10 @@ public sealed class FixMatchSeasonArtworkTests
             Substitute.For<ISeasonRatingsRefresher>(), _sweep, _artworkRows, _localMedia, NullLogger<MetadataManager>.Instance);
     }
 
-    private Task FixMatchAsync(bool sameMatch = false) =>
-        Manager().RefreshMatchedTitleAsync(_show.Id, sameMatch, TestContext.Current.CancellationToken);
+    private Task FixMatchAsync(bool forgetOldMatch = true) =>
+        Manager().RefreshMatchedTitleAsync(_show.Id, forgetOldMatch, TestContext.Current.CancellationToken);
+
+    private Task ForgetOldMatchAsync() => Manager().ForgetShowMatchAsync(_show.Id);
 
     private async Task RoutineRefreshesAsync()
     {
@@ -276,7 +280,7 @@ public sealed class FixMatchSeasonArtworkTests
     }
 
     [Fact]
-    public async Task A_season_name_locked_by_hand_is_kept_across_a_fix_match()
+    public async Task A_season_name_locked_by_hand_is_kept_when_the_new_show_has_no_such_season()
     {
         _two.LockField(nameof(Season.Title));
 
@@ -284,6 +288,174 @@ public sealed class FixMatchSeasonArtworkTests
 
         _two.Title.Should().Be("Seven Years Later");
         _two.Overview.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_season_name_locked_by_hand_gives_way_to_the_name_the_new_show_has_for_that_season()
+    {
+        _one.Title = "The Old Show's First Season";
+        _one.LockField(nameof(Season.Title));
+        _newShowsSeasonOne.Name = "Secrets";
+
+        await FixMatchAsync();
+
+        _one.Title.Should().Be("Secrets");
+        _one.TvdbId.Should().Be("6001");
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_gives_the_episodes_the_new_shows_rating_so_a_kids_profile_no_longer_sees_them()
+    {
+        var kids = MediaAccessRules.Visible(new MediaAccessFilter { AllowedTvRatings = ["TV-Y", "TV-G", "TV-PG"] }).Compile();
+        _show.ContentRating = "TV-PG";
+        _one.ContentRating = "TV-PG";
+        _pilot.ContentRating = "TV-PG";
+        _second.ContentRating = "TV-PG";
+        _tvdb.Show = new MetadataResult { Title = "Dark", TvdbId = NewShowId, ContentRating = "TV-MA", Seasons = [_newShowsSeasonOne] };
+        _tvdb.Episodes[(1, 1)] = new MetadataResult { Title = "Secrets", TvdbId = "7001" };
+        _media.GetEpisodeIdsForShowAsync(_show.Id).Returns(_ => new List<Guid> { _pilot.Id });
+        new MediaItem[] { _show, _one, _pilot, _second }.Should().OnlyContain(item => kids(item));
+
+        await FixMatchAsync();
+
+        _show.ContentRating.Should().Be("TV-MA");
+        _pilot.Title.Should().Be("Secrets");
+        _pilot.ContentRating.Should().Be("TV-MA");
+        _second.ContentRating.Should().BeNull();
+        _one.ContentRating.Should().BeNull();
+        new MediaItem[] { _show, _one, _pilot, _second }.Should().NotContain(item => kids(item));
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_leaves_no_season_or_episode_with_the_old_shows_tagline_status_home_page_keywords_cast_or_trailers()
+    {
+        foreach (var item in new MediaItem[] { _two, _second })
+        {
+            item.Tagline = "The old show's tagline.";
+            item.Status = "Ended";
+            item.HomePage = "https://old-show.example";
+            item.Keywords = ["time travel"];
+        }
+
+        await FixMatchAsync();
+
+        new MediaItem[] { _two, _second }.Should().AllSatisfy(item =>
+        {
+            item.Tagline.Should().BeNull();
+            item.Status.Should().BeNull();
+            item.HomePage.Should().BeNull();
+            item.Keywords.Should().BeNull();
+        });
+        await _media.Received(1).RemoveCastAndVideosAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids =>
+            ids.Order().SequenceEqual(new[] { _one.Id, _two.Id, _pilot.Id, _second.Id }.Order())));
+    }
+
+    [Fact]
+    public async Task Forgetting_the_old_match_marks_every_title_as_never_refreshed_so_a_failed_refresh_is_picked_up_again()
+    {
+        _show.FullyRefreshedAt = Drawn;
+        _two.FullyRefreshedAt = Drawn;
+        _pilot.FullyRefreshedAt = Drawn;
+
+        await ForgetOldMatchAsync();
+
+        new MediaItem[] { _show, _one, _two, _pilot, _second }.Should().AllSatisfy(item =>
+        {
+            item.LastMetadataRefresh.Should().BeNull();
+            item.FullyRefreshedAt.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public async Task Forgetting_the_old_match_drops_the_shows_poster_text_and_networks_and_sweeps_its_overlay()
+    {
+        var overlay = $"{OverlayAddress.Prefix}{_show.Id}_overlay_1.jpg";
+        _show.PosterUrl = overlay;
+        _show.OriginalPosterUrl = OldShowPoster;
+        _show.LastOverlayGeneratedAt = Drawn;
+        _show.Tagline = "The old show's tagline.";
+        _show.HomePage = "https://old-show.example";
+        _show.Status = "Ended";
+        _show.ContentRating = "TV-PG";
+        _show.Networks.Add(new Network { Id = 49, Name = "HBO" });
+        _show.UpcomingEpisodesJson = """[{"name":"The Old Show's Finale"}]""";
+
+        await ForgetOldMatchAsync();
+
+        _show.PosterUrl.Should().BeNull();
+        _show.OriginalPosterUrl.Should().BeNull();
+        _show.LastOverlayGeneratedAt.Should().BeNull();
+        _show.Tagline.Should().BeNull();
+        _show.HomePage.Should().BeNull();
+        _show.Status.Should().BeNull();
+        _show.ContentRating.Should().BeNull();
+        _show.Networks.Should().BeEmpty();
+        _show.UpcomingEpisodesJson.Should().Be("[]");
+        _sweep.Received(1).SweepPhysicalOverlays(Arg.Is<IEnumerable<string?>>(urls => urls.Contains(overlay)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Forgetting_the_old_match_keeps_the_shows_uploaded_poster_and_locked_text()
+    {
+        var overlay = $"{OverlayAddress.Prefix}{_show.Id}_overlay_1.jpg";
+        _show.PosterUrl = overlay;
+        _show.OriginalPosterUrl = UploadedShowPoster;
+        _show.LastOverlayGeneratedAt = Drawn;
+        _uploaded.Add(UploadedShowPoster);
+        _show.Tagline = "Typed in by hand.";
+        _show.LockField(nameof(TvShow.Tagline));
+        _show.Networks.Add(new Network { Id = 49, Name = "HBO" });
+        _show.LockField(nameof(TvShow.Networks));
+
+        await ForgetOldMatchAsync();
+
+        _show.PosterUrl.Should().Be(overlay);
+        _show.OriginalPosterUrl.Should().Be(UploadedShowPoster);
+        _show.LastOverlayGeneratedAt.Should().Be(Drawn);
+        _show.Tagline.Should().Be("Typed in by hand.");
+        _show.Networks.Should().ContainSingle();
+        _sweep.DidNotReceive().SweepPhysicalOverlays(Arg.Is<IEnumerable<string?>>(urls => urls.Contains(overlay)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task An_uploaded_poster_whose_badges_showed_the_old_shows_ratings_is_drawn_again()
+    {
+        var overlay = _two.PosterUrl;
+        _two.OriginalPosterUrl = UploadedPoster;
+        _uploaded.Add(UploadedPoster);
+
+        await ForgetOldMatchAsync();
+
+        _two.PosterUrl.Should().Be(overlay);
+        _two.OriginalPosterUrl.Should().Be(UploadedPoster);
+        _two.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Forgetting_the_old_match_asks_for_online_markers_again_and_drops_the_old_shows_online_markers_except_on_locked_episodes()
+    {
+        _pilot.OnlineMarkersCheckedAt = Drawn;
+        _second.OnlineMarkersCheckedAt = Drawn;
+        _second.LockField(MetadataReset.MarkersLock);
+
+        await ForgetOldMatchAsync();
+
+        _pilot.OnlineMarkersCheckedAt.Should().BeNull();
+        _second.OnlineMarkersCheckedAt.Should().Be(Drawn);
+        await _media.Received(1).RemoveOnlineMarkersAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _pilot.Id })));
+    }
+
+    [Fact]
+    public async Task A_two_episode_file_without_a_title_is_named_for_both_episodes()
+    {
+        _second.EpisodeNumber = 2;
+        _second.EndEpisodeNumber = 3;
+        _second.MediaParts.Clear();
+        _second.MediaParts.Add(new MediaPart { FilePath = "/shows/Dark (2017)/Season 1/S01E02E03.mkv" });
+
+        await ForgetOldMatchAsync();
+
+        _second.Title.Should().Be("Dark - S01E02-E03");
     }
 
     [Fact]
@@ -340,7 +512,7 @@ public sealed class FixMatchSeasonArtworkTests
     {
         var pilotOverlay = _pilot.PosterUrl;
 
-        await FixMatchAsync(sameMatch: true);
+        await FixMatchAsync(forgetOldMatch: false);
 
         _two.TvdbId.Should().Be("5002");
         _two.OriginalPosterUrl.Should().Be(OldSeasonTwoPoster);
@@ -354,6 +526,7 @@ public sealed class FixMatchSeasonArtworkTests
     private sealed class FakeTvdb : IMetadataProvider
     {
         public MetadataResult? Show { get; set; }
+        public Dictionary<(int Season, int Episode), MetadataResult> Episodes { get; } = [];
 
         public string Id => "tvdb_metadata";
         public string Name => "TVDB";
@@ -367,7 +540,8 @@ public sealed class FixMatchSeasonArtworkTests
             Task.FromResult(id == NewShowId ? Show : null);
 
         public Task<MetadataResult?> FetchTvShowMetadataAsync(string query, int? year = null, CancellationToken cancellationToken = default) => Task.FromResult<MetadataResult?>(null);
-        public Task<MetadataResult?> FetchEpisodeMetadataAsync(string showTmdbId, int seasonNumber, int episodeNumber, CancellationToken cancellationToken = default) => Task.FromResult<MetadataResult?>(null);
+        public Task<MetadataResult?> FetchEpisodeMetadataAsync(string showTmdbId, int seasonNumber, int episodeNumber, CancellationToken cancellationToken = default) =>
+            Task.FromResult(showTmdbId == NewShowId ? Episodes.GetValueOrDefault((seasonNumber, episodeNumber)) : null);
         public Task<MetadataResult?> FetchMovieMetadataAsync(string query, int? year = null, CancellationToken cancellationToken = default) => Task.FromResult<MetadataResult?>(null);
         public Task<MetadataResult?> FetchMovieMetadataByIdAsync(string id, string source, CancellationToken cancellationToken = default) => Task.FromResult<MetadataResult?>(null);
         public Task<ActorMetadataResult?> FetchActorMetadataAsync(int personId, CancellationToken cancellationToken = default) => Task.FromResult<ActorMetadataResult?>(null);

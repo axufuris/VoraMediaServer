@@ -11,12 +11,6 @@ public static class OverlayAddress
     public static bool Is([NotNullWhen(true)] string? url) =>
         url != null && url.StartsWith(Prefix, StringComparison.Ordinal) && url.Contains(Marker, StringComparison.Ordinal);
 
-    public static bool IsFor([NotNullWhen(true)] string? url, Guid mediaItemId) =>
-        Is(url) && url.StartsWith($"{Prefix}{mediaItemId}{Marker}", StringComparison.Ordinal);
-
-    public static bool IsAnothers([NotNullWhen(true)] string? url, Guid mediaItemId) =>
-        Is(url) && !IsFor(url, mediaItemId);
-
     public static IReadOnlyList<MediaItem> DrawnWith(MediaItem item) =>
         item is TvShow show ? [item, .. show.Seasons] : [item];
 

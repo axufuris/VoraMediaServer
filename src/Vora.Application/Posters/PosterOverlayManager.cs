@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -47,6 +48,9 @@ public class PosterOverlayManager : IPosterOverlayManager
     private static readonly TimeSpan OrphanGracePeriod = TimeSpan.FromMinutes(10);
     private const int OriginalArtworkCacheNameMaxBytes = 255;
     private static readonly TimeSpan FailedDownloadRetryDelay = TimeSpan.FromHours(1);
+    private static readonly TimeSpan RetryAfterTheFailureExpires = TimeSpan.FromMinutes(1);
+    private const int RetriesAfterFailingForNow = 3;
+    private static readonly TimeSpan FailuresForNowRemembered = TimeSpan.FromDays(1);
 
     public PosterOverlayManager(
         IMediaRepository mediaRepo,
@@ -355,9 +359,10 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (string.IsNullOrEmpty(item.OriginalPosterUrl)) return await UndrawableAsync(item, loaded);
 
-        string? physicalSourcePath = await EnsureLocalArtworkAsync(item.OriginalPosterUrl, cancellationToken);
+        var source = await EnsureLocalArtworkAsync(item.OriginalPosterUrl, cancellationToken);
+        var physicalSourcePath = source.Path;
 
-        if (string.IsNullOrEmpty(physicalSourcePath) || !File.Exists(physicalSourcePath)) return await UndrawableAsync(item, loaded);
+        if (string.IsNullOrEmpty(physicalSourcePath) || !File.Exists(physicalSourcePath)) return await UndrawableAsync(item, loaded, source.Failure);
 
         var parts = OverlayPartFacts.Of(item.MediaParts);
 
@@ -401,8 +406,8 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "Failed to draw the overlay for {Title} ({MediaItemId}) from {Source}; the library's next overlay pass tries it again.", item.Title, item.Id, item.OriginalPosterUrl);
-            await UndrawableAsync(item, loaded);
+            _logger.LogError(ex, "Failed to draw the overlay for {Title} ({MediaItemId}) from {Source}.", item.Title, item.Id, item.OriginalPosterUrl);
+            await UndrawableAsync(item, loaded, SourceFailure.ForNow);
             return OverlayRun.Failed;
         }
         var newPosterUrl = string.Equals(generated, physicalSourcePath, StringComparison.Ordinal) ? item.OriginalPosterUrl : generated;
@@ -413,6 +418,7 @@ public class PosterOverlayManager : IPosterOverlayManager
             _logger.LogInformation("The overlay drawn for {Title} ({MediaItemId}) was not saved: its poster or overlay changed while it was drawn, because another draw or another change was saved first.", item.Title, item.Id);
             return OverlayRun.Unchanged;
         }
+        _cache.Remove(FailedForNowKey(item.Id));
 
         var posterChanged = !string.Equals(newPosterUrl, loaded.PosterUrl, StringComparison.Ordinal);
         if (posterChanged)
@@ -429,14 +435,52 @@ public class PosterOverlayManager : IPosterOverlayManager
         return posterChanged ? OverlayRun.Changed : OverlayRun.Unchanged;
     }
 
-    private async Task<OverlayRun> UndrawableAsync(MediaItem item, PosterOverlayState loaded)
+    private async Task<OverlayRun> UndrawableAsync(MediaItem item, PosterOverlayState loaded, SourceFailure failure = SourceFailure.Lasting)
     {
         if (loaded.LastOverlayGeneratedAt != null)
         {
             await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, loaded, loaded with { LastOverlayGeneratedAt = null }));
         }
+        if (failure != SourceFailure.Lasting) RetryLibraryLater(item, failure == SourceFailure.ForNow);
         return OverlayRun.Unchanged;
     }
+
+    private void RetryLibraryLater(MediaItem item, bool triedNow)
+    {
+        var key = FailedForNowKey(item.Id);
+        var failures = (_cache.TryGetValue(key, out int earlier) ? earlier : 0) + (triedNow ? 1 : 0);
+        if (triedNow) _cache.Set(key, failures, FailuresForNowRemembered);
+        if (failures > RetriesAfterFailingForNow)
+        {
+            if (triedNow) _logger.LogWarning("The overlay for {Title} ({MediaItemId}) has failed {Failures} times in a row; it waits for its library's next overlay pass.", item.Title, item.Id, failures);
+            return;
+        }
+
+        var libraryId = item.LibraryId;
+        if (_gate.RunLater(libraryId, FailedDownloadRetryDelay + RetryAfterTheFailureExpires, () => _taskQueue.QueueGenerateLibraryPosterOverlays(libraryId)))
+        {
+            _logger.LogInformation("The overlay pass of library {LibraryId} runs again in about {Delay} for the posters that could not be drawn for now.", libraryId, InWords(FailedDownloadRetryDelay));
+        }
+    }
+
+    private static string FailedForNowKey(Guid mediaItemId) => $"overlay-failed-for-now:{mediaItemId}";
+
+    private enum SourceFailure
+    {
+        Lasting,
+        ForNow,
+        WaitingToRetry
+    }
+
+    private readonly record struct OverlaySource(string Path, SourceFailure Failure)
+    {
+        public static OverlaySource Missing => new(string.Empty, SourceFailure.Lasting);
+        public static OverlaySource At(string path) => new(path, SourceFailure.Lasting);
+        public static OverlaySource Unreachable(bool forNow) => new(string.Empty, forNow ? SourceFailure.ForNow : SourceFailure.Lasting);
+        public static OverlaySource Waiting(bool forNow) => new(string.Empty, forNow ? SourceFailure.WaitingToRetry : SourceFailure.Lasting);
+    }
+
+    private sealed record FailedDownload(DateTime RetryAfter, bool ForNow);
 
     private async Task<bool> SeriesHasMultipleAudioAsync(MediaItem item)
     {
@@ -444,41 +488,41 @@ public class PosterOverlayManager : IPosterOverlayManager
         return item is Season ? series.Seasons.Contains(item.Id) : series.Show;
     }
 
-    private async Task<string> EnsureLocalArtworkAsync(string urlOrPath, CancellationToken cancellationToken = default)
+    private async Task<OverlaySource> EnsureLocalArtworkAsync(string urlOrPath, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(urlOrPath)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(urlOrPath)) return OverlaySource.Missing;
 
         if (Vora.Application.Artwork.LocalArtworkAddress.Is(urlOrPath))
         {
-            return await _localArtwork.ResolveAsync(urlOrPath) ?? string.Empty;
+            return await _localArtwork.ResolveAsync(urlOrPath) is { } local ? OverlaySource.At(local) : OverlaySource.Missing;
         }
 
-        if (File.Exists(urlOrPath)) return urlOrPath;
+        if (File.Exists(urlOrPath)) return OverlaySource.At(urlOrPath);
 
         if (urlOrPath.StartsWith(OverlayAddress.Prefix, StringComparison.OrdinalIgnoreCase))
         {
             var routeFileName = urlOrPath.Split('/').Last();
             var physicalRoutePath = SafePathResolver.ResolveContainedFilePath(_overlayDirectory, routeFileName);
-            if (physicalRoutePath != null && File.Exists(physicalRoutePath)) return physicalRoutePath;
+            if (physicalRoutePath != null && File.Exists(physicalRoutePath)) return OverlaySource.At(physicalRoutePath);
         }
 
         if (!urlOrPath.StartsWith("http", StringComparison.OrdinalIgnoreCase))
         {
-            return string.Empty;
+            return OverlaySource.Missing;
         }
 
         var fetchUrl = ProviderImageAddress.AtFullSize(urlOrPath);
         var safeName = OriginalArtworkCacheFileName(urlOrPath);
-        if (safeName == null) return string.Empty;
+        if (safeName == null) return OverlaySource.Missing;
         var localPath = Path.Combine(_originalArtworkCacheDir, safeName);
 
-        if (File.Exists(localPath)) return localPath;
+        if (File.Exists(localPath)) return OverlaySource.At(localPath);
 
         var failedKey = FailedDownloadKey(fetchUrl);
-        if (_cache.TryGetValue(failedKey, out DateTime retryAfter))
+        if (_cache.TryGetValue(failedKey, out FailedDownload? failed) && failed is not null)
         {
-            _logger.LogDebug("Skipping artwork from {Url}: its last download failed; trying again after {RetryAfter:u}.", fetchUrl, retryAfter);
-            return string.Empty;
+            _logger.LogDebug("Skipping artwork from {Url}: its last download failed; trying again after {RetryAfter:u}.", fetchUrl, failed.RetryAfter);
+            return OverlaySource.Waiting(failed.ForNow);
         }
 
         byte[] imageBytes;
@@ -489,25 +533,26 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            _cache.Set(failedKey, DateTime.UtcNow + FailedDownloadRetryDelay, FailedDownloadRetryDelay);
+            var forNow = ex is not HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.Gone };
+            _cache.Set(failedKey, new FailedDownload(DateTime.UtcNow + FailedDownloadRetryDelay, forNow), FailedDownloadRetryDelay);
             _logger.LogError(ex, "Failed to download artwork from {Url}; trying it again in {Delay}.", fetchUrl, InWords(FailedDownloadRetryDelay));
-            return string.Empty;
+            return OverlaySource.Unreachable(forNow);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Failed to download artwork from {Url}.", fetchUrl);
-            return string.Empty;
+            return OverlaySource.Unreachable(ex is IOException);
         }
 
         try
         {
             await WriteWholeAsync(localPath, imageBytes, cancellationToken);
-            return localPath;
+            return OverlaySource.At(localPath);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogError(ex, "Failed to save the artwork downloaded from {Url} to {Path}.", fetchUrl, localPath);
-            return string.Empty;
+            return OverlaySource.Unreachable(ex is IOException);
         }
     }
 

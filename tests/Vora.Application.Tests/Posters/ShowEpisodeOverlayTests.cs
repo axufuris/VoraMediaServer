@@ -46,7 +46,7 @@ public sealed class ShowEpisodeOverlayTests : IDisposable
             Substitute.For<ILocalArtworkLocator>(),
             Substitute.For<IServiceScopeFactory>(),
             new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-            new PosterOverlayGate(),
+            new PosterOverlayGate(TimeProvider.System),
             Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
             NullLogger<PosterOverlayManager>.Instance);
     }

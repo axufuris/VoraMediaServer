@@ -4,7 +4,7 @@ namespace Vora.Application.Tests.Posters;
 
 public sealed class PosterOverlayGateTests
 {
-    private readonly PosterOverlayGate _gate = new();
+    private readonly PosterOverlayGate _gate = new(TimeProvider.System);
     private readonly Guid _library = Guid.NewGuid();
 
     [Fact]
@@ -93,5 +93,44 @@ public sealed class PosterOverlayGateTests
         second.Dispose();
 
         requeued.Should().Equal("kept");
+    }
+
+    [Fact]
+    public void A_library_waits_for_one_later_pass_at_a_time()
+    {
+        var clock = new Timers();
+        var gate = new PosterOverlayGate(clock);
+        var runs = 0;
+
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), () => runs++).Should().BeTrue();
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), () => runs++).Should().BeFalse();
+        gate.RunLater(Guid.NewGuid(), TimeSpan.FromMinutes(61), () => runs++).Should().BeTrue();
+
+        clock.Created[0].Fire();
+
+        runs.Should().Be(1);
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), () => runs++).Should().BeTrue();
+        clock.Created.Select(timer => timer.DueTime).Should().AllBeEquivalentTo(TimeSpan.FromMinutes(61));
+    }
+
+    private sealed class Timers : TimeProvider
+    {
+        public List<Timer> Created { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Timer(() => callback(state), dueTime);
+            Created.Add(timer);
+            return timer;
+        }
+
+        public sealed class Timer(Action fire, TimeSpan dueTime) : ITimer
+        {
+            public TimeSpan DueTime { get; } = dueTime;
+            public void Fire() => fire();
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 }

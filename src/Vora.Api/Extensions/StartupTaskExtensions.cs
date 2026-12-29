@@ -154,7 +154,7 @@ public static class StartupTaskExtensions
             var forgotten = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IMediaRepository>().ForgetOverlaysOfOtherTitlesAsync();
             if (forgotten > 0)
             {
-                logger.LogInformation("Took the show's poster off {Count} seasons and episodes that an edit had given it to; their library's next overlay pass draws their own.", forgotten);
+                logger.LogInformation("Took the show's poster off {Count} seasons and episodes that an edit had given it to; the overlay check after startup queues the pass that draws their own.", forgotten);
             }
         }
         catch (Exception ex)

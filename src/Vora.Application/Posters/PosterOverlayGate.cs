@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Vora.Application.Posters;
 
-public sealed class PosterOverlayGate
+public sealed class PosterOverlayGate(TimeProvider clock)
 {
     private readonly ConcurrentDictionary<Guid, Library> _libraries = new();
 
@@ -31,12 +31,35 @@ public sealed class PosterOverlayGate
         }
     }
 
+    public bool RunLater(Guid libraryId, TimeSpan delay, Action run)
+    {
+        var library = LibraryOf(libraryId);
+        lock (library.WhenFree)
+        {
+            if (library.Later is not null) return false;
+
+            library.Later = clock.CreateTimer(_ =>
+            {
+                ITimer? due;
+                lock (library.WhenFree)
+                {
+                    due = library.Later;
+                    library.Later = null;
+                }
+                due?.Dispose();
+                run();
+            }, null, delay, Timeout.InfiniteTimeSpan);
+            return true;
+        }
+    }
+
     private Library LibraryOf(Guid libraryId) => _libraries.GetOrAdd(libraryId, _ => new Library());
 
     private sealed class Library
     {
         public SemaphoreSlim Drawing { get; } = new(1, 1);
         public List<Action> WhenFree { get; } = [];
+        public ITimer? Later { get; set; }
     }
 
     private sealed class Held : IDisposable

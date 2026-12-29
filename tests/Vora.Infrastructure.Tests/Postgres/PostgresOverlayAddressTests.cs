@@ -259,7 +259,7 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
     }
 
     [Fact]
-    public async Task Seasons_and_episodes_holding_another_titles_overlay_are_put_back_on_their_own_poster_once()
+    public async Task Seasons_and_episodes_holding_another_titles_overlay_are_put_back_on_their_own_poster_once_and_left_for_the_startup_check_to_redraw()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -270,28 +270,32 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         show.PosterUrl = showOverlay;
         show.OriginalPosterUrl = Original;
         var onTheShowsOverlay = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = showOverlay, LastOverlayGeneratedAt = Drawn };
-        var drawnOverItsOwn = new Season { Title = "Season 2", SeasonNumber = 2, TvShowId = show.Id, LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", LastOverlayGeneratedAt = Drawn };
+        var drawnOverItsOwn = new Season { Title = "Season 2", SeasonNumber = 2, TvShowId = show.Id, LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg" };
         var ownOverlay = new Season { Title = "Season 3", SeasonNumber = 3, TvShowId = show.Id, LibraryId = library.Id, OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s3.jpg", LastOverlayGeneratedAt = Drawn };
         ownOverlay.PosterUrl = $"{OverlayAddress.Prefix}{ownOverlay.Id}_overlay_1.jpg";
         var episode = new Episode { Title = "Secrets", EpisodeNumber = 1, SeasonId = ownOverlay.Id, LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/still.jpg", LastOverlayGeneratedAt = Drawn };
         var movie = new Movie { Title = "Heat", LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = Original, LastOverlayGeneratedAt = Drawn };
+        foreach (var item in new MediaItem[] { show, onTheShowsOverlay, drawnOverItsOwn, ownOverlay, episode, movie }) item.OverlayLayoutVersion = Current;
         await using (var db = database.NewContext())
         {
             db.AddRange(library, show, onTheShowsOverlay, drawnOverItsOwn, ownOverlay, episode, movie);
             await db.SaveChangesAsync(cancellationToken);
         }
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
 
         (await UseAsync(r => r.ForgetOverlaysOfOtherTitlesAsync())).Should().Be(3);
         (await UseAsync(r => r.ForgetOverlaysOfOtherTitlesAsync())).Should().Be(0);
 
         await using var read = database.NewContext();
         var rows = await read.MediaItems.AsNoTracking()
-            .Select(m => new { m.Id, m.PosterUrl, m.OriginalPosterUrl, m.LastOverlayGeneratedAt })
+            .Select(m => new { m.Id, m.PosterUrl, m.OriginalPosterUrl, m.LastOverlayGeneratedAt, m.OverlayLayoutVersion })
             .ToDictionaryAsync(m => m.Id, cancellationToken);
-        rows[onTheShowsOverlay.Id].Should().BeEquivalentTo(new { PosterUrl = (string?)null, OriginalPosterUrl = (string?)null, LastOverlayGeneratedAt = (DateTime?)null });
-        rows[drawnOverItsOwn.Id].Should().BeEquivalentTo(new { PosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", LastOverlayGeneratedAt = (DateTime?)null });
-        rows[episode.Id].Should().BeEquivalentTo(new { PosterUrl = "https://image.tmdb.org/t/p/w500/still.jpg", LastOverlayGeneratedAt = (DateTime?)null });
-        rows[ownOverlay.Id].Should().BeEquivalentTo(new { ownOverlay.PosterUrl, LastOverlayGeneratedAt = (DateTime?)Drawn });
+        rows[onTheShowsOverlay.Id].Should().BeEquivalentTo(new { PosterUrl = (string?)null, OriginalPosterUrl = (string?)null, LastOverlayGeneratedAt = (DateTime?)Drawn, OverlayLayoutVersion = (int?)null });
+        rows[drawnOverItsOwn.Id].Should().BeEquivalentTo(new { PosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", OverlayLayoutVersion = (int?)null });
+        rows[drawnOverItsOwn.Id].LastOverlayGeneratedAt.Should().NotBeNull();
+        rows[episode.Id].Should().BeEquivalentTo(new { PosterUrl = "https://image.tmdb.org/t/p/w500/still.jpg", LastOverlayGeneratedAt = (DateTime?)Drawn, OverlayLayoutVersion = (int?)null });
+        rows[ownOverlay.Id].Should().BeEquivalentTo(new { ownOverlay.PosterUrl, LastOverlayGeneratedAt = (DateTime?)Drawn, OverlayLayoutVersion = (int?)Current });
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
         rows[show.Id].PosterUrl.Should().Be(showOverlay);
         rows[movie.Id].PosterUrl.Should().Be(showOverlay);
     }
@@ -365,6 +369,7 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
             services.AddSingleton(Substitute.For<Vora.Application.Artwork.IArtworkThumbnailService>());
             services.AddSingleton(Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>());
             services.AddSingleton<IMemoryCache>(new MemoryCache(new MemoryCacheOptions()));
+            services.AddSingleton(TimeProvider.System);
             services.AddSingleton<PosterOverlayGate>();
             services.AddSingleton(Substitute.For<Vora.Application.Tasks.ITaskQueueManager>());
             services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayManager>>(NullLogger<PosterOverlayManager>.Instance);

@@ -61,6 +61,7 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
                 Substitute.For<ITaskQueueManager>(),
                 localMedia,
                 new MediaArtworkRepository(db),
+                Substitute.For<IMetadataManager>(),
                 NullLogger<MediaMatchManager>.Instance);
 
             await manager.RemoveMetadataAsync(movie.Id);
@@ -118,6 +119,7 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
                 Substitute.For<ITaskQueueManager>(),
                 localMedia,
                 new MediaArtworkRepository(db),
+                Substitute.For<IMetadataManager>(),
                 NullLogger<MediaMatchManager>.Instance);
 
             await manager.RemoveMetadataAsync(show.Id);
@@ -137,5 +139,45 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
         savedEpisode.TvdbId.Should().BeNull();
         (await after.MediaCastMembers.CountAsync(c => c.MediaItemId == episode.Id, cancellationToken)).Should().Be(0);
         (await after.Set<MediaArtwork>().CountAsync(a => a.MediaItemId == episode.Id, cancellationToken)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Forgetting_a_shows_old_match_removes_only_the_cast_trailers_and_online_markers_it_is_given()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = new MediaLibrary { Name = "Shows", Type = LibraryType.TvShow, FolderPaths = ["/tv"] };
+        var actor = new Actor { Name = "Old Show Star" };
+        var show = new TvShow { Title = "Dark", LibraryId = library.Id };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, LibraryId = library.Id };
+        var reset = new Episode { Title = "Secrets", EpisodeNumber = 1, SeasonId = season.Id, LibraryId = library.Id };
+        var locked = new Episode { Title = "Lies", EpisodeNumber = 2, SeasonId = season.Id, LibraryId = library.Id };
+        var online = new MediaItemMarker { MediaItemId = reset.Id, Type = MarkerType.Intro, End = TimeSpan.FromSeconds(60), Origin = MarkerOrigin.Online };
+        var detected = new MediaItemMarker { MediaItemId = reset.Id, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(40), End = TimeSpan.FromMinutes(42), Origin = MarkerOrigin.Detected };
+        var manual = new MediaItemMarker { MediaItemId = reset.Id, Type = MarkerType.Recap, End = TimeSpan.FromSeconds(30), Origin = MarkerOrigin.Manual };
+        var lockedOnline = new MediaItemMarker { MediaItemId = locked.Id, Type = MarkerType.Intro, End = TimeSpan.FromSeconds(60), Origin = MarkerOrigin.Online };
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(library, actor, show, season, reset, locked, online, detected, manual, lockedOnline);
+            foreach (var item in new MediaItem[] { show, season, reset, locked })
+            {
+                seed.Add(new MediaCastMember { ActorId = actor.Id, MediaItemId = item.Id, CharacterName = "Jonas" });
+                seed.Add(new MediaVideo { MediaItemId = item.Id, VideoKey = $"trailer-{item.Id:N}", Name = "Trailer", Site = "YouTube", Type = "Trailer" });
+            }
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var db = database.NewContext())
+        {
+            var repository = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+            await repository.RemoveCastAndVideosAsync([season.Id, reset.Id]);
+            await repository.RemoveOnlineMarkersAsync([reset.Id]);
+        }
+
+        var ours = new[] { show.Id, season.Id, reset.Id, locked.Id };
+        await using var after = database.NewContext();
+        (await after.MediaCastMembers.Where(c => ours.Contains(c.MediaItemId)).Select(c => c.MediaItemId).ToListAsync(cancellationToken)).Should().BeEquivalentTo([show.Id, locked.Id]);
+        (await after.Set<MediaVideo>().Where(v => ours.Contains(v.MediaItemId)).Select(v => v.MediaItemId).ToListAsync(cancellationToken)).Should().BeEquivalentTo([show.Id, locked.Id]);
+        (await after.Set<MediaItemMarker>().Where(m => ours.Contains(m.MediaItemId)).Select(m => m.Id).ToListAsync(cancellationToken)).Should().BeEquivalentTo([detected.Id, manual.Id, lockedOnline.Id]);
     }
 }

@@ -1332,6 +1332,25 @@ public partial class MediaRepository : IMediaRepository
             .Where(e => e.Season.TvShowId == tvShowId)
             .ToListAsync();
 
+    public async Task RemoveCastAndVideosAsync(IReadOnlyCollection<Guid> mediaItemIds)
+    {
+        foreach (var chunk in mediaItemIds.Chunk(500))
+        {
+            await _context.MediaCastMembers.Where(c => chunk.Contains(c.MediaItemId)).ExecuteDeleteAsync();
+            await _context.MediaVideos.Where(v => chunk.Contains(v.MediaItemId)).ExecuteDeleteAsync();
+        }
+    }
+
+    public async Task RemoveOnlineMarkersAsync(IReadOnlyCollection<Guid> mediaItemIds)
+    {
+        foreach (var chunk in mediaItemIds.Chunk(500))
+        {
+            await _context.Set<MediaItemMarker>()
+                .Where(k => chunk.Contains(k.MediaItemId) && k.Origin == MarkerOrigin.Online)
+                .ExecuteDeleteAsync();
+        }
+    }
+
     // Tracks are deliberately out of scope here, as they already are for ratings.
     // Nothing in the generic metadata pipeline can enrich one: the providers
     // answer for movies, shows and seasons, so a track's LastMetadataRefresh is
@@ -2777,6 +2796,7 @@ public partial class MediaRepository : IMediaRepository
     {
         const string prefix = OverlayAddress.Prefix;
         const string marker = OverlayAddress.Marker;
+        var stampedAt = PosterOverlayState.StampNow();
 
         return _context.MediaItems
             .Where(MediaCapabilities.IsPartOfATvShow)
@@ -2792,7 +2812,8 @@ public partial class MediaRepository : IMediaRepository
                     m.OriginalPosterUrl != null && m.OriginalPosterUrl.StartsWith(prefix) && m.OriginalPosterUrl.Contains(marker) && !m.OriginalPosterUrl.StartsWith(prefix + m.Id.ToString() + marker)
                         ? null
                         : m.OriginalPosterUrl)
-                .SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+                .SetProperty(m => m.LastOverlayGeneratedAt, m => m.LastOverlayGeneratedAt ?? stampedAt)
+                .SetProperty(m => m.OverlayLayoutVersion, (int?)null));
     }
 
     public async Task<HashSet<string>> GetReferencedOverlayFileNamesAsync()

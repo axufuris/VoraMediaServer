@@ -7,6 +7,8 @@ namespace Vora.Application.Metadata;
 
 public static class MetadataReset
 {
+    public const string MarkersLock = "Markers";
+
     public static void ClearTitle(MediaItem title, string? fileTitle, int? fileYear, IReadOnlySet<string> uploadedArtwork)
     {
         ClearLookedUp(title, uploadedArtwork);
@@ -25,14 +27,7 @@ public static class MetadataReset
                 Unless(movie, nameof(movie.DigitalReleaseDate), () => movie.DigitalReleaseDate = null);
                 break;
             case TvShow show:
-                Unless(show, nameof(show.TvType), () => show.TvType = null);
-                Unless(show, nameof(show.InProduction), () => show.InProduction = null);
-                Unless(show, nameof(show.NumberOfSeasons), () => show.NumberOfSeasons = null);
-                Unless(show, nameof(show.NumberOfEpisodes), () => show.NumberOfEpisodes = null);
-                Unless(show, nameof(show.LastAirDate), () => show.LastAirDate = null);
-                Unless(show, nameof(show.NextAirDate), () => show.NextAirDate = null);
-                Unless(show, nameof(show.LastEpisodeToAirName), () => show.LastEpisodeToAirName = null);
-                Unless(show, nameof(show.NextEpisodeToAirName), () => show.NextEpisodeToAirName = null);
+                ForgetAiring(show);
                 show.UpcomingEpisodesJson = "[]";
                 show.Networks.Clear();
                 break;
@@ -51,10 +46,14 @@ public static class MetadataReset
         Unless(season, nameof(season.VoteAverage), () => season.VoteAverage = null);
     }
 
-    public static void ForgetShowArtwork(TvShow show, IReadOnlySet<string> uploadedArtwork)
+    public static void ForgetShowMatch(TvShow show, IReadOnlySet<string> uploadedArtwork)
     {
-        if (!KeptAcrossAMatch(show.BackgroundUrl, uploadedArtwork)) show.BackgroundUrl = null;
+        ForgetLookedUp(show, uploadedArtwork);
+
         if (!KeptAcrossAMatch(show.LogoUrl, uploadedArtwork)) show.LogoUrl = null;
+        ForgetAiring(show);
+        show.UpcomingEpisodesJson = "[]";
+        Unless(show, nameof(show.Networks), () => show.Networks.Clear());
     }
 
     public static void ForgetSeasonMatch(Season season, IReadOnlySet<string> uploadedArtwork)
@@ -76,11 +75,12 @@ public static class MetadataReset
         Unless(episode, nameof(episode.Title), () => episode.Title = fileTitle);
         Unless(episode, nameof(episode.SortTitle), () => episode.SortTitle = fileTitle);
         Unless(episode, nameof(episode.OriginalTitle), () => episode.OriginalTitle = fileTitle);
+        Unless(episode, MarkersLock, () => episode.OnlineMarkersCheckedAt = null);
     }
 
     public static string UnmatchedEpisodeTitle(EpisodePlacement? placement, string showTitle, Episode episode) =>
         string.IsNullOrWhiteSpace(placement?.Title)
-            ? EpisodeTitleFallback(showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber)
+            ? EpisodeTitleFallback(showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber, episode.EndEpisodeNumber)
             : placement.Title;
 
     public static EpisodePlacement? PlacementOf(Episode episode, EpisodeFileNames names)
@@ -97,6 +97,14 @@ public static class MetadataReset
         item.TvdbId = null;
         item.ImdbId = null;
 
+        ForgetLookedUp(item, uploadedArtwork);
+        Unless(item, nameof(item.ReleaseDate), () => item.ReleaseDate = releaseDate);
+    }
+
+    private static void ForgetLookedUp(MediaItem item, IReadOnlySet<string> uploadedArtwork)
+    {
+        var drawnFrom = OverlayFacts(item);
+
         if (!KeptAcrossAMatch(item.OriginalPosterUrl ?? item.PosterUrl, uploadedArtwork))
         {
             item.PosterUrl = null;
@@ -106,7 +114,11 @@ public static class MetadataReset
         if (!KeptAcrossAMatch(item.BackgroundUrl, uploadedArtwork)) item.BackgroundUrl = null;
 
         Unless(item, nameof(item.Overview), () => item.Overview = null);
-        Unless(item, nameof(item.ReleaseDate), () => item.ReleaseDate = releaseDate);
+        Unless(item, nameof(item.Tagline), () => item.Tagline = null);
+        Unless(item, nameof(item.Status), () => item.Status = null);
+        Unless(item, nameof(item.HomePage), () => item.HomePage = null);
+        Unless(item, nameof(item.ContentRating), () => item.ContentRating = null);
+        Unless(item, nameof(item.Keywords), () => item.Keywords = null);
         Unless(item, nameof(item.ThirdPartyRating1), () =>
         {
             item.ThirdPartyRating1 = null;
@@ -118,6 +130,25 @@ public static class MetadataReset
             item.ThirdPartyRating2Name = null;
         });
         item.RatingsCheckedAt = null;
+        item.LastMetadataRefresh = null;
+        item.FullyRefreshedAt = null;
+
+        if (OverlayFacts(item) != drawnFrom) item.LastOverlayGeneratedAt = null;
+    }
+
+    private static (string?, decimal?, string?, decimal?, string?) OverlayFacts(MediaItem item) =>
+        (item.ContentRating, item.ThirdPartyRating1, item.ThirdPartyRating1Name, item.ThirdPartyRating2, item.ThirdPartyRating2Name);
+
+    private static void ForgetAiring(TvShow show)
+    {
+        Unless(show, nameof(show.TvType), () => show.TvType = null);
+        Unless(show, nameof(show.InProduction), () => show.InProduction = null);
+        Unless(show, nameof(show.NumberOfSeasons), () => show.NumberOfSeasons = null);
+        Unless(show, nameof(show.NumberOfEpisodes), () => show.NumberOfEpisodes = null);
+        Unless(show, nameof(show.LastAirDate), () => show.LastAirDate = null);
+        Unless(show, nameof(show.NextAirDate), () => show.NextAirDate = null);
+        Unless(show, nameof(show.LastEpisodeToAirName), () => show.LastEpisodeToAirName = null);
+        Unless(show, nameof(show.NextEpisodeToAirName), () => show.NextEpisodeToAirName = null);
     }
 
     public static void ClearEpisode(Episode episode, string fileTitle, DateOnly? fileAirDate, IReadOnlySet<string> uploadedArtwork)
@@ -130,8 +161,10 @@ public static class MetadataReset
         Unless(episode, nameof(episode.ReleaseDate), () => episode.ReleaseDate = fileAirDate);
     }
 
-    public static string EpisodeTitleFallback(string showTitle, int seasonNumber, int episodeNumber) =>
-        $"{showTitle} - S{seasonNumber:D2}E{episodeNumber:D2}";
+    public static string EpisodeTitleFallback(string showTitle, int seasonNumber, int episodeNumber, int? endEpisodeNumber) =>
+        endEpisodeNumber is int last && last > episodeNumber
+            ? $"{showTitle} - S{seasonNumber:D2}E{episodeNumber:D2}-E{last:D2}"
+            : $"{showTitle} - S{seasonNumber:D2}E{episodeNumber:D2}";
 
     private static void ClearLookedUp(MediaItem item, IReadOnlySet<string> uploadedArtwork)
     {

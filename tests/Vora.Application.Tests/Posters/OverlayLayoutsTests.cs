@@ -28,6 +28,11 @@ public class OverlayLayoutsTests
     [InlineData("not json", false)]
     [InlineData("""{"type":"resolution"}""", false)]
     [InlineData("[null]", false)]
+    [InlineData("[{}]", false)]
+    [InlineData("""[{"type":""}]""", false)]
+    [InlineData("""[{"type":"sparkles"}]""", false)]
+    [InlineData("""[{},{"type":"stinger"}]""", true)]
+    [InlineData("""[{"type":"composite_ratings"}]""", true)]
     public void Only_a_template_with_a_readable_layer_counts_as_a_template_for_its_type(string layout, bool counts)
     {
         var template = Template("Movie", layout);

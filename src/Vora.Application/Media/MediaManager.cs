@@ -359,7 +359,7 @@ public class MediaManager : IMediaManager
 
     private void ApplyPosterChange(MediaItem item, string? newPosterUrl)
     {
-        if (string.IsNullOrEmpty(newPosterUrl) || newPosterUrl == item.PosterUrl || OverlayAddress.IsAnothers(newPosterUrl, item.Id)) return;
+        if (string.IsNullOrEmpty(newPosterUrl) || newPosterUrl == item.PosterUrl || OverlayAddress.Is(newPosterUrl)) return;
 
         CleanupOrphanedOverlay(item);
         _artworkThumbnails.RemoveThumbnailsForSource(item.PosterUrl);
@@ -370,7 +370,7 @@ public class MediaManager : IMediaManager
 
     private void ApplyLogoChange(MediaItem item, string? newLogoUrl)
     {
-        if (string.IsNullOrEmpty(newLogoUrl) || newLogoUrl == item.LogoUrl) return;
+        if (string.IsNullOrEmpty(newLogoUrl) || newLogoUrl == item.LogoUrl || OverlayAddress.Is(newLogoUrl)) return;
 
         _artworkThumbnails.RemoveThumbnailsForSource(item.LogoUrl);
         item.LogoUrl = newLogoUrl;
@@ -399,7 +399,7 @@ public class MediaManager : IMediaManager
 
     private void ApplyBackgroundChange(MediaItem item, string? newBackgroundUrl)
     {
-        if (string.IsNullOrEmpty(newBackgroundUrl) || newBackgroundUrl == item.BackgroundUrl || OverlayAddress.IsAnothers(newBackgroundUrl, item.Id)) return;
+        if (string.IsNullOrEmpty(newBackgroundUrl) || newBackgroundUrl == item.BackgroundUrl || OverlayAddress.Is(newBackgroundUrl)) return;
 
         if (item is Episode)
         {

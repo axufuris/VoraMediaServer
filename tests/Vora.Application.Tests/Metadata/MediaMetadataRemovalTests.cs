@@ -30,7 +30,7 @@ public class MediaMetadataRemovalTests
     }
 
     private MediaMatchManager Manager() =>
-        new(_repository, [], Substitute.For<IMediaDedupeManager>(), _taskQueue, _localMedia, _artwork, NullLogger<MediaMatchManager>.Instance);
+        new(_repository, [], Substitute.For<IMediaDedupeManager>(), _taskQueue, _localMedia, _artwork, Substitute.For<IMetadataManager>(), NullLogger<MediaMatchManager>.Instance);
 
     private static Movie WrongMatch() => new()
     {
@@ -134,8 +134,17 @@ public class MediaMetadataRemovalTests
             SeasonId = season.Id,
             MediaParts = [new MediaPart { FilePath = "/tv/The Office/Season 01/S01E02.mkv" }],
         };
+        var twoInOne = new Episode
+        {
+            Title = "Niagara",
+            EpisodeNumber = 3,
+            EndEpisodeNumber = 4,
+            Season = season,
+            SeasonId = season.Id,
+            MediaParts = [new MediaPart { FilePath = "/tv/The Office/Season 01/S01E03E04.mkv" }],
+        };
         Holds(show);
-        _repository.GetShowChildrenForMetadataResetAsync(show.Id).Returns(new List<MediaItem> { season, named, bare });
+        _repository.GetShowChildrenForMetadataResetAsync(show.Id).Returns(new List<MediaItem> { season, named, bare, twoInOne });
         _localMedia.ReadNamingAsync(show.Id).Returns(new LocalNaming("The Office", null, ExternalIdSet.Empty));
 
         await Manager().RemoveMetadataAsync(show.Id);
@@ -147,7 +156,8 @@ public class MediaMetadataRemovalTests
         named.Title.Should().Be("Welcome");
         named.Overview.Should().BeNull();
         bare.Title.Should().Be("The Office - S01E02");
-        await _artwork.Received(1).ClearProviderArtworkAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 4));
+        twoInOne.Title.Should().Be("The Office - S01E03-E04");
+        await _artwork.Received(1).ClearProviderArtworkAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 5));
     }
 
     [Fact]

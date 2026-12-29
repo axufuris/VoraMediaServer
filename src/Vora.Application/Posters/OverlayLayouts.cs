@@ -11,13 +11,19 @@ public static class OverlayLayouts
 
     public static readonly IReadOnlyList<string> MediaTypes = ["Movie", "TvShow", "Season", "Episode"];
 
+    public static readonly IReadOnlySet<string> ElementTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "resolution", "content_rating", "audio_codec", "stinger", "edition", OverlayAudioLanguages.ElementType, "composite_ratings"
+    };
+
     public static List<OverlayElementDto>? Elements(string configurationJson) =>
         JsonSerializer.Deserialize<List<OverlayElementDto>>(configurationJson, ParseOptions);
 
     public static bool Draws(OverlayTemplate? template, string elementType) =>
         ReadableElements(template).Any(element => element.Type == elementType);
 
-    public static bool HasLayout([NotNullWhen(true)] OverlayTemplate? template) => template is not null && ReadableElements(template).Count > 0;
+    public static bool HasLayout([NotNullWhen(true)] OverlayTemplate? template) =>
+        template is not null && ReadableElements(template).Any(element => ElementTypes.Contains(element.Type));
 
     private static List<OverlayElementDto> ReadableElements(OverlayTemplate? template)
     {
