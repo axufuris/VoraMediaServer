@@ -36,6 +36,30 @@ public sealed class ServerUpdateChecker(
         return check;
     }
 
+    public async Task<PublishedRelease?> NewerReleaseAsync(CancellationToken cancellationToken)
+    {
+        var current = ReleaseVersion.Parse(running.Version);
+        if (current is null) return null;
+
+        var http = httpFactory.CreateClient(HttpClientName);
+        using var request = new HttpRequestMessage(HttpMethod.Get, install.LatestRelease);
+        request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode) return null;
+
+        var release = await response.Content.ReadFromJsonAsync<LatestRelease>(Json, cancellationToken);
+        var tag = release?.TagName?.Trim() ?? string.Empty;
+        var version = tag.StartsWith('v') ? tag[1..] : tag;
+        var latest = ReleaseVersion.Parse(version);
+        if (release is null || latest is null || release.Draft || release.Prerelease || latest <= current) return null;
+        return new PublishedRelease(version, ReleasePage(release));
+    }
+
+    private static string? ReleasePage(LatestRelease release) =>
+        Uri.TryCreate(release.HtmlUrl, UriKind.Absolute, out var html) && html.Scheme == Uri.UriSchemeHttps
+            ? html.AbsoluteUri
+            : null;
+
     private async Task<UpdateCheck> AskAsync(UpdateCheck? previous, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -82,11 +106,10 @@ public sealed class ServerUpdateChecker(
             return new UpdateCheck(now, null, $"Vora {version} was found but refused: {verdict.Refusal}", newTag);
         }
 
-        var page = Uri.TryCreate(release.HtmlUrl, UriKind.Absolute, out var html) && html.Scheme == Uri.UriSchemeHttps
-            ? html.AbsoluteUri
-            : null;
-        return new UpdateCheck(now, new FoundUpdate(version, page, verified, manifest.Bytes, signature.Bytes), null, newTag);
+        return new UpdateCheck(now, new FoundUpdate(version, ReleasePage(release), verified, manifest.Bytes, signature.Bytes), null, newTag);
     }
+
+    public sealed record PublishedRelease(string Version, string? ReleasePage);
 
     private sealed record LatestRelease(string? TagName, string? HtmlUrl, bool Draft, bool Prerelease);
 }

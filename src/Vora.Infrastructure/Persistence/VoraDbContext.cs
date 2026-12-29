@@ -9,6 +9,7 @@ using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Email;
+using Vora.Domain.Entities.Integrations;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Podcasts;
@@ -142,7 +143,8 @@ public class VoraDbContext : DbContext
     public DbSet<MediaDedupeSettings> MediaDedupeSettings { get; set; }
     public DbSet<MediaDedupeIgnoredGroup> MediaDedupeIgnoredGroups { get; set; }
 
-    public DbSet<WebhookConfig> WebhookConfigs { get; set; }
+    public DbSet<OutgoingWebhook> OutgoingWebhooks { get; set; }
+    public DbSet<ApiKey> ApiKeys { get; set; }
 
     public DbSet<AiUsageLog> AiUsageLogs { get; set; }
     public DbSet<MediaItemEmbedding> MediaItemEmbeddings { get; set; }
@@ -1678,23 +1680,28 @@ public class VoraDbContext : DbContext
 
     private static void ConfigureNotifications(ModelBuilder modelBuilder)
     {
-        var eventComparer = new ValueComparer<List<WebhookEventType>>(
-            (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
-            c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
-            c => c.ToList()
-        );
-
-        modelBuilder.Entity<WebhookConfig>(entity =>
+        modelBuilder.Entity<OutgoingWebhook>(entity =>
         {
+            entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(128);
-            entity.Property(e => e.PayloadUrl).IsRequired().HasMaxLength(1024);
+            entity.Property(e => e.Url).IsRequired().HasMaxLength(2048);
+            entity.Property(e => e.Format).HasConversion<string>().HasMaxLength(32);
+            entity.Property(e => e.SecretCiphertext).IsRequired().HasMaxLength(2048);
+        });
 
-            entity.Property(w => w.SubscribedEvents)
-                .HasConversion(
-                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                    v => JsonSerializer.Deserialize<List<WebhookEventType>>(v, (JsonSerializerOptions?)null) ?? new List<WebhookEventType>()
-                )
-                .Metadata.SetValueComparer(eventComparer);
+        modelBuilder.Entity<ApiKey>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(128);
+            entity.Property(e => e.Prefix).IsRequired().HasMaxLength(16);
+            entity.Property(e => e.KeyHash).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.LastUsedFrom).HasMaxLength(45);
+            entity.HasIndex(e => e.KeyHash).IsUnique();
+            entity.HasIndex(e => e.ProfileId);
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 

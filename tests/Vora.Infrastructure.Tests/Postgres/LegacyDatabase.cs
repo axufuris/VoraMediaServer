@@ -1159,6 +1159,31 @@ public sealed class LegacyDatabase : IAsyncDisposable
         await ReplaceCombinedMigrationAsync(db, DiscoverSwitchesMigration, "10.0.9", cancellationToken);
     }
 
+    public const string SubtitleSwitchMigration = "20261224194701_ChangesSinceInitial";
+
+    private const string TablesSinceSubtitleSwitch = """
+        DROP TABLE IF EXISTS "ApiKeys";
+        DROP TABLE IF EXISTS "OutgoingWebhooks";
+        CREATE TABLE IF NOT EXISTS "WebhookConfigs" (
+            "Id" uuid NOT NULL,
+            "Name" character varying(128) NOT NULL,
+            "PayloadUrl" character varying(1024) NOT NULL,
+            "SubscribedEvents" text NOT NULL,
+            CONSTRAINT "PK_WebhookConfigs" PRIMARY KEY ("Id")
+        );
+        INSERT INTO "WebhookConfigs" ("Id", "Name", "PayloadUrl", "SubscribedEvents")
+        VALUES ('6f1c2a4e-1d3b-4f6a-9c2e-0a1b2c3d4e5f', 'Old hook', 'https://example.test/hook', '[0]');
+        """;
+
+    public async Task BuildSubtitleSwitchStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(cancellationToken);
+        await seed(db);
+        await db.Database.ExecuteSqlRawAsync(TablesSinceSubtitleSwitch, cancellationToken);
+        await ReplaceCombinedMigrationAsync(db, SubtitleSwitchMigration, "10.0.9", cancellationToken);
+    }
+
     private static async Task ReplaceCombinedMigrationAsync(VoraDbContext db, string migrationId, string productVersion, CancellationToken cancellationToken)
     {
         await db.Database.ExecuteSqlAsync(

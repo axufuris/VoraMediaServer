@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Vora.Api.Extensions;
 using Vora.Application.Auth;
 using Vora.Application.Auth.ViewModels;
+using Vora.Application.Integrations;
 using Vora.Application.Settings;
 
 namespace Vora.Api.Endpoints;
@@ -166,7 +167,7 @@ public static class AuthEndpoints
         }
     }
 
-    private static async Task<IResult> LoginAsync([FromBody] LoginRequestDto request, IPasswordSignInService signIn, IAuthManager manager, HttpContext httpContext, CancellationToken cancellationToken)
+    private static async Task<IResult> LoginAsync([FromBody] LoginRequestDto request, IPasswordSignInService signIn, IAuthManager manager, ISignInFailureWebhooks failures, HttpContext httpContext, CancellationToken cancellationToken)
     {
         var result = await signIn.SignInAsync(request.Email, request.Password, cancellationToken);
 
@@ -190,6 +191,7 @@ public static class AuthEndpoints
                     extensions: new Dictionary<string, object?> { ["pending"] = result.PendingHandle, ["outcome"] = result.PendingKind?.ToString() });
 
             default:
+                failures.Report(request.Email, httpContext.GetClientAddress());
                 return Results.Unauthorized();
         }
     }

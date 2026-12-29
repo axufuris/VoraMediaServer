@@ -1,4 +1,6 @@
-﻿namespace Vora.Application.Streaming.Dtos;
+﻿using Vora.Application.Media;
+
+namespace Vora.Application.Streaming.Dtos;
 
 public class NowPlayingSessionDto
 {
@@ -12,6 +14,8 @@ public class NowPlayingSessionDto
     public int? EndEpisodeNumber { get; set; }
     public string? PosterUrl { get; set; }
     public double DurationSeconds { get; set; }
+    public MediaExternalIds Ids { get; set; } = new();
+    public MediaExternalIds? ShowIds { get; set; }
 
     public string ClientName { get; set; } = string.Empty;
     public string DeviceName { get; set; } = string.Empty;
@@ -50,4 +54,6 @@ public class NowPlayingSessionDto
     public bool IsPaused { get; set; }
 
     public string UserName { get; set; } = string.Empty;
+    public Guid? ProfileId { get; set; }
+    public string? AccountName { get; set; }
 }

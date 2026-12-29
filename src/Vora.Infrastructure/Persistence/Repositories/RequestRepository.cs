@@ -60,6 +60,13 @@ public class RequestRepository(VoraDbContext context) : IRequestRepository
             .Select(MediaRequestVM.Projection)
             .ToListAsync();
 
+    public Task<MediaRequestVM?> GetRequestViewAsync(Guid id) =>
+        context.MediaRequests
+            .AsNoTracking()
+            .Where(r => r.Id == id)
+            .Select(MediaRequestVM.Projection)
+            .FirstOrDefaultAsync();
+
     public Task<List<MediaRequest>> GetOpenRequestsAsync() =>
         context.MediaRequests
             .Include(r => r.Requesters)

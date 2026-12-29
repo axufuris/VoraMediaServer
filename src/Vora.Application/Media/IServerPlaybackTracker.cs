@@ -4,6 +4,7 @@ public interface IServerPlaybackTracker
 {
     void Heartbeat(ServerPlaybackHeartbeat heartbeat);
     void Stop(Guid profileId);
+    void Sweep();
     List<ServerPlaybackSessionVM> GetActive(Guid? excludeProfileId, Guid? onlyAccountId = null);
 }
 

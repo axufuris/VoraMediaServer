@@ -98,7 +98,10 @@ components/Admin/Settings/CoreSettingsTab, PluginSettingsTab,
                           External Connections), requestServerText
 components/Admin/ExternalConnections/
                           WebhooksTab and its tiles, modal and deliveries
-                          (the Webhooks tab of External Connections)
+                          (the Incoming Webhooks tab of External Connections)
+components/Admin/Integrations/
+                          ApiKeysTab, OutgoingWebhooksTab and their modals
+                          (the API Keys and Outgoing Webhooks tabs)
 components/Player/        GlobalVideoPlayer, LiveTvPlayer
 components/Player/Controls/ PlayerButtons (PlayPauseButton, SkipButton,
                           VolumeControl, FullscreenButton, MaximizeButton,
@@ -126,7 +129,8 @@ pages/Admin/              DashboardPage, AiStatsPage, HistoryPage,
                           AuthorizedDevicesPage, ProfileClientSettingsPage,
                           AppearancePage,
                           MediaTrashPage, ExternalConnectionsPage
-                          (Request Servers + Webhooks tabs)
+                          (Request Servers, Incoming Webhooks, Outgoing
+                          Webhooks and API Keys tabs)
 pages/Admin/Libraries/    CreateLibrary, ManageLibrary
 pages/Admin/SmartLists/   SmartListsPage, SmartListEditorModal (+ smartListForm.ts)
 pages/Admin/Discovery/    DiscoveryPage
