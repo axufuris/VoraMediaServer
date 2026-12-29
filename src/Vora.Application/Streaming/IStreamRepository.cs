@@ -31,7 +31,8 @@ public interface IStreamRepository
     Task<bool> StopVideoSessionAsync(Guid sessionId);
     Task<RecordedPing?> RecordPingAsync(StreamPing ping);
     Task<bool> ReviveSweptSessionAsync(StreamPing ping);
-    Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration);
+    Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt);
+    Task<bool> IsStillPausedAsync(Guid sessionId);
     Task<MediaPart?> GetMediaPartForSessionAsync(Guid sessionId);
     Task<MediaExtra?> GetMediaExtraAsync(Guid extraId);
     Task<ExtraThumbnailSourceDto?> GetExtraThumbnailSourceAsync(Guid extraId);

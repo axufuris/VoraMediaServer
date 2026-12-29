@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Integrations;
 using Vora.Application.Streaming;
@@ -70,8 +71,10 @@ public class PlaybackWebhooksTests
     public PlaybackWebhooksTests()
     {
         _hold = new PlaybackPauseHold(_clock);
-        _webhooks = new PlaybackWebhooks(_streams, _publisher, _hold, _clock, NullLogger<PlaybackWebhooks>.Instance);
+        var scopes = new ServiceCollection().AddSingleton(_streams).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+        _webhooks = new PlaybackWebhooks(_streams, _publisher, _hold, _clock, scopes, NullLogger<PlaybackWebhooks>.Instance);
         _publisher.Wants(Arg.Any<string>()).Returns(true);
+        _streams.IsStillPausedAsync(Arg.Any<Guid>()).Returns(true);
         _streams.GetPlaybackFactsAsync(Arg.Any<IReadOnlyCollection<Guid>>())
             .Returns(call => call.Arg<IReadOnlyCollection<Guid>>()
                 .Select(id => new PlaybackFacts(_mediaId, new PlaybackEventData(id, "video", null, "Andy", "Andy", "Vora Web", "Edge", null, "DirectPlay", 600, 3600)))
@@ -205,6 +208,55 @@ public class PlaybackWebhooksTests
         _clock.Advance(TimeSpan.FromMinutes(1));
 
         ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
+    }
+
+    [Fact]
+    public async Task A_pause_whose_stream_has_ended_or_played_on_when_the_hold_ends_is_not_announced()
+    {
+        _streams.IsStillPausedAsync(_sessionId).Returns(false);
+
+        await _webhooks.PauseChangedAsync(_sessionId, true);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
+        await _streams.Received(1).IsStillPausedAsync(_sessionId);
+    }
+
+    [Fact]
+    public async Task A_pause_held_before_its_ping_was_written_is_dropped_by_a_stop_that_comes_before_it_is_announced()
+    {
+        var held = _webhooks.HoldPause(_sessionId);
+        await _webhooks.StoppedAsync([_sessionId]);
+        await _webhooks.PauseChangedAsync(_sessionId, true, held);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        held.Should().NotBeNull();
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackStopped, 1);
+    }
+
+    [Fact]
+    public async Task A_pause_held_for_a_ping_that_changed_nothing_is_forgotten_so_the_next_resume_is_announced()
+    {
+        var held = _webhooks.HoldPause(_sessionId);
+        _webhooks.DropPause(held ?? throw new InvalidOperationException("Nothing was held."));
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 1);
+        _hold.Release(_sessionId).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Nothing_is_held_ahead_of_a_ping_while_no_webhook_wants_pauses_or_resumes()
+    {
+        var held = _webhooks.HoldPause(_sessionId);
+        _publisher.Wants(OutgoingWebhookEvents.PlaybackPaused).Returns(false);
+        _publisher.Wants(OutgoingWebhookEvents.PlaybackResumed).Returns(false);
+        var unwanted = _webhooks.HoldPause(Guid.NewGuid());
+        await _webhooks.PauseChangedAsync(_sessionId, true, held);
+
+        unwanted.Should().BeNull();
+        _hold.Release(_sessionId).Should().BeFalse();
     }
 
     [Fact]

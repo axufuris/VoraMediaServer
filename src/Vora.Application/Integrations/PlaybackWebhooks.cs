@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Streaming;
 
@@ -7,7 +8,11 @@ public interface IPlaybackWebhooks
 {
     Task StartedAsync(Guid sessionId);
 
-    Task PauseChangedAsync(Guid sessionId, bool paused);
+    HeldPause? HoldPause(Guid sessionId);
+
+    void DropPause(HeldPause pause);
+
+    Task PauseChangedAsync(Guid sessionId, bool paused, HeldPause? held = null);
 
     Task StoppedAsync(IReadOnlyCollection<Guid> sessionIds);
 
@@ -21,13 +26,18 @@ public class PlaybackWebhooks(
     IOutgoingWebhookPublisher publisher,
     IPlaybackPauseHold pauses,
     TimeProvider clock,
+    IServiceScopeFactory scopes,
     ILogger<PlaybackWebhooks> logger) : IPlaybackWebhooks
 {
     public Task StartedAsync(Guid sessionId) => AnnounceAsync(OutgoingWebhookEvents.PlaybackStarted, [sessionId]);
 
-    public Task PauseChangedAsync(Guid sessionId, bool paused)
+    public HeldPause? HoldPause(Guid sessionId) => WantsPauses() ? pauses.Reserve(sessionId) : null;
+
+    public void DropPause(HeldPause pause) => pauses.Forget(pause);
+
+    public Task PauseChangedAsync(Guid sessionId, bool paused, HeldPause? held = null)
     {
-        if (paused) return HoldPauseAsync(sessionId);
+        if (paused) return HoldPauseAsync(sessionId, held);
         return pauses.Release(sessionId) ? Task.CompletedTask : AnnounceAsync(OutgoingWebhookEvents.PlaybackResumed, [sessionId]);
     }
 
@@ -39,18 +49,35 @@ public class PlaybackWebhooks(
 
     public Task WatchedAsync(Guid sessionId) => AnnounceAsync(OutgoingWebhookEvents.MediaWatched, [sessionId]);
 
-    private async Task HoldPauseAsync(Guid sessionId)
-    {
-        var announcesPause = publisher.Wants(OutgoingWebhookEvents.PlaybackPaused);
-        if (!announcesPause && !publisher.Wants(OutgoingWebhookEvents.PlaybackResumed)) return;
+    private bool WantsPauses() => publisher.Wants(OutgoingWebhookEvents.PlaybackPaused) || publisher.Wants(OutgoingWebhookEvents.PlaybackResumed);
 
-        var pause = pauses.Reserve(sessionId);
-        var pausedAt = clock.GetUtcNow().UtcDateTime;
-        var facts = announcesPause ? await FactsAsync(OutgoingWebhookEvents.PlaybackPaused, [sessionId]) : [];
-        pauses.Arm(pause, () =>
+    private async Task HoldPauseAsync(Guid sessionId, HeldPause? held)
+    {
+        if (!WantsPauses())
         {
+            if (held != null) pauses.Forget(held);
+            return;
+        }
+
+        var pause = held ?? pauses.Reserve(sessionId);
+        var pausedAt = clock.GetUtcNow().UtcDateTime;
+        var facts = publisher.Wants(OutgoingWebhookEvents.PlaybackPaused) ? await FactsAsync(OutgoingWebhookEvents.PlaybackPaused, [sessionId]) : [];
+        pauses.Arm(pause, () => _ = AnnounceHeldPauseAsync(sessionId, facts, pausedAt));
+    }
+
+    private async Task AnnounceHeldPauseAsync(Guid sessionId, List<PlaybackFacts> facts, DateTime pausedAt)
+    {
+        if (facts.Count == 0) return;
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            if (!await scope.ServiceProvider.GetRequiredService<IStreamRepository>().IsStillPausedAsync(sessionId)) return;
             foreach (var fact in facts) publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, fact.Data, fact.MediaItemId, pausedAt);
-        });
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Couldn't send the {Event} webhook.", OutgoingWebhookEvents.PlaybackPaused);
+        }
     }
 
     private async Task AnnounceAsync(string eventName, IReadOnlyCollection<Guid> sessionIds)

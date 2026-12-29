@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -18,9 +19,14 @@ public sealed class OptionalJsonBody<T> : IEndpointParameterMetadataProvider whe
     public static async ValueTask<OptionalJsonBody<T>> BindAsync(HttpContext context)
     {
         var request = context.Request;
-        var isJson = request.HasJsonContentType();
-        if (request.ContentLength == 0 || (request.ContentLength == null && !isJson)) return new(null);
-        if (!isJson) throw new ArgumentException(NotJsonError);
+        if (request.ContentLength == 0) return new(null);
+        var hasBody = HasBody(context);
+        if (!request.HasJsonContentType())
+        {
+            if (string.IsNullOrEmpty(request.ContentType) && !hasBody) return new(null);
+            throw new ArgumentException(NotJsonError);
+        }
+        if (!hasBody) return new(null);
 
         try
         {
@@ -31,6 +37,10 @@ public sealed class OptionalJsonBody<T> : IEndpointParameterMetadataProvider whe
             throw new ArgumentException(UnreadableError, e);
         }
     }
+
+    private static bool HasBody(HttpContext context) =>
+        context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody
+        ?? (context.Request.ContentLength > 0 || context.Request.Headers.TransferEncoding.Count > 0);
 
     public static void PopulateMetadata(ParameterInfo parameter, EndpointBuilder builder) =>
         builder.Metadata.Add(new OptionalJsonBodyType(typeof(T)));

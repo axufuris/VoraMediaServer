@@ -32,6 +32,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         public ClientDevice Device { get; }
         public ClientDevice OtherDevice { get; }
         public Movie Movie { get; }
+        public Movie OtherMovie { get; }
 
         public World()
         {
@@ -41,11 +42,12 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
             Device = new ClientDevice { DeviceId = "phone-" + Tag, ClientName = "Vora iOS", DeviceName = "iPhone" };
             OtherDevice = new ClientDevice { DeviceId = "tv-" + Tag, ClientName = "Vora Android", DeviceName = "Shield" };
             Movie = new Movie { Title = "Arrival " + Tag, LibraryId = Library.Id };
+            OtherMovie = new Movie { Title = "Sicario " + Tag, LibraryId = Library.Id };
         }
 
-        public StreamSession Play(DateTime lastPingAt, ClientDevice? device = null, Guid? extraId = null, DateTime? startedAt = null, bool paused = false) => new()
+        public StreamSession Play(DateTime lastPingAt, ClientDevice? device = null, Guid? extraId = null, DateTime? startedAt = null, bool paused = false, Movie? movie = null, double position = 600) => new()
         {
-            MediaItemId = Movie.Id,
+            MediaItemId = (movie ?? Movie).Id,
             MediaPartId = Guid.NewGuid(),
             ExtraId = extraId,
             UserId = Account.Id,
@@ -57,7 +59,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
             SubtitleStrategy = "None",
             StartedAt = startedAt ?? lastPingAt.AddMinutes(-20),
             LastPingAt = lastPingAt,
-            CurrentPosition = 600,
+            CurrentPosition = position,
             IsPaused = paused
         };
     }
@@ -66,7 +68,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
     {
         var world = new World();
         await using var seed = database.NewContext();
-        seed.AddRange(world.Library, world.Account, world.Profile, world.Device, world.OtherDevice, world.Movie);
+        seed.AddRange(world.Library, world.Account, world.Profile, world.Device, world.OtherDevice, world.Movie, world.OtherMovie);
         await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         return world;
     }
@@ -206,7 +208,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         var elsewhere = world.Play(DateTime.UtcNow.AddMinutes(-12), world.OtherDevice);
         await AddAsync(database, swept, elsewhere);
         await SweepAsync();
-        await AddAsync(database, world.Play(DateTime.UtcNow, startedAt: DateTime.UtcNow.AddMinutes(-1)));
+        await AddAsync(database, world.Play(DateTime.UtcNow, startedAt: DateTime.UtcNow.AddMinutes(-1), movie: world.OtherMovie));
 
         await PingAsync(world, swept.Id, 1800);
         await PingAsync(world, elsewhere.Id, 1200);
@@ -253,6 +255,8 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         second.Should().BeEmpty();
         var ended = await ReadAsync(playing.Id);
         ended.EndedAt.Should().BeAfter(ended.LastPingAt);
+        var sealedOff = await ReadAsync(swept.Id);
+        sealedOff.EndedAt.Should().BeAfter(sealedOff.LastPingAt);
         (await db.StreamSessions.AnyAsync(s => s.Id == trailer.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
         (await ReadAsync(otherDevice.Id)).EndedAt.Should().BeNull();
     }
@@ -306,7 +310,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         await AddAsync(database, swept);
         await using (var seed = database.NewContext())
         {
-            seed.UserMediaStates.Add(new UserMediaState { ProfileId = world.Profile.Id, MediaItemId = world.Movie.Id, ResumePositionSeconds = 600, LastPlayedAt = DateTime.UtcNow.AddMinutes(-12) });
+            seed.UserMediaStates.Add(new UserMediaState { ProfileId = world.Profile.Id, MediaItemId = world.Movie.Id, ResumePositionSeconds = 600, LastPlayedAt = swept.LastPingAt });
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         await SweepAsync();
@@ -402,5 +406,138 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         await _webhooks.Received(1).StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
         await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
         await notifier.Received(2).NotifyStreamCommandAsync(world.Account.Id, world.Profile.Id, Arg.Is<StreamCommandMessage>(m => m.SessionId == live.Id.ToString() && m.Command == StreamCommandManager.Stop));
+    }
+
+    private async Task SeedStateAsync(World world, double resumeAt, DateTime lastPlayedAt)
+    {
+        await using var seed = database.NewContext();
+        seed.UserMediaStates.Add(new UserMediaState { ProfileId = world.Profile.Id, MediaItemId = world.Movie.Id, ResumePositionSeconds = resumeAt, LastPlayedAt = lastPlayedAt });
+        await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_stale_device_does_not_come_back_over_a_title_finished_on_another_device_after_it_went_quiet()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var phone = world.Play(DateTime.UtcNow.AddMinutes(-30), startedAt: DateTime.UtcNow.AddMinutes(-70), paused: true, position: 2400);
+        await AddAsync(database, phone);
+        await SeedStateAsync(world, 2400, phone.LastPingAt);
+        await SweepAsync();
+        var tv = world.Play(DateTime.UtcNow, world.OtherDevice, startedAt: DateTime.UtcNow.AddMinutes(-20), position: 2400);
+        await AddAsync(database, tv);
+        await PingAsync(world, tv.Id, 3500);
+        _webhooks.ClearReceivedCalls();
+
+        await PingAsync(world, phone.Id, 2400, paused: true);
+        await PingAsync(world, phone.Id, 2410);
+
+        var stale = await ReadAsync(phone.Id);
+        stale.EndedAt.Should().Be(stale.LastPingAt);
+        stale.CurrentPosition.Should().Be(2400);
+        var state = await StateAsync(world);
+        state.Should().NotBeNull();
+        state?.IsPlayed.Should().BeTrue();
+        state?.ResumePositionSeconds.Should().Be(0);
+        await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
+        await _webhooks.DidNotReceiveWithAnyArgs().PauseChangedAsync(default, default);
+    }
+
+    [Fact]
+    public async Task A_stale_device_does_not_come_back_over_progress_written_after_it_went_quiet_by_a_stream_that_started_before()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var phone = world.Play(DateTime.UtcNow.AddMinutes(-30), startedAt: DateTime.UtcNow.AddMinutes(-70), position: 2400);
+        var tv = world.Play(DateTime.UtcNow, world.OtherDevice, startedAt: DateTime.UtcNow.AddMinutes(-45), position: 3000);
+        await AddAsync(database, phone, tv);
+        await SeedStateAsync(world, 2400, phone.LastPingAt);
+        await SweepAsync();
+        await PingAsync(world, tv.Id, 3100);
+
+        await PingAsync(world, phone.Id, 2400);
+
+        (await ReadAsync(phone.Id)).EndedAt.Should().NotBeNull();
+        (await StateAsync(world))?.ResumePositionSeconds.Should().Be(3100);
+        await _webhooks.DidNotReceive().StartedAsync(phone.Id);
+    }
+
+    [Fact]
+    public async Task A_stale_device_still_comes_back_when_nothing_was_watched_since_its_own_last_ping()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var phone = world.Play(DateTime.UtcNow.AddMinutes(-30), startedAt: DateTime.UtcNow.AddMinutes(-70), paused: true, position: 2400);
+        await AddAsync(database, phone, world.Play(DateTime.UtcNow, world.OtherDevice, movie: world.OtherMovie));
+        await SeedStateAsync(world, 2400, phone.LastPingAt);
+        await SweepAsync();
+
+        await PingAsync(world, phone.Id, 2400, paused: true);
+
+        (await ReadAsync(phone.Id)).EndedAt.Should().BeNull();
+        var state = await StateAsync(world);
+        state?.ResumePositionSeconds.Should().Be(2400);
+        state?.LastPlayedAt.Should().BeAfter(phone.LastPingAt);
+        await _webhooks.Received(1).StartedAsync(phone.Id);
+    }
+
+    [Fact]
+    public async Task A_swept_session_silent_for_longer_than_its_stream_addresses_last_never_comes_back()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var forgotten = world.Play(DateTime.UtcNow - StreamManager.SweptSessionsComeBackWithin - TimeSpan.FromMinutes(1));
+        var recent = world.Play(DateTime.UtcNow - StreamManager.SweptSessionsComeBackWithin + TimeSpan.FromMinutes(5), world.OtherDevice, movie: world.OtherMovie);
+        await AddAsync(database, forgotten, recent);
+        await SweepAsync();
+
+        await PingAsync(world, forgotten.Id, 1800);
+        await PingAsync(world, recent.Id, 1800);
+
+        (await ReadAsync(forgotten.Id)).EndedAt.Should().NotBeNull();
+        (await StateAsync(world)).Should().BeNull();
+        (await ReadAsync(recent.Id)).EndedAt.Should().BeNull();
+        await _webhooks.DidNotReceive().StartedAsync(forgotten.Id);
+    }
+
+    [Fact]
+    public async Task A_new_play_on_the_device_seals_its_swept_session_before_a_late_ping_can_bring_it_back()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var swept = world.Play(DateTime.UtcNow.AddMinutes(-12));
+        await AddAsync(database, swept);
+        await SweepAsync();
+
+        List<Guid> announced;
+        await using (var db = database.NewContext())
+        {
+            announced = await new StreamRepository(db).EndActiveSessionsForDeviceAsync(world.Device.Id);
+        }
+        await PingAsync(world, swept.Id, 1800);
+
+        announced.Should().BeEmpty();
+        var after = await ReadAsync(swept.Id);
+        after.EndedAt.Should().BeAfter(after.LastPingAt);
+        after.CurrentPosition.Should().Be(600);
+        (await StateAsync(world)).Should().BeNull();
+        await _webhooks.DidNotReceive().StartedAsync(swept.Id);
+    }
+
+    [Fact]
+    public async Task A_trailer_opened_on_the_device_after_a_swept_session_keeps_it_from_coming_back()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var swept = world.Play(DateTime.UtcNow.AddMinutes(-12));
+        await AddAsync(database, swept);
+        await SweepAsync();
+        await AddAsync(database, world.Play(DateTime.UtcNow, extraId: Guid.NewGuid(), startedAt: DateTime.UtcNow.AddMinutes(-1)));
+
+        await PingAsync(world, swept.Id, 1800);
+
+        (await ReadAsync(swept.Id)).EndedAt.Should().NotBeNull();
+        (await StateAsync(world)).Should().BeNull();
+        await _webhooks.DidNotReceive().StartedAsync(swept.Id);
     }
 }

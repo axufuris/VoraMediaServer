@@ -7,6 +7,8 @@ public interface IPlaybackPauseHold
     void Arm(HeldPause pause, Action announce);
 
     bool Release(Guid sessionId);
+
+    void Forget(HeldPause pause);
 }
 
 public sealed class HeldPause
@@ -62,6 +64,16 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
         }
         pause.Timer?.Dispose();
         return true;
+    }
+
+    public void Forget(HeldPause pause)
+    {
+        lock (_gate)
+        {
+            if (!IsHeld(pause)) return;
+            _held.Remove(pause.SessionId);
+        }
+        pause.Timer?.Dispose();
     }
 
     public void Dispose()

@@ -54,7 +54,7 @@ public class WatchedWebhookTests
     public async Task The_ping_that_makes_a_title_watched_announces_it()
     {
         var session = Session();
-        _repository.UpdateUserMediaStateAsync(_profileId, _mediaId, Arg.Any<double>(), Duration).Returns(true);
+        _repository.UpdateUserMediaStateAsync(_profileId, _mediaId, Arg.Any<double>(), Duration, Arg.Any<DateTime>()).Returns(true);
 
         await PingAsync(session.Id, Duration * 0.95, isPaused: false);
 
@@ -65,7 +65,7 @@ public class WatchedWebhookTests
     public async Task A_ping_on_a_title_already_watched_announces_nothing()
     {
         var session = Session();
-        _repository.UpdateUserMediaStateAsync(_profileId, _mediaId, Arg.Any<double>(), Duration).Returns(false);
+        _repository.UpdateUserMediaStateAsync(_profileId, _mediaId, Arg.Any<double>(), Duration, Arg.Any<DateTime>()).Returns(false);
 
         await PingAsync(session.Id, Duration * 0.95, isPaused: false);
 
@@ -80,7 +80,7 @@ public class WatchedWebhookTests
         await PingAsync(session.Id, Duration * 0.95, isPaused: false);
 
         await _webhooks.DidNotReceive().WatchedAsync(Arg.Any<Guid>());
-        await _repository.DidNotReceive().UpdateUserMediaStateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<double>(), Arg.Any<double>());
+        await _repository.DidNotReceive().UpdateUserMediaStateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<double>(), Arg.Any<double>(), Arg.Any<DateTime>());
     }
 
     [Fact]
@@ -116,6 +116,50 @@ public class WatchedWebhookTests
     }
 
     [Fact]
+    public async Task A_pausing_ping_holds_the_pause_before_it_is_written_and_hands_the_hold_on()
+    {
+        var session = Session();
+        var held = new PlaybackPauseHold(TimeProvider.System).Reserve(session.Id);
+        _webhooks.HoldPause(session.Id).Returns(held);
+
+        await PingAsync(session.Id, 100, isPaused: true);
+
+        Received.InOrder(() =>
+        {
+            _webhooks.HoldPause(session.Id);
+            _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id && p.IsPaused));
+            _webhooks.PauseChangedAsync(session.Id, true, held);
+        });
+        _webhooks.DidNotReceive().DropPause(Arg.Any<HeldPause>());
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "stopped")]
+    public async Task A_pausing_ping_that_changes_nothing_lets_go_of_its_hold(bool wasPaused, string? ended)
+    {
+        var session = Session(endedAt: ended == null ? null : DateTime.UtcNow);
+        _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id)).Returns(ended == null ? new RecordedPing(wasPaused) : null);
+        var held = new PlaybackPauseHold(TimeProvider.System).Reserve(session.Id);
+        _webhooks.HoldPause(session.Id).Returns(held);
+
+        await PingAsync(session.Id, 100, isPaused: true);
+
+        _webhooks.Received(1).DropPause(held);
+        await _webhooks.DidNotReceive().PauseChangedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<HeldPause?>());
+    }
+
+    [Fact]
+    public async Task A_ping_already_paused_holds_nothing()
+    {
+        var session = Session(paused: true);
+
+        await PingAsync(session.Id, 100, isPaused: true);
+
+        _webhooks.DidNotReceive().HoldPause(Arg.Any<Guid>());
+    }
+
+    [Fact]
     public async Task A_ping_for_a_session_the_sweep_ended_brings_it_back_as_started_and_records_progress()
     {
         var session = Session(endedAt: DateTime.UtcNow.AddMinutes(-6), paused: true);
@@ -125,12 +169,14 @@ public class WatchedWebhookTests
 
         Received.InOrder(() =>
         {
+            _webhooks.HoldPause(session.Id);
+            _repository.ReviveSweptSessionAsync(Arg.Any<StreamPing>());
             _webhooks.StartedAsync(session.Id);
             _webhooks.PauseChangedAsync(session.Id, true);
         });
         await _repository.Received(1).ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id && p.Position == 1800 && p.IsPaused));
         await _repository.DidNotReceive().RecordPingAsync(Arg.Any<StreamPing>());
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1800, Duration);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1800, Duration, Arg.Any<DateTime>());
     }
 
     [Fact]
@@ -157,7 +203,7 @@ public class WatchedWebhookTests
 
         await _webhooks.Received(1).StartedAsync(session.Id);
         await _repository.Received(1).RecordPingAsync(Arg.Any<StreamPing>());
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1800, Duration);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1800, Duration, Arg.Any<DateTime>());
     }
 
     [Fact]
@@ -170,7 +216,7 @@ public class WatchedWebhookTests
         await PingAsync(session.Id, 1810, isPaused: false);
 
         await _repository.Received(1).RecordPingAsync(Arg.Is<StreamPing>(p => p.Position == 1810));
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration, Arg.Any<DateTime>());
         await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
         await _webhooks.DidNotReceive().PauseChangedAsync(Arg.Any<Guid>(), Arg.Any<bool>());
     }
@@ -184,7 +230,7 @@ public class WatchedWebhookTests
         var known = await PingAsync(session.Id, 1800, isPaused: false);
 
         known.Should().BeTrue();
-        await _repository.DidNotReceive().UpdateUserMediaStateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<double>(), Arg.Any<double>());
+        await _repository.DidNotReceive().UpdateUserMediaStateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<double>(), Arg.Any<double>(), Arg.Any<DateTime>());
         await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
     }
 
@@ -214,7 +260,7 @@ public class WatchedWebhookTests
         known.Should().BeFalse();
         await _repository.DidNotReceive().ReviveSweptSessionAsync(Arg.Any<StreamPing>());
         await _repository.DidNotReceive().RecordPingAsync(Arg.Any<StreamPing>());
-        await _repository.DidNotReceive().UpdateUserMediaStateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<double>(), Arg.Any<double>());
+        await _repository.DidNotReceive().UpdateUserMediaStateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<double>(), Arg.Any<double>(), Arg.Any<DateTime>());
         await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
     }
 }

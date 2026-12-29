@@ -79,4 +79,50 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         await _keys.DidNotReceiveWithAnyArgs().ReplaceSecretAsync(default, default);
     }
+
+    [Theory]
+    [InlineData("2027-02-01", "text/plain")]
+    [InlineData("2027-02-01", null)]
+    public async Task A_chunked_body_that_is_not_json_is_refused_and_replaces_nothing(string body, string? contentType)
+    {
+        var id = Guid.NewGuid();
+        using var host = Host();
+        using var client = AdminClient(host);
+
+        using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new ChunkedContent(body, contentType), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await _keys.DidNotReceiveWithAnyArgs().ReplaceSecretAsync(default, default);
+    }
+
+    [Fact]
+    public async Task A_chunked_json_body_is_read()
+    {
+        var id = Guid.NewGuid();
+        var expiry = new DateTime(2027, 2, 1, 23, 59, 59, DateTimeKind.Utc);
+        _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>())
+            .Returns(IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = new ApiKeyVM { Id = id }, Secret = ApiKeyFormat.NewKey() }));
+        using var host = Host();
+        using var client = AdminClient(host);
+
+        using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new ChunkedContent("{\"expiresAt\":\"2027-02-01T23:59:59Z\"}", "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await _keys.Received(1).ReplaceSecretAsync(id, Arg.Is<ReplaceApiKeyRequest?>(r => r != null && r.ExpiresAt == expiry));
+    }
+
+    [Fact]
+    public async Task A_type_named_with_an_empty_body_still_reads_as_no_body()
+    {
+        var id = Guid.NewGuid();
+        _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>())
+            .Returns(IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = new ApiKeyVM { Id = id }, Secret = ApiKeyFormat.NewKey() }));
+        using var host = Host();
+        using var client = AdminClient(host);
+
+        using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new StringContent("", System.Text.Encoding.UTF8, "text/plain"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await _keys.Received(1).ReplaceSecretAsync(id, Arg.Is<ReplaceApiKeyRequest?>(r => r == null));
+    }
 }
