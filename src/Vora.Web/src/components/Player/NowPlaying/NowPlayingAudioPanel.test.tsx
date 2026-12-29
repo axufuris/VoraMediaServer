@@ -111,4 +111,17 @@ describe('NowPlayingAudioPanel', () => {
         expect(screen.getByRole('dialog', { name: 'Audio settings' })).toBeInTheDocument();
         expect(field).toHaveFocus();
     });
+
+    it('leaves an Escape something earlier in the capture phase already claimed', () => {
+        const claim = (e: KeyboardEvent) => { if (e.key === 'Escape') e.preventDefault(); };
+        window.addEventListener('keydown', claim, true);
+        const onMinimize = vi.fn();
+        render(<Screen onMinimize={onMinimize} />);
+
+        fireEvent.keyDown(screen.getByRole('button', { name: '5 minutes' }), { key: 'Escape' });
+        window.removeEventListener('keydown', claim, true);
+
+        expect(screen.getByRole('dialog', { name: 'Audio settings' })).toBeInTheDocument();
+        expect(onMinimize).not.toHaveBeenCalled();
+    });
 });

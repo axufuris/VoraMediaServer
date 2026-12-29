@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { isUnderFullPlayer, modalAbovePlayer } from './playerLayer';
+import { focusStrayedToPlayer, isUnderFullPlayer, modalAbovePlayer } from './playerLayer';
 
 function add(parent: Element, attribute?: string): HTMLDivElement {
     const element = document.createElement('div');
@@ -52,5 +52,19 @@ describe('isUnderFullPlayer', () => {
         expect(isUnderFullPlayer(page)).toBe(true);
         expect(isUnderFullPlayer(add(player))).toBe(false);
         expect(isUnderFullPlayer(add(document.body, 'data-vora-over-player'))).toBe(false);
+    });
+});
+
+describe('focusStrayedToPlayer', () => {
+    it('is true for no focus, the page body, or anything in a player, full size or minimised', () => {
+        expect(focusStrayedToPlayer(null)).toBe(true);
+        expect(focusStrayedToPlayer(document.body)).toBe(true);
+        expect(focusStrayedToPlayer(add(add(document.body, 'data-vora-player')))).toBe(true);
+        expect(focusStrayedToPlayer(add(document.body, 'data-vora-full-player'))).toBe(true);
+    });
+
+    it('is false for an element of the page or of a modal', () => {
+        expect(focusStrayedToPlayer(add(document.body))).toBe(false);
+        expect(focusStrayedToPlayer(add(document.body, 'modal'))).toBe(false);
     });
 });

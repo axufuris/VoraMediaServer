@@ -426,7 +426,7 @@ export default function LiveRadioPlayer() {
             : { background: 'var(--vora-bg-canvas)' };
 
     return (
-        <div ref={playerContainerRef} className={containerClass} style={containerStyle}>
+        <div ref={playerContainerRef} data-vora-player="" className={containerClass} style={containerStyle}>
 
             {/* Music feeds the element into the EQ's Web Audio graph
                 (ensureAudioGraph), and an element can't be taken out of one.

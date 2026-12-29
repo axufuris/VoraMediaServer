@@ -200,6 +200,7 @@ export default function GlobalVideoPlayer() {
         <div
             ref={playerContainerRef}
             tabIndex={-1}
+            data-vora-player=""
             data-vora-full-player={isMinimized ? undefined : ''}
             className={`focus-visible:outline-none! transition-all duration-300 ease-in-out ${isMinimized
                 ? 'fixed bottom-0 left-0 right-0 z-[99999] flex h-24 flex-col vora-glass'

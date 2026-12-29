@@ -46,7 +46,7 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || isTextEntryTarget(e.target)) return;
+            if (e.key !== 'Escape' || e.defaultPrevented || isTextEntryTarget(e.target)) return;
             if (modalAbovePlayer()) return;
             e.preventDefault();
             e.stopPropagation();

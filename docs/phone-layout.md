@@ -19,7 +19,7 @@ Both shells wrap their sidebar in `components/Layout/PhoneNavDrawer.tsx`.
 
 - **Desktop:** the wrapper is `display: contents`, so the sidebar sits in the layout exactly as before.
 - **Phones:** the wrapper is a fixed panel that slides in from the left over a scrim (`z-[150]`, above the header).
-  - It closes on the scrim, on Escape, or when a link inside it is followed.
+  - It closes on the scrim, on Escape, when a link inside it is followed, or when a full-size player covers the page (`usePlayerCoversPage` with a `data-vora-full-player` root drawn), so it never sits open under a player.
   - Other controls inside it, such as Edit Navigation, leave it open.
 
 The open buttons are `md:hidden`:

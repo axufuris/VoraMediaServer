@@ -1,4 +1,6 @@
-import { useEffect, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { usePlayerCoversPage } from '../../contexts/playerCover';
+import { isUnderFullPlayer } from '../../utils/playerLayer';
 
 interface PhoneNavDrawerProps {
     open: boolean;
@@ -7,6 +9,14 @@ interface PhoneNavDrawerProps {
 }
 
 export default function PhoneNavDrawer({ open, onClose, children }: PhoneNavDrawerProps) {
+    const drawerRef = useRef<HTMLDivElement>(null);
+    const playerCoversPage = usePlayerCoversPage();
+
+    useEffect(() => {
+        const drawer = drawerRef.current;
+        if (open && playerCoversPage && drawer && isUnderFullPlayer(drawer)) onClose();
+    }, [open, playerCoversPage, onClose]);
+
     useEffect(() => {
         if (!open) return;
         const closeOnEscape = (e: KeyboardEvent) => {
@@ -33,6 +43,7 @@ export default function PhoneNavDrawer({ open, onClose, children }: PhoneNavDraw
                 />
             )}
             <div
+                ref={drawerRef}
                 data-testid="phone-nav-drawer"
                 data-open={open}
                 onClick={closeOnLink}

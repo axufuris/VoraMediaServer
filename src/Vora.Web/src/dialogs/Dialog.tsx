@@ -26,6 +26,8 @@ const fullscreenElement = (): Element | null => document.fullscreenElement;
 
 const noFullscreenElement = (): Element | null => null;
 
+const interactiveSelector = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]';
+
 export function DialogProvider({ children }: { children: ReactNode }) {
     const [stack, setStack] = useState<DialogState[]>([]);
 
@@ -64,8 +66,10 @@ interface DialogShellProps {
 }
 
 function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
+    const rootRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
     const confirmButtonRef = useRef<HTMLButtonElement>(null);
+    const [opener] = useState(() => document.activeElement);
     const [promptValue, setPromptValue] = useState(
         dialog.kind === 'prompt' ? (dialog.options.defaultValue ?? '') : ''
     );
@@ -90,29 +94,42 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
         onClose();
     }, [dialog, promptValue, onClose]);
 
+    const enterConfirms = useCallback((target: EventTarget | null) => {
+        const root = rootRef.current;
+        if (!(target instanceof Element) || target === document.body) return true;
+        if (!root || !root.contains(target)) return false;
+        if (target === confirmButtonRef.current) return true;
+        if (target === inputRef.current) return target instanceof HTMLInputElement;
+        const interactive = target.closest(interactiveSelector);
+        return interactive === null || !root.contains(interactive);
+    }, []);
+
     useEffect(() => {
         if (!isTop) return;
         const handler = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 e.preventDefault();
                 handleCancel();
-            } else if (e.key === 'Enter' && dialog.kind !== 'prompt') {
-                e.preventDefault();
-                handleConfirm();
+            } else if (e.key === 'Enter') {
+                const target = e.target;
+                const inside = target instanceof Element && rootRef.current?.contains(target) === true;
+                if (enterConfirms(target)) {
+                    e.preventDefault();
+                    handleConfirm();
+                } else if (!inside) {
+                    e.preventDefault();
+                }
             }
         };
         window.addEventListener('keydown', handler, true);
         return () => window.removeEventListener('keydown', handler, true);
-    }, [isTop, dialog.kind, handleCancel, handleConfirm]);
+    }, [isTop, handleCancel, handleConfirm, enterConfirms]);
 
-    useEffect(() => {
-        const opener = document.activeElement;
-        return () => {
-            const focused = document.activeElement;
-            if (focused !== null && focused !== document.body) return;
-            if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
-        };
-    }, []);
+    useEffect(() => () => {
+        const focused = document.activeElement;
+        if (focused !== null && focused !== document.body) return;
+        if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    }, [opener]);
 
     useEffect(() => {
         if (!isTop) return;
@@ -126,6 +143,7 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
 
     return (
         <div
+            ref={rootRef}
             role="dialog"
             aria-modal="true"
             aria-label={dialog.options.title ?? 'Dialog'}
@@ -156,7 +174,6 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
                             value={promptValue}
                             onChange={(e) => setPromptValue(e.target.value)}
                             placeholder={dialog.options.placeholder}
-                            onKeyDown={(e) => { if (e.key === 'Enter') handleConfirm(); }}
                             className="mt-4 w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded px-3 py-2 text-[var(--vora-text-primary)] focus:outline-none focus:border-[var(--vora-accent-500)]"
                         />
                     )

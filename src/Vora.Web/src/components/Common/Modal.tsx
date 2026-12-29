@@ -1,8 +1,6 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react';
-import { isUnderFullPlayer } from '../../utils/playerLayer';
+import { type ReactNode, useRef } from 'react';
 import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
-
-const openModals: string[] = [];
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 export type ModalZIndex = 'z-[200]' | 'z-[210]';
@@ -59,41 +57,15 @@ export function Modal({
 }: ModalProps) {
     const overlayRef = useRef<HTMLDivElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
-    const closeRef = useRef(onClose);
-    const modalId = useId();
     useInertUnderFullPlayer(cardRef, overlayRef, isOpen);
-
-    useEffect(() => {
-        closeRef.current = onClose;
-    }, [onClose]);
-
-    useEffect(() => {
-        if (!isOpen) return;
-        openModals.push(modalId);
-        return () => {
-            openModals.splice(openModals.lastIndexOf(modalId), 1);
-        };
-    }, [isOpen, modalId]);
-
-    useEffect(() => {
-        if (!isOpen || !closeOnEscape) return;
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || e.defaultPrevented) return;
-            if (openModals[openModals.length - 1] !== modalId) return;
-            if (cardRef.current && isUnderFullPlayer(cardRef.current)) return;
-            e.preventDefault();
-            closeRef.current();
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isOpen, closeOnEscape, modalId]);
+    useModalEscape(cardRef, isOpen, onClose, closeOnEscape);
 
     if (!isOpen) return null;
 
     const overlayBg = 'bg-[var(--vora-bg-overlay)]';
     const shadowClass = 'shadow-[var(--vora-shadow-overlay)]';
     const overlayClass = `${position} inset-0 ${zIndex} flex items-start justify-center overflow-y-auto ${overlayBg} backdrop-blur-sm ${overlayPadding}`;
-    const cardClass = `${SURFACE_CLASS[surface]} my-auto rounded-xl border ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
+    const cardClass = `${SURFACE_CLASS[surface]} my-auto rounded-xl border focus-visible:outline-none! ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
 
     return (
         <div

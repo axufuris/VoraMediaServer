@@ -12,7 +12,7 @@ import {
     subtitleSource,
 } from '../../utils/mediaInfo';
 import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
-import { isUnderFullPlayer } from '../../utils/playerLayer';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 // The file-level facts for a movie or episode: where each file lives and what's
 // in it. One dialog for both the video player and the media details page, so
@@ -159,29 +159,12 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
     const titleId = useId();
     const closeRef = useRef<HTMLButtonElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
-
-    const onCloseRef = useRef(onClose);
     const layerRef = useRef<HTMLDivElement>(null);
     useInertUnderFullPlayer(dialogRef, layerRef);
-
-    useEffect(() => {
-        onCloseRef.current = onClose;
-    }, [onClose]);
+    useModalEscape(dialogRef, true, onClose);
 
     useEffect(() => {
         closeRef.current?.focus();
-    }, []);
-
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || e.defaultPrevented) return;
-            if (dialogRef.current && isUnderFullPlayer(dialogRef.current)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            onCloseRef.current();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
     }, []);
 
     return (
@@ -196,7 +179,7 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl p-6"
+                className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl p-6 focus-visible:outline-none!"
                 onClick={e => e.stopPropagation()}
                 style={{
                     background: 'var(--vora-bg-raised)',

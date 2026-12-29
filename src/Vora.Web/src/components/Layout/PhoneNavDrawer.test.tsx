@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Link } from 'react-router-dom';
 import PhoneNavDrawer from './PhoneNavDrawer';
+import { PlayerCoversPageContext } from '../../contexts/playerCover';
 
 const renderDrawer = (open: boolean, onClose = vi.fn()) => {
     render(
@@ -56,6 +57,40 @@ describe('PhoneNavDrawer', () => {
 
         fireEvent.keyDown(window, { key: 'Escape' });
         fireEvent.click(screen.getByRole('link', { name: 'Music' }));
+
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes when a full-size player covers the page, as the guide\'s programme dialog does', () => {
+        const onClose = vi.fn();
+        const drawer = (covered: boolean) => (
+            <MemoryRouter>
+                <PlayerCoversPageContext.Provider value={covered}>
+                    <PhoneNavDrawer open onClose={onClose}>
+                        <nav><Link to="/music">Music</Link></nav>
+                    </PhoneNavDrawer>
+                    {covered && <div data-vora-full-player="" />}
+                </PlayerCoversPageContext.Provider>
+            </MemoryRouter>
+        );
+        const view = render(drawer(false));
+        expect(onClose).not.toHaveBeenCalled();
+
+        view.rerender(drawer(true));
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('stays open while the player is said to cover the page but no full-size player is drawn', () => {
+        const onClose = vi.fn();
+        render(
+            <MemoryRouter>
+                <PlayerCoversPageContext.Provider value>
+                    <PhoneNavDrawer open onClose={onClose}>
+                        <nav><Link to="/admin">Dashboard</Link></nav>
+                    </PhoneNavDrawer>
+                </PlayerCoversPageContext.Provider>
+            </MemoryRouter>
+        );
 
         expect(onClose).not.toHaveBeenCalled();
     });
