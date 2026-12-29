@@ -543,7 +543,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const closePlayer = useCallback(async () => {
         const media = currentMediaRef.current;
         const closingSessionId = sessionId;
-        const { position: finalPos, duration: finalDur } = readPlayback();
+        const { position: finalPos, duration: finalDur, paused: finalPaused } = readPlayback();
         if (media?.playbackContextType === 'Music') flushResume(finalPos);
         const transport = transportRef.current;
         if (transport) {
@@ -566,7 +566,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         linearQueueRef.current = [];
         if (closingSessionId) {
             try {
-                await streamingService.pingSession(closingSessionId, finalPos, finalDur, true, media?.serverId);
+                await streamingService.pingSession(closingSessionId, finalPos, finalDur, finalPaused, media?.serverId);
                 await streamingService.stopSession(closingSessionId, media?.serverId);
             } catch (error) {
                 console.error("Failed to stop session remotely", error);
@@ -828,8 +828,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
         if (sessionId) {
             try {
-                const currentDur = readPlayback().duration;
-                await streamingService.pingSession(sessionId, currentPos, currentDur, true, sourceServerId);
+                const { duration: currentDur, paused: currentPaused } = readPlayback();
+                await streamingService.pingSession(sessionId, currentPos, currentDur, currentPaused, sourceServerId);
                 await streamingService.stopSession(sessionId, sourceServerId);
             } catch (e) { console.error(e); }
         }

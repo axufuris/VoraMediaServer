@@ -69,6 +69,13 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
     const isServerWide = (id: string) => scopes?.find(scope => scope.id === id)?.serverWide ?? false;
 
     const replace = async (key: ApiKey) => {
+        if (key.isExpired) {
+            await dialog.alert({
+                title: 'This key has expired',
+                message: `Edit ${key.name} and set a new expiry first, then replace it. A key replaced now would be refused at once.`
+            });
+            return;
+        }
         const confirmed = await dialog.confirm({
             title: 'Replace this API key?',
             message: `${key.name} gets a new key with the same settings. The old one (${key.prefix}…) stops working at once, so whatever uses it must be given the new one.`,

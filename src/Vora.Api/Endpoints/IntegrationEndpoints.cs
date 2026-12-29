@@ -23,6 +23,7 @@ public static class IntegrationEndpoints
             .Produces(StatusCodes.Status404NotFound);
         keys.MapPost("/{id:guid}/replace", ReplaceKeyAsync).WithName("ReplaceApiKeySecret")
             .Produces<CreatedApiKeyVM>()
+            .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
         keys.MapDelete("/{id:guid}", DeleteKeyAsync).WithName("DeleteApiKey")
             .Produces(StatusCodes.Status204NoContent)

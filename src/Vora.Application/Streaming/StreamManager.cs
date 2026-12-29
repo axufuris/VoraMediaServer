@@ -85,9 +85,7 @@ public class StreamManager : IStreamManager
     {
         var (decision, mediaInfo, client, resolvedMediaId) = await ComputeDecisionAsync(mediaId, deviceId, profileId, access, videoTrackId, audioTrackId, subtitleTrackId, capabilities, mediaPartId, clientAddress);
 
-        var replaced = _playbackWebhooks == null ? [] : await _repository.GetActiveSessionIdsForDeviceAsync(client.Id);
-        await _repository.EndActiveSessionsForDeviceAsync(client.Id);
-        if (_playbackWebhooks != null) await _playbackWebhooks.StoppedAsync(replaced);
+        await EndDeviceSessionsAsync(client.Id);
         var (address, location) = await WhereFromAsync(client, clientAddress);
 
         var selectedPart = mediaInfo.Parts.FirstOrDefault(p => p.Id == decision.SelectedMediaPartId);
@@ -319,7 +317,7 @@ public class StreamManager : IStreamManager
             client.RendersImageSubtitles = capabilities.RendersImageSubtitles;
         }
 
-        if (!preview) await _repository.EndActiveSessionsForDeviceAsync(client.Id);
+        if (!preview) await EndDeviceSessionsAsync(client.Id);
 
         var preferences = profileId.HasValue ? await _repository.GetTrackPreferencesAsync(profileId.Value) : null;
         var settings = await _settingsRepo.GetSettingsAsync();
@@ -394,21 +392,20 @@ public class StreamManager : IStreamManager
     public async Task PingSessionAsync(Guid sessionId, double currentPosition, double duration, bool isPaused)
     {
         var session = await _repository.GetSessionAsync(sessionId);
-        if (session == null || session.EndedAt.HasValue) return;
+        if (session == null) return;
 
         var now = DateTime.UtcNow;
-        if (isPaused) session.TotalPausedDuration += (now - session.LastPingAt).TotalSeconds;
+        var ping = new StreamPing(sessionId, currentPosition, isPaused, now, isPaused ? Math.Max(0, (now - session.LastPingAt).TotalSeconds) : 0);
+        var resumed = false;
+        if (session.EndedAt.HasValue || !await _repository.RecordPingAsync(ping))
+        {
+            if (session.ExtraId.HasValue || !await _repository.ReviveSweptSessionAsync(sessionId) || !await _repository.RecordPingAsync(ping)) return;
+            resumed = true;
+        }
 
         var wasComplete = WatchStateTransition.IsComplete(session.CurrentPosition, duration);
-        var pauseChanged = session.IsPaused != isPaused && !session.ExtraId.HasValue;
-        session.CurrentPosition = currentPosition;
-        session.IsPaused = isPaused;
-        session.LastPingAt = now;
-
         _transcodeService.TouchSession(session.ExtraId ?? session.MediaItemId);
-
-        await _repository.UpdateSessionAsync(session);
-        if (pauseChanged && _playbackWebhooks != null) await _playbackWebhooks.PauseChangedAsync(session.Id, isPaused);
+        await AnnouncePingAsync(session, isPaused, resumed);
 
         // Extras (trailers/featurettes) must not write progress onto the parent
         // media item — otherwise watching a 2-minute trailer marks the movie
@@ -426,6 +423,27 @@ public class StreamManager : IStreamManager
                 await _watchlist.RemoveIfFinishedAsync(session.UserProfileId.Value, session.MediaItemId);
             }
         }
+    }
+
+    private async Task AnnouncePingAsync(StreamSession session, bool isPaused, bool resumed)
+    {
+        if (_playbackWebhooks == null || session.ExtraId.HasValue) return;
+
+        if (resumed)
+        {
+            await _playbackWebhooks.StartedAsync(session.Id);
+            if (isPaused) await _playbackWebhooks.PauseChangedAsync(session.Id, true);
+        }
+        else if (session.IsPaused != isPaused)
+        {
+            await _playbackWebhooks.PauseChangedAsync(session.Id, isPaused);
+        }
+    }
+
+    private async Task EndDeviceSessionsAsync(Guid clientDeviceId)
+    {
+        var ended = await _repository.EndActiveSessionsForDeviceAsync(clientDeviceId);
+        if (_playbackWebhooks != null && ended is { Count: > 0 }) await _playbackWebhooks.StoppedAsync(ended);
     }
 
     public async Task EndDeadSessionsAsync()
@@ -451,9 +469,7 @@ public class StreamManager : IStreamManager
         }
         else if (session != null)
         {
-            var wasPlaying = session.EndedAt == null;
-            session.EndedAt = DateTime.UtcNow;
-            await _repository.UpdateSessionAsync(session);
+            var wasPlaying = await _repository.StopVideoSessionAsync(session.Id);
             if (wasPlaying && _playbackWebhooks != null) await _playbackWebhooks.StoppedAsync([session.Id]);
 
             if (session.UserProfileId.HasValue)

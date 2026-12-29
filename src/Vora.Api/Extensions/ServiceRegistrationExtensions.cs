@@ -109,7 +109,7 @@ public static class ServiceRegistrationExtensions
         builder.Services.AddVoraJsonOptions();
         builder.Services.AddVoraRateLimiting();
         builder.Services.AddVoraHealthChecks();
-        builder.Services.AddProblemDetails();
+        builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = Vora.Api.Endpoints.PublicApiProblems.AddError);
         builder.Services.AddExceptionHandler<VoraGlobalExceptionHandler>();
         builder.Services.AddVoraResponseCompression();
         return builder;
@@ -689,6 +689,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Integrations.IPublicApiManager, Vora.Application.Integrations.PublicApiManager>();
         services.AddScoped<Vora.Application.Integrations.IAddedTitleAnnouncer, Vora.Application.Integrations.AddedTitleAnnouncer>();
         services.AddScoped<Vora.Application.Integrations.IPlaybackWebhooks, Vora.Application.Integrations.PlaybackWebhooks>();
+        services.AddSingleton<Vora.Application.Integrations.IPlaybackPauseHold, Vora.Application.Integrations.PlaybackPauseHold>();
         services.AddSingleton<Vora.Application.Integrations.ISignInFailureWebhooks, Vora.Application.Integrations.SignInFailureWebhooks>();
         services.AddScoped<Vora.Application.Integrations.IOutgoingWebhookManager, Vora.Application.Integrations.OutgoingWebhookManager>();
         services.AddScoped<Vora.Application.Integrations.IOutgoingWebhookRepository, Vora.Infrastructure.Persistence.Repositories.OutgoingWebhookRepository>();

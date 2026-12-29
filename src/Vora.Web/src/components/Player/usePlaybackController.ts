@@ -40,7 +40,7 @@ export interface StreamSelectOptions {
 export function usePlaybackController(engine: PlaybackEngine) {
     const dialog = useDialog();
     const { serverId } = useParams<{ serverId?: string }>();
-    const { currentMedia, isMinimized, sessionId, seek, changeStreams, videoRef, playMedia } = usePlayer();
+    const { currentMedia, isPlaying, isMinimized, sessionId, seek, changeStreams, videoRef, playMedia } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
 
     const flags = useFeatureFlags();
@@ -382,7 +382,7 @@ export function usePlaybackController(engine: PlaybackEngine) {
 
         if (sessionId) {
             try {
-                await streamingService.pingSession(sessionId, currentTime, duration, true, serverId);
+                await streamingService.pingSession(sessionId, currentTime, duration, !isPlaying, serverId);
                 await streamingService.stopSession(sessionId, serverId);
             } catch (e) { console.error(e); }
         }

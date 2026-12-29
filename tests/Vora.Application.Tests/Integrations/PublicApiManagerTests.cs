@@ -161,4 +161,52 @@ public class PublicApiManagerTests
         page.Total.Should().Be(5);
         page.Items.Select(r => r.Title).Should().Equal("Title 1", "Title 2");
     }
+
+    [Theory]
+    [InlineData("movie", ApiMediaType.Movie)]
+    [InlineData("Movie", ApiMediaType.Movie)]
+    [InlineData("show", ApiMediaType.TvShow)]
+    [InlineData("TvShow", ApiMediaType.TvShow)]
+    [InlineData(" series ", ApiMediaType.TvShow)]
+    [InlineData("SEASON", ApiMediaType.Season)]
+    [InlineData("episode", ApiMediaType.Episode)]
+    [InlineData("song", ApiMediaType.Track)]
+    [InlineData("Track", ApiMediaType.Track)]
+    public void A_type_is_read_by_any_of_its_names(string written, ApiMediaType expected)
+    {
+        ApiMediaTypes.Parse(written).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("1")]
+    [InlineData("podcast")]
+    public void An_unknown_type_is_none(string? written)
+    {
+        ApiMediaTypes.Parse(written).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("{\"tmdbId\":438631,\"type\":\"show\"}", "438631", "show")]
+    [InlineData("{\"tmdbId\":\"438631\",\"type\":\"TvShow\"}", "438631", "TvShow")]
+    [InlineData("{\"tmdbId\":null}", "", "")]
+    public void A_request_s_tmdb_id_may_be_a_number_or_a_string(string body, string tmdbId, string type)
+    {
+        var request = System.Text.Json.JsonSerializer.Deserialize<ApiCreateRequest>(body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+
+        request?.TmdbId.Should().Be(tmdbId);
+        request?.Type.Should().Be(type);
+    }
+
+    [Fact]
+    public async Task A_show_may_be_requested_as_TvShow()
+    {
+        _requests.GetAllServersAsync().Returns([]);
+
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = TmdbId, Type = "TvShow" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.NoServer);
+        result.Message.Should().Be("No request server takes shows.");
+    }
 }

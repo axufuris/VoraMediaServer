@@ -21,6 +21,7 @@ import { memoryDetail, memoryHealth, memorySummary } from '../../components/Admi
 import { DynamicRangePill } from '../../components/Media/DynamicRangePill';
 import { classifyDynamicRange, effectiveDynamicRange } from '../../utils/dynamicRange';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
+import { isNotFound } from '../../utils/apiError';
 
 function formatRelative(iso: string): string {
     const diffMs = Date.now() - new Date(iso).getTime();
@@ -275,6 +276,14 @@ export default function DashboardPage() {
         return { tone: 'ok' as const, label: `${enabled} of ${installed} enabled` };
     }, [plugins]);
 
+    const refreshSessions = async () => {
+        try {
+            setSessions(await streamingAdminService.getNowPlaying(serverId));
+        } catch (error) {
+            console.error('Failed to fetch live dashboard data:', error);
+        }
+    };
+
     const handleSessionCommand = async (sessionId: string, command: 'play' | 'pause') => {
         try {
             await streamingAdminService.sendCommand(sessionId, command, undefined, serverId);
@@ -288,9 +297,13 @@ export default function DashboardPage() {
         if (message === null) return;
         try {
             await streamingAdminService.sendCommand(sessionId, 'stop', message, serverId);
-        } catch {
-            await dialog.alert('Failed to terminate stream.');
+        } catch (error) {
+            if (!isNotFound(error)) {
+                await dialog.alert('Failed to terminate stream.');
+                return;
+            }
         }
+        await refreshSessions();
     };
 
     return (

@@ -41,6 +41,7 @@ public class WatchlistOnFinishTests
     {
         var session = new StreamSession { MediaItemId = _mediaId, UserProfileId = _profileId, CurrentPosition = position, ExtraId = extraId };
         _repository.GetSessionAsync(session.Id).Returns(session);
+        _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id)).Returns(true);
         return session;
     }
 

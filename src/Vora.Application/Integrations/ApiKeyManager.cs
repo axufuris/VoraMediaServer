@@ -55,6 +55,7 @@ public class ApiKeyManager(
     public const string KeyIdClaim = "apiKeyId";
     public const string ScopeClaim = "apiScope";
     public const string KeyNameClaim = "apiKeyName";
+    public const string ExpiredReplaceError = "This key has expired; set a new expiry first.";
 
     private static readonly TimeSpan UseRecordedEvery = TimeSpan.FromMinutes(1);
 
@@ -113,11 +114,13 @@ public class ApiKeyManager(
         var key = await keys.GetAsync(id);
         if (key == null) return IntegrationResult<CreatedApiKeyVM>.Missing();
 
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (key.ExpiresAt is { } expires && expires <= now) return IntegrationResult<CreatedApiKeyVM>.Invalid(ExpiredReplaceError);
+
         var secret = ApiKeyFormat.NewKey();
         var oldPrefix = key.Prefix;
         if (!await keys.ReplaceSecretAsync(id, ApiKeyFormat.PrefixOf(secret), ApiKeyFormat.Hash(secret))) return IntegrationResult<CreatedApiKeyVM>.Missing();
 
-        var now = clock.GetUtcNow().UtcDateTime;
         var saved = await keys.GetAsync(id) ?? key;
         logger.LogInformation("API key {Name} ({OldPrefix}…) was replaced by {Prefix}…; the old key no longer works.", LogValue.SingleLine(key.Name), oldPrefix, ApiKeyFormat.PrefixOf(secret));
         return IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = ApiKeyVM.From(saved, now), Secret = secret });

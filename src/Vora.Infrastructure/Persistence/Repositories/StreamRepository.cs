@@ -147,11 +147,42 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
 
     public Task<List<Guid>> EndDeadSessionsAsync() => StreamHistoryProjection.EndDeadSessionsAsync(context);
 
-    public Task<List<Guid>> GetActiveSessionIdsForDeviceAsync(Guid clientDeviceId) =>
-        context.StreamSessions
-            .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null && s.ExtraId == null)
-            .Select(s => s.Id)
+    public async Task<List<Guid>> EndActiveSessionsForDeviceAsync(Guid clientDeviceId)
+    {
+        await EndActiveExtraSessionsForDeviceAsync(clientDeviceId);
+        var now = DateTime.UtcNow;
+        return await context.Database
+            .SqlQuery<Guid>($@"UPDATE ""StreamSessions"" SET ""EndedAt"" = GREATEST({now}, ""LastPingAt"" + interval '1 microsecond') WHERE ""ClientDeviceId"" = {clientDeviceId} AND ""EndedAt"" IS NULL AND ""ExtraId"" IS NULL RETURNING ""Id"" AS ""Value""")
             .ToListAsync();
+    }
+
+    public async Task<bool> StopVideoSessionAsync(Guid sessionId)
+    {
+        var now = DateTime.UtcNow;
+        var wasPlaying = await context.Database
+            .SqlQuery<bool>($@"WITH target AS (SELECT ""Id"", ""EndedAt"" IS NULL AS ""WasPlaying"" FROM ""StreamSessions"" WHERE ""Id"" = {sessionId} AND ""ExtraId"" IS NULL AND (""EndedAt"" IS NULL OR ""EndedAt"" = ""LastPingAt"") FOR UPDATE)
+UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL THEN GREATEST({now}, s.""LastPingAt"" + interval '1 microsecond') ELSE s.""LastPingAt"" + interval '1 microsecond' END FROM target WHERE s.""Id"" = target.""Id"" RETURNING target.""WasPlaying"" AS ""Value""")
+            .ToListAsync();
+        return wasPlaying.Contains(true);
+    }
+
+    public async Task<bool> RecordPingAsync(StreamPing ping) =>
+        await context.StreamSessions
+            .Where(s => s.Id == ping.SessionId && s.EndedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.CurrentPosition, ping.Position)
+                .SetProperty(x => x.IsPaused, ping.IsPaused)
+                .SetProperty(x => x.LastPingAt, ping.At)
+                .SetProperty(x => x.TotalPausedDuration, x => x.TotalPausedDuration + ping.PausedSeconds)) > 0;
+
+    public async Task<bool> ReviveSweptSessionAsync(Guid sessionId) =>
+        await context.StreamSessions
+            .Where(s => s.Id == sessionId
+                && s.ExtraId == null
+                && s.EndedAt != null
+                && s.EndedAt == s.LastPingAt
+                && !context.StreamSessions.Any(later => later.ClientDeviceId == s.ClientDeviceId && later.ExtraId == null && later.Id != s.Id && later.StartedAt > s.StartedAt))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, (DateTime?)null)) > 0;
 
     public async Task<List<PlaybackFacts>> GetPlaybackFactsAsync(IReadOnlyCollection<Guid> sessionIds)
     {
@@ -260,14 +291,6 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             .Select(s => (string?)s.ClientDevice.DeviceType)
             .FirstOrDefaultAsync();
 
-    public async Task EndActiveSessionsForDeviceAsync(Guid clientDeviceId)
-    {
-        await EndActiveExtraSessionsForDeviceAsync(clientDeviceId);
-        await context.StreamSessions
-            .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, DateTime.UtcNow));
-    }
-
     public Task EndActiveExtraSessionsForDeviceAsync(Guid clientDeviceId) =>
         context.StreamSessions
             .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null && s.ExtraId != null)
@@ -275,12 +298,6 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
 
     public Task DeleteSessionAsync(Guid sessionId) =>
         context.StreamSessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync();
-
-    public async Task UpdateSessionAsync(StreamSession session)
-    {
-        context.StreamSessions.Update(session);
-        await context.SaveChangesAsync();
-    }
 
     public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration)
     {

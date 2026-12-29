@@ -122,8 +122,20 @@ describe('a player engine that is not the <video> element', () => {
         await act(() => result.current.player.closePlayer());
 
         expect(transport.stop).toHaveBeenCalled();
-        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 42, 1200, true, undefined);
+        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 42, 1200, false, undefined);
         expect(streamingService.stopSession).toHaveBeenCalledWith('session-1', undefined);
+    });
+
+    it('tells the server on close whether the video was paused', async () => {
+        const { result } = renderPlayer();
+        const { transport, playback } = fakeTransport();
+        playback.paused = true;
+        act(() => { result.current.host.attachTransport(transport); });
+        act(() => result.current.player.playMedia(episode));
+
+        await act(() => result.current.player.closePlayer());
+
+        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 42, 1200, true, undefined);
     });
 
     it('restarts a session from the position it reports', async () => {
@@ -134,6 +146,8 @@ describe('a player engine that is not the <video> element', () => {
 
         await act(() => result.current.player.changeStreams('video', 'audio', 'none'));
 
+        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 42, 1200, false, undefined);
+        expect(streamingService.stopSession).toHaveBeenCalledWith('session-1', undefined);
         expect(streamingService.startSession).toHaveBeenCalledWith('episode', expect.any(String), 42, 'video', 'audio', undefined, undefined);
         expect(result.current.player.currentMedia?.startPosition).toBe(42);
     });

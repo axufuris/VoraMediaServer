@@ -33,4 +33,17 @@ public class StreamCommandManagerTests
 
         await _notifier.DidNotReceiveWithAnyArgs().NotifyStreamCommandAsync(default, default, new StreamCommandMessage("", "", null));
     }
+
+    [Fact]
+    public async Task Stopping_a_stream_that_went_silent_keeps_it_from_coming_back()
+    {
+        var swept = new StreamSession { UserId = Guid.NewGuid(), EndedAt = DateTime.UtcNow.AddMinutes(-1) };
+        _streams.GetSessionAsync(swept.Id).Returns(swept);
+        var manager = new StreamCommandManager(_streams, _notifier);
+
+        (await manager.SendAsync(swept.Id, StreamCommandManager.Stop, null)).Should().BeFalse();
+        (await manager.SendAsync(swept.Id, "pause", null)).Should().BeFalse();
+
+        await _streams.Received(1).StopVideoSessionAsync(swept.Id);
+    }
 }

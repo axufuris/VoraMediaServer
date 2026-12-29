@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Vora.Application.Media;
 
 namespace Vora.Application.Integrations;
@@ -41,6 +42,21 @@ public enum ApiMediaType
     Season,
     Episode,
     Track
+}
+
+public static class ApiMediaTypes
+{
+    public const string Accepted = "movie, show (or tvshow, tv, series), season, episode, track (or song)";
+
+    public static ApiMediaType? Parse(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "movie" or "movies" => ApiMediaType.Movie,
+        "show" or "shows" or "tvshow" or "tvshows" or "tv" or "series" => ApiMediaType.TvShow,
+        "season" or "seasons" => ApiMediaType.Season,
+        "episode" or "episodes" => ApiMediaType.Episode,
+        "track" or "tracks" or "song" or "songs" => ApiMediaType.Track,
+        _ => null
+    };
 }
 
 public class ApiMediaVM
@@ -162,7 +178,6 @@ public class ApiProfileVM
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public Guid AccountId { get; set; }
     public string AccountName { get; set; } = string.Empty;
 }
 
@@ -199,7 +214,10 @@ public class ApiRequestVM
 
 public class ApiCreateRequest
 {
+    [JsonConverter(typeof(StringOrNumberJsonConverter))]
     public string TmdbId { get; set; } = string.Empty;
+
+    [JsonConverter(typeof(StringOrNumberJsonConverter))]
     public string Type { get; set; } = string.Empty;
 }
 

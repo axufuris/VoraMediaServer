@@ -336,6 +336,33 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         expect(modal.queryByText(/This profile is on the admin's account/)).not.toBeInTheDocument();
     });
 
+    it('warns that requests can show hidden titles when the profile has library or rating limits', async () => {
+        const limited: UserVM[] = [
+            { ...users[0], profiles: [{ ...profile('p-kids', 'Kids', false), allowedMovieRatings: ['G', 'PG'] }, profile('p-family', 'Family', true)] },
+            { ...users[1], hasAllLibraryAccess: false, allowedLibraryIds: ['lib-1'], id: 'u-guest', isAdmin: false, profiles: [profile('p-visitor', 'Visitor', true)] },
+            users[1]
+        ];
+        mocks.getAllUsers.mockResolvedValue(limited);
+        renderTab();
+
+        const modal = within(await openCreate());
+        const warning = /A request through this key can still show that a title is on the server/;
+        fireEvent.change(modal.getByLabelText(/^Acts as/), { target: { value: 'p-kids' } });
+        expect(modal.queryByText(warning)).not.toBeInTheDocument();
+
+        fireEvent.click(modal.getByRole('checkbox', { name: 'Make requests' }));
+        expect(modal.getByText(warning)).toBeInTheDocument();
+
+        fireEvent.change(modal.getByLabelText(/^Acts as/), { target: { value: 'p-family' } });
+        expect(modal.queryByText(warning)).not.toBeInTheDocument();
+
+        fireEvent.change(modal.getByLabelText(/^Acts as/), { target: { value: 'p-visitor' } });
+        expect(modal.getByText(warning)).toBeInTheDocument();
+
+        fireEvent.click(modal.getByRole('checkbox', { name: 'Make requests' }));
+        expect(modal.queryByText(warning)).not.toBeInTheDocument();
+    });
+
     it('says a reverse proxy has to be named for the allowed networks to see the real address', async () => {
         renderTab();
 
@@ -379,6 +406,16 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         expect(shown.getByRole('heading', { name: 'API key replaced' })).toBeInTheDocument();
         expect(shown.getByDisplayValue(SECRET)).toBeInTheDocument();
         expect(shown.getByText(/The old key no longer works/)).toBeInTheDocument();
+    });
+
+    it('asks for a new expiry instead of replacing an expired key', async () => {
+        renderTab('/admin/server/s1/external-connections/api-keys');
+
+        fireEvent.click(within(await screen.findByRole('listitem', { name: 'Old script' })).getByRole('button', { name: 'Replace Old script' }));
+
+        await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith(expect.objectContaining({ title: 'This key has expired' })));
+        expect(mocks.confirm).not.toHaveBeenCalled();
+        expect(mocks.replaceApiKey).not.toHaveBeenCalled();
     });
 
     it('fills its buttons on keyboard focus instead of drawing a ring', async () => {

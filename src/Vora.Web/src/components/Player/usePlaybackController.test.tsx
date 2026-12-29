@@ -247,10 +247,28 @@ describe('the playback controller', () => {
 
         await act(() => view.result.current.playNext(next));
 
-        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 2690, 2700, true, undefined);
+        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 2690, 2700, false, undefined);
         expect(streamingService.stopSession).toHaveBeenCalledWith('session-1', undefined);
         expect(streamingService.startSession).toHaveBeenCalledWith('episode-2', expect.any(String), 0, undefined, undefined, undefined, undefined);
         expect(state.player.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'episode-2', sessionId: 'session-2', startPosition: 0 }));
+    });
+
+    it('tells the server the video was paused when Play Next is picked while paused', async () => {
+        const { engine } = fakeEngine('desktop', true);
+        const state = playerState(episode);
+        state.player.isPlaying = false;
+        vi.mocked(streamingService.startSession).mockResolvedValue({
+            sessionId: 'session-2', streamUrl: '/api/streaming/play/session-2?t=signed', videoTrackId: 'video-2', audioTrackId: 'audio-2',
+            subtitleTrackId: null, strategy: 'DirectPlay', videoStrategy: 'DirectPlay', audioStrategy: 'DirectPlay', subtitleStrategy: null,
+            videoCodec: 'hevc', audioCodec: 'eac3', targetAudioChannels: 6, container: 'mkv', bandwidthKbps: 0,
+        });
+        const view = renderController(engine, state);
+        view.at(2690);
+        const next: UpNextItemVM = { id: 'episode-2', title: 'Second', type: 'Episode', seasonNumber: 1, episodeNumber: 2, tvShowTitle: 'The Show' };
+
+        await act(() => view.result.current.playNext(next));
+
+        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 2690, 2700, true, undefined);
     });
 
     it('switches audio inside the file when the engine can, without a new session', async () => {

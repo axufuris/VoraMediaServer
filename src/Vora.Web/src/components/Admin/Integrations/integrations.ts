@@ -126,6 +126,23 @@ export function isAdminAccountProfile(users: UserVM[], profileId: string): boole
     return users.some(user => user.isAdmin && user.profiles.some(profile => profile.id === profileId));
 }
 
+export const REQUESTS_WRITE_SCOPE = 'requests:write';
+
+export function isLimitedProfile(users: UserVM[], profileId: string): boolean {
+    if (!profileId) return false;
+    for (const user of users) {
+        const profile = user.profiles.find(candidate => candidate.id === profileId);
+        if (!profile) continue;
+        return !user.hasAllLibraryAccess
+            || !profile.hasAllLibraryAccess
+            || profile.blockUnratedContent
+            || profile.allowedMovieRatings.length > 0
+            || profile.allowedTvRatings.length > 0
+            || profile.allowedMusicRatings.length > 0;
+    }
+    return false;
+}
+
 export function saveFile(blob: Blob, fileName: string) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

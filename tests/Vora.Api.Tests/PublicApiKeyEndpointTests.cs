@@ -210,6 +210,7 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.EnumerateArray().Should().Contain(p => p.GetProperty("accountName").GetString() == "Andy");
+        json.RootElement.EnumerateArray().Select(p => p.TryGetProperty("accountId", out var accountId) ? accountId.ToString() : null).Should().OnlyContain(accountId => accountId == null);
     }
 
     [Fact]
@@ -240,5 +241,43 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.GetProperty("outcome").GetString().Should().Be("Invalid");
+    }
+
+    [Fact]
+    public async Task A_request_may_send_its_tmdb_id_as_a_number()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":438631,\"type\":\"Movie\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().NotBe(HttpStatusCode.BadRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        json.RootElement.GetProperty("outcome").GetString().Should().NotBe("Invalid");
+    }
+
+    [Fact]
+    public async Task A_body_that_cannot_be_read_is_answered_400_with_an_error()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":[438631]}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ErrorAsync(response)).Should().Be(Vora.Api.Endpoints.PublicApiProblems.UnreadableRequest);
+    }
+
+    [Fact]
+    public async Task A_type_is_read_by_any_of_its_names_and_an_unknown_one_is_answered_400()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var show = await client.GetAsync("/api/v1/items/recently-added?type=show", TestContext.Current.CancellationToken);
+        using var tvShow = await client.GetAsync("/api/v1/items/recently-added?type=TvShow", TestContext.Current.CancellationToken);
+        using var unknown = await client.GetAsync("/api/v1/items/recently-added?type=podcast", TestContext.Current.CancellationToken);
+
+        show.StatusCode.Should().Be(HttpStatusCode.OK);
+        tvShow.StatusCode.Should().Be(HttpStatusCode.OK);
+        unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ErrorAsync(unknown)).Should().StartWith("type is one of movie");
     }
 }

@@ -261,10 +261,10 @@ public class PublicApiManager(
     private static ApiCreateRequestResultVM Refused(ApiRequestOutcome outcome, string message) =>
         new() { Outcome = outcome, Message = message };
 
-    private static string? NormalizedType(string? type) => type?.Trim().ToLowerInvariant() switch
+    private static string? NormalizedType(string? type) => ApiMediaTypes.Parse(type) switch
     {
-        "movie" => MovieType,
-        "show" or "tv" or "tvshow" or "series" => ShowType,
+        ApiMediaType.Movie => MovieType,
+        ApiMediaType.TvShow => ShowType,
         _ => null
     };
 

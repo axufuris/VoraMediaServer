@@ -297,4 +297,23 @@ public class ApiKeyManagerTests
         await _keys.DidNotReceive().UpdateAsync(Arg.Any<ApiKey>());
         (await _manager.ReplaceSecretAsync(Guid.NewGuid())).NotFound.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task An_expired_key_is_not_replaced_until_it_has_a_new_expiry()
+    {
+        var key = StoredKey(ApiKeyFormat.NewKey(), k => k.ExpiresAt = _clock.Now.UtcDateTime.AddMinutes(-1));
+        _keys.GetAsync(key.Id).Returns(key);
+
+        var refused = await _manager.ReplaceSecretAsync(key.Id);
+
+        refused.Value.Should().BeNull();
+        refused.NotFound.Should().BeFalse();
+        refused.Error.Should().Be(ApiKeyManager.ExpiredReplaceError);
+        await _keys.DidNotReceive().ReplaceSecretAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>());
+
+        key.ExpiresAt = _clock.Now.UtcDateTime.AddDays(30);
+        _keys.ReplaceSecretAsync(key.Id, Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+
+        (await _manager.ReplaceSecretAsync(key.Id)).Value.Should().NotBeNull();
+    }
 }

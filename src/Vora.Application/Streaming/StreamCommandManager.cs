@@ -16,7 +16,12 @@ public class StreamCommandManager(IStreamRepository streams, IClientNotifier not
     public async Task<bool> SendAsync(Guid sessionId, string command, string? message)
     {
         var session = await streams.GetSessionAsync(sessionId);
-        if (session == null || session.EndedAt != null) return false;
+        if (session == null) return false;
+        if (session.EndedAt != null)
+        {
+            if (command == Stop && session.ExtraId == null) await streams.StopVideoSessionAsync(sessionId);
+            return false;
+        }
 
         await notifier.NotifyStreamCommandAsync(session.UserId, session.UserProfileId, new StreamCommandMessage(sessionId.ToString(), command, message));
         return true;
