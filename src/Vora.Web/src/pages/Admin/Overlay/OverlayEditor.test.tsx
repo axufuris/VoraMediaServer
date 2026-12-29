@@ -160,8 +160,8 @@ describe('the overlay editor', () => {
         it.each([
             ['Movie', 'Shown when the movie has audio in two or more languages. Commentary tracks don\'t count.'],
             ['Episode', 'Shown when the episode has audio in two or more languages. Commentary tracks don\'t count.'],
-            ['Season', 'Shown when every episode of the season has audio in two or more languages. Episodes Vora hasn\'t checked yet, or that are missing, are left out. Commentary tracks don\'t count.'],
-            ['TvShow', 'Shown when at least one season qualifies: every episode in it has audio in two or more languages. Specials don\'t count, and neither do commentary tracks.'],
+            ['Season', 'Shown when every episode of the season whose audio languages are known has two or more. Episodes not analyzed yet, with untagged audio, or missing are left out. Commentary tracks don\'t count.'],
+            ['TvShow', 'Shown when any season (Specials aside) has the tag.'],
         ])('says when the %s canvas draws it', async (value, hint) => {
             renderEditor();
             await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
