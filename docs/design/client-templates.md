@@ -8,6 +8,25 @@ Sharing one registry between admin and client surfaces seems tempting but produc
 
 Plugins can ship both — a single plugin can drop manifests into `Themes/<id>/` (admin) and `Templates/<id>/` (client). The bundle loader scans both folders.
 
+## Where custom templates live
+
+`ClientTemplateBundleLoader` reads two folders, in this order; the first one that holds an id wins:
+
+1. `StorageRoots.Templates`: `StoragePaths__Templates` when set, else `templates/` beside the other data folders (`/app/data/templates` in Docker). Put custom templates here. It is inside the data volume, so a container update keeps them.
+2. `Templates/` in the app folder, for templates placed there before the data folder was read. In Docker an update wipes it.
+
+`POST /api/admin/templates/rescan` reads both again and tells every client.
+
+## What the server checks
+
+`TemplateManifestValidator` rejects a manifest, with the reason in the log, when: the id has anything but letters, numbers, dots, dashes and underscores; `extends` is not a built-in client template; `tokens.colors` is missing; a `colors` or `misc` value is not `#hex`, `rgb(r, g, b)` or `rgba(r, g, b, a)` (the forms every client can read); a `radii` value is not `0`, `px` or `rem`; or any token is not text.
+
+A template may leave tokens out. The missing ones come from the built-in template named in `extends`, or from Vora Cinema when there is none, never from the template that was showing before. Only a template with `extends` also takes its parent's backgrounds and layout flags. The web does this in `theme/completeManifest.ts`; each native client does the same for the tokens it reads.
+
+## Revision
+
+`TemplateMetaVM.Revision` and `ActiveTemplateVM.Revision` are a hash of the manifest and its asset files (`TemplateRevision`), `null` for built-ins. It changes with every edit, unlike `version`, which the author types. The web keeps a downloaded manifest under server + id + revision, so an edited template shows without a reload.
+
 ## Manifest
 
 Reuse `Vora.Web/src/theme/types.ts`'s `ThemeManifest` unchanged. Two additions to `ThemeBackgrounds` so templates can paint surfaces that admin themes don't need:
@@ -26,7 +45,7 @@ Backwards-compatible — both new fields are optional, existing admin manifests 
 - `--vora-bg-player-scrim-image`
 - `--vora-bg-login-canvas-image`
 
-Both consumed by component-local CSS in the player chrome and the auth pages.
+`loginCanvas` is drawn by the `[data-vora-client][data-vora-surface="login"]` rule in `styles/tokens.css` (the sign-in pages and the profile picker). `playerScrim` is written but nothing draws it yet, and no built-in template sets it. The canvas picture comes from the `[data-vora-client]` rule: never put an inline `background` on an element with that attribute, because the shorthand clears the picture (`completeManifest.test.ts` checks the four wrappers).
 
 ## Backend
 

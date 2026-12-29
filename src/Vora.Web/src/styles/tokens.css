@@ -263,6 +263,15 @@
     -moz-osx-font-smoothing: grayscale;
 }
 
+[data-vora-client][data-vora-surface="login"] {
+    background-image:
+        linear-gradient(var(--vora-bg-login-canvas-image-tint), var(--vora-bg-login-canvas-image-tint)),
+        var(--vora-bg-login-canvas-image);
+    background-size: var(--vora-bg-login-canvas-image-size);
+    background-position: var(--vora-bg-login-canvas-image-position);
+    background-blend-mode: var(--vora-bg-login-canvas-image-blend);
+}
+
 [data-vora-client] *:focus-visible {
     outline: 2px solid var(--vora-accent-500);
     outline-offset: 2px;

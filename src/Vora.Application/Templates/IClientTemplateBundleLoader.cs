@@ -20,14 +20,14 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
         "vora-aurora"
     };
 
-    private readonly string _bundlesRootPath;
+    private readonly IReadOnlyList<string> _bundleRootPaths;
     private readonly ILogger<ClientTemplateBundleLoader> _logger;
     private readonly object _lock = new();
     private Dictionary<string, TemplateBundle> _bundles = new(StringComparer.Ordinal);
 
-    public ClientTemplateBundleLoader(string bundlesRootPath, ILogger<ClientTemplateBundleLoader> logger)
+    public ClientTemplateBundleLoader(IReadOnlyList<string> bundleRootPaths, ILogger<ClientTemplateBundleLoader> logger)
     {
-        _bundlesRootPath = bundlesRootPath;
+        _bundleRootPaths = bundleRootPaths;
         _logger = logger;
         Refresh();
     }
@@ -52,13 +52,7 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
     {
         var loaded = new Dictionary<string, TemplateBundle>(StringComparer.Ordinal);
 
-        if (!Directory.Exists(_bundlesRootPath))
-        {
-            lock (_lock) { _bundles = loaded; }
-            return 0;
-        }
-
-        foreach (var dir in Directory.GetDirectories(_bundlesRootPath))
+        foreach (var dir in BundleFolders())
         {
             var folderName = Path.GetFileName(dir);
             var manifestPath = Path.Combine(dir, "manifest.json");
@@ -93,6 +87,29 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
         return loaded.Count;
     }
 
+    private IEnumerable<string> BundleFolders()
+    {
+        foreach (var root in _bundleRootPaths)
+        {
+            string[] folders;
+            try
+            {
+                if (!Directory.Exists(root)) continue;
+                folders = Directory.GetDirectories(root);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Could not read the client templates folder {Folder}", root);
+                continue;
+            }
+
+            foreach (var folder in folders.Order(StringComparer.Ordinal))
+            {
+                yield return folder;
+            }
+        }
+    }
+
     private static TemplateBundle? ParseAndValidate(string rawJson, string bundlePath, string folderName, ILogger logger)
     {
         using var doc = JsonDocument.Parse(rawJson);
@@ -118,10 +135,8 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
             return Reject(folderName, $"id '{id}' is reserved for built-in templates", logger);
         }
 
-        if (!root.TryGetProperty("tokens", out var tokens) || tokens.ValueKind != JsonValueKind.Object)
-        {
-            return Reject(folderName, "missing or invalid 'tokens' block", logger);
-        }
+        var problem = TemplateManifestValidator.FindProblem(root, ReservedIds);
+        if (problem != null) return Reject(folderName, problem, logger);
 
         return new TemplateBundle
         {
@@ -133,6 +148,7 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
             PreviewRelativePath = TryGetString(root, "preview"),
             BundlePath = bundlePath,
             RawManifestJson = rawJson,
+            Revision = TemplateRevision.Compute(rawJson, bundlePath),
         };
     }
 

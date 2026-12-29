@@ -30,7 +30,7 @@ export default class PageErrorBoundary extends Component<PageErrorBoundaryProps,
     render() {
         if (!this.state.failed) return this.props.children;
         return (
-            <div data-vora-client="" className="fixed inset-0 z-[200] flex items-center justify-center" style={{ background: 'var(--vora-bg-canvas)' }}>
+            <div data-vora-client="" className="fixed inset-0 z-[200] flex items-center justify-center">
                 <EmptyState
                     title="This page couldn't be shown"
                     description="Vora may have been updated since this tab opened. Reloading picks up the new version."

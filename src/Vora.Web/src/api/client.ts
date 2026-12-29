@@ -131,6 +131,10 @@ function requestToken(server: VoraServer | undefined): string | null {
     return token === 'undefined' || token === 'null' ? null : token;
 }
 
+export function apiBaseUrlForServer(serverId?: string): string {
+    return resolveClient(serverId).baseUrl;
+}
+
 export function profileIdForServer(serverId?: string): string | null {
     const { server } = resolveClient(serverId);
     return getProfileIdFromToken(requestToken(server)) ?? (server?.profileId || null);

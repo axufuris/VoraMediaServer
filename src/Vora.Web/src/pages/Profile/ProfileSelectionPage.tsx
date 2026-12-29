@@ -228,8 +228,8 @@ export default function ProfileSelectionPage() {
         return (
             <div
                 data-vora-client=""
+                data-vora-surface="login"
                 className="min-h-screen flex items-center justify-center"
-                style={{ background: 'var(--vora-bg-canvas)' }}
             >
                 <div className="text-xl" style={{ color: 'var(--vora-text-muted)' }}>Loading profiles…</div>
             </div>
@@ -239,8 +239,9 @@ export default function ProfileSelectionPage() {
     return (
         <div
             data-vora-client=""
+            data-vora-surface="login"
             className="relative min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden"
-            style={{ background: 'var(--vora-bg-canvas)', color: 'var(--vora-text-primary)' }}
+            style={{ color: 'var(--vora-text-primary)' }}
         >
             <div
                 aria-hidden="true"

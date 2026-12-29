@@ -10,4 +10,5 @@ public class TemplateBundle
     public string? PreviewRelativePath { get; init; }
     public required string BundlePath { get; init; }
     public required string RawManifestJson { get; init; }
+    public required string Revision { get; init; }
 }

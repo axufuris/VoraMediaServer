@@ -365,7 +365,7 @@ export default function MainLayout() {
         <div
             data-vora-client=""
             className={`flex h-screen overflow-hidden max-md:h-dvh transition-all duration-300 ${currentMedia && isMinimized ? 'pb-24' : ''}`}
-            style={{ background: 'var(--vora-bg-canvas)', color: 'var(--vora-text-primary)' }}
+            style={{ color: 'var(--vora-text-primary)' }}
         >
             <MediaItemMenuProvider>
 

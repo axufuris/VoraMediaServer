@@ -14,6 +14,8 @@ public static class StorageRoots
 
     public static string AudioFingerprints(StoragePathsOptions paths) => AudioFingerprints(paths, AppContext.BaseDirectory);
 
+    public static string Templates(StoragePathsOptions paths) => Templates(paths, AppContext.BaseDirectory);
+
     public static string EpgCache(StoragePathsOptions paths) => EpgCache(paths, AppContext.BaseDirectory);
 
     public static string IptvDvr(StoragePathsOptions paths, string? configuredInSettings) =>
@@ -47,6 +49,9 @@ public static class StorageRoots
     internal static string AudioFingerprints(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.AudioFingerprints) ?? InDataFolder(paths, appFolder, "audiofingerprints");
 
+    internal static string Templates(StoragePathsOptions paths, string appFolder) =>
+        Configured(paths.Templates) ?? InDataFolder(paths, appFolder, "templates");
+
     internal static string EpgCache(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.EpgCache) ?? InDataFolder(paths, appFolder, Path.Combine("iptv", "epg_cache"));
 
@@ -74,6 +79,7 @@ public static class StorageRoots
         (nameof(StoragePathsOptions.OriginalArtworkCache), OriginalArtworkCache(paths, appFolder)),
         (nameof(StoragePathsOptions.UserImages), UserImages(paths, appFolder)),
         (nameof(StoragePathsOptions.Plugins), Plugins(paths, appFolder)),
+        (nameof(StoragePathsOptions.Templates), Templates(paths, appFolder)),
         (nameof(StoragePathsOptions.EpgCache), EpgCache(paths, appFolder)),
         (nameof(StoragePathsOptions.IptvDvr), IptvDvr(paths, dvrFolderInSettings, appFolder)),
         (nameof(StoragePathsOptions.VideoThumbnails), VideoThumbnails(paths, appFolder)),
@@ -91,7 +97,8 @@ public static class StorageRoots
         string?[] besideOneAnother =
         [
             paths.CustomArtwork, paths.OriginalArtworkCache, paths.UserImages, paths.Plugins, paths.Subtitles,
-            paths.VideoThumbnails, paths.Backups, paths.Logs, paths.DataProtection, paths.Metadata, paths.AudioFingerprints
+            paths.VideoThumbnails, paths.Backups, paths.Logs, paths.DataProtection, paths.Metadata, paths.AudioFingerprints,
+            paths.Templates
         ];
 
         foreach (var path in besideOneAnother)

@@ -18,7 +18,8 @@ internal sealed record ServerLayout(string AppFolder, string DataRoot)
         ("EpgCache", @"iptv\epg_cache"),
         ("IptvDvr", @"iptv\dvr"),
         ("Metadata", "metadata"),
-        ("AudioFingerprints", "audiofingerprints")
+        ("AudioFingerprints", "audiofingerprints"),
+        ("Templates", "templates")
     ];
 
     public static string DefaultDataRoot =>

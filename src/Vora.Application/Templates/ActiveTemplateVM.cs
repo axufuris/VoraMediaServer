@@ -11,6 +11,7 @@ public enum ActiveTemplateSource
 public class ActiveTemplateVM
 {
     public string TemplateId { get; init; } = string.Empty;
+    public string? Revision { get; init; }
     public ActiveTemplateSource Source { get; init; }
     public TemplateScheduleVM? Schedule { get; init; }
 }
