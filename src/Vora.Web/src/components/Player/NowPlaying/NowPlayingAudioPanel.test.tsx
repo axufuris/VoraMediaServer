@@ -48,6 +48,25 @@ describe('NowPlayingAudioPill', () => {
 });
 
 describe('NowPlayingAudioPanel', () => {
+    it('closes on one Escape and leaves the held repeats to no one, so the screen stays full size', () => {
+        const onMinimize = vi.fn();
+        render(<Screen onMinimize={onMinimize} />);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+        expect(onMinimize).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(onMinimize).toHaveBeenCalledOnce();
+    });
+
+    it('stays open on a held Escape that began before it took the key', () => {
+        render(<Screen onMinimize={vi.fn()} />);
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+        expect(screen.getByRole('dialog', { name: 'Audio settings' })).toBeInTheDocument();
+    });
+
     it('takes focus when it opens and closes on Escape wherever focus is, handing focus to its pill', () => {
         const onMinimize = vi.fn();
         render(<Screen onMinimize={onMinimize} />);

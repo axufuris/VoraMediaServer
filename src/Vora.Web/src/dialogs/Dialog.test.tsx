@@ -295,7 +295,7 @@ describe('Dialog system', () => {
         act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
         const dialog = screen.getByRole('dialog');
         expect(player).not.toContainElement(dialog);
-        expect(dialog.parentElement).toBe(document.body);
+        expect(document.body).toContainElement(dialog);
 
         fullscreenElement = player;
         act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
@@ -667,6 +667,181 @@ describe('Dialog system', () => {
 
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(opener).toHaveFocus();
+    });
+
+    it('keeps a prompt, its text, its focus and its opener as the page goes in and out of fullscreen', async () => {
+        const player = document.createElement('div');
+        document.body.appendChild(player);
+        let fullscreenElement: Element | null = null;
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+        const results: (string | null)[] = [];
+        render(
+            <DialogProvider>
+                <PromptButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+        const opener = screen.getByText('Open Prompt');
+
+        await userEvent.click(opener);
+        const dialog = screen.getByRole('dialog');
+        const field = screen.getByDisplayValue('preset');
+        await userEvent.type(field, ' and more');
+
+        fullscreenElement = player;
+        act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
+        expect(screen.getByRole('dialog')).toBe(dialog);
+        expect(player).toContainElement(dialog);
+        expect(field).toHaveValue('preset and more');
+        expect(field).toHaveFocus();
+
+        fullscreenElement = null;
+        act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
+        expect(screen.getByRole('dialog')).toBe(dialog);
+        expect(player).not.toContainElement(dialog);
+        expect(field).toHaveFocus();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await act(async () => { });
+        expect(results).toEqual([null]);
+        expect(opener).toHaveFocus();
+
+        Reflect.deleteProperty(document, 'fullscreenElement');
+        player.remove();
+    });
+
+    it.each(['iframe', 'video'] as const)('opens in the page over a fullscreen %s, which shows nothing else, and leaves fullscreen so it is seen', async (tag) => {
+        const media = document.createElement(tag);
+        document.body.appendChild(media);
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => media });
+        const exitFullscreen = vi.fn(() => Promise.resolve());
+        Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen });
+        render(
+            <DialogProvider>
+                <AlertButton />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Alert'));
+        const dialog = screen.getByRole('dialog');
+        expect(media).not.toContainElement(dialog);
+        expect(document.body).toContainElement(dialog);
+        expect(exitFullscreen).toHaveBeenCalledOnce();
+
+        Reflect.deleteProperty(document, 'exitFullscreen');
+        Reflect.deleteProperty(document, 'fullscreenElement');
+        media.remove();
+    });
+
+    it('leaves the Enter that ends a Safari composition to the input method (keyCode 229)', async () => {
+        const results: (string | null)[] = [];
+        render(
+            <DialogProvider>
+                <PromptButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Prompt'));
+        const field = screen.getByDisplayValue('preset');
+        expect(fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })).toBe(true);
+        await act(async () => { });
+        expect(results).toEqual([]);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('swallows a held Enter only until a fresh Enter, so holding Enter in a note keeps adding lines', async () => {
+        const results: (string | null)[] = [];
+        function NoteButton() {
+            const dialog = useDialog();
+            return <button onClick={async () => results.push(await dialog.prompt({ message: 'Note', multiline: true }))}>Open Note</button>;
+        }
+        render(
+            <DialogProvider>
+                <NoteButton />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Note'));
+        const note = screen.getByRole('textbox');
+        expect(fireEvent.keyDown(note, { key: 'Enter', repeat: true })).toBe(false);
+        expect(fireEvent.keyDown(note, { key: 'Enter' })).toBe(true);
+        expect(fireEvent.keyDown(note, { key: 'Enter', repeat: true })).toBe(true);
+        expect(fireEvent.keyDown(note, { key: 'Enter', repeat: true })).toBe(true);
+        await act(async () => { });
+        expect(results).toEqual([]);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('closes one layer per Escape, so a held Escape closes the dialog and leaves the page modal under it open', async () => {
+        const closeModal = vi.fn();
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <Modal isOpen onClose={closeModal}>
+                    <ConfirmButton onResult={v => results.push(v)} />
+                </Modal>
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Confirm'));
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+        expect(screen.getByText('Delete it?')).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await act(async () => { });
+        expect(results).toEqual([false]);
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+        expect(closeModal).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(closeModal).toHaveBeenCalledOnce();
+    });
+
+    it('gives focus to the nearest focusable layer it opened in when a modal closes and alerts in one go', async () => {
+        function Player() {
+            const dialog = useDialog();
+            const [open, setOpen] = useState(true);
+            return (
+                <div data-testid="player" tabIndex={-1}>
+                    <Modal isOpen={open} onClose={() => setOpen(false)}>
+                        <button onClick={async () => { setOpen(false); await dialog.alert('Scheduled.'); }}>Schedule</button>
+                    </Modal>
+                </div>
+            );
+        }
+        render(
+            <DialogProvider>
+                <Player />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+        expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus();
+        await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+        await act(async () => { });
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.getByTestId('player')).toHaveFocus();
+    });
+
+    it('closes only the dialog that asked to close', async () => {
+        function TwoAlerts() {
+            const dialog = useDialog();
+            return <button onClick={() => { void dialog.alert('First'); void dialog.alert('Second'); }}>Open Both</button>;
+        }
+        render(
+            <DialogProvider>
+                <TwoAlerts />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Both'));
+        const [first] = screen.getAllByRole('dialog');
+        fireEvent.click(first);
+        await act(async () => { });
+
+        expect(screen.queryByText('First')).toBeNull();
+        expect(screen.getByText('Second')).toBeInTheDocument();
     });
 
     it('focuses its buttons as a fill inside its own portal scope, outside the client and admin wrappers', async () => {

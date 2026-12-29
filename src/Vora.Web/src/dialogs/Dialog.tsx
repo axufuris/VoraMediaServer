@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DialogContext, type AlertOptions, type ConfirmOptions, type PromptOptions, type DialogApi } from './useDialog';
 import { keepTabInside } from '../utils/focusTrap';
-import { returnFocusTo } from '../hooks/useModalFocus';
+import { focusOriginOf, returnFocusTo, type FocusOrigin } from '../hooks/useModalFocus';
 
-type DialogState = { id: number } & (
+type DialogState = { id: number; origin: FocusOrigin } & (
     | { kind: 'alert'; options: AlertOptions; resolve: () => void }
     | { kind: 'confirm'; options: ConfirmOptions; resolve: (value: boolean) => void }
     | { kind: 'prompt'; options: PromptOptions; resolve: (value: string | null) => void });
@@ -13,8 +13,15 @@ type DialogState = { id: number } & (
 interface FocusHandoff {
     id: number;
     root: Element | null;
-    opener: Element | null;
+    origin: FocusOrigin;
 }
+
+const imeProcessingKeyCode = 229;
+
+const isComposing = (e: KeyboardEvent): boolean => e.isComposing || e.keyCode === imeProcessingKeyCode;
+
+const showsOnlyItself = (element: Element | null): boolean =>
+    element instanceof HTMLIFrameElement || element instanceof HTMLVideoElement;
 
 let lastDialogId = 0;
 const nextDialogId = () => ++lastDialogId;
@@ -41,53 +48,76 @@ const interactiveSelector = 'a[href], button, input, select, textarea, summary, 
 
 export function DialogProvider({ children }: { children: ReactNode }) {
     const [stack, setStack] = useState<DialogState[]>([]);
-
-    const api = useMemo<DialogApi>(() => ({
-        alert: (input) => new Promise<void>((resolve) => {
-            const id = nextDialogId();
-            setStack((s) => [...s, { id, kind: 'alert', options: normalizeAlert(input), resolve }]);
-        }),
-        confirm: (input) => new Promise<boolean>((resolve) => {
-            const id = nextDialogId();
-            setStack((s) => [...s, { id, kind: 'confirm', options: normalizeConfirm(input), resolve }]);
-        }),
-        prompt: (input) => new Promise<string | null>((resolve) => {
-            const id = nextDialogId();
-            setStack((s) => [...s, { id, kind: 'prompt', options: normalizePrompt(input), resolve }]);
-        })
-    }), []);
-
     const handoffRef = useRef<FocusHandoff | null>(null);
-    const closeTop = useCallback((handoff: FocusHandoff) => {
-        handoffRef.current = handoff;
-        setStack((s) => s.slice(0, -1));
+
+    const api = useMemo<DialogApi>(() => {
+        const originNow = (): FocusOrigin => {
+            const focused = document.activeElement;
+            const handoff = handoffRef.current;
+            const strayed = focused === null || focused === document.body || !focused.isConnected || handoff?.root?.contains(focused) === true;
+            return handoff !== null && strayed ? handoff.origin : focusOriginOf(focused);
+        };
+        return {
+            alert: (input) => new Promise<void>((resolve) => {
+                const dialog: DialogState = { id: nextDialogId(), origin: originNow(), kind: 'alert', options: normalizeAlert(input), resolve };
+                setStack((s) => [...s, dialog]);
+            }),
+            confirm: (input) => new Promise<boolean>((resolve) => {
+                const dialog: DialogState = { id: nextDialogId(), origin: originNow(), kind: 'confirm', options: normalizeConfirm(input), resolve };
+                setStack((s) => [...s, dialog]);
+            }),
+            prompt: (input) => new Promise<string | null>((resolve) => {
+                const dialog: DialogState = { id: nextDialogId(), origin: originNow(), kind: 'prompt', options: normalizePrompt(input), resolve };
+                setStack((s) => [...s, dialog]);
+            })
+        };
     }, []);
-    const openerFor = useCallback((focused: Element | null) => {
-        const handoff = handoffRef.current;
-        if (!handoff) return focused;
-        const strayed = focused === null || focused === document.body || !focused.isConnected || handoff.root?.contains(focused) === true;
-        return strayed ? handoff.opener : focused;
+
+    const closeDialog = useCallback((handoff: FocusHandoff) => {
+        handoffRef.current = handoff;
+        setStack((s) => s.filter((dialog) => dialog.id !== handoff.id));
     }, []);
     const settleHandoff = useCallback((id: number) => {
         if (handoffRef.current?.id === id) handoffRef.current = null;
     }, []);
     const fullscreen = useSyncExternalStore(subscribeToFullscreen, fullscreenElement, noFullscreenElement);
+    const fullscreenShowsOnlyItself = showsOnlyItself(fullscreen);
+    const target = fullscreen instanceof Element && !fullscreenShowsOnlyItself ? fullscreen : document.body;
+    const [host] = useState(() => document.createElement('div'));
+    const open = stack.length > 0;
+
+    useLayoutEffect(() => {
+        if (!open) {
+            host.remove();
+            return;
+        }
+        if (host.parentNode === target) return;
+        const focused = document.activeElement;
+        const keepFocus = focused instanceof HTMLElement && host.contains(focused) ? focused : null;
+        target.appendChild(host);
+        keepFocus?.focus({ preventScroll: true });
+    }, [host, open, target]);
+
+    useEffect(() => () => host.remove(), [host]);
+
+    useEffect(() => {
+        if (open && fullscreenShowsOnlyItself) document.exitFullscreen().catch(() => undefined);
+    }, [open, fullscreenShowsOnlyItself]);
 
     return (
         <DialogContext.Provider value={api}>
             {children}
-            {stack.length > 0 && createPortal(
+            {open && createPortal(
                 stack.map((dialog, idx) => (
                     <DialogShell
                         key={dialog.id}
                         dialog={dialog}
-                        onClose={closeTop}
-                        openerFor={openerFor}
+                        onClose={closeDialog}
                         settleHandoff={settleHandoff}
                         isTop={idx === stack.length - 1}
                     />
                 )),
-                fullscreen ?? document.body
+                host
             )}
         </DialogContext.Provider>
     );
@@ -96,17 +126,16 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 interface DialogShellProps {
     dialog: DialogState;
     onClose: (handoff: FocusHandoff) => void;
-    openerFor: (focused: Element | null) => Element | null;
     settleHandoff: (id: number) => void;
     isTop: boolean;
 }
 
-function DialogShell({ dialog, onClose, openerFor, settleHandoff, isTop }: DialogShellProps) {
+function DialogShell({ dialog, onClose, settleHandoff, isTop }: DialogShellProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
     const confirmButtonRef = useRef<HTMLButtonElement>(null);
     const cancelButtonRef = useRef<HTMLButtonElement>(null);
-    const [opener] = useState(() => openerFor(document.activeElement));
+    const freshEnterRef = useRef(false);
     const [promptValue, setPromptValue] = useState(
         dialog.kind === 'prompt' ? (dialog.options.defaultValue ?? '') : ''
     );
@@ -122,15 +151,15 @@ function DialogShell({ dialog, onClose, openerFor, settleHandoff, isTop }: Dialo
         if (dialog.kind === 'confirm') dialog.resolve(false);
         else if (dialog.kind === 'prompt') dialog.resolve(null);
         else dialog.resolve();
-        onClose({ id: dialog.id, root: rootRef.current, opener });
-    }, [dialog, onClose, opener]);
+        onClose({ id: dialog.id, root: rootRef.current, origin: dialog.origin });
+    }, [dialog, onClose]);
 
     const handleConfirm = useCallback(() => {
         if (dialog.kind === 'confirm') dialog.resolve(true);
         else if (dialog.kind === 'prompt') dialog.resolve(promptValue);
         else dialog.resolve();
-        onClose({ id: dialog.id, root: rootRef.current, opener });
-    }, [dialog, promptValue, onClose, opener]);
+        onClose({ id: dialog.id, root: rootRef.current, origin: dialog.origin });
+    }, [dialog, promptValue, onClose]);
 
     const enterConfirms = useCallback((target: EventTarget | null) => {
         const root = rootRef.current;
@@ -144,18 +173,23 @@ function DialogShell({ dialog, onClose, openerFor, settleHandoff, isTop }: Dialo
     }, [startsOnCancel]);
 
     useEffect(() => {
+        if (isTop) freshEnterRef.current = false;
+    }, [isTop]);
+
+    useEffect(() => {
         if (!isTop) return;
         const handler = (e: KeyboardEvent) => {
-            if (e.isComposing) return;
+            if (isComposing(e)) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
-                handleCancel();
+                if (!e.repeat) handleCancel();
             } else if (e.key === 'Tab') {
                 if (rootRef.current) keepTabInside(rootRef.current, e);
             } else if (e.key === 'Enter') {
                 const target = e.target;
                 const inside = target instanceof Element && rootRef.current?.contains(target) === true;
-                if (e.repeat) {
+                if (!e.repeat) freshEnterRef.current = true;
+                if (e.repeat && !freshEnterRef.current) {
                     e.preventDefault();
                 } else if (enterConfirms(target)) {
                     e.preventDefault();
@@ -170,9 +204,9 @@ function DialogShell({ dialog, onClose, openerFor, settleHandoff, isTop }: Dialo
     }, [isTop, handleCancel, handleConfirm, enterConfirms]);
 
     useEffect(() => () => {
-        returnFocusTo(opener);
+        returnFocusTo(dialog.origin);
         settleHandoff(dialog.id);
-    }, [opener, settleHandoff, dialog.id]);
+    }, [dialog.origin, settleHandoff, dialog.id]);
 
     useEffect(() => {
         if (!isTop) return;

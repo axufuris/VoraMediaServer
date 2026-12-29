@@ -94,6 +94,90 @@ describe('the open-modal stack', () => {
         expect(screen.queryByText('Edit library')).toBeNull();
     });
 
+    it('closes one modal per Escape press, claiming the held repeats without closing the one under it', () => {
+        function Nested() {
+            const [outerOpen, setOuterOpen] = useState(true);
+            const [innerOpen, setInnerOpen] = useState(true);
+            return (
+                <Modal isOpen={outerOpen} onClose={() => setOuterOpen(false)}>
+                    <p>Edit library</p>
+                    <Modal isOpen={innerOpen} onClose={() => setInnerOpen(false)} zIndex="z-[210]">
+                        <p>Pick a folder</p>
+                    </Modal>
+                </Modal>
+            );
+        }
+        render(<Nested />);
+        const hold = () => {
+            const event = new KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true, cancelable: true });
+            act(() => { window.dispatchEvent(event); });
+            return event;
+        };
+
+        expect(hold().defaultPrevented).toBe(true);
+        expect(screen.getByText('Pick a folder')).toBeInTheDocument();
+
+        pressEscape();
+        expect(screen.queryByText('Pick a folder')).toBeNull();
+        expect(hold().defaultPrevented).toBe(true);
+        expect(hold().defaultPrevented).toBe(true);
+        expect(screen.getByText('Edit library')).toBeInTheDocument();
+
+        pressEscape();
+        expect(screen.queryByText('Edit library')).toBeNull();
+    });
+
+    it('keeps Tab inside the top modal only, for Modal, Media info and the guide programme dialog', () => {
+        const tab = (shiftKey = false) => {
+            const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+            act(() => { window.dispatchEvent(event); });
+            return event;
+        };
+        const page = render(<button type="button">Page</button>);
+        const pageButton = screen.getByRole('button', { name: 'Page' });
+        const modal = render(
+            <Modal isOpen onClose={vi.fn()}>
+                <button type="button">Save</button>
+                <button type="button">Discard</button>
+            </Modal>
+        );
+
+        pageButton.focus();
+        tab();
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+        tab();
+        expect(screen.getByRole('button', { name: 'Discard' })).toHaveFocus();
+        tab();
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+
+        const info = render(<MediaInfoDialog parts={[]} placement="fixed" onClose={vi.fn()} />);
+        const infoDialog = screen.getByRole('dialog', { name: 'Media info' });
+        pageButton.focus();
+        tab();
+        expect(infoDialog).toContainElement(document.activeElement as HTMLElement);
+        tab(true);
+        expect(infoDialog).toContainElement(document.activeElement as HTMLElement);
+        info.unmount();
+
+        const guide = render(
+            <GuideProgramModal
+                channel={channel} program={program} canRecord={false} formatTimeRange={() => '22:00'}
+                onPlay={vi.fn()} onRecordEpisode={vi.fn()} onRecordSeries={vi.fn()} onCancel={vi.fn()}
+            />
+        );
+        const guideDialog = screen.getByRole('dialog', { name: 'Late News' });
+        pageButton.focus();
+        tab();
+        expect(guideDialog).toContainElement(document.activeElement as HTMLElement);
+        for (let i = 0; i < 4; i++) {
+            tab();
+            expect(guideDialog).toContainElement(document.activeElement as HTMLElement);
+        }
+        guide.unmount();
+        modal.unmount();
+        page.unmount();
+    });
+
     it('closes the guide programme dialog opened over a page modal first, and claims the key', () => {
         const pageModal = vi.fn();
         const onCancel = vi.fn();

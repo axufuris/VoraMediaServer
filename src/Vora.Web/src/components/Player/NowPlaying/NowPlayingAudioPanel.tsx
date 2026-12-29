@@ -50,7 +50,7 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
             if (modalAbovePlayer()) return;
             e.preventDefault();
             e.stopPropagation();
-            close();
+            if (!e.repeat) close();
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);

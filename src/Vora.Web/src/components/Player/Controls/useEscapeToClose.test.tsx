@@ -80,6 +80,15 @@ describe('useEscapeToClose', () => {
         pageModal.remove();
     });
 
+    it('claims a held Escape without closing, so one press steps back one layer', () => {
+        const onClose = vi.fn();
+        render(<Harness onClose={onClose} />);
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('does nothing while disabled', () => {
         const onClose = vi.fn();
         render(<Harness onClose={onClose} enabled={false} />);

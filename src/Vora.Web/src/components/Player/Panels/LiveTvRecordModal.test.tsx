@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
 import LiveTvRecordModal from './LiveTvRecordModal';
+import { DialogProvider, useDialog } from '../../../dialogs';
 
 const channel = { id: 'c1', name: 'News' } as IptvChannelVM;
 const program = { id: 'p1', title: 'Evening News', startTime: '2026-12-29T18:00:00Z', endTime: '2026-12-29T19:00:00Z' } as IptvProgramDto;
@@ -95,6 +96,79 @@ describe('LiveTvRecordModal', () => {
         screen.getByRole('button', { name: 'Guide' }).focus();
         await userEvent.tab();
         expect(episode).toHaveFocus();
+    });
+
+    it('names the retention list by its label', () => {
+        render(<PlayerWithRecord />);
+        fireEvent.click(screen.getByRole('button', { name: 'Record' }));
+
+        expect(screen.getByLabelText('Series retention')).toBe(screen.getByRole('combobox'));
+    });
+
+    it('schedules once however often Record is pressed while the request is out, and holds both record buttons until it answers', async () => {
+        let answer: () => void = () => { };
+        const onRecordEpisode = vi.fn(() => new Promise<void>(resolve => { answer = resolve; }));
+        const onRecordSeries = vi.fn();
+        render(
+            <LiveTvRecordModal
+                channel={channel} program={program} formatTime={() => '18:00'} recordRetention={0} onChangeRetention={vi.fn()}
+                onRecordEpisode={onRecordEpisode} onRecordSeries={onRecordSeries} onCancel={vi.fn()}
+            />
+        );
+        const episode = screen.getByRole('button', { name: 'Record this episode' });
+        const series = screen.getByRole('button', { name: 'Record series' });
+
+        fireEvent.click(episode);
+        fireEvent.click(episode);
+        fireEvent.click(series);
+        expect(onRecordEpisode).toHaveBeenCalledOnce();
+        expect(onRecordSeries).not.toHaveBeenCalled();
+        await act(async () => { });
+        expect(episode).toHaveAttribute('aria-disabled', 'true');
+        expect(series).toHaveAttribute('aria-disabled', 'true');
+        expect(episode).toHaveFocus();
+
+        await act(async () => {
+            answer();
+            await Promise.resolve();
+        });
+        expect(episode).not.toHaveAttribute('aria-disabled');
+        fireEvent.click(series);
+        expect(onRecordSeries).toHaveBeenCalledOnce();
+    });
+
+    it('gives focus to the player once the scheduled alert it closed into is dismissed', async () => {
+        function Player() {
+            const dialog = useDialog();
+            const [open, setOpen] = useState(false);
+            return (
+                <div data-testid="player" tabIndex={-1} data-vora-player="" data-vora-full-player="">
+                    <button type="button" onClick={() => setOpen(true)}>Record</button>
+                    {open && (
+                        <LiveTvRecordModal
+                            channel={channel} program={program} formatTime={() => '18:00'} recordRetention={0} onChangeRetention={vi.fn()}
+                            onRecordEpisode={async () => {
+                                await Promise.resolve();
+                                setOpen(false);
+                                await dialog.alert('Episode scheduled for recording.');
+                            }}
+                            onRecordSeries={vi.fn()} onCancel={() => setOpen(false)}
+                        />
+                    )}
+                </div>
+            );
+        }
+        render(<DialogProvider><Player /></DialogProvider>);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Record' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Record this episode' }));
+        await act(async () => { });
+        expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus();
+
+        await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+        await act(async () => { });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.getByTestId('player')).toHaveFocus();
     });
 
     it('rests Record this episode as a danger fill, so focus deepens it rather than painting it the accent', () => {

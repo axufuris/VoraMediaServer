@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import TrailerOverlay, { type TrailerSource } from './TrailerOverlay';
+import { PlayerCoversPageContext } from '../../../contexts/playerCover';
 
 function TrailerPage() {
     const [playing, setPlaying] = useState<TrailerSource | null>(null);
@@ -77,5 +78,38 @@ describe('TrailerOverlay', () => {
         screen.getByRole('button', { name: 'Before' }).focus();
         await userEvent.tab();
         expect(close).toHaveFocus();
+    });
+
+    it('sends focus that leaves the video either way back to Close, so Tab out of the player never reaches the browser or the page', async () => {
+        render(<TrailerPage />);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+        const close = screen.getByTitle('Close video');
+        const video = screen.getByTitle('Trailer');
+        const [before, after] = Array.from(document.querySelectorAll<HTMLElement>('[data-focus-sentinel]'));
+        expect(before.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(after.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+        expect(after.nextElementSibling).toBeNull();
+
+        act(() => { after.focus(); });
+        expect(close).toHaveFocus();
+        act(() => { before.focus(); });
+        expect(close).toHaveFocus();
+    });
+
+    it('is inert and not modal under a full-size player, and leaves Escape to the player', () => {
+        const onClose = vi.fn();
+        render(
+            <PlayerCoversPageContext.Provider value>
+                <div data-vora-full-player="" />
+                <TrailerOverlay trailer={{ name: 'Trailer', videoKey: 'abc', site: 'YouTube' }} onClose={onClose} />
+            </PlayerCoversPageContext.Provider>
+        );
+
+        const overlay = screen.getByRole('dialog', { hidden: true });
+        expect(overlay).toHaveAttribute('inert');
+        expect(overlay).not.toHaveAttribute('aria-modal');
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(onClose).not.toHaveBeenCalled();
     });
 });

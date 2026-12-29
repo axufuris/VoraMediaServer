@@ -1,18 +1,101 @@
 const tabbableSelector = [
     'a[href]',
-    'button:not(:disabled)',
-    'input:not(:disabled):not([type="hidden"])',
-    'select:not(:disabled)',
-    'textarea:not(:disabled)',
+    'button',
+    'input:not([type="hidden"])',
+    'select',
+    'textarea',
     'iframe',
+    'audio[controls]',
+    'video[controls]',
     'summary',
     '[contenteditable]:not([contenteditable="false"])',
     '[tabindex]',
 ].join(', ');
 
+const focusSentinel = '[data-focus-sentinel]';
+
+function summaryOf(details: Element): Element | undefined {
+    return Array.from(details.children).find(child => child.tagName === 'SUMMARY');
+}
+
+function tabOrderOf(element: HTMLElement): number {
+    if (element.hasAttribute('tabindex')) return element.tabIndex;
+    if (element.matches('audio[controls], video[controls]')) return 0;
+    if (element.tagName === 'SUMMARY') return element.parentElement?.tagName === 'DETAILS' && summaryOf(element.parentElement) === element ? 0 : -1;
+    return element.tabIndex;
+}
+
+function insideClosedDetails(element: HTMLElement): boolean {
+    for (let details = element.closest('details'); details !== null; details = details.parentElement?.closest('details') ?? null) {
+        if (details.open) continue;
+        const summary = summaryOf(details);
+        if (summary === undefined || !summary.contains(element)) return true;
+    }
+    return false;
+}
+
+function isRendered(element: HTMLElement, displayed: Map<Element, boolean>): boolean {
+    if (element.closest('[hidden]') !== null || insideClosedDetails(element)) return false;
+    const visibility = getComputedStyle(element).visibility;
+    if (visibility === 'hidden' || visibility === 'collapse') return false;
+    const path: Element[] = [];
+    let shown = true;
+    for (let node: Element | null = element; node !== null; node = node.parentElement) {
+        const known = displayed.get(node);
+        if (known !== undefined) {
+            shown = known;
+            break;
+        }
+        path.push(node);
+        if (getComputedStyle(node).display === 'none') {
+            shown = false;
+            break;
+        }
+    }
+    path.forEach(node => displayed.set(node, shown));
+    return shown;
+}
+
+function namedRadio(element: Element): HTMLInputElement | null {
+    return element instanceof HTMLInputElement && element.type === 'radio' && element.name !== '' ? element : null;
+}
+
+function sameRadioGroup(a: HTMLInputElement, b: HTMLInputElement): boolean {
+    return a.name === b.name && a.form === b.form;
+}
+
+function oneStopPerRadioGroup(elements: HTMLElement[]): HTMLElement[] {
+    return elements.filter(element => {
+        const radio = namedRadio(element);
+        if (radio === null) return true;
+        const group = elements.map(namedRadio).filter((other): other is HTMLInputElement => other !== null && sameRadioGroup(other, radio));
+        const stop = group.find(other => other.checked) ?? group[0];
+        return stop === radio;
+    });
+}
+
 export function tabbablesIn(root: HTMLElement): HTMLElement[] {
-    return Array.from(root.querySelectorAll<HTMLElement>('*'))
-        .filter(element => element.matches(tabbableSelector) && element.tabIndex >= 0 && element.closest('[inert]') === null);
+    const displayed = new Map<Element, boolean>();
+    const stops = oneStopPerRadioGroup(Array.from(root.querySelectorAll<HTMLElement>(tabbableSelector))
+        .filter(element => tabOrderOf(element) >= 0
+            && !element.matches(':disabled')
+            && !element.matches(focusSentinel)
+            && element.closest('[inert]') === null
+            && isRendered(element, displayed)));
+    const ordered = stops.filter(element => tabOrderOf(element) > 0).sort((a, b) => tabOrderOf(a) - tabOrderOf(b));
+    return [...ordered, ...stops.filter(element => tabOrderOf(element) === 0)];
+}
+
+function stopIndexOf(tabbables: HTMLElement[], focused: Element | null): number {
+    if (!(focused instanceof HTMLElement)) return -1;
+    const at = tabbables.indexOf(focused);
+    if (at !== -1) return at;
+    const radio = namedRadio(focused);
+    if (radio === null) return -1;
+    return tabbables.findIndex(element => {
+        const other = namedRadio(element);
+        return other !== null && sameRadioGroup(other, radio);
+    });
 }
 
 export function keepTabInside(root: HTMLElement, event: KeyboardEvent): void {
@@ -25,7 +108,7 @@ export function keepTabInside(root: HTMLElement, event: KeyboardEvent): void {
     }
     const first = tabbables[0];
     const last = tabbables[tabbables.length - 1];
-    const at = document.activeElement instanceof HTMLElement ? tabbables.indexOf(document.activeElement) : -1;
+    const at = stopIndexOf(tabbables, document.activeElement);
     const next = at === -1
         ? (event.shiftKey ? last : first)
         : tabbables[(at + (event.shiftKey ? tabbables.length - 1 : 1)) % tabbables.length];

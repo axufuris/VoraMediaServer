@@ -11,7 +11,7 @@ export function useEscapeToClose(enabled: boolean, onClose: () => void) {
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape' || event.defaultPrevented || modalAbovePlayer() || isTypingTarget(event.target)) return;
             event.preventDefault();
-            onClose();
+            if (!event.repeat) onClose();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);

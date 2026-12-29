@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useInertUnderFullPlayer } from '../../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../../hooks/useModalEscape';
 import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
 
@@ -44,9 +45,12 @@ export default function TrailerOverlay({ trailer, onClose }: { trailer: TrailerS
 function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onClose: () => void }) {
     const rootRef = useRef<HTMLDivElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
-    useFocusReturn();
+    useFocusReturn(true);
+    useInertUnderFullPlayer(rootRef, rootRef);
     useModalEscape(rootRef, true, onClose);
     useFocusTrap(rootRef, true);
+
+    const focusClose = () => closeRef.current?.focus({ preventScroll: true });
 
     useEffect(() => {
         closeRef.current?.focus({ preventScroll: true });
@@ -73,6 +77,7 @@ function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onCl
                 </svg>
                 CLOSE
             </button>
+            <span tabIndex={0} data-focus-sentinel="" className="sr-only" onFocus={focusClose} />
             <iframe
                 className="h-full w-full border-none bg-[var(--vora-bg-sunken)]"
                 src={src}
@@ -80,6 +85,7 @@ function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onCl
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
             />
+            <span tabIndex={0} data-focus-sentinel="" className="sr-only" onFocus={focusClose} />
         </div>,
         document.body
     );

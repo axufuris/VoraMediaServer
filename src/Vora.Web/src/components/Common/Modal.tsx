@@ -1,6 +1,7 @@
 import { type ReactNode, useRef } from 'react';
 import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useFocusTrap } from '../../hooks/useModalFocus';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 export type ModalZIndex = 'z-[200]' | 'z-[210]';
@@ -59,6 +60,7 @@ export function Modal({
     const cardRef = useRef<HTMLDivElement>(null);
     useInertUnderFullPlayer(cardRef, overlayRef, isOpen);
     useModalEscape(cardRef, isOpen, onClose, closeOnEscape);
+    useFocusTrap(cardRef, isOpen);
 
     if (!isOpen) return null;
 

@@ -70,6 +70,62 @@ describe('focusTrap', () => {
         expect(document.getElementById('b')).toHaveFocus();
     });
 
+    it('leaves out controls that are not drawn: hidden, display none, visibility hidden, inside a closed details or disabled with a tabindex', () => {
+        const root = build(`
+            <button id="shown">Shown</button>
+            <div hidden><button>Hidden</button></div>
+            <div style="display: none"><button>Not displayed</button></div>
+            <button style="visibility: hidden">Invisible</button>
+            <details><summary id="closed-summary">More</summary><button>Folded away</button></details>
+            <details open><summary id="open-summary">Less</summary><button id="unfolded">Unfolded</button></details>
+            <button disabled tabindex="0">Disabled</button>
+            <fieldset disabled><input tabindex="0" /></fieldset>
+        `);
+
+        expect(tabbablesIn(root).map(element => element.id)).toEqual(['shown', 'closed-summary', 'open-summary', 'unfolded']);
+    });
+
+    it('puts positive tabindex controls first, lowest first, then the rest in page order', () => {
+        const root = build(`
+            <button id="plain-1">Plain</button>
+            <button id="two" tabindex="2">Two</button>
+            <button id="plain-2">Plain</button>
+            <button id="one" tabindex="1">One</button>
+            <button id="two-again" tabindex="2">Two again</button>
+        `);
+
+        expect(tabbablesIn(root).map(element => element.id)).toEqual(['one', 'two', 'two-again', 'plain-1', 'plain-2']);
+    });
+
+    it('counts a radio group as one stop, the checked radio or else the first, and plays media with controls', () => {
+        const root = build(`
+            <input type="radio" name="size" id="small" />
+            <input type="radio" name="size" id="large" checked />
+            <input type="radio" name="speed" id="slow" />
+            <input type="radio" name="speed" id="fast" />
+            <input type="radio" id="loose" />
+            <video id="clip" controls></video>
+            <audio id="song"></audio>
+        `);
+
+        expect(tabbablesIn(root).map(element => element.id)).toEqual(['large', 'slow', 'loose', 'clip']);
+    });
+
+    it('moves on from a radio of a group as from the group, and never stops on a focus sentinel', () => {
+        const root = build(`
+            <input type="radio" name="size" id="small" checked />
+            <input type="radio" name="size" id="large" />
+            <span tabindex="0" data-focus-sentinel=""></span>
+            <button id="after">After</button>
+        `);
+
+        document.getElementById('large')?.focus();
+        keepTabInside(root, tab());
+        expect(document.getElementById('after')).toHaveFocus();
+        keepTabInside(root, tab());
+        expect(document.getElementById('small')).toHaveFocus();
+    });
+
     it('tells when focus sits in another modal that does not hold this one', () => {
         const root = build('<button>Mine</button>');
         root.setAttribute('aria-modal', 'true');

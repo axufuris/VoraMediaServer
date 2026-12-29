@@ -13,6 +13,7 @@ import {
 } from '../../utils/mediaInfo';
 import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useFocusTrap } from '../../hooks/useModalFocus';
 
 // The file-level facts for a movie or episode: where each file lives and what's
 // in it. One dialog for both the video player and the media details page, so
@@ -162,6 +163,7 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
     const layerRef = useRef<HTMLDivElement>(null);
     useInertUnderFullPlayer(dialogRef, layerRef);
     useModalEscape(dialogRef, true, onClose);
+    useFocusTrap(dialogRef, true);
 
     useEffect(() => {
         closeRef.current?.focus();

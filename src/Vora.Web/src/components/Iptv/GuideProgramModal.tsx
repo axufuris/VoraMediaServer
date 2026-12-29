@@ -4,6 +4,7 @@ import { type IptvProgramDto } from '../../api/Iptv/iptvClientService';
 import { parseServerDate } from '../../utils/serverTime';
 import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useFocusTrap } from '../../hooks/useModalFocus';
 
 interface GuideProgramModalProps {
     channel: IptvChannelVM;
@@ -35,6 +36,7 @@ export default function GuideProgramModal({
     const dialogRef = useRef<HTMLDivElement>(null);
     useInertUnderFullPlayer(dialogRef, dialogRef);
     useModalEscape(dialogRef, true, onCancel);
+    useFocusTrap(dialogRef, true);
 
     return (
         <div
