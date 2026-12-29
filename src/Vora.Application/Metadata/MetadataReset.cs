@@ -1,3 +1,4 @@
+using Vora.Application.Analysis;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Media;
@@ -7,8 +8,6 @@ namespace Vora.Application.Metadata;
 
 public static class MetadataReset
 {
-    public const string MarkersLock = "Markers";
-
     public static void ClearTitle(MediaItem title, string? fileTitle, int? fileYear, IReadOnlySet<string> uploadedArtwork)
     {
         ClearLookedUp(title, uploadedArtwork);
@@ -50,7 +49,8 @@ public static class MetadataReset
     {
         ForgetLookedUp(show, uploadedArtwork);
 
-        if (!KeptAcrossAMatch(show.LogoUrl, uploadedArtwork)) show.LogoUrl = null;
+        Unless(show, nameof(show.OriginalTitle), () => show.OriginalTitle = null);
+        Unless(show, nameof(show.ReleaseDate), () => show.ReleaseDate = null);
         ForgetAiring(show);
         show.UpcomingEpisodesJson = "[]";
         Unless(show, nameof(show.Networks), () => show.Networks.Clear());
@@ -75,13 +75,11 @@ public static class MetadataReset
         Unless(episode, nameof(episode.Title), () => episode.Title = fileTitle);
         Unless(episode, nameof(episode.SortTitle), () => episode.SortTitle = fileTitle);
         Unless(episode, nameof(episode.OriginalTitle), () => episode.OriginalTitle = fileTitle);
-        Unless(episode, MarkersLock, () => episode.OnlineMarkersCheckedAt = null);
+        Unless(episode, MarkerLock.Field, () => episode.OnlineMarkersCheckedAt = null);
     }
 
     public static string UnmatchedEpisodeTitle(EpisodePlacement? placement, string showTitle, Episode episode) =>
-        string.IsNullOrWhiteSpace(placement?.Title)
-            ? EpisodeTitleFallback(showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber, episode.EndEpisodeNumber)
-            : placement.Title;
+        EpisodeTitleFallback.Or(placement?.Title, showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber, episode.EndEpisodeNumber);
 
     public static EpisodePlacement? PlacementOf(Episode episode, EpisodeFileNames names)
     {
@@ -107,11 +105,15 @@ public static class MetadataReset
 
         if (!KeptAcrossAMatch(item.OriginalPosterUrl ?? item.PosterUrl, uploadedArtwork))
         {
-            item.PosterUrl = null;
-            item.OriginalPosterUrl = null;
-            item.LastOverlayGeneratedAt = null;
+            Unless(item, nameof(item.PosterUrl), () =>
+            {
+                item.PosterUrl = null;
+                item.OriginalPosterUrl = null;
+                item.LastOverlayGeneratedAt = null;
+            });
         }
-        if (!KeptAcrossAMatch(item.BackgroundUrl, uploadedArtwork)) item.BackgroundUrl = null;
+        if (!KeptAcrossAMatch(item.BackgroundUrl, uploadedArtwork)) Unless(item, nameof(item.BackgroundUrl), () => item.BackgroundUrl = null);
+        if (!KeptAcrossAMatch(item.LogoUrl, uploadedArtwork)) Unless(item, nameof(item.LogoUrl), () => item.LogoUrl = null);
 
         Unless(item, nameof(item.Overview), () => item.Overview = null);
         Unless(item, nameof(item.Tagline), () => item.Tagline = null);
@@ -119,6 +121,11 @@ public static class MetadataReset
         Unless(item, nameof(item.HomePage), () => item.HomePage = null);
         Unless(item, nameof(item.ContentRating), () => item.ContentRating = null);
         Unless(item, nameof(item.Keywords), () => item.Keywords = null);
+        Unless(item, nameof(item.OriginalLanguage), () => item.OriginalLanguage = null);
+        Unless(item, nameof(item.IsAdult), () => item.IsAdult = false);
+        Unless(item, nameof(item.Genres), () => item.Genres.Clear());
+        item.ProductionCompanies.Clear();
+        item.OriginCountries.Clear();
         Unless(item, nameof(item.ThirdPartyRating1), () =>
         {
             item.ThirdPartyRating1 = null;
@@ -160,11 +167,6 @@ public static class MetadataReset
         Unless(episode, nameof(episode.OriginalTitle), () => episode.OriginalTitle = fileTitle);
         Unless(episode, nameof(episode.ReleaseDate), () => episode.ReleaseDate = fileAirDate);
     }
-
-    public static string EpisodeTitleFallback(string showTitle, int seasonNumber, int episodeNumber, int? endEpisodeNumber) =>
-        endEpisodeNumber is int last && last > episodeNumber
-            ? $"{showTitle} - S{seasonNumber:D2}E{episodeNumber:D2}-E{last:D2}"
-            : $"{showTitle} - S{seasonNumber:D2}E{episodeNumber:D2}";
 
     private static void ClearLookedUp(MediaItem item, IReadOnlySet<string> uploadedArtwork)
     {

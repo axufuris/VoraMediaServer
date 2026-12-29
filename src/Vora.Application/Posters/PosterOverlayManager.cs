@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SixLabors.ImageSharp;
 using Vora.Application.Artwork;
 using Vora.Application.FileSystem;
 using Vora.Application.Media;
@@ -404,6 +405,20 @@ public class PosterOverlayManager : IPosterOverlayManager
         {
             generated = await activeProvider.GenerateOverlayAsync(dto, physicalSourcePath, template.ConfigurationJson, _overlayDirectory, cancellationToken);
         }
+        catch (ImageFormatException ex) when (source.Cached)
+        {
+            if (await ReadsAsImageAsync(physicalSourcePath, cancellationToken))
+            {
+                _logger.LogError(ex, "Failed to draw the overlay for {Title} ({MediaItemId}) from {Source}.", item.Title, item.Id, item.OriginalPosterUrl);
+            }
+            else
+            {
+                ForgetCachedOriginal(physicalSourcePath);
+                _logger.LogWarning("The saved copy of {Source} for {Title} ({MediaItemId}) is not an image Vora can read ({Problem}); it is downloaded again on the next try.", item.OriginalPosterUrl, item.Title, item.Id, ex.Message);
+            }
+            await UndrawableAsync(item, loaded, SourceFailure.ForNow);
+            return OverlayRun.Failed;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogError(ex, "Failed to draw the overlay for {Title} ({MediaItemId}) from {Source}.", item.Title, item.Id, item.OriginalPosterUrl);
@@ -457,7 +472,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
 
         var libraryId = item.LibraryId;
-        if (_gate.RunLater(libraryId, FailedDownloadRetryDelay + RetryAfterTheFailureExpires, () => _taskQueue.QueueGenerateLibraryPosterOverlays(libraryId)))
+        if (_gate.RunLater(libraryId, FailedDownloadRetryDelay + RetryAfterTheFailureExpires, services => services.GetRequiredService<ITaskQueueManager>().QueueGenerateLibraryPosterOverlays(libraryId)))
         {
             _logger.LogInformation("The overlay pass of library {LibraryId} runs again in about {Delay} for the posters that could not be drawn for now.", libraryId, InWords(FailedDownloadRetryDelay));
         }
@@ -472,10 +487,11 @@ public class PosterOverlayManager : IPosterOverlayManager
         WaitingToRetry
     }
 
-    private readonly record struct OverlaySource(string Path, SourceFailure Failure)
+    private readonly record struct OverlaySource(string Path, SourceFailure Failure, bool Cached = false)
     {
         public static OverlaySource Missing => new(string.Empty, SourceFailure.Lasting);
         public static OverlaySource At(string path) => new(path, SourceFailure.Lasting);
+        public static OverlaySource CachedAt(string path) => new(path, SourceFailure.Lasting, Cached: true);
         public static OverlaySource Unreachable(bool forNow) => new(string.Empty, forNow ? SourceFailure.ForNow : SourceFailure.Lasting);
         public static OverlaySource Waiting(bool forNow) => new(string.Empty, forNow ? SourceFailure.WaitingToRetry : SourceFailure.Lasting);
     }
@@ -494,7 +510,8 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (Vora.Application.Artwork.LocalArtworkAddress.Is(urlOrPath))
         {
-            return await _localArtwork.ResolveAsync(urlOrPath) is { } local ? OverlaySource.At(local) : OverlaySource.Missing;
+            var local = await _localArtwork.LocateAsync(urlOrPath);
+            return local.Path is { } path ? OverlaySource.At(path) : OverlaySource.Unreachable(local.FolderOffline);
         }
 
         if (File.Exists(urlOrPath)) return OverlaySource.At(urlOrPath);
@@ -516,7 +533,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         if (safeName == null) return OverlaySource.Missing;
         var localPath = Path.Combine(_originalArtworkCacheDir, safeName);
 
-        if (File.Exists(localPath)) return OverlaySource.At(localPath);
+        if (File.Exists(localPath)) return OverlaySource.CachedAt(localPath);
 
         var failedKey = FailedDownloadKey(fetchUrl);
         if (_cache.TryGetValue(failedKey, out FailedDownload? failed) && failed is not null)
@@ -547,12 +564,37 @@ public class PosterOverlayManager : IPosterOverlayManager
         try
         {
             await WriteWholeAsync(localPath, imageBytes, cancellationToken);
-            return OverlaySource.At(localPath);
+            return OverlaySource.CachedAt(localPath);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogError(ex, "Failed to save the artwork downloaded from {Url} to {Path}.", fetchUrl, localPath);
             return OverlaySource.Unreachable(ex is IOException);
+        }
+    }
+
+    private static async Task<bool> ReadsAsImageAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Image.IdentifyAsync(path, cancellationToken);
+            return true;
+        }
+        catch (ImageFormatException)
+        {
+            return false;
+        }
+    }
+
+    private void ForgetCachedOriginal(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("The unreadable saved copy at {Path} could not be deleted ({Problem}).", path, ex.Message);
         }
     }
 

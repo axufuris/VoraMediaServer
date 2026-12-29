@@ -44,7 +44,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
             Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
             scopes,
             new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-            new PosterOverlayGate(TimeProvider.System),
+            new PosterOverlayGate(TimeProvider.System, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<PosterOverlayGate>.Instance),
             Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
             NullLogger<PosterOverlayManager>.Instance);
     }
@@ -207,7 +207,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
         Substitute.For<IServiceScopeFactory>(),
         new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-        new PosterOverlayGate(TimeProvider.System),
+        new PosterOverlayGate(TimeProvider.System, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<PosterOverlayGate>.Instance),
         Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
         NullLogger<PosterOverlayManager>.Instance);
 

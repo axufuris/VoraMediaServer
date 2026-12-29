@@ -1027,7 +1027,7 @@ public partial class MediaRepository : IMediaRepository
     }
 
     private static bool AreMarkersLocked(List<string>? lockedFields) =>
-        lockedFields != null && lockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+        lockedFields != null && lockedFields.Contains(Vora.Application.Analysis.MarkerLock.Field, StringComparer.OrdinalIgnoreCase);
 
     public async Task<List<Guid>> GetMarkerDetectionTargetIdsAsync(Guid libraryId, DateTime? analyzedBefore = null)
     {
@@ -1332,19 +1332,30 @@ public partial class MediaRepository : IMediaRepository
             .Where(e => e.Season.TvShowId == tvShowId)
             .ToListAsync();
 
-    public async Task RemoveCastAndVideosAsync(IReadOnlyCollection<Guid> mediaItemIds)
+    public async Task RemoveLookedUpLinksAsync(IReadOnlyCollection<MediaItem> items)
     {
-        foreach (var chunk in mediaItemIds.Chunk(500))
+        foreach (var chunk in items.Chunk(500))
         {
-            await _context.MediaCastMembers.Where(c => chunk.Contains(c.MediaItemId)).ExecuteDeleteAsync();
-            await _context.MediaVideos.Where(v => chunk.Contains(v.MediaItemId)).ExecuteDeleteAsync();
+            var ids = chunk.Select(item => item.Id).ToArray();
+            var genresOf = chunk.Where(item => !item.IsLocked(nameof(MediaItem.Genres))).Select(item => item.Id).ToArray();
+            await _context.MediaCastMembers.Where(c => ids.Contains(c.MediaItemId)).ExecuteDeleteAsync();
+            await _context.MediaVideos.Where(v => ids.Contains(v.MediaItemId)).ExecuteDeleteAsync();
+            await JoinRows("CompanyMediaItem", ids).ExecuteDeleteAsync();
+            await JoinRows("CountryMediaItem", ids).ExecuteDeleteAsync();
+            await JoinRows("GenreMediaItem", genresOf).ExecuteDeleteAsync();
         }
     }
+
+    private IQueryable<Dictionary<string, object>> JoinRows(string joinEntity, Guid[] mediaItemIds) =>
+        _context.Set<Dictionary<string, object>>(joinEntity).Where(row => mediaItemIds.Contains(EF.Property<Guid>(row, "MediaItemsId")));
 
     public async Task RemoveOnlineMarkersAsync(IReadOnlyCollection<Guid> mediaItemIds)
     {
         foreach (var chunk in mediaItemIds.Chunk(500))
         {
+            await _context.MediaItems
+                .Where(m => chunk.Contains(m.Id) && _context.Set<MediaItemMarker>().Any(k => k.MediaItemId == m.Id && k.Origin == MarkerOrigin.Online))
+                .ExecuteUpdateAsync(set => set.SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null));
             await _context.Set<MediaItemMarker>()
                 .Where(k => chunk.Contains(k.MediaItemId) && k.Origin == MarkerOrigin.Online)
                 .ExecuteDeleteAsync();
@@ -1559,7 +1570,7 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync(cancellationToken);
 
         var unlocked = items
-            .Where(i => !i.LockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase))
+            .Where(i => !AreMarkersLocked(i.LockedFields))
             .Select(i => i.Id)
             .ToList();
 
@@ -1849,15 +1860,15 @@ public partial class MediaRepository : IMediaRepository
             .Select(m => m.LockedFields)
             .FirstOrDefaultAsync();
         if (locked == null) return false;
-        return locked.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+        return AreMarkersLocked(locked);
     }
 
     public async Task SetMarkersLockedAsync(Guid mediaItemId, bool locked)
     {
         var item = await _context.MediaItems.FirstOrDefaultAsync(m => m.Id == mediaItemId);
         if (item == null) return;
-        if (locked) item.LockField("Markers");
-        else item.UnlockField("Markers");
+        if (locked) item.LockField(Vora.Application.Analysis.MarkerLock.Field);
+        else item.UnlockField(Vora.Application.Analysis.MarkerLock.Field);
         await _context.SaveChangesAsync();
     }
 

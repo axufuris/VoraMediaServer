@@ -59,7 +59,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
             Substitute.For<ILocalArtworkLocator>(),
             scopes,
             new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-            new PosterOverlayGate(TimeProvider.System),
+            new PosterOverlayGate(TimeProvider.System, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<PosterOverlayGate>.Instance),
             _queue,
             NullLogger<PosterOverlayManager>.Instance);
     }

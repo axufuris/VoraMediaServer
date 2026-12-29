@@ -369,7 +369,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
 
         if (markersStale) item.MarkersAnalyzedAt = null;
-        if (timelineChanged && !item.IsLocked("Markers"))
+        if (timelineChanged && !item.IsLocked(MarkerLock.Field))
         {
             item.OnlineMarkersCheckedAt = null;
             await _mediaRepository.TreatMarkersAsDetectedAsync(item.Id);

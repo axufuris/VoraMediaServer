@@ -79,7 +79,7 @@ public interface IMediaRepository
     Task<IReadOnlyList<Guid>> GetLinkedVideoOwnerIdsAsync(Guid libraryId);
     Task<List<MediaItem>> GetShowChildrenForMetadataResetAsync(Guid tvShowId);
     Task<List<Episode>> GetEpisodesForMatchResetAsync(Guid tvShowId);
-    Task RemoveCastAndVideosAsync(IReadOnlyCollection<Guid> mediaItemIds);
+    Task RemoveLookedUpLinksAsync(IReadOnlyCollection<MediaItem> items);
     Task RemoveOnlineMarkersAsync(IReadOnlyCollection<Guid> mediaItemIds);
     Task<IEnumerable<Guid>> GetMediaIdsMissingMetadataAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetMediaIdsMissingArtworkAsync(Guid libraryId);

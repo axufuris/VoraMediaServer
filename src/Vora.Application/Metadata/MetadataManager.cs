@@ -25,8 +25,7 @@ public interface IMetadataManager
     Task TriggerMediaItemArtworkRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task TriggerMediaItemMetadataRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshTitleAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
-    Task RefreshMatchedTitleAsync(Guid mediaItemId, bool forgetOldMatch, CancellationToken cancellationToken = default);
-    Task ForgetShowMatchAsync(Guid showId);
+    Task<bool> ForgetOldMatchAsync(Guid showId, ExternalIdSet matchedBefore, CancellationToken cancellationToken = default);
     Task TriggerLibraryArtworkRefreshAsync(Guid libraryId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task<bool> RefreshShowEpisodeRatingsAsync(Guid showId, IReadOnlyList<Guid> episodeIds, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshMetadataAsync(Guid mediaItemId, bool forceOverride = false, bool notify = true);
@@ -399,19 +398,19 @@ public class MetadataManager : IMetadataManager
         await RefreshRatingsAsync(mediaItemId, forceOverride);
     }
 
-    public async Task RefreshMatchedTitleAsync(Guid mediaItemId, bool forgetOldMatch, CancellationToken cancellationToken = default)
+    public async Task<bool> ForgetOldMatchAsync(Guid showId, ExternalIdSet matchedBefore, CancellationToken cancellationToken = default)
     {
-        if (forgetOldMatch) await ForgetShowMatchAsync(mediaItemId);
+        if (await _repository.GetForMetadataSyncAsync(showId) is not TvShow show) return false;
 
-        await RefreshTitleAsync(mediaItemId, true, cancellationToken);
-    }
+        var textFetch = await _fetchService.GetTextMetadataAsync(show);
+        var found = textFetch.Metadata
+            ?? throw new InvalidOperationException($"\"{show.Title}\" ({show.Id}) could not be looked up as the show it was matched to; it keeps what it had until a Fix match finds it.");
+        if (MediaMatchIds.SameTitle(matchedBefore, show, found)) return false;
 
-    public async Task ForgetShowMatchAsync(Guid showId)
-    {
-        if (await _repository.GetForMetadataSyncAsync(showId) is not TvShow show) return;
-
+        cancellationToken.ThrowIfCancellationRequested();
         var episodes = await _repository.GetEpisodesForMatchResetAsync(show.Id);
-        List<MediaItem> reset = [show, .. show.Seasons, .. episodes];
+        List<MediaItem> children = [.. show.Seasons, .. episodes];
+        List<MediaItem> reset = [show, .. children];
         var ids = reset.Select(item => item.Id).ToList();
         var uploaded = await _artworkRepository.GetUploadedArtworkUrlsAsync(ids);
         var showName = (await _localMedia.ReadNamingAsync(show.Id))?.Title ?? show.Title;
@@ -426,11 +425,14 @@ public class MetadataManager : IMetadataManager
                 var placement = MetadataReset.PlacementOf(episode, episodeNames);
                 MetadataReset.ForgetEpisodeMatch(episode, MetadataReset.UnmatchedEpisodeTitle(placement, showName, episode), placement?.AirDate, uploaded);
             }
+            await _mappingService.ApplyTextMetadataAsync(show, found, true, textFetch.ProviderId, textFetch.ProviderName);
             await _repository.SaveChangesAsync();
         });
+        if (!found.Cast.Any()) await _repository.RemoveMediaCastMembersAsync(show.Cast.ToList());
         await _artworkRepository.ClearProviderArtworkAsync(ids);
-        await _repository.RemoveCastAndVideosAsync([.. show.Seasons.Select(season => season.Id), .. episodes.Select(episode => episode.Id)]);
-        await _repository.RemoveOnlineMarkersAsync(episodes.Where(episode => !episode.IsLocked(MetadataReset.MarkersLock)).Select(episode => episode.Id).ToList());
+        await _repository.RemoveLookedUpLinksAsync(children);
+        await _repository.RemoveOnlineMarkersAsync(episodes.Where(episode => !episode.IsLocked(MarkerLock.Field)).Select(episode => episode.Id).ToList());
+        return true;
     }
 
     private async Task<Guid?> ShowOfSeasonAsync(Guid seasonId) =>

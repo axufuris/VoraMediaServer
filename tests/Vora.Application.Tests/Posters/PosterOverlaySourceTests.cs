@@ -2,6 +2,8 @@ using System.Net;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
 using Vora.Application.Posters;
@@ -51,7 +53,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
         _localArtwork,
         Substitute.For<IServiceScopeFactory>(),
         cache,
-        new PosterOverlayGate(_timers),
+        new PosterOverlayGate(_timers, new ServiceCollection().AddSingleton(_taskQueue).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<PosterOverlayGate>.Instance),
         _taskQueue,
         NullLogger<PosterOverlayManager>.Instance);
 
@@ -65,7 +67,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
         var address = $"{LocalArtworkAddress.Prefix}{movie.Id}/poster.jpg?v=1";
         movie.PosterUrl = movie.OriginalPosterUrl = address;
         _media.GetForPosterOverlayAsync(movie.Id).Returns(movie);
-        _localArtwork.ResolveAsync(address).Returns(file);
+        _localArtwork.LocateAsync(address).Returns(new LocalArtworkFile(file, false));
         return (movie, address, file);
     }
 
@@ -131,7 +133,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
     public async Task A_local_poster_that_has_gone_from_disk_is_left_as_it_is()
     {
         var (movie, address, _) = MovieWithLocalPoster();
-        _localArtwork.ResolveAsync(address).Returns((string?)null);
+        _localArtwork.LocateAsync(address).Returns(LocalArtworkFile.None);
 
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
@@ -236,12 +238,84 @@ public sealed class PosterOverlaySourceTests : IDisposable
     {
         var (movie, address, _) = MovieWithLocalPoster();
         movie.LastOverlayGeneratedAt = Drawn;
-        _localArtwork.ResolveAsync(address).Returns((string?)null);
+        _localArtwork.LocateAsync(address).Returns(LocalArtworkFile.None);
 
         await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
 
         _written.Should().ContainSingle().Which.Drawn.LastOverlayGeneratedAt.Should().BeNull();
         _timers.Created.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_local_poster_whose_folder_is_offline_is_drawn_again_later()
+    {
+        var (movie, address, _) = MovieWithLocalPoster();
+        movie.LibraryId = _library;
+        movie.LastOverlayGeneratedAt = Drawn;
+        _localArtwork.LocateAsync(address).Returns(new LocalArtworkFile(null, FolderOffline: true));
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _written.Should().ContainSingle().Which.Drawn.LastOverlayGeneratedAt.Should().BeNull();
+        _timers.Created.Should().ContainSingle().Which.Fire();
+        LibraryPassQueued(1);
+    }
+
+    [Fact]
+    public async Task A_saved_copy_that_is_not_an_image_is_thrown_away_and_downloaded_again_next_time()
+    {
+        var movie = MovieWithRemotePoster();
+        var cached = Path.Combine(_root, "original", PosterOverlayManager.OriginalArtworkCacheFileName(movie.OriginalPosterUrl ?? "") ?? "unnamed");
+        File.WriteAllBytes(cached, [1]);
+        var drawable = false;
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), cached, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => drawable ? Task.FromResult("/api/artwork/custom/alien_overlay_1.jpg") : Task.FromException<string>(new InvalidImageContentException("not an image")));
+        var artwork = Serving(Downloads);
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        File.Exists(cached).Should().BeFalse();
+        artwork.Requests.Should().Be(0);
+        _timers.Created.Should().ContainSingle();
+
+        drawable = true;
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        artwork.Requests.Should().Be(1);
+        File.Exists(cached).Should().BeTrue();
+        _written.Should().ContainSingle().Which.Drawn.PosterUrl.Should().Be("/api/artwork/custom/alien_overlay_1.jpg");
+    }
+
+    [Fact]
+    public async Task A_saved_copy_that_reads_as_an_image_is_kept_when_the_drawing_fails_on_something_else()
+    {
+        var movie = MovieWithRemotePoster();
+        var cached = Path.Combine(_root, "original", PosterOverlayManager.OriginalArtworkCacheFileName(movie.OriginalPosterUrl ?? "") ?? "unnamed");
+        using (var image = new Image<Rgba32>(4, 6))
+        {
+            await image.SaveAsPngAsync(cached, TestContext.Current.CancellationToken);
+        }
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), cached, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<string>(new InvalidImageContentException("a badge is not an image")));
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        File.Exists(cached).Should().BeTrue();
+        _timers.Created.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_local_poster_that_is_not_an_image_is_never_deleted()
+    {
+        var (movie, _, file) = MovieWithLocalPoster();
+        movie.LibraryId = _library;
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), file, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<string>(new InvalidImageContentException("not an image")));
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        File.Exists(file).Should().BeTrue();
+        _timers.Created.Should().ContainSingle();
     }
 
     [Fact]

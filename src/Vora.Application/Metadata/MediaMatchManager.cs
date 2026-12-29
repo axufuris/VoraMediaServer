@@ -28,7 +28,6 @@ public class MediaMatchManager(
     ITaskQueueManager taskQueue,
     ILocalMediaReader localMedia,
     IMediaArtworkRepository artwork,
-    IMetadataManager metadataManager,
     ILogger<MediaMatchManager> logger) : IMediaMatchManager
 {
     public const string MatchLock = "Match";
@@ -106,7 +105,7 @@ public class MediaMatchManager(
         var isTvShow = item is TvShow;
 
         var existing = await repository.FindOtherItemByExternalIdAsync(item.LibraryId, item.Id, isTvShow, source, externalId);
-        var forgetsOldMatch = isTvShow && MediaMatchIds.IdOf(item, source) != externalId;
+        var matchedBefore = MediaMatchIds.IdsOf(item);
 
         item.TmdbId = null;
         item.ImdbId = null;
@@ -124,28 +123,16 @@ public class MediaMatchManager(
 
         await repository.UpdateMediaItemAsync(item);
 
-        var targetId = item.Id;
-        var mergedDuplicate = false;
+        var mergeWith = isTvShow ? existing?.Id : null;
+        var targetId = mergeWith is Guid other ? await dedupeManager.ShowKeptByMergeAsync(item.Id, other) : item.Id;
 
-        if (isTvShow && existing != null)
-        {
-            if (forgetsOldMatch) await metadataManager.ForgetShowMatchAsync(item.Id);
-
-            var merge = await dedupeManager.MergeDuplicateTvShowsAsync(item.LibraryId, cancellationToken);
-            mergedDuplicate = merge.ShowsRemoved > 0;
-            if (!await repository.MediaItemExistsAsync(item.Id))
-            {
-                targetId = existing.Id;
-            }
-        }
-
-        taskQueue.QueueRefreshMatchedMediaItem(targetId, item.LibraryId, isTvShow, forgetsOldMatch && existing == null);
+        taskQueue.QueueRefreshMatchedMediaItem(item.Id, item.LibraryId, isTvShow, isTvShow ? matchedBefore : null, mergeWith);
 
         logger.LogInformation(
-            "Matched {MediaType} {MediaItemId} to {Source} {ExternalId}; refreshing {TargetId} (merged duplicate: {Merged}).",
-            isTvShow ? "show" : "movie", item.Id, MediaMatchIds.Label(source), externalId, targetId, mergedDuplicate);
+            "Matched {MediaType} {MediaItemId} to {Source} {ExternalId}; refreshing {TargetId} (merging a duplicate: {Merged}).",
+            isTvShow ? "show" : "movie", item.Id, MediaMatchIds.Label(source), externalId, targetId, mergeWith != null);
 
-        return new MediaMatchResultVM { MediaItemId = targetId, MergedDuplicate = mergedDuplicate };
+        return new MediaMatchResultVM { MediaItemId = targetId, MergedDuplicate = mergeWith != null };
     }
 
     public async Task ClearAsync(Guid mediaItemId)

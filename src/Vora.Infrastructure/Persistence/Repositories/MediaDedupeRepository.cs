@@ -43,26 +43,17 @@ public class MediaDedupeRepository : IMediaDedupeRepository
 
         if (groups.Count == 0) return result;
 
-        var groupShowIds = groups.SelectMany(g => g.Select(x => x.Id)).ToList();
-        var episodeCounts = (await _context.Set<Episode>()
-                .Where(e => groupShowIds.Contains(e.Season.TvShowId))
-                .GroupBy(e => e.Season.TvShowId)
-                .Select(g => new { ShowId = g.Key, Count = g.Count() })
-                .ToListAsync())
-            .ToDictionary(x => x.ShowId, x => x.Count);
+        var episodeCounts = await EpisodeCountsAsync(groups.SelectMany(g => g.Select(x => x.Id)).ToList());
 
         foreach (var group in groups)
         {
-            var ordered = group
-                .OrderByDescending(s => episodeCounts.TryGetValue(s.Id, out var c) ? c : 0)
-                .ThenBy(s => s.AddedAt)
-                .ToList();
+            var ordered = InMergeOrder(group.Select(s => (s.Id, s.AddedAt)), episodeCounts);
 
-            var keeperId = ordered[0].Id;
+            var keeperId = ordered[0];
             result.KeeperShowIds.Add(keeperId);
-            foreach (var drop in ordered.Skip(1))
+            foreach (var dropId in ordered.Skip(1))
             {
-                result.PartsMoved += await MergeShowIntoAsync(keeperId, drop.Id, result.AffectedEpisodeIds);
+                result.PartsMoved += await MergeShowIntoAsync(keeperId, dropId, result.AffectedEpisodeIds);
                 result.ShowsRemoved++;
             }
             result.GroupsMerged++;
@@ -70,6 +61,34 @@ public class MediaDedupeRepository : IMediaDedupeRepository
 
         return result;
     }
+
+    public async Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid otherShowId)
+    {
+        List<Guid> ids = [showId, otherShowId];
+        var shows = await _context.Set<TvShow>()
+            .AsNoTracking()
+            .Where(t => ids.Contains(t.Id))
+            .Select(t => new { t.Id, t.AddedAt })
+            .ToListAsync();
+        if (shows.Count == 0) return showId;
+
+        return InMergeOrder(shows.Select(s => (s.Id, s.AddedAt)), await EpisodeCountsAsync(ids))[0];
+    }
+
+    private async Task<Dictionary<Guid, int>> EpisodeCountsAsync(List<Guid> showIds) =>
+        (await _context.Set<Episode>()
+            .Where(e => showIds.Contains(e.Season.TvShowId))
+            .GroupBy(e => e.Season.TvShowId)
+            .Select(g => new { ShowId = g.Key, Count = g.Count() })
+            .ToListAsync())
+        .ToDictionary(x => x.ShowId, x => x.Count);
+
+    private static List<Guid> InMergeOrder(IEnumerable<(Guid Id, DateTime AddedAt)> shows, Dictionary<Guid, int> episodeCounts) =>
+        shows
+            .OrderByDescending(s => episodeCounts.GetValueOrDefault(s.Id))
+            .ThenBy(s => s.AddedAt)
+            .Select(s => s.Id)
+            .ToList();
 
     private async Task<int> MergeShowIntoAsync(Guid keeperId, Guid dropId, List<Guid> affectedEpisodeIds)
     {

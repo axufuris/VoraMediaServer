@@ -22,7 +22,6 @@ public class MediaMatchManagerTests
     private readonly IMediaRepository _repository = Substitute.For<IMediaRepository>();
     private readonly IMediaDedupeManager _dedupe = Substitute.For<IMediaDedupeManager>();
     private readonly ITaskQueueManager _taskQueue = Substitute.For<ITaskQueueManager>();
-    private readonly IMetadataManager _metadata = Substitute.For<IMetadataManager>();
     private readonly Vora.Application.Metadata.Local.ILocalMediaReader _localMedia = Substitute.For<Vora.Application.Metadata.Local.ILocalMediaReader>();
     private readonly IMetadataProvider _tvdb = Provider("tvdb_metadata", "TVDB");
     private readonly IMetadataProvider _tmdb = Provider("tmdb_metadata", "TMDB");
@@ -36,7 +35,7 @@ public class MediaMatchManagerTests
     }
 
     private MediaMatchManager Manager() =>
-        new(_repository, [_tvdb, _tmdb], _dedupe, _taskQueue, _localMedia, Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(), _metadata, NullLogger<MediaMatchManager>.Instance);
+        new(_repository, [_tvdb, _tmdb], _dedupe, _taskQueue, _localMedia, Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(), NullLogger<MediaMatchManager>.Instance);
 
     private static TvShow DuplicateShow(string providerId = "tvdb_metadata") => new()
     {
@@ -50,6 +49,9 @@ public class MediaMatchManagerTests
     };
 
     private void Holds(MediaItem item) => _repository.GetForMetadataSyncAsync(item.Id).Returns(item);
+
+    private static ExternalIdSet? MatchedToTheDuplicate() =>
+        Arg.Is<ExternalIdSet?>(ids => ids != null && ids.TmdbId == "999" && ids.ImdbId == "tt0000001" && ids.TvdbId == "111");
 
     [Fact]
     public async Task Search_uses_the_cleaned_title_when_no_query_is_given()
@@ -196,21 +198,22 @@ public class MediaMatchManagerTests
 
         var result = await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tmdb", ExternalId = "194583" }, TestContext.Current.CancellationToken);
 
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, true);
-        await _metadata.DidNotReceive().ForgetShowMatchAsync(Arg.Any<Guid>());
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, MatchedToTheDuplicate(), null);
+        await _repository.DidNotReceive().GetEpisodesForMatchResetAsync(Arg.Any<Guid>());
         result.Should().BeEquivalentTo(new MediaMatchResultVM { MediaItemId = show.Id, MergedDuplicate = false });
         await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Applying_the_id_the_show_already_has_refreshes_it_as_the_same_show()
+    public async Task Applying_the_id_the_show_already_has_hands_the_task_the_ids_it_had_so_it_stays_the_same_show()
     {
         var show = DuplicateShow();
         Holds(show);
 
         await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tvdb", ExternalId = "111" }, TestContext.Current.CancellationToken);
 
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, false);
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, MatchedToTheDuplicate(), null);
+        MediaMatchIds.SameTitle(ExternalIdSet.From("999", "tt0000001", "111"), show, new MetadataResult { Title = "Dead City", TvdbId = "111" }).Should().BeTrue();
     }
 
     [Fact]
@@ -225,61 +228,37 @@ public class MediaMatchManagerTests
     }
 
     [Fact]
-    public async Task Applying_to_a_show_that_already_exists_merges_them_and_points_at_the_survivor()
+    public async Task Applying_to_a_show_that_already_exists_has_the_task_merge_them_and_points_at_the_survivor()
     {
         var show = DuplicateShow();
         Holds(show);
         _repository.FindOtherItemByExternalIdAsync(LibraryId, show.Id, true, "tvdb", "417549")
             .Returns(new MatchedItemIds(ExistingShowId, "194583", "tt18546730", "417549"));
-        _dedupe.MergeDuplicateTvShowsAsync(LibraryId, Arg.Any<CancellationToken>())
-            .Returns(new TvShowMergeResultVM { GroupsMerged = 1, ShowsRemoved = 1, PartsMoved = 2 });
-        _repository.MediaItemExistsAsync(show.Id).Returns(false);
+        _dedupe.ShowKeptByMergeAsync(show.Id, ExistingShowId).Returns(ExistingShowId);
 
         var result = await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tvdb", ExternalId = "417549" }, TestContext.Current.CancellationToken);
 
         show.TmdbId.Should().Be("194583");
         show.ImdbId.Should().Be("tt18546730");
         result.Should().BeEquivalentTo(new MediaMatchResultVM { MediaItemId = ExistingShowId, MergedDuplicate = true });
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(ExistingShowId, LibraryId, true, false);
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, MatchedToTheDuplicate(), ExistingShowId);
+        await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task A_show_folded_into_the_right_show_forgets_only_its_own_old_match_before_the_merge()
-    {
-        var show = DuplicateShow();
-        Holds(show);
-        _repository.FindOtherItemByExternalIdAsync(LibraryId, show.Id, true, "tvdb", "417549")
-            .Returns(new MatchedItemIds(ExistingShowId, "194583", "tt18546730", "417549"));
-        _dedupe.MergeDuplicateTvShowsAsync(LibraryId, Arg.Any<CancellationToken>())
-            .Returns(new TvShowMergeResultVM { GroupsMerged = 1, ShowsRemoved = 1 });
-        _repository.MediaItemExistsAsync(show.Id).Returns(false);
-
-        await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tvdb", ExternalId = "417549" }, TestContext.Current.CancellationToken);
-
-        Received.InOrder(() =>
-        {
-            _metadata.ForgetShowMatchAsync(show.Id);
-            _dedupe.MergeDuplicateTvShowsAsync(LibraryId, Arg.Any<CancellationToken>());
-            _taskQueue.QueueRefreshMatchedMediaItem(ExistingShowId, LibraryId, true, false);
-        });
-        await _metadata.DidNotReceive().ForgetShowMatchAsync(ExistingShowId);
-    }
-
-    [Fact]
-    public async Task A_show_already_matched_to_the_show_it_merges_with_forgets_nothing()
+    public async Task A_show_already_matched_to_the_show_it_merges_with_hands_the_task_its_old_ids_and_the_show_to_merge_with()
     {
         var show = DuplicateShow();
         Holds(show);
         _repository.FindOtherItemByExternalIdAsync(LibraryId, show.Id, true, "tvdb", "111")
             .Returns(new MatchedItemIds(ExistingShowId, null, null, "111"));
-        _dedupe.MergeDuplicateTvShowsAsync(LibraryId, Arg.Any<CancellationToken>())
-            .Returns(new TvShowMergeResultVM { GroupsMerged = 1, ShowsRemoved = 1 });
-        _repository.MediaItemExistsAsync(show.Id).Returns(false);
+        _dedupe.ShowKeptByMergeAsync(show.Id, ExistingShowId).Returns(ExistingShowId);
 
         await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tvdb", ExternalId = "111" }, TestContext.Current.CancellationToken);
 
-        await _metadata.DidNotReceive().ForgetShowMatchAsync(Arg.Any<Guid>());
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(ExistingShowId, LibraryId, true, false);
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, MatchedToTheDuplicate(), ExistingShowId);
+        await _repository.DidNotReceive().GetEpisodesForMatchResetAsync(Arg.Any<Guid>());
+        await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -289,9 +268,7 @@ public class MediaMatchManagerTests
         Holds(show);
         _repository.FindOtherItemByExternalIdAsync(LibraryId, show.Id, true, "tvdb", "417549")
             .Returns(new MatchedItemIds(ExistingShowId, null, null, "417549"));
-        _dedupe.MergeDuplicateTvShowsAsync(LibraryId, Arg.Any<CancellationToken>())
-            .Returns(new TvShowMergeResultVM { GroupsMerged = 1, ShowsRemoved = 1 });
-        _repository.MediaItemExistsAsync(show.Id).Returns(true);
+        _dedupe.ShowKeptByMergeAsync(show.Id, ExistingShowId).Returns(show.Id);
 
         var result = await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tvdb", ExternalId = "417549" }, TestContext.Current.CancellationToken);
 
@@ -310,7 +287,7 @@ public class MediaMatchManagerTests
 
         await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         result.MediaItemId.Should().Be(movie.Id);
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(movie.Id, LibraryId, false, false);
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(movie.Id, LibraryId, false, null, null);
     }
 
     [Theory]
@@ -326,7 +303,7 @@ public class MediaMatchManagerTests
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _repository.DidNotReceive().UpdateMediaItemAsync(Arg.Any<MediaItem>());
-        _taskQueue.DidNotReceive().QueueRefreshMatchedMediaItem(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<bool>());
+        _taskQueue.DidNotReceive().QueueRefreshMatchedMediaItem(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<ExternalIdSet?>(), Arg.Any<Guid?>());
     }
 
     [Fact]

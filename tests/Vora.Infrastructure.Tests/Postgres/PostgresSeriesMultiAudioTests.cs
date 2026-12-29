@@ -1115,6 +1115,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         services.AddSingleton<PosterOverlayGate>();
         services.AddSingleton(Substitute.For<Vora.Application.Tasks.ITaskQueueManager>());
         services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayManager>>(NullLogger<PosterOverlayManager>.Instance);
+        services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayGate>>(NullLogger<PosterOverlayGate>.Instance);
         services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
         return services.BuildServiceProvider();
     }

@@ -1,10 +1,13 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Vora.Application.Posters;
 
-public sealed class PosterOverlayGate(TimeProvider clock)
+public sealed class PosterOverlayGate(TimeProvider clock, IServiceScopeFactory scopes, ILogger<PosterOverlayGate> logger) : IDisposable
 {
     private readonly ConcurrentDictionary<Guid, Library> _libraries = new();
+    private volatile bool _disposed;
 
     public async Task<IDisposable> EnterAsync(Guid libraryId, CancellationToken cancellationToken)
     {
@@ -31,25 +34,50 @@ public sealed class PosterOverlayGate(TimeProvider clock)
         }
     }
 
-    public bool RunLater(Guid libraryId, TimeSpan delay, Action run)
+    public bool RunLater(Guid libraryId, TimeSpan delay, Action<IServiceProvider> run)
     {
         var library = LibraryOf(libraryId);
         lock (library.WhenFree)
         {
-            if (library.Later is not null) return false;
+            if (_disposed || library.Later is not null) return false;
 
-            library.Later = clock.CreateTimer(_ =>
-            {
-                ITimer? due;
-                lock (library.WhenFree)
-                {
-                    due = library.Later;
-                    library.Later = null;
-                }
-                due?.Dispose();
-                run();
-            }, null, delay, Timeout.InfiniteTimeSpan);
+            library.Later = clock.CreateTimer(_ => RunDue(libraryId, library, run), null, delay, Timeout.InfiniteTimeSpan);
             return true;
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        foreach (var library in _libraries.Values)
+        {
+            lock (library.WhenFree)
+            {
+                library.Later?.Dispose();
+                library.Later = null;
+            }
+        }
+    }
+
+    private void RunDue(Guid libraryId, Library library, Action<IServiceProvider> run)
+    {
+        ITimer? due;
+        lock (library.WhenFree)
+        {
+            due = library.Later;
+            library.Later = null;
+        }
+        due?.Dispose();
+        if (_disposed) return;
+
+        try
+        {
+            using var scope = scopes.CreateScope();
+            run(scope.ServiceProvider);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "The later overlay pass of library {LibraryId} could not be started.", libraryId);
         }
     }
 

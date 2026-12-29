@@ -30,7 +30,7 @@ public class MediaMetadataRemovalTests
     }
 
     private MediaMatchManager Manager() =>
-        new(_repository, [], Substitute.For<IMediaDedupeManager>(), _taskQueue, _localMedia, _artwork, Substitute.For<IMetadataManager>(), NullLogger<MediaMatchManager>.Instance);
+        new(_repository, [], Substitute.For<IMediaDedupeManager>(), _taskQueue, _localMedia, _artwork, NullLogger<MediaMatchManager>.Instance);
 
     private static Movie WrongMatch() => new()
     {

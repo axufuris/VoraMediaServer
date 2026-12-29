@@ -1,10 +1,14 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Vora.Application.Posters;
 
 namespace Vora.Application.Tests.Posters;
 
 public sealed class PosterOverlayGateTests
 {
-    private readonly PosterOverlayGate _gate = new(TimeProvider.System);
+    private readonly PosterOverlayGate _gate = new(TimeProvider.System, Scopes(), NullLogger<PosterOverlayGate>.Instance);
     private readonly Guid _library = Guid.NewGuid();
 
     [Fact]
@@ -99,18 +103,78 @@ public sealed class PosterOverlayGateTests
     public void A_library_waits_for_one_later_pass_at_a_time()
     {
         var clock = new Timers();
-        var gate = new PosterOverlayGate(clock);
+        var gate = new PosterOverlayGate(clock, Scopes(), NullLogger<PosterOverlayGate>.Instance);
         var runs = 0;
 
-        gate.RunLater(_library, TimeSpan.FromMinutes(61), () => runs++).Should().BeTrue();
-        gate.RunLater(_library, TimeSpan.FromMinutes(61), () => runs++).Should().BeFalse();
-        gate.RunLater(Guid.NewGuid(), TimeSpan.FromMinutes(61), () => runs++).Should().BeTrue();
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), _ => runs++).Should().BeTrue();
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), _ => runs++).Should().BeFalse();
+        gate.RunLater(Guid.NewGuid(), TimeSpan.FromMinutes(61), _ => runs++).Should().BeTrue();
 
         clock.Created[0].Fire();
 
         runs.Should().Be(1);
-        gate.RunLater(_library, TimeSpan.FromMinutes(61), () => runs++).Should().BeTrue();
+        clock.Created[0].Disposed.Should().BeTrue();
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), _ => runs++).Should().BeTrue();
         clock.Created.Select(timer => timer.DueTime).Should().AllBeEquivalentTo(TimeSpan.FromMinutes(61));
+    }
+
+    [Fact]
+    public void A_later_pass_runs_in_a_scope_of_its_own_made_when_it_fires()
+    {
+        var clock = new Timers();
+        var gate = new PosterOverlayGate(clock, Scopes(), NullLogger<PosterOverlayGate>.Instance);
+        var seen = new List<Marker>();
+
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), services => seen.Add(services.GetRequiredService<Marker>()));
+        clock.Created[0].Fire();
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), services => seen.Add(services.GetRequiredService<Marker>()));
+        clock.Created[1].Fire();
+
+        seen.Should().HaveCount(2);
+        seen[0].Should().NotBeSameAs(seen[1]);
+        seen.Should().OnlyContain(marker => marker.Disposed);
+    }
+
+    [Fact]
+    public void A_later_pass_that_throws_is_logged_and_the_library_can_wait_again()
+    {
+        var clock = new Timers();
+        var logger = Substitute.For<ILogger<PosterOverlayGate>>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
+        var gate = new PosterOverlayGate(clock, Scopes(), logger);
+
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), _ => throw new InvalidOperationException("The queue is gone."));
+        var fire = () => clock.Created[0].Fire();
+
+        fire.Should().NotThrow();
+        logger.Received(1).Log(LogLevel.Error, Arg.Any<EventId>(), Arg.Any<object>(), Arg.Is<Exception?>(ex => ex is InvalidOperationException), Arg.Any<Func<object, Exception?, string>>());
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), _ => { }).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Shutting_down_stops_every_waiting_pass_and_takes_no_more()
+    {
+        var clock = new Timers();
+        var gate = new PosterOverlayGate(clock, Scopes(), NullLogger<PosterOverlayGate>.Instance);
+        var runs = 0;
+        gate.RunLater(_library, TimeSpan.FromMinutes(61), _ => runs++);
+        gate.RunLater(Guid.NewGuid(), TimeSpan.FromMinutes(61), _ => runs++);
+
+        gate.Dispose();
+
+        clock.Created.Should().OnlyContain(timer => timer.Disposed);
+        gate.RunLater(Guid.NewGuid(), TimeSpan.FromMinutes(61), _ => runs++).Should().BeFalse();
+        clock.Created[0].Fire();
+        runs.Should().Be(0);
+    }
+
+    private static IServiceScopeFactory Scopes() =>
+        new ServiceCollection().AddScoped<Marker>().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+
+    private sealed class Marker : IDisposable
+    {
+        public bool Disposed { get; private set; }
+        public void Dispose() => Disposed = true;
     }
 
     private sealed class Timers : TimeProvider
@@ -129,8 +193,13 @@ public sealed class PosterOverlayGateTests
             public TimeSpan DueTime { get; } = dueTime;
             public void Fire() => fire();
             public bool Change(TimeSpan dueTime, TimeSpan period) => true;
-            public void Dispose() { }
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+            public bool Disposed { get; private set; }
+            public void Dispose() => Disposed = true;
+            public ValueTask DisposeAsync()
+            {
+                Disposed = true;
+                return ValueTask.CompletedTask;
+            }
         }
     }
 }

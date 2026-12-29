@@ -40,7 +40,7 @@ public interface ITaskQueueManager
     void QueueLibraryAnalysis(Guid libraryId, string? libraryName, LibraryAnalysisReason reason, DateTime? since = null);
     void QueueScanNewMusicFile(Guid libraryId, string filePath);
     void QueueRefreshMediaItemMetadata(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, Guid? libraryId = null);
-    void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, bool forgetOldMatch);
+    void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, ExternalIdSet? matchedBefore = null, Guid? mergeWith = null);
     void QueueLocalMetadataSync(Guid libraryId, string? libraryName = null, DateTime? since = null);
     void QueueRefreshLibraryVideos(Guid libraryId, string? libraryName = null);
     void QueueAnalyzeMediaItemContent(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false);
@@ -441,23 +441,26 @@ public class TaskQueueManager : ITaskQueueManager
         mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMediaItemMetadata), new { mediaItemId, mediaItemName, forceOverride, libraryId }));
     }
 
-    public void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, bool forgetOldMatch)
+    public void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, ExternalIdSet? matchedBefore = null, Guid? mergeWith = null)
     {
         Enqueue($"Refresh Matched Media Item: {ResolveDisplayName(mediaItemId, null)}", async (ct, sp) =>
         {
             var metadataManager = sp.GetRequiredService<IMetadataManager>();
             var overlayManager = sp.GetRequiredService<IPosterOverlayManager>();
 
-            await metadataManager.RefreshMatchedTitleAsync(mediaItemId, forgetOldMatch, ct);
-            await overlayManager.GenerateOverlaysForMediaAsync(mediaItemId, ct);
+            if (matchedBefore != null) await metadataManager.ForgetOldMatchAsync(mediaItemId, matchedBefore, ct);
+            var refreshed = mergeWith is Guid other ? await MergeMatchedShowAsync(sp, mediaItemId, other, libraryId, ct) : mediaItemId;
+
+            await metadataManager.RefreshTitleAsync(refreshed, true, ct);
+            await overlayManager.GenerateOverlaysForMediaAsync(refreshed, ct);
 
             if (isTvShow)
             {
-                var seasonIds = await overlayManager.GenerateOverlaysForShowSeasonsAsync(mediaItemId, ct);
-                await overlayManager.GenerateOverlaysForShowEpisodesAsync(mediaItemId, ct);
+                var seasonIds = await overlayManager.GenerateOverlaysForShowSeasonsAsync(refreshed, ct);
+                await overlayManager.GenerateOverlaysForShowEpisodesAsync(refreshed, ct);
 
                 var notifier = sp.GetRequiredService<IClientNotifier>();
-                await notifier.NotifyMediaItemUpdatedAsync(mediaItemId);
+                await notifier.NotifyMediaItemUpdatedAsync(refreshed);
                 foreach (var seasonId in seasonIds)
                 {
                     await notifier.NotifyMediaItemUpdatedAsync(seasonId);
@@ -466,7 +469,23 @@ public class TaskQueueManager : ITaskQueueManager
                 var dedupeManager = sp.GetRequiredService<IMediaDedupeManager>();
                 await dedupeManager.MergeDuplicateTvShowsAsync(libraryId, ct);
             }
-        }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMatchedMediaItem), new { mediaItemId, libraryId, isTvShow, forgetOldMatch }));
+        }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMatchedMediaItem), new
+        {
+            mediaItemId,
+            libraryId,
+            isTvShow,
+            checksOldMatch = matchedBefore != null,
+            matchedTmdbId = matchedBefore?.TmdbId,
+            matchedImdbId = matchedBefore?.ImdbId,
+            matchedTvdbId = matchedBefore?.TvdbId,
+            mergeWith
+        }));
+    }
+
+    private static async Task<Guid> MergeMatchedShowAsync(IServiceProvider sp, Guid showId, Guid otherShowId, Guid libraryId, CancellationToken ct)
+    {
+        await sp.GetRequiredService<IMediaDedupeManager>().MergeDuplicateTvShowsAsync(libraryId, ct);
+        return await sp.GetRequiredService<IMediaRepository>().MediaItemExistsAsync(showId) ? showId : otherShowId;
     }
 
     public void QueueLocalMetadataSync(Guid libraryId, string? libraryName = null, DateTime? since = null)

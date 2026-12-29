@@ -1,3 +1,5 @@
+using Vora.Plugins.Dtos;
+
 namespace Vora.Application.Tasks;
 
 public static class TaskRecipes
@@ -43,7 +45,9 @@ public static class TaskRecipes
                 queue.QueueRefreshMediaItemMetadata(r.Guid("mediaItemId"), r.Text("mediaItemName"), r.Flag("forceOverride"), r.OptionalGuid("libraryId"));
                 return true;
             case nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem):
-                queue.QueueRefreshMatchedMediaItem(r.Guid("mediaItemId"), r.Guid("libraryId"), r.Flag("isTvShow"), r.Flag("forgetOldMatch"));
+                queue.QueueRefreshMatchedMediaItem(r.Guid("mediaItemId"), r.Guid("libraryId"), r.Flag("isTvShow"),
+                    r.Flag("checksOldMatch") ? ExternalIdSet.From(r.Text("matchedTmdbId"), r.Text("matchedImdbId"), r.Text("matchedTvdbId")) : null,
+                    r.OptionalGuid("mergeWith"));
                 return true;
             case nameof(ITaskQueueManager.QueueLocalMetadataSync):
                 queue.QueueLocalMetadataSync(r.Guid("libraryId"), r.Text("libraryName"), r.Time("since") ?? queuedAt);

@@ -373,6 +373,7 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
             services.AddSingleton<PosterOverlayGate>();
             services.AddSingleton(Substitute.For<Vora.Application.Tasks.ITaskQueueManager>());
             services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayManager>>(NullLogger<PosterOverlayManager>.Instance);
+            services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayGate>>(NullLogger<PosterOverlayGate>.Instance);
             services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
             await using var provider = services.BuildServiceProvider();
             using var scope = provider.CreateScope();

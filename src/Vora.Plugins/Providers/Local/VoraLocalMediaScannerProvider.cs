@@ -821,9 +821,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var newSeason = !await _ingestionService.SeasonExistsAsync(showId, seasonNumber);
         var seasonId = await _ingestionService.EnsureSeasonAsync(library, showId, seasonNumber);
 
-        string finalTitle = string.IsNullOrWhiteSpace(episodeTitle)
-            ? $"{showTitle} - S{seasonNumber:D2}E{episodeNumber:D2}"
-            : episodeTitle;
+        var finalTitle = EpisodeTitleFallback.Or(episodeTitle, showTitle, seasonNumber, episodeNumber, endEpisodeNumber);
 
         var episodeId = await _ingestionService.EnsureEpisodeAsync(library, seasonId, episodeNumber, finalTitle, airDate, edition, endEpisodeNumber);
 

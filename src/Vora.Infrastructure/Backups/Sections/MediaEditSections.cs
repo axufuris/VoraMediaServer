@@ -121,7 +121,7 @@ public sealed class MediaEditSubtitle
 
 public sealed class MediaEditsBackupSection : IBackupSection
 {
-    public const string MarkersLock = "Markers";
+    public const string MarkersLock = Vora.Application.Analysis.MarkerLock.Field;
     private static readonly BackupRowNoun Noun = new("edited title", "edited titles");
     private static readonly BackupRowNoun SubtitleNoun = new("downloaded subtitle", "downloaded subtitles");
     private static readonly string[] NeverRestored = { "Id", "LibraryId", "LockedFields" };

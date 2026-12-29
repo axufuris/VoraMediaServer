@@ -39,7 +39,7 @@ public class OnlineMarkerTargetDto : MarkerTitleDto
         && (EnableIntroDetection || EnableCreditsDetection);
 
     public bool AreMarkersLocked =>
-        LockedFields != null && LockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+        LockedFields != null && LockedFields.Contains(Vora.Application.Analysis.MarkerLock.Field, StringComparer.OrdinalIgnoreCase);
 
     public bool TakesOnline(MarkerType type) =>
         !HoldsSeveralEpisodes || type is MarkerType.Intro or MarkerType.Recap;

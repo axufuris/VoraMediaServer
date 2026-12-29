@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Vora.Domain.Entities.Media;
+using Vora.Plugins.Dtos;
 using Vora.Plugins.Providers.Local;
 
 namespace Vora.Application.Metadata;
@@ -95,13 +96,17 @@ public static partial class MediaMatchIds
         _ => source
     };
 
-    public static string? IdOf(MediaItem item, string source) => source switch
-    {
-        Tmdb => item.TmdbId,
-        Tvdb => item.TvdbId,
-        Imdb => item.ImdbId,
-        _ => null
-    };
+    public static ExternalIdSet IdsOf(MediaItem item) => ExternalIdSet.From(item.TmdbId, item.ImdbId, item.TvdbId);
+
+    public static bool SameTitle(ExternalIdSet matchedBefore, MediaItem matched, MetadataResult found) =>
+        Shares(matchedBefore, IdsOf(matched)) || Shares(matchedBefore, ExternalIdSet.From(found.TmdbId, found.ImdbId, found.TvdbId));
+
+    private static bool Shares(ExternalIdSet before, ExternalIdSet chosen) =>
+        SameId(before.TmdbId, chosen.TmdbId) || SameId(before.TvdbId, chosen.TvdbId) || SameId(before.ImdbId, chosen.ImdbId);
+
+    private static bool SameId(string? before, string? chosen) =>
+        !string.IsNullOrWhiteSpace(before) && !string.IsNullOrWhiteSpace(chosen)
+        && string.Equals(before.Trim(), chosen.Trim(), StringComparison.OrdinalIgnoreCase);
 
     public static void Assign(MediaItem item, string source, string externalId)
     {
