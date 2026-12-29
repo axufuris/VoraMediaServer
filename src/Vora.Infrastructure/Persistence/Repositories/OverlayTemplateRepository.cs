@@ -21,6 +21,9 @@ public class OverlayTemplateRepository : IOverlayTemplateRepository
             .ToListAsync();
     }
 
+    public Task<List<OverlayTemplate>> GetAllTemplatesAsync() =>
+        _context.OverlayTemplates.AsNoTracking().ToListAsync();
+
     public async Task<bool> AnyTemplateExistsForLibraryAsync(Guid libraryId)
     {
         return await _context.OverlayTemplates

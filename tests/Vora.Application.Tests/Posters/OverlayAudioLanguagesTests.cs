@@ -67,4 +67,42 @@ public class OverlayAudioLanguagesTests
         OverlayAudioLanguages.HasMultiple([]).Should().BeFalse();
         OverlayAudioLanguages.HasMultiple([Track("jpn")]).Should().BeFalse();
     }
+
+    [Fact]
+    public void Known_languages_are_normalised_and_leave_out_the_unknown_ones()
+    {
+        OverlayAudioLanguages.Known(["eng", "en", "en-US", "English", "und", "zxx", null, "fre", "fra"])
+            .Should().BeEquivalentTo(["eng", "fra"]);
+    }
+
+    [Fact]
+    public void A_season_draws_the_tag_when_every_analysed_episode_has_two_languages()
+    {
+        OverlayAudioLanguages.SeasonHasMultiple([["eng", "jpn"], ["en", "ja"], ["English", "Japanese", "und"]]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void One_episode_in_a_single_language_keeps_the_tag_off_its_season()
+    {
+        OverlayAudioLanguages.SeasonHasMultiple([["eng", "jpn"], ["eng"], ["eng", "jpn"]]).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Episodes_with_no_known_audio_language_are_left_out_of_the_season()
+    {
+        OverlayAudioLanguages.SeasonHasMultiple([["eng", "jpn"], [], ["und"], [null]]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_season_with_no_analysed_episode_does_not_draw_the_tag()
+    {
+        OverlayAudioLanguages.SeasonHasMultiple([]).Should().BeFalse();
+        OverlayAudioLanguages.SeasonHasMultiple([[], ["und", "mis"]]).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Languages_are_compared_within_one_episode_not_across_the_season()
+    {
+        OverlayAudioLanguages.SeasonHasMultiple([["eng"], ["fre"]]).Should().BeFalse();
+    }
 }

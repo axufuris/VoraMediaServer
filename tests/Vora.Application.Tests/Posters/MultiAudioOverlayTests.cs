@@ -136,7 +136,10 @@ public sealed class MultiAudioOverlayTests : IDisposable
 
     // --- which titles the overlay step flags --------------------------------
 
-    private async Task<OverlayMediaDto> DrawnAsync(MediaItem item, string mediaType, params MediaAudioTrack[][] audioByPart)
+    private Task<OverlayMediaDto> DrawnAsync(MediaItem item, string mediaType, params MediaAudioTrack[][] audioByPart) =>
+        DrawnWithAsync(item, mediaType, Layout, audioByPart);
+
+    private async Task<OverlayMediaDto> DrawnWithAsync(MediaItem item, string mediaType, string layout, params MediaAudioTrack[][] audioByPart)
     {
         var poster = Path.Combine(_root, $"{item.Id:N}.jpg");
         File.WriteAllBytes(poster, [1]);
@@ -148,14 +151,13 @@ public sealed class MultiAudioOverlayTests : IDisposable
         }
 
         _media.GetForPosterOverlayAsync(item.Id).Returns(item);
-        _templates.GetTemplatesForLibraryAsync(Arg.Any<Guid>())
-            .Returns(new List<OverlayTemplate> { new() { TargetMediaType = mediaType, ConfigurationJson = Layout } });
+        _templates.GetAllTemplatesAsync()
+            .Returns(new List<OverlayTemplate> { new() { TargetMediaType = mediaType, ConfigurationJson = layout } });
 
         _drawn = null;
         await _manager.GenerateOverlaysForMediaAsync(item.Id, TestContext.Current.CancellationToken);
 
-        _drawn.Should().NotBeNull();
-        return _drawn!;
+        return _drawn.Should().NotBeNull().And.Subject.As<OverlayMediaDto>();
     }
 
     private static MediaAudioTrack Track(string language) => new() { Language = language, Codec = "eac3", Channels = 6 };
@@ -195,15 +197,27 @@ public sealed class MultiAudioOverlayTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_show_and_a_season_are_flagged_when_one_of_their_episodes_is(bool episodeIsMultiAudio)
+    public async Task A_show_and_a_season_draw_the_tag_when_their_episodes_qualify(bool seriesIsMultiAudio)
     {
         var show = new TvShow { Title = "Show" };
         var season = new Season { Title = "Season 1", SeasonNumber = 1 };
-        _media.AnyEpisodeHasMultipleAudioAsync(show.Id).Returns(episodeIsMultiAudio);
-        _media.AnyEpisodeHasMultipleAudioAsync(season.Id).Returns(episodeIsMultiAudio);
+        _media.SeriesHasMultipleAudioAsync(show.Id).Returns(seriesIsMultiAudio);
+        _media.SeriesHasMultipleAudioAsync(season.Id).Returns(seriesIsMultiAudio);
 
-        (await DrawnAsync(show, "TvShow")).HasMultipleAudio.Should().Be(episodeIsMultiAudio);
-        (await DrawnAsync(season, "Season")).HasMultipleAudio.Should().Be(episodeIsMultiAudio);
+        (await DrawnAsync(show, "TvShow")).HasMultipleAudio.Should().Be(seriesIsMultiAudio);
+        (await DrawnAsync(season, "Season")).HasMultipleAudio.Should().Be(seriesIsMultiAudio);
+    }
+
+    [Fact]
+    public async Task A_show_whose_template_has_no_tag_does_not_read_its_episodes()
+    {
+        var show = new TvShow { Title = "Show" };
+        _media.SeriesHasMultipleAudioAsync(show.Id).Returns(true);
+
+        var dto = await DrawnWithAsync(show, "TvShow", """[{"type":"resolution","previewImage":"/Overlays/MultiAudio/multi_audio.png"}]""");
+
+        dto.HasMultipleAudio.Should().BeFalse();
+        await _media.DidNotReceive().SeriesHasMultipleAudioAsync(Arg.Any<Guid>());
     }
 
     [Fact]
@@ -217,6 +231,6 @@ public sealed class MultiAudioOverlayTests : IDisposable
 
         await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
 
-        _drawn!.Id.Should().Be(show.Id);
+        _drawn.Should().NotBeNull().And.Subject.As<OverlayMediaDto>().Id.Should().Be(show.Id);
     }
 }

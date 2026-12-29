@@ -130,7 +130,7 @@ public interface IMediaRepository
     Task<List<string>> GetTvShowExtraFilePathsAsync(Guid libraryId);
     Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile);
     Task DeleteMediaByFilePathAsync(string filePath);
-    Task<Guid?> MarkMediaMissingByFilePathAsync(string filePath);
+    Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath);
     Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId);
     Task<bool> AnyMediaUnderPathAsync(string folderPath);
     Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath);
@@ -174,12 +174,7 @@ public interface IMediaRepository
     // the show's ratings they may be drawing changed.
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
 
-    // Whether any one episode of a show or season, leaving out missing ones, has
-    // audio in two or more languages, across all its files.
-    Task<bool> AnyEpisodeHasMultipleAudioAsync(Guid showOrSeasonId);
-
-    // The show and season posters of the show an item belongs to that wait to be
-    // drawn, when their canvas has the Multi-Audio tag. Empty for a movie.
+    Task<bool> SeriesHasMultipleAudioAsync(Guid showOrSeasonId);
     Task<List<Guid>> GetSeriesPostersAwaitingMultiAudioAsync(Guid mediaItemId);
 
     Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);

@@ -29,7 +29,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         var scopes = Substitute.For<IServiceScopeFactory>();
         scopes.CreateScope().Returns(scope);
 
-        _templates.GetTemplatesForLibraryAsync(Arg.Any<Guid>()).Returns(new List<OverlayTemplate>());
+        _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate>());
         _media.GetReferencedOverlayFileNamesAsync().Returns(new HashSet<string>());
 
         _manager = new PosterOverlayManager(

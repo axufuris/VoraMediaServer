@@ -58,6 +58,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show"));
 
         trashed.Missing.Should().Be(2);
+        trashed.Seasons.Should().BeEquivalentTo([goneOne.SeasonId, goneTwo.SeasonId]);
         (await MissingSinceAsync(present)).Should().BeNull();
         (await MissingSinceAsync(goneOne)).Should().NotBeNull();
         (await MissingSinceAsync(goneTwo)).Should().NotBeNull();
@@ -118,7 +119,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
 
         var changed = await Repo().MarkMediaMissingByFilePathAsync(trailerPath);
 
-        changed.Should().Be(movie.Id);
+        changed.TitleWithRemovedExtras.Should().Be(movie.Id);
         _db.ChangeTracker.Clear();
         (await _db.MediaExtras.AnyAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
         (await _db.MediaParts.AnyAsync(p => p.FilePath == trailerPath, TestContext.Current.CancellationToken)).Should().BeFalse();
@@ -137,7 +138,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
 
         var changed = await Repo().MarkMediaMissingByFilePathAsync(trailer.Parts.Single().FilePath);
 
-        changed.Should().BeNull();
+        changed.TitleWithRemovedExtras.Should().BeNull();
         (await _db.MediaExtras.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
     }
 
@@ -153,7 +154,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
 
         var changed = await Repo().MarkMediaMissingByFilePathAsync(gonePath);
 
-        changed.Should().Be(movie.Id);
+        changed.TitleWithRemovedExtras.Should().Be(movie.Id);
         _db.ChangeTracker.Clear();
         var left = await _db.MediaExtras.Include(e => e.Parts).SingleAsync(TestContext.Current.CancellationToken);
         left.Parts.Select(p => p.FilePath).Should().Equal(Path.Combine(_root, "Heat (1995)", "Heat (1995)-trailer-4k.mp4"));

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins;
 using Vora.Plugins.Providers.Local;
@@ -29,12 +30,14 @@ public class MediaDedupeManager : IMediaDedupeManager
 {
     private readonly IMediaDedupeRepository _repository;
     private readonly IMediaRepository _mediaRepository;
+    private readonly IPosterOverlayManager _overlays;
     private readonly ILogger<MediaDedupeManager> _logger;
 
-    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, ILogger<MediaDedupeManager> logger)
+    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, IPosterOverlayManager overlays, ILogger<MediaDedupeManager> logger)
     {
         _repository = repository;
         _mediaRepository = mediaRepository;
+        _overlays = overlays;
         _logger = logger;
     }
 
@@ -52,6 +55,7 @@ public class MediaDedupeManager : IMediaDedupeManager
         {
             cancellationToken.ThrowIfCancellationRequested();
             await _mediaRepository.RefreshShowStateAsync(showId);
+            await _overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, cancellationToken);
         }
 
         if (result.ShowsRemoved > 0)

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
@@ -13,7 +14,8 @@ public partial class MediaRepository
             .Where(t => t.MediaPartId == mediaPartId && t.ExternalFilePath == null)
             .ToListAsync();
 
-        var audioLanguagesChanged = !existingAudio.Select(a => a.Language).ToHashSet().SetEquals(incomingAudio.Select(a => a.Language));
+        var audioLanguagesChanged = !OverlayAudioLanguages.Known(existingAudio.Select(a => a.Language))
+            .SetEquals(OverlayAudioLanguages.Known(incomingAudio.Select(a => a.Language)));
 
         var inVideoIdx = incomingVideo.Select(v => v.StreamIndex).ToHashSet();
         var inAudioIdx = incomingAudio.Select(a => a.StreamIndex).ToHashSet();
@@ -73,11 +75,7 @@ public partial class MediaRepository
 
         if (audioLanguagesChanged)
         {
-            var seasonId = await _context.Set<Episode>()
-                .Where(e => e.MediaParts.Any(p => p.Id == mediaPartId))
-                .Select(e => (Guid?)e.SeasonId)
-                .FirstOrDefaultAsync();
-            if (seasonId.HasValue) await MarkSeriesMultiAudioStaleAsync(seasonId.Value);
+            await MarkSeriesMultiAudioStaleAsync(_context.Set<Season>().Where(s => s.Episodes.Any(e => e.MediaParts.Any(p => p.Id == mediaPartId))));
         }
     }
 

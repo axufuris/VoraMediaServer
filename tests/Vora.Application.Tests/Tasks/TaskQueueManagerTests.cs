@@ -334,7 +334,7 @@ public class TaskQueueManagerTests
         var movieId = Guid.NewGuid();
         const string path = "/movies/Heat (1995)/Heat (1995)-trailer.mp4";
         var services = NewFileServices();
-        services.Media.MarkMediaMissingByFilePathAsync(path).Returns((Guid?)movieId);
+        services.Media.MarkMediaMissingByFilePathAsync(path).Returns(new MissingFile(movieId, null));
 
         _queue.QueueRemoveOrphanedMedia(path, libraryId);
         await RunFirstQueuedTaskAsync(services);
@@ -347,13 +347,43 @@ public class TaskQueueManagerTests
     {
         const string path = "/movies/Heat (1995)/Heat (1995).mkv";
         var services = NewFileServices();
-        services.Media.MarkMediaMissingByFilePathAsync(path).Returns((Guid?)null);
+        services.Media.MarkMediaMissingByFilePathAsync(path).Returns(MissingFile.None);
 
         _queue.QueueRemoveOrphanedMedia(path, Guid.NewGuid());
         await RunFirstQueuedTaskAsync(services);
 
         await services.Media.Received(1).MarkMediaMissingByFilePathAsync(path);
         await _notifier.DidNotReceive().NotifyMediaItemUpdatedAsync(Arg.Any<Guid>());
+        await services.Overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_deleted_episode_redraws_its_season_and_show_posters_straight_away()
+    {
+        var seasonId = Guid.NewGuid();
+        const string path = "/tv/Dark/Season 1/Dark - S01E01.mkv";
+        var services = NewFileServices();
+        services.Media.MarkMediaMissingByFilePathAsync(path).Returns(new MissingFile(null, seasonId));
+
+        _queue.QueueRemoveOrphanedMedia(path, Guid.NewGuid());
+        await RunFirstQueuedTaskAsync(services);
+
+        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(seasonId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_deleted_season_folder_redraws_the_posters_of_every_season_that_lost_an_episode()
+    {
+        var one = Guid.NewGuid();
+        var two = Guid.NewGuid();
+        var services = NewFileServices();
+        services.Media.MarkMediaMissingUnderPathAsync("/tv/Dark").Returns(new MissingUnderPath(4, [], [one, two]));
+
+        _queue.QueueRemoveMissingMediaUnder("/tv/Dark", Guid.NewGuid());
+        await RunFirstQueuedTaskAsync(services);
+
+        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(one, Arg.Any<CancellationToken>());
+        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(two, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -362,7 +392,7 @@ public class TaskQueueManagerTests
         var heat = Guid.NewGuid();
         var ronin = Guid.NewGuid();
         var services = NewFileServices();
-        services.Media.MarkMediaMissingUnderPathAsync("/movies/Extras").Returns(new MissingUnderPath(3, [heat, ronin]));
+        services.Media.MarkMediaMissingUnderPathAsync("/movies/Extras").Returns(new MissingUnderPath(3, [heat, ronin], []));
 
         _queue.QueueRemoveMissingMediaUnder("/movies/Extras", Guid.NewGuid());
         await RunFirstQueuedTaskAsync(services);

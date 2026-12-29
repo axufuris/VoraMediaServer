@@ -6,7 +6,12 @@ namespace Vora.Application.Media;
 
 public sealed record LocalExtraFile(Guid PartId, string FilePath);
 
-public sealed record MissingUnderPath(int Missing, IReadOnlyList<Guid> TitlesWithRemovedExtras);
+public sealed record MissingUnderPath(int Missing, IReadOnlyList<Guid> TitlesWithRemovedExtras, IReadOnlyList<Guid> Seasons);
+
+public sealed record MissingFile(Guid? TitleWithRemovedExtras, Guid? SeasonId)
+{
+    public static readonly MissingFile None = new(null, null);
+}
 
 public interface IDeletedExtrasManager
 {

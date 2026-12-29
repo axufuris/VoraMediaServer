@@ -71,7 +71,7 @@ public sealed class SeasonOverlayRatingsTests : IDisposable
     public SeasonOverlayRatingsTests()
     {
         Directory.CreateDirectory(_root);
-        _templates.GetTemplatesForLibraryAsync(Arg.Any<Guid>())
+        _templates.GetAllTemplatesAsync()
             .Returns(new List<OverlayTemplate> { new() { TargetMediaType = "Season", ConfigurationJson = Layout } });
         _provider.GenerateOverlayAsync(Arg.Do<OverlayMediaDto>(d => _drawn = d), Arg.Any<string>(), Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => $"/api/artwork/custom/{call.Arg<OverlayMediaDto>().Id}_overlay_x.jpg");

@@ -122,12 +122,7 @@ public class PosterOverlayManager : IPosterOverlayManager
     public async Task<bool> RunLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default)
     {
         var layoutVersion = _providers.FirstOrDefault()?.LayoutVersion ?? 0;
-        var templates = await _templateRepo.GetTemplatesForLibraryAsync(libraryId);
-
-        if (!templates.Any() && libraryId != Guid.Empty)
-        {
-            templates = await _templateRepo.GetTemplatesForLibraryAsync(Guid.Empty);
-        }
+        var templates = OverlayLayouts.InEffect(await _templateRepo.GetAllTemplatesAsync(), libraryId);
 
         if (!templates.Any())
         {
@@ -200,10 +195,6 @@ public class PosterOverlayManager : IPosterOverlayManager
         return seasonIds;
     }
 
-    // An episode's audio decides whether its season and show draw the Multi-Audio
-    // tag, so a task that reads one episode redraws those of the show's posters the
-    // new audio sent back to the overlay step. Nothing to do when neither canvas
-    // has the tag. The library pass reaches them itself.
     public async Task GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
     {
         foreach (var posterId in await _mediaRepo.GetSeriesPostersAwaitingMultiAudioAsync(mediaItemId))
@@ -218,12 +209,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         var item = await _mediaRepo.GetForPosterOverlayAsync(mediaItemId);
         if (item == null) return false;
 
-        var templates = await _templateRepo.GetTemplatesForLibraryAsync(item.LibraryId);
-
-        if (!templates.Any())
-        {
-            templates = await _templateRepo.GetTemplatesForLibraryAsync(Guid.Empty);
-        }
+        var templates = OverlayLayouts.InEffect(await _templateRepo.GetAllTemplatesAsync(), item.LibraryId);
 
         if (!templates.Any()) return true;
 
@@ -253,7 +239,7 @@ public class PosterOverlayManager : IPosterOverlayManager
             _ => item.GetType().Name
         };
 
-        var template = templates.FirstOrDefault(t => t.TargetMediaType == mediaType);
+        var template = OverlayLayouts.For(templates, mediaType);
 
         if (template == null || string.IsNullOrWhiteSpace(template.ConfigurationJson) || template.ConfigurationJson == "[]")
         {
@@ -302,7 +288,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
 
         var hasMultipleAudio = item is TvShow or Season
-            ? OverlayAudioLanguages.IsOn(template) && await _mediaRepo.AnyEpisodeHasMultipleAudioAsync(item.Id)
+            ? OverlayLayouts.Draws(template, OverlayAudioLanguages.ElementType) && await _mediaRepo.SeriesHasMultipleAudioAsync(item.Id)
             : OverlayAudioLanguages.HasMultiple(item.MediaParts.SelectMany(p => p.AudioTracks));
 
         var dto = new OverlayMediaDto

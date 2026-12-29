@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SixLabors.Fonts;
 using SixLabors.ImageSharp;
@@ -35,8 +34,6 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
     private const double PosterAspect = 2.0 / 3.0;
     private const double StillAspect = 16.0 / 9.0;
 
-    private static readonly JsonSerializerOptions ConfigurationParseOptions = new() { PropertyNameCaseInsensitive = true };
-
     public string Id => "local_imagesharp_overlays";
     public string Name => "Vora Native Overlays";
     public string Version => "1.0.0";
@@ -57,7 +54,7 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
             return originalArtworkPath;
         }
 
-        var layoutElements = JsonSerializer.Deserialize<List<OverlayElementDto>>(templateJson, ConfigurationParseOptions);
+        var layoutElements = OverlayLayouts.Elements(templateJson);
         if (layoutElements == null || layoutElements.Count == 0)
         {
             return originalArtworkPath;

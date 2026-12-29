@@ -29,6 +29,7 @@ public class SeasonDetailsRatingsTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
+        Substitute.For<IPosterOverlayManager>(),
         NullLogger<MediaManager>.Instance);
 
     private static MediaDetailsVM Season(OverlayRatings own, OverlayRatings? show) => Page("Season", own, show);

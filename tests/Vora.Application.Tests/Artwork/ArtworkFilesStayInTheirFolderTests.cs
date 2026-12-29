@@ -8,6 +8,7 @@ using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Metadata.Local;
 using Vora.Application.Net;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Application.Subtitles;
 using Vora.Application.Tasks;
@@ -87,6 +88,7 @@ public sealed class ArtworkFilesStayInTheirFolderTests : IDisposable
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
+        Substitute.For<IPosterOverlayManager>(),
         NullLogger<MediaManager>.Instance);
 
     private MetadataMappingService Mapper()

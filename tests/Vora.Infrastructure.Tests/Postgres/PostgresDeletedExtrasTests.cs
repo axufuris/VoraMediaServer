@@ -161,7 +161,7 @@ public sealed class PostgresDeletedExtrasTests(PostgresDatabase database) : ICla
         await using var db = database.NewContext();
         var changed = await new MediaRepository(NullLogger<MediaRepository>.Instance, db).MarkMediaMissingByFilePathAsync(gone.Parts.Single().FilePath);
 
-        changed.Should().Be(movie.Id);
+        changed.TitleWithRemovedExtras.Should().Be(movie.Id);
         (await ExtraFilesOfAsync(movie.Id)).Should().BeEmpty();
     }
 }

@@ -26,7 +26,7 @@ public sealed class PosterOverlaySourceTests : IDisposable
     public PosterOverlaySourceTests()
     {
         Directory.CreateDirectory(_root);
-        _templates.GetTemplatesForLibraryAsync(Arg.Any<Guid>())
+        _templates.GetAllTemplatesAsync()
             .Returns(new List<OverlayTemplate> { new() { TargetMediaType = "Movie", ConfigurationJson = Layout } });
 
         _manager = new PosterOverlayManager(

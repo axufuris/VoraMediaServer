@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Application.Subtitles;
 using Vora.Application.Tasks;
@@ -26,6 +27,7 @@ public class MediaDetailsCoverImageTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
+        Substitute.For<IPosterOverlayManager>(),
         NullLogger<MediaManager>.Instance);
 
     private static MediaDetailsVM Episode(params MediaDetailsPartVideoTrackVM[] videoTracks) => new()

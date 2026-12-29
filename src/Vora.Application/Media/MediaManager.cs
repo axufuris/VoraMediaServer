@@ -50,6 +50,7 @@ public class MediaManager : IMediaManager
     private readonly ILogger<MediaManager> _logger;
 
     private readonly Vora.Application.Subtitles.ISubtitlePreExtractionManager _subtitlePreExtraction;
+    private readonly IPosterOverlayManager _overlays;
 
     private readonly Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager _onlineMarkers;
 
@@ -64,6 +65,7 @@ public class MediaManager : IMediaManager
         Vora.Application.Thumbnails.IVideoThumbnailStorageService thumbnailStorage,
         Vora.Application.Artwork.IArtworkThumbnailService artworkThumbnails,
         Vora.Application.Subtitles.ISubtitlePreExtractionManager subtitlePreExtraction,
+        IPosterOverlayManager overlays,
         ILogger<MediaManager> logger)
     {
         _repository = repository;
@@ -76,6 +78,7 @@ public class MediaManager : IMediaManager
         _thumbnailStorage = thumbnailStorage;
         _artworkThumbnails = artworkThumbnails;
         _subtitlePreExtraction = subtitlePreExtraction;
+        _overlays = overlays;
         _logger = logger;
     }
 
@@ -284,8 +287,19 @@ public class MediaManager : IMediaManager
         await _subtitlePreExtraction.PurgeItemAsync(id);
 
         await _repository.DeleteMediaItemAsync(id);
+        if (item.MissingSince == null && SeriesOf(item) is Guid series)
+        {
+            await _overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(series);
+        }
         await _notifier.NotifyLibraryUpdatedAsync(libraryId);
     }
+
+    private static Guid? SeriesOf(MediaItem item) => item switch
+    {
+        Episode episode => episode.SeasonId,
+        Season season => season.TvShowId,
+        _ => null
+    };
 
     public Task<List<TrashMediaItemVM>> GetTrashAsync() =>
         _repository.GetMissingMediaAsync();
@@ -296,6 +310,10 @@ public class MediaManager : IMediaManager
         if (item == null || item.MissingSince == null) return;
 
         await _repository.RestoreMissingMediaAsync(id);
+        if (SeriesOf(item) is Guid series)
+        {
+            await _overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(series);
+        }
         await _notifier.NotifyLibraryUpdatedAsync(item.LibraryId);
     }
 

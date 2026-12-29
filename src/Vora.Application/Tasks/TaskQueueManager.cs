@@ -618,9 +618,14 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue($"Auto-Cleanup: {Path.GetFileName(filePath)}", async (ct, sp) =>
         {
             var mediaRepo = sp.GetRequiredService<IMediaRepository>();
-            if (await mediaRepo.MarkMediaMissingByFilePathAsync(filePath) is Guid title)
+            var missing = await mediaRepo.MarkMediaMissingByFilePathAsync(filePath);
+            if (missing.TitleWithRemovedExtras is Guid title)
             {
                 await sp.GetRequiredService<IClientNotifier>().NotifyMediaItemUpdatedAsync(title);
+            }
+            if (missing.SeasonId is Guid season)
+            {
+                await sp.GetRequiredService<IPosterOverlayManager>().GenerateSeriesOverlaysAwaitingMultiAudioAsync(season, ct);
             }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveOrphanedMedia), new { filePath, libraryId }));
     }
@@ -635,6 +640,11 @@ public class TaskQueueManager : ITaskQueueManager
             foreach (var title in missing.TitlesWithRemovedExtras)
             {
                 await notifier.NotifyMediaItemUpdatedAsync(title);
+            }
+            var overlays = sp.GetRequiredService<IPosterOverlayManager>();
+            foreach (var season in missing.Seasons)
+            {
+                await overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(season, ct);
             }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveMissingMediaUnder), new { folderPath, libraryId }));
     }
