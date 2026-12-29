@@ -63,6 +63,14 @@ The handler:
 
 Everything that can't be served is a **404, never a 500**: a missing subtitle is a normal outcome, not a server fault.
 
+### For a Cast receiver
+
+```
+GET /api/streaming/play/{sessionId}/subtitle/{subtitleTrackId}.vtt?t={playToken}
+```
+
+A Chromecast plays the stream on its own and cannot sign in, so the Android app hands it the subtitle by this address: the stream's `/play` address with `/subtitle/{id}.vtt` added and the same `?t=`. It needs no sign-in, only the **play token of that same session** (scope `play`, payload the session id, 4 hours like the video's); a token of another session or of another kind is a 404. Steps 2 to 5 are shared with the signed-in route, so it serves only text subtitles of the session's own file. It answers with `Access-Control-Allow-Origin: *` because the receiver reads text tracks by script from its own page; the token is in the address and no cookie or header is used, so this lets nothing else in. The token already plays the whole video, so the address gives a receiver nothing it could not already reach. `PlaySubtitleEndpointTests` pins it.
+
 Step 4 is why `IsImageSubtitleCodec` is a shared static on `BestPathDecisionManager` rather than a second copy of the codec list. One list decides both whether a track burns in and whether it is extractable; two lists that drift would either burn a track in *and* offer a sidecar for it, or do neither.
 
 ### The cache
