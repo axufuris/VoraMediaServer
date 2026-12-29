@@ -56,6 +56,18 @@ public static class MetadataReset
         Unless(show, nameof(show.Networks), () => show.Networks.Clear());
     }
 
+    public static void ForgetMovieMatch(Movie movie, IReadOnlySet<string> uploadedArtwork)
+    {
+        ForgetLookedUp(movie, uploadedArtwork);
+
+        Unless(movie, nameof(movie.OriginalTitle), () => movie.OriginalTitle = null);
+        Unless(movie, nameof(movie.Budget), () => movie.Budget = null);
+        Unless(movie, nameof(movie.Revenue), () => movie.Revenue = null);
+        Unless(movie, nameof(movie.TheatricalReleaseDate), () => movie.TheatricalReleaseDate = null);
+        Unless(movie, nameof(movie.DigitalReleaseDate), () => movie.DigitalReleaseDate = null);
+        Unless(movie, MarkerLock.Field, () => movie.OnlineMarkersCheckedAt = null);
+    }
+
     public static void ForgetSeasonMatch(Season season, IReadOnlySet<string> uploadedArtwork)
     {
         ForgetMatch(season, null, uploadedArtwork);

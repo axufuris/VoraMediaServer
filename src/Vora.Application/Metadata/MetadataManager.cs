@@ -419,6 +419,13 @@ public class MetadataManager : IMetadataManager
         {
             textFetch = await _fetchService.GetTextMetadataAsync(title);
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex,
+                "The Fix match of \"{Title}\" ({MediaItemId}) to {Ids} changed nothing: the provider failed while looking the chosen title up. It keeps its match and everything it had; try the Fix match again later.",
+                title.Title, title.Id, MediaMatchIds.Describe(ids));
+            return new MatchApplied(MatchOutcome.LookupFailed, title.Title);
+        }
         finally
         {
             before.RestoreTo(title);
@@ -433,7 +440,7 @@ public class MetadataManager : IMetadataManager
         }
 
         var matchedBefore = ExternalIdSet.From(before.TmdbId, before.ImdbId, before.TvdbId);
-        if (title is not TvShow show || MediaMatchIds.SameTitle(matchedBefore, ids, found, title.Library?.MetadataProviderId))
+        if (MediaMatchIds.SameTitle(matchedBefore, ids, found, title.Library?.MetadataProviderId))
         {
             MatchIdentity.Choose(title, ids);
             await _repository.UpdateMediaItemAsync(title);
@@ -441,49 +448,58 @@ public class MetadataManager : IMetadataManager
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        await ForgetOldShowAsync(show, before, ids, found, textFetch.ProviderId, textFetch.ProviderName);
-        return new MatchApplied(MatchOutcome.Forgotten, show.Title);
+        await ForgetOldMatchAsync(title, before, ids, found, textFetch.ProviderId, textFetch.ProviderName);
+        return new MatchApplied(MatchOutcome.Forgotten, title.Title);
     }
 
     private static bool LooksUpOnline(MediaItem title) =>
         (title.Library?.Type.LooksUpMetadataOnline() ?? true)
         && title.Library?.MetadataProviderId != LocalMetadataProvider.ProviderId;
 
-    private async Task ForgetOldShowAsync(TvShow show, MatchIdentity before, ExternalIdSet ids, MetadataResult found, string providerId, string providerName)
+    private async Task ForgetOldMatchAsync(MediaItem title, MatchIdentity before, ExternalIdSet ids, MetadataResult found, string providerId, string providerName)
     {
-        var episodes = await _repository.GetEpisodesForMatchResetAsync(show.Id);
-        List<MediaItem> children = [.. show.Seasons, .. episodes];
-        List<MediaItem> reset = [show, .. children];
+        var show = title as TvShow;
+        var episodes = show == null ? [] : await _repository.GetEpisodesForMatchResetAsync(show.Id);
+        List<MediaItem> children = show == null ? [] : [.. show.Seasons, .. episodes];
+        List<MediaItem> reset = [title, .. children];
         var itemIds = reset.Select(item => item.Id).ToList();
         var uploaded = await _artworkRepository.GetUploadedArtworkUrlsAsync(itemIds);
-        var episodeNames = new EpisodeFileNames(show.Library?.ScannerRegex);
+        IEnumerable<MediaItem> withOnlineMarkers = show == null ? [title] : episodes;
 
         await _repository.ClearMetadataRefreshAsync(itemIds);
         await _artworkRepository.ClearProviderArtworkAsync(itemIds);
-        await _repository.RemoveLookedUpLinksAsync(children);
-        await _repository.RemoveOnlineMarkersAsync(episodes.Where(episode => !episode.IsLocked(MarkerLock.Field)).Select(episode => episode.Id).ToList());
-        if (!found.Cast.Any()) await _repository.RemoveMediaCastMembersAsync(show.Cast.ToList());
+        if (children.Count > 0) await _repository.RemoveLookedUpLinksAsync(children);
+        await _repository.RemoveOnlineMarkersAsync(withOnlineMarkers.Where(item => !item.IsLocked(MarkerLock.Field)).Select(item => item.Id).ToList());
+        if (!found.Cast.Any()) await _repository.RemoveMediaCastMembersAsync(title.Cast.ToList());
 
         try
         {
             await SaveDroppingReplacedOverlaysAsync(() => reset, async () =>
             {
-                MetadataReset.ForgetShowMatch(show, uploaded);
-                foreach (var season in show.Seasons) MetadataReset.ForgetSeasonMatch(season, uploaded);
-                foreach (var episode in episodes)
+                if (title is Movie movie)
                 {
-                    var placement = MetadataReset.PlacementOf(episode, episodeNames);
-                    MetadataReset.ForgetEpisodeMatch(episode, MetadataReset.UnmatchedEpisodeTitle(placement, show.Title, episode), placement?.AirDate, uploaded);
+                    MetadataReset.ForgetMovieMatch(movie, uploaded);
                 }
-                MatchIdentity.Choose(show, ids);
-                await _mappingService.ApplyTextMetadataAsync(show, found, true, providerId, providerName);
-                foreach (var child in children) MetadataReset.TakeShowRating(child, show.ContentRating);
+                else if (show != null)
+                {
+                    var episodeNames = new EpisodeFileNames(show.Library?.ScannerRegex);
+                    MetadataReset.ForgetShowMatch(show, uploaded);
+                    foreach (var season in show.Seasons) MetadataReset.ForgetSeasonMatch(season, uploaded);
+                    foreach (var episode in episodes)
+                    {
+                        var placement = MetadataReset.PlacementOf(episode, episodeNames);
+                        MetadataReset.ForgetEpisodeMatch(episode, MetadataReset.UnmatchedEpisodeTitle(placement, show.Title, episode), placement?.AirDate, uploaded);
+                    }
+                }
+                MatchIdentity.Choose(title, ids);
+                await _mappingService.ApplyTextMetadataAsync(title, found, true, providerId, providerName);
+                foreach (var child in children) MetadataReset.TakeShowRating(child, title.ContentRating);
                 await _repository.SaveChangesAsync();
             });
         }
         catch (Exception)
         {
-            before.RestoreTo(show);
+            before.RestoreTo(title);
             throw;
         }
     }

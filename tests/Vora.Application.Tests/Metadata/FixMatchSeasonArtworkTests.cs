@@ -606,6 +606,20 @@ public sealed class FixMatchSeasonArtworkTests
     }
 
     [Fact]
+    public async Task A_fix_match_whose_provider_fails_changes_nothing_and_reports_the_lookup_failed()
+    {
+        _tvdb.Fails = true;
+
+        var applied = await ApplyMatchAsync();
+
+        applied.Outcome.Should().Be(MatchOutcome.LookupFailed);
+        _show.TvdbId.Should().Be(OldShowId);
+        _show.IsLocked(MediaMatchManager.MatchLock).Should().BeFalse();
+        await _media.DidNotReceive().GetEpisodesForMatchResetAsync(Arg.Any<Guid>());
+        await _media.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task A_fix_match_whose_id_finds_nothing_never_takes_the_title_search_hit_of_the_old_show()
     {
         _tvdb.Show = null;
@@ -796,8 +810,10 @@ public sealed class FixMatchSeasonArtworkTests
         public string Type => "Metadata";
         public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => [];
 
+        public bool Fails { get; set; }
+
         public Task<MetadataResult?> FetchTvShowMetadataByIdAsync(string id, string source, CancellationToken cancellationToken = default) =>
-            Task.FromResult(id == NewShowId ? Show : null);
+            Fails ? Task.FromException<MetadataResult?>(new HttpRequestException("TVDB is down")) : Task.FromResult(id == NewShowId ? Show : null);
 
         public Task<MetadataResult?> FetchTvShowMetadataAsync(string query, int? year = null, CancellationToken cancellationToken = default)
         {

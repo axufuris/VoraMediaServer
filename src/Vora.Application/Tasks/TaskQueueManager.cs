@@ -451,7 +451,16 @@ public class TaskQueueManager : ITaskQueueManager
 
             if (chosenIds != null)
             {
-                var applied = await metadataManager.ApplyMatchAsync(mediaItemId, chosenIds, ct);
+                MatchApplied applied;
+                try
+                {
+                    applied = await metadataManager.ApplyMatchAsync(mediaItemId, chosenIds, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    await MatchNotSavedAsync(sp, mediaItemId, chosenIds);
+                    throw;
+                }
                 if (applied.Outcome == MatchOutcome.LookupFailed) throw await MatchLookupFailedAsync(sp, mediaItemId, applied.Title, chosenIds);
                 if (applied.Outcome == MatchOutcome.TitleGone && mergeWith == null) return;
             }
@@ -502,6 +511,15 @@ public class TaskQueueManager : ITaskQueueManager
             $"Fix match of \"{title}\" failed", message, FixMatchFailedContext(mediaItemId));
         await sp.GetRequiredService<IClientNotifier>().NotifyMediaItemUpdatedAsync(mediaItemId);
         return new InvalidOperationException($"The Fix match of \"{title}\" ({mediaItemId}) failed: {message}");
+    }
+
+    private static async Task MatchNotSavedAsync(IServiceProvider sp, Guid mediaItemId, ExternalIdSet chosenIds)
+    {
+        var title = await sp.GetRequiredService<IMediaRepository>().GetProjectedAsync(mediaItemId, item => item.Title) ?? "this title";
+        var message = $"The match to {MediaMatchIds.Describe(chosenIds)} could not be saved, so \"{title}\" keeps its old match. Try the Fix match again; the server log has the error.";
+        await sp.GetRequiredService<IAdminNotificationManager>().RaiseAsync(AdminNotificationSeverity.Warning,
+            $"Fix match of \"{title}\" failed", message, FixMatchFailedContext(mediaItemId));
+        await sp.GetRequiredService<IClientNotifier>().NotifyMediaItemUpdatedAsync(mediaItemId);
     }
 
     private static async Task<Guid?> MergeMatchedShowAsync(IServiceProvider sp, Guid showId, Guid libraryId, ExternalIdSet? chosenIds, CancellationToken ct)

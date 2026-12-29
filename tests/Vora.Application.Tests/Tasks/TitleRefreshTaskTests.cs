@@ -113,6 +113,24 @@ public class TitleRefreshTaskTests
     }
 
     [Fact]
+    public async Task A_fix_match_that_cannot_be_saved_fails_the_task_tells_the_admins_and_redraws_the_page()
+    {
+        var show = Guid.NewGuid();
+        _metadata.ApplyMatchAsync(Arg.Any<Guid>(), Arg.Any<ExternalIdSet>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<MatchApplied>(new InvalidOperationException("save failed")));
+        _media.GetProjectedAsync(show, Arg.Any<System.Linq.Expressions.Expression<Func<Vora.Domain.Entities.Media.MediaItem, string>>>()).Returns("Dark");
+        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, chosenIds: NewShow);
+
+        var run = () => RunNextAsync();
+
+        (await run.Should().ThrowAsync<InvalidOperationException>()).WithMessage("save failed");
+        await _notices.Received(1).RaiseAsync(AdminNotificationSeverity.Warning, "Fix match of \"Dark\" failed",
+            Arg.Is<string>(message => message.Contains("could not be saved") && message.Contains("keeps its old match")), TaskQueueManager.FixMatchFailedContext(show));
+        await _notifier.Received(1).NotifyMediaItemUpdatedAsync(show);
+        await _metadata.DidNotReceive().RefreshTitleAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void The_failure_context_names_the_title_so_its_page_can_tell_the_notice_is_about_it()
     {
         var show = Guid.Parse("6f0d3c55-8a52-4d47-9a76-0c6b2c1f6a10");
