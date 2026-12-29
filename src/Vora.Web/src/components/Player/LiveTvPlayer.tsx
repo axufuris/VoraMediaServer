@@ -452,7 +452,7 @@ export default function LiveTvPlayer() {
     useEffect(() => {
         if (isMinimized || !focusPlayOnExpandRef.current) return;
         focusPlayOnExpandRef.current = false;
-        fullPlayPauseRef.current?.focus();
+        fullPlayPauseRef.current?.focus({ preventScroll: true });
     }, [isMinimized]);
 
     if (!currentMedia) return null;
@@ -488,6 +488,7 @@ export default function LiveTvPlayer() {
                 <button
                     type="button"
                     onClick={expandFromMiniBar}
+                    onMouseDown={isPhone ? undefined : event => event.preventDefault()}
                     tabIndex={isPhone ? undefined : -1}
                     aria-hidden={isPhone ? undefined : true}
                     title="Expand player"

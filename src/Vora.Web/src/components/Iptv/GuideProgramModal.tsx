@@ -36,7 +36,7 @@ export default function GuideProgramModal({
             role="dialog"
             aria-modal="true"
             aria-label={program.title}
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 backdrop-blur-md"
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4 backdrop-blur-md"
             style={{ background: 'var(--vora-bg-overlay)' }}
         >
             <div

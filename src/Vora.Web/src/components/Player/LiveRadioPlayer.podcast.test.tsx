@@ -436,6 +436,44 @@ describe('LiveRadioPlayer mini bar', () => {
         }
     });
 
+    it('keeps a click on the artwork from tablet width up from focusing the hidden button, leaving a search box focused until the player it opens takes focus', async () => {
+        const user = userEvent.setup();
+        const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
+        const song: PlayableMedia = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' };
+        const page = () => <><input aria-label="Search" /><LiveRadioPlayer /></>;
+
+        for (const media of [song, station, episodeFrom('home')]) {
+            mocks.media = media;
+            mocks.isMinimized = true;
+            mocks.isFullscreen = false;
+            mocks.setMinimized.mockReset();
+            mocks.setFullscreen.mockReset();
+            mocks.setMinimized.mockImplementation((minimized: boolean) => { mocks.isMinimized = minimized; });
+            mocks.setFullscreen.mockImplementation((fullscreen: boolean) => { mocks.isFullscreen = fullscreen; });
+            const { rerender, unmount } = render(page(), { wrapper: withSleepTimer });
+
+            const search = screen.getByRole('textbox', { name: 'Search' });
+            await user.click(search);
+            await user.keyboard('kexp');
+            const artwork = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Expand player"]')].find(button => button.closest('.max-md\\:hidden') === null);
+            if (!artwork) throw new Error('no artwork button');
+            const tookFocus = vi.fn();
+            artwork.addEventListener('focus', tookFocus);
+
+            await user.click(artwork);
+            expect([media.id, tookFocus.mock.calls.length, document.activeElement === search]).toEqual([media.id, 0, true]);
+            if (media.playbackContextType === 'Music') expect(mocks.setFullscreen).toHaveBeenCalledWith(true);
+            else expect(mocks.setMinimized).toHaveBeenCalledWith(false);
+
+            rerender(page());
+            if (media.playbackContextType !== 'Music') {
+                expect([media.id, document.activeElement]).toEqual([media.id, screen.getByRole('button', { name: 'Pause' })]);
+                expect(search).toHaveValue('kexp');
+            }
+            unmount();
+        }
+    });
+
     it('fills its controls with the accent on focus instead of a ring, with no inline colour in the way', () => {
         const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
         const song: PlayableMedia = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' };

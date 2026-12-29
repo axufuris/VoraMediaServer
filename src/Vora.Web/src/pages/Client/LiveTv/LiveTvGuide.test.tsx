@@ -6,6 +6,7 @@ import type { IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
 import type { UseGuideDataResult } from './hooks/useGuideData';
 import type { TaggedLiveTvSearchResult } from '../../../api/Discovery/searchService';
+import type { PlayableMedia } from '../../../contexts/usePlayer';
 import { serverVault } from '../../../utils/serverVault';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { declarationsOf, readTokensCss } from '../../../test/cssRules';
@@ -47,7 +48,8 @@ const reminderMocks = vi.hoisted(() => {
 });
 vi.mock('../../../hooks/useProgramReminders', () => ({ useProgramReminders: () => reminderMocks.reminders }));
 vi.mock('../../../api/Users/userService', () => ({ userService: { getMyLiveTvPermissions: () => new Promise(() => { }), getUserAccount: () => new Promise(() => { }) } }));
-vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: vi.fn() }) }));
+const playerMocks = vi.hoisted(() => ({ player: { playMedia: () => { }, currentMedia: null as PlayableMedia | null, isMinimized: true } }));
+vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => playerMocks.player }));
 const searchMocks = vi.hoisted(() => ({ searchLiveTv: vi.fn<(query: string) => Promise<TaggedLiveTvSearchResult[]>>(() => Promise.resolve([])) }));
 vi.mock('../../../api/Discovery/searchService', () => ({ searchService: { searchLiveTv: searchMocks.searchLiveTv } }));
 vi.mock('../../../components/Search/useLiveTvSearchActions', () => ({
@@ -160,19 +162,48 @@ describe('LiveTvGuide recording on a second server', () => {
         vi.useRealTimers();
         vi.unstubAllGlobals();
         localStorage.clear();
+        playerMocks.player = { playMedia: () => { }, currentMedia: null, isMinimized: true };
     });
 
+    const page = (path: string) => (
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route path="/livetv" element={<LiveTvGuide />} />
+                <Route path="/server/:serverId/livetv" element={<LiveTvGuide />} />
+            </Routes>
+        </MemoryRouter>
+    );
+
     const openProgram = (path: string) => {
-        render(
-            <MemoryRouter initialEntries={[path]}>
-                <Routes>
-                    <Route path="/livetv" element={<LiveTvGuide />} />
-                    <Route path="/server/:serverId/livetv" element={<LiveTvGuide />} />
-                </Routes>
-            </MemoryRouter>,
-        );
+        const view = render(page(path));
         fireEvent.contextMenu(screen.getByText('bravo show'));
+        return view;
     };
+
+    it('closes the programme dialog when the mini player opens over it, the dialog sitting under the players as other modals do', () => {
+        const live: PlayableMedia = { id: 'alpha', title: 'Alpha News', streamUrl: 'http://x/alpha', playbackContextType: 'LiveTv' };
+        playerMocks.player = { playMedia: () => { }, currentMedia: live, isMinimized: true };
+        const { rerender } = openProgram('/livetv');
+        const programDialog = screen.getByRole('dialog', { name: 'bravo show' });
+        expect(programDialog).toHaveClass('z-[200]');
+        expect(programDialog).not.toHaveClass('z-[99999]');
+
+        rerender(page('/livetv'));
+        expect(screen.getByRole('dialog', { name: 'bravo show' })).toBeInTheDocument();
+
+        playerMocks.player = { ...playerMocks.player, isMinimized: false };
+        rerender(page('/livetv'));
+        expect(screen.queryByRole('dialog', { name: 'bravo show' })).toBeNull();
+    });
+
+    it('keeps a programme dialog opened over the full player, as the guide inside the player opens it', () => {
+        const live: PlayableMedia = { id: 'alpha', title: 'Alpha News', streamUrl: 'http://x/alpha', playbackContextType: 'LiveTv' };
+        playerMocks.player = { playMedia: () => { }, currentMedia: live, isMinimized: false };
+        const { rerender } = openProgram('/livetv');
+
+        rerender(page('/livetv'));
+        expect(screen.getByRole('dialog', { name: 'bravo show' })).toBeInTheDocument();
+    });
 
     it("offers recording when that server's profile may record", () => {
         openProgram('/server/second/livetv');

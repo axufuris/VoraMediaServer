@@ -109,6 +109,7 @@ function GuideWithMiniPlayer({ onToggle }: { onToggle: () => void }) {
                 <PlayerTimeContext.Provider value={{ currentTime: 0, duration: 0 }}>
                     <div data-vora-client="">
                         <input aria-label="Search the guide" />
+                        <span data-testid="start-from-page" onClick={() => setMinimized(false)} />
                         <LiveTvPlayer />
                     </div>
                 </PlayerTimeContext.Provider>
@@ -216,9 +217,12 @@ describe('focus in the Live TV player', () => {
         const expand = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Expand player"]')];
         const button = expand.find(found => (found.closest('.max-md\\:hidden') === null) === (opener === 'picture'));
         if (!button) throw new Error(`no ${opener} in the mini bar`);
+        const tookFocus = vi.fn();
+        button.addEventListener('focus', tookFocus);
 
         await user.click(button);
 
+        expect(tookFocus).toHaveBeenCalledTimes(opener === 'picture' ? 0 : 1);
         expect(button.isConnected).toBe(false);
         const pause = screen.getByRole('button', { name: 'Pause' });
         expect(pause).toHaveFocus();
@@ -228,6 +232,24 @@ describe('focus in the Live TV player', () => {
         expect(onToggle).toHaveBeenCalledTimes(1);
         expect(search).toHaveValue('news');
         expect(screen.getByRole('button', { name: 'Play' })).toHaveFocus();
+    });
+
+    it('leaves focus in the guide search when the player opens from the page rather than the mini bar', async () => {
+        const user = userEvent.setup();
+        const onToggle = vi.fn();
+        render(<GuideWithMiniPlayer onToggle={onToggle} />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+
+        const search = screen.getByRole('textbox', { name: 'Search the guide' });
+        await user.click(search);
+        await user.keyboard('news');
+        fireEvent.click(screen.getByTestId('start-from-page'));
+
+        expect(screen.getByRole('button', { name: 'Minimize to mini-player' })).toBeInTheDocument();
+        expect(search).toHaveFocus();
+        await user.keyboard(' ');
+        expect(search).toHaveValue('news ');
+        expect(onToggle).not.toHaveBeenCalled();
     });
 
     it('starts the channel through playIfWanted once the stream is parsed, never by autoplay', async () => {

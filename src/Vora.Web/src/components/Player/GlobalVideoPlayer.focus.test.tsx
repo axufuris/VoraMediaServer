@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
 import { profileService } from '../../api/Users/profileService';
@@ -82,6 +84,32 @@ function renderPlayer(context: PlayerContextType, currentTime: number) {
     return { ...view, at: (time: number) => view.rerender(tree(time)) };
 }
 
+function PageWithMiniPlayer({ onToggle }: { onToggle: () => void }) {
+    const [base] = useState(() => player(true));
+    const [isMinimized, setMinimized] = useState(true);
+    const [isPlaying, setPlaying] = useState(true);
+    const [togglePlayPause] = useState(() => () => { setPlaying(playing => !playing); onToggle(); });
+    return (
+        <MemoryRouter>
+            <PlayerContext.Provider value={{ ...base, isMinimized, isPlaying, setMinimized, togglePlayPause }}>
+                <PlayerTimeContext.Provider value={{ currentTime: 100, duration: 2700 }}>
+                    <div data-vora-client="">
+                        <input aria-label="Search" />
+                        <span data-testid="start-from-page" onClick={() => setMinimized(false)} />
+                        <GlobalVideoPlayer />
+                    </div>
+                </PlayerTimeContext.Provider>
+            </PlayerContext.Provider>
+        </MemoryRouter>
+    );
+}
+
+const miniBarOpener = {
+    title: () => screen.getByText('Pilot'),
+    picture: () => document.querySelector('video')?.closest<HTMLElement>('div.cursor-pointer'),
+    chevron: () => screen.getByRole('button', { name: 'Expand player' }),
+};
+
 const fillsOrPlays = (button: HTMLElement) =>
     [button.getAttribute('aria-label') || button.getAttribute('title') || button.textContent, button.classList.contains('vora-focus-fill') || button.classList.contains('vora-play-button')];
 
@@ -110,5 +138,48 @@ describe('focus in the web video player', () => {
         await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
 
         for (const button of screen.getAllByRole('button')) expect(fillsOrPlays(button)[1]).toBe(true);
+    });
+
+    it.each(['title', 'picture', 'chevron'] as const)('moves focus from a search box into the full player when the mini bar\'s %s opens it, so Space plays and pauses instead of typing', async opener => {
+        const user = userEvent.setup();
+        const onToggle = vi.fn();
+        render(<PageWithMiniPlayer onToggle={onToggle} />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+
+        const search = screen.getByRole('textbox', { name: 'Search' });
+        await user.click(search);
+        await user.keyboard('pilot');
+        const target = miniBarOpener[opener]();
+        if (!target) throw new Error(`no ${opener} in the mini bar`);
+
+        await user.click(target);
+
+        expect(screen.queryByRole('button', { name: 'Expand player' })).toBeNull();
+        const pause = screen.getByRole('button', { name: 'Pause' });
+        expect(pause).toHaveFocus();
+        expect(search).not.toHaveFocus();
+
+        await user.keyboard(' ');
+        expect(onToggle).toHaveBeenCalledTimes(1);
+        expect(search).toHaveValue('pilot');
+        expect(screen.getByRole('button', { name: 'Play' })).toHaveFocus();
+    });
+
+    it('leaves focus in the search box when the player opens from the page rather than the mini bar', async () => {
+        const user = userEvent.setup();
+        const onToggle = vi.fn();
+        render(<PageWithMiniPlayer onToggle={onToggle} />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+
+        const search = screen.getByRole('textbox', { name: 'Search' });
+        await user.click(search);
+        await user.keyboard('pilot');
+        fireEvent.click(screen.getByTestId('start-from-page'));
+
+        expect(screen.getByRole('button', { name: 'Minimize to mini-player' })).toBeInTheDocument();
+        expect(search).toHaveFocus();
+        await user.keyboard(' ');
+        expect(search).toHaveValue('pilot ');
+        expect(onToggle).not.toHaveBeenCalled();
     });
 });

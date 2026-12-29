@@ -1,6 +1,6 @@
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
 import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import type { MediaMarker } from '../../api/Media/mediaService';
 import { useAutoHideControls } from './Controls/useAutoHideControls';
 import { usePictureClick } from './Controls/usePictureClick';
@@ -83,6 +83,8 @@ export default function GlobalVideoPlayer() {
     const skips = usePlayerKeySteps(currentMedia?.serverId);
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
+    const fullPlayPauseRef = useRef<HTMLButtonElement>(null);
+    const focusPlayOnExpandRef = useRef(false);
     const [engine] = useState(() => new WebVideoEngine(videoRef, playIfWanted));
     const controller = usePlaybackController(engine);
     useStreamRecovery({
@@ -141,6 +143,17 @@ export default function GlobalVideoPlayer() {
     const [hoverPercent, setHoverPercent] = useState<number | null>(null);
     const [hoverBarRect, setHoverBarRect] = useState<DOMRect | null>(null);
 
+    const expandFromMiniBar = () => {
+        focusPlayOnExpandRef.current = true;
+        setMinimized(false);
+    };
+
+    useEffect(() => {
+        if (isMinimized || !focusPlayOnExpandRef.current) return;
+        focusPlayOnExpandRef.current = false;
+        fullPlayPauseRef.current?.focus({ preventScroll: true });
+    }, [isMinimized]);
+
     if (!currentMedia) return null;
 
     const formatTime = (seconds: number) => {
@@ -170,7 +183,7 @@ export default function GlobalVideoPlayer() {
     };
 
     const handleVideoBoxClick = () => {
-        if (isMinimized) setMinimized(false);
+        if (isMinimized) expandFromMiniBar();
         else if (tileIsButton) watchFullScreen();
     };
 
@@ -249,7 +262,7 @@ export default function GlobalVideoPlayer() {
                         <div className="flex flex-col overflow-hidden">
                             <span
                                 className="cursor-pointer truncate font-semibold hover:underline"
-                                onClick={() => setMinimized(false)}
+                                onClick={expandFromMiniBar}
                                 style={{ color: 'var(--vora-text-primary)' }}
                             >
                                 {currentMedia.title}
@@ -296,7 +309,7 @@ export default function GlobalVideoPlayer() {
                     </div>
 
                     <div className="flex w-1/4 items-center justify-end gap-4 max-md:w-auto max-md:gap-1">
-                        <MaximizeButton onClick={() => setMinimized(false)} />
+                        <MaximizeButton onClick={expandFromMiniBar} />
                         <CloseButton onClick={closePlayer} />
                     </div>
                 </div>
@@ -409,7 +422,7 @@ export default function GlobalVideoPlayer() {
                                     />
                                 )}
                                 <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />
-                                <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} />
+                                <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} buttonRef={fullPlayPauseRef} />
                                 <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />
                                 {isEpisode && (
                                     <EpisodeNavButton

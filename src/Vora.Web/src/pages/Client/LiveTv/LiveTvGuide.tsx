@@ -9,6 +9,7 @@ import { profileIdForServer } from '../../../api/client';
 import { useLivePermissions } from '../../../components/Player/useLivePermissions';
 import { useDialog } from '../../../dialogs';
 import GuideProgramModal from '../../../components/Iptv/GuideProgramModal';
+import { useCloseWhenPlayerExpands } from '../../../components/Iptv/useCloseWhenPlayerExpands';
 import { useProgramReminders } from '../../../hooks/useProgramReminders';
 import { reminderErrorMessage } from '../../../utils/programReminders';
 import { ROW_HEIGHT, PX_PER_MINUTE, HOURS_TO_SHOW, CHANNEL_COLUMN_WIDTH, PHONE_CHANNEL_COLUMN_WIDTH, parseDate } from './guideConstants';
@@ -77,6 +78,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
 
     const [contextMenu, setContextMenu] = useState<{ x: number, y: number, channelId: string } | null>(null);
     const [programModal, setProgramModal] = useState<{ isOpen: boolean, channel: IptvChannelVM, program: IptvProgramDto } | null>(null);
+    useCloseWhenPlayerExpands(useCallback(() => setProgramModal(null), []));
     const reminders = useProgramReminders(serverId);
     const hasReminder = useCallback((program: IptvProgramDto) => !!reminders.reminderFor(program.channelId, program.startTime), [reminders]);
     const toggleReminder = useCallback(async (channel: IptvChannelVM, program: IptvProgramDto) => {

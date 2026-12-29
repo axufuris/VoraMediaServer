@@ -11,6 +11,7 @@ import { channelPlayable } from '../../utils/playables';
 import { serverVault } from '../../utils/serverVault';
 import { formatTime } from '../../utils/serverTime';
 import GuideProgramModal from '../Iptv/GuideProgramModal';
+import { useCloseWhenPlayerExpands } from '../Iptv/useCloseWhenPlayerExpands';
 import { programReminderService } from '../../api/Iptv/programReminderService';
 import { reminderErrorMessage } from '../../utils/programReminders';
 import { useSignalREvent, VORA_EVENTS } from '../../hooks/useSignalREvent';
@@ -42,6 +43,7 @@ export function useLiveTvSearchActions(results: TaggedLiveTvSearchResult[]): Liv
     const [recordAllowed, setRecordAllowed] = useState<Record<string, boolean>>({});
     const [scheduledKeys, setScheduledKeys] = useState<Set<string>>(() => new Set());
     const [opened, setOpened] = useState<TaggedLiveTvSearchResult | null>(null);
+    useCloseWhenPlayerExpands(useCallback(() => setOpened(null), []));
     const [reminderIds, setReminderIds] = useState<Record<string, string | null>>({});
     const [listedReminders, setListedReminders] = useState<Record<string, Record<string, string>>>({});
 

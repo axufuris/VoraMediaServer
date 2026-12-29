@@ -133,6 +133,19 @@ describe('music now playing', () => {
         expect(container.querySelector('header')).toBeNull();
     });
 
+    it('takes focus from a search box when the mini bar opens it, so Space plays and pauses instead of typing', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const page = (value: PlayerContextType) => <><input aria-label="Search" />{screenWith(value)}</>;
+        const { rerender } = render(page(player({ isFullscreen: false })));
+        const search = screen.getByRole('textbox', { name: 'Search' });
+        search.focus();
+
+        rerender(page(player()));
+
+        expect(screen.getByRole('button', { name: 'Pause' })).toHaveFocus();
+        expect(search).not.toHaveFocus();
+    });
+
     it('keeps the music transport and the seek bar', () => {
         getTrackLyrics.mockResolvedValue(null);
         renderScreen(player());
