@@ -630,7 +630,8 @@
     scale: 1.1;
 }
 
-[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {
+[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {
     outline: none;
     background: var(--vora-accent-500);
     border-color: var(--vora-accent-500);
@@ -638,9 +639,27 @@
 }
 
 [data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible,
-[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible {
+[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible {
     background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
     border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
+}
+
+[data-vora-client] .vora-focus-fill[data-filled="true"][data-tone="danger"]:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="danger"]:not(:disabled):focus-visible {
+    background: color-mix(in srgb, var(--vora-danger-500) 65%, var(--vora-text-primary));
+    border-color: color-mix(in srgb, var(--vora-danger-500) 65%, var(--vora-text-primary));
+}
+
+[data-vora-client] .vora-focus-fill[data-filled="true"][data-tone="success"]:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="success"]:not(:disabled):focus-visible {
+    background: color-mix(in srgb, var(--vora-success-500) 65%, var(--vora-text-primary));
+    border-color: color-mix(in srgb, var(--vora-success-500) 65%, var(--vora-text-primary));
+}
+
+[data-vora-portal] :is(input, textarea, select):focus-visible {
+    outline: 2px solid var(--vora-accent-500);
+    outline-offset: 2px;
 }
 
 [data-vora-client] .vora-split-pill-divider {

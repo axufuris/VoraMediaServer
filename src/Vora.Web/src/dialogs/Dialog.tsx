@@ -148,6 +148,7 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
             aria-modal="true"
             aria-label={dialog.options.title ?? 'Dialog'}
             data-vora-over-player=""
+            data-vora-portal=""
             className="fixed inset-0 z-[100001] flex items-center justify-center bg-[var(--vora-bg-overlay)] p-4"
             onClick={(e) => { if (e.target === e.currentTarget) handleCancel(); }}
         >
@@ -184,7 +185,7 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
                         <button
                             type="button"
                             onClick={handleCancel}
-                            className="px-4 py-2 rounded text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]"
+                            className="vora-focus-fill px-4 py-2 rounded text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]"
                         >
                             {dialog.options.cancelText ?? 'Cancel'}
                         </button>
@@ -193,7 +194,9 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
                         ref={confirmButtonRef}
                         type="button"
                         onClick={handleConfirm}
-                        className={`px-4 py-2 rounded text-[var(--vora-accent-contrast)] ${confirmClass}`}
+                        data-filled="true"
+                        data-tone={tone === 'default' ? undefined : tone}
+                        className={`vora-focus-fill px-4 py-2 rounded text-[var(--vora-accent-contrast)] ${confirmClass}`}
                     >
                         {dialog.options.confirmText ?? (dialog.kind === 'alert' ? 'OK' : 'Confirm')}
                     </button>

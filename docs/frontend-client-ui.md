@@ -265,7 +265,7 @@ Three rules worth knowing before reusing it:
 
 A screen that opts in must also **give focus somewhere on open** — a D-pad can only move focus that already exists, and a remote cannot click to create it. `NowPlayingFullscreen` focuses play/pause.
 
-The focus ring itself is global: `[data-vora-client] *:focus-visible` in `tokens.css`. A screen rendered outside that scope gets no visible ring, which makes the navigation invisible even when it works.
+The focus ring itself is global: `[data-vora-client] *:focus-visible` in `tokens.css`. A screen rendered outside that scope gets no visible ring, which makes the navigation invisible even when it works. Something portalled to `document.body` (the `useDialog` dialogs, `TrailerOverlay`) carries `data-vora-portal`, which takes the client's focus fills and the field ring without its font or colours (`docs/frontend-conventions.md` → Dialog system).
 
 ## Row hover
 

@@ -5,6 +5,7 @@ import { StrictMode, useState } from 'react';
 import { DialogProvider } from './Dialog';
 import { useDialog } from './useDialog';
 import { Modal } from '../components/Common/Modal';
+import { declarationsOf, readTokensCss, ruleComesAfter } from '../test/cssRules';
 
 function AlertButton({ message = 'You clicked' }: { message?: string }) {
     const dialog = useDialog();
@@ -447,5 +448,54 @@ describe('Dialog system', () => {
 
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(opener).toHaveFocus();
+    });
+
+    it('focuses its buttons as a fill inside its own portal scope, outside the client and admin wrappers', async () => {
+        render(
+            <div data-vora-client="">
+                <DialogProvider>
+                    <ConfirmButton onResult={() => { }} />
+                    <DeleteButton onResult={() => { }} />
+                </DialogProvider>
+            </div>
+        );
+
+        await userEvent.click(screen.getByText('Open Confirm'));
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toHaveAttribute('data-vora-portal', '');
+        expect(dialog.closest('[data-vora-client], [data-vora-admin]')).toBeNull();
+        const cancel = screen.getByRole('button', { name: 'Cancel' });
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+        expect(cancel).toHaveClass('vora-focus-fill');
+        expect(cancel).not.toHaveAttribute('data-filled');
+        expect(confirm).toHaveClass('vora-focus-fill');
+        expect(confirm).toHaveAttribute('data-filled', 'true');
+        expect(confirm).not.toHaveAttribute('data-tone');
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await act(async () => { });
+
+        await userEvent.click(screen.getByText('Open Delete'));
+        const remove = screen.getByRole('button', { name: 'Delete' });
+        expect(remove).toHaveClass('vora-focus-fill');
+        expect(remove).toHaveAttribute('data-filled', 'true');
+        expect(remove).toHaveAttribute('data-tone', 'danger');
+    });
+
+    it('styles a portal scope the way the client wrapper styles focus: fills for buttons, the ring for fields', () => {
+        const tokensCss = readTokensCss();
+        const deeper = (token: string) => `color-mix(in srgb, var(${token}) 65%, var(--vora-text-primary))`;
+        expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible'))
+            .toEqual(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible'));
+        expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible'))
+            .toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible'))
+            .toEqual([`background: ${deeper('--vora-accent-500')}`, `border-color: ${deeper('--vora-accent-500')}`]);
+        expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="danger"]:not(:disabled):focus-visible'))
+            .toEqual([`background: ${deeper('--vora-danger-500')}`, `border-color: ${deeper('--vora-danger-500')}`]);
+        expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="success"]:not(:disabled):focus-visible'))
+            .toEqual([`background: ${deeper('--vora-success-500')}`, `border-color: ${deeper('--vora-success-500')}`]);
+        expect(ruleComesAfter(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible', '[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBe(true);
+        expect(declarationsOf(tokensCss, '[data-vora-portal] :is(input, textarea, select):focus-visible'))
+            .toEqual(declarationsOf(tokensCss, '[data-vora-client] *:focus-visible'));
     });
 });
