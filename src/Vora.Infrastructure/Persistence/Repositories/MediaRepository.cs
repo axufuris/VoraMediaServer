@@ -1325,6 +1325,13 @@ public partial class MediaRepository : IMediaRepository
         return [.. seasons, .. episodes];
     }
 
+    public Task<List<Episode>> GetEpisodesForMatchResetAsync(Guid tvShowId) =>
+        _context.Set<Episode>()
+            .Include(e => e.Season)
+            .Include(e => e.MediaParts)
+            .Where(e => e.Season.TvShowId == tvShowId)
+            .ToListAsync();
+
     // Tracks are deliberately out of scope here, as they already are for ratings.
     // Nothing in the generic metadata pipeline can enrich one: the providers
     // answer for movies, shows and seasons, so a track's LastMetadataRefresh is
@@ -2765,6 +2772,28 @@ public partial class MediaRepository : IMediaRepository
         .SelectMany(m => new[] { m.PosterUrl, m.BackgroundUrl })
         .OfType<string>()
         .ToArray();
+
+    public Task<int> ForgetOverlaysOfOtherTitlesAsync()
+    {
+        const string prefix = OverlayAddress.Prefix;
+        const string marker = OverlayAddress.Marker;
+
+        return _context.MediaItems
+            .Where(MediaCapabilities.IsPartOfATvShow)
+            .Where(m =>
+                (m.PosterUrl != null && m.PosterUrl.StartsWith(prefix) && m.PosterUrl.Contains(marker) && !m.PosterUrl.StartsWith(prefix + m.Id.ToString() + marker))
+                || (m.OriginalPosterUrl != null && m.OriginalPosterUrl.StartsWith(prefix) && m.OriginalPosterUrl.Contains(marker) && !m.OriginalPosterUrl.StartsWith(prefix + m.Id.ToString() + marker)))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.PosterUrl, m =>
+                    m.OriginalPosterUrl != null && m.OriginalPosterUrl.StartsWith(prefix) && m.OriginalPosterUrl.Contains(marker) && !m.OriginalPosterUrl.StartsWith(prefix + m.Id.ToString() + marker)
+                        ? (m.PosterUrl != null && m.PosterUrl.StartsWith(prefix) && m.PosterUrl.Contains(marker) ? null : m.PosterUrl)
+                        : (m.PosterUrl != null && m.PosterUrl.StartsWith(prefix) && m.PosterUrl.Contains(marker) && !m.PosterUrl.StartsWith(prefix + m.Id.ToString() + marker) ? m.OriginalPosterUrl : m.PosterUrl))
+                .SetProperty(m => m.OriginalPosterUrl, m =>
+                    m.OriginalPosterUrl != null && m.OriginalPosterUrl.StartsWith(prefix) && m.OriginalPosterUrl.Contains(marker) && !m.OriginalPosterUrl.StartsWith(prefix + m.Id.ToString() + marker)
+                        ? null
+                        : m.OriginalPosterUrl)
+                .SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+    }
 
     public async Task<HashSet<string>> GetReferencedOverlayFileNamesAsync()
     {

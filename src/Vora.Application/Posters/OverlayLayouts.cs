@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Vora.Application.Posters.Dtos;
 using Vora.Domain.Entities.Posters;
@@ -13,17 +14,22 @@ public static class OverlayLayouts
     public static List<OverlayElementDto>? Elements(string configurationJson) =>
         JsonSerializer.Deserialize<List<OverlayElementDto>>(configurationJson, ParseOptions);
 
-    public static bool Draws(OverlayTemplate? template, string elementType)
+    public static bool Draws(OverlayTemplate? template, string elementType) =>
+        ReadableElements(template).Any(element => element.Type == elementType);
+
+    public static bool HasLayout([NotNullWhen(true)] OverlayTemplate? template) => template is not null && ReadableElements(template).Count > 0;
+
+    private static List<OverlayElementDto> ReadableElements(OverlayTemplate? template)
     {
-        if (template is null || string.IsNullOrWhiteSpace(template.ConfigurationJson)) return false;
+        if (template is null || string.IsNullOrWhiteSpace(template.ConfigurationJson)) return [];
 
         try
         {
-            return Elements(template.ConfigurationJson)?.Any(element => element.Type == elementType) ?? false;
+            return Elements(template.ConfigurationJson)?.OfType<OverlayElementDto>().ToList() ?? [];
         }
         catch (JsonException)
         {
-            return false;
+            return [];
         }
     }
 
@@ -44,7 +50,7 @@ public static class OverlayLayouts
         var updatedAt = new Dictionary<string, DateTime>();
         foreach (var type in MediaTypes)
         {
-            if (For(inEffect, type) is { } template) updatedAt[type] = template.UpdatedAt;
+            if (For(inEffect, type) is { } template && HasLayout(template)) updatedAt[type] = template.UpdatedAt;
         }
         return updatedAt;
     }

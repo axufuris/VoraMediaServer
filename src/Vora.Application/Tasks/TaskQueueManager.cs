@@ -40,7 +40,7 @@ public interface ITaskQueueManager
     void QueueLibraryAnalysis(Guid libraryId, string? libraryName, LibraryAnalysisReason reason, DateTime? since = null);
     void QueueScanNewMusicFile(Guid libraryId, string filePath);
     void QueueRefreshMediaItemMetadata(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, Guid? libraryId = null);
-    void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow);
+    void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, bool sameMatch);
     void QueueLocalMetadataSync(Guid libraryId, string? libraryName = null, DateTime? since = null);
     void QueueRefreshLibraryVideos(Guid libraryId, string? libraryName = null);
     void QueueAnalyzeMediaItemContent(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false);
@@ -441,22 +441,32 @@ public class TaskQueueManager : ITaskQueueManager
         mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMediaItemMetadata), new { mediaItemId, mediaItemName, forceOverride, libraryId }));
     }
 
-    public void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow)
+    public void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, bool sameMatch)
     {
         Enqueue($"Refresh Matched Media Item: {ResolveDisplayName(mediaItemId, null)}", async (ct, sp) =>
         {
             var metadataManager = sp.GetRequiredService<IMetadataManager>();
             var overlayManager = sp.GetRequiredService<IPosterOverlayManager>();
 
-            await metadataManager.RefreshMatchedTitleAsync(mediaItemId, ct);
+            await metadataManager.RefreshMatchedTitleAsync(mediaItemId, sameMatch, ct);
             await overlayManager.GenerateOverlaysForMediaAsync(mediaItemId, ct);
 
             if (isTvShow)
             {
+                var seasonIds = await overlayManager.GenerateOverlaysForShowSeasonsAsync(mediaItemId, ct);
+                await overlayManager.GenerateOverlaysForShowEpisodesAsync(mediaItemId, ct);
+
+                var notifier = sp.GetRequiredService<IClientNotifier>();
+                await notifier.NotifyMediaItemUpdatedAsync(mediaItemId);
+                foreach (var seasonId in seasonIds)
+                {
+                    await notifier.NotifyMediaItemUpdatedAsync(seasonId);
+                }
+
                 var dedupeManager = sp.GetRequiredService<IMediaDedupeManager>();
                 await dedupeManager.MergeDuplicateTvShowsAsync(libraryId, ct);
             }
-        }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMatchedMediaItem), new { mediaItemId, libraryId, isTvShow }));
+        }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMatchedMediaItem), new { mediaItemId, libraryId, isTvShow, sameMatch }));
     }
 
     public void QueueLocalMetadataSync(Guid libraryId, string? libraryName = null, DateTime? since = null)

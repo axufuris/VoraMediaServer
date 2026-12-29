@@ -21,6 +21,21 @@ public class OverlayLayoutsTests
         OverlayLayouts.Draws(Template("Season", layout), OverlayAudioLanguages.ElementType).Should().Be(draws);
     }
 
+    [Theory]
+    [InlineData("""[{"type":"resolution"}]""", true)]
+    [InlineData("[]", false)]
+    [InlineData(" ", false)]
+    [InlineData("not json", false)]
+    [InlineData("""{"type":"resolution"}""", false)]
+    [InlineData("[null]", false)]
+    public void Only_a_template_with_a_readable_layer_counts_as_a_template_for_its_type(string layout, bool counts)
+    {
+        var template = Template("Movie", layout);
+
+        OverlayLayouts.HasLayout(template).Should().Be(counts);
+        OverlayLayouts.UpdatedAtByType([template]).ContainsKey("Movie").Should().Be(counts);
+    }
+
     [Fact]
     public void No_template_draws_nothing()
     {

@@ -225,7 +225,7 @@ public class MediaManager : IMediaManager
 
         if (request.PosterUrl != await ShownPosterAsync(item)) ApplyPosterChange(item, request.PosterUrl);
         if (request.BackgroundUrl != await ShownBackgroundAsync(item)) ApplyBackgroundChange(item, request.BackgroundUrl);
-        ApplyLogoChange(item, request.LogoUrl);
+        if (request.LogoUrl != await ShownLogoAsync(item)) ApplyLogoChange(item, request.LogoUrl);
 
         item.Title = request.Title;
         item.SortTitle = request.SortTitle;
@@ -256,7 +256,7 @@ public class MediaManager : IMediaManager
         var season = await _repository.GetForBasicUpdateAsync(id);
         if (season == null) throw new InvalidOperationException("Season not found.");
 
-        ApplyPosterChange(season, request.PosterUrl);
+        if (request.PosterUrl != await ShownPosterAsync(season)) ApplyPosterChange(season, request.PosterUrl);
 
         season.Title = request.Title ?? season.Title;
         season.Overview = request.Overview;
@@ -359,7 +359,7 @@ public class MediaManager : IMediaManager
 
     private void ApplyPosterChange(MediaItem item, string? newPosterUrl)
     {
-        if (string.IsNullOrEmpty(newPosterUrl) || newPosterUrl == item.PosterUrl) return;
+        if (string.IsNullOrEmpty(newPosterUrl) || newPosterUrl == item.PosterUrl || OverlayAddress.IsAnothers(newPosterUrl, item.Id)) return;
 
         CleanupOrphanedOverlay(item);
         _artworkThumbnails.RemoveThumbnailsForSource(item.PosterUrl);
@@ -381,6 +381,14 @@ public class MediaManager : IMediaManager
             ? await _repository.GetProjectedAsync(item.Id, m => ((Season)m).TvShow.PosterUrl)
             : null);
 
+    private async Task<string?> ShownLogoAsync(MediaItem item) =>
+        item.LogoUrl ?? item switch
+        {
+            Episode => await _repository.GetProjectedAsync(item.Id, m => ((Episode)m).Season.TvShow.LogoUrl),
+            Season => await _repository.GetProjectedAsync(item.Id, m => ((Season)m).TvShow.LogoUrl),
+            _ => null
+        };
+
     private async Task<string?> ShownBackgroundAsync(MediaItem item) =>
         item.BackgroundUrl ?? item switch
         {
@@ -391,7 +399,7 @@ public class MediaManager : IMediaManager
 
     private void ApplyBackgroundChange(MediaItem item, string? newBackgroundUrl)
     {
-        if (string.IsNullOrEmpty(newBackgroundUrl) || newBackgroundUrl == item.BackgroundUrl) return;
+        if (string.IsNullOrEmpty(newBackgroundUrl) || newBackgroundUrl == item.BackgroundUrl || OverlayAddress.IsAnothers(newBackgroundUrl, item.Id)) return;
 
         if (item is Episode)
         {

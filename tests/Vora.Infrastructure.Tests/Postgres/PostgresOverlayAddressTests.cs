@@ -56,6 +56,12 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         return await use(new MediaRepository(NullLogger<MediaRepository>.Instance, db));
     }
 
+    private async Task LayoutAsync(Guid id, int layout, CancellationToken cancellationToken)
+    {
+        await using var db = database.NewContext();
+        await db.MediaItems.Where(m => m.Id == id).ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, (int?)layout), cancellationToken);
+    }
+
     private async Task<(DateTime? Stamp, int? Layout, string? PosterUrl)> RowAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var db = database.NewContext();
@@ -86,6 +92,8 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
 
         (await UseAsync(r => r.AnyItemHasOverlayAppliedAsync(library.Id))).Should().Be(isOverlay);
         (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
+        await LayoutAsync(stamped.Id, Current, cancellationToken);
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
         (await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(library.Id, new Dictionary<string, DateTime>(), Current)))
             .Select(m => m.Id).Should().BeEquivalentTo(isOverlay ? new[] { stamped.Id, unstamped.Id } : Array.Empty<Guid>());
 
@@ -203,6 +211,89 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         row.PosterUrl.Should().Be(Original);
         row.Stamp.Should().BeNull();
         (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    public static TheoryData<string> LayoutsThatDrawNothing => new() { "[]", " ", "{not json", """{"type":"resolution"}""" };
+
+    [Theory]
+    [MemberData(nameof(LayoutsThatDrawNothing))]
+    public async Task Posters_of_a_template_that_draws_nothing_ask_for_one_pass_and_not_after_it(string layout)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken, new OverlayTemplate { Name = "Movies", TargetMediaType = "Movie", ConfigurationJson = layout });
+        var plain = await MovieAsync(library, Original, Drawn, OlderLayout, cancellationToken);
+        var overlaid = await MovieAsync(library, $"{OverlayAddress.Prefix}{Guid.NewGuid()}_overlay_1.jpg", Drawn, OlderLayout, cancellationToken);
+
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
+
+        await RunPassAsync(library, cancellationToken);
+
+        (await RowAsync(plain.Id, cancellationToken)).Stamp.Should().BeNull();
+        (await RowAsync(overlaid.Id, cancellationToken)).PosterUrl.Should().Be(Original);
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Posters_whose_source_cannot_be_read_ask_for_one_pass_and_not_after_it()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken,
+            new OverlayTemplate { Name = "Movies", TargetMediaType = "Movie", ConfigurationJson = """[{"type":"resolution"}]""" });
+        var localPoster = Vora.Application.Artwork.LocalArtworkAddress.Build(Guid.NewGuid(), "/movies/Heat (1995)/poster.jpg");
+        var missingLocal = await MovieAsync(library, localPoster, Drawn, OlderLayout, cancellationToken, original: localPoster);
+        var deletedFile = Path.Combine(Path.GetTempPath(), $"vora-deleted-{Guid.NewGuid():N}.jpg");
+        var missingFile = await MovieAsync(library, deletedFile, Drawn, OlderLayout, cancellationToken, original: deletedFile);
+        var deletedOverlay = $"{OverlayAddress.Prefix}{Guid.NewGuid()}_overlay_gone.jpg";
+        var overlaidOverAGoneOverlay = await MovieAsync(library, $"{OverlayAddress.Prefix}{Guid.NewGuid()}_overlay_1.jpg", Drawn, OlderLayout, cancellationToken, original: deletedOverlay);
+
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
+
+        await RunPassAsync(library, cancellationToken);
+
+        (await RowAsync(missingLocal.Id, cancellationToken)).Stamp.Should().BeNull();
+        (await RowAsync(missingFile.Id, cancellationToken)).Stamp.Should().BeNull();
+        (await RowAsync(overlaidOverAGoneOverlay.Id, cancellationToken)).Stamp.Should().BeNull();
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Seasons_and_episodes_holding_another_titles_overlay_are_put_back_on_their_own_poster_once()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await FreshLibraryAsync(cancellationToken);
+        var library = new MediaLibrary { Name = "Shows " + Guid.NewGuid().ToString("N")[..6], Type = LibraryType.TvShow, FolderPaths = ["/shows"] };
+        var show = new TvShow { Title = "Dark", LibraryId = library.Id, LastOverlayGeneratedAt = Drawn };
+        var showOverlay = $"{OverlayAddress.Prefix}{show.Id}_overlay_1.jpg";
+        show.PosterUrl = showOverlay;
+        show.OriginalPosterUrl = Original;
+        var onTheShowsOverlay = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = showOverlay, LastOverlayGeneratedAt = Drawn };
+        var drawnOverItsOwn = new Season { Title = "Season 2", SeasonNumber = 2, TvShowId = show.Id, LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", LastOverlayGeneratedAt = Drawn };
+        var ownOverlay = new Season { Title = "Season 3", SeasonNumber = 3, TvShowId = show.Id, LibraryId = library.Id, OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s3.jpg", LastOverlayGeneratedAt = Drawn };
+        ownOverlay.PosterUrl = $"{OverlayAddress.Prefix}{ownOverlay.Id}_overlay_1.jpg";
+        var episode = new Episode { Title = "Secrets", EpisodeNumber = 1, SeasonId = ownOverlay.Id, LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/still.jpg", LastOverlayGeneratedAt = Drawn };
+        var movie = new Movie { Title = "Heat", LibraryId = library.Id, PosterUrl = showOverlay, OriginalPosterUrl = Original, LastOverlayGeneratedAt = Drawn };
+        await using (var db = database.NewContext())
+        {
+            db.AddRange(library, show, onTheShowsOverlay, drawnOverItsOwn, ownOverlay, episode, movie);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        (await UseAsync(r => r.ForgetOverlaysOfOtherTitlesAsync())).Should().Be(3);
+        (await UseAsync(r => r.ForgetOverlaysOfOtherTitlesAsync())).Should().Be(0);
+
+        await using var read = database.NewContext();
+        var rows = await read.MediaItems.AsNoTracking()
+            .Select(m => new { m.Id, m.PosterUrl, m.OriginalPosterUrl, m.LastOverlayGeneratedAt })
+            .ToDictionaryAsync(m => m.Id, cancellationToken);
+        rows[onTheShowsOverlay.Id].Should().BeEquivalentTo(new { PosterUrl = (string?)null, OriginalPosterUrl = (string?)null, LastOverlayGeneratedAt = (DateTime?)null });
+        rows[drawnOverItsOwn.Id].Should().BeEquivalentTo(new { PosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", OriginalPosterUrl = "https://image.tmdb.org/t/p/w500/s2.jpg", LastOverlayGeneratedAt = (DateTime?)null });
+        rows[episode.Id].Should().BeEquivalentTo(new { PosterUrl = "https://image.tmdb.org/t/p/w500/still.jpg", LastOverlayGeneratedAt = (DateTime?)null });
+        rows[ownOverlay.Id].Should().BeEquivalentTo(new { ownOverlay.PosterUrl, LastOverlayGeneratedAt = (DateTime?)Drawn });
+        rows[show.Id].PosterUrl.Should().Be(showOverlay);
+        rows[movie.Id].PosterUrl.Should().Be(showOverlay);
     }
 
     [Fact]

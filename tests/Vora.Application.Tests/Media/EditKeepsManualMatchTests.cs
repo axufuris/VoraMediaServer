@@ -67,10 +67,12 @@ public class EditKeepsManualMatchTests
 
     private const string ShowOverlay = $"{Vora.Application.Posters.OverlayAddress.Prefix}show_overlay_1.jpg";
     private const string NewPoster = "https://image.tmdb.org/t/p/original/new-poster.jpg";
+    private const string ShowLogo = "https://image.tmdb.org/t/p/original/show-logo.png";
+    private const string NewLogo = "https://image.tmdb.org/t/p/original/season-logo.png";
 
     private Season HeldSeasonWithoutArtwork()
     {
-        var show = new TvShow { Title = "Dark", PosterUrl = ShowOverlay, OriginalPosterUrl = ShowBackdrop, BackgroundUrl = ShowBackdrop };
+        var show = new TvShow { Title = "Dark", PosterUrl = ShowOverlay, OriginalPosterUrl = ShowBackdrop, BackgroundUrl = ShowBackdrop, LogoUrl = ShowLogo };
         var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShow = show, TvShowId = show.Id };
         _repository.GetForBasicUpdateAsync(season.Id).Returns(season);
         _repository.GetProjectedAsync(season.Id, Arg.Any<System.Linq.Expressions.Expression<Func<MediaItem, string?>>>())
@@ -112,6 +114,75 @@ public class EditKeepsManualMatchTests
         season.OriginalPosterUrl.Should().Be(NewPoster);
         season.BackgroundUrl.Should().Be(NewBackdrop);
         season.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_stale_page_offering_the_shows_overlay_never_replaces_a_seasons_own_poster()
+    {
+        var season = HeldSeasonWithoutArtwork();
+        season.PosterUrl = NewPoster;
+        season.OriginalPosterUrl = NewPoster;
+
+        await Manager().UpdateMediaMetadataAsync(season.Id, new UpdateMediaRequest { Title = "Season 1", PosterUrl = ShowOverlay, BackgroundUrl = ShowOverlay });
+
+        season.PosterUrl.Should().Be(NewPoster);
+        season.OriginalPosterUrl.Should().Be(NewPoster);
+        season.BackgroundUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Saving_a_season_with_the_shows_logo_it_was_shown_leaves_it_without_one_of_its_own()
+    {
+        var season = HeldSeasonWithoutArtwork();
+
+        await Manager().UpdateMediaMetadataAsync(season.Id, new UpdateMediaRequest { Title = "Season 1", LogoUrl = ShowLogo });
+
+        season.LogoUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Choosing_a_new_logo_for_a_season_gives_it_that_logo()
+    {
+        var season = HeldSeasonWithoutArtwork();
+
+        await Manager().UpdateMediaMetadataAsync(season.Id, new UpdateMediaRequest { Title = "Season 1", LogoUrl = NewLogo });
+
+        season.LogoUrl.Should().Be(NewLogo);
+    }
+
+    [Fact]
+    public async Task Saving_a_seasons_own_form_with_the_shows_poster_it_was_shown_leaves_it_without_one_of_its_own()
+    {
+        var season = HeldSeasonWithoutArtwork();
+
+        await Manager().UpdateSeasonMetadataAsync(season.Id, new UpdateSeasonRequest { Title = "Season 1", PosterUrl = ShowOverlay });
+
+        season.PosterUrl.Should().BeNull();
+        season.OriginalPosterUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_seasons_own_form_never_stores_another_titles_overlay()
+    {
+        var season = HeldSeasonWithoutArtwork();
+        season.PosterUrl = NewPoster;
+        season.OriginalPosterUrl = NewPoster;
+
+        await Manager().UpdateSeasonMetadataAsync(season.Id, new UpdateSeasonRequest { Title = "Season 1", PosterUrl = ShowOverlay });
+
+        season.PosterUrl.Should().Be(NewPoster);
+        season.OriginalPosterUrl.Should().Be(NewPoster);
+    }
+
+    [Fact]
+    public async Task A_seasons_own_form_takes_a_new_poster()
+    {
+        var season = HeldSeasonWithoutArtwork();
+
+        await Manager().UpdateSeasonMetadataAsync(season.Id, new UpdateSeasonRequest { Title = "Season 1", PosterUrl = NewPoster });
+
+        season.PosterUrl.Should().Be(NewPoster);
+        season.OriginalPosterUrl.Should().Be(NewPoster);
     }
 
     [Fact]

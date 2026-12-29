@@ -195,9 +195,20 @@ public class MediaMatchManagerTests
 
         var result = await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tmdb", ExternalId = "194583" }, TestContext.Current.CancellationToken);
 
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true);
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, false);
         result.Should().BeEquivalentTo(new MediaMatchResultVM { MediaItemId = show.Id, MergedDuplicate = false });
         await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Applying_the_id_the_show_already_has_refreshes_it_as_the_same_show()
+    {
+        var show = DuplicateShow();
+        Holds(show);
+
+        await Manager().ApplyAsync(show.Id, new ApplyMediaMatchRequest { Source = "tvdb", ExternalId = "111" }, TestContext.Current.CancellationToken);
+
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(show.Id, LibraryId, true, true);
     }
 
     [Fact]
@@ -227,7 +238,7 @@ public class MediaMatchManagerTests
         show.TmdbId.Should().Be("194583");
         show.ImdbId.Should().Be("tt18546730");
         result.Should().BeEquivalentTo(new MediaMatchResultVM { MediaItemId = ExistingShowId, MergedDuplicate = true });
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(ExistingShowId, LibraryId, true);
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(ExistingShowId, LibraryId, true, false);
     }
 
     [Fact]
@@ -258,7 +269,7 @@ public class MediaMatchManagerTests
 
         await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         result.MediaItemId.Should().Be(movie.Id);
-        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(movie.Id, LibraryId, false);
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(movie.Id, LibraryId, false, false);
     }
 
     [Theory]
@@ -274,7 +285,7 @@ public class MediaMatchManagerTests
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _repository.DidNotReceive().UpdateMediaItemAsync(Arg.Any<MediaItem>());
-        _taskQueue.DidNotReceive().QueueRefreshMatchedMediaItem(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<bool>());
+        _taskQueue.DidNotReceive().QueueRefreshMatchedMediaItem(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<bool>());
     }
 
     [Fact]

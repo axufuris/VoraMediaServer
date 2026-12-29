@@ -28,6 +28,9 @@ public sealed class FixMatchSeasonArtworkTests
     private const string OldSeasonBackdrop = "https://artworks.thetvdb.com/banners/seasons/old-backdrop.jpg";
     private const string NewSeasonPoster = "https://artworks.thetvdb.com/banners/seasons/new-1.jpg";
     private const string UploadedPoster = "/api/artwork/custom/season-upload.jpg";
+    private const string OldShowBackdrop = "https://artworks.thetvdb.com/banners/fanart/old.jpg";
+    private const string OldShowLogo = "https://artworks.thetvdb.com/banners/v4/series/old/clearlogo.png";
+    private const string OldStill = "https://artworks.thetvdb.com/banners/episodes/old-still.jpg";
     private static readonly DateTime Drawn = new(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
 
     private readonly MediaLibrary _library = new() { Name = "Shows", Type = LibraryType.TvShow, MetadataProviderId = "tvdb_metadata", ArtworkProviderId = "tvdb_artwork" };
@@ -36,12 +39,16 @@ public sealed class FixMatchSeasonArtworkTests
     private readonly IOverlaySweepService _sweep = Substitute.For<IOverlaySweepService>();
     private readonly Dictionary<Guid, List<MediaArtwork>> _storedArtwork = [];
     private readonly HashSet<string> _uploaded = new(StringComparer.Ordinal);
+    private readonly List<Episode> _episodes = [];
+    private readonly ILocalMediaReader _localMedia = Substitute.For<ILocalMediaReader>();
     private readonly FakeTvdb _tvdb = new();
     private readonly SeasonResult _newShowsSeasonOne = new() { Id = 6001, SeasonNumber = 1, Name = "Season 1" };
     private readonly TvdbSeasonArtwork _seasonArtwork = new();
     private readonly TvShow _show;
     private readonly Season _one;
     private readonly Season _two;
+    private readonly Episode _pilot;
+    private readonly Episode _second;
 
     public FixMatchSeasonArtworkTests()
     {
@@ -55,12 +62,34 @@ public sealed class FixMatchSeasonArtworkTests
                 .ToArray());
         _artworkRows.GetUploadedArtworkUrlsAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(_ => new HashSet<string>(_uploaded, StringComparer.Ordinal));
         _media.GetEpisodeIdsForShowAsync(Arg.Any<Guid>()).Returns(_ => new List<Guid>());
+        _media.GetEpisodesForMatchResetAsync(Arg.Any<Guid>()).Returns(_ => _episodes);
 
-        _show = new TvShow { Title = "Dark", TvdbId = NewShowId, LibraryId = _library.Id, Library = _library, LastMetadataRefresh = Drawn };
+        _show = new TvShow
+        {
+            Title = "Dark Matter", TvdbId = NewShowId, LibraryId = _library.Id, Library = _library, LastMetadataRefresh = Drawn,
+            BackgroundUrl = OldShowBackdrop, LogoUrl = OldShowLogo
+        };
         Known(_show, nameof(TvShow));
+        _storedArtwork[_show.Id] =
+        [
+            new MediaArtwork { MediaItemId = _show.Id, Kind = ArtworkKind.Backdrop, Url = OldShowBackdrop, ProviderId = "tvdb_artwork" },
+            new MediaArtwork { MediaItemId = _show.Id, Kind = ArtworkKind.Logo, Url = OldShowLogo, ProviderId = "tvdb_artwork" }
+        ];
+        _localMedia.ReadNamingAsync(_show.Id).Returns(new LocalNaming("Dark", 2017, new ExternalIdSet()));
         _one = OldShowsSeason(1, "5001", OldSeasonOnePoster);
         _two = OldShowsSeason(2, "5002", OldSeasonTwoPoster);
         _one.BackgroundUrl = OldSeasonBackdrop;
+        _two.Title = "Seven Years Later";
+        _two.SortTitle = "Seven Years Later";
+        _two.Overview = "What the old show said about its second season.";
+        _two.ReleaseDate = new DateOnly(2019, 6, 21);
+        _two.EpisodeCount = 8;
+        _two.VoteAverage = 8.1m;
+        _two.ThirdPartyRating1 = 7.4m;
+        _two.ThirdPartyRating1Name = "tvdb";
+        _two.RatingsCheckedAt = Drawn;
+        _pilot = OldShowsEpisode(_one, 1, "/shows/Dark (2017)/Season 1/S01E01.mkv");
+        _second = OldShowsEpisode(_one, 2, "/shows/Dark (2017)/Season 1/Dark - S01E02 - Lies.mkv");
         _storedArtwork[_one.Id].Add(new MediaArtwork { MediaItemId = _one.Id, Kind = ArtworkKind.Backdrop, Url = OldSeasonBackdrop, ProviderId = "tvdb_artwork" });
         _seasonArtwork.BySeasonId["5001"] = [Poster(OldSeasonOnePoster), new ArtworkResult { Kind = Vora.Plugins.Dtos.ArtworkKind.Backdrop, Url = OldSeasonBackdrop }];
         _seasonArtwork.BySeasonId["5002"] = [Poster(OldSeasonTwoPoster)];
@@ -81,11 +110,30 @@ public sealed class FixMatchSeasonArtworkTests
             Title = $"Season {number}", SeasonNumber = number, TvShowId = _show.Id, TvShow = _show, LibraryId = _library.Id, Library = _library,
             TvdbId = tvdbId, OriginalPosterUrl = poster, LastOverlayGeneratedAt = Drawn, LastMetadataRefresh = Drawn
         };
-        season.PosterUrl = $"{OverlayAddress.Prefix}{season.Id:N}_overlay_1.jpg";
+        season.PosterUrl = $"{OverlayAddress.Prefix}{season.Id}_overlay_1.jpg";
         _show.Seasons.Add(season);
         _storedArtwork[season.Id] = [new MediaArtwork { MediaItemId = season.Id, Kind = ArtworkKind.Poster, Url = poster, ProviderId = "tvdb_artwork" }];
         Known(season, nameof(Season));
         return season;
+    }
+
+    private Episode OldShowsEpisode(Season season, int number, string file)
+    {
+        var episode = new Episode
+        {
+            Title = "The Old Show's Episode", SortTitle = "The Old Show's Episode", OriginalTitle = "The Old Show's Episode", EpisodeNumber = number,
+            SeasonId = season.Id, Season = season, LibraryId = _library.Id, Library = _library,
+            TvdbId = $"900{number}", TmdbId = $"800{number}", ImdbId = $"tt000000{number}", Overview = "What the old show said about this episode.",
+            ReleaseDate = new DateOnly(2010, 1, number), ThirdPartyRating1 = 8.2m, ThirdPartyRating1Name = "imdb", RatingsCheckedAt = Drawn,
+            OriginalPosterUrl = OldStill, LastOverlayGeneratedAt = Drawn, LastMetadataRefresh = Drawn, ServerAdminRating = 9m
+        };
+        episode.PosterUrl = $"{OverlayAddress.Prefix}{episode.Id}_overlay_1.jpg";
+        episode.MediaParts.Add(new MediaPart { FilePath = file });
+        season.Episodes.Add(episode);
+        _episodes.Add(episode);
+        _storedArtwork[episode.Id] = [new MediaArtwork { MediaItemId = episode.Id, Kind = ArtworkKind.Backdrop, Url = OldStill, ProviderId = "tvdb_artwork" }];
+        Known(episode, nameof(Episode));
+        return episode;
     }
 
     private void Known(MediaItem item, string type)
@@ -105,8 +153,11 @@ public sealed class FixMatchSeasonArtworkTests
         return new MetadataManager(
             _media, actors, Substitute.For<IServiceScopeFactory>(), Substitute.For<IClientNotifier>(), fetch, mapping,
             Substitute.For<ISystemSettingsRepository>(), [], new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(),
-            Substitute.For<ISeasonRatingsRefresher>(), _sweep, _artworkRows, NullLogger<MetadataManager>.Instance);
+            Substitute.For<ISeasonRatingsRefresher>(), _sweep, _artworkRows, _localMedia, NullLogger<MetadataManager>.Instance);
     }
+
+    private Task FixMatchAsync(bool sameMatch = false) =>
+        Manager().RefreshMatchedTitleAsync(_show.Id, sameMatch, TestContext.Current.CancellationToken);
 
     private async Task RoutineRefreshesAsync()
     {
@@ -118,21 +169,21 @@ public sealed class FixMatchSeasonArtworkTests
     [Fact]
     public async Task Fixing_the_match_to_a_show_without_season_posters_leaves_no_season_on_the_old_shows_poster()
     {
-        var overlays = new[] { _one.PosterUrl, _two.PosterUrl };
+        var overlays = new[] { _one.PosterUrl, _two.PosterUrl, _pilot.PosterUrl, _second.PosterUrl };
 
-        await Manager().RefreshMatchedTitleAsync(_show.Id, TestContext.Current.CancellationToken);
+        await FixMatchAsync();
 
         _show.Seasons.Should().OnlyContain(season => season.PosterUrl == null && season.OriginalPosterUrl == null && season.BackgroundUrl == null);
         _one.TvdbId.Should().Be("6001");
         _two.TvdbId.Should().BeNull();
-        _storedArtwork.Should().NotContainKeys(_one.Id, _two.Id);
+        _storedArtwork.Should().NotContainKeys(_one.Id, _two.Id, _pilot.Id, _second.Id);
         _sweep.Received(1).SweepPhysicalOverlays(Arg.Is<IEnumerable<string?>>(urls => urls.Order().SequenceEqual(overlays.Order())), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task A_routine_refresh_after_fixing_the_match_never_brings_the_old_shows_season_posters_back()
     {
-        await Manager().RefreshMatchedTitleAsync(_show.Id, TestContext.Current.CancellationToken);
+        await FixMatchAsync();
 
         await RoutineRefreshesAsync();
 
@@ -145,7 +196,7 @@ public sealed class FixMatchSeasonArtworkTests
     {
         _newShowsSeasonOne.PosterUrl = NewSeasonPoster;
 
-        await Manager().RefreshMatchedTitleAsync(_show.Id, TestContext.Current.CancellationToken);
+        await FixMatchAsync();
         await RoutineRefreshesAsync();
 
         _one.PosterUrl.Should().Be(NewSeasonPoster);
@@ -161,12 +212,143 @@ public sealed class FixMatchSeasonArtworkTests
         _one.OriginalPosterUrl = UploadedPoster;
         _uploaded.Add(UploadedPoster);
 
-        await Manager().RefreshMatchedTitleAsync(_show.Id, TestContext.Current.CancellationToken);
+        await FixMatchAsync();
 
         _one.PosterUrl.Should().Be(overlay);
         _one.OriginalPosterUrl.Should().Be(UploadedPoster);
         _one.LastOverlayGeneratedAt.Should().Be(Drawn);
         _two.PosterUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_leaves_no_episode_with_the_old_shows_stills_ids_or_text()
+    {
+        await FixMatchAsync();
+
+        _episodes.Should().AllSatisfy(episode =>
+        {
+            episode.TvdbId.Should().BeNull();
+            episode.TmdbId.Should().BeNull();
+            episode.ImdbId.Should().BeNull();
+            episode.PosterUrl.Should().BeNull();
+            episode.OriginalPosterUrl.Should().BeNull();
+            episode.BackgroundUrl.Should().BeNull();
+            episode.LastOverlayGeneratedAt.Should().BeNull();
+            episode.Overview.Should().BeNull();
+            episode.ReleaseDate.Should().BeNull();
+            episode.ThirdPartyRating1.Should().BeNull();
+            episode.ThirdPartyRating1Name.Should().BeNull();
+            episode.RatingsCheckedAt.Should().BeNull();
+        });
+        _pilot.Title.Should().Be("Dark - S01E01");
+        _pilot.SortTitle.Should().Be("Dark - S01E01");
+        _second.Title.Should().Be("Lies");
+        _storedArtwork.Should().NotContainKeys(_pilot.Id, _second.Id);
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_keeps_each_episodes_file_number_and_server_rating()
+    {
+        await FixMatchAsync();
+
+        _pilot.MediaParts.Should().ContainSingle(part => part.FilePath == "/shows/Dark (2017)/Season 1/S01E01.mkv");
+        _pilot.SeasonId.Should().Be(_one.Id);
+        _pilot.EpisodeNumber.Should().Be(1);
+        _pilot.ServerAdminRating.Should().Be(9m);
+        _second.MediaParts.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_leaves_no_season_with_the_old_shows_name_text_or_scores()
+    {
+        await FixMatchAsync();
+
+        _two.Title.Should().Be("Season 2");
+        _two.SortTitle.Should().Be("Season 2");
+        _two.OriginalTitle.Should().Be("Season 2");
+        _two.Overview.Should().BeNull();
+        _two.ReleaseDate.Should().BeNull();
+        _two.EpisodeCount.Should().BeNull();
+        _two.VoteAverage.Should().BeNull();
+        _two.ThirdPartyRating1.Should().BeNull();
+        _two.ThirdPartyRating1Name.Should().BeNull();
+        _two.RatingsCheckedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_season_name_locked_by_hand_is_kept_across_a_fix_match()
+    {
+        _two.LockField(nameof(Season.Title));
+
+        await FixMatchAsync();
+
+        _two.Title.Should().Be("Seven Years Later");
+        _two.Overview.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_to_a_show_without_a_backdrop_or_logo_leaves_the_show_without_the_old_ones()
+    {
+        await FixMatchAsync();
+
+        _show.BackgroundUrl.Should().BeNull();
+        _show.LogoUrl.Should().BeNull();
+        _storedArtwork.GetValueOrDefault(_show.Id, []).Should().NotContain(row => row.Url == OldShowBackdrop || row.Url == OldShowLogo);
+    }
+
+    [Fact]
+    public async Task Season_and_episode_artwork_from_the_titles_own_folder_is_kept_across_a_fix_match()
+    {
+        var seasonPoster = LocalArtworkAddress.Build(_one.Id, "/shows/Dark (2017)/Season 1/season01-poster.jpg");
+        var still = LocalArtworkAddress.Build(_pilot.Id, "/shows/Dark (2017)/Season 1/S01E01-thumb.jpg");
+        var showLogo = LocalArtworkAddress.Build(_show.Id, "/shows/Dark (2017)/clearlogo.png");
+        _one.OriginalPosterUrl = seasonPoster;
+        _pilot.OriginalPosterUrl = still;
+        _show.LogoUrl = showLogo;
+        var seasonOverlay = _one.PosterUrl;
+        var stillOverlay = _pilot.PosterUrl;
+
+        await FixMatchAsync();
+
+        _one.OriginalPosterUrl.Should().Be(seasonPoster);
+        _one.PosterUrl.Should().Be(seasonOverlay);
+        _pilot.OriginalPosterUrl.Should().Be(still);
+        _pilot.PosterUrl.Should().Be(stillOverlay);
+        _show.LogoUrl.Should().Be(showLogo);
+        _pilot.TvdbId.Should().BeNull();
+        _sweep.DidNotReceive().SweepPhysicalOverlays(Arg.Is<IEnumerable<string?>>(urls => urls.Contains(seasonOverlay) || urls.Contains(stillOverlay)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_fix_match_whose_reset_cannot_be_saved_drops_no_overlay_and_keeps_every_artwork_row()
+    {
+        var stored = new[] { _one.PosterUrl, _two.PosterUrl, _pilot.PosterUrl, _second.PosterUrl }.OfType<string>().ToArray();
+        _media.SaveChangesAsync().Returns(Task.FromException(new InvalidOperationException("save failed")));
+        _media.GetArtworkAddressesAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(stored);
+        var rowsBefore = _storedArtwork.Keys.ToList();
+
+        var fix = () => FixMatchAsync();
+
+        (await fix.Should().ThrowAsync<InvalidOperationException>()).WithMessage("save failed");
+        _sweep.DidNotReceive().SweepPhysicalOverlays(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>());
+        await _artworkRows.DidNotReceive().ClearProviderArtworkAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+        _storedArtwork.Keys.Should().BeEquivalentTo(rowsBefore);
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_back_to_the_same_show_keeps_the_seasons_episodes_and_artwork_rows()
+    {
+        var pilotOverlay = _pilot.PosterUrl;
+
+        await FixMatchAsync(sameMatch: true);
+
+        _two.TvdbId.Should().Be("5002");
+        _two.OriginalPosterUrl.Should().Be(OldSeasonTwoPoster);
+        _two.Title.Should().Be("Seven Years Later");
+        _pilot.TvdbId.Should().Be("9001");
+        _pilot.PosterUrl.Should().Be(pilotOverlay);
+        await _media.DidNotReceive().GetEpisodesForMatchResetAsync(Arg.Any<Guid>());
+        await _artworkRows.DidNotReceive().ClearProviderArtworkAsync(Arg.Any<IReadOnlyCollection<Guid>>());
     }
 
     private sealed class FakeTvdb : IMetadataProvider

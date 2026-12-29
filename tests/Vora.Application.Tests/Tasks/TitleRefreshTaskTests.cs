@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Analysis;
+using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
 using Vora.Application.Tasks;
@@ -11,10 +12,12 @@ public class TitleRefreshTaskTests
     private readonly TaskQueueManager _queue = new(Substitute.For<IClientNotifier>(), Substitute.For<ITaskJournal>());
     private readonly IMetadataManager _metadata = Substitute.For<IMetadataManager>();
     private readonly IPosterOverlayManager _overlays = Substitute.For<IPosterOverlayManager>();
+    private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly IMediaDedupeManager _dedupe = Substitute.For<IMediaDedupeManager>();
 
     private async Task RunNextAsync()
     {
-        var sp = new ServiceCollection().AddSingleton(_metadata).AddSingleton(_overlays).BuildServiceProvider();
+        var sp = new ServiceCollection().AddSingleton(_metadata).AddSingleton(_overlays).AddSingleton(_notifier).AddSingleton(_dedupe).BuildServiceProvider();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         await foreach (var task in _queue.DequeueAsync(cts.Token))
         {
@@ -38,15 +41,52 @@ public class TitleRefreshTaskTests
     }
 
     [Fact]
-    public async Task A_fix_match_refreshes_the_title_through_the_path_that_forgets_the_old_shows_season_artwork()
+    public async Task A_fix_match_refreshes_the_show_through_the_path_that_forgets_the_old_shows_season_artwork()
     {
-        var movie = Guid.NewGuid();
-        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false);
+        var show = Guid.NewGuid();
+        _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>()).Returns([]);
+        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, sameMatch: false);
 
         await RunNextAsync();
 
-        await _metadata.Received(1).RefreshMatchedTitleAsync(movie, Arg.Any<CancellationToken>());
+        await _metadata.Received(1).RefreshMatchedTitleAsync(show, false, Arg.Any<CancellationToken>());
         await _metadata.DidNotReceive().RefreshTitleAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _overlays.Received(1).GenerateOverlaysForMediaAsync(show, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_fix_match_draws_the_shows_seasons_and_episodes_after_the_show_and_tells_clients_about_them()
+    {
+        var show = Guid.NewGuid();
+        var season = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>()).Returns([season]);
+        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, sameMatch: false);
+
+        await RunNextAsync();
+
+        Received.InOrder(() =>
+        {
+            _overlays.GenerateOverlaysForMediaAsync(show, Arg.Any<CancellationToken>());
+            _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>());
+            _overlays.GenerateOverlaysForShowEpisodesAsync(show, Arg.Any<CancellationToken>());
+            _notifier.NotifyMediaItemUpdatedAsync(show);
+            _notifier.NotifyMediaItemUpdatedAsync(season);
+            _dedupe.MergeDuplicateTvShowsAsync(library, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task A_fix_match_of_a_movie_draws_only_the_movie()
+    {
+        var movie = Guid.NewGuid();
+        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false, sameMatch: true);
+
+        await RunNextAsync();
+
+        await _metadata.Received(1).RefreshMatchedTitleAsync(movie, true, Arg.Any<CancellationToken>());
         await _overlays.Received(1).GenerateOverlaysForMediaAsync(movie, Arg.Any<CancellationToken>());
+        await _overlays.DidNotReceive().GenerateOverlaysForShowSeasonsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _overlays.DidNotReceive().GenerateOverlaysForShowEpisodesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

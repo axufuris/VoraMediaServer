@@ -1,6 +1,7 @@
 using Vora.Application.Artwork;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Media;
+using Vora.Plugins.Providers.Local;
 
 namespace Vora.Application.Metadata;
 
@@ -50,19 +51,73 @@ public static class MetadataReset
         Unless(season, nameof(season.VoteAverage), () => season.VoteAverage = null);
     }
 
+    public static void ForgetShowArtwork(TvShow show, IReadOnlySet<string> uploadedArtwork)
+    {
+        if (!KeptAcrossAMatch(show.BackgroundUrl, uploadedArtwork)) show.BackgroundUrl = null;
+        if (!KeptAcrossAMatch(show.LogoUrl, uploadedArtwork)) show.LogoUrl = null;
+    }
+
     public static void ForgetSeasonMatch(Season season, IReadOnlySet<string> uploadedArtwork)
     {
-        season.TmdbId = null;
-        season.TvdbId = null;
-        season.ImdbId = null;
+        ForgetMatch(season, null, uploadedArtwork);
 
-        if (!KeptAcrossAMatch(season.OriginalPosterUrl ?? season.PosterUrl, uploadedArtwork))
+        var name = SeasonNames.Default(season.SeasonNumber);
+        Unless(season, nameof(season.Title), () => season.Title = name);
+        Unless(season, nameof(season.SortTitle), () => season.SortTitle = name);
+        Unless(season, nameof(season.OriginalTitle), () => season.OriginalTitle = name);
+        Unless(season, nameof(season.EpisodeCount), () => season.EpisodeCount = null);
+        Unless(season, nameof(season.VoteAverage), () => season.VoteAverage = null);
+    }
+
+    public static void ForgetEpisodeMatch(Episode episode, string fileTitle, DateOnly? fileAirDate, IReadOnlySet<string> uploadedArtwork)
+    {
+        ForgetMatch(episode, fileAirDate, uploadedArtwork);
+
+        Unless(episode, nameof(episode.Title), () => episode.Title = fileTitle);
+        Unless(episode, nameof(episode.SortTitle), () => episode.SortTitle = fileTitle);
+        Unless(episode, nameof(episode.OriginalTitle), () => episode.OriginalTitle = fileTitle);
+    }
+
+    public static string UnmatchedEpisodeTitle(EpisodePlacement? placement, string showTitle, Episode episode) =>
+        string.IsNullOrWhiteSpace(placement?.Title)
+            ? EpisodeTitleFallback(showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber)
+            : placement.Title;
+
+    public static EpisodePlacement? PlacementOf(Episode episode, EpisodeFileNames names)
+    {
+        var path = episode.MediaParts.Select(part => part.FilePath).FirstOrDefault(file => !string.IsNullOrWhiteSpace(file));
+        return path == null
+            ? null
+            : names.Place(Path.GetFileNameWithoutExtension(path), Path.GetFileName(Path.GetDirectoryName(path)), () => null);
+    }
+
+    private static void ForgetMatch(MediaItem item, DateOnly? releaseDate, IReadOnlySet<string> uploadedArtwork)
+    {
+        item.TmdbId = null;
+        item.TvdbId = null;
+        item.ImdbId = null;
+
+        if (!KeptAcrossAMatch(item.OriginalPosterUrl ?? item.PosterUrl, uploadedArtwork))
         {
-            season.PosterUrl = null;
-            season.OriginalPosterUrl = null;
-            season.LastOverlayGeneratedAt = null;
+            item.PosterUrl = null;
+            item.OriginalPosterUrl = null;
+            item.LastOverlayGeneratedAt = null;
         }
-        if (!KeptAcrossAMatch(season.BackgroundUrl, uploadedArtwork)) season.BackgroundUrl = null;
+        if (!KeptAcrossAMatch(item.BackgroundUrl, uploadedArtwork)) item.BackgroundUrl = null;
+
+        Unless(item, nameof(item.Overview), () => item.Overview = null);
+        Unless(item, nameof(item.ReleaseDate), () => item.ReleaseDate = releaseDate);
+        Unless(item, nameof(item.ThirdPartyRating1), () =>
+        {
+            item.ThirdPartyRating1 = null;
+            item.ThirdPartyRating1Name = null;
+        });
+        Unless(item, nameof(item.ThirdPartyRating2), () =>
+        {
+            item.ThirdPartyRating2 = null;
+            item.ThirdPartyRating2Name = null;
+        });
+        item.RatingsCheckedAt = null;
     }
 
     public static void ClearEpisode(Episode episode, string fileTitle, DateOnly? fileAirDate, IReadOnlySet<string> uploadedArtwork)

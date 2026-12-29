@@ -95,6 +95,14 @@ public static partial class MediaMatchIds
         _ => source
     };
 
+    public static string? IdOf(MediaItem item, string source) => source switch
+    {
+        Tmdb => item.TmdbId,
+        Tvdb => item.TvdbId,
+        Imdb => item.ImdbId,
+        _ => null
+    };
+
     public static void Assign(MediaItem item, string source, string externalId)
     {
         switch (source)

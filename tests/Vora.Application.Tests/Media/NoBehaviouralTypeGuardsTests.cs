@@ -21,9 +21,8 @@ namespace Vora.Application.Tests.Media;
 // overlay sweep pairing each type with its own template.
 public class NoBehaviouralTypeGuardsTests
 {
-    // `x is Movie || x is TvShow`, and the same set as a pattern, `x is Movie or
-    // TvShow` or `x is not (Movie or TvShow)` — the shape that names a set instead
-    // of asking a question. Whitespace-tolerant, identifier-agnostic.
+    // `x is Movie || x is TvShow` — the shape that names a set instead of asking
+    // a question. Whitespace-tolerant, identifier-agnostic.
     private static readonly Regex MembershipGuard = new(
         @"is\s+(Movie|TvShow|Season|Episode|Track)\s*\|\|\s*\w+(\.\w+)*\s+is\s+(Movie|TvShow|Season|Episode|Track)"
         + @"|is\s+(not\s+)?\(?\s*(not\s+)?(Movie|TvShow|Season|Episode|Track)\s+or\s+(not\s+)?(Movie|TvShow|Season|Episode|Track)\b",

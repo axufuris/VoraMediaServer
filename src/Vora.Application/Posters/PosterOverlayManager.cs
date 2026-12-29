@@ -20,6 +20,7 @@ public interface IPosterOverlayManager
     Task<bool> RunQueuedLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task<List<Guid>> GenerateOverlaysForShowSeasonsAsync(Guid showId, CancellationToken cancellationToken = default);
+    Task<List<Guid>> GenerateOverlaysForShowEpisodesAsync(Guid showId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid showId, CancellationToken cancellationToken = default);
     Task<bool> HasPendingOverlayWorkAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> HasOverlaysFromAnOlderLayoutAsync();
@@ -244,6 +245,22 @@ public class PosterOverlayManager : IPosterOverlayManager
         return seasonIds;
     }
 
+    public async Task<List<Guid>> GenerateOverlaysForShowEpisodesAsync(Guid showId, CancellationToken cancellationToken = default)
+    {
+        if (await _mediaRepo.GetProjectedAsync(showId, m => (Guid?)m.LibraryId) is not Guid libraryId) return [];
+
+        var allTemplates = await TemplatesToDrawWithAsync();
+        if (!OverlayLayouts.HasLayout(OverlayLayouts.For(OverlayLayouts.InEffect(allTemplates.Templates, libraryId), nameof(Episode)))) return [];
+
+        var episodeIds = await _mediaRepo.GetEpisodeIdsForShowAsync(showId);
+        foreach (var episodeId in episodeIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await GenerateOverlaysForMediaAsync(episodeId, allTemplates, cancellationToken);
+        }
+        return episodeIds;
+    }
+
     public async Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid showId, CancellationToken cancellationToken = default)
     {
         var libraries = (await _mediaRepo.GetSeriesPostersAwaitingOverlayAsync(showId)).Select(poster => poster.LibraryId).Distinct().ToList();
@@ -320,9 +337,11 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         var template = OverlayLayouts.For(templates, mediaType);
 
-        if (template == null || string.IsNullOrWhiteSpace(template.ConfigurationJson) || template.ConfigurationJson == "[]")
+        if (!OverlayLayouts.HasLayout(template))
         {
-            return loaded.HasOverlay && await RevertToOriginalPosterAsync(_mediaRepo, new PendingOverlay(item.Id, item.Title, loaded))
+            if (!loaded.HasOverlay) return await UndrawableAsync(item, loaded);
+
+            return await RevertToOriginalPosterAsync(_mediaRepo, new PendingOverlay(item.Id, item.Title, loaded))
                 ? OverlayRun.Changed
                 : OverlayRun.Unchanged;
         }
@@ -334,11 +353,11 @@ public class PosterOverlayManager : IPosterOverlayManager
             item.OriginalPosterUrl = item.PosterUrl;
         }
 
-        if (string.IsNullOrEmpty(item.OriginalPosterUrl)) return OverlayRun.Unchanged;
+        if (string.IsNullOrEmpty(item.OriginalPosterUrl)) return await UndrawableAsync(item, loaded);
 
         string? physicalSourcePath = await EnsureLocalArtworkAsync(item.OriginalPosterUrl, cancellationToken);
 
-        if (string.IsNullOrEmpty(physicalSourcePath) || !File.Exists(physicalSourcePath)) return OverlayRun.Unchanged;
+        if (string.IsNullOrEmpty(physicalSourcePath) || !File.Exists(physicalSourcePath)) return await UndrawableAsync(item, loaded);
 
         var parts = OverlayPartFacts.Of(item.MediaParts);
 
@@ -375,7 +394,17 @@ public class PosterOverlayManager : IPosterOverlayManager
             OriginalPosterUrl = item.OriginalPosterUrl
         };
 
-        var generated = await activeProvider.GenerateOverlayAsync(dto, physicalSourcePath, template.ConfigurationJson, _overlayDirectory, cancellationToken);
+        string generated;
+        try
+        {
+            generated = await activeProvider.GenerateOverlayAsync(dto, physicalSourcePath, template.ConfigurationJson, _overlayDirectory, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Failed to draw the overlay for {Title} ({MediaItemId}) from {Source}; the library's next overlay pass tries it again.", item.Title, item.Id, item.OriginalPosterUrl);
+            await UndrawableAsync(item, loaded);
+            return OverlayRun.Failed;
+        }
         var newPosterUrl = string.Equals(generated, physicalSourcePath, StringComparison.Ordinal) ? item.OriginalPosterUrl : generated;
 
         var drawn = new PosterOverlayState(newPosterUrl, item.OriginalPosterUrl, drawnAt, activeProvider.LayoutVersion);
@@ -398,6 +427,15 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
 
         return posterChanged ? OverlayRun.Changed : OverlayRun.Unchanged;
+    }
+
+    private async Task<OverlayRun> UndrawableAsync(MediaItem item, PosterOverlayState loaded)
+    {
+        if (loaded.LastOverlayGeneratedAt != null)
+        {
+            await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, loaded, loaded with { LastOverlayGeneratedAt = null }));
+        }
+        return OverlayRun.Unchanged;
     }
 
     private async Task<bool> SeriesHasMultipleAudioAsync(MediaItem item)
