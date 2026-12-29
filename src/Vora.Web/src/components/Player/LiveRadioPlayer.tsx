@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import type Hls from 'hls.js';
 import { loadHls } from '../../utils/loadHls';
-import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
+import { usePlayer, usePlayerTime, type PlayWishHold } from '../../contexts/usePlayer';
 import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { type IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import { iptvClientService } from '../../api/Iptv/iptvClientService';
@@ -29,7 +29,7 @@ const sameAddress = (a: string, b: string): boolean => {
 };
 
 export default function LiveRadioPlayer() {
-    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen, playIfWanted } = usePlayer();
+    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen, playIfWanted, holdPlayWish } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
     const isPhone = useIsPhone();
@@ -86,10 +86,12 @@ export default function LiveRadioPlayer() {
         if (isAudioOnDemand) {
             const startPosition = currentMedia.startPosition ?? 0;
             let resumeAt = startPosition;
+            let wishHold: PlayWishHold | null = null;
             video.src = currentMedia.streamUrl;
 
             const onLoadedMetadata = () => {
                 if (!isMounted) return;
+                wishHold?.release();
                 if (resumeAt > 5 && (video.duration === 0 || resumeAt < video.duration - 5)) {
                     try {
                         video.currentTime = resumeAt;
@@ -120,6 +122,7 @@ export default function LiveRadioPlayer() {
             let triedResolved = false;
             const failEpisode = () => {
                 if (!isMounted) return;
+                wishHold?.giveUp();
                 setIsLoading(false);
                 setStreamError(EPISODE_ERROR);
             };
@@ -127,6 +130,7 @@ export default function LiveRadioPlayer() {
                 if (!isMounted) return;
                 if (triedResolved) { failEpisode(); return; }
                 triedResolved = true;
+                wishHold = holdPlayWish(video);
                 resumeAt = video.currentTime > 0 ? video.currentTime : startPosition;
                 const episodeServerId = currentMedia.serverId ?? serverVault.getActiveServer()?.id;
                 podcastService.resolveEpisodeAudio(currentMedia.id, episodeServerId)
@@ -144,6 +148,7 @@ export default function LiveRadioPlayer() {
 
             return () => {
                 isMounted = false;
+                wishHold?.release();
                 if (tuningRef.current === episodeTuning) tuningRef.current = null;
                 video.removeEventListener('loadedmetadata', onLoadedMetadata);
                 video.removeEventListener('playing', onPlaying);
@@ -307,7 +312,7 @@ export default function LiveRadioPlayer() {
                 timeshiftService.stopTimeshift(activeServer?.id).catch(() => { });
             }
         };
-    }, [currentMedia?.id, currentMedia?.serverId, videoRef, canTimeshift, isAudioOnDemand, isPodcast, currentMedia?.streamUrl, currentMedia?.startPosition, playIfWanted]);
+    }, [currentMedia?.id, currentMedia?.serverId, videoRef, canTimeshift, isAudioOnDemand, isPodcast, currentMedia?.streamUrl, currentMedia?.startPosition, playIfWanted, holdPlayWish]);
 
     useEffect(() => {
         if (isPlaying) tuningRef.current?.resume();

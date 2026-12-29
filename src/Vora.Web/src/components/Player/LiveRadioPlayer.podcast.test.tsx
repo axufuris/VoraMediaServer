@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     setFullscreen: vi.fn(),
     isPhone: false,
     playIfWanted: vi.fn(),
+    holdPlayWish: () => ({ release: () => { }, giveUp: () => { } }),
     startPassthrough: vi.fn(),
 }));
 
@@ -48,6 +49,7 @@ vi.mock('../../contexts/usePlayer', () => ({
         setFullscreen: mocks.setFullscreen,
         isFullscreen: false,
         playIfWanted: mocks.playIfWanted,
+        holdPlayWish: mocks.holdPlayWish,
     }),
     usePlayerTime: () => ({ currentTime: 0, duration: 0 }),
 }));

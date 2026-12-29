@@ -97,6 +97,7 @@ const player = (overrides: Partial<PlayerContextType> = {}): PlayerContextType =
     startRadio: vi.fn(),
     getAudioAnalyser: () => null,
     playIfWanted: vi.fn(),
+    holdPlayWish: vi.fn(),
     ...overrides,
 });
 

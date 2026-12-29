@@ -62,7 +62,7 @@ Page gutters that are classes follow the same 1rem: `px-8 max-md:px-4`.
 - **Players:**
   - The transport row and the tool row stack.
   - The volume slider is hidden on phones; the phone's own volume buttons do that job.
-  - Mini players keep the title, play/pause, expand and close. The radio and Live TV bars go further, keeping only the artwork or picture, the title, play/pause and close: tapping the artwork or picture opens the player, so their Previous / Next and expand buttons hide.
+  - The video mini player keeps the title, play/pause, expand and close. The music, podcast, radio and Live TV bars keep only the artwork or picture, the title, play/pause and close (with the sleep timer's badge while one runs): tapping the artwork or picture opens the player, so their skip, Previous / Next and expand buttons hide.
   - The queue and station lists open over the Now Playing screen instead of beside it.
 - **Menus opened on a title:** holding a poster opens its menu as a sheet from the bottom edge, with taller rows (`ActionMenu`). See `docs/frontend-client-ui.md` → The title menu.
 

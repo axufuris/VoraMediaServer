@@ -17,6 +17,7 @@ import {
     type RepeatMode,
     type PlayerContextType,
     type PlayerTimeContextType,
+    type PlayWishHold,
 } from './usePlayer';
 import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlaybackTransport';
 import { useMusicResumeSaver } from './useMusicResumeSaver';
@@ -133,12 +134,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         videoRef.current?.pause();
     }, []);
     const showStopped = useCallback(() => showPlaying(false), [showPlaying]);
+    const heldWishRef = useRef<HTMLMediaElement | null>(null);
+    const holdPlayWish = useCallback((element: HTMLMediaElement): PlayWishHold => {
+        heldWishRef.current = element;
+        const release = () => {
+            if (heldWishRef.current === element) heldWishRef.current = null;
+        };
+        return {
+            release,
+            giveUp: () => {
+                release();
+                if (element === videoRef.current) showPlaying(false);
+            },
+        };
+    }, [showPlaying]);
     const playIfWanted = useCallback((element: HTMLMediaElement) => {
         if (!isPlayingRef.current) return;
         element.play().catch((error: DOMException) => {
             if (error.name === 'AbortError') return;
             const stillThere = element === videoRef.current && element.paused;
             const blocked = error.name === 'NotAllowedError';
+            if (!blocked && heldWishRef.current === element) return;
             if (stillThere && (blocked || (element.error !== null && element.currentSrc !== ''))) showPlaying(false);
             if (!blocked || !stillThere) console.error(`The browser would not play the stream (${error.name}):`, error);
         });
@@ -1112,6 +1128,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         startRadio,
         getAudioAnalyser,
         playIfWanted,
+        holdPlayWish,
     }), [
         currentMedia,
         isPlaying,
@@ -1147,6 +1164,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         startRadio,
         getAudioAnalyser,
         playIfWanted,
+        holdPlayWish,
     ]);
 
     const transportHost = useMemo<PlaybackTransportHost>(() => ({ attachTransport }), [attachTransport]);

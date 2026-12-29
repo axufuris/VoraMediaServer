@@ -87,7 +87,7 @@ const player: PlayerContextType = {
     hasNext: false, hasPrevious: false, queue: [], queueIndex: 0, isShuffled: false, toggleShuffle: vi.fn(), repeatMode: 'off', cycleRepeatMode: vi.fn(),
     togglePlayPause: vi.fn(), seek: vi.fn(), skipForward: vi.fn(), skipBackward: vi.fn(), setMinimized: vi.fn(),
     isFullscreen: false, toggleFullscreen: vi.fn(), setFullscreen: vi.fn(), closePlayer: vi.fn(), setVolume: vi.fn(), changeStreams: vi.fn(),
-    videoRef: { current: null }, radioSeed: null, radioLabel: null, startRadio: vi.fn(), getAudioAnalyser: () => null, playIfWanted: vi.fn(),
+    videoRef: { current: null }, radioSeed: null, radioLabel: null, startRadio: vi.fn(), getAudioAnalyser: () => null, playIfWanted: vi.fn(), holdPlayWish: vi.fn(),
 };
 
 const titles = ['Anjin', 'Servants of Two Masters', 'Tomorrow Is Tomorrow'];

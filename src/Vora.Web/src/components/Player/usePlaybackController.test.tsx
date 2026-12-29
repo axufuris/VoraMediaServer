@@ -143,6 +143,7 @@ function playerState(media: PlayableMedia): PlayerState {
             startRadio: vi.fn(),
             getAudioAnalyser: () => null,
             playIfWanted: vi.fn(),
+            holdPlayWish: vi.fn(),
         },
         time: { currentTime: 0, duration: 2700 },
     };

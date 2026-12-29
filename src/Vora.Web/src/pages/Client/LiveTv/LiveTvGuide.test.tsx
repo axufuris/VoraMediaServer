@@ -199,6 +199,21 @@ describe('LiveTvGuide recording on a second server', () => {
     });
 });
 
+const squeezeCss = (text: string) => text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/\s*([,>{};])\s*/g, '$1')
+    .trim();
+
+const declarationsOf = (css: string, selector: string): string[] => {
+    const wanted = squeezeCss(selector);
+    return [...squeezeCss(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, selectors]) => selectors.split(/,(?![^(]*\))/).some(found => found.trim() === wanted))
+        .flatMap(([, , body]) => body.split(';').map(declaration => declaration.trim().replace(/\s*:\s*/, ': ')).filter(Boolean));
+};
+
 describe('LiveTvGuide filter menus', () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -229,7 +244,8 @@ describe('LiveTvGuide filter menus', () => {
             expect(screen.queryAllByRole('checkbox')).toEqual([]);
         }
 
-        expect(tokensCss).toContain('[data-vora-client] .vora-row-interactive:has(> input:is([type="checkbox"], [type="radio"]):focus-visible) {\n    background: var(--vora-accent-500);\n    border-color: var(--vora-accent-500);\n    color: var(--vora-accent-contrast);');
-        expect(tokensCss).toContain('[data-vora-client] .vora-row-interactive > input:is([type="checkbox"], [type="radio"]):focus-visible {\n    outline: none;');
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-row-interactive:has(> input:is([type="checkbox"], [type="radio"]):focus-visible)')).toEqual(
+            expect.arrayContaining(['background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']));
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-row-interactive > input:is([type="checkbox"], [type="radio"]):focus-visible')).toContain('outline: none');
     });
 });
