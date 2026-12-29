@@ -1196,23 +1196,19 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
             .Should().HaveCount(2).And.OnlyContain(updated => updated > Drawn);
     }
 
-    private static async Task<Season> RefreshedSeasonAsync(string customArtwork, Season stored, string? storedPoster, string? storedOriginal, string providerPoster)
+    private static async Task<Season> SeasonAfterItsArtworkStepAsync(Season stored, string? storedPoster, string? storedOriginal, string providerPoster)
     {
         var library = new MediaLibrary { Name = "TV" };
         var show = new TvShow { Title = "Dark", Library = library };
-        var season = new Season { Id = stored.Id, Title = stored.Title, SeasonNumber = stored.SeasonNumber, TvShow = show, Library = library, PosterUrl = storedPoster, OriginalPosterUrl = storedOriginal };
+        var season = new Season { Id = stored.Id, Title = stored.Title, SeasonNumber = stored.SeasonNumber, TvShow = show, Library = library, PosterUrl = storedPoster, OriginalPosterUrl = storedOriginal, LastOverlayGeneratedAt = Drawn };
         show.Seasons.Add(season);
         var pluginSettings = Substitute.For<Vora.Plugins.Interfaces.IPluginSettingsProvider>();
         pluginSettings.GetMetadataLanguageAsync().Returns("eng");
         var mapper = new Vora.Application.Metadata.MetadataMappingService(Substitute.For<IMediaRepository>(), Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(),
             Substitute.For<Vora.Application.Actors.IActorRepository>(), Substitute.For<Vora.Application.Collections.ICollectionRepository>(), Substitute.For<Vora.Application.Metadata.IReferenceRepository>(),
-            new Vora.Application.Metadata.ReferenceWriteGate(), Options.Create(new StoragePathsOptions { CustomArtwork = customArtwork }), pluginSettings, Substitute.For<Vora.Application.Metadata.IMetadataFetchService>());
+            new Vora.Application.Metadata.ReferenceWriteGate(), pluginSettings, Substitute.For<Vora.Application.Metadata.IMetadataFetchService>());
 
-        await mapper.ApplyTextMetadataAsync(show, new Vora.Plugins.Dtos.MetadataResult
-        {
-            Title = "Dark",
-            Seasons = [new Vora.Plugins.Dtos.SeasonResult { Id = 11, SeasonNumber = stored.SeasonNumber, PosterUrl = providerPoster }]
-        }, false, "tmdb_metadata", "TMDB");
+        await mapper.ApplyArtworkAsync(season, [new MediaArtwork { Kind = ArtworkKind.Poster, Url = providerPoster, VoteAverage = 5 }], forceOverride: false);
         return season;
     }
 
@@ -1222,7 +1218,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         await db.MediaItems.Where(m => m.Id == season.Id).ExecuteUpdateAsync(s => s
             .SetProperty(m => m.PosterUrl, season.PosterUrl)
             .SetProperty(m => m.OriginalPosterUrl, season.OriginalPosterUrl)
-            .SetProperty(m => m.LastMetadataRefresh, season.LastMetadataRefresh), cancellationToken);
+            .SetProperty(m => m.LastOverlayGeneratedAt, season.LastOverlayGeneratedAt), cancellationToken);
     }
 
     private async Task<(string? PosterUrl, string? OriginalPosterUrl)> PosterOfAsync(Guid mediaItemId, CancellationToken cancellationToken)
@@ -1255,7 +1251,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
             await db.MediaItems.Where(m => m.Id == seed.Two.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.OriginalPosterUrl, m => m.PosterUrl).SetProperty(m => m.PosterUrl, stalePoster), cancellationToken);
         }
         var newPoster = "https://image.tmdb.org/t/p/w500/one-new.jpg";
-        await SavePosterAsync(await RefreshedSeasonAsync(Path.Combine(root, "custom"), seed.One, seed.One.PosterUrl, seed.One.PosterUrl, newPoster), cancellationToken);
+        await SavePosterAsync(await SeasonAfterItsArtworkStepAsync(seed.One, seed.One.PosterUrl, seed.One.PosterUrl, newPoster), cancellationToken);
 
         using (var scope = services.CreateScope())
         {
@@ -1282,9 +1278,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var newPoster = "https://image.tmdb.org/t/p/w500/one-new.jpg";
         PosterImage(Path.Combine(root, "original"), oldPoster, 200);
         PosterImage(Path.Combine(root, "original"), newPoster, 400);
-        var oldOverlay = Path.Combine(root, "custom", $"{seed.One.Id:N}_overlay_old.jpg");
-        Directory.CreateDirectory(Path.GetDirectoryName(oldOverlay) ?? root);
-        File.WriteAllBytes(oldOverlay, [1]);
+        Directory.CreateDirectory(Path.Combine(root, "custom"));
         await using (var db = database.NewContext())
         {
             await db.OverlayTemplates.Where(t => t.TargetLibraryId == seed.Library.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, Drawn.AddDays(-1)), cancellationToken);
@@ -1293,7 +1287,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
                 .SetProperty(m => m.OriginalPosterUrl, oldPoster)
                 .SetProperty(m => m.PosterUrl, $"/api/artwork/custom/{seed.One.Id:N}_overlay_old.jpg"), cancellationToken);
         }
-        await SavePosterAsync(await RefreshedSeasonAsync(Path.Combine(root, "custom"), seed.One, $"/api/artwork/custom/{seed.One.Id:N}_overlay_old.jpg", oldPoster, newPoster), cancellationToken);
+        await SavePosterAsync(await SeasonAfterItsArtworkStepAsync(seed.One, $"/api/artwork/custom/{seed.One.Id:N}_overlay_old.jpg", oldPoster, newPoster), cancellationToken);
 
         using (var scope = services.CreateScope())
         {
@@ -1304,7 +1298,6 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         originalPosterUrl.Should().Be(newPoster);
         OverlayAddress.Is(posterUrl).Should().BeTrue();
         posterUrl.Should().NotEndWith("_overlay_old.jpg");
-        File.Exists(oldOverlay).Should().BeFalse();
         var drawn = Path.Combine(root, "custom", (posterUrl ?? "")[OverlayAddress.Prefix.Length..]);
         SixLabors.ImageSharp.Image.Identify(drawn).Width.Should().Be(400);
         Directory.Delete(root, recursive: true);

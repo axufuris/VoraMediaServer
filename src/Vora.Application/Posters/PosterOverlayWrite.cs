@@ -4,6 +4,8 @@ public sealed record PosterOverlayWrite(Guid MediaItemId, PosterOverlayState Loa
 
 public sealed record PosterOverlayRevert(Guid MediaItemId, PosterOverlayState Loaded);
 
+public sealed record PendingOverlay(Guid Id, string Title, PosterOverlayState Loaded);
+
 public sealed record PosterOverlayState(string? PosterUrl, string? OriginalPosterUrl, DateTime? LastOverlayGeneratedAt, int? OverlayLayoutVersion)
 {
     public const int MarkedStaleLayoutVersion = -1;

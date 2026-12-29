@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Vora.Application.Artwork;
 using Vora.Application.FileSystem;
 using Vora.Application.Media;
 using Vora.Application.Settings;
@@ -164,10 +165,13 @@ public class PosterOverlayManager : IPosterOverlayManager
         var layoutVersion = _providers.FirstOrDefault()?.LayoutVersion ?? 0;
         var templates = OverlayLayouts.InEffect(await _templateRepo.GetAllTemplatesAsync(), libraryId);
 
+        var updatedAtByType = OverlayLayouts.UpdatedAtByType(templates);
+        await _mediaRepo.ClearPlainOverlayStampsAsync(libraryId, updatedAtByType.Keys);
+
         if (!templates.Any())
         {
-            var itemsToRevert = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, new Dictionary<string, DateTime>(), layoutVersion);
-            foreach (var item in itemsToRevert.Where(m => PosterOverlayState.Of(m).HasOverlay))
+            var itemsToRevert = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, updatedAtByType, layoutVersion);
+            foreach (var item in itemsToRevert.Where(m => m.Loaded.HasOverlay))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
@@ -186,7 +190,12 @@ public class PosterOverlayManager : IPosterOverlayManager
         var activeProvider = _providers.FirstOrDefault();
         if (activeProvider == null) return false;
 
-        var itemsToProcess = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, OverlayLayouts.UpdatedAtByType(templates), layoutVersion);
+        var typesWithoutTheTag = updatedAtByType.Keys
+            .Where(type => !OverlayLayouts.DrawnOn(templates, type, OverlayAudioLanguages.ElementType))
+            .ToList();
+        await _mediaRepo.AdoptLayoutVersionAsync(libraryId, layoutVersion, typesWithoutTheTag);
+
+        var itemsToProcess = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, updatedAtByType, layoutVersion);
 
         // Overlay generation downloads a poster + composites with ImageSharp per
         // item, so run several at once. Each item enriches in its own scope
@@ -313,7 +322,7 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (template == null || string.IsNullOrWhiteSpace(template.ConfigurationJson) || template.ConfigurationJson == "[]")
         {
-            return loaded.HasOverlay && await RevertToOriginalPosterAsync(_mediaRepo, item)
+            return loaded.HasOverlay && await RevertToOriginalPosterAsync(_mediaRepo, new PendingOverlay(item.Id, item.Title, loaded))
                 ? OverlayRun.Changed
                 : OverlayRun.Unchanged;
         }
@@ -408,7 +417,7 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (File.Exists(urlOrPath)) return urlOrPath;
 
-        if (urlOrPath.StartsWith("/api/artwork/custom/", StringComparison.OrdinalIgnoreCase))
+        if (urlOrPath.StartsWith(OverlayAddress.Prefix, StringComparison.OrdinalIgnoreCase))
         {
             var routeFileName = urlOrPath.Split('/').Last();
             var physicalRoutePath = SafePathResolver.ResolveContainedFilePath(_overlayDirectory, routeFileName);
@@ -420,7 +429,7 @@ public class PosterOverlayManager : IPosterOverlayManager
             return string.Empty;
         }
 
-        var fetchUrl = UpgradeArtworkUrlForOverlay(urlOrPath);
+        var fetchUrl = ProviderImageAddress.AtFullSize(urlOrPath);
         var safeName = OriginalArtworkCacheFileName(urlOrPath);
         if (safeName == null) return string.Empty;
         var localPath = Path.Combine(_originalArtworkCacheDir, safeName);
@@ -491,33 +500,14 @@ public class PosterOverlayManager : IPosterOverlayManager
     public static string? OriginalArtworkCacheFileName(string url)
     {
         if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return null;
-        if (!Uri.TryCreate(UpgradeArtworkUrlForOverlay(url), UriKind.Absolute, out var uri)) return null;
+        if (!Uri.TryCreate(ProviderImageAddress.AtFullSize(url), UriKind.Absolute, out var uri)) return null;
         var name = string.Concat(uri.AbsolutePath.Where(c => char.IsLetterOrDigit(c) || c == '.' || c == '-'));
         return name.Length == 0 ? null : SafeFileName.Make(name, OriginalArtworkCacheNameMaxBytes);
     }
 
-    private static string UpgradeArtworkUrlForOverlay(string url)
+    private async Task<bool> RevertToOriginalPosterAsync(IMediaRepository repository, PendingOverlay item)
     {
-        if (url.StartsWith("https://image.tmdb.org/t/p/", StringComparison.OrdinalIgnoreCase))
-        {
-            var remainder = url.Substring("https://image.tmdb.org/t/p/".Length);
-            var slashIndex = remainder.IndexOf('/');
-            if (slashIndex > 0)
-            {
-                var sizeSegment = remainder.Substring(0, slashIndex);
-                if (!string.Equals(sizeSegment, "original", StringComparison.OrdinalIgnoreCase))
-                {
-                    return $"https://image.tmdb.org/t/p/original{remainder.Substring(slashIndex)}";
-                }
-            }
-        }
-
-        return url;
-    }
-
-    private async Task<bool> RevertToOriginalPosterAsync(IMediaRepository repository, MediaItem item)
-    {
-        var loaded = PosterOverlayState.Of(item);
+        var loaded = item.Loaded;
 
         if (!await repository.RevertPosterOverlayAsync(new PosterOverlayRevert(item.Id, loaded)))
         {

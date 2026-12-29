@@ -401,7 +401,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
         await DrawnAsync(show, "TvShow");
         _media.ClearReceivedCalls();
         var passItem = new TvShow { Title = "Other show", LibraryId = library };
-        _media.GetItemsPendingOverlayGenerationAsync(library, Arg.Any<IReadOnlyDictionary<string, DateTime>>(), Arg.Any<int>()).Returns([passItem]);
+        _media.GetItemsPendingOverlayGenerationAsync(library, Arg.Any<IReadOnlyDictionary<string, DateTime>>(), Arg.Any<int>()).Returns([new PendingOverlay(passItem.Id, passItem.Title, PosterOverlayState.Of(passItem))]);
         var passDrawing = new TaskCompletionSource();
         var passMayFinish = new TaskCompletionSource();
         var passManager = Substitute.For<IPosterOverlayManager>();
@@ -437,7 +437,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
         var library = Guid.NewGuid();
         _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate> { new() { TargetMediaType = "TvShow", ConfigurationJson = Layout, UpdatedAt = DateTime.UtcNow } });
         var passItem = new TvShow { Title = "Other show", LibraryId = library };
-        _media.GetItemsPendingOverlayGenerationAsync(library, Arg.Any<IReadOnlyDictionary<string, DateTime>>(), Arg.Any<int>()).Returns([passItem]);
+        _media.GetItemsPendingOverlayGenerationAsync(library, Arg.Any<IReadOnlyDictionary<string, DateTime>>(), Arg.Any<int>()).Returns([new PendingOverlay(passItem.Id, passItem.Title, PosterOverlayState.Of(passItem))]);
         var passDrawing = new TaskCompletionSource();
         var passMayFinish = new TaskCompletionSource();
         var passManager = Substitute.For<IPosterOverlayManager>();
@@ -470,7 +470,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
         await DrawnAsync(show, "TvShow");
         var busyLibrary = Guid.NewGuid();
         var passItem = new TvShow { Title = "Other show", LibraryId = busyLibrary };
-        _media.GetItemsPendingOverlayGenerationAsync(busyLibrary, Arg.Any<IReadOnlyDictionary<string, DateTime>>(), Arg.Any<int>()).Returns([passItem]);
+        _media.GetItemsPendingOverlayGenerationAsync(busyLibrary, Arg.Any<IReadOnlyDictionary<string, DateTime>>(), Arg.Any<int>()).Returns([new PendingOverlay(passItem.Id, passItem.Title, PosterOverlayState.Of(passItem))]);
         var passDrawing = new TaskCompletionSource();
         var passMayFinish = new TaskCompletionSource();
         var passManager = Substitute.For<IPosterOverlayManager>();

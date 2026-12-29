@@ -25,7 +25,6 @@ public class RatingOverlayRedrawTests
         Substitute.For<ICollectionRepository>(),
         Substitute.For<IReferenceRepository>(),
         new ReferenceWriteGate(),
-        Options.Create(new StoragePathsOptions()),
         Substitute.For<IPluginSettingsProvider>(),
         Substitute.For<IMetadataFetchService>());
 

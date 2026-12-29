@@ -2640,15 +2640,10 @@ public partial class MediaRepository : IMediaRepository
         return libraries.Where(l => l.Type.HasVideoContent()).Select(l => l.Id).ToList();
     }
 
-    public async Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion)
+    public async Task<List<PendingOverlay>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion)
     {
         var query = _context.MediaItems
             .AsNoTracking()
-            .Include(m => m.MediaParts)
-                .ThenInclude(p => p.AudioTracks)
-            .Include(m => m.MediaParts)
-                .ThenInclude(p => p.VideoTracks)
-            .AsSplitQuery()
             .AsQueryable();
 
         if (libraryId != Guid.Empty)
@@ -2700,7 +2695,40 @@ public partial class MediaRepository : IMediaRepository
                     )
                 )
             )
+            .Select(m => new PendingOverlay(m.Id, m.Title, new PosterOverlayState(m.PosterUrl, m.OriginalPosterUrl, m.LastOverlayGeneratedAt, m.OverlayLayoutVersion)))
             .ToListAsync();
+    }
+
+    public async Task ClearPlainOverlayStampsAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypesWithTemplates)
+    {
+        var movies = mediaTypesWithTemplates.Contains("Movie");
+        var shows = mediaTypesWithTemplates.Contains("TvShow");
+        var seasons = mediaTypesWithTemplates.Contains("Season");
+        var episodes = mediaTypesWithTemplates.Contains("Episode");
+
+        await _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.LastOverlayGeneratedAt != null
+                && !(m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                    && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker))
+                && ((!movies && m is Movie) || (!shows && m is TvShow) || (!seasons && m is Season) || (!episodes && m is Episode)))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+    }
+
+    public async Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes)
+    {
+        if (mediaTypes.Count == 0) return;
+
+        var movies = mediaTypes.Contains("Movie");
+        var shows = mediaTypes.Contains("TvShow");
+        var seasons = mediaTypes.Contains("Season");
+        var episodes = mediaTypes.Contains("Episode");
+        var drawing = OverlayLayoutVersions.DrawingOf(currentLayoutVersion);
+
+        await _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.OverlayLayoutVersion != null && m.OverlayLayoutVersion != currentLayoutVersion
+                && (m.OverlayLayoutVersion < OverlayLayoutVersions.TagRulesPerDrawing ? m.OverlayLayoutVersion : m.OverlayLayoutVersion / OverlayLayoutVersions.TagRulesPerDrawing) == drawing
+                && ((movies && m is Movie) || (shows && m is TvShow) || (seasons && m is Season) || (episodes && m is Episode)))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, (int?)currentLayoutVersion));
     }
 
     private static DateTime AsUtc(DateTime value) =>
@@ -2709,7 +2737,9 @@ public partial class MediaRepository : IMediaRepository
     public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion) =>
         _context.MediaItems
             .AsNoTracking()
-            .AnyAsync(m => m.LastOverlayGeneratedAt != null
+            .AnyAsync(m => m.LastOverlayGeneratedAt != null && m.MissingSince == null
+                && m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker)
                 && (m.OverlayLayoutVersion == null || (m.OverlayLayoutVersion != currentLayoutVersion && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion)));
 
     public async Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId)

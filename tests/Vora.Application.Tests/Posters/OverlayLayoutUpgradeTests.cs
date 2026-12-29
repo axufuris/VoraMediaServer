@@ -65,12 +65,23 @@ public sealed class OverlayLayoutUpgradeTests : IDisposable
     [Fact]
     public void The_slot_layout_is_a_new_layout_version()
     {
-        new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance).LayoutVersion.Should().BeGreaterThanOrEqualTo(11);
+        OverlayLayoutVersions.DrawingOf(new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance).LayoutVersion).Should().BeGreaterThanOrEqualTo(11);
     }
 
     [Fact]
     public void Posters_drawn_before_commentary_stopped_counting_for_the_multi_audio_tag_are_visited_again()
     {
         new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance).LayoutVersion.Should().BeGreaterThan(12);
+    }
+
+    [Theory]
+    [InlineData(12, 12)]
+    [InlineData(1201, 12)]
+    [InlineData(1305, 13)]
+    [InlineData(11, 11)]
+    [InlineData(PosterOverlayState.MarkedStaleLayoutVersion, PosterOverlayState.MarkedStaleLayoutVersion)]
+    public void A_layout_version_names_the_drawing_it_was_made_with(int layoutVersion, int drawing)
+    {
+        OverlayLayoutVersions.DrawingOf(layoutVersion).Should().Be(drawing);
     }
 }

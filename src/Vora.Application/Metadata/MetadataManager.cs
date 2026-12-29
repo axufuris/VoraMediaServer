@@ -5,6 +5,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Media;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Metadata.Local;
+using Vora.Application.Posters;
 using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Media;
@@ -45,6 +46,7 @@ public class MetadataManager : IMetadataManager
     private readonly Vora.Plugins.Interfaces.ITaskProgressReporter _progress;
     private readonly ILocalMetadataChangeFinder _localChanges;
     private readonly ISeasonRatingsRefresher _seasonRatings;
+    private readonly IOverlaySweepService _overlaySweep;
     private readonly ILogger<MetadataManager> _logger;
 
     private const string TvdbMetadataProviderId = "tvdb_metadata";
@@ -62,6 +64,7 @@ public class MetadataManager : IMetadataManager
         Vora.Plugins.Interfaces.ITaskProgressReporter progress,
         ILocalMetadataChangeFinder localChanges,
         ISeasonRatingsRefresher seasonRatings,
+        IOverlaySweepService overlaySweep,
         ILogger<MetadataManager> logger)
     {
         _repository = repository;
@@ -75,6 +78,7 @@ public class MetadataManager : IMetadataManager
         _progress = progress;
         _localChanges = localChanges;
         _seasonRatings = seasonRatings;
+        _overlaySweep = overlaySweep;
         _logger = logger;
     }
 
@@ -460,9 +464,10 @@ public class MetadataManager : IMetadataManager
         if (textFetch.Metadata != null)
         {
             var seasonsWithoutVideos = item is TvShow fetchedShow ? SeasonsToAskForVideos(fetchedShow, forceOverride) : [];
+            var drawnBeforeText = OverlayAddress.On(item);
             await _mappingService.ApplyTextMetadataAsync(item, textFetch.Metadata, forceOverride, textFetch.ProviderId, textFetch.ProviderName);
             await TryResolveMovieTvdbIdAsync(item, forceOverride);
-            await _repository.UpdateMediaItemAsync(item);
+            await SaveDroppingReplacedOverlaysAsync(item, drawnBeforeText);
             await RefreshSeasonVideosAsync(seasonsWithoutVideos);
             await ResolveRequestForAsync(item);
         }
@@ -472,6 +477,7 @@ public class MetadataManager : IMetadataManager
             await _repository.UpdateMediaItemAsync(season);
         }
 
+        var drawnBeforeSecondary = OverlayAddress.On(item);
         var updatedSecondary = false;
         if (item is Episode)
         {
@@ -487,10 +493,18 @@ public class MetadataManager : IMetadataManager
 
         if (updatedSecondary)
         {
-            await _repository.UpdateMediaItemAsync(item);
+            await SaveDroppingReplacedOverlaysAsync(item, drawnBeforeSecondary);
         }
 
         if (notify) await NotifyItemAndParentsAsync(item);
+    }
+
+    private async Task SaveDroppingReplacedOverlaysAsync(MediaItem item, IReadOnlySet<string> drawnBefore)
+    {
+        await _repository.UpdateMediaItemAsync(item);
+
+        var replaced = OverlayAddress.NoLongerOn(drawnBefore, item);
+        if (replaced.Count > 0) _overlaySweep.SweepPhysicalOverlays(replaced);
     }
 
     private static List<Guid> SeasonsToAskForVideos(TvShow show, bool forceOverride) =>
@@ -543,10 +557,11 @@ public class MetadataManager : IMetadataManager
 
         var artworkEntities = await _fetchService.GetArtworkAsync(item);
 
+        var drawnBefore = OverlayAddress.On(item);
         var updated = await _mappingService.ApplyArtworkAsync(item, artworkEntities, forceOverride);
         if (updated)
         {
-            await _repository.UpdateMediaItemAsync(item);
+            await SaveDroppingReplacedOverlaysAsync(item, drawnBefore);
         }
 
         await NotifyItemAndParentsAsync(item);

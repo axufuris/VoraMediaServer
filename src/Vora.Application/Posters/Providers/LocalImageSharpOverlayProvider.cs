@@ -17,7 +17,6 @@ namespace Vora.Application.Posters.Providers;
 
 public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvider> logger) : IOverlayProvider
 {
-    private const string CustomArtworkUrlPrefix = "/api/artwork/custom/";
     private const string CompositeRatingsType = "composite_ratings";
     private const float BackgroundOpacity = 0.65f;
     private const float BezierCircleKappa = 0.5522847498f;
@@ -63,12 +62,12 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         }
 
         var cacheKey = ComputeOverlayCacheKey(item, originalArtworkPath, templateJson);
-        var outputFileName = $"{item.Id}_overlay_{cacheKey}.jpg";
+        var outputFileName = $"{item.Id}{OverlayAddress.Marker}{cacheKey}.jpg";
         var outputPath = System.IO.Path.Combine(outputDirectory, outputFileName);
 
         if (File.Exists(outputPath) && KeptFromTheSweep(outputPath))
         {
-            return $"{CustomArtworkUrlPrefix}{outputFileName}";
+            return $"{OverlayAddress.Prefix}{outputFileName}";
         }
 
         using var baseImage = await Image.LoadAsync<Rgba32>(originalArtworkPath, cancellationToken);
@@ -118,7 +117,7 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         {
             if (File.Exists(partial)) File.Delete(partial);
         }
-        return $"{CustomArtworkUrlPrefix}{outputFileName}";
+        return $"{OverlayAddress.Prefix}{outputFileName}";
     }
 
     private bool KeptFromTheSweep(string path)
@@ -167,12 +166,13 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
 
     private const string CacheKeyVersion = "v12-seasons-borrow-show-ratings";
     private const int TagRulesVersion = 1;
-    private const int TagRulesVersionsPerDrawing = 100;
 
-    // Derived from CacheKeyVersion's leading "vN" so a single bump (which authors
-    // already do when the compositing output changes) both busts the cached files
-    // and forces every already-overlaid item to re-generate once via the regen gate.
-    public int LayoutVersion => DrawingVersion * TagRulesVersionsPerDrawing + TagRulesVersion;
+    // The drawing version is CacheKeyVersion's leading "vN", so a single bump (which
+    // authors already do when the compositing output changes) both busts the cached
+    // files and redraws every overlaid item once via the regen gate. TagRulesVersion
+    // is added beneath it (OverlayLayoutVersions) for a change to which titles get the
+    // Multi-Audio tag, which only revisits posters whose template draws that tag.
+    public int LayoutVersion => OverlayLayoutVersions.Of(DrawingVersion, TagRulesVersion);
 
     private static int DrawingVersion => int.TryParse(
         new string(CacheKeyVersion.SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).ToArray()),

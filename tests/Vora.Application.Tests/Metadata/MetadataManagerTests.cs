@@ -24,6 +24,7 @@ public class MetadataManagerTests
     private readonly IMetadataMappingService _mapping;
     private readonly Vora.Application.Metadata.Local.ILocalMetadataChangeFinder _localChanges = Substitute.For<Vora.Application.Metadata.Local.ILocalMetadataChangeFinder>();
     private readonly ISeasonRatingsRefresher _seasonRatings = Substitute.For<ISeasonRatingsRefresher>();
+    private readonly Vora.Application.Posters.IOverlaySweepService _overlaySweep = Substitute.For<Vora.Application.Posters.IOverlaySweepService>();
     private readonly MetadataManager _manager;
 
     public MetadataManagerTests()
@@ -47,6 +48,7 @@ public class MetadataManagerTests
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
             _localChanges,
             _seasonRatings,
+            _overlaySweep,
             NullLogger<MetadataManager>.Instance);
     }
 
@@ -284,5 +286,47 @@ public class MetadataManagerTests
         await _fetch.DidNotReceive().GetTextMetadataAsync(Arg.Any<Vora.Domain.Entities.Media.MediaItem>());
         await _fetch.DidNotReceive().GetArtworkAsync(Arg.Any<Vora.Domain.Entities.Media.MediaItem>());
         await _media.DidNotReceive().UpdateMediaItemAsync(Arg.Any<Vora.Domain.Entities.Media.MediaItem>());
+    }
+
+    private (Vora.Domain.Entities.Media.TvShow Show, string OldOverlay) ShowWhoseRefreshReplacesASeasonOverlay()
+    {
+        var oldOverlay = $"{Vora.Application.Posters.OverlayAddress.Prefix}{Guid.NewGuid():N}_overlay_1.jpg";
+        var season = new Vora.Domain.Entities.Media.Season { Title = "Season 1", SeasonNumber = 1, PosterUrl = oldOverlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/original/old.jpg" };
+        var show = new Vora.Domain.Entities.Media.TvShow { Id = Guid.NewGuid(), Title = "Dark", Seasons = { season } };
+        _media.GetForMetadataSyncAsync(show.Id).Returns(show);
+        _fetch.GetTextMetadataAsync(show).Returns((new MetadataResult { Title = "Dark" }, "tmdb_metadata", "TMDB"));
+        _mapping.When(m => m.ApplyTextMetadataAsync(show, Arg.Any<MetadataResult>(), Arg.Any<bool>(), Arg.Any<string>(), Arg.Any<string>()))
+            .Do(_ =>
+            {
+                season.OriginalPosterUrl = "https://image.tmdb.org/t/p/original/new.jpg";
+                season.PosterUrl = season.OriginalPosterUrl;
+            });
+        return (show, oldOverlay);
+    }
+
+    [Fact]
+    public async Task A_refresh_drops_an_overlay_it_replaced_only_once_the_title_is_saved()
+    {
+        var (show, oldOverlay) = ShowWhoseRefreshReplacesASeasonOverlay();
+        var savedFirst = false;
+        _media.When(m => m.UpdateMediaItemAsync(show)).Do(_ => savedFirst = true);
+        _overlaySweep.When(s => s.SweepPhysicalOverlays(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>()))
+            .Do(_ => savedFirst.Should().BeTrue());
+
+        await _manager.RefreshMetadataAsync(show.Id, forceOverride: true);
+
+        _overlaySweep.Received(1).SweepPhysicalOverlays(Arg.Is<IEnumerable<string?>>(urls => urls.SequenceEqual(new[] { oldOverlay })), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_refresh_whose_save_fails_keeps_the_overlay_it_would_have_replaced()
+    {
+        var (show, _) = ShowWhoseRefreshReplacesASeasonOverlay();
+        _media.UpdateMediaItemAsync(show).Returns(Task.FromException(new InvalidOperationException("save failed")));
+
+        var refresh = () => _manager.RefreshMetadataAsync(show.Id, forceOverride: true);
+
+        await refresh.Should().ThrowAsync<InvalidOperationException>();
+        _overlaySweep.DidNotReceive().SweepPhysicalOverlays(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>());
     }
 }

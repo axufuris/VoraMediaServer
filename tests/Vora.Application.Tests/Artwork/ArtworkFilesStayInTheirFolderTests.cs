@@ -95,7 +95,7 @@ public sealed class ArtworkFilesStayInTheirFolderTests : IDisposable
         var pluginSettings = Substitute.For<IPluginSettingsProvider>();
         pluginSettings.GetMetadataLanguageAsync().Returns("eng");
         return new MetadataMappingService(_media, _mediaArtwork, Substitute.For<IActorRepository>(), _collections,
-            Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), Paths, pluginSettings, Substitute.For<IMetadataFetchService>());
+            Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), pluginSettings, Substitute.For<IMetadataFetchService>());
     }
 
     private MediaArtwork UploadedMediaArtwork(string name)
@@ -179,7 +179,7 @@ public sealed class ArtworkFilesStayInTheirFolderTests : IDisposable
 
     [Theory]
     [MemberData(nameof(NamesThatClimbOut))]
-    public async Task New_provider_artwork_removes_the_old_overlay_and_nothing_outside_the_folder(string name)
+    public async Task New_provider_artwork_moves_the_poster_and_deletes_no_file_before_the_title_is_saved(string name)
     {
         var outside = Outside();
         var ownOverlay = Write(Path.Combine(Folder, "own_overlay_3.jpg"));
@@ -191,7 +191,8 @@ public sealed class ArtworkFilesStayInTheirFolderTests : IDisposable
         await Mapper().ApplyArtworkAsync(own, NewPoster(), forceOverride: false);
 
         File.Exists(outside).Should().BeTrue();
-        File.Exists(ownOverlay).Should().BeFalse();
+        File.Exists(ownOverlay).Should().BeTrue();
         climbing.PosterUrl.Should().Be("https://image.tmdb.org/t/p/original/new.jpg");
+        own.PosterUrl.Should().Be("https://image.tmdb.org/t/p/original/new.jpg");
     }
 }

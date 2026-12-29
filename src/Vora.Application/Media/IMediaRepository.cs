@@ -157,7 +157,9 @@ public interface IMediaRepository
     Task<string?> GetTmdbIdAsync(Guid mediaItemId);
     Task<Dictionary<string, Guid>> GetLibraryIdsByTmdbIdsAsync(IEnumerable<string> tmdbIds);
     Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds, MediaAccessFilter? access = null);
-    Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion);
+    Task<List<Vora.Application.Posters.PendingOverlay>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion);
+    Task ClearPlainOverlayStampsAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypesWithTemplates);
+    Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes);
     Task<List<Guid>> GetVideoLibraryIdsAsync();
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);

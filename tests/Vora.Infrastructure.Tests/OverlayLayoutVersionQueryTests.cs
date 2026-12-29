@@ -11,6 +11,7 @@ namespace Vora.Infrastructure.Tests;
 public class OverlayLayoutVersionQueryTests
 {
     private const int Current = 11;
+    private const string Plain = "https://image.tmdb.org/t/p/w500/tiny.jpg";
 
     private static VoraDbContext NewContext() =>
         new(new DbContextOptionsBuilder<VoraDbContext>()
@@ -24,7 +25,12 @@ public class OverlayLayoutVersionQueryTests
         db.Add(library);
         foreach (var (overlaid, layout) in movies)
         {
-            db.Add(new Movie { Id = Guid.NewGuid(), Title = "Tiny Fugitives", LibraryId = library.Id, LastOverlayGeneratedAt = overlaid, OverlayLayoutVersion = layout });
+            var id = Guid.NewGuid();
+            db.Add(new Movie
+            {
+                Id = id, Title = "Tiny Fugitives", LibraryId = library.Id, LastOverlayGeneratedAt = overlaid, OverlayLayoutVersion = layout,
+                OriginalPosterUrl = Plain, PosterUrl = $"{Vora.Application.Posters.OverlayAddress.Prefix}{id:N}_overlay_1.jpg"
+            });
         }
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return db;
@@ -58,6 +64,26 @@ public class OverlayLayoutVersionQueryTests
     public async Task Posters_never_overlaid_or_already_current_need_nothing()
     {
         await using var db = await SeedAsync((null, null), (null, 10), (DateTime.UtcNow, Current));
+
+        (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(Current)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_stamped_plain_poster_from_an_older_layout_needs_no_redraw()
+    {
+        await using var db = await SeedAsync((DateTime.UtcNow, 10), (DateTime.UtcNow, null));
+        await db.MediaItems.ForEachAsync(m => m.PosterUrl = Plain, TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(Current)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task An_overlay_from_an_older_layout_in_media_trash_needs_no_redraw()
+    {
+        await using var db = await SeedAsync((DateTime.UtcNow, 10));
+        await db.MediaItems.ForEachAsync(m => m.MissingSince = DateTime.UtcNow, TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(Current)).Should().BeFalse();
     }

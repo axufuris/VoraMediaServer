@@ -1,0 +1,216 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Vora.Application.Media;
+using Vora.Application.Posters;
+using Vora.Application.Posters.Providers;
+using Vora.Application.Settings;
+using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Media;
+using Vora.Domain.Entities.Posters;
+using Vora.Domain.Enums;
+using Vora.Infrastructure.Persistence.Repositories;
+
+namespace Vora.Infrastructure.Tests.Postgres;
+
+public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
+{
+    private static readonly DateTime Drawn = new(2026, 11, 1, 8, 0, 0, DateTimeKind.Utc);
+    private const string Original = "https://image.tmdb.org/t/p/w500/heat.jpg";
+    private const int OlderLayout = 7;
+    private const int Current = 1201;
+
+    private async Task<MediaLibrary> FreshLibraryAsync(CancellationToken cancellationToken, params OverlayTemplate[] templates)
+    {
+        await using var db = database.NewContext();
+        await db.MediaItems.ExecuteDeleteAsync(cancellationToken);
+        await db.OverlayTemplates.ExecuteDeleteAsync(cancellationToken);
+        var library = new MediaLibrary { Name = "Movies " + Guid.NewGuid().ToString("N")[..6], Type = LibraryType.Movie, FolderPaths = ["/movies"] };
+        db.Add(library);
+        foreach (var template in templates)
+        {
+            template.TargetLibraryId = library.Id;
+            db.Add(template);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return library;
+    }
+
+    private async Task<Movie> MovieAsync(MediaLibrary library, string? posterUrl, DateTime? stamp, int? layout, CancellationToken cancellationToken)
+    {
+        var movie = new Movie { Title = "Heat", LibraryId = library.Id, PosterUrl = posterUrl, OriginalPosterUrl = Original, LastOverlayGeneratedAt = stamp, OverlayLayoutVersion = layout };
+        await using var db = database.NewContext();
+        db.Add(movie);
+        await db.SaveChangesAsync(cancellationToken);
+        return movie;
+    }
+
+    private async Task<T> UseAsync<T>(Func<MediaRepository, Task<T>> use)
+    {
+        await using var db = database.NewContext();
+        return await use(new MediaRepository(NullLogger<MediaRepository>.Instance, db));
+    }
+
+    private async Task<(DateTime? Stamp, int? Layout, string? PosterUrl)> RowAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = database.NewContext();
+        var row = await db.MediaItems.AsNoTracking().Where(m => m.Id == id)
+            .Select(m => new { m.LastOverlayGeneratedAt, m.OverlayLayoutVersion, m.PosterUrl }).SingleAsync(cancellationToken);
+        return (row.LastOverlayGeneratedAt, row.OverlayLayoutVersion, row.PosterUrl);
+    }
+
+    public static TheoryData<string, bool> CustomArtworkAddresses => new()
+    {
+        { "media_1_poster.jpg", false },
+        { "1-overlay-x.jpg", false },
+        { "1_overlayx.jpg", false },
+        { "1%overlay%.jpg", false },
+        { "1_overlay_x.jpg", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(CustomArtworkAddresses))]
+    public async Task Only_an_overlay_file_name_under_the_custom_prefix_counts_as_an_overlay_in_every_query(string fileName, bool isOverlay)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken);
+        var address = OverlayAddress.Prefix + fileName;
+        var stamped = await MovieAsync(library, address, Drawn, OlderLayout, cancellationToken);
+        var unstamped = await MovieAsync(library, address, null, OlderLayout, cancellationToken);
+
+        (await UseAsync(r => r.AnyItemHasOverlayAppliedAsync(library.Id))).Should().Be(isOverlay);
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().Be(isOverlay);
+        (await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(library.Id, new Dictionary<string, DateTime>(), Current)))
+            .Select(m => m.Id).Should().BeEquivalentTo(isOverlay ? new[] { stamped.Id, unstamped.Id } : Array.Empty<Guid>());
+
+        await UseAsync(async r => { await r.MarkOverlaysStaleAsync(library.Id, ["Movie"]); return true; });
+        (await RowAsync(unstamped.Id, cancellationToken)).Layout.Should().Be(isOverlay ? PosterOverlayState.MarkedStaleLayoutVersion : OlderLayout);
+
+        await UseAsync(async r => { await r.ClearPlainOverlayStampsAsync(library.Id, []); return true; });
+        (await RowAsync(stamped.Id, cancellationToken)).Stamp.Should().Be(isOverlay ? Drawn : (DateTime?)null);
+    }
+
+    [Fact]
+    public async Task A_stamped_plain_poster_from_an_older_layout_never_asks_for_a_redraw_and_a_pass_clears_its_stamp()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken,
+            new OverlayTemplate { Name = "Shows", TargetMediaType = "TvShow", ConfigurationJson = """[{"type":"resolution"}]""" });
+        var plain = await MovieAsync(library, Original, Drawn, OlderLayout, cancellationToken);
+        var beforeLayouts = await MovieAsync(library, Original, Drawn, null, cancellationToken);
+
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+
+        await RunPassAsync(library, cancellationToken);
+
+        (await RowAsync(plain.Id, cancellationToken)).Stamp.Should().BeNull();
+        (await RowAsync(beforeLayouts.Id, cancellationToken)).Stamp.Should().BeNull();
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task An_overlay_from_an_older_layout_left_without_a_template_asks_for_one_pass_and_not_after_it()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken,
+            new OverlayTemplate { Name = "Shows", TargetMediaType = "TvShow", ConfigurationJson = """[{"type":"resolution"}]""" });
+        var overlaid = await MovieAsync(library, $"{OverlayAddress.Prefix}{Guid.NewGuid():N}_overlay_1.jpg", Drawn, OlderLayout, cancellationToken);
+
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
+
+        await RunPassAsync(library, cancellationToken);
+
+        var row = await RowAsync(overlaid.Id, cancellationToken);
+        row.PosterUrl.Should().Be(Original);
+        row.Stamp.Should().BeNull();
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_trashed_overlay_from_an_older_layout_does_not_ask_for_a_redraw()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken);
+        var trashed = await MovieAsync(library, $"{OverlayAddress.Prefix}{Guid.NewGuid():N}_overlay_1.jpg", Drawn, OlderLayout, cancellationToken);
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.Id == trashed.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.MissingSince, Drawn), cancellationToken);
+        }
+
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task New_tag_rules_are_adopted_only_by_posters_of_the_same_drawing_and_the_types_named()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken);
+        var beforeTagRules = await MovieAsync(library, Original, Drawn, 12, cancellationToken);
+        var olderRules = await MovieAsync(library, Original, Drawn, 1200, cancellationToken);
+        var olderDrawing = await MovieAsync(library, Original, Drawn, 1101, cancellationToken);
+        var legacyOlderDrawing = await MovieAsync(library, Original, Drawn, 11, cancellationToken);
+        var markedStale = await MovieAsync(library, Original, Drawn, PosterOverlayState.MarkedStaleLayoutVersion, cancellationToken);
+        var neverRecorded = await MovieAsync(library, Original, Drawn, null, cancellationToken);
+        var otherLibrary = await MovieAsync(await OtherLibraryAsync(cancellationToken), Original, Drawn, 12, cancellationToken);
+
+        await UseAsync(async r => { await r.AdoptLayoutVersionAsync(library.Id, Current, ["TvShow"]); return true; });
+        (await RowAsync(beforeTagRules.Id, cancellationToken)).Layout.Should().Be(12);
+
+        await UseAsync(async r => { await r.AdoptLayoutVersionAsync(library.Id, Current, ["Movie"]); return true; });
+
+        (await RowAsync(beforeTagRules.Id, cancellationToken)).Layout.Should().Be(Current);
+        (await RowAsync(olderRules.Id, cancellationToken)).Layout.Should().Be(Current);
+        (await RowAsync(olderDrawing.Id, cancellationToken)).Layout.Should().Be(1101);
+        (await RowAsync(legacyOlderDrawing.Id, cancellationToken)).Layout.Should().Be(11);
+        (await RowAsync(markedStale.Id, cancellationToken)).Layout.Should().Be(PosterOverlayState.MarkedStaleLayoutVersion);
+        (await RowAsync(neverRecorded.Id, cancellationToken)).Layout.Should().BeNull();
+        (await RowAsync(otherLibrary.Id, cancellationToken)).Layout.Should().Be(12);
+        (await RowAsync(beforeTagRules.Id, cancellationToken)).Stamp.Should().Be(Drawn);
+    }
+
+    private async Task<MediaLibrary> OtherLibraryAsync(CancellationToken cancellationToken)
+    {
+        var library = new MediaLibrary { Name = "Other " + Guid.NewGuid().ToString("N")[..6], Type = LibraryType.Movie, FolderPaths = ["/other"] };
+        await using var db = database.NewContext();
+        db.Add(library);
+        await db.SaveChangesAsync(cancellationToken);
+        return library;
+    }
+
+    private async Task RunPassAsync(MediaLibrary library, CancellationToken cancellationToken)
+    {
+        var root = Directory.CreateTempSubdirectory("vora-overlay-address-").FullName;
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddScoped(_ => database.NewContext());
+            services.AddScoped<IMediaRepository>(sp => new MediaRepository(NullLogger<MediaRepository>.Instance, sp.GetRequiredService<Vora.Infrastructure.Persistence.VoraDbContext>()));
+            services.AddScoped<IOverlayTemplateRepository>(sp => new OverlayTemplateRepository(sp.GetRequiredService<Vora.Infrastructure.Persistence.VoraDbContext>()));
+            services.AddSingleton<Vora.Plugins.Interfaces.IOverlayProvider>(new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance));
+            services.AddSingleton(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(root, "custom"), OriginalArtworkCache = Path.Combine(root, "original") }));
+            services.AddSingleton(Substitute.For<IHttpClientFactory>());
+            services.AddSingleton<Vora.Plugins.Interfaces.ITaskProgressReporter>(new Vora.Plugins.Interfaces.NullTaskProgressReporter());
+            services.AddSingleton(Substitute.For<Vora.Application.Artwork.IArtworkThumbnailService>());
+            services.AddSingleton(Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>());
+            services.AddSingleton<IMemoryCache>(new MemoryCache(new MemoryCacheOptions()));
+            services.AddSingleton<PosterOverlayGate>();
+            services.AddSingleton(Substitute.For<Vora.Application.Tasks.ITaskQueueManager>());
+            services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayManager>>(NullLogger<PosterOverlayManager>.Instance);
+            services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
+            await using var provider = services.BuildServiceProvider();
+            using var scope = provider.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IPosterOverlayManager>().RunLibraryOverlaySyncAsync(library.Id, cancellationToken);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}

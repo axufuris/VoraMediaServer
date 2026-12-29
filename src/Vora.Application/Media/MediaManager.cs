@@ -365,6 +365,7 @@ public class MediaManager : IMediaManager
         _artworkThumbnails.RemoveThumbnailsForSource(item.PosterUrl);
         item.OriginalPosterUrl = newPosterUrl;
         item.PosterUrl = newPosterUrl;
+        item.LastOverlayGeneratedAt = null;
     }
 
     private void ApplyLogoChange(MediaItem item, string? newLogoUrl)
@@ -384,6 +385,7 @@ public class MediaManager : IMediaManager
             CleanupOrphanedOverlay(item);
             _artworkThumbnails.RemoveThumbnailsForSource(item.PosterUrl);
             item.OriginalPosterUrl = newBackgroundUrl;
+            item.LastOverlayGeneratedAt = null;
         }
         _artworkThumbnails.RemoveThumbnailsForSource(item.BackgroundUrl);
         item.BackgroundUrl = newBackgroundUrl;

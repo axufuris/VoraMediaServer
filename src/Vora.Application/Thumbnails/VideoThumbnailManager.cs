@@ -374,6 +374,7 @@ public class VideoThumbnailManager : IVideoThumbnailManager
             {
                 item.PosterUrl = posterUrl;
                 item.OriginalPosterUrl = posterUrl;
+                item.LastOverlayGeneratedAt = null;
             }
         }
 
