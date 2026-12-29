@@ -4,6 +4,7 @@ import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
 import { mediaService, type MediaItem, type MediaMarker, type MediaPart, type UpNextItemVM, type UpNextResultVM } from '../../api/Media/mediaService';
 import { profileService, type PlaybackPreferencesVM } from '../../api/Users/profileService';
 import { streamingService, type RememberChoiceChange } from '../../api/Streaming/streamingService';
+import { finishStreamSession } from '../../api/Streaming/finishStreamSession';
 import type { TrackRef } from '../../desktop/desktopBridge';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
@@ -382,8 +383,7 @@ export function usePlaybackController(engine: PlaybackEngine) {
 
         if (sessionId) {
             try {
-                await streamingService.pingSession(sessionId, currentTime, duration, pingsPaused(engine.snapshot()), serverId);
-                await streamingService.stopSession(sessionId, serverId);
+                await finishStreamSession(sessionId, currentTime, duration, pingsPaused(engine.snapshot()), serverId);
             } catch (e) { console.error(e); }
         }
 
