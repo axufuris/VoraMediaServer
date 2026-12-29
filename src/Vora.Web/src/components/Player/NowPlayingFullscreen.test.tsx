@@ -348,10 +348,18 @@ describe('music now playing', () => {
             renderScreen(player(), running());
 
             const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            const audio = screen.getByRole('button', { name: 'Audio' });
             expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
+            expect([chip.getAttribute('aria-expanded'), audio.getAttribute('aria-expanded')]).toEqual(['false', 'false']);
+            expect(audio).not.toHaveAttribute('aria-pressed');
             fireEvent.click(chip);
             expect(chip).toHaveAttribute('aria-controls', screen.getByRole('dialog', { name: 'Audio settings' }).id);
             expect(chip.getAttribute('aria-controls')).not.toBe('');
+            expect([chip.getAttribute('aria-expanded'), audio.getAttribute('aria-expanded')]).toEqual(['true', 'true']);
+
+            fireEvent.click(audio);
+            expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+            expect([chip.getAttribute('aria-expanded'), audio.getAttribute('aria-expanded')]).toEqual(['false', 'false']);
         });
 
         it('keeps its words on a phone, as the other apps do', () => {

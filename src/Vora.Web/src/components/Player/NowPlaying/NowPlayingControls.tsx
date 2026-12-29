@@ -25,17 +25,19 @@ interface NowPlayingPillProps {
     onClick: () => void;
     title?: string;
     controls?: string;
+    expanded?: boolean;
     disabled?: boolean;
     iconOnlyOnPhone?: boolean;
 }
 
-export function NowPlayingPill({ label, icon, active, onClick, title, controls, disabled, iconOnlyOnPhone = false }: NowPlayingPillProps) {
+export function NowPlayingPill({ label, icon, active, onClick, title, controls, expanded, disabled, iconOnlyOnPhone = false }: NowPlayingPillProps) {
     return (
         <button
             type="button"
             onClick={onClick}
             title={title ?? label}
-            aria-pressed={active}
+            aria-pressed={expanded === undefined ? active : undefined}
+            aria-expanded={expanded}
             aria-controls={controls}
             disabled={disabled}
             data-active={active}

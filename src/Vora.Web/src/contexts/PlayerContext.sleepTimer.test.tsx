@@ -47,9 +47,9 @@ const mount = () => {
     return { ...rendered, video };
 };
 
-const playTwoSongs = async (count = 2) => {
+const playTwoSongs = async (count = 2, start = 0) => {
     const mounted = mount();
-    await act(async () => mounted.result.current.player.playQueue(Array.from({ length: count }, (_, i) => track(String(i + 1))), 0));
+    await act(async () => mounted.result.current.player.playQueue(Array.from({ length: count }, (_, i) => track(String(i + 1))), start));
     act(() => { mounted.video.dispatchEvent(new Event('play')); });
     return mounted;
 };
@@ -178,6 +178,38 @@ describe('the sleep timer', () => {
         }
     });
 
+    it('pauses only the start that arrives after Pause while it loaded, so a later Play from the browser, a media key or picture-in-picture plays', async () => {
+        for (const media of [film, channel, track('1'), episode, station]) {
+            paused = true;
+            pauses = 0;
+            const { result, video, unmount } = mount();
+            await act(async () => result.current.player.playMedia(media));
+            act(() => result.current.player.togglePlayPause());
+
+            paused = false;
+            act(() => { video.dispatchEvent(new Event('play')); });
+            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 2, true, false]);
+
+            paused = false;
+            act(() => { video.dispatchEvent(new Event('play')); });
+            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 2, false, true]);
+            unmount();
+        }
+    });
+
+    it('plays a later Play from the browser after Pause on a film whose start was blocked once it had loaded', async () => {
+        paused = true;
+        const { result, video } = mount();
+        Object.defineProperty(video, 'readyState', { configurable: true, get: () => HTMLMediaElement.HAVE_ENOUGH_DATA });
+        await act(async () => result.current.player.playMedia(film));
+        act(() => result.current.player.togglePlayPause());
+        expect(result.current.player.isPlaying).toBe(false);
+
+        paused = false;
+        act(() => { video.dispatchEvent(new Event('play')); });
+        expect([pauses, paused, result.current.player.isPlaying]).toEqual([1, false, true]);
+    });
+
     it('plays what Next starts after Pause was pressed on a song still loading', async () => {
         const { result, video } = mount();
         paused = true;
@@ -189,6 +221,25 @@ describe('the sleep timer', () => {
         act(() => { video.dispatchEvent(new Event('play')); });
         expect(result.current.player.isPlaying).toBe(true);
         expect(pauses).toBe(1);
+    });
+
+    it('keeps a song paused when it arrives after Pause while it loaded and Previous only went back to its start', async () => {
+        for (const position of [0, 42]) {
+            paused = true;
+            pauses = 0;
+            const { result, video, unmount } = mount();
+            await act(async () => result.current.player.playQueue([track('1'), track('2')], position > 0 ? 1 : 0));
+            act(() => result.current.player.togglePlayPause());
+            let currentTime = position;
+            Object.defineProperty(video, 'currentTime', { configurable: true, get: () => currentTime, set: (value: number) => { currentTime = value; } });
+            act(() => result.current.player.previousTrack());
+            expect([position, currentTime, result.current.player.queueIndex]).toEqual([position, 0, position > 0 ? 1 : 0]);
+
+            paused = false;
+            act(() => { video.dispatchEvent(new Event('play')); });
+            expect([position, paused, result.current.player.isPlaying]).toEqual([position, true, false]);
+            unmount();
+        }
     });
 
     it('holds the stop when the time runs out on a song Pause was pressed on while it loaded, so it stays paused and silent when it arrives', async () => {
@@ -337,8 +388,8 @@ describe('the sleep timer', () => {
     });
 
     describe('after the time ran out between two songs', () => {
-        const stopped = async () => {
-            const mounted = await playTwoSongs(3);
+        const stopped = async (start = 0) => {
+            const mounted = await playTwoSongs(3, start);
             act(() => mounted.result.current.sleep.startSleepTimer(5));
             paused = true;
             advance(5 * MINUTE);
@@ -356,7 +407,7 @@ describe('the sleep timer', () => {
         it('plays what Next, Previous or a queue row starts at full volume, since the timer is over, as Android and iOS do', async () => {
             for (const pick of ['next', 'previous', 'row'] as const) {
                 pauses = 0;
-                const { result, video, unmount } = await stopped();
+                const { result, video, unmount } = await stopped(pick === 'previous' ? 1 : 0);
                 await act(async () => {
                     if (pick === 'next') result.current.player.nextTrack();
                     else if (pick === 'previous') result.current.player.previousTrack();
@@ -372,15 +423,23 @@ describe('the sleep timer', () => {
             }
         });
 
-        it('keeps the stop through a queue row that is not there and Next at the end of the queue, which start nothing', async () => {
+        it('keeps the stop through a queue row that is not there, Next at the end of the queue and Previous back to the start of a song, which start nothing', async () => {
             const { result, video } = await stopped();
             act(() => result.current.player.jumpToQueueIndex(7));
             expect([video.volume, video.muted]).toEqual([0, true]);
+            act(() => result.current.player.previousTrack());
+            expect([result.current.player.queueIndex, video.volume, video.muted]).toEqual([0, 0, true]);
 
             await act(async () => result.current.player.jumpToQueueIndex(2));
             act(() => result.current.sleep.startSleepTimer(5));
             advance(5 * MINUTE);
             expect([video.volume, video.muted]).toEqual([0, true]);
+
+            let position = 42;
+            Object.defineProperty(video, 'currentTime', { configurable: true, get: () => position, set: (value: number) => { position = value; } });
+            act(() => result.current.player.previousTrack());
+            expect([result.current.player.queueIndex, position, video.volume, video.muted]).toEqual([2, 0, 0, true]);
+
             await act(async () => result.current.player.nextTrack());
             expect([video.volume, video.muted]).toEqual([0, true]);
 

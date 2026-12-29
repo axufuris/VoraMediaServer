@@ -31,16 +31,17 @@ interface HeaderTitleWithSleepTimerProps {
     onOpen: () => void;
     onRemovedWithFocus: () => void;
     panelId?: string;
+    panelOpen: boolean;
 }
 
-function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus, panelId }: HeaderTitleWithSleepTimerProps) {
+function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus, panelId, panelOpen }: HeaderTitleWithSleepTimerProps) {
     const { sleepTimer } = useSleepTimer();
     return (
         <div className="flex min-w-0 items-center justify-center gap-3">
             <div className={`min-w-0 ${titleClass}${sleepTimer ? ' max-md:hidden' : ''}`} style={titleStyle}>
                 {label}
             </div>
-            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} />
+            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} panelOpen={panelOpen} />
         </div>
     );
 }
@@ -64,6 +65,7 @@ interface NowPlayingShellProps {
     playerKeys?: NowPlayingKeys;
     onOpenSleepTimer?: () => void;
     sleepTimerPanelId?: string;
+    sleepTimerPanelOpen?: boolean;
 }
 
 export function NowPlayingShell({
@@ -80,6 +82,7 @@ export function NowPlayingShell({
     playerKeys,
     onOpenSleepTimer,
     sleepTimerPanelId,
+    sleepTimerPanelOpen = false,
 }: NowPlayingShellProps) {
     const screenRef = useRef<HTMLDivElement>(null);
     const [controlsRef, controlsHeight] = useElementHeight<HTMLDivElement>();
@@ -151,7 +154,7 @@ export function NowPlayingShell({
                     </button>
                 </div>
                 {onOpenSleepTimer ? (
-                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} panelId={sleepTimerPanelId} />
+                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} panelId={sleepTimerPanelId} panelOpen={sleepTimerPanelOpen} />
                 ) : (
                     <div className={titleClass} style={titleStyle}>
                         {label}

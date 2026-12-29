@@ -555,6 +555,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const onDurationChange = () => setDuration(video.duration);
         const onPlay = () => {
             if (pausedBeforeStartRef.current) {
+                pausedBeforeStartRef.current = false;
                 video.pause();
                 showStopped();
                 return;
@@ -906,7 +907,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const idx = queueIndexRef.current;
         const video = videoRef.current;
         if (!video && idx <= 0) return;
-        takeBackPlayback();
         if (video && video.currentTime > 3) {
             video.currentTime = 0;
             setCurrentTime(0);
@@ -914,6 +914,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         if (idx > 0) {
             const newIndex = idx - 1;
+            takeBackPlayback();
             setQueueIndex(newIndex);
             queueIndexRef.current = newIndex;
             playMediaRef.current(q[newIndex]);
@@ -980,7 +981,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             const wasRunning = isAudioRunning();
             video.pause();
             if (!wasRunning) {
-                pausedBeforeStartRef.current = true;
+                pausedBeforeStartRef.current = video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
                 showStopped();
             }
             endForPause(wasRunning);

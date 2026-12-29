@@ -431,16 +431,18 @@ export default function LiveRadioPlayer() {
             {!hiddenForFullscreen && (showBar ? (
                 <div className="flex h-full w-full items-center justify-between px-6 max-md:gap-2 max-md:px-3">
                     <div className="flex min-w-0 flex-1 items-center gap-4 max-md:gap-3">
-                        <div
-                            className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md transition-all hover:ring-2 max-md:h-12 max-md:w-12"
+                        <button
+                            type="button"
+                            className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md p-0 transition-all hover:ring-2 max-md:h-12 max-md:w-12"
                             onClick={expandPlayer}
                             title={isMusic ? 'Open Now Playing' : 'Expand player'}
+                            aria-label="Expand player"
                             style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}
                         >
                             {currentMedia.posterUrl
-                                ? <img src={currentMedia.posterUrl} alt={currentMedia.title} className="max-h-full max-w-full object-contain" />
-                                : <svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--vora-text-disabled)' }}><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
-                        </div>
+                                ? <img src={currentMedia.posterUrl} alt="" className="max-h-full max-w-full object-contain" />
+                                : <svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" style={{ color: 'var(--vora-text-disabled)' }}><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
+                        </button>
                         <div className="flex flex-col overflow-hidden">
                             <span
                                 className="cursor-pointer truncate font-semibold hover:underline"

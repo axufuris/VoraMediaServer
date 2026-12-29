@@ -39,19 +39,20 @@ interface SleepTimerChipProps {
     onOpen: () => void;
     onRemovedWithFocus?: () => void;
     panelId?: string;
+    panelOpen?: boolean;
 }
 
-export function SleepTimerChip({ onOpen, onRemovedWithFocus, panelId }: SleepTimerChipProps) {
+export function SleepTimerChip({ onOpen, onRemovedWithFocus, panelId, panelOpen }: SleepTimerChipProps) {
     const { sleepTimer } = useSleepTimer();
     if (!sleepTimer) return null;
-    return <SleepTimerChipButton timer={sleepTimer} onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} />;
+    return <SleepTimerChipButton timer={sleepTimer} onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} panelOpen={panelOpen} />;
 }
 
 interface SleepTimerChipButtonProps extends SleepTimerChipProps {
     timer: SleepTimer;
 }
 
-function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId }: SleepTimerChipButtonProps) {
+function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId, panelOpen = false }: SleepTimerChipButtonProps) {
     const buttonRef = useRef<HTMLButtonElement>(null);
 
     useLayoutEffect(() => {
@@ -68,6 +69,7 @@ function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId }: Sl
             onClick={onOpen}
             title="Sleep timer: open the audio settings"
             aria-haspopup="dialog"
+            aria-expanded={panelOpen}
             aria-controls={panelId}
             data-active="true"
             data-sleep-timer-chip=""
