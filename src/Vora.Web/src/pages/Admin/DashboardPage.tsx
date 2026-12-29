@@ -303,7 +303,7 @@ export default function DashboardPage() {
         try {
             await streamingAdminService.sendCommand(sessionId, 'stop', message, serverId);
         } catch (error) {
-            if (!isNotFound(error)) {
+            if (!(error instanceof Error && isNotFound(error))) {
                 if (isCurrent()) await dialog.alert('Failed to terminate stream.');
                 return;
             }

@@ -153,6 +153,24 @@ public class WatchedWebhookTests
     }
 
     [Theory]
+    [InlineData("playing")]
+    [InlineData("swept")]
+    public async Task A_pausing_ping_whose_write_fails_lets_go_of_its_hold(string state)
+    {
+        var session = Session(endedAt: state == "swept" ? DateTime.UtcNow.AddMinutes(-6) : null);
+        _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id)).Returns<Task<RecordedPing?>>(_ => throw new InvalidOperationException("The database went away."));
+        _repository.ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id)).Returns<Task<bool>>(_ => throw new InvalidOperationException("The database went away."));
+        var held = new PlaybackPauseHold(TimeProvider.System).Reserve(session.Id);
+        _webhooks.HoldPause(session.Id).Returns(held);
+
+        var ping = () => PingAsync(session.Id, 100, isPaused: true);
+
+        await ping.Should().ThrowAsync<InvalidOperationException>();
+        _webhooks.Received(1).DropPause(held);
+        await _webhooks.DidNotReceive().PauseChangedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<HeldPause?>());
+    }
+
+    [Theory]
     [InlineData(true, null)]
     [InlineData(false, "stopped")]
     public async Task A_pausing_ping_that_changes_nothing_lets_go_of_its_hold(bool wasPaused, string? ended)

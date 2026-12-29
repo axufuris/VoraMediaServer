@@ -151,8 +151,9 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
     {
         await EndActiveExtraSessionsForDeviceAsync(clientDeviceId);
         var now = DateTime.UtcNow;
+        var mayComeBack = now - StreamManager.SweptSessionsComeBackWithin;
         return await context.Database
-            .SqlQuery<Guid>($@"WITH target AS (SELECT ""Id"", ""EndedAt"" IS NULL AS ""WasPlaying"" FROM ""StreamSessions"" WHERE ""ClientDeviceId"" = {clientDeviceId} AND ""ExtraId"" IS NULL AND (""EndedAt"" IS NULL OR ""EndedAt"" = ""LastPingAt"") FOR UPDATE),
+            .SqlQuery<Guid>($@"WITH target AS (SELECT ""Id"", ""EndedAt"" IS NULL AS ""WasPlaying"" FROM ""StreamSessions"" WHERE ""ClientDeviceId"" = {clientDeviceId} AND ""ExtraId"" IS NULL AND (""EndedAt"" IS NULL OR (""EndedAt"" = ""LastPingAt"" AND ""LastPingAt"" >= {mayComeBack})) FOR UPDATE),
 ended AS (UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL THEN GREATEST({now}, s.""LastPingAt"" + interval '1 microsecond') ELSE s.""LastPingAt"" + interval '1 microsecond' END FROM target WHERE s.""Id"" = target.""Id"" RETURNING s.""Id"", target.""WasPlaying"")
 SELECT ""Id"" AS ""Value"" FROM ended WHERE ""WasPlaying""")
             .ToListAsync();
@@ -170,8 +171,9 @@ UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL
 
     public async Task<RecordedPing?> RecordPingAsync(StreamPing ping)
     {
+        var clockStepped = ping.At + StreamManager.PingsCrossWithin;
         var wasPaused = await context.Database
-            .SqlQuery<bool?>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"", ""LastPingAt"" <= {ping.At} AS ""InOrder"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL FOR UPDATE),
+            .SqlQuery<bool?>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"", (""LastPingAt"" <= {ping.At} OR ""LastPingAt"" > {clockStepped}) AS ""InOrder"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL FOR UPDATE),
 written AS (UPDATE ""StreamSessions"" AS s SET ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
 ""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN {ping.IsPaused} THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
 FROM playing WHERE s.""Id"" = playing.""Id"" AND playing.""InOrder"" RETURNING s.""Id"")
@@ -188,9 +190,10 @@ SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
     public async Task<bool> ReviveSweptSessionAsync(StreamPing ping)
     {
         var oldest = ping.At - StreamManager.SweptSessionsComeBackWithin;
+        var clockStepped = ping.At + StreamManager.PingsCrossWithin;
         return await context.Database.ExecuteSqlInterpolatedAsync($@"UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = NULL, ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
 ""TotalPausedDuration"" = s.""TotalPausedDuration"" + GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision
-WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND s.""EndedAt"" IS NOT NULL AND s.""EndedAt"" = s.""LastPingAt"" AND s.""LastPingAt"" >= {oldest} AND s.""LastPingAt"" <= {ping.At}
+WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND s.""EndedAt"" IS NOT NULL AND s.""EndedAt"" = s.""LastPingAt"" AND s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
 AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND ((later.""ClientDeviceId"" = s.""ClientDeviceId"" AND later.""StartedAt"" > s.""StartedAt"") OR (later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")))
 AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"")") > 0;
     }
@@ -208,6 +211,7 @@ AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""Profile
             {
                 s.Id,
                 s.MediaItemId,
+                s.ClientDeviceId,
                 s.UserProfileId,
                 ProfileName = s.UserProfile != null ? s.UserProfile.Name : s.User.DisplayName,
                 AccountName = s.User.DisplayName,
@@ -220,7 +224,7 @@ AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""Profile
             })
             .ToListAsync();
 
-        return rows.Select(r => new PlaybackFacts(r.MediaItemId, new PlaybackEventData(
+        return rows.Select(r => new PlaybackFacts(r.MediaItemId, r.ClientDeviceId, new PlaybackEventData(
             r.Id, "video", r.UserProfileId, r.ProfileName, r.AccountName, r.Client, r.Device, r.Address, r.Strategy, r.CurrentPosition, r.Duration))).ToList();
     }
 

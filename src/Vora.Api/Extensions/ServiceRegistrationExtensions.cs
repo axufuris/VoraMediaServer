@@ -491,6 +491,7 @@ public static class ServiceRegistrationExtensions
             options.DocumentFilter<Vora.Api.Endpoints.PublicApiDescription.SecurityFilter>();
             options.OperationFilter<Vora.Api.Endpoints.PublicApiDescription.MediaTypeQueryFilter>();
             options.OperationFilter<Vora.Api.Endpoints.OptionalJsonBodyFilter>();
+            options.SchemaFilter<Vora.Api.Endpoints.PublicApiDescription.TmdbIdSchemaFilter>();
             options.CustomOperationIds(SwaggerOperationIds.Build);
             options.SupportNonNullableReferenceTypes();
             options.UseAllOfToExtendReferenceSchemas();

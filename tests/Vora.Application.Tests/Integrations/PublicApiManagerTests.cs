@@ -216,12 +216,28 @@ public class PublicApiManagerTests
     [InlineData("{\"tmdbId\":438631,\"type\":\"show\"}", "438631", "show")]
     [InlineData("{\"tmdbId\":\"438631\",\"type\":\"TvShow\"}", "438631", "TvShow")]
     [InlineData("{\"tmdbId\":null}", "", "")]
+    [InlineData("{\"tmdbId\":1.5}", "1.5", "")]
+    [InlineData("{\"tmdbId\":99999999999999999999}", "99999999999999999999", "")]
     public void A_request_s_tmdb_id_may_be_a_number_or_a_string(string body, string tmdbId, string type)
     {
         var request = System.Text.Json.JsonSerializer.Deserialize<ApiCreateRequest>(body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 
         request?.TmdbId.Should().Be(tmdbId);
         request?.Type.Should().Be(type);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1.5")]
+    [InlineData("-3")]
+    [InlineData("1e3")]
+    [InlineData("99999999999999999999")]
+    public async Task A_tmdb_id_that_is_not_a_positive_whole_number_is_refused_saying_so(string tmdbId)
+    {
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = tmdbId, Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.Invalid);
+        result.Message.Should().Be(PublicApiManager.TmdbIdMustBeWhole);
     }
 
     [Fact]

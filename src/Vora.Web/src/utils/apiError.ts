@@ -29,7 +29,7 @@ export function errorDetail(error: unknown, fallback: string): string {
     return reason ? `${fallback}: ${reason}` : fallback;
 }
 
-export function isNotFound(error: unknown): boolean {
+export function isNotFound(error: Error): boolean {
     return axios.isAxiosError(error) && error.response?.status === 404;
 }
 

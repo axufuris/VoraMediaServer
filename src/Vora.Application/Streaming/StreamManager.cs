@@ -47,6 +47,7 @@ public class StreamManager : IStreamManager
     public static readonly TimeSpan PlayTokenTtl = TimeSpan.FromHours(4);
     public static readonly TimeSpan HlsTokenTtl = TimeSpan.FromHours(4);
     public static readonly TimeSpan SweptSessionsComeBackWithin = HlsTokenTtl;
+    public static readonly TimeSpan PingsCrossWithin = TimeSpan.FromSeconds(30);
     public const int UploadFloorKbps = 1_500;
 
     private readonly IStreamRepository _repository;
@@ -88,7 +89,6 @@ public class StreamManager : IStreamManager
     {
         var (decision, mediaInfo, client, resolvedMediaId) = await ComputeDecisionAsync(mediaId, deviceId, profileId, access, videoTrackId, audioTrackId, subtitleTrackId, capabilities, mediaPartId, clientAddress);
 
-        await EndDeviceSessionsAsync(client.Id);
         var (address, location) = await WhereFromAsync(client, clientAddress);
 
         var selectedPart = mediaInfo.Parts.FirstOrDefault(p => p.Id == decision.SelectedMediaPartId);
@@ -129,8 +129,13 @@ public class StreamManager : IStreamManager
             DecisionLog = decision.GetDecisionLogJson()
         };
 
-        var createdSession = await _repository.CreateSessionAsync(session);
-        if (_playbackWebhooks != null) await _playbackWebhooks.StartedAsync(createdSession.Id);
+        var createdSession = await _announcements.ForDeviceAndTitleAsync(client.Id, profileId, resolvedMediaId, async () =>
+        {
+            await EndAndAnnounceAsync(() => _repository.EndActiveSessionsForDeviceAsync(client.Id));
+            var created = await _repository.CreateSessionAsync(session);
+            if (_playbackWebhooks != null) await _playbackWebhooks.StartedAsync(created.Id);
+            return created;
+        });
 
         var playToken = _tokenSigner.Sign(PlayTokenScope, createdSession.Id.ToString(), PlayTokenTtl);
         return new StartedStream(createdSession, $"/api/streaming/play/{createdSession.Id}?t={playToken}", decision.SelectedAudioTrackPosition, decision.SelectedSubtitleTrackPosition, decision.Reasons);
@@ -399,7 +404,16 @@ public class StreamManager : IStreamManager
 
         var ping = new StreamPing(sessionId, currentPosition, isPaused, DateTime.UtcNow);
         var pause = MayStartAPause(session, ping) ? _playbackWebhooks?.HoldPause(sessionId) : null;
-        var outcome = await RecordPingAsync(session, ping, pause);
+        PingOutcome outcome;
+        try
+        {
+            outcome = await RecordPingAsync(session, ping, pause);
+        }
+        catch
+        {
+            if (pause != null) _playbackWebhooks?.DropPause(pause);
+            throw;
+        }
         await AnnouncePingAsync(session, outcome, pause);
         if (outcome == PingOutcome.Ignored) return true;
 
@@ -442,11 +456,11 @@ public class StreamManager : IStreamManager
     {
         if (session.EndedAt == null && await _repository.RecordPingAsync(ping) is { } recorded) return Outcome(recorded, ping);
         if (session.ExtraId.HasValue) return PingOutcome.Ignored;
-        if (await ReviveAsync(ping, pause)) return PingOutcome.Revived;
+        if (await ReviveAsync(session, ping, pause)) return PingOutcome.Revived;
         return await _repository.RecordPingAsync(ping) is { } late ? Outcome(late, ping) : PingOutcome.Ignored;
     }
 
-    private Task<bool> ReviveAsync(StreamPing ping, HeldPause? pause) => _announcements.RunAsync(async () =>
+    private Task<bool> ReviveAsync(StreamSession session, StreamPing ping, HeldPause? pause) => _announcements.ForDeviceAndTitleAsync(session.ClientDeviceId, session.UserProfileId, session.MediaItemId, async () =>
     {
         if (!await _repository.ReviveSweptSessionAsync(ping)) return false;
         if (_playbackWebhooks == null) return true;
@@ -481,16 +495,16 @@ public class StreamManager : IStreamManager
     }
 
     private Task EndDeviceSessionsAsync(Guid clientDeviceId) =>
-        EndAndAnnounceAsync(() => _repository.EndActiveSessionsForDeviceAsync(clientDeviceId));
+        _announcements.ForDeviceAsync(clientDeviceId, () => EndAndAnnounceAsync(() => _repository.EndActiveSessionsForDeviceAsync(clientDeviceId)));
 
-    public Task EndDeadSessionsAsync() => EndAndAnnounceAsync(_repository.EndDeadSessionsAsync);
+    public Task EndDeadSessionsAsync() => _announcements.ForEveryDeviceAsync(() => EndAndAnnounceAsync(_repository.EndDeadSessionsAsync));
 
-    private Task<List<Guid>> EndAndAnnounceAsync(Func<Task<List<Guid>>> end) => _announcements.RunAsync(async () =>
+    private async Task<List<Guid>> EndAndAnnounceAsync(Func<Task<List<Guid>>> end)
     {
         var ended = await end();
         if (_playbackWebhooks != null && ended is { Count: > 0 }) await _playbackWebhooks.StoppedAsync(ended);
         return ended;
-    });
+    }
 
     public async Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync()
     {
@@ -509,7 +523,7 @@ public class StreamManager : IStreamManager
         }
         else if (session != null)
         {
-            await EndAndAnnounceAsync(async () => await _repository.StopVideoSessionAsync(session.Id) ? [session.Id] : []);
+            await _announcements.ForDeviceAsync(session.ClientDeviceId, () => EndAndAnnounceAsync(async () => await _repository.StopVideoSessionAsync(session.Id) ? [session.Id] : []));
 
             if (session.UserProfileId.HasValue)
             {

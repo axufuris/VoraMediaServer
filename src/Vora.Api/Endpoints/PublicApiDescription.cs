@@ -44,6 +44,29 @@ public static class PublicApiDescription
         }
     }
 
+    public sealed class TmdbIdSchemaFilter : ISchemaFilter
+    {
+        public const string Description = "The title's TMDB id, as a string of digits or as a whole number above zero.";
+
+        public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
+        {
+            if (context.Type != typeof(ApiCreateRequest) || schema is not OpenApiSchema request || request.Properties == null) return;
+
+            var name = request.Properties.Keys.FirstOrDefault(key => string.Equals(key, nameof(ApiCreateRequest.TmdbId), StringComparison.OrdinalIgnoreCase));
+            if (name == null) return;
+
+            request.Properties[name] = new OpenApiSchema
+            {
+                Description = Description,
+                OneOf =
+                [
+                    new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^[0-9]+$" },
+                    new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Minimum = "1" }
+                ]
+            };
+        }
+    }
+
     public sealed class MediaTypeQuery
     {
         public const string Name = "type";

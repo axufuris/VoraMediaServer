@@ -19,12 +19,13 @@ public interface IPlaybackWebhooks
     Task WatchedAsync(Guid sessionId);
 }
 
-public sealed record PlaybackFacts(Guid MediaItemId, PlaybackEventData Data);
+public sealed record PlaybackFacts(Guid MediaItemId, Guid ClientDeviceId, PlaybackEventData Data);
 
 public class PlaybackWebhooks(
     IStreamRepository streams,
     IOutgoingWebhookPublisher publisher,
     IPlaybackPauseHold pauses,
+    IPlaybackAnnouncementGate announcements,
     TimeProvider clock,
     IServiceScopeFactory scopes,
     ILogger<PlaybackWebhooks> logger) : IPlaybackWebhooks
@@ -62,17 +63,22 @@ public class PlaybackWebhooks(
         var pause = held ?? pauses.Reserve(sessionId);
         var pausedAt = clock.GetUtcNow().UtcDateTime;
         var facts = publisher.Wants(OutgoingWebhookEvents.PlaybackPaused) ? await FactsAsync(OutgoingWebhookEvents.PlaybackPaused, [sessionId]) : [];
-        pauses.Arm(pause, () => _ = AnnounceHeldPauseAsync(sessionId, facts, pausedAt));
+        void Announce() => _ = AnnounceHeldPauseAsync(sessionId, facts, pausedAt);
+        if (!pauses.Arm(pause, Announce)) pauses.Arm(pauses.Reserve(sessionId), Announce);
     }
 
     private async Task AnnounceHeldPauseAsync(Guid sessionId, List<PlaybackFacts> facts, DateTime pausedAt)
     {
-        if (facts.Count == 0) return;
+        if (facts is not [var first, ..]) return;
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            if (!await scope.ServiceProvider.GetRequiredService<IStreamRepository>().IsStillPausedAsync(sessionId)) return;
-            foreach (var fact in facts) publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, fact.Data, fact.MediaItemId, pausedAt);
+            await announcements.ForDeviceAsync(first.ClientDeviceId, async () =>
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                if (!await scope.ServiceProvider.GetRequiredService<IStreamRepository>().IsStillPausedAsync(sessionId)) return false;
+                foreach (var fact in facts) publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, fact.Data, fact.MediaItemId, pausedAt);
+                return true;
+            });
         }
         catch (Exception ex)
         {

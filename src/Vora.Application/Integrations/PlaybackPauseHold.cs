@@ -4,7 +4,7 @@ public interface IPlaybackPauseHold
 {
     HeldPause Reserve(Guid sessionId);
 
-    void Arm(HeldPause pause, Action announce);
+    bool Arm(HeldPause pause, Action announce);
 
     bool Release(Guid sessionId);
 
@@ -49,13 +49,15 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
         }
     }
 
-    public void Arm(HeldPause pause, Action announce)
+    public bool Arm(HeldPause pause, Action announce)
     {
         lock (_gate)
         {
-            if (!IsHeld(pause) || pause.Timer != null) return;
+            if (!IsHeld(pause)) return false;
+            if (pause.Timer != null) return true;
             pause.Announce = announce;
             pause.Timer = clock.CreateTimer(_ => Announce(pause), null, HoldFor, Timeout.InfiniteTimeSpan);
+            return true;
         }
     }
 

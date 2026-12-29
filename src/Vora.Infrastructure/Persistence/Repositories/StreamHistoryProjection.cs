@@ -13,11 +13,13 @@ internal static class StreamHistoryProjection
 
     public static async Task<List<Guid>> EndDeadSessionsAsync(VoraDbContext context)
     {
-        var deadCutoff = DateTime.UtcNow.Subtract(DeadSessionThreshold);
-        var dead = context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt < deadCutoff);
+        var now = DateTime.UtcNow;
+        var deadCutoff = now.Subtract(DeadSessionThreshold);
+        var clockSteppedBack = now.Add(DeadSessionThreshold);
+        var dead = context.StreamSessions.Where(s => s.EndedAt == null && (s.LastPingAt < deadCutoff || s.LastPingAt > clockSteppedBack));
         await dead.Where(s => s.ExtraId != null).ExecuteDeleteAsync();
         return await context.Database
-            .SqlQuery<Guid>($@"UPDATE ""StreamSessions"" SET ""EndedAt"" = ""LastPingAt"" WHERE ""EndedAt"" IS NULL AND ""ExtraId"" IS NULL AND ""LastPingAt"" < {deadCutoff} RETURNING ""Id"" AS ""Value""")
+            .SqlQuery<Guid>($@"UPDATE ""StreamSessions"" SET ""EndedAt"" = ""LastPingAt"" WHERE ""EndedAt"" IS NULL AND ""ExtraId"" IS NULL AND (""LastPingAt"" < {deadCutoff} OR ""LastPingAt"" > {clockSteppedBack}) RETURNING ""Id"" AS ""Value""")
             .ToListAsync();
     }
 

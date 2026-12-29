@@ -6,6 +6,7 @@ using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
+using Vora.Application.Streaming.Dtos;
 using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -364,7 +365,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         {
             var repository = new StreamRepository(db);
             var newer = await repository.RecordPingAsync(new StreamPing(playing.Id, 700, false, start.AddMinutes(10)));
-            var older = await repository.RecordPingAsync(new StreamPing(playing.Id, 650, true, start.AddMinutes(9)));
+            var older = await repository.RecordPingAsync(new StreamPing(playing.Id, 650, true, start.AddMinutes(10).AddSeconds(-2)));
             await repository.UpdateUserMediaStateAsync(world.Profile.Id, world.Movie.Id, 700, Duration, start.AddMinutes(10));
 
             newer.Should().Be(new RecordedPing(WasPaused: false));
@@ -379,7 +380,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         await SweepAsync();
         await using (var db = database.NewContext())
         {
-            (await new StreamRepository(db).ReviveSweptSessionAsync(new StreamPing(playing.Id, 650, true, start.AddMinutes(9)))).Should().BeFalse();
+            (await new StreamRepository(db).ReviveSweptSessionAsync(new StreamPing(playing.Id, 650, true, start.AddMinutes(10).AddSeconds(-2)))).Should().BeFalse();
         }
         await PingAsync(world, playing.Id, 1800);
 
@@ -577,5 +578,94 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         (await ReadAsync(swept.Id)).EndedAt.Should().NotBeNull();
         (await StateAsync(world)).Should().BeNull();
         await _webhooks.DidNotReceive().StartedAsync(swept.Id);
+    }
+
+    [Fact]
+    public async Task After_the_server_clock_steps_back_an_hour_pings_are_still_recorded()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var playing = world.Play(DateTime.UtcNow.AddHours(1));
+        await AddAsync(database, playing);
+
+        await PingAsync(world, playing.Id, 1800, paused: true);
+        await PingAsync(world, playing.Id, 1810);
+
+        var after = await ReadAsync(playing.Id);
+        after.EndedAt.Should().BeNull();
+        after.CurrentPosition.Should().Be(1810);
+        after.IsPaused.Should().BeFalse();
+        after.LastPingAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        after.TotalPausedDuration.Should().BeLessThan(60);
+        (await StateAsync(world))?.ResumePositionSeconds.Should().Be(1810);
+    }
+
+    [Fact]
+    public async Task A_ping_two_seconds_older_than_the_last_one_written_is_ignored()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var lastPing = DateTime.UtcNow;
+        var playing = world.Play(lastPing);
+        await AddAsync(database, playing);
+
+        await using (var db = database.NewContext())
+        {
+            (await new StreamRepository(db).RecordPingAsync(new StreamPing(playing.Id, 590, true, lastPing.AddSeconds(-2))))
+                .Should().Be(new RecordedPing(WasPaused: false, Outdated: true));
+        }
+
+        var after = await ReadAsync(playing.Id);
+        after.CurrentPosition.Should().Be(600);
+        after.IsPaused.Should().BeFalse();
+        after.LastPingAt.Should().BeCloseTo(lastPing, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task A_session_last_pinged_before_the_clock_stepped_back_is_swept_and_comes_back_on_its_next_ping()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var stranded = world.Play(DateTime.UtcNow.AddHours(1));
+        await AddAsync(database, stranded);
+
+        List<NowPlayingSessionDto> nowPlaying;
+        await using (var db = database.NewContext())
+        {
+            nowPlaying = await Manager(db).GetNowPlayingSessionsAsync();
+        }
+
+        nowPlaying.Should().NotContain(s => s.SessionId == stranded.Id);
+        var swept = await ReadAsync(stranded.Id);
+        swept.EndedAt.Should().Be(swept.LastPingAt);
+        await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(stranded.Id)));
+
+        await PingAsync(world, stranded.Id, 1800);
+
+        var back = await ReadAsync(stranded.Id);
+        back.EndedAt.Should().BeNull();
+        back.LastPingAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        await _webhooks.Received(1).StartedAsync(stranded.Id);
+    }
+
+    [Fact]
+    public async Task A_new_play_leaves_swept_sessions_too_old_to_come_back_as_they_were()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var old = world.Play(DateTime.UtcNow - StreamManager.SweptSessionsComeBackWithin - TimeSpan.FromMinutes(30));
+        var recent = world.Play(DateTime.UtcNow.AddMinutes(-12), movie: world.OtherMovie);
+        await AddAsync(database, old, recent);
+        await SweepAsync();
+
+        await using (var db = database.NewContext())
+        {
+            (await new StreamRepository(db).EndActiveSessionsForDeviceAsync(world.Device.Id)).Should().BeEmpty();
+        }
+
+        var untouched = await ReadAsync(old.Id);
+        untouched.EndedAt.Should().Be(untouched.LastPingAt);
+        var sealedOff = await ReadAsync(recent.Id);
+        sealedOff.EndedAt.Should().BeAfter(sealedOff.LastPingAt);
     }
 }

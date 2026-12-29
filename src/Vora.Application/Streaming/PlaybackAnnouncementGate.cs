@@ -2,25 +2,54 @@ namespace Vora.Application.Streaming;
 
 public interface IPlaybackAnnouncementGate
 {
-    Task<T> RunAsync<T>(Func<Task<T>> endOrReviveAndAnnounce);
+    Task<T> ForDeviceAsync<T>(Guid clientDeviceId, Func<Task<T>> writeAndAnnounce);
+
+    Task<T> ForDeviceAndTitleAsync<T>(Guid clientDeviceId, Guid? profileId, Guid mediaItemId, Func<Task<T>> writeAndAnnounce);
+
+    Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce);
 }
 
 public sealed class PlaybackAnnouncementGate : IPlaybackAnnouncementGate, IDisposable
 {
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    public const int Stripes = 64;
 
-    public async Task<T> RunAsync<T>(Func<Task<T>> endOrReviveAndAnnounce)
+    private readonly SemaphoreSlim[] _stripes = Enumerable.Range(0, Stripes).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+    public static int StripeOf(Guid clientDeviceId) => Stripe(clientDeviceId.GetHashCode());
+
+    public static int StripeOf(Guid? profileId, Guid mediaItemId) => Stripe(HashCode.Combine(profileId, mediaItemId));
+
+    public Task<T> ForDeviceAsync<T>(Guid clientDeviceId, Func<Task<T>> writeAndAnnounce) =>
+        RunAsync([StripeOf(clientDeviceId)], writeAndAnnounce);
+
+    public Task<T> ForDeviceAndTitleAsync<T>(Guid clientDeviceId, Guid? profileId, Guid mediaItemId, Func<Task<T>> writeAndAnnounce) =>
+        RunAsync([StripeOf(clientDeviceId), StripeOf(profileId, mediaItemId)], writeAndAnnounce);
+
+    public Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce) =>
+        RunAsync(Enumerable.Range(0, Stripes), writeAndAnnounce);
+
+    private async Task<T> RunAsync<T>(IEnumerable<int> stripes, Func<Task<T>> writeAndAnnounce)
     {
-        await _gate.WaitAsync();
+        var taken = new Stack<SemaphoreSlim>();
         try
         {
-            return await endOrReviveAndAnnounce();
+            foreach (var stripe in stripes.Distinct().Order())
+            {
+                await _stripes[stripe].WaitAsync();
+                taken.Push(_stripes[stripe]);
+            }
+            return await writeAndAnnounce();
         }
         finally
         {
-            _gate.Release();
+            while (taken.TryPop(out var stripe)) stripe.Release();
         }
     }
 
-    public void Dispose() => _gate.Dispose();
+    private static int Stripe(int hash) => (int)((uint)hash % Stripes);
+
+    public void Dispose()
+    {
+        foreach (var stripe in _stripes) stripe.Dispose();
+    }
 }

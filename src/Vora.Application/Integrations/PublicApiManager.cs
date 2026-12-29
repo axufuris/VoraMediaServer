@@ -1,3 +1,4 @@
+using System.Globalization;
 using Vora.Application.Discovery;
 using Vora.Application.Media;
 using Vora.Application.Requests;
@@ -54,6 +55,7 @@ public class PublicApiManager(
 {
     public const int MaxContinueWatching = 50;
 
+    public const string TmdbIdMustBeWhole = "tmdbId must be a positive whole number.";
     private const string TmdbDiscovery = "tmdb_discovery";
     private const string MovieType = "Movie";
     private const string ShowType = "TvShow";
@@ -131,9 +133,13 @@ public class PublicApiManager(
     {
         var tmdbId = request.TmdbId?.Trim() ?? string.Empty;
         var type = NormalizedType(request.Type);
-        if (tmdbId.Length == 0 || !tmdbId.All(char.IsAsciiDigit) || type == null)
+        if (tmdbId.Length == 0 || type == null)
         {
             return Refused(ApiRequestOutcome.Invalid, "Send a TMDB id and a type of movie or show.");
+        }
+        if (!long.TryParse(tmdbId, NumberStyles.None, CultureInfo.InvariantCulture, out var wholeTmdbId) || wholeTmdbId <= 0)
+        {
+            return Refused(ApiRequestOutcome.Invalid, TmdbIdMustBeWhole);
         }
 
         var wanted = type == MovieType ? ApiMediaType.Movie : ApiMediaType.TvShow;

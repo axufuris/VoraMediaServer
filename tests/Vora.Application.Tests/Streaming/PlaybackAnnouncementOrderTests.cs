@@ -18,6 +18,7 @@ namespace Vora.Application.Tests.Streaming;
 public class PlaybackAnnouncementOrderTests
 {
     private const string DeviceId = "phone-1";
+    private const string OtherDeviceId = "tv-1";
     private const double Duration = 3600;
 
     private readonly IStreamRepository _repository = Substitute.For<IStreamRepository>();
@@ -31,6 +32,7 @@ public class PlaybackAnnouncementOrderTests
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly Guid _mediaId = Guid.NewGuid();
     private readonly Guid _extraId = Guid.NewGuid();
+    private readonly ClientDevice _otherDevice;
     private readonly StreamSession _swept;
 
     public PlaybackAnnouncementOrderTests()
@@ -45,6 +47,21 @@ public class PlaybackAnnouncementOrderTests
 
         _swept = new StreamSession { UserId = _accountId, UserProfileId = _profileId, MediaItemId = _mediaId, ClientDeviceId = _device.Id, EndedAt = DateTime.UtcNow.AddMinutes(-6) };
         _repository.GetSessionAsync(_swept.Id).Returns(_swept);
+
+        _otherDevice = DeviceOnItsOwnStripe();
+        _repository.GetClientDeviceAsync(OtherDeviceId).Returns(_otherDevice);
+        _repository.ResolvePlayableMediaIdAsync(_mediaId, Arg.Any<Guid?>()).Returns(_mediaId);
+        _repository.GetMediaStreamInfoAsync(_mediaId).Returns(new MediaStreamInfoDto { Id = _mediaId, Parts = [new MediaPartStreamInfoDto { Id = Guid.NewGuid(), FilePath = ExtraFiles.OnDisk, Resolution = "1080p" }] });
+    }
+
+    private ClientDevice DeviceOnItsOwnStripe()
+    {
+        var taken = new[] { PlaybackAnnouncementGate.StripeOf(_device.Id), PlaybackAnnouncementGate.StripeOf(_profileId, _mediaId) };
+        while (true)
+        {
+            var device = new ClientDevice { DeviceId = OtherDeviceId, LastIpAddress = "192.168.1.30", Location = ClientAddress.LocalNetwork };
+            if (!taken.Contains(PlaybackAnnouncementGate.StripeOf(device.Id))) return device;
+        }
     }
 
     private StreamManager Manager() => new(
@@ -128,6 +145,49 @@ public class PlaybackAnnouncementOrderTests
             _repository.StopVideoSessionAsync(_swept.Id);
             _webhooks.StoppedAsync(Swept());
         });
+    }
+
+    [Fact]
+    public async Task A_play_of_the_same_title_on_another_device_while_a_session_comes_back_starts_after_it()
+    {
+        var written = new TaskCompletionSource();
+        var announce = HoldTheRevivalBeforeItsAnnouncement(written);
+
+        var ping = PingAsync();
+        await written.Task;
+        var play = Manager().StartSessionAsync(_mediaId, OtherDeviceId, _accountId, _profileId, MediaAccessFilter.Everything, 0);
+
+        play.IsCompleted.Should().BeFalse();
+        await _repository.DidNotReceive().CreateSessionAsync(Arg.Any<StreamSession>());
+        announce.SetResult(true);
+        await Task.WhenAll(ping, play);
+
+        Received.InOrder(() =>
+        {
+            _webhooks.StartedAsync(_swept.Id);
+            _repository.EndActiveSessionsForDeviceAsync(_otherDevice.Id);
+            _repository.CreateSessionAsync(Arg.Is<StreamSession>(s => s.ClientDeviceId == _otherDevice.Id));
+            _webhooks.StartedAsync(Arg.Is<Guid>(id => id != _swept.Id));
+        });
+    }
+
+    [Fact]
+    public async Task A_stop_on_another_device_does_not_wait_for_a_session_coming_back()
+    {
+        var written = new TaskCompletionSource();
+        var announce = HoldTheRevivalBeforeItsAnnouncement(written);
+        var other = new StreamSession { UserId = _accountId, UserProfileId = _profileId, MediaItemId = Guid.NewGuid(), ClientDeviceId = _otherDevice.Id };
+        _repository.GetSessionAsync(other.Id).Returns(other);
+        _repository.StopVideoSessionAsync(other.Id).Returns(true);
+
+        var ping = PingAsync();
+        await written.Task;
+        await Manager().StopSessionAsync(other.Id).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        ping.IsCompleted.Should().BeFalse();
+        await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(other.Id)));
+        announce.SetResult(true);
+        await ping;
     }
 
     [Fact]

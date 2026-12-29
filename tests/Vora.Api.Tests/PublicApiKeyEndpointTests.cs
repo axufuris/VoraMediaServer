@@ -262,14 +262,17 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
     [InlineData("1e3")]
     [InlineData("-3")]
     [InlineData("0")]
-    public async Task A_tmdb_id_sent_as_a_number_that_is_not_a_whole_one_above_zero_is_answered_400_with_an_error(string tmdbId)
+    [InlineData("99999999999999999999")]
+    public async Task A_tmdb_id_sent_as_a_number_that_is_not_a_whole_one_above_zero_is_answered_400_saying_so(string tmdbId)
     {
         using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
 
         using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":" + tmdbId + ",\"type\":\"movie\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ErrorAsync(response)).Should().Be(Vora.Api.Endpoints.PublicApiProblems.UnreadableRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        json.RootElement.GetProperty("outcome").GetString().Should().Be("Invalid");
+        json.RootElement.GetProperty("message").GetString().Should().Be(PublicApiManager.TmdbIdMustBeWhole);
     }
 
     [Theory]
@@ -365,6 +368,22 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
             publicApi.StopStreamAsync(sessionId, null);
             publicApi.StopStreamAsync(sessionId, "Bedtime");
         });
+    }
+
+    [Fact]
+    public async Task The_api_description_says_a_request_s_tmdb_id_may_be_a_string_or_a_whole_number()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync("/api/v1/openapi.json", TestContext.Current.CancellationToken);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var schema = json.RootElement.GetProperty("paths").GetProperty("/api/v1/requests").GetProperty("post").GetProperty("requestBody")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("allOf")[0];
+        var name = schema.GetProperty("$ref").GetString()?.Split('/').Last() ?? string.Empty;
+        var tmdbId = json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(name).GetProperty("properties").GetProperty("tmdbId");
+        tmdbId.GetProperty("oneOf").EnumerateArray().Select(s => s.GetProperty("type").GetString()).Should().Equal("string", "integer");
+        tmdbId.GetProperty("description").GetString().Should().Be(Vora.Api.Endpoints.PublicApiDescription.TmdbIdSchemaFilter.Description);
     }
 
     [Fact]

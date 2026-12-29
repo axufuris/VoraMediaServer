@@ -28,7 +28,7 @@ public class StreamCommandManager(IStreamRepository streams, IClientNotifier not
 
     private async Task<bool> StopVideoAsync(StreamSession session, string? message)
     {
-        var wasPlaying = await announcements.RunAsync(async () =>
+        var wasPlaying = await announcements.ForDeviceAsync(session.ClientDeviceId, async () =>
         {
             var stopped = await streams.StopVideoSessionAsync(session.Id);
             if (stopped) await playbackWebhooks.StoppedAsync([session.Id]);
