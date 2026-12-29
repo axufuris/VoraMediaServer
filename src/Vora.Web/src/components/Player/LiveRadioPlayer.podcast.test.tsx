@@ -16,12 +16,14 @@ const mocks = vi.hoisted(() => ({
     isMinimized: true,
     setMinimized: vi.fn(),
     setFullscreen: vi.fn(),
+    isPhone: false,
 }));
 
 vi.mock('../../api/Podcasts/podcastService', () => ({ podcastService: { saveEpisodeState: mocks.saveEpisodeState, resolveEpisodeAudio: mocks.resolveEpisodeAudio } }));
 vi.mock('../../api/Iptv/iptvClientService', () => ({ iptvClientService: { getPlaylists: () => Promise.resolve([]) } }));
 vi.mock('../../api/Iptv/passthroughService', () => ({ passthroughService: { startPassthrough: () => new Promise(() => { }) } }));
 vi.mock('./useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshift: false, canRecord: false }) }));
+vi.mock('../../hooks/useIsPhone', () => ({ useIsPhone: () => mocks.isPhone }));
 vi.mock('../../contexts/usePlayer', () => ({
     usePlayer: () => ({
         currentMedia: mocks.media,
@@ -86,6 +88,7 @@ afterEach(() => {
     vi.useRealTimers();
     mocks.isPlaying = true;
     mocks.isMinimized = true;
+    mocks.isPhone = false;
     vi.restoreAllMocks();
     mocks.saveEpisodeState.mockReset();
     mocks.resolveEpisodeAudio.mockReset();
@@ -319,6 +322,7 @@ describe('LiveRadioPlayer mini bar', () => {
     });
 
     it('opens the player from the artwork with the keyboard on a phone, where the expand button is hidden', async () => {
+        mocks.isPhone = true;
         const user = userEvent.setup();
         const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
         const song: PlayableMedia = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music', posterUrl: 'https://example.test/cover.jpg' };
@@ -338,6 +342,61 @@ describe('LiveRadioPlayer mini bar', () => {
             await user.keyboard('{Enter}');
             if (media.playbackContextType === 'Music') expect(mocks.setFullscreen).toHaveBeenCalledWith(true);
             else expect(mocks.setMinimized).toHaveBeenCalledWith(false);
+            unmount();
+        }
+    });
+
+    it('gives the keyboard one Expand player stop at each width: the artwork on a phone, the chevron from tablet width up, where the artwork still opens the player on a click', async () => {
+        const user = userEvent.setup();
+        const inPhoneBar = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
+        const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
+        const song: PlayableMedia = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' };
+
+        for (const isPhone of [true, false]) {
+            for (const media of [song, station, episodeFrom('home')]) {
+                mocks.isPhone = isPhone;
+                mocks.media = media;
+                mocks.setMinimized.mockReset();
+                mocks.setFullscreen.mockReset();
+                const { unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+
+                const expand = screen.getAllByRole('button', { name: 'Expand player' });
+                const artwork = expand.find(inPhoneBar);
+                const chevron = expand.find(button => !inPhoneBar(button));
+                if (!artwork || !chevron) throw new Error('missing an Expand player button');
+                const stops = expand.filter(button => button.tabIndex >= 0 && (!isPhone || inPhoneBar(button)));
+                expect([isPhone, media.id, stops]).toEqual([isPhone, media.id, [isPhone ? artwork : chevron]]);
+                expect([isPhone, artwork.tabIndex]).toEqual([isPhone, isPhone ? 0 : -1]);
+
+                await user.click(artwork);
+                if (media.playbackContextType === 'Music') expect(mocks.setFullscreen).toHaveBeenCalledWith(true);
+                else expect(mocks.setMinimized).toHaveBeenCalledWith(false);
+                unmount();
+            }
+        }
+    });
+
+    it('fills its controls with the accent on focus instead of a ring, with no inline colour in the way', () => {
+        const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
+        const song: PlayableMedia = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' };
+        const controls: [PlayableMedia, string[]][] = [
+            [station, ['Previous station', 'Next station', 'Mute', 'Close player']],
+            [song, ['Previous track', 'Next track', 'Mute', 'Close player']],
+            [episodeFrom('home'), ['Back 10s', 'Forward 30s', 'Mute', 'Close player']],
+        ];
+
+        for (const [media, names] of controls) {
+            mocks.media = media;
+            const { unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+
+            for (const name of names) {
+                const button = screen.getByRole('button', { name });
+                expect([media.id, name, button.classList.contains('vora-focus-fill'), button.style.color]).toEqual([media.id, name, true, '']);
+            }
+            const chevron = screen.getAllByRole('button', { name: 'Expand player' }).find(button => button.closest('.max-md\\:hidden') !== null);
+            expect([media.id, chevron?.classList.contains('vora-focus-fill'), chevron?.style.color]).toEqual([media.id, true, '']);
+            const play = screen.getByRole('button', { name: 'Pause' });
+            expect([media.id, play.classList.contains('vora-play-button'), play.style.background, play.style.color]).toEqual([media.id, true, '', '']);
             unmount();
         }
     });

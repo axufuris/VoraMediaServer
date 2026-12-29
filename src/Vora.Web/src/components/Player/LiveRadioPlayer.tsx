@@ -16,6 +16,7 @@ import PodcastNowPlaying from './PodcastNowPlaying';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { useLivePermissions } from './useLivePermissions';
 import { SleepTimerBadge } from './NowPlaying/SleepTimerChip';
+import { useIsPhone } from '../../hooks/useIsPhone';
 
 const EPISODE_ERROR = 'This episode could not be played. Its podcast host may be offline or blocking playback.';
 
@@ -31,6 +32,7 @@ export default function LiveRadioPlayer() {
     const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
+    const isPhone = useIsPhone();
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const tuningRef = useRef<{ pause: () => void; resume: () => void } | null>(null);
@@ -435,6 +437,7 @@ export default function LiveRadioPlayer() {
                             type="button"
                             className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md p-0 transition-all hover:ring-2 max-md:h-12 max-md:w-12"
                             onClick={expandPlayer}
+                            tabIndex={isPhone ? undefined : -1}
                             title={isMusic ? 'Open Now Playing' : 'Expand player'}
                             aria-label="Expand player"
                             style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}
@@ -464,8 +467,7 @@ export default function LiveRadioPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('prev')}
                                 title="Previous station"
-                                className="cursor-pointer transition-colors max-md:hidden"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
@@ -476,8 +478,7 @@ export default function LiveRadioPlayer() {
                                 onClick={previousTrack}
                                 disabled={!hasPrevious && currentTime <= 3}
                                 title="Previous track"
-                                className="cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
@@ -490,8 +491,7 @@ export default function LiveRadioPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
                                 title="Next station"
-                                className="cursor-pointer transition-colors max-md:hidden"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                             </button>
@@ -502,8 +502,7 @@ export default function LiveRadioPlayer() {
                                 onClick={nextTrack}
                                 disabled={!hasNext}
                                 title="Next track"
-                                className="cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                             </button>

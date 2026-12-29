@@ -26,11 +26,12 @@ interface NowPlayingPillProps {
     title?: string;
     controls?: string;
     expanded?: boolean;
+    opensDialog?: boolean;
     disabled?: boolean;
     iconOnlyOnPhone?: boolean;
 }
 
-export function NowPlayingPill({ label, icon, active, onClick, title, controls, expanded, disabled, iconOnlyOnPhone = false }: NowPlayingPillProps) {
+export function NowPlayingPill({ label, icon, active, onClick, title, controls, expanded, opensDialog = false, disabled, iconOnlyOnPhone = false }: NowPlayingPillProps) {
     return (
         <button
             type="button"
@@ -39,6 +40,7 @@ export function NowPlayingPill({ label, icon, active, onClick, title, controls, 
             aria-pressed={expanded === undefined ? active : undefined}
             aria-expanded={expanded}
             aria-controls={controls}
+            aria-haspopup={opensDialog ? 'dialog' : undefined}
             disabled={disabled}
             data-active={active}
             className={`vora-pill vora-focus-fill inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium disabled:cursor-default disabled:opacity-80${iconOnlyOnPhone ? ' max-md:w-9 max-md:justify-center max-md:px-0' : ''}`}

@@ -555,7 +555,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const onDurationChange = () => setDuration(video.duration);
         const onPlay = () => {
             if (pausedBeforeStartRef.current) {
-                pausedBeforeStartRef.current = false;
                 video.pause();
                 showStopped();
                 return;
@@ -564,6 +563,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             notifyPlaybackStarted();
             wakeAudioGraph(currentMediaRef.current?.playbackContextType);
         };
+        const onCanPlay = () => { pausedBeforeStartRef.current = false; };
         const onPause = () => setIsPlaying(false);
         const onEnded = () => {
             setIsPlaying(false);
@@ -621,6 +621,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         video.addEventListener('loadedmetadata', onLoadedMetadata);
         video.addEventListener('durationchange', onDurationChange);
         video.addEventListener('play', onPlay);
+        video.addEventListener('canplay', onCanPlay);
         video.addEventListener('pause', onPause);
         video.addEventListener('ended', onEnded);
 
@@ -629,6 +630,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             video.removeEventListener('loadedmetadata', onLoadedMetadata);
             video.removeEventListener('durationchange', onDurationChange);
             video.removeEventListener('play', onPlay);
+            video.removeEventListener('canplay', onCanPlay);
             video.removeEventListener('pause', onPause);
             video.removeEventListener('ended', onEnded);
         };

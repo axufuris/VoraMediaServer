@@ -25,6 +25,7 @@ import PlayingBars from '../Music/PlayingBars';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
 
 const SYNTH_MENU_ID = 'now-playing-synth-style';
+const QUEUE_PANEL_ID = 'now-playing-queue';
 const LYRICS_FADE = 'linear-gradient(180deg, transparent 0%, black 14%, black 82%, transparent 100%)';
 
 export default function NowPlayingFullscreen() {
@@ -391,6 +392,8 @@ export default function NowPlayingFullscreen() {
                                     label="Queue"
                                     title={queueOpen ? 'Hide queue' : 'Show queue'}
                                     active={queueOpen}
+                                    expanded={queueOpen}
+                                    controls={QUEUE_PANEL_ID}
                                     onClick={() => setQueueOpen(v => !v)}
                                     icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="14" y2="18" /><polygon points="17 16 22 19 17 22 17 16" fill="currentColor" /></svg>}
                                 />
@@ -617,6 +620,8 @@ export default function NowPlayingFullscreen() {
 
             {queueOpen && (
                 <aside
+                    id={QUEUE_PANEL_ID}
+                    aria-label="Queue"
                     ref={showPlayingSongInQueue}
                     className="flex w-[340px] shrink-0 flex-col max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:bg-[var(--vora-bg-surface)]!"
                     style={{ background: 'color-mix(in srgb, var(--vora-bg-surface) 80%, transparent)', borderLeft: '1px solid var(--vora-border-subtle)' }}

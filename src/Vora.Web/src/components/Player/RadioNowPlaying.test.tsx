@@ -120,9 +120,11 @@ describe('radio now playing', () => {
         const props = renderRadio();
 
         const toggle = screen.getByRole('button', { name: 'Stations' });
-        expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        expect([toggle.getAttribute('aria-expanded'), toggle.hasAttribute('aria-pressed'), toggle.hasAttribute('aria-haspopup')]).toEqual(['false', false, false]);
         fireEvent.click(toggle);
-        expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(toggle).toHaveAttribute('aria-controls', screen.getByRole('complementary', { name: 'Stations' }).id);
+        expect(toggle.getAttribute('aria-controls')).not.toBe('');
 
         fireEvent.click(screen.getByRole('button', { name: /KEXP/ }));
 

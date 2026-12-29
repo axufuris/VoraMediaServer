@@ -28,6 +28,7 @@ interface RadioNowPlayingProps {
 }
 
 const AUDIO_PANEL_ID = 'radio-audio-settings';
+const STATIONS_PANEL_ID = 'radio-stations';
 
 const radioIcon = <svg width="96" height="96" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>;
 
@@ -100,6 +101,8 @@ export default function RadioNowPlaying({
                                         label="Stations"
                                         title={stationsOpen ? 'Hide stations' : 'Show stations'}
                                         active={stationsOpen}
+                                        expanded={stationsOpen}
+                                        controls={STATIONS_PANEL_ID}
                                         onClick={() => setStationsOpen(v => !v)}
                                         icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>}
                                     />
@@ -131,6 +134,8 @@ export default function RadioNowPlaying({
 
             {stationsOpen && (
                 <aside
+                    id={STATIONS_PANEL_ID}
+                    aria-label="Stations"
                     className="flex w-[340px] shrink-0 flex-col max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:bg-[var(--vora-bg-surface)]!"
                     style={{ background: 'color-mix(in srgb, var(--vora-bg-surface) 80%, transparent)', borderLeft: '1px solid var(--vora-border-subtle)' }}
                 >

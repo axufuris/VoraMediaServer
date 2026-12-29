@@ -39,6 +39,14 @@ function Screen({ onMinimize, withModal = false }: { onMinimize: () => void; wit
 
 afterEach(() => cleanup());
 
+describe('NowPlayingAudioPill', () => {
+    it('says it opens the Audio settings dialog it points at, as the sleep timer chip does', () => {
+        render(<NowPlayingAudioPill open={false} panelId="audio-panel" onClick={() => { }} />);
+        const pill = screen.getByRole('button', { name: 'Audio' });
+        expect([pill.getAttribute('aria-haspopup'), pill.getAttribute('aria-expanded'), pill.getAttribute('aria-controls'), pill.hasAttribute('aria-pressed')]).toEqual(['dialog', 'false', 'audio-panel', false]);
+    });
+});
+
 describe('NowPlayingAudioPanel', () => {
     it('takes focus when it opens and closes on Escape wherever focus is, handing focus to its pill', () => {
         const onMinimize = vi.fn();

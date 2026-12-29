@@ -349,7 +349,7 @@ describe('music now playing', () => {
 
             const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
             const audio = screen.getByRole('button', { name: 'Audio' });
-            expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
+            expect([chip.getAttribute('aria-haspopup'), audio.getAttribute('aria-haspopup')]).toEqual(['dialog', 'dialog']);
             expect([chip.getAttribute('aria-expanded'), audio.getAttribute('aria-expanded')]).toEqual(['false', 'false']);
             expect(audio).not.toHaveAttribute('aria-pressed');
             fireEvent.click(chip);
@@ -612,7 +612,10 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         renderScreen(player({ queue: [...others, track], queueIndex: 30 }));
 
         const queueButton = screen.getByRole('button', { name: 'Queue' });
+        expect([queueButton.getAttribute('aria-expanded'), queueButton.hasAttribute('aria-pressed'), queueButton.hasAttribute('aria-haspopup')]).toEqual(['false', false, false]);
         fireEvent.click(queueButton);
+        expect(queueButton).toHaveAttribute('aria-expanded', 'true');
+        expect(queueButton).toHaveAttribute('aria-controls', screen.getByRole('complementary', { name: 'Queue' }).id);
         const playing = screen.getByRole('button', { name: /Carousel/ });
         expect(playing).toHaveAttribute('aria-current', 'true');
         expect(scrollIntoView).toHaveBeenCalledTimes(1);

@@ -504,8 +504,7 @@ export default function LiveTvPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('prev')}
                                 title="Previous channel"
-                                className="cursor-pointer transition-colors"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
@@ -516,8 +515,7 @@ export default function LiveTvPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
                                 title="Next channel"
-                                className="cursor-pointer transition-colors"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                             </button>

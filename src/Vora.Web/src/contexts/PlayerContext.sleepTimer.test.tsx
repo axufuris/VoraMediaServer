@@ -178,7 +178,7 @@ describe('the sleep timer', () => {
         }
     });
 
-    it('pauses only the start that arrives after Pause while it loaded, so a later Play from the browser, a media key or picture-in-picture plays', async () => {
+    it('pauses every start that arrives after Pause before the stream can play, such as a station tuning in twice, so a later Play from the browser, a media key or picture-in-picture plays', async () => {
         for (const media of [film, channel, track('1'), episode, station]) {
             paused = true;
             pauses = 0;
@@ -192,7 +192,13 @@ describe('the sleep timer', () => {
 
             paused = false;
             act(() => { video.dispatchEvent(new Event('play')); });
-            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 2, false, true]);
+            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 3, true, false]);
+            expect([video.volume, video.muted]).toEqual([1, false]);
+
+            act(() => { video.dispatchEvent(new Event('canplay')); });
+            paused = false;
+            act(() => { video.dispatchEvent(new Event('play')); });
+            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 3, false, true]);
             unmount();
         }
     });

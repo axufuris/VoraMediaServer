@@ -11,7 +11,7 @@ interface NowPlayingAudioPillProps {
 }
 
 export function NowPlayingAudioPill({ open, panelId, onClick }: NowPlayingAudioPillProps) {
-    return <NowPlayingPill label="Audio" title="Audio settings" active={open} expanded={open} controls={panelId} onClick={onClick} icon={audioIcon} />;
+    return <NowPlayingPill label="Audio" title="Audio settings" active={open} expanded={open} controls={panelId} opensDialog onClick={onClick} icon={audioIcon} />;
 }
 
 interface NowPlayingAudioPanelProps {

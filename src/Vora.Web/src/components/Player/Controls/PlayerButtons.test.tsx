@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { SkipButton } from './PlayerButtons';
+import { readFileSync } from 'node:fs';
+import { CloseButton, EpisodeNavButton, FullscreenButton, MaximizeButton, PlayPauseButton, SkipButton, SubtitlesButton, VolumeControl } from './PlayerButtons';
+
+const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 
 describe('SkipButton', () => {
     it.each(['sm', 'lg'] as const)('shows how far it skips at %s size and names it', size => {
@@ -11,5 +14,41 @@ describe('SkipButton', () => {
         expect(button).toHaveTextContent('15');
         fireEvent.click(button);
         expect(onClick).toHaveBeenCalledOnce();
+    });
+});
+
+describe('player buttons on focus', () => {
+    it('fill with the accent instead of a ring, with no inline colour in the way, in the mini bars, Live TV and the video player', () => {
+        const none = () => { };
+        render(
+            <div data-vora-client="">
+                <SkipButton seconds={10} direction="back" size="sm" onClick={none} />
+                <SkipButton seconds={30} direction="forward" onClick={none} />
+                <VolumeControl value={1} onChange={none} />
+                <FullscreenButton onClick={none} />
+                <SubtitlesButton onClick={none} isActive />
+                <SubtitlesButton onClick={none} isActive={false} />
+                <MaximizeButton onClick={none} />
+                <EpisodeNavButton direction="previous" onClick={none} />
+                <EpisodeNavButton direction="next" size="sm" onClick={none} />
+                <CloseButton onClick={none} />
+                <PlayPauseButton isPlaying onClick={none} size="sm" />
+            </div>,
+        );
+
+        const pause = screen.getByRole('button', { name: 'Pause' });
+        for (const button of screen.getAllByRole('button').filter(button => button !== pause)) {
+            const name = button.getAttribute('aria-label');
+            expect([name, button.classList.contains('vora-focus-fill'), button.style.color]).toEqual([name, true, '']);
+        }
+        expect(pause).toHaveClass('vora-play-button');
+        expect([pause.style.background, pause.style.color]).toEqual(['', '']);
+        expect(tokensCss).toContain('[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {');
+        expect(tokensCss).toContain('[data-vora-client] .vora-play-button:not(:disabled):focus-visible {');
+    });
+
+    it('turns Close red on hover through a class, so focus can still fill it', () => {
+        render(<CloseButton onClick={() => { }} />);
+        expect(screen.getByRole('button', { name: 'Close player' })).toHaveClass('hover:text-[var(--vora-danger-text)]');
     });
 });
