@@ -55,7 +55,9 @@ export function useSpatialNavigation(
             // do; Up/Down still moves focus off it.
             if (ownsDirection(active, direction)) return;
 
-            const candidates = collect(root).filter(candidate => candidate.element !== active);
+            const modal = active.closest<HTMLElement>('[aria-modal="true"]');
+            const scope = modal && root.contains(modal) ? modal : root;
+            const candidates = collect(scope).filter(candidate => candidate.element !== active);
             const target = findNeighbour(active.getBoundingClientRect(), candidates, direction);
             if (!target) return;
 
