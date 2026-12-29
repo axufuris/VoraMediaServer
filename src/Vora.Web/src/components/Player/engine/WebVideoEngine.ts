@@ -116,6 +116,7 @@ export class WebVideoEngine implements PlaybackEngine {
                             : "The server didn't answer when the player asked for more of the video.");
                     } else if (data.type === HlsClass.ErrorTypes.MEDIA_ERROR && !recoveredMediaError) {
                         recoveredMediaError = true;
+                        instance.once(HlsClass.Events.MEDIA_ATTACHED, () => this.playIfWanted(video));
                         instance.recoverMediaError();
                     } else {
                         console.error('hls.js gave up:', data.details);

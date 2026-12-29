@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { CloseButton, EpisodeNavButton, FullscreenButton, MaximizeButton, PlayPauseButton, SkipButton, SubtitlesButton, VolumeControl } from './PlayerButtons';
+import { CloseButton, EpisodeNavButton, FullscreenButton, MaximizeButton, PlayPauseButton, SkipButton, SkipPromptButton, SubtitlesButton, VolumeControl } from './PlayerButtons';
 
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 
@@ -59,6 +59,22 @@ describe('player buttons on focus', () => {
         expect(on).toHaveAttribute('aria-pressed', 'true');
         expect(on.querySelector('span.bg-current')).not.toBeNull();
         expect(off.querySelector('span.bg-current')).toBeNull();
+    });
+
+    it('fills a skip prompt on focus, the accent one with the deeper mix so its focus differs from its rest', () => {
+        render(
+            <div data-vora-client="">
+                <SkipPromptButton label="Skip Intro" tone="accent" onClick={() => { }} />
+                <SkipPromptButton label="Skip commercial" tone="neutral" onClick={() => { }} />
+            </div>,
+        );
+
+        const accent = screen.getByRole('button', { name: 'Skip Intro' });
+        const neutral = screen.getByRole('button', { name: 'Skip commercial' });
+        expect([accent.classList.contains('vora-focus-fill'), accent.dataset.filled]).toEqual([true, 'true']);
+        expect([neutral.classList.contains('vora-focus-fill'), neutral.dataset.filled]).toEqual([true, undefined]);
+        for (const button of [accent, neutral]) expect([...button.classList].filter(name => name.startsWith('focus-visible:'))).toEqual([]);
+        expect(tokensCss).toContain('[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible {');
     });
 
     it('turns Close red on hover through a class, so focus can still fill it', () => {

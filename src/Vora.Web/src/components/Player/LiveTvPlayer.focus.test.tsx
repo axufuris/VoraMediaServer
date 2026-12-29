@@ -9,6 +9,7 @@ type HlsHandler = (event: string, data: { subtitleTracks: string[] }) => void;
 
 const mocks = vi.hoisted(() => ({
     hls: [] as Array<{ handlers: Map<string, HlsHandler> }>,
+    isPhone: false,
 }));
 
 vi.mock('../../utils/loadHls', () => ({
@@ -47,6 +48,7 @@ vi.mock('../../api/client', async importOriginal => ({
     profileIdForServer: () => 'profile-1',
     userIdForServer: () => 'user-1',
 }));
+vi.mock('../../hooks/useIsPhone', () => ({ useIsPhone: () => mocks.isPhone }));
 vi.mock('./useEmbeddedCaptionTracks', () => ({ useEmbeddedCaptionTracks: () => false }));
 vi.mock('./useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshift: false, canRecord: true }) }));
 vi.mock('../../dialogs', () => {
@@ -103,6 +105,7 @@ Object.defineProperty(HTMLMediaElement.prototype, 'textTracks', { configurable: 
 beforeEach(() => {
     vi.clearAllMocks();
     mocks.hls.length = 0;
+    mocks.isPhone = false;
     const now = Date.now();
     vi.mocked(iptvClientService.getPlaylists).mockResolvedValue([{ id: 'playlist-1', name: 'Antenna', channels: [channel] } as IptvPlaylistVM]);
     vi.mocked(iptvClientService.getGuide).mockResolvedValue({
@@ -153,6 +156,31 @@ describe('focus in the Live TV player', () => {
         expect(screen.getByRole('button', { name: 'Expand player' }).parentElement).toHaveClass('max-md:hidden');
         expect(screen.getByRole('button', { name: 'Pause' }).closest('.max-md\\:hidden')).toBeNull();
         expect(screen.getByRole('button', { name: 'Close player' }).closest('.max-md\\:hidden')).toBeNull();
+    });
+
+    it('gives the mini bar one Expand player stop at each width: the picture on a phone, where the chevron is hidden, and the chevron from tablet width up', async () => {
+        const inPhoneBar = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
+        for (const isPhone of [true, false]) {
+            mocks.isPhone = isPhone;
+            const context = player(true);
+            const { unmount } = renderPlayer(context);
+            await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+
+            const expand = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Expand player"]')];
+            const picture = expand.find(inPhoneBar);
+            const chevron = expand.find(button => !inPhoneBar(button));
+            if (!picture || !chevron) throw new Error('missing an Expand player button');
+            expect(picture.tagName).toBe('BUTTON');
+            expect(picture).not.toHaveClass('vora-focus-fill');
+            expect([isPhone, picture.tabIndex, picture.getAttribute('aria-hidden'), picture.title]).toEqual([isPhone, isPhone ? 0 : -1, isPhone ? null : 'true', 'Expand player']);
+            const named = screen.getAllByRole('button', { name: 'Expand player' }).filter(button => !isPhone || inPhoneBar(button));
+            expect([isPhone, named]).toEqual([isPhone, [isPhone ? picture : chevron]]);
+            for (const button of screen.getAllByRole('button').filter(button => button !== picture)) expect(fills(button)[1]).toBe(true);
+
+            fireEvent.click(picture);
+            expect(context.setMinimized).toHaveBeenCalledWith(false);
+            unmount();
+        }
     });
 
     it('starts the channel through playIfWanted once the stream is parsed, never by autoplay', async () => {

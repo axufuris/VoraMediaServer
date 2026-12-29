@@ -9,9 +9,7 @@ Sign-in is two steps and gives two JWTs, plus a refresh token for the clients th
 - **Account token** — proves who owns the account. Returned as `accessToken` from `/auth/login`, `/auth/register`, `/auth/setup` and `/auth/refresh`. The user picks a profile after it.
 - **Profile token** — bound to one profile under the account. Used for nearly every request. Obtained from `/auth/exchange-profile-token` once the user picks a profile (and enters its PIN, if it has one).
 
-The profile token carries the claims `Vora.Api/Extensions/AuthExtensions.cs` reads: `sub` (the profile id, `GetProfileId`), `accountId` (`GetAccountId`), `isAdmin` (server admin, held only by the main profile of an admin account; the `AdminOnly` policy requires `True`), and the library, rating and permission claims.
-
-**Always** use the `AuthExtensions` helpers. Never call `user.FindFirst("...")` directly.
+The profile token carries the claims `Vora.Api/Extensions/AuthExtensions.cs` reads: `sub` (the profile id, `GetProfileId`), `accountId` (`GetAccountId`), `isAdmin` (server admin, held only by the main profile of an admin account; the `AdminOnly` policy requires `True`), and the library, rating and permission claims. **Always** use the `AuthExtensions` helpers. Never call `user.FindFirst("...")` directly.
 
 ## Auth pages
 

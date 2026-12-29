@@ -136,8 +136,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const playIfWanted = useCallback((element: HTMLMediaElement) => {
         if (!isPlayingRef.current) return;
         element.play().catch((error: DOMException) => {
-            if (error.name === 'NotAllowedError' && element === videoRef.current && element.paused) showPlaying(false);
-            else if (error.name !== 'AbortError') console.error('Auto-play blocked:', error);
+            if (error.name === 'AbortError') return;
+            const stillThere = element === videoRef.current && element.paused;
+            const blocked = error.name === 'NotAllowedError';
+            if (stillThere && (blocked || (element.error !== null && element.currentSrc !== ''))) showPlaying(false);
+            if (!blocked || !stillThere) console.error(`The browser would not play the stream (${error.name}):`, error);
         });
     }, [showPlaying]);
     const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, takeBackPlayback: releaseSleepStop, endForPause } = useSleepTimerState({

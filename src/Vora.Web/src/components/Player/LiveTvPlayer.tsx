@@ -33,12 +33,14 @@ import { useEmbeddedCaptionTracks } from './useEmbeddedCaptionTracks';
 import { parseServerDate, serverTimeMs } from '../../utils/serverTime';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { liveStartRefusal } from '../../utils/liveStartError';
+import { useIsPhone } from '../../hooks/useIsPhone';
 
 export default function LiveTvPlayer() {
     const dialog = useDialog();
     const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, seek, skipForward, skipBackward, playIfWanted } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
+    const isPhone = useIsPhone();
     const timeshiftBar = useHeldSeek({ mediaKey: currentMedia?.id ?? '', currentTime, max: duration || 100, onSeek: seek });
 
     const { canTimeshift, canRecord } = useLivePermissions();
@@ -452,9 +454,8 @@ export default function LiveTvPlayer() {
         >
 
             <div
-                onClick={() => { if (isMinimized) setMinimized(false); }}
                 className={`isolate overflow-hidden bg-[var(--vora-bg-canvas)] transition-all duration-500 ease-in-out [contain:layout_paint]
-                    ${isMinimized ? 'absolute bottom-4 left-6 z-20 h-16 w-16 cursor-pointer rounded-md shadow-[var(--vora-shadow-lg)] hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3'
+                    ${isMinimized ? 'absolute bottom-4 left-6 z-20 h-16 w-16 rounded-md shadow-[var(--vora-shadow-lg)] max-md:left-3'
                         : showOverlayGuide ? 'absolute left-0 top-0 z-[9001] h-[40vh] w-1/2 lg:w-[40%]'
                             : 'absolute left-0 top-0 z-0 h-[100vh] w-full'}`}
             >
@@ -469,6 +470,18 @@ export default function LiveTvPlayer() {
                     className={`h-full w-full ${isMinimized ? 'object-cover' : 'object-contain'}`}
                 />
             </div>
+
+            {isMinimized && (
+                <button
+                    type="button"
+                    onClick={() => setMinimized(false)}
+                    tabIndex={isPhone ? undefined : -1}
+                    aria-hidden={isPhone ? undefined : true}
+                    title="Expand player"
+                    aria-label="Expand player"
+                    className="absolute bottom-4 left-6 z-30 h-16 w-16 cursor-pointer rounded-md p-0 hover:ring-2 hover:ring-[var(--vora-accent-500)] max-md:left-3"
+                />
+            )}
 
             {isVideoLoading && !isMinimized && (
                 <div className={`pointer-events-none absolute z-[9003] flex items-center justify-center transition-all duration-500 ease-in-out

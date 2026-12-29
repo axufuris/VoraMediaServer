@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LiveTvGuide from './LiveTvGuide';
@@ -195,5 +196,40 @@ describe('LiveTvGuide recording on a second server', () => {
 
         expect(screen.getByRole('button', { name: /Play channel/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Record this episode/ })).toBeNull();
+    });
+});
+
+describe('LiveTvGuide filter menus', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(START);
+        vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it('fills a Regions or Resolutions row with the accent when its checkbox has the keyboard, instead of ringing the checkbox', () => {
+        const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
+        render(<MemoryRouter><LiveTvGuide /></MemoryRouter>);
+
+        for (const [menu, rows] of [[/^Regions/, ['All regions', 'Unknown']], [/^Resolutions/, ['All resolutions', 'Unknown']]] as const) {
+            fireEvent.click(screen.getByRole('button', { name: menu }));
+            const boxes = screen.getAllByRole('checkbox');
+            expect(boxes.map(box => box.parentElement?.textContent)).toEqual(rows);
+            for (const box of boxes) {
+                const row = box.parentElement;
+                expect(row?.tagName).toBe('LABEL');
+                expect(row).toHaveClass('vora-row-interactive');
+                expect(row?.style.color).toBe('');
+            }
+            fireEvent.click(screen.getByRole('button', { name: menu }));
+            expect(screen.queryAllByRole('checkbox')).toEqual([]);
+        }
+
+        expect(tokensCss).toContain('[data-vora-client] .vora-row-interactive:has(> input:is([type="checkbox"], [type="radio"]):focus-visible) {\n    background: var(--vora-accent-500);\n    border-color: var(--vora-accent-500);\n    color: var(--vora-accent-contrast);');
+        expect(tokensCss).toContain('[data-vora-client] .vora-row-interactive > input:is([type="checkbox"], [type="radio"]):focus-visible {\n    outline: none;');
     });
 });

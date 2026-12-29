@@ -503,6 +503,17 @@
     border-color: var(--vora-accent-soft-hover);
 }
 
+[data-vora-client] .vora-row-interactive:has(> input:is([type="checkbox"], [type="radio"]):focus-visible) {
+    background: var(--vora-accent-500);
+    border-color: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-row-interactive > input:is([type="checkbox"], [type="radio"]):focus-visible {
+    outline: none;
+    accent-color: var(--vora-accent-contrast);
+}
+
 [data-vora-client] .vora-icon-button {
     transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
                 color var(--vora-duration-fast) var(--vora-ease-out);

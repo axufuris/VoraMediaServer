@@ -13,7 +13,7 @@ const hls = vi.hoisted(() => {
 
     class FakeHls {
         static instances: FakeHls[] = [];
-        static Events = { MANIFEST_PARSED: 'hlsManifestParsed', ERROR: 'hlsError' };
+        static Events = { MANIFEST_PARSED: 'hlsManifestParsed', MEDIA_ATTACHED: 'hlsMediaAttached', ERROR: 'hlsError' };
         static ErrorTypes = { NETWORK_ERROR: 'networkError', MEDIA_ERROR: 'mediaError', OTHER_ERROR: 'otherError' };
         static isSupported() { return true; }
 
@@ -34,12 +34,23 @@ const hls = vi.hoisted(() => {
             this.handlers.set(event, handler);
         }
 
+        once(event: string, handler: FakeHandler) {
+            this.handlers.set(event, (name, data) => {
+                this.handlers.delete(event);
+                handler(name, data);
+            });
+        }
+
         fail(data: FakeErrorData) {
             this.handlers.get(FakeHls.Events.ERROR)?.(FakeHls.Events.ERROR, data);
         }
 
         parseManifest() {
             this.handlers.get(FakeHls.Events.MANIFEST_PARSED)?.(FakeHls.Events.MANIFEST_PARSED, { fatal: false, type: '', details: '' });
+        }
+
+        attachAgain() {
+            this.handlers.get(FakeHls.Events.MEDIA_ATTACHED)?.(FakeHls.Events.MEDIA_ATTACHED, { fatal: false, type: '', details: '' });
         }
     }
 
@@ -221,6 +232,23 @@ describe('a stream that fails', () => {
         instance?.fail({ fatal: true, type: 'mediaError', details: 'bufferAppendError' });
         expect(instance?.destroy).toHaveBeenCalled();
         expect(events).toEqual([expect.objectContaining({ type: 'error', error: expect.objectContaining({ message: "The browser couldn't play the video." }) })]);
+    });
+
+    it('asks the player to play again once hls.js has put the video back after recovering a media error, and only then', async () => {
+        const { video, instance } = await watch({}, true);
+        instance?.parseManifest();
+        playIfWanted.mockClear();
+        instance?.attachAgain();
+        expect(playIfWanted).not.toHaveBeenCalled();
+
+        instance?.fail({ fatal: true, type: 'mediaError', details: 'bufferAppendError' });
+        expect(instance?.recoverMediaError).toHaveBeenCalledOnce();
+        expect(playIfWanted).not.toHaveBeenCalled();
+
+        instance?.attachAgain();
+        instance?.attachAgain();
+        expect(playIfWanted).toHaveBeenCalledExactlyOnceWith(video);
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
     });
 
     it('ignores a failure after the video has finished', async () => {

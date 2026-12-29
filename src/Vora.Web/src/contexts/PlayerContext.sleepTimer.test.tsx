@@ -252,6 +252,38 @@ describe('the sleep timer', () => {
         expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
     });
 
+    it('shows Play when the stream it pressed Play on has failed, and says what failed rather than that autoplay was blocked', async () => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => { });
+        const { result, video } = await play(film);
+        paused = true;
+        Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 4 }) });
+        Object.defineProperty(video, 'currentSrc', { configurable: true, get: () => 'https://example.test/film.m3u8' });
+        vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(() => Promise.reject(new DOMException('no source', 'NotSupportedError')));
+
+        act(() => result.current.player.togglePlayPause());
+        expect(result.current.player.isPlaying).toBe(false);
+        act(() => result.current.player.togglePlayPause());
+        await act(async () => { await Promise.resolve(); });
+
+        expect(result.current.player.isPlaying).toBe(false);
+        expect(errors).toHaveBeenCalledWith(expect.stringContaining('NotSupportedError'), expect.any(DOMException));
+        expect(errors.mock.calls.flat().some(argument => String(argument).includes('Auto-play'))).toBe(false);
+    });
+
+    it('keeps the wish to play when play() fails while the stream address is still being worked out', async () => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => { });
+        const { result, video } = await play(film);
+        paused = true;
+        Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 4 }) });
+        Object.defineProperty(video, 'currentSrc', { configurable: true, get: () => '' });
+        vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(() => Promise.reject(new DOMException('no source', 'NotSupportedError')));
+
+        await act(async () => result.current.player.playIfWanted(video));
+
+        expect(result.current.player.isPlaying).toBe(true);
+        expect(errors).toHaveBeenCalledOnce();
+    });
+
     it('plays a later Play from the browser after Pause on a film whose start was blocked once it had loaded', async () => {
         paused = true;
         const { result, video } = mount();

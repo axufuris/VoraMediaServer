@@ -489,13 +489,13 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                                     className="absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
                                     style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
                                 >
-                                    <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                    <label className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                         <input type="checkbox" checked={prefs.regions.length === 0} onChange={() => updatePrefs({ ...prefs, regions: [] })} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                         All regions
                                     </label>
                                     <div style={{ height: 1, background: 'var(--vora-border-subtle)', margin: '4px 0' }} />
                                     {regions.map(r => (
-                                        <label key={r} className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                        <label key={r} className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                             <input type="checkbox" checked={prefs.regions.includes(r)} onChange={() => toggleArrayItem(r, prefs.regions, 'regions')} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                             {r}
                                         </label>
@@ -523,13 +523,13 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                                     className="absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
                                     style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
                                 >
-                                    <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                    <label className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                         <input type="checkbox" checked={prefs.resolutions.length === 0} onChange={() => updatePrefs({ ...prefs, resolutions: [] })} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                         All resolutions
                                     </label>
                                     <div style={{ height: 1, background: 'var(--vora-border-subtle)', margin: '4px 0' }} />
                                     {resolutions.map(r => (
-                                        <label key={r} className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                        <label key={r} className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                             <input type="checkbox" checked={prefs.resolutions.includes(r)} onChange={() => toggleArrayItem(r, prefs.resolutions, 'resolutions')} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                             {r}
                                         </label>
