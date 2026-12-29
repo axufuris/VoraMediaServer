@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import LiveRadioPlayer from './LiveRadioPlayer';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 import { serverVault, type VoraServer } from '../../utils/serverVault';
@@ -39,7 +39,7 @@ vi.mock('../../contexts/usePlayer', () => ({
     usePlayerTime: () => ({ currentTime: 0, duration: 0 }),
 }));
 
-let sleep: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: () => { }, cancelSleepTimer: () => { } };
+let sleep: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: () => { }, cancelSleepTimer: () => { } };
 const withSleepTimer = ({ children }: { children: ReactNode }) => <SleepTimerContext.Provider value={sleep}>{children}</SleepTimerContext.Provider>;
 
 const server = (id: string, name: string): VoraServer =>
@@ -200,14 +200,14 @@ describe('LiveRadioPlayer audio element', () => {
 
 describe('LiveRadioPlayer mini bar', () => {
     afterEach(() => {
-        sleep = { ...sleep, sleepTimer: null };
+        sleep = { ...sleep, sleepTimer: null, stopping: false };
     });
 
     it('shows no sleep badge without a timer', () => {
         mocks.media = episodeFrom('home');
         render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
-        expect(screen.queryByRole('timer', { name: 'Sleep timer' })).toBeNull();
+        expect(screen.queryByRole('timer')).toBeNull();
     });
 
     it('shows the time left as a moon badge, and End of episode for a podcast stopping after this one', () => {
@@ -215,10 +215,18 @@ describe('LiveRadioPlayer mini bar', () => {
         sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() + 15 * 60_000 } };
         const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
-        expect(screen.getByRole('timer', { name: 'Sleep timer' })).toHaveTextContent('15:00');
+        const badge = screen.getByRole('timer');
+        expect(badge).toHaveTextContent('Sleep timer 15:00');
+        expect(badge).not.toHaveAttribute('aria-label');
+        expect(within(badge).getByText('Sleep timer')).toHaveClass('sr-only');
 
         sleep = { ...sleep, sleepTimer: { kind: 'endOfTrack' } };
         rerender(<LiveRadioPlayer />);
-        expect(screen.getByRole('timer', { name: 'Sleep timer' })).toHaveTextContent('End of episode');
+        expect(screen.getByRole('timer')).toHaveTextContent('End of episode');
+
+        sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() }, stopping: true };
+        rerender(<LiveRadioPlayer />);
+        expect(screen.getByRole('timer')).toHaveTextContent('Stopping…');
+        expect(screen.getByRole('timer')).not.toHaveTextContent('0:00');
     });
 });

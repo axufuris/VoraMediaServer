@@ -47,6 +47,8 @@ export const eqPresetStore = {
     }
 };
 
+export const clampSleepMinutes = (minutes: number): number => Math.max(1, Math.min(240, Math.round(minutes)));
+
 export const sleepTimerStore = {
     get: (): number => {
         try {
@@ -55,7 +57,7 @@ export const sleepTimerStore = {
         } catch { return DEFAULT_SLEEP_MINUTES; }
     },
     set: (minutes: number): void => {
-        try { localStorage.setItem(SLEEP_MINUTES_KEY, String(Math.max(1, Math.min(240, Math.round(minutes))))); } catch { return; }
+        try { localStorage.setItem(SLEEP_MINUTES_KEY, String(clampSleepMinutes(minutes))); } catch { return; }
     }
 };
 

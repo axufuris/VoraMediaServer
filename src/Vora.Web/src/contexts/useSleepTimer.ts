@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { sleepTimerStore } from '../utils/audioQuality';
+import { clampSleepMinutes, sleepTimerStore } from '../utils/audioQuality';
 
 export const SLEEP_TIMER_MINUTES = [5, 15, 30, 45, 60, 90] as const;
 export const SLEEP_FADE_MS = 10_000;
@@ -11,6 +11,8 @@ const SLEEP_CONTEXTS = new Set(['Music', 'Podcast', 'LiveRadio']);
 export const takesSleepTimer = (playbackContextType: string | undefined): boolean =>
     playbackContextType !== undefined && SLEEP_CONTEXTS.has(playbackContextType);
 
+export const endsByItself = (playbackContextType: string | undefined): boolean => playbackContextType !== 'LiveRadio';
+
 export type SleepTimerChoice = number | 'endOfTrack';
 
 export type SleepTimer =
@@ -19,6 +21,7 @@ export type SleepTimer =
 
 export interface SleepTimerContextType {
     sleepTimer: SleepTimer | null;
+    stopping: boolean;
     lastMinutes: number;
     startSleepTimer: (choice: SleepTimerChoice) => void;
     cancelSleepTimer: () => void;
@@ -34,14 +37,16 @@ export const useSleepTimer = (): SleepTimerContextType => {
 
 interface Args {
     active: boolean;
+    canEndAtTrackEnd: boolean;
     isRunning: () => boolean;
     wantsToPlay: () => boolean;
     pause: () => void;
     setLevel: (level: number) => void;
 }
 
-export function useSleepTimerState({ active, isRunning, wantsToPlay, pause, setLevel }: Args) {
+export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsToPlay, pause, setLevel }: Args) {
     const [sleepTimer, setSleepTimer] = useState<SleepTimer | null>(null);
+    const [stopping, setStopping] = useState(false);
     const [lastMinutes, setLastMinutes] = useState(() => sleepTimerStore.get());
     const stopsAtTrackEndRef = useRef(false);
     useEffect(() => { stopsAtTrackEndRef.current = sleepTimer?.kind === 'endOfTrack'; }, [sleepTimer]);
@@ -72,6 +77,7 @@ export function useSleepTimerState({ active, isRunning, wantsToPlay, pause, setL
 
     const finish = useCallback(() => {
         stopActivity();
+        setStopping(false);
         setSleepTimer(null);
     }, [stopActivity]);
 
@@ -92,18 +98,19 @@ export function useSleepTimerState({ active, isRunning, wantsToPlay, pause, setL
 
     const fadeOut = useCallback(() => {
         if (fadeRef.current !== null || waitRef.current !== null) return;
+        setStopping(true);
         if (!isRunning()) {
             stopPlayback();
             return;
         }
-        let step = 0;
+        const startedAt = Date.now();
         fadeRef.current = window.setInterval(() => {
-            step += 1;
-            if (step >= SLEEP_FADE_STEPS) {
+            const elapsed = Date.now() - startedAt;
+            if (elapsed >= SLEEP_FADE_MS) {
                 stopPlayback();
                 return;
             }
-            applyLevel(1 - step / SLEEP_FADE_STEPS);
+            applyLevel(1 - elapsed / SLEEP_FADE_MS);
         }, SLEEP_FADE_MS / SLEEP_FADE_STEPS);
     }, [isRunning, stopPlayback, applyLevel]);
 
@@ -113,18 +120,28 @@ export function useSleepTimerState({ active, isRunning, wantsToPlay, pause, setL
         finish();
     }, [pause, finish]);
 
+    const releasePendingStop = useCallback(() => {
+        if (waitRef.current !== null) finish();
+    }, [finish]);
+
     const startSleepTimer = useCallback((choice: SleepTimerChoice) => {
         stopActivity();
+        setStopping(false);
         if (choice === 'endOfTrack') {
             setSleepTimer({ kind: 'endOfTrack' });
             return;
         }
-        sleepTimerStore.set(choice);
-        setLastMinutes(sleepTimerStore.get());
-        setSleepTimer({ kind: 'duration', minutes: choice, endsAt: Date.now() + choice * 60_000 });
+        const minutes = clampSleepMinutes(choice);
+        sleepTimerStore.set(minutes);
+        setLastMinutes(minutes);
+        setSleepTimer({ kind: 'duration', minutes, endsAt: Date.now() + minutes * 60_000 });
     }, [stopActivity]);
 
-    if (!active && sleepTimer) setSleepTimer(null);
+    const dropped = sleepTimer !== null && (!active || (sleepTimer.kind === 'endOfTrack' && !canEndAtTrackEnd));
+    if (dropped) {
+        setSleepTimer(null);
+        setStopping(false);
+    }
 
     useEffect(() => {
         if (!active) stopActivity();
@@ -139,8 +156,8 @@ export function useSleepTimerState({ active, isRunning, wantsToPlay, pause, setL
     }, [sleepTimer, fadeOut]);
 
     const context = useMemo<SleepTimerContextType>(
-        () => ({ sleepTimer, lastMinutes, startSleepTimer, cancelSleepTimer: finish }),
-        [sleepTimer, lastMinutes, startSleepTimer, finish],
+        () => ({ sleepTimer, stopping, lastMinutes, startSleepTimer, cancelSleepTimer: finish }),
+        [sleepTimer, stopping, lastMinutes, startSleepTimer, finish],
     );
 
     return {
@@ -149,5 +166,6 @@ export function useSleepTimerState({ active, isRunning, wantsToPlay, pause, setL
         stopsAtTrackEndRef,
         cancelSleepTimer: finish,
         notifyPlaybackStarted,
+        releasePendingStop,
     };
 }

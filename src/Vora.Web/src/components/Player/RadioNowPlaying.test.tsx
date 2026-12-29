@@ -5,7 +5,7 @@ import type { IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
 
-const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const channel = (id: string, name: string): IptvChannelVM => ({
     id,
@@ -164,6 +164,9 @@ describe('radio now playing', () => {
         const startSleepTimer = vi.fn();
         renderRadio({}, { ...noSleepTimer, startSleepTimer });
 
+        for (const name of ['Stations', 'Audio']) {
+            expect(screen.getByRole('button', { name })).toHaveClass('vora-focus-fill');
+        }
         fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
         expect(document.getElementById('radio-audio-settings')).not.toBeNull();
         const picker = screen.getByRole('group', { name: 'Sleep timer' });

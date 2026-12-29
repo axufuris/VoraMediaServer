@@ -6,7 +6,7 @@ import PodcastNowPlaying from './PodcastNowPlaying';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
 
-const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const episode: PlayableMedia = {
     id: 'sodder',
@@ -37,7 +37,10 @@ const renderPodcast = (overrides: Partial<Parameters<typeof PodcastNowPlaying>[0
 };
 
 describe('podcast now playing', () => {
-    afterEach(() => localStorage.clear());
+    afterEach(() => {
+        localStorage.clear();
+        vi.restoreAllMocks();
+    });
 
     it('shows the episode and its show', () => {
         renderPodcast();
@@ -168,6 +171,7 @@ describe('podcast now playing', () => {
         const startSleepTimer = vi.fn();
         renderPodcast({}, { ...noSleepTimer, lastMinutes: 60, startSleepTimer });
         expect(screen.queryByRole('group', { name: 'Sleep timer' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Audio' })).toHaveClass('vora-focus-fill');
 
         fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
         const panel = document.getElementById('podcast-audio-settings');
@@ -232,6 +236,5 @@ describe('podcast now playing', () => {
         audio.focus();
         fireEvent.keyDown(audio, { key: 'ArrowUp' });
         expect(cancel).toHaveFocus();
-        vi.restoreAllMocks();
     });
 });

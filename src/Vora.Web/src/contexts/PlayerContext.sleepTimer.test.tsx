@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { PlayerProvider } from './PlayerContext';
 import { usePlayer, type PlayableMedia } from './usePlayer';
 import { SLEEP_FADE_MS, SLEEP_FADE_STEPS, SLEEP_WAIT_FOR_NEXT_MS, useSleepTimer } from './useSleepTimer';
+import { crossfadeStore } from '../utils/audioQuality';
 
 const resolved = () => Promise.resolve(undefined);
 
@@ -84,6 +85,7 @@ describe('the sleep timer', () => {
     it('fades the music out over ten seconds, then pauses it, keeps the queue and puts the volume back', async () => {
         const { result, video } = await playTwoSongs();
         act(() => result.current.sleep.startSleepTimer(5));
+        expect(result.current.sleep.stopping).toBe(false);
 
         advance(5 * MINUTE);
         expect(result.current.player.isPlaying).toBe(true);
@@ -91,6 +93,7 @@ describe('the sleep timer', () => {
 
         advance(STEP_MS);
         expect(video.volume).toBeCloseTo(1 - 1 / SLEEP_FADE_STEPS);
+        expect(result.current.sleep.stopping).toBe(true);
 
         advance(SLEEP_FADE_MS / 2 - STEP_MS);
         expect(video.volume).toBeCloseTo(0.5);
@@ -106,6 +109,7 @@ describe('the sleep timer', () => {
         expect(result.current.player.isPlaying).toBe(false);
         expect(video.volume).toBe(1);
         expect(result.current.sleep.sleepTimer).toBeNull();
+        expect(result.current.sleep.stopping).toBe(false);
         expect(result.current.player.queue).toHaveLength(2);
         expect(result.current.player.currentMedia?.id).toBe('1');
     });
@@ -202,6 +206,103 @@ describe('the sleep timer', () => {
         expect(video.volume).toBe(1);
     });
 
+    it('fades by the time that has passed, so a throttled tab still stops on time', async () => {
+        const { result, video } = await playTwoSongs();
+        act(() => result.current.sleep.startSleepTimer(5));
+        advance(5 * MINUTE);
+
+        act(() => { vi.setSystemTime(Date.now() + SLEEP_FADE_MS * 0.75); });
+        advance(STEP_MS);
+        expect(video.volume).toBeCloseTo(0.25 - 1 / SLEEP_FADE_STEPS);
+
+        act(() => { vi.setSystemTime(Date.now() + SLEEP_FADE_MS); });
+        advance(STEP_MS);
+        expect(pauses).toBe(1);
+        expect(video.volume).toBe(1);
+    });
+
+    describe('while it waits for the next song to start', () => {
+        const waiting = async () => {
+            const mounted = await playTwoSongs(3);
+            act(() => mounted.result.current.sleep.startSleepTimer(5));
+            paused = true;
+            advance(5 * MINUTE);
+            expect(mounted.video.volume).toBe(0);
+            expect(mounted.result.current.sleep.stopping).toBe(true);
+            return mounted;
+        };
+
+        const startsAgain = (video: HTMLVideoElement) => {
+            paused = false;
+            act(() => { video.dispatchEvent(new Event('play')); });
+        };
+
+        it('lets Next play the song the listener asked for, at full volume', async () => {
+            const { result, video } = await waiting();
+            await act(async () => result.current.player.nextTrack());
+            expect(result.current.sleep.sleepTimer).toBeNull();
+            expect(result.current.sleep.stopping).toBe(false);
+            expect(video.volume).toBe(1);
+
+            startsAgain(video);
+            expect(pauses).toBe(0);
+            expect(result.current.player.isPlaying).toBe(true);
+            expect(result.current.player.currentMedia?.id).toBe('2');
+        });
+
+        it('lets Previous and a queue row play too', async () => {
+            for (const pick of ['previous', 'row'] as const) {
+                pauses = 0;
+                const { result, video, unmount } = await waiting();
+                await act(async () => {
+                    if (pick === 'previous') result.current.player.previousTrack();
+                    else result.current.player.jumpToQueueIndex(2);
+                });
+                expect(result.current.sleep.sleepTimer).toBeNull();
+                expect(video.volume).toBe(1);
+
+                startsAgain(video);
+                expect(pauses).toBe(0);
+                unmount();
+            }
+        });
+
+        it('takes the slider as a wish to keep listening', async () => {
+            const { result, video } = await waiting();
+            act(() => result.current.player.setVolume(0.7));
+            expect(result.current.sleep.sleepTimer).toBeNull();
+            expect(video.volume).toBeCloseTo(0.7);
+
+            startsAgain(video);
+            expect(pauses).toBe(0);
+            expect(video.volume).toBeCloseTo(0.7);
+        });
+
+        it('lets Play or Pause end the timer and do what was pressed', async () => {
+            const { result, video } = await waiting();
+            act(() => result.current.player.togglePlayPause());
+            expect(result.current.sleep.sleepTimer).toBeNull();
+            expect(video.volume).toBe(1);
+            expect(pauses).toBe(1);
+            expect(result.current.player.isPlaying).toBe(false);
+
+            act(() => result.current.player.togglePlayPause());
+            startsAgain(video);
+            expect(pauses).toBe(1);
+            expect(result.current.player.isPlaying).toBe(true);
+        });
+
+        it('lets a new album play', async () => {
+            const { result, video } = await waiting();
+            await act(async () => result.current.player.playQueue([track('9')], 0));
+            expect(result.current.sleep.sleepTimer).toBeNull();
+
+            startsAgain(video);
+            expect(pauses).toBe(0);
+            expect(result.current.player.currentMedia?.id).toBe('9');
+        });
+    });
+
     it('gives up waiting for a next song that never starts and puts the volume back', async () => {
         const { result, video } = await playTwoSongs();
         act(() => result.current.sleep.startSleepTimer(5));
@@ -255,6 +356,58 @@ describe('the sleep timer', () => {
         expect(result.current.player.currentMedia?.id).toBe('2');
     });
 
+    it('stops at the end of a repeated song instead of playing it again', async () => {
+        const { result, video } = await playTwoSongs();
+        act(() => { result.current.player.cycleRepeatMode(); result.current.player.cycleRepeatMode(); });
+        expect(result.current.player.repeatMode).toBe('one');
+        const plays = vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
+        act(() => result.current.sleep.startSleepTimer('endOfTrack'));
+
+        await act(async () => { video.dispatchEvent(new Event('ended')); });
+        expect(result.current.sleep.sleepTimer).toBeNull();
+        expect(result.current.player.currentMedia?.id).toBe('1');
+        expect(vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length).toBe(plays);
+    });
+
+    it('ends quietly on the last song of the queue', async () => {
+        const { result, video } = await playTwoSongs(1);
+        act(() => result.current.sleep.startSleepTimer('endOfTrack'));
+
+        await act(async () => { video.dispatchEvent(new Event('ended')); });
+        expect(result.current.sleep.sleepTimer).toBeNull();
+        expect(result.current.player.currentMedia?.id).toBe('1');
+        expect(result.current.player.isPlaying).toBe(false);
+    });
+
+    it('keeps fading on a new player element that takes over during the fade', async () => {
+        const { result, video } = await playTwoSongs(3);
+        act(() => result.current.sleep.startSleepTimer(5));
+        advance(5 * MINUTE + SLEEP_FADE_MS / 2);
+        expect(video.volume).toBeCloseTo(0.5);
+
+        const next = document.createElement('video');
+        result.current.player.videoRef.current = next;
+        await act(async () => result.current.player.nextTrack());
+        expect(next.volume).toBeCloseTo(0.5);
+        act(() => { next.dispatchEvent(new Event('play')); });
+
+        advance(SLEEP_FADE_MS / 2);
+        expect(pauses).toBe(1);
+        expect(next.volume).toBe(1);
+        expect(result.current.sleep.sleepTimer).toBeNull();
+    });
+
+    it('drops End of track when a station starts, since a station never ends', async () => {
+        const { result } = await playTwoSongs();
+        act(() => result.current.sleep.startSleepTimer('endOfTrack'));
+        await act(async () => result.current.player.playMedia(station));
+        expect(result.current.player.currentMedia?.id).toBe('kexp');
+        expect(result.current.sleep.sleepTimer).toBeNull();
+
+        act(() => result.current.sleep.startSleepTimer(15));
+        expect(result.current.sleep.sleepTimer?.kind).toBe('duration');
+    });
+
     it('fades out and pauses a podcast episode and a radio station too', async () => {
         for (const media of [episode, station]) {
             paused = false;
@@ -298,6 +451,16 @@ describe('the sleep timer', () => {
         expect(second.result.current.sleep.lastMinutes).toBe(45);
     });
 
+    it('lights the minutes picked even when they cannot be saved, kept within 1 to 240', () => {
+        const { result } = mount();
+        act(() => result.current.sleep.startSleepTimer(500));
+        expect(result.current.sleep.lastMinutes).toBe(240);
+
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+        act(() => result.current.sleep.startSleepTimer(45));
+        expect(result.current.sleep.lastMinutes).toBe(45);
+    });
+
     it('is dropped when the player closes or a film starts, and leaves the volume as it was', async () => {
         const { result, video } = await playTwoSongs();
         act(() => result.current.sleep.startSleepTimer(5));
@@ -310,5 +473,127 @@ describe('the sleep timer', () => {
         act(() => result.current.sleep.startSleepTimer('endOfTrack'));
         await act(() => result.current.player.closePlayer());
         expect(result.current.sleep.sleepTimer).toBeNull();
+    });
+});
+
+class FakeNode {
+    connected: FakeNode[] = [];
+    connect(target: FakeNode) { this.connected.push(target); return target; }
+    disconnect() { this.connected = []; }
+}
+
+class FakeParam {
+    value = 1;
+    cancels = 0;
+    ramps: number[] = [];
+    cancelScheduledValues() { this.cancels += 1; }
+    setValueAtTime(value: number) { this.value = value; }
+    linearRampToValueAtTime(value: number) { this.ramps.push(value); }
+}
+
+class FakeGain extends FakeNode {
+    gain = new FakeParam();
+}
+
+const graph = { gains: [] as FakeGain[] };
+
+class FakeAudioContext {
+    state = 'running';
+    currentTime = 0;
+    destination = new FakeNode();
+    createGain() {
+        const gain = new FakeGain();
+        graph.gains.push(gain);
+        return gain;
+    }
+    createAnalyser() { return Object.assign(new FakeNode(), { fftSize: 0, smoothingTimeConstant: 0 }); }
+    createBiquadFilter() { return Object.assign(new FakeNode(), { type: '', frequency: new FakeParam(), gain: new FakeParam(), Q: new FakeParam() }); }
+    createMediaElementSource(element: HTMLMediaElement) { return Object.assign(new FakeNode(), { mediaElement: element }); }
+    resume() { return Promise.resolve(); }
+}
+
+describe('the sleep timer with music in the Web Audio graph', () => {
+    let position = 0;
+
+    beforeEach(() => {
+        graph.gains = [];
+        position = 0;
+        vi.stubGlobal('AudioContext', FakeAudioContext);
+        vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockImplementation(() => 200);
+        vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => position);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    const crossfadeGain = () => graph.gains[0];
+    const sleepGain = () => graph.gains[1];
+
+    const at = (video: HTMLVideoElement, seconds: number) => {
+        position = seconds;
+        act(() => { video.dispatchEvent(new Event('timeupdate')); });
+    };
+
+    it('fades its own gain, leaving the element volume, which iOS Safari ignores, and the crossfade gain alone', async () => {
+        crossfadeStore.set(5);
+        const { result, video } = await playTwoSongs();
+        act(() => { video.dispatchEvent(new Event('durationchange')); });
+        expect(graph.gains).toHaveLength(2);
+        expect(crossfadeGain().connected).toContain(sleepGain());
+        act(() => result.current.sleep.startSleepTimer(5));
+
+        advance(5 * MINUTE + SLEEP_FADE_MS / 2);
+        expect(sleepGain().gain.value).toBeCloseTo(0.5);
+        expect(video.volume).toBe(1);
+
+        at(video, 30);
+        expect(crossfadeGain().gain.value).toBe(1);
+        expect(sleepGain().gain.value).toBeCloseTo(0.5);
+
+        act(() => { window.dispatchEvent(new Event('audio-eq-changed')); });
+        expect(sleepGain().gain.value).toBeCloseTo(0.5);
+        expect(crossfadeGain().connected).toContain(sleepGain());
+
+        act(() => result.current.player.setVolume(0.6));
+        expect(video.volume).toBeCloseTo(0.6);
+        expect(sleepGain().gain.value).toBeCloseTo(0.5);
+
+        advance(SLEEP_FADE_MS / 2);
+        expect(pauses).toBe(1);
+        expect(sleepGain().gain.value).toBe(1);
+        expect(video.volume).toBeCloseTo(0.6);
+    });
+
+    it('lets a crossfade already fading the song out finish when End of track is picked, then puts the gain back', async () => {
+        crossfadeStore.set(5);
+        const { result, video } = await playTwoSongs();
+        act(() => { video.dispatchEvent(new Event('durationchange')); });
+
+        at(video, 197);
+        expect(crossfadeGain().gain.ramps).toContain(0.01);
+        const cancels = crossfadeGain().gain.cancels;
+        crossfadeGain().gain.value = 0.4;
+
+        act(() => result.current.sleep.startSleepTimer('endOfTrack'));
+        at(video, 198);
+        expect(crossfadeGain().gain.cancels).toBe(cancels);
+        expect(crossfadeGain().gain.value).toBe(0.4);
+
+        await act(async () => { video.dispatchEvent(new Event('ended')); });
+        expect(result.current.sleep.sleepTimer).toBeNull();
+        expect(result.current.player.currentMedia?.id).toBe('1');
+        expect(crossfadeGain().gain.value).toBe(1);
+        expect(crossfadeGain().gain.cancels).toBeGreaterThan(cancels);
+    });
+
+    it('starts no crossfade into the next song when it will stop at the end of this one', async () => {
+        crossfadeStore.set(5);
+        const { result, video } = await playTwoSongs();
+        act(() => { video.dispatchEvent(new Event('durationchange')); });
+        act(() => result.current.sleep.startSleepTimer('endOfTrack'));
+
+        at(video, 197);
+        expect(crossfadeGain().gain.ramps).not.toContain(0.01);
     });
 });

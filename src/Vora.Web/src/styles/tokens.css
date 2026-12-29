@@ -562,13 +562,6 @@
     color: var(--vora-accent-text);
 }
 
-[data-vora-client] .vora-pill.vora-focus-fill:focus-visible {
-    outline: none;
-    background: var(--vora-accent-500);
-    border-color: var(--vora-accent-500);
-    color: var(--vora-accent-contrast);
-}
-
 [data-vora-client] .vora-split-pill {
     display: inline-flex;
     align-items: stretch;
@@ -600,9 +593,21 @@
 }
 
 [data-vora-client] .vora-split-pill > button:hover,
-[data-vora-client] .vora-split-pill > button:focus-visible,
 [data-vora-client] .vora-split-pill > button[aria-expanded="true"] {
     background: var(--vora-accent-soft);
+}
+
+[data-vora-client] .vora-split-pill > button:focus-visible {
+    outline: none;
+    background: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-focus-fill:focus-visible {
+    outline: none;
+    background: var(--vora-accent-500);
+    border-color: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
 }
 
 [data-vora-client] .vora-split-pill-divider {

@@ -621,7 +621,7 @@ export default function NowPlayingFullscreen() {
                     <div className="flex shrink-0 items-center justify-between gap-2 px-5 py-3" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>
                         <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Queue · {queue.length}</span>
                         {queuedSongIds.length > 0 && (
-                            <button type="button" onClick={saveQueue} className="vora-pill cursor-pointer rounded-full px-3 py-1 text-xs font-semibold">
+                            <button type="button" onClick={saveQueue} className="vora-pill vora-focus-fill cursor-pointer rounded-full px-3 py-1 text-xs font-semibold">
                                 Save as playlist
                             </button>
                         )}

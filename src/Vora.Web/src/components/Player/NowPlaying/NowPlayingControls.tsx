@@ -38,7 +38,7 @@ export function NowPlayingPill({ label, icon, active, onClick, title, controls, 
             aria-controls={controls}
             disabled={disabled}
             data-active={active}
-            className="vora-pill inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium disabled:cursor-default disabled:opacity-80"
+            className="vora-pill vora-focus-fill inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium disabled:cursor-default disabled:opacity-80"
         >
             {icon}
             {label}

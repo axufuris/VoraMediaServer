@@ -1,7 +1,7 @@
 import { useEffect, useRef, type FocusEvent } from 'react';
 import { SLEEP_TIMER_MINUTES, useSleepTimer } from '../../../contexts/useSleepTimer';
 import { SleepTimeLeft } from './SleepTimerChip';
-import { afterTrackLabel, endOfCurrentTrackLabel, type SleepTimerUnit } from './sleepTimerLabels';
+import { STOPPING_LABEL, afterTrackLabel, endOfCurrentTrackLabel, type SleepTimerUnit } from './sleepTimerLabels';
 
 const optionClass = 'vora-pill vora-focus-fill cursor-pointer rounded-md px-1 py-2 text-xs font-medium';
 
@@ -11,7 +11,7 @@ interface SleepTimerPickerProps {
 }
 
 export default function SleepTimerPicker({ unit = 'track', offerEndOfTrack = true }: SleepTimerPickerProps) {
-    const { sleepTimer, lastMinutes, startSleepTimer, cancelSleepTimer } = useSleepTimer();
+    const { sleepTimer, stopping, lastMinutes, startSleepTimer, cancelSleepTimer } = useSleepTimer();
     const groupRef = useRef<HTMLDivElement>(null);
     const holdsFocusRef = useRef(false);
     const running = sleepTimer !== null;
@@ -40,7 +40,7 @@ export default function SleepTimerPicker({ unit = 'track', offerEndOfTrack = tru
                     style={{ background: 'var(--vora-accent-soft)', border: '1px solid var(--vora-accent-soft-hover)' }}
                 >
                     <span className="min-w-0 flex-1 text-sm font-semibold" style={{ color: 'var(--vora-accent-text)' }}>
-                        {sleepTimer.kind === 'endOfTrack' ? afterTrackLabel(unit) : <>Sleep in <SleepTimeLeft endsAt={sleepTimer.endsAt} /></>}
+                        {stopping ? STOPPING_LABEL : sleepTimer.kind === 'endOfTrack' ? afterTrackLabel(unit) : <>Sleep in <SleepTimeLeft endsAt={sleepTimer.endsAt} /></>}
                     </span>
                     <button
                         type="button"
@@ -54,6 +54,7 @@ export default function SleepTimerPicker({ unit = 'track', offerEndOfTrack = tru
                 </div>
             ) : (
                 <>
+                    <p className="mb-2 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Stop playback after the picked duration.</p>
                     <div className="grid grid-cols-6 gap-1.5">
                         {SLEEP_TIMER_MINUTES.map(minutes => (
                             <button
@@ -78,7 +79,6 @@ export default function SleepTimerPicker({ unit = 'track', offerEndOfTrack = tru
                             {endOfCurrentTrackLabel(unit)}
                         </button>
                     )}
-                    <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Stop playback after the picked duration.</p>
                 </>
             )}
         </div>
