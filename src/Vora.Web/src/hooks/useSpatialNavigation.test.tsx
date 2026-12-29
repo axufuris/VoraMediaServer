@@ -23,7 +23,7 @@ const placeInARow = () => {
         Object.defineProperty(button, 'offsetWidth', { value: 60, configurable: true });
     });
 };
-
+
 function PlayerWithModal() {
     const ref = useRef<HTMLDivElement>(null);
     useSpatialNavigation(ref, true);
