@@ -82,6 +82,7 @@ const episode: PlayableMedia = {
 
 function fakeEngine(kind: 'web' | 'desktop', switchesLocally: boolean) {
     const events = new EngineEventHub();
+    const playback = { position: 0, duration: 2700, paused: false, waiting: false };
     const engine: PlaybackEngine = {
         kind,
         load: vi.fn(() => Promise.resolve()),
@@ -93,9 +94,10 @@ function fakeEngine(kind: 'web' | 'desktop', switchesLocally: boolean) {
         setChromeState: vi.fn(),
         setScrubSprite: vi.fn(),
         read: () => ({ engine: kind, droppedFrames: null, totalFrames: null, bufferedSeconds: null, bandwidthKbps: null }),
+        snapshot: () => ({ ...playback }),
         on: handler => events.add(handler),
     };
-    return { engine, events };
+    return { engine, events, playback };
 }
 
 interface PlayerState {
@@ -253,10 +255,15 @@ describe('the playback controller', () => {
         expect(state.player.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'episode-2', sessionId: 'session-2', startPosition: 0 }));
     });
 
-    it('tells the server the video was paused when Play Next is picked while paused', async () => {
-        const { engine } = fakeEngine('desktop', true);
+    it.each([
+        { kind: 'desktop' as const, paused: true, waiting: false },
+        { kind: 'desktop' as const, paused: false, waiting: true },
+        { kind: 'web' as const, paused: false, waiting: true },
+    ])('tells the server the video was not playing when Play Next is picked while it was paused or waiting: %o', async ({ kind, paused, waiting }) => {
+        const { engine, playback } = fakeEngine(kind, true);
+        playback.paused = paused;
+        playback.waiting = waiting;
         const state = playerState(episode);
-        state.player.isPlaying = false;
         vi.mocked(streamingService.startSession).mockResolvedValue({
             sessionId: 'session-2', streamUrl: '/api/streaming/play/session-2?t=signed', videoTrackId: 'video-2', audioTrackId: 'audio-2',
             subtitleTrackId: null, strategy: 'DirectPlay', videoStrategy: 'DirectPlay', audioStrategy: 'DirectPlay', subtitleStrategy: null,

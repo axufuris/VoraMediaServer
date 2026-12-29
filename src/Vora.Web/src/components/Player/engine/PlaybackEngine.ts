@@ -35,6 +35,23 @@ export interface EngineSnapshot {
     position: number;
     duration: number;
     paused: boolean;
+    waiting: boolean;
+}
+
+const HAVE_FUTURE_DATA = 3;
+
+export function mediaElementSnapshot(media: HTMLMediaElement | null): EngineSnapshot {
+    if (!media) return { position: 0, duration: 0, paused: true, waiting: false };
+    return {
+        position: media.currentTime || 0,
+        duration: media.duration || 0,
+        paused: media.paused,
+        waiting: media.seeking || media.readyState < HAVE_FUTURE_DATA,
+    };
+}
+
+export function pingsPaused(playback: EngineSnapshot): boolean {
+    return playback.paused || playback.waiting;
 }
 
 export interface EngineReading {
@@ -67,6 +84,7 @@ export interface PlaybackEngine {
     setChromeState(state: PlayerChromeState): void;
     setScrubSprite(spec: ScrubSpriteSpec | null): void;
     read(): EngineReading;
+    snapshot(): EngineSnapshot;
     on(handler: EngineEventHandler): () => void;
 }
 

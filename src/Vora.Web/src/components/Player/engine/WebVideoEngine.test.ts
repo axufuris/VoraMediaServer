@@ -104,6 +104,16 @@ describe('the web video engine', () => {
         expect(engine.canShowTextSubtitles()).toBe(false);
         expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
     });
+
+    it('reads a <video> that has not got the next frames as waiting, not paused', () => {
+        const video = document.createElement('video');
+        Object.defineProperty(video, 'paused', { value: false });
+        Object.defineProperty(video, 'readyState', { value: HTMLMediaElement.HAVE_METADATA });
+        const engine = new WebVideoEngine({ current: video });
+
+        expect(engine.snapshot()).toMatchObject({ paused: false, waiting: true });
+        expect(new WebVideoEngine({ current: null }).snapshot()).toEqual({ position: 0, duration: 0, paused: true, waiting: false });
+    });
 });
 
 const transcode = (overrides: Partial<EngineSource> = {}) => source({

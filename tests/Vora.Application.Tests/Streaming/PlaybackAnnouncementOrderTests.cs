@@ -85,7 +85,7 @@ public class PlaybackAnnouncementOrderTests
     private TaskCompletionSource<AfterSilence?> HoldTheRevivalBeforeItsAnnouncement(TaskCompletionSource written)
     {
         var announce = new TaskCompletionSource<AfterSilence?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(_ =>
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id), Arg.Any<DateTime?>()).Returns(_ =>
         {
             written.SetResult();
             return announce.Task;
@@ -195,20 +195,20 @@ public class PlaybackAnnouncementOrderTests
     {
         var swept = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _repository.EndDeadSessionsAsync().Returns(swept.Task);
-        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(AfterSilence.Revived);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id), Arg.Any<DateTime?>()).Returns(AfterSilence.Revived);
 
         var sweep = Manager().EndDeadSessionsAsync();
         var ping = PingAsync();
 
         ping.IsCompleted.Should().BeFalse();
-        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>());
+        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>(), Arg.Any<DateTime?>());
         swept.SetResult([_swept.Id]);
         await Task.WhenAll(sweep, ping);
 
         Received.InOrder(() =>
         {
             _webhooks.StoppedAsync(Swept());
-            _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id));
+            _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id), Arg.Any<DateTime?>());
             _webhooks.StartedAsync(_swept.Id, Arg.Any<DateTime?>());
         });
     }
@@ -218,7 +218,7 @@ public class PlaybackAnnouncementOrderTests
     {
         var swept = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _repository.EndDeadSessionsAsync().Returns(swept.Task);
-        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(AfterSilence.Revived);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id), Arg.Any<DateTime?>()).Returns(AfterSilence.Revived);
         var stoppedAt = DateTime.MinValue;
         _webhooks.StoppedAsync(Swept()).Returns(_ =>
         {
@@ -266,7 +266,7 @@ public class PlaybackAnnouncementOrderTests
     public async Task A_session_coming_back_on_a_device_that_shares_its_title_s_stripe_takes_the_stripe_once()
     {
         _swept.ClientDeviceId = DeviceOnTheTitlesStripe();
-        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(AfterSilence.Revived);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id), Arg.Any<DateTime?>()).Returns(AfterSilence.Revived);
 
         await PingAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await PingAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -304,21 +304,21 @@ public class PlaybackAnnouncementOrderTests
         var quiet = new StreamSession { UserId = _accountId, UserProfileId = _profileId, MediaItemId = _mediaId, ClientDeviceId = _device.Id };
         _repository.GetSessionAsync(quiet.Id).Returns(quiet);
         _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns((RecordedPing?)null);
-        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns(AfterSilence.Ended);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id), Arg.Any<DateTime?>()).Returns(AfterSilence.Ended);
         var stop = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopping = _announcements.ForDeviceAsync(_device.Id, () => stop.Task);
 
         var ping = Manager().PingSessionAsync(quiet.Id, _accountId, 2400, Duration, isPaused: false);
 
         ping.IsCompleted.Should().BeFalse();
-        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>());
+        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>(), Arg.Any<DateTime?>());
         stop.SetResult(true);
         await Task.WhenAll(stopping, ping);
 
         await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Single() == quiet.Id));
         await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
         await _webhooks.DidNotReceiveWithAnyArgs().PauseChangedAsync(default, default);
-        await _repository.DidNotReceiveWithAnyArgs().UpdateUserMediaStateAsync(default, default, default, default, default, default, default);
+        await _repository.DidNotReceiveWithAnyArgs().UpdateUserMediaStateAsync(default, default, default, default, default, default, default, default);
     }
 
     [Fact]
@@ -328,7 +328,7 @@ public class PlaybackAnnouncementOrderTests
         _repository.GetSessionAsync(quiet.Id).Returns(quiet);
         _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns((RecordedPing?)null);
         StreamPing? ping = null;
-        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns(call =>
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id), Arg.Any<DateTime?>()).Returns(call =>
         {
             ping = call.Arg<StreamPing>();
             return Task.FromResult<AfterSilence?>(AfterSilence.WasPaused);
@@ -340,7 +340,7 @@ public class PlaybackAnnouncementOrderTests
         await _webhooks.Received(1).PauseChangedAsync(quiet.Id, Arg.Is(false), Arg.Any<HeldPause?>(), ping?.At);
         await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
         await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 2400, Duration, Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<bool>());
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 2400, Duration, Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<bool>(), Arg.Any<PingMovement>());
     }
 
     [Fact]

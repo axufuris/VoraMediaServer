@@ -8,6 +8,8 @@ public interface IPlaybackAnnouncementGate
 
     Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce);
 
+    Task<T> SweepEveryDeviceAsync<T>(Func<Task<T>> sweep);
+
     Task ForEveryDeviceUnlessRanWithinAsync<T>(TimeSpan within, Func<Task<T>> writeAndAnnounce);
 }
 
@@ -29,10 +31,13 @@ public sealed class PlaybackAnnouncementGate(TimeProvider clock) : IPlaybackAnno
     public Task<T> ForDeviceAndTitleAsync<T>(Guid clientDeviceId, Guid? profileId, Guid mediaItemId, Func<Task<T>> writeAndAnnounce) =>
         RunAsync([StripeOf(clientDeviceId), StripeOf(profileId, mediaItemId)], writeAndAnnounce);
 
-    public Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce)
+    public Task<T> ForEveryDeviceAsync<T>(Func<Task<T>> writeAndAnnounce) =>
+        RunAsync(Enumerable.Range(0, Stripes), writeAndAnnounce);
+
+    public Task<T> SweepEveryDeviceAsync<T>(Func<Task<T>> sweep)
     {
         lock (_lastRunGate) _lastRun = clock.GetTimestamp();
-        return RunAsync(Enumerable.Range(0, Stripes), writeAndAnnounce);
+        return RunAsync(Enumerable.Range(0, Stripes), sweep);
     }
 
     public Task ForEveryDeviceUnlessRanWithinAsync<T>(TimeSpan within, Func<Task<T>> writeAndAnnounce)

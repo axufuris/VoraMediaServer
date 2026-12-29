@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakeDesktopBridge } from '../../../test/fakeDesktopBridge';
 import { DesktopMpvEngine } from './DesktopMpvEngine';
-import type { EngineEvent, EngineSource } from './PlaybackEngine';
+import { pingsPaused, type EngineEvent, type EngineSource } from './PlaybackEngine';
 import { streamingService } from '../../../api/Streaming/streamingService';
 
 vi.mock('../../../api/Streaming/streamingService', () => ({
@@ -89,8 +89,56 @@ describe('the desktop mpv engine', () => {
         fake.emit({ type: 'time', position: 800, duration: 2700 });
         fake.emit({ type: 'paused', paused: true });
 
-        expect(engine.snapshot()).toEqual({ position: 800, duration: 2700, paused: true });
+        expect(engine.snapshot()).toEqual({ position: 800, duration: 2700, paused: true, waiting: false });
         expect(events).toContainEqual({ type: 'time', position: 800, duration: 2700 });
+    });
+
+    it('waits while mpv refills its cache without counting it as a pause the viewer made', async () => {
+        const { fake, engine, events } = engineWithEvents();
+        await engine.load(source());
+
+        fake.emit({ type: 'buffering', buffering: true });
+
+        expect(engine.snapshot()).toMatchObject({ paused: false, waiting: true });
+        expect(pingsPaused(engine.snapshot())).toBe(true);
+        expect(events).not.toContainEqual({ type: 'paused', paused: true });
+
+        fake.emit({ type: 'buffering', buffering: false });
+
+        expect(pingsPaused(engine.snapshot())).toBe(false);
+    });
+
+    it('keeps a pause across the next file until the shell says how that file is', async () => {
+        const { fake, engine } = engineWithEvents();
+        await engine.load(source());
+        fake.emit({ type: 'paused', paused: true });
+
+        await engine.load(source({ url: '/api/streaming/play/session-2?t=signed' }));
+
+        expect(fake.bridge.player.command).toHaveBeenCalledWith(expect.objectContaining({ type: 'load-next' }));
+        expect(engine.snapshot().paused).toBe(true);
+
+        fake.emit({ type: 'paused', paused: false });
+
+        expect(engine.snapshot().paused).toBe(false);
+    });
+
+    it('starts the first file as playing until the shell says otherwise', async () => {
+        const { engine } = engineWithEvents();
+
+        await engine.load(source());
+
+        expect(engine.snapshot().paused).toBe(false);
+    });
+
+    it('stops waiting when the next video loads', async () => {
+        const { fake, engine } = engineWithEvents();
+        await engine.load(source());
+        fake.emit({ type: 'buffering', buffering: true });
+
+        await engine.load(source({ url: '/api/streaming/play/session-2?t=signed' }));
+
+        expect(engine.snapshot().waiting).toBe(false);
     });
 
     it('says whether an error came before the first frame', async () => {

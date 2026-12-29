@@ -44,13 +44,23 @@ public class PlaybackAnnouncementGateTests
     [Fact]
     public async Task A_sweep_that_always_runs_counts_so_a_read_right_after_it_skips_its_own()
     {
-        await _gate.ForEveryDeviceAsync(SweepAsync);
+        await _gate.SweepEveryDeviceAsync(SweepAsync);
         await ReadAsync();
         _sweeps.Should().Be(1);
 
         _clock.Advance(StreamManager.ReadsSweepAtMostEvery);
-        await _gate.ForEveryDeviceAsync(SweepAsync);
+        await _gate.SweepEveryDeviceAsync(SweepAsync);
         _sweeps.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Work_that_takes_every_stripe_without_sweeping_leaves_the_next_read_to_sweep()
+    {
+        var cleared = await _gate.ForEveryDeviceAsync(() => Task.FromResult(1000));
+        await ReadAsync();
+
+        cleared.Should().Be(1000);
+        _sweeps.Should().Be(1);
     }
 
     [Fact]

@@ -118,7 +118,15 @@ The renderer runs code served by a network server, so lock it down:
   when mpv exits. If mpv dies on its own, the page gets an `error` event ("stopped
   before the video started" or "stopped unexpectedly") and then `closed`, and offers
   the web-player fallback. A user quitting mpv (`q`) gives only `closed`, which the web
-  client treats as Back.
+  client treats as Back. Whenever mpv exits on its own (its window closed, a crash) the
+  page gets `paused: true` first, then `error` / `closed`.
+- The computer going to sleep pauses mpv on every platform, and a screen lock pauses it
+  on Windows (Electron's `lock-screen` never fires on Linux) (`powerPause.ts`). Nothing
+  ever resumes it: the viewer presses play. A file loaded after such a pause (the next
+  episode) stays paused until the viewer presses play, Next or Previous, or picks a
+  quality, audio or subtitle track. Otherwise Next and auto-advance start the next file
+  playing, unless the viewer paused while it loaded. After every `file-loaded`, and after
+  the pause is set for a new file, the shell sends the current pause state again.
 
 ## mpv discovery (`mpvDiscovery.ts`)
 

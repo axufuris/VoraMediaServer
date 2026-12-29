@@ -24,6 +24,7 @@ function fakeEngine() {
         setChromeState: () => { },
         setScrubSprite: () => { },
         read: () => ({ engine: '', droppedFrames: null, totalFrames: null, bufferedSeconds: null, bandwidthKbps: null }),
+        snapshot: () => ({ position: 0, duration: 0, paused: true, waiting: false }),
         on: handler => events.add(handler),
     };
     const fail = (beforeFirstFrame: boolean) => act(() => {

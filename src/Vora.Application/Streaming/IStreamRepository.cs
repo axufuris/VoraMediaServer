@@ -30,8 +30,8 @@ public interface IStreamRepository
     Task DeleteSessionAsync(Guid sessionId);
     Task<bool> StopVideoSessionAsync(Guid sessionId);
     Task<RecordedPing?> RecordPingAsync(StreamPing ping);
-    Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping);
-    Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool positionMoved);
+    Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping, DateTime? playedOnSince);
+    Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool heardLive, PingMovement movement);
     Task<bool> IsStillPausedAsync(Guid sessionId);
     Task<bool> IsStillOpenAsync(Guid sessionId);
     Task<MediaPart?> GetMediaPartForSessionAsync(Guid sessionId);
@@ -50,6 +50,14 @@ public enum AfterSilence
 {
     Revived,
     Ended,
+    Held,
     WasPlaying,
     WasPaused
+}
+
+public enum PingMovement
+{
+    Unmoved,
+    Moved,
+    Played
 }

@@ -37,6 +37,7 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
     private position = 0;
     private duration = 0;
     private paused = false;
+    private buffering = false;
 
     constructor(bridge: VoraDesktopBridge) {
         this.bridge = bridge;
@@ -49,7 +50,8 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
         this.failed = false;
         this.position = source.startPosition;
         this.duration = 0;
-        this.paused = false;
+        if (!this.open) this.paused = false;
+        this.buffering = false;
 
         const url = streamAddress(source.url);
         if (!url) {
@@ -95,7 +97,7 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
     }
 
     snapshot(): EngineSnapshot {
-        return { position: this.position, duration: this.duration, paused: this.paused };
+        return { position: this.position, duration: this.duration, paused: this.paused, waiting: this.buffering };
     }
 
     async stop(): Promise<void> {
@@ -183,6 +185,7 @@ export class DesktopMpvEngine implements PlaybackEngine, PlaybackTransport {
                 this.events.emit({ type: 'paused', paused: event.paused });
                 return;
             case 'buffering':
+                this.buffering = event.buffering;
                 this.events.emit({ type: 'buffering', buffering: event.buffering });
                 return;
             case 'ended':

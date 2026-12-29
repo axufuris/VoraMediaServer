@@ -188,26 +188,30 @@ SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
         };
     }
 
-    public async Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping)
+    public async Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping, DateTime? playedOnSince)
     {
         var oldest = ping.At - StreamManager.SweptSessionsComeBackWithin;
         var quietSince = ping.At - StreamManager.QuietSessionsEndAfter;
         var clockStepped = ping.At + StreamManager.PingsCrossWithin;
         var matchWithin = StreamManager.PositionsMatchWithinSeconds;
+        var playedOn = playedOnSince.HasValue;
+        var heardAt = playedOnSince ?? ping.At;
         var outcome = await context.Database
             .SqlQuery<string>($@"WITH quiet AS (SELECT s.""Id"", s.""EndedAt"" IS NULL AS ""Open"", s.""IsPaused"" AS ""WasPaused"",
+(s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})) AS ""InOrder"",
 (s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
-AND ((NOT {ping.IsPaused} AND abs({ping.Position} - s.""CurrentPosition"") >= {matchWithin})
+AND ((NOT {ping.IsPaused} AND ((s.""IsPaused"" AND abs({ping.Position} - s.""CurrentPosition"") >= {matchWithin}) OR ({playedOn} AND {heardAt} > s.""LastPingAt""))
+AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"" AND later.""EndedAt"" IS NULL AND later.""LastPingAt"" >= {quietSince}))
 OR (NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")
 AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"" + interval '1 second')))) AS ""MayGoOn""
-FROM ""StreamSessions"" AS s WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND (s.""EndedAt"" = s.""LastPingAt"" OR (s.""EndedAt"" IS NULL AND s.""LastPingAt"" < {quietSince})) FOR UPDATE OF s)
-UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN quiet.""MayGoOn"" THEN NULL ELSE s.""LastPingAt"" END,
+FROM ""StreamSessions"" AS s WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND (s.""EndedAt"" = s.""LastPingAt"" OR (s.""EndedAt"" IS NULL AND s.""LastPingAt"" < {quietSince})) FOR UPDATE OF s),
+written AS (UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN quiet.""MayGoOn"" THEN NULL ELSE s.""LastPingAt"" END,
 ""CurrentPosition"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.Position} ELSE s.""CurrentPosition"" END,
 ""IsPaused"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.IsPaused} ELSE s.""IsPaused"" END,
 ""LastPingAt"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.At} ELSE s.""LastPingAt"" END,
 ""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN quiet.""MayGoOn"" THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
-FROM quiet WHERE s.""Id"" = quiet.""Id"" AND (quiet.""MayGoOn"" OR quiet.""Open"")
-RETURNING CASE WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" THEN 'Revived' WHEN quiet.""WasPaused"" THEN 'WasPaused' ELSE 'WasPlaying' END AS ""Value""")
+FROM quiet WHERE s.""Id"" = quiet.""Id"" AND (quiet.""MayGoOn"" OR quiet.""Open"") RETURNING s.""Id"")
+SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" THEN 'Revived' WHEN quiet.""WasPaused"" THEN 'WasPaused' ELSE 'WasPlaying' END AS ""Value"" FROM quiet WHERE quiet.""MayGoOn"" OR quiet.""Open"" OR quiet.""InOrder""")
             .ToListAsync();
         return outcome is [var value] ? Enum.Parse<AfterSilence>(value) : null;
     }
@@ -334,18 +338,18 @@ RETURNING CASE WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" T
     public Task DeleteSessionAsync(Guid sessionId) =>
         context.StreamSessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync();
 
-    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool positionMoved)
+    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool heardLive, PingMovement movement)
     {
+        var writing = DateTime.UtcNow;
         var isComplete = WatchStateTransition.IsComplete(currentPosition, mediaDuration);
         var isRestarted = WatchStateTransition.IsRestarted(currentPosition, mediaDuration);
         var resumePosition = WatchStateTransition.ResolveResumePosition(currentPosition, mediaDuration);
         var state = context.UserMediaStates.Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId);
         var wasPlayed = isComplete && await state.AnyAsync(s => s.IsPlayed);
 
-        var heardLive = keepsHandChangesAfter >= playedAt;
-        var stampedBeforeAClockStep = playedAt + StreamManager.PingsCrossWithin;
+        var stampedBeforeAClockStep = (writing > playedAt ? writing : playedAt) + StreamManager.PingsCrossWithin;
         var writable = state.Where(s => s.StateChangedAt == null || s.StateChangedAt <= keepsHandChangesAfter || (heardLive && s.StateChangedAt > stampedBeforeAClockStep));
-        if (!positionMoved) writable = writable.Where(s => s.StateChangedAt == null || s.StateChangedAt < s.LastPlayedAt || (heardLive && s.StateChangedAt > stampedBeforeAClockStep));
+        if (movement != PingMovement.Played) writable = writable.Where(s => s.StateChangedAt == null || s.StateChangedAt < s.LastPlayedAt || (heardLive && s.StateChangedAt > stampedBeforeAClockStep));
         var rowsAffected = await writable
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.ResumePositionSeconds, resumePosition)
@@ -362,7 +366,7 @@ RETURNING CASE WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" T
             return isComplete && !wasPlayed;
         }
 
-        if (!positionMoved || await state.AnyAsync()) return false;
+        if (movement == PingMovement.Unmoved || await state.AnyAsync()) return false;
 
         context.UserMediaStates.Add(new UserMediaState
         {

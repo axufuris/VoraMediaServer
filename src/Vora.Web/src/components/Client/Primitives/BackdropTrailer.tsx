@@ -7,6 +7,7 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import { HeroIconButton } from './DetailHero';
 import { SoundOffIcon, SoundOnIcon } from './ActionIcons';
 import { prefersReducedMotion } from '../../../utils/reducedMotion';
+import { mediaElementSnapshot, pingsPaused } from '../../Player/engine/PlaybackEngine';
 
 export const BACKDROP_TRAILER_FADE_IN_MS = 3000;
 export const BACKDROP_TRAILER_FADE_OUT_MS = 4000;
@@ -180,7 +181,7 @@ export function useBackdropTrailer({ extraId, serverId, active }: BackdropTraile
             sessionId = session.sessionId;
             pingTimer = window.setInterval(() => {
                 if (!sessionId) return;
-                streamingService.pingSession(sessionId, video.currentTime, video.duration, video.paused, serverId).catch(() => undefined);
+                streamingService.pingSession(sessionId, video.currentTime, video.duration, pingsPaused(mediaElementSnapshot(video)), serverId).catch(() => undefined);
             }, PING_INTERVAL_MS);
 
             const url = safeMediaUrl(session.streamUrl);

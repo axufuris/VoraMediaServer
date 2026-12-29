@@ -706,6 +706,7 @@ public static class ServiceRegistrationExtensions
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddScoped<ISmartListSourceResolver, SmartListSourceResolver>();
         services.AddSingleton<IPlaybackAnnouncementGate, PlaybackAnnouncementGate>();
+        services.AddSingleton<PingsHeardAfterSilence>();
         services.AddScoped<IStreamManager, StreamManager>();
         services.AddScoped<IStreamCommandManager, StreamCommandManager>();
         services.AddScoped<IMediaAccessGuard, MediaAccessGuard>();

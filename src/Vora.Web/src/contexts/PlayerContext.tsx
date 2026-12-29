@@ -21,7 +21,7 @@ import {
 import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlaybackTransport';
 import { useMusicResumeSaver } from './useMusicResumeSaver';
 import { useMediaSession } from './useMediaSession';
-import type { EngineSnapshot, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
+import { mediaElementSnapshot, pingsPaused, type EngineSnapshot, type PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 interface PendingPlay {
     trackId: string;
@@ -50,11 +50,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const readPlayback = useCallback((): EngineSnapshot => {
         const transport = transportRef.current;
         if (transport) return transport.snapshot();
-        return {
-            position: videoRef.current?.currentTime || 0,
-            duration: videoRef.current?.duration || 0,
-            paused: videoRef.current?.paused ?? true,
-        };
+        return mediaElementSnapshot(videoRef.current);
     }, []);
 
     const attachTransport = useCallback((transport: PlaybackTransport) => {
@@ -528,7 +524,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const ping = async () => {
             const playback = readPlayback();
             try {
-                await streamingService.pingSession(sessionId, playback.position, playback.duration, playback.paused, currentServerIdRef.current);
+                await streamingService.pingSession(sessionId, playback.position, playback.duration, pingsPaused(playback), currentServerIdRef.current);
             } catch (error) {
                 console.error("Failed to ping stream session", error);
             }
@@ -543,7 +539,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const closePlayer = useCallback(async () => {
         const media = currentMediaRef.current;
         const closingSessionId = sessionId;
-        const { position: finalPos, duration: finalDur, paused: finalPaused } = readPlayback();
+        const finalPlayback = readPlayback();
+        const { position: finalPos, duration: finalDur } = finalPlayback;
+        const finalPaused = pingsPaused(finalPlayback);
         if (media?.playbackContextType === 'Music') flushResume(finalPos);
         const transport = transportRef.current;
         if (transport) {
@@ -828,8 +826,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
         if (sessionId) {
             try {
-                const { duration: currentDur, paused: currentPaused } = readPlayback();
-                await streamingService.pingSession(sessionId, currentPos, currentDur, currentPaused, sourceServerId);
+                const playback = readPlayback();
+                await streamingService.pingSession(sessionId, currentPos, playback.duration, pingsPaused(playback), sourceServerId);
                 await streamingService.stopSession(sessionId, sourceServerId);
             } catch (e) { console.error(e); }
         }
