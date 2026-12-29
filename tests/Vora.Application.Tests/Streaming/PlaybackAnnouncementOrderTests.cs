@@ -318,7 +318,7 @@ public class PlaybackAnnouncementOrderTests
         await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Single() == quiet.Id));
         await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
         await _webhooks.DidNotReceiveWithAnyArgs().PauseChangedAsync(default, default);
-        await _repository.DidNotReceiveWithAnyArgs().UpdateUserMediaStateAsync(default, default, default, default, default);
+        await _repository.DidNotReceiveWithAnyArgs().UpdateUserMediaStateAsync(default, default, default, default, default, default, default);
     }
 
     [Fact]
@@ -340,7 +340,7 @@ public class PlaybackAnnouncementOrderTests
         await _webhooks.Received(1).PauseChangedAsync(quiet.Id, Arg.Is(false), Arg.Any<HeldPause?>(), ping?.At);
         await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
         await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 2400, Duration, Arg.Any<DateTime>());
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 2400, Duration, Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<bool>());
     }
 
     [Fact]

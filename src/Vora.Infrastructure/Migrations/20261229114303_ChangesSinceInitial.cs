@@ -837,11 +837,17 @@ CREATE TABLE IF NOT EXISTS ""OutgoingWebhooks"" (
 
             migrationBuilder.Sql(@"
 ALTER TABLE ""UserMediaStates"" ADD COLUMN IF NOT EXISTS ""StateChangedAt"" timestamp with time zone;");
+
+            migrationBuilder.Sql(@"
+ALTER TABLE ""PreservedUserMediaData"" ADD COLUMN IF NOT EXISTS ""StateChangedAt"" timestamp with time zone;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+ALTER TABLE ""PreservedUserMediaData"" DROP COLUMN IF EXISTS ""StateChangedAt"";");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""UserMediaStates"" DROP COLUMN IF EXISTS ""StateChangedAt"";");
 

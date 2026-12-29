@@ -350,7 +350,9 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
     [Theory]
     [InlineData("007", "7")]
     [InlineData("438631", "438631")]
-    public async Task A_lookup_by_tmdb_id_drops_leading_zeros_as_a_request_does(string sent, string looked)
+    [InlineData(" 603", "603")]
+    [InlineData("0603 ", "603")]
+    public async Task A_lookup_by_tmdb_id_drops_leading_zeros_and_the_spaces_around_it(string sent, string looked)
     {
         var queries = Substitute.For<IPublicMediaQueries>();
         queries.FindByExternalIdAsync(Arg.Any<ApiExternalIdKind>(), Arg.Any<string>(), Arg.Any<MediaAccessFilter>()).Returns([]);
@@ -362,7 +364,7 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", await SeedKeyAsync(host, true, ApiScopes.LibraryRead));
 
-        using var response = await client.GetAsync($"/api/v1/items/lookup?tmdbId={sent}", TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync($"/api/v1/items/lookup?tmdbId={Uri.EscapeDataString(sent)}", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         await queries.Received(1).FindByExternalIdAsync(ApiExternalIdKind.Tmdb, looked, Arg.Any<MediaAccessFilter>());

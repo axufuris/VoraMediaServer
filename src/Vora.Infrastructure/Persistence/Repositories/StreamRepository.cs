@@ -197,7 +197,8 @@ SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
             .SqlQuery<string>($@"WITH quiet AS (SELECT s.""Id"", s.""EndedAt"" IS NULL AS ""Open"", s.""IsPaused"" AS ""WasPaused"",
 (s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
 AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")
-AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND (state.""LastPlayedAt"" > s.""LastPingAt"" + interval '1 second' OR state.""StateChangedAt"" > s.""LastPingAt"" + interval '1 second'))) AS ""MayGoOn""
+AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND (state.""LastPlayedAt"" > s.""LastPingAt"" + interval '1 second' OR state.""StateChangedAt"" > s.""LastPingAt""))
+AND NOT EXISTS (SELECT 1 FROM ""MediaItems"" AS episode JOIN ""MediaItems"" AS season ON season.""Id"" = episode.""SeasonId"" JOIN ""UserMediaStates"" AS shown ON shown.""ProfileId"" = s.""UserProfileId"" AND shown.""MediaItemId"" = season.""TvShowId"" WHERE episode.""Id"" = s.""MediaItemId"" AND shown.""StateChangedAt"" > s.""LastPingAt"")) AS ""MayGoOn""
 FROM ""StreamSessions"" AS s WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND (s.""EndedAt"" = s.""LastPingAt"" OR (s.""EndedAt"" IS NULL AND s.""LastPingAt"" < {quietSince})) FOR UPDATE OF s)
 UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN quiet.""MayGoOn"" THEN NULL ELSE s.""LastPingAt"" END,
 ""CurrentPosition"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.Position} ELSE s.""CurrentPosition"" END,
@@ -332,16 +333,17 @@ RETURNING CASE WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" T
     public Task DeleteSessionAsync(Guid sessionId) =>
         context.StreamSessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync();
 
-    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt)
+    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool positionMoved)
     {
         var isComplete = WatchStateTransition.IsComplete(currentPosition, mediaDuration);
         var isRestarted = WatchStateTransition.IsRestarted(currentPosition, mediaDuration);
         var resumePosition = WatchStateTransition.ResolveResumePosition(currentPosition, mediaDuration);
-        var wasPlayed = isComplete && await context.UserMediaStates
-            .AnyAsync(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId && s.IsPlayed);
+        var state = context.UserMediaStates.Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId);
+        var wasPlayed = isComplete && await state.AnyAsync(s => s.IsPlayed);
 
-        var rowsAffected = await context.UserMediaStates
-            .Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId)
+        var writable = state.Where(s => s.StateChangedAt == null || s.StateChangedAt <= keepsHandChangesAfter);
+        if (!positionMoved) writable = writable.Where(s => s.StateChangedAt == null || s.StateChangedAt < s.LastPlayedAt);
+        var rowsAffected = await writable
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.ResumePositionSeconds, resumePosition)
                 // Watching a finished item again un-finishes it. The flag used to
@@ -356,6 +358,8 @@ RETURNING CASE WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" T
         {
             return isComplete && !wasPlayed;
         }
+
+        if (await state.AnyAsync()) return false;
 
         context.UserMediaStates.Add(new UserMediaState
         {

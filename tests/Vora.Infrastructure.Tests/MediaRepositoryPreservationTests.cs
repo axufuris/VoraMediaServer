@@ -65,6 +65,31 @@ public class MediaRepositoryPreservationTests
     }
 
     [Fact]
+    public async Task DeleteThenReAdd_KeepsWhenTheWatchStateWasLastChangedByHand()
+    {
+        using var db = NewContext();
+        var (libraryId, profileId) = Seed(db);
+        var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var playedAt = new DateTime(2026, 12, 20, 21, 4, 0, DateTimeKind.Utc);
+        var markedAt = playedAt.AddHours(2);
+
+        var movie = new Movie { Title = "Arrival", LibraryId = libraryId, TmdbId = "329865" };
+        await repo.AddMediaItemAsync(movie);
+        db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = movie.Id, IsPlayed = true, LastPlayedAt = playedAt, StateChangedAt = markedAt });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await repo.DeleteMediaItemAsync(movie.Id);
+
+        (await db.PreservedUserMediaData.SingleAsync(TestContext.Current.CancellationToken)).StateChangedAt.Should().Be(markedAt);
+
+        var readded = new Movie { Title = "Arrival", LibraryId = libraryId, TmdbId = "329865" };
+        await repo.AddMediaItemAsync(readded);
+
+        var state = await db.UserMediaStates.SingleAsync(s => s.MediaItemId == readded.Id && s.ProfileId == profileId, TestContext.Current.CancellationToken);
+        state.Should().BeEquivalentTo(new { IsPlayed = true, LastPlayedAt = playedAt, StateChangedAt = (DateTime?)markedAt });
+    }
+
+    [Fact]
     public async Task ReAdd_WithDifferentExternalId_DoesNotRestore()
     {
         using var db = NewContext();

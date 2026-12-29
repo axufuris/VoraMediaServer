@@ -15,7 +15,7 @@ public interface IUserMediaStateRepository
     Task<SetMediaRatingResult> SetMediaRatingAsync(Guid profileId, Guid mediaItemId, decimal? rating, bool isAdmin);
 
     Task<ViewingHistoryVM?> GetViewingHistoryAsync(Guid profileId);
-    Task<ClearedViewingHistoryVM?> ClearViewingHistoryAsync(Guid profileId, bool watchHistory, bool ratings);
+    Task<ViewingHistoryCleared?> ClearViewingHistoryAsync(Guid profileId, bool watchHistory, bool ratings);
 }
 
 public sealed class SetMediaRatingResult
@@ -23,3 +23,5 @@ public sealed class SetMediaRatingResult
     public bool Found { get; init; }
     public bool ServerAdminRatingChanged { get; init; }
 }
+
+public sealed record ViewingHistoryCleared(ClearedViewingHistoryVM Removed, IReadOnlyCollection<Guid> EndedSessionIds);

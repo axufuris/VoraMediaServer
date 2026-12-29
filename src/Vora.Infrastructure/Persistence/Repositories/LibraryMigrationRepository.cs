@@ -142,21 +142,27 @@ public class LibraryMigrationRepository : ILibraryMigrationRepository
         !ImportedWatchStates.CameFromAnImport(state.LastPlayedAt)
         && (entry.LastPlayedAt is not DateTime plexAt || state.LastPlayedAt > plexAt);
 
-    public async Task<int> ClearImportedWatchStatesAsync(Guid profileId, IReadOnlyCollection<Guid> mediaItemIds)
+    public async Task<ImportedWatchStatesCleared> ClearImportedWatchStatesAsync(Guid profileId, IReadOnlyCollection<Guid> mediaItemIds)
     {
-        if (mediaItemIds.Count == 0) return 0;
+        if (mediaItemIds.Count == 0) return new ImportedWatchStatesCleared(0, []);
 
         var cleared = 0;
+        var endedSessions = new List<Guid>();
         foreach (var chunk in mediaItemIds.Distinct().Chunk(1000))
         {
             var ids = chunk.ToArray();
-            cleared += await _context.Database.ExecuteSqlAsync($"""
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            var clearedIds = await _context.Database.SqlQuery<Guid>($"""
                 DELETE FROM "UserMediaStates"
                 WHERE "ProfileId" = {profileId} AND "MediaItemId" = ANY({ids})
                   AND "LastPlayedAt" = date_trunc('second', "LastPlayedAt")
-                """);
+                RETURNING "MediaItemId" AS "Value"
+                """).ToListAsync();
+            if (clearedIds.Count > 0) endedSessions.AddRange(await StreamSessionSeals.SealWhatCouldComeBackAsync(_context, profileId, clearedIds.ToArray()));
+            await transaction.CommitAsync();
+            cleared += clearedIds.Count;
         }
-        return cleared;
+        return new ImportedWatchStatesCleared(cleared, endedSessions);
     }
 
     public async Task<IReadOnlyCollection<Guid>> BulkSetAdminRatingsAsync(IReadOnlyCollection<RatingUpsert> entries)

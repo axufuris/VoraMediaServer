@@ -2313,6 +2313,7 @@ public partial class MediaRepository : IMediaRepository
                 archive.IsPlayed = state.IsPlayed;
                 archive.IsHiddenFromContinueWatching = state.IsHiddenFromContinueWatching;
                 archive.LastPlayedAt = state.LastPlayedAt;
+                archive.StateChangedAt = state.StateChangedAt;
             }
         }
 
@@ -2373,7 +2374,8 @@ public partial class MediaRepository : IMediaRepository
                         ResumePositionSeconds = archive.ResumePositionSeconds,
                         IsPlayed = archive.IsPlayed,
                         IsHiddenFromContinueWatching = archive.IsHiddenFromContinueWatching,
-                        LastPlayedAt = archive.LastPlayedAt ?? DateTime.UtcNow
+                        LastPlayedAt = archive.LastPlayedAt ?? DateTime.UtcNow,
+                        StateChangedAt = archive.StateChangedAt
                     });
                 }
                 else if (archive.LastPlayedAt.HasValue && archive.LastPlayedAt > state.LastPlayedAt)
@@ -2382,6 +2384,7 @@ public partial class MediaRepository : IMediaRepository
                     state.IsPlayed = archive.IsPlayed;
                     state.IsHiddenFromContinueWatching = archive.IsHiddenFromContinueWatching;
                     state.LastPlayedAt = archive.LastPlayedAt.Value;
+                    state.StateChangedAt = archive.StateChangedAt;
                 }
             }
 

@@ -50,6 +50,7 @@ public class StreamManager : IStreamManager
     public static readonly TimeSpan PingsCrossWithin = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan QuietSessionsEndAfter = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan ReadsSweepAtMostEvery = TimeSpan.FromSeconds(5);
+    public const double PositionsMatchWithinSeconds = 1;
     public const int UploadFloorKbps = 1_500;
 
     private readonly IStreamRepository _repository;
@@ -427,7 +428,10 @@ public class StreamManager : IStreamManager
         // as watched.
         if (!session.ExtraId.HasValue && session.UserProfileId.HasValue)
         {
-            var becamePlayed = await _repository.UpdateUserMediaStateAsync(session.UserProfileId.Value, session.MediaItemId, currentPosition, duration, ping.At);
+            var heardAfterSilence = session.EndedAt.HasValue || session.LastPingAt < ping.At - QuietSessionsEndAfter;
+            var keepsHandChangesAfter = heardAfterSilence ? session.LastPingAt : ping.At;
+            var positionMoved = Math.Abs(currentPosition - session.CurrentPosition) >= PositionsMatchWithinSeconds;
+            var becamePlayed = await _repository.UpdateUserMediaStateAsync(session.UserProfileId.Value, session.MediaItemId, currentPosition, duration, ping.At, keepsHandChangesAfter, positionMoved);
             if (becamePlayed && _playbackWebhooks != null) await _playbackWebhooks.WatchedAsync(session.Id);
 
             // The ping that takes an item past its finish line finishes it, so
