@@ -2,9 +2,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Integrations;
+using Vora.Application.Media;
 using Vora.Domain.Entities.Integrations;
 using Vora.Domain.Entities.Users;
 using Vora.Infrastructure.Persistence;
@@ -210,6 +213,7 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.EnumerateArray().Should().Contain(p => p.GetProperty("accountName").GetString() == "Andy");
+        json.RootElement.EnumerateArray().Select(p => p.TryGetProperty("accountId", out var accountId) ? accountId.ToString() : null).Should().OnlyContain(accountId => accountId == null);
     }
 
     [Fact]
@@ -240,5 +244,205 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.GetProperty("outcome").GetString().Should().Be("Invalid");
+    }
+
+    [Fact]
+    public async Task A_request_may_send_its_tmdb_id_as_a_number()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":438631,\"type\":\"Movie\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().NotBe(HttpStatusCode.BadRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        json.RootElement.GetProperty("outcome").GetString().Should().NotBe("Invalid");
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("1e3")]
+    [InlineData("-3")]
+    [InlineData("0")]
+    [InlineData("99999999999999999999")]
+    [InlineData("1000000000000000000")]
+    [InlineData("7.0")]
+    public async Task A_tmdb_id_sent_as_a_number_that_is_not_a_whole_one_above_zero_is_answered_400_saying_so(string tmdbId)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":" + tmdbId + ",\"type\":\"movie\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        json.RootElement.GetProperty("outcome").GetString().Should().Be("Invalid");
+        json.RootElement.GetProperty("message").GetString().Should().Be(PublicApiManager.TmdbIdMustBeWhole);
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("abc")]
+    public async Task A_tmdb_id_sent_as_a_string_that_is_not_digits_is_answered_400_with_its_outcome(string tmdbId)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":\"" + tmdbId + "\",\"type\":\"movie\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        json.RootElement.GetProperty("outcome").GetString().Should().Be("Invalid");
+    }
+
+    [Fact]
+    public async Task A_body_that_cannot_be_read_is_answered_400_with_an_error()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":[438631]}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ErrorAsync(response)).Should().Be(Vora.Api.Endpoints.PublicApiProblems.UnreadableRequest);
+    }
+
+    [Fact]
+    public async Task A_type_is_read_by_any_of_its_names_and_an_unknown_one_is_answered_400()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var show = await client.GetAsync("/api/v1/items/recently-added?type=show", TestContext.Current.CancellationToken);
+        using var tvShow = await client.GetAsync("/api/v1/items/recently-added?type=TvShow", TestContext.Current.CancellationToken);
+        using var unknown = await client.GetAsync("/api/v1/items/recently-added?type=podcast", TestContext.Current.CancellationToken);
+
+        show.StatusCode.Should().Be(HttpStatusCode.OK);
+        tvShow.StatusCode.Should().Be(HttpStatusCode.OK);
+        unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ErrorAsync(unknown)).Should().StartWith("type is one of movie");
+    }
+
+    [Fact]
+    public async Task A_type_may_still_be_sent_as_the_number_of_its_kind()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var show = await client.GetAsync("/api/v1/items/recently-added?type=1", TestContext.Current.CancellationToken);
+        using var beyond = await client.GetAsync("/api/v1/items/recently-added?type=9", TestContext.Current.CancellationToken);
+
+        show.StatusCode.Should().Be(HttpStatusCode.OK);
+        beyond.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/items/recently-added")]
+    [InlineData("/api/v1/libraries/{libraryId}/items")]
+    public async Task The_api_description_names_the_kinds_a_type_can_be(string path)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync("/api/v1/openapi.json", TestContext.Current.CancellationToken);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var type = json.RootElement.GetProperty("paths").GetProperty(path).GetProperty("get").GetProperty("parameters")
+            .EnumerateArray().Single(p => p.GetProperty("name").GetString() == "type");
+        type.GetProperty("in").GetString().Should().Be("query");
+        type.GetProperty("schema").GetProperty("enum").EnumerateArray().Select(v => v.GetString()).Should().Equal("Movie", "TvShow", "Season", "Episode", "Track");
+        type.GetProperty("description").GetString().Should().Contain("tvshow");
+    }
+
+    [Theory]
+    [InlineData("007", "7")]
+    [InlineData("438631", "438631")]
+    [InlineData(" 603", "603")]
+    [InlineData("0603 ", "603")]
+    public async Task A_lookup_by_tmdb_id_drops_leading_zeros_and_the_spaces_around_it(string sent, string looked)
+    {
+        var queries = Substitute.For<IPublicMediaQueries>();
+        queries.FindByExternalIdAsync(Arg.Any<ApiExternalIdKind>(), Arg.Any<string>(), Arg.Any<MediaAccessFilter>()).Returns([]);
+        using var host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPublicMediaQueries>();
+            services.AddSingleton(queries);
+        }));
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", await SeedKeyAsync(host, true, ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync($"/api/v1/items/lookup?tmdbId={Uri.EscapeDataString(sent)}", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await queries.Received(1).FindByExternalIdAsync(ApiExternalIdKind.Tmdb, looked, Arg.Any<MediaAccessFilter>());
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1.5")]
+    [InlineData("-3")]
+    [InlineData("tt0133093")]
+    public async Task A_lookup_by_a_tmdb_id_that_is_not_a_positive_whole_number_is_400(string sent)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync($"/api/v1/items/lookup?tmdbId={Uri.EscapeDataString(sent)}", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ErrorAsync(response)).Should().Be(PublicApiManager.TmdbIdMustBeWhole);
+    }
+
+    [Fact]
+    public async Task A_stop_takes_no_body_or_a_message_for_the_viewer()
+    {
+        var publicApi = Substitute.For<IPublicApiManager>();
+        publicApi.StopStreamAsync(Arg.Any<Guid>(), Arg.Any<string?>()).Returns(true);
+        using var host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPublicApiManager>();
+            services.AddSingleton(publicApi);
+        }));
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", await SeedKeyAsync(host, true, ApiScopes.ActivityControl));
+        var sessionId = Guid.NewGuid();
+
+        using var bare = await client.PostAsync($"/api/v1/activity/{sessionId}/stop", null, TestContext.Current.CancellationToken);
+        using var told = await client.PostAsync($"/api/v1/activity/{sessionId}/stop", new StringContent("{\"message\":\"Bedtime\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        bare.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        told.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        Received.InOrder(() =>
+        {
+            publicApi.StopStreamAsync(sessionId, null);
+            publicApi.StopStreamAsync(sessionId, "Bedtime");
+        });
+    }
+
+    [Fact]
+    public async Task The_api_description_says_a_request_s_tmdb_id_may_be_a_string_or_a_whole_number()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync("/api/v1/openapi.json", TestContext.Current.CancellationToken);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var schema = json.RootElement.GetProperty("paths").GetProperty("/api/v1/requests").GetProperty("post").GetProperty("requestBody")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("allOf")[0];
+        var name = schema.GetProperty("$ref").GetString()?.Split('/').Last() ?? string.Empty;
+        var tmdbId = json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(name).GetProperty("properties").GetProperty("tmdbId");
+        tmdbId.GetProperty("oneOf").EnumerateArray().Select(s => s.GetProperty("type").GetString()).Should().Equal("string", "integer");
+        tmdbId.GetProperty("oneOf")[0].GetProperty("pattern").GetString().Should().Be(PublicApiManager.TmdbIdPattern);
+        tmdbId.GetProperty("oneOf")[1].GetProperty("maximum").GetInt64().Should().Be(PublicApiManager.LargestTmdbId);
+        tmdbId.GetProperty("description").GetString().Should().Be(Vora.Api.Endpoints.PublicApiDescription.TmdbIdSchemaFilter.Description);
+    }
+
+    [Fact]
+    public async Task The_api_description_shows_the_stop_message_as_an_optional_body()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync("/api/v1/openapi.json", TestContext.Current.CancellationToken);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var stop = json.RootElement.GetProperty("paths").GetProperty("/api/v1/activity/{sessionId}/stop").GetProperty("post");
+        stop.GetProperty("parameters").EnumerateArray().Select(p => p.GetProperty("name").GetString()).Should().Equal("sessionId");
+        var body = stop.GetProperty("requestBody");
+        (!body.TryGetProperty("required", out var required) || required.ValueKind == JsonValueKind.False).Should().BeTrue();
+        var schema = body.GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        var name = schema.GetProperty("$ref").GetString()?.Split('/').Last() ?? string.Empty;
+        json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(name).GetProperty("properties").TryGetProperty("message", out _).Should().BeTrue();
     }
 }

@@ -6,8 +6,10 @@ import { safeMediaUrl } from '../../../utils/safeUrl';
 import { placeCues } from '../../../utils/subtitleCuePlacement';
 import {
     EngineEventHub,
+    mediaElementSnapshot,
     type EngineEventHandler,
     type EngineReading,
+    type EngineSnapshot,
     type EngineSource,
     type PlaybackEngine,
     type TextSubtitleResult,
@@ -230,6 +232,10 @@ export class WebVideoEngine implements PlaybackEngine {
     setChromeState(): void { }
 
     setScrubSprite(): void { }
+
+    snapshot(): EngineSnapshot {
+        return mediaElementSnapshot(this.videoRef.current);
+    }
 
     read(): EngineReading {
         const video = this.videoRef.current;

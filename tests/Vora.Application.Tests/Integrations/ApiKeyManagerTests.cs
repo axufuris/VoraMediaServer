@@ -285,7 +285,7 @@ public class ApiKeyManagerTests
         _keys.GetAsync(key.Id).Returns(key);
         string? hash = null;
         string? prefix = null;
-        _keys.ReplaceSecretAsync(key.Id, Arg.Do<string>(p => prefix = p), Arg.Do<string>(h => hash = h)).Returns(true);
+        _keys.ReplaceSecretAsync(key.Id, Arg.Do<string>(p => prefix = p), Arg.Do<string>(h => hash = h), Arg.Is<DateTime?>(e => e == null)).Returns(true);
 
         var result = await _manager.ReplaceSecretAsync(key.Id);
 
@@ -296,5 +296,49 @@ public class ApiKeyManagerTests
         prefix.Should().Be(ApiKeyFormat.PrefixOf(secret));
         await _keys.DidNotReceive().UpdateAsync(Arg.Any<ApiKey>());
         (await _manager.ReplaceSecretAsync(Guid.NewGuid())).NotFound.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task An_expired_key_is_replaced_only_with_a_new_expiry_given_in_the_same_call()
+    {
+        var key = StoredKey(ApiKeyFormat.NewKey(), k => k.ExpiresAt = _clock.Now.UtcDateTime.AddMinutes(-1));
+        _keys.GetAsync(key.Id).Returns(key);
+        _keys.ReplaceSecretAsync(key.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>()).Returns(true);
+
+        var withoutExpiry = await _manager.ReplaceSecretAsync(key.Id);
+        var inThePast = await _manager.ReplaceSecretAsync(key.Id, new ReplaceApiKeyRequest { ExpiresAt = _clock.Now.UtcDateTime.AddHours(-1) });
+
+        withoutExpiry.Value.Should().BeNull();
+        withoutExpiry.NotFound.Should().BeFalse();
+        withoutExpiry.Error.Should().Be(ApiKeyManager.ExpiredReplaceError);
+        inThePast.Error.Should().Be(ApiKeyManager.PastExpiryError);
+        await _keys.DidNotReceive().ReplaceSecretAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>());
+        await _keys.DidNotReceive().UpdateAsync(Arg.Any<ApiKey>());
+
+        var newExpiry = _clock.Now.UtcDateTime.AddDays(30);
+        var replaced = await _manager.ReplaceSecretAsync(key.Id, new ReplaceApiKeyRequest { ExpiresAt = newExpiry });
+
+        replaced.Value.Should().NotBeNull();
+        await _keys.Received(1).ReplaceSecretAsync(key.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Is<DateTime?>(e => e == newExpiry));
+        await _keys.DidNotReceive().UpdateAsync(Arg.Any<ApiKey>());
+    }
+
+    [Fact]
+    public async Task A_key_that_has_not_expired_keeps_its_expiry_unless_a_new_one_is_given()
+    {
+        var expires = _clock.Now.UtcDateTime.AddDays(3);
+        var key = StoredKey(ApiKeyFormat.NewKey(), k => k.ExpiresAt = expires);
+        _keys.GetAsync(key.Id).Returns(key);
+        _keys.ReplaceSecretAsync(key.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>()).Returns(true);
+        var later = _clock.Now.UtcDateTime.AddDays(60);
+
+        (await _manager.ReplaceSecretAsync(key.Id)).Value.Should().NotBeNull();
+        (await _manager.ReplaceSecretAsync(key.Id, new ReplaceApiKeyRequest { ExpiresAt = later })).Value.Should().NotBeNull();
+
+        Received.InOrder(() =>
+        {
+            _keys.ReplaceSecretAsync(key.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Is<DateTime?>(e => e == null));
+            _keys.ReplaceSecretAsync(key.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Is<DateTime?>(e => e == later));
+        });
     }
 }

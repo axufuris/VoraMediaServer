@@ -14,7 +14,7 @@ public static class ClientAddressExtensions
     public static string? GetDirectClientAddress(this HttpContext context) =>
         Normalize(context.Features.Get<DirectConnectionAddress>() is { } direct ? direct.Address : context.Connection.RemoteIpAddress);
 
-    public static string? GetApiKeyClientAddress(this HttpContext context, ForwardedHeadersConfigOptions forwarding) =>
+    public static string? GetCallerAddress(this HttpContext context, ForwardedHeadersConfigOptions forwarding) =>
         TrustsConfiguredProxies(forwarding) ? context.GetClientAddress() : context.GetDirectClientAddress();
 
     public static bool TrustsConfiguredProxies(ForwardedHeadersConfigOptions forwarding) =>

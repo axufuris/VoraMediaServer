@@ -8,7 +8,7 @@ import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
 import { FOCUS_FILL, FOCUS_FILL_PRIMARY } from '../ExternalConnections/libraryUpdates';
 import OptionRow from './OptionRow';
 import Pill from './Pill';
-import { NETWORK_PLACEHOLDER, fromDateInput, isAdminAccountProfile, parseNetworks, profileChoices, toDateInput, todayInput } from './integrations';
+import { NETWORK_PLACEHOLDER, REQUESTS_WRITE_SCOPE, fromDateInput, hasAccessHours, isAdminAccountProfile, isLimitedProfile, parseNetworks, profileChoices, toDateInput, todayInput } from './integrations';
 
 interface ApiKeyModalProps {
     apiKey: ApiKey | null;
@@ -40,6 +40,8 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
     const accounts = profileChoices(users ?? []);
     const knownProfile = accounts.some(account => account.profiles.some(profile => profile.id === profileId));
     const actsAsAdminAccount = isAdminAccountProfile(users ?? [], profileId);
+    const ignoresAccessHours = hasAccessHours(users ?? [], profileId);
+    const requestsRevealHidden = picked.includes(REQUESTS_WRITE_SCOPE) && isLimitedProfile(users ?? [], profileId);
     const expiresAt = expiry === 'date' ? fromDateInput(expiryDate) : null;
     const valid = name.trim().length > 0 && profileId.length > 0 && picked.length > 0 && (expiry === 'never' || expiresAt !== null);
 
@@ -105,7 +107,7 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                             onChange={e => setProfileId(e.target.value)}
                             disabled={users === null}
                             aria-required="true"
-                            aria-describedby={actsAsAdminAccount ? 'api-key-profile-warning' : undefined}
+                            aria-describedby={[actsAsAdminAccount ? 'api-key-profile-warning' : '', ignoresAccessHours ? 'api-key-hours-warning' : ''].filter(Boolean).join(' ') || undefined}
                             className="vora-input w-full cursor-pointer"
                         >
                             {users === null && <option value={profileId}>Loading profiles…</option>}
@@ -125,6 +127,11 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                         {actsAsAdminAccount && (
                             <p id="api-key-profile-warning" role="note" className="mt-1.5 rounded-[var(--vora-radius-md)] bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
                                 This profile is on the admin's account: the key sees every library, and its requests go through the admin's approval settings. A profile made for the key, with only the libraries it needs, is safer.
+                            </p>
+                        )}
+                        {ignoresAccessHours && (
+                            <p id="api-key-hours-warning" role="note" className="mt-1.5 rounded-[var(--vora-radius-md)] bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
+                                This profile has access hours. The server doesn't check them, so a key acting as this profile works at any hour.
                             </p>
                         )}
                         <Hint>The key sees the libraries this profile can open, and its requests follow this profile's approval rules.</Hint>
@@ -154,6 +161,11 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                                 />
                             ))}
                         </div>
+                        {requestsRevealHidden && (
+                            <p id="api-key-requests-warning" role="note" className="mt-1.5 rounded-[var(--vora-radius-md)] bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
+                                This profile can't open every library or rating. A request through this key can still show that a title is on the server when the profile can't open it: the answer is NotAllowed, and the title goes on the profile's watchlist.
+                            </p>
+                        )}
                         <Hint>Scopes marked Every account reach every account on the server, whichever profile the key acts as: a key acting as a child's profile still sees everyone's activity if it may read activity.</Hint>
                     </fieldset>
 

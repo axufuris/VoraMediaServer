@@ -24,7 +24,9 @@ public static class StreamingAdminEndpoints
             .Produces<StreamHistoryPageVM>(StatusCodes.Status200OK);
         group.MapGet("/system-stats", GetSystemStatsAsync)
             .Produces<SystemStatsVM>(StatusCodes.Status200OK);
-        group.MapPost("/sessions/{sessionId:guid}/command", SendSessionCommandAsync);
+        group.MapPost("/sessions/{sessionId:guid}/command", SendSessionCommandAsync)
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
 
         return group;
     }

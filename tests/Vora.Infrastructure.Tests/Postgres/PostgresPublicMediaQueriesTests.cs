@@ -363,7 +363,6 @@ public class PostgresPublicMediaQueriesTests(PostgresDatabase database) : IClass
 
         var mine = profiles.Should().ContainSingle(p => p.Id == world.Profile.Id).Subject;
         mine.Name.Should().Be("Andy " + world.Stamp);
-        mine.AccountId.Should().Be(world.Account.Id);
         mine.AccountName.Should().Be("Andy");
     }
 }

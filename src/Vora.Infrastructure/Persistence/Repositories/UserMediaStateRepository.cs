@@ -262,11 +262,13 @@ public class UserMediaStateRepository : IUserMediaStateRepository
 
         if (idsToUpdate.Count == 0) return;
 
+        var changedAt = DateTime.UtcNow;
         await _context.UserMediaStates
             .Where(s => s.ProfileId == profileId && idsToUpdate.Contains(s.MediaItemId))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.IsPlayed, isPlayed)
-                .SetProperty(x => x.ResumePositionSeconds, 0));
+                .SetProperty(x => x.ResumePositionSeconds, 0)
+                .SetProperty(x => x.StateChangedAt, changedAt));
 
         var existingIds = await _context.UserMediaStates
             .AsNoTracking()
@@ -284,7 +286,9 @@ public class UserMediaStateRepository : IUserMediaStateRepository
                 ProfileId = profileId,
                 MediaItemId = id,
                 IsPlayed = isPlayed,
-                ResumePositionSeconds = 0
+                ResumePositionSeconds = 0,
+                LastPlayedAt = changedAt,
+                StateChangedAt = changedAt
             }));
             await _context.SaveChangesAsync();
         }
@@ -292,9 +296,12 @@ public class UserMediaStateRepository : IUserMediaStateRepository
 
     public async Task HideFromContinueWatchingAsync(Guid profileId, Guid mediaItemId)
     {
+        var changedAt = DateTime.UtcNow;
         var rowsAffected = await _context.UserMediaStates
             .Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHiddenFromContinueWatching, true));
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.IsHiddenFromContinueWatching, true)
+                .SetProperty(x => x.StateChangedAt, changedAt));
 
         if (rowsAffected == 0)
         {
@@ -303,7 +310,8 @@ public class UserMediaStateRepository : IUserMediaStateRepository
                 ProfileId = profileId,
                 MediaItemId = mediaItemId,
                 IsHiddenFromContinueWatching = true,
-                LastPlayedAt = DateTime.UtcNow
+                LastPlayedAt = changedAt,
+                StateChangedAt = changedAt
             });
             await _context.SaveChangesAsync();
         }
@@ -374,10 +382,12 @@ public class UserMediaStateRepository : IUserMediaStateRepository
         };
     }
 
-    public async Task<ClearedViewingHistoryVM?> ClearViewingHistoryAsync(Guid profileId, bool watchHistory, bool ratings)
+    public async Task<ViewingHistoryCleared?> ClearViewingHistoryAsync(Guid profileId, bool watchHistory, bool ratings)
     {
         if (!await _context.UserProfiles.AnyAsync(p => p.Id == profileId)) return null;
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var endedSessions = watchHistory ? await StreamSessionSeals.SealWhatCouldComeBackAsync(_context, profileId, null) : [];
         var states = watchHistory
             ? await _context.UserMediaStates.Where(s => s.ProfileId == profileId).ToListAsync()
             : new List<UserMediaState>();
@@ -404,6 +414,7 @@ public class UserMediaStateRepository : IUserMediaStateRepository
                 archive.IsPlayed = false;
                 archive.IsHiddenFromContinueWatching = false;
                 archive.LastPlayedAt = null;
+                archive.StateChangedAt = null;
             }
             if (ratings)
             {
@@ -414,6 +425,7 @@ public class UserMediaStateRepository : IUserMediaStateRepository
         }
 
         await _context.SaveChangesAsync();
-        return new ClearedViewingHistoryVM { WatchStatesRemoved = states.Count, RatingsRemoved = profileRatings.Count };
+        await transaction.CommitAsync();
+        return new ViewingHistoryCleared(new ClearedViewingHistoryVM { WatchStatesRemoved = states.Count, RatingsRemoved = profileRatings.Count }, endedSessions);
     }
 }

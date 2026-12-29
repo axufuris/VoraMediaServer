@@ -46,12 +46,13 @@ public class ApiKeyRepository(VoraDbContext context) : IApiKeyRepository
                 .SetProperty(k => k.ExpiresAt, key.ExpiresAt));
     }
 
-    public async Task<bool> ReplaceSecretAsync(Guid id, string prefix, string keyHash) =>
+    public async Task<bool> ReplaceSecretAsync(Guid id, string prefix, string keyHash, DateTime? expiresAt) =>
         await context.ApiKeys
             .Where(k => k.Id == id)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(k => k.Prefix, prefix)
                 .SetProperty(k => k.KeyHash, keyHash)
+                .SetProperty(k => k.ExpiresAt, k => expiresAt ?? k.ExpiresAt)
                 .SetProperty(k => k.LastUsedAt, (DateTime?)null)
                 .SetProperty(k => k.LastUsedFrom, (string?)null)) > 0;
 

@@ -1,4 +1,5 @@
 import type { ChromeIntent, PlayerChromeState, PlayerOutputInfo, ScrubSpriteSpec, TrackRef } from '../../../desktop/desktopBridge';
+import { isWaiting } from './mediaWaiting';
 
 export interface EngineSource {
     url: string;
@@ -35,6 +36,21 @@ export interface EngineSnapshot {
     position: number;
     duration: number;
     paused: boolean;
+    waiting: boolean;
+}
+
+export function mediaElementSnapshot(media: HTMLMediaElement | null): EngineSnapshot {
+    if (!media) return { position: 0, duration: 0, paused: true, waiting: false };
+    return {
+        position: media.currentTime || 0,
+        duration: media.duration || 0,
+        paused: media.paused,
+        waiting: isWaiting(media),
+    };
+}
+
+export function pingsPaused(playback: EngineSnapshot): boolean {
+    return playback.paused || playback.waiting;
 }
 
 export interface EngineReading {
@@ -67,6 +83,7 @@ export interface PlaybackEngine {
     setChromeState(state: PlayerChromeState): void;
     setScrubSprite(spec: ScrubSpriteSpec | null): void;
     read(): EngineReading;
+    snapshot(): EngineSnapshot;
     on(handler: EngineEventHandler): () => void;
 }
 

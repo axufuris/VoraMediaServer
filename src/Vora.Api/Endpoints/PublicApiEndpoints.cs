@@ -41,12 +41,12 @@ public static class PublicApiEndpoints
         activity.MapGet("/", GetActivityAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.ActivityRead))
             .WithName("ListActivity")
-            .WithSummary("What is playing now, on every account.")
+            .WithSummary("The videos playing now, on every account. Music is not listed.")
             .Produces<List<ApiSessionVM>>();
         activity.MapPost("/{sessionId:guid}/stop", StopStreamAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.ActivityControl))
             .WithName("StopPlayback")
-            .WithSummary("Stop a stream, with an optional message for the viewer.")
+            .WithSummary("Stop a video stream, with an optional message for the viewer.")
             .Produces(StatusCodes.Status202Accepted)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -61,7 +61,7 @@ public static class PublicApiEndpoints
         profiles.MapGet("/", GetProfilesAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.ActivityRead))
             .WithName("ListProfiles")
-            .WithSummary("Every profile on the server with its account, so the profile ids in activity and history can be named.")
+            .WithSummary("Every profile on the server with its account's name, so the profile ids in activity and history can be named.")
             .Produces<List<ApiProfileVM>>();
 
         var libraries = v1.MapGroup("/libraries").WithTags("Libraries").RequireAuthorization(PublicApiPolicies.AnyKey);
@@ -73,8 +73,10 @@ public static class PublicApiEndpoints
         libraries.MapGet("/{libraryId:guid}/items", GetLibraryItemsAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.LibraryRead))
             .WithName("ListLibraryTitles")
-            .WithSummary("A library's movies and shows (songs for a music library), by title, a page at a time, or one kind with type.")
+            .WithSummary("A library's movies and shows (songs for a music library), by title, a page at a time, or one kind with type: movie, show, season, episode or track.")
+            .WithMetadata(PublicApiDescription.MediaTypeQuery.Marker)
             .Produces<ApiPage<ApiMediaVM>>()
+            .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
         libraries.MapPost("/{libraryId:guid}/scan", ScanLibraryAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.LibraryScan))
@@ -87,8 +89,10 @@ public static class PublicApiEndpoints
         items.MapGet("/recently-added", GetRecentlyAddedAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.LibraryRead))
             .WithName("ListRecentlyAdded")
-            .WithSummary("The newest movies, shows and episodes, or one kind with type, a page at a time.")
-            .Produces<ApiPage<ApiMediaVM>>();
+            .WithSummary("The newest movies, shows and episodes, or one kind with type (movie, show, season, episode or track), a page at a time.")
+            .WithMetadata(PublicApiDescription.MediaTypeQuery.Marker)
+            .Produces<ApiPage<ApiMediaVM>>()
+            .Produces(StatusCodes.Status400BadRequest);
         items.MapGet("/lookup", LookupAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.LibraryRead))
             .WithName("LookupItems")
@@ -153,7 +157,7 @@ public static class PublicApiEndpoints
         requests.MapPost("/", CreateRequestAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.RequestsWrite))
             .WithName("CreateRequest")
-            .WithSummary("Request a movie or show by its TMDB id, as the key's profile, under its account's approval rules.")
+            .WithSummary("Request a movie or show by its TMDB id (a string or a number), as the key's profile, under its account's approval rules. type is movie or show (Movie, TvShow and the other names of a show are read too).")
             .Produces<ApiCreateRequestResultVM>(StatusCodes.Status201Created)
             .Produces<ApiCreateRequestResultVM>(StatusCodes.Status200OK)
             .Produces<ApiCreateRequestResultVM>(StatusCodes.Status400BadRequest)
@@ -164,6 +168,14 @@ public static class PublicApiEndpoints
 
         return routes;
     }
+
+    private static bool TryReadType(string? value, out ApiMediaType? type)
+    {
+        type = string.IsNullOrWhiteSpace(value) ? null : ApiMediaTypes.FromQuery(value);
+        return string.IsNullOrWhiteSpace(value) || type != null;
+    }
+
+    private static IResult UnknownType() => Results.BadRequest(new { error = "type is one of " + ApiMediaTypes.Accepted + "." });
 
     private static IResult NoTitle() => Results.NotFound(new { error = "No title with that id, or the key's profile can't open it." });
 
@@ -186,8 +198,8 @@ public static class PublicApiEndpoints
     private static async Task<IResult> GetActivityAsync(IPublicApiManager manager) =>
         Results.Ok(await manager.GetActivityAsync());
 
-    private static async Task<IResult> StopStreamAsync(Guid sessionId, [FromBody] ApiStopStreamRequest? request, IPublicApiManager manager) =>
-        await manager.StopStreamAsync(sessionId, request?.Message)
+    private static async Task<IResult> StopStreamAsync(Guid sessionId, OptionalJsonBody<ApiStopStreamRequest> body, IPublicApiManager manager) =>
+        await manager.StopStreamAsync(sessionId, body.Value?.Message)
             ? Results.Accepted()
             : Results.NotFound(new { error = "No stream with that id is playing." });
 
@@ -207,13 +219,15 @@ public static class PublicApiEndpoints
 
     private static async Task<IResult> GetLibraryItemsAsync(
         Guid libraryId,
-        [FromQuery] ApiMediaType? type,
+        [FromQuery] string? type,
         [FromQuery] int? offset,
         [FromQuery] int? limit,
         ClaimsPrincipal user,
         IPublicMediaQueries queries)
     {
-        var page = await queries.LibraryItemsAsync(libraryId, user.GetMediaAccessFilter(), type, ApiPaging.From(offset, limit));
+        if (!TryReadType(type, out var kind)) return UnknownType();
+
+        var page = await queries.LibraryItemsAsync(libraryId, user.GetMediaAccessFilter(), kind, ApiPaging.From(offset, limit));
         return page != null ? Results.Ok(page) : Results.NotFound(new { error = "No library with that id, or the key's profile can't open it." });
     }
 
@@ -228,12 +242,16 @@ public static class PublicApiEndpoints
 
     private static async Task<IResult> GetRecentlyAddedAsync(
         [FromQuery] Guid? libraryId,
-        [FromQuery] ApiMediaType? type,
+        [FromQuery] string? type,
         [FromQuery] int? offset,
         [FromQuery] int? limit,
         ClaimsPrincipal user,
-        IPublicMediaQueries queries) =>
-        Results.Ok(await queries.RecentlyAddedAsync(user.GetMediaAccessFilter(), libraryId, type, ApiPaging.From(offset, limit)));
+        IPublicMediaQueries queries)
+    {
+        if (!TryReadType(type, out var kind)) return UnknownType();
+
+        return Results.Ok(await queries.RecentlyAddedAsync(user.GetMediaAccessFilter(), libraryId, kind, ApiPaging.From(offset, limit)));
+    }
 
     private static async Task<IResult> LookupAsync(
         [FromQuery] string? tmdbId,
@@ -248,7 +266,9 @@ public static class PublicApiEndpoints
         if (given.Count != 1) return Results.BadRequest(new { error = "Send exactly one of tmdbId, tvdbId or imdbId." });
 
         var (kind, value) = given[0];
-        return Results.Ok(await queries.FindByExternalIdAsync(kind, value ?? string.Empty, user.GetMediaAccessFilter()));
+        var id = (value ?? string.Empty).Trim();
+        if (kind == ApiExternalIdKind.Tmdb && !ApiTmdbIds.TryNormalize(id, out id)) return Results.BadRequest(new { error = PublicApiManager.TmdbIdMustBeWhole });
+        return Results.Ok(await queries.FindByExternalIdAsync(kind, id, user.GetMediaAccessFilter()));
     }
 
     private static async Task<IResult> SearchAsync([FromQuery] string? q, [FromQuery] int? offset, [FromQuery] int? limit, ClaimsPrincipal user, IPublicMediaQueries queries)

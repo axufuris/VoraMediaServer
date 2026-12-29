@@ -114,8 +114,8 @@ export const integrationsService = {
         return response.data;
     },
 
-    replaceApiKey: async (id: string, serverId?: string): Promise<CreatedApiKey> => {
-        const response = await apiClient.post<CreatedApiKey>(`${byId(KEYS, id)}/replace`, undefined, { serverId });
+    replaceApiKey: async (id: string, serverId?: string, expiresAt?: string): Promise<CreatedApiKey> => {
+        const response = await apiClient.post<CreatedApiKey>(`${byId(KEYS, id)}/replace`, expiresAt ? { expiresAt } : undefined, { serverId });
         return response.data;
     },
 

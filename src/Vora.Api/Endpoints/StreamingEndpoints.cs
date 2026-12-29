@@ -89,9 +89,12 @@ public static class StreamingEndpoints
             .RequireAuthorization();
         group.MapPut("/sessions/{sessionId:guid}/ping", PingSessionAsync)
             .WithName("PingStream")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound)
             .RequireAuthorization();
         group.MapDelete("/sessions/{sessionId:guid}", StopSessionAsync)
             .WithName("StopStream")
+            .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization();
         group.MapGet("/bandwidth-sample", GetBandwidthSample)
             .WithName("GetBandwidthSample")
@@ -402,27 +405,30 @@ public static class StreamingEndpoints
         return Results.File(path, "text/vtt");
     }
 
-    private static async Task<IResult> PingSessionAsync(Guid sessionId, IStreamManager streamManager, [FromBody] StreamPingRequest req)
+    private static async Task<IResult> PingSessionAsync(Guid sessionId, ClaimsPrincipal user, IStreamManager streamManager, [FromBody] StreamPingRequest req)
     {
-        await streamManager.PingSessionAsync(sessionId, req.CurrentPosition, req.Duration, req.IsPaused);
-        return Results.NoContent();
+        if (user.GetAccountId() is not Guid accountId) return Results.Unauthorized();
+        return await streamManager.PingSessionAsync(sessionId, accountId, req.CurrentPosition, req.Duration, req.IsPaused)
+            ? Results.NoContent()
+            : Results.NotFound();
     }
 
     private static async Task<IResult> StopSessionAsync(
         Guid sessionId,
+        ClaimsPrincipal user,
         IStreamManager streamManager,
         IStreamRepository streamRepo,
         ITranscodeService transcodeService)
     {
+        if (user.GetAccountId() is not Guid accountId) return Results.Unauthorized();
         // Kill the FFmpeg transcode for this session's media before marking
         // the session ended. Without this, the user backing out of the
         // player leaves the encoder running for the full source duration,
         // piling up .ts segments in the transcode dir.
         var session = await streamRepo.GetSessionAsync(sessionId);
-        if (session != null)
-        {
-            await transcodeService.StopTranscodeSessionAsync(session.ExtraId ?? session.MediaItemId);
-        }
+        if (session == null || session.UserId != accountId) return Results.NoContent();
+
+        await transcodeService.StopTranscodeSessionAsync(session.ExtraId ?? session.MediaItemId);
         await streamManager.StopSessionAsync(sessionId);
         return Results.NoContent();
     }

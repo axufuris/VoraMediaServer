@@ -409,9 +409,12 @@ public class UserRepository(VoraDbContext context) : IUserRepository
 
     public async Task HideFromContinueWatchingAsync(Guid profileId, Guid mediaItemId)
     {
+        var changedAt = DateTime.UtcNow;
         var rowsAffected = await context.UserMediaStates
             .Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHiddenFromContinueWatching, true));
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.IsHiddenFromContinueWatching, true)
+                .SetProperty(x => x.StateChangedAt, changedAt));
 
         if (rowsAffected > 0)
         {
@@ -423,7 +426,8 @@ public class UserRepository(VoraDbContext context) : IUserRepository
             ProfileId = profileId,
             MediaItemId = mediaItemId,
             IsHiddenFromContinueWatching = true,
-            LastPlayedAt = DateTime.UtcNow
+            LastPlayedAt = changedAt,
+            StateChangedAt = changedAt
         });
         await context.SaveChangesAsync();
     }

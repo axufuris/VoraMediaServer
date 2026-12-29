@@ -185,23 +185,48 @@ public static class OutgoingWebhookPayloads
 
 public static class DiscordText
 {
-    private const string Markdown = "\\*_~`|>[]()#";
+    public const char LinkBreak = '\u200B';
+
+    private const string Markdown = "\\*_~`|<>[]()#";
 
     public static string Escape(string? value)
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;
 
         var text = new StringBuilder(value.Length + 8);
-        foreach (var c in value)
+        for (var i = 0; i < value.Length; i++)
         {
+            var c = value[i];
             if (c is '\r' or '\n')
             {
                 text.Append(' ');
                 continue;
             }
-            if (Markdown.Contains(c) || (c == '-' && text.Length == 0)) text.Append('\\');
+            if (Markdown.Contains(c) || (c == '-' && text.Length == 0) || (c == '.' && IsLeadingNumber(text) && StartsListItem(value, i))) text.Append('\\');
             text.Append(c);
+            if (StartsLink(value, i)) text.Append(LinkBreak);
         }
         return text.ToString();
+    }
+
+    private static bool StartsLink(string value, int index)
+    {
+        var rest = value.AsSpan(index + 1);
+        if (value[index] == ':') return rest.StartsWith("//", StringComparison.Ordinal);
+        return index >= 2
+            && rest.StartsWith(".", StringComparison.Ordinal)
+            && value.AsSpan(index - 2, 3).Equals("www", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool StartsListItem(string value, int index) => index + 1 == value.Length || char.IsWhiteSpace(value[index + 1]);
+
+    private static bool IsLeadingNumber(StringBuilder text)
+    {
+        if (text.Length == 0) return false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!char.IsAsciiDigit(text[i])) return false;
+        }
+        return true;
     }
 }

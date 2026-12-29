@@ -144,7 +144,7 @@ Tests: `TranscodeThrottleTests` (the decision) and `TranscodeThrottlingFileTests
 
 ## Watch state
 
-A progress ping writes `UserMediaState` through `StreamRepository.UpdateUserMediaStateAsync`, and `WatchStateTransition` decides what it means:
+A progress ping (`PUT /api/streaming/sessions/{id}/ping`) is taken only from the account that started the stream, as the stats and subtitle routes are: another account's ping answers 404, the same as for a stream that doesn't exist, and `DELETE /api/streaming/sessions/{id}` from another account does nothing (204). How a ping brings back a stream the 5-minute sweep ended is in `docs/public-api.md` (playback events). A progress ping writes `UserMediaState` through `StreamRepository.UpdateUserMediaStateAsync`, and `WatchStateTransition` decides what it means:
 
 - past **90%** → played, resume cleared to 0
 - a re-watch that gets **30 seconds** in → **not** played any more, resume where the viewer is

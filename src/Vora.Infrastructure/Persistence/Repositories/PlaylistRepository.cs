@@ -405,10 +405,12 @@ public class PlaylistRepository : IPlaylistRepository
             .ToListAsync();
         if (states.Count == 0) return;
 
+        var changedAt = DateTime.UtcNow;
         foreach (var state in states)
         {
             state.IsPlayed = false;
             state.ResumePositionSeconds = 0;
+            state.StateChangedAt = changedAt;
         }
         await _context.SaveChangesAsync();
     }

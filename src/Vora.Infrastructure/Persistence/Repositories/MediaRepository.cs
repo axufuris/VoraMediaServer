@@ -2387,13 +2387,14 @@ public partial class MediaRepository : IMediaRepository
             }
 
             var state = states.FirstOrDefault(s => s.ProfileId == profileId);
-            if (state != null && (!archive.HasState || archive.LastPlayedAt == null || state.LastPlayedAt >= archive.LastPlayedAt))
+            if (state != null && (!archive.HasState || LastChangedAt(state.LastPlayedAt, state.StateChangedAt) >= LastChangedAt(archive.LastPlayedAt, archive.StateChangedAt)))
             {
                 archive.HasState = true;
                 archive.ResumePositionSeconds = state.ResumePositionSeconds;
                 archive.IsPlayed = state.IsPlayed;
                 archive.IsHiddenFromContinueWatching = state.IsHiddenFromContinueWatching;
                 archive.LastPlayedAt = state.LastPlayedAt;
+                archive.StateChangedAt = state.StateChangedAt;
             }
         }
 
@@ -2454,15 +2455,17 @@ public partial class MediaRepository : IMediaRepository
                         ResumePositionSeconds = archive.ResumePositionSeconds,
                         IsPlayed = archive.IsPlayed,
                         IsHiddenFromContinueWatching = archive.IsHiddenFromContinueWatching,
-                        LastPlayedAt = archive.LastPlayedAt ?? DateTime.UtcNow
+                        LastPlayedAt = archive.LastPlayedAt ?? DateTime.UtcNow,
+                        StateChangedAt = archive.StateChangedAt
                     });
                 }
-                else if (archive.LastPlayedAt.HasValue && archive.LastPlayedAt > state.LastPlayedAt)
+                else if (LastChangedAt(archive.LastPlayedAt, archive.StateChangedAt) > LastChangedAt(state.LastPlayedAt, state.StateChangedAt))
                 {
                     state.ResumePositionSeconds = archive.ResumePositionSeconds;
                     state.IsPlayed = archive.IsPlayed;
                     state.IsHiddenFromContinueWatching = archive.IsHiddenFromContinueWatching;
-                    state.LastPlayedAt = archive.LastPlayedAt.Value;
+                    state.LastPlayedAt = archive.LastPlayedAt ?? state.LastPlayedAt;
+                    state.StateChangedAt = archive.StateChangedAt;
                 }
             }
 
@@ -2470,6 +2473,12 @@ public partial class MediaRepository : IMediaRepository
         }
 
         await _context.SaveChangesAsync();
+    }
+
+    private static DateTime LastChangedAt(DateTime? lastPlayedAt, DateTime? stateChangedAt)
+    {
+        var played = lastPlayedAt ?? DateTime.MinValue;
+        return stateChangedAt > played ? stateChangedAt.Value : played;
     }
 
     public async Task AddMediaPartAsync(MediaPart part)

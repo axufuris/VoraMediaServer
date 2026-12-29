@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Vora.Application.Media;
 
 namespace Vora.Application.Integrations;
@@ -41,6 +42,45 @@ public enum ApiMediaType
     Season,
     Episode,
     Track
+}
+
+public static class ApiTmdbIds
+{
+    public static bool TryNormalize(string tmdbId, out string normalized)
+    {
+        normalized = tmdbId.TrimStart('0');
+        return tmdbId.All(char.IsAsciiDigit) && normalized.Length is > 0 and <= PublicApiManager.MostTmdbIdDigits;
+    }
+}
+
+public static class ApiMediaTypes
+{
+    private static readonly (ApiMediaType Type, string[] Names)[] Names =
+    [
+        (ApiMediaType.Movie, ["movie", "movies"]),
+        (ApiMediaType.TvShow, ["show", "shows", "tvshow", "tvshows", "tv", "series"]),
+        (ApiMediaType.Season, ["season", "seasons"]),
+        (ApiMediaType.Episode, ["episode", "episodes"]),
+        (ApiMediaType.Track, ["track", "tracks", "song", "songs"])
+    ];
+
+    public static string Accepted { get; } = string.Join("; ", Names.Select(entry => string.Join(", ", entry.Names)));
+
+    public static IReadOnlyList<string> Canonical { get; } = Enum.GetNames<ApiMediaType>();
+
+    public static ApiMediaType? Parse(string? value)
+    {
+        var name = value?.Trim();
+        if (string.IsNullOrEmpty(name)) return null;
+        foreach (var (type, names) in Names)
+        {
+            if (names.Contains(name, StringComparer.OrdinalIgnoreCase)) return type;
+        }
+        return null;
+    }
+
+    public static ApiMediaType? FromQuery(string? value) =>
+        Parse(value) ?? (int.TryParse(value?.Trim(), out var number) && Enum.IsDefined((ApiMediaType)number) ? (ApiMediaType)number : null);
 }
 
 public class ApiMediaVM
@@ -162,7 +202,6 @@ public class ApiProfileVM
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public Guid AccountId { get; set; }
     public string AccountName { get; set; } = string.Empty;
 }
 
@@ -199,7 +238,9 @@ public class ApiRequestVM
 
 public class ApiCreateRequest
 {
+    [JsonConverter(typeof(StringOrNumberJsonConverter))]
     public string TmdbId { get; set; } = string.Empty;
+
     public string Type { get; set; } = string.Empty;
 }
 

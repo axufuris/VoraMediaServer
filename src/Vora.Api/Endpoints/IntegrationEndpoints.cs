@@ -23,6 +23,7 @@ public static class IntegrationEndpoints
             .Produces(StatusCodes.Status404NotFound);
         keys.MapPost("/{id:guid}/replace", ReplaceKeyAsync).WithName("ReplaceApiKeySecret")
             .Produces<CreatedApiKeyVM>()
+            .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
         keys.MapDelete("/{id:guid}", DeleteKeyAsync).WithName("DeleteApiKey")
             .Produces(StatusCodes.Status204NoContent)
@@ -72,8 +73,8 @@ public static class IntegrationEndpoints
     private static async Task<IResult> UpdateKeyAsync(Guid id, [FromBody] SaveApiKeyRequest request, IApiKeyManager manager) =>
         Answer(await manager.UpdateAsync(id, request));
 
-    private static async Task<IResult> ReplaceKeyAsync(Guid id, IApiKeyManager manager) =>
-        Answer(await manager.ReplaceSecretAsync(id));
+    private static async Task<IResult> ReplaceKeyAsync(Guid id, OptionalJsonBody<ReplaceApiKeyRequest> body, IApiKeyManager manager) =>
+        Answer(await manager.ReplaceSecretAsync(id, body.Value));
 
     private static async Task<IResult> DeleteKeyAsync(Guid id, IApiKeyManager manager) =>
         await manager.DeleteAsync(id) ? Results.NoContent() : Results.NotFound();
