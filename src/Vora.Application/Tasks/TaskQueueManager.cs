@@ -724,7 +724,7 @@ public class TaskQueueManager : ITaskQueueManager
             }
         },
             MediaLabel(showId, "Redraw Show and Season Posters: {0}"),
-            resourceKey: OverlaySyncKey,
+            resourceKey: SeriesRedrawKey,
             dedupeKey: $"series-multi-audio:{showId}",
             rerunIfRunning: true,
             mediaItemId: showId,
@@ -1078,7 +1078,7 @@ public class TaskQueueManager : ITaskQueueManager
         {
             var manager = sp.GetRequiredService<IPosterOverlayManager>();
             await manager.RunQueuedLibraryOverlaySyncAsync(libraryId, ct);
-        }, nameResolver, resourceKey: OverlaySyncKey, libraryId: libraryId == Guid.Empty ? null : libraryId, recipe: TaskRecipe.Of(nameof(QueueGenerateLibraryPosterOverlays), new { libraryId, libraryName }));
+        }, nameResolver, resourceKey: OverlaySyncKey, dedupeKey: $"poster-overlays:{libraryId}", rerunIfRunning: true, libraryId: libraryId == Guid.Empty ? null : libraryId, recipe: TaskRecipe.Of(nameof(QueueGenerateLibraryPosterOverlays), new { libraryId, libraryName }));
     }
 
     public void QueueOverlayOrphanSweep()
@@ -1768,6 +1768,7 @@ public class TaskQueueManager : ITaskQueueManager
     // and they race writing the same MediaItem rows in parallel DbContexts.
     // The sweep shares the key too so it never deletes a file mid-generation.
     private const string OverlaySyncKey = "poster-overlay-sync";
+    private const string SeriesRedrawKey = "series-poster-redraw";
     private const string UnusedFilesKey = "unused-files";
 
     private const string MusicAiKey = "music-ai";

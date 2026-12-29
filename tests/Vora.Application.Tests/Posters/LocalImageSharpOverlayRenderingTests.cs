@@ -151,4 +151,60 @@ public class LocalImageSharpOverlayRenderingTests : IDisposable
 
         Enumerable.Range(0, 3).Select(slot => SlotIsDrawn(poster, slot)).Should().AllBeEquivalentTo(true);
     }
+
+    private async Task<(string Source, string Layout)> PosterToDrawAsync()
+    {
+        Directory.CreateDirectory(_root);
+        var source = Path.Combine(_root, "poster.png");
+        using (var white = new Image<Rgba32>(Width, Height, new Rgba32(255, 255, 255, 255)))
+        {
+            await white.SaveAsPngAsync(source, TestContext.Current.CancellationToken);
+        }
+        return (source, JsonSerializer.Serialize(new[] { new OverlayElementDto { Type = "resolution", XPct = 0.05, YPct = 0.05, WidthPct = 0.3, HeightPct = 0.1 } }));
+    }
+
+    private static LocalImageSharpOverlayProvider Provider() => new(NullLogger<LocalImageSharpOverlayProvider>.Instance);
+
+    [Fact]
+    public async Task A_drawn_poster_is_put_in_place_whole_and_leaves_no_partial_file()
+    {
+        var (source, layout) = await PosterToDrawAsync();
+        var item = new OverlayMediaDto { Id = Guid.NewGuid(), MediaType = "Movie", Resolution = "2160p" };
+
+        var url = await Provider().GenerateOverlayAsync(item, source, layout, _root, TestContext.Current.CancellationToken);
+
+        Directory.GetFiles(_root).Select(Path.GetFileName).Should().BeEquivalentTo(["poster.png", url["/api/artwork/custom/".Length..]]);
+    }
+
+    [Fact]
+    public async Task A_drawn_poster_that_cannot_be_put_in_place_leaves_no_file_behind()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (source, layout) = await PosterToDrawAsync();
+        var item = new OverlayMediaDto { Id = Guid.NewGuid(), MediaType = "Movie", Resolution = "2160p" };
+        var url = await Provider().GenerateOverlayAsync(item, source, layout, _root, cancellationToken);
+        var drawn = Path.Combine(_root, url["/api/artwork/custom/".Length..]);
+        File.Delete(drawn);
+        Directory.CreateDirectory(drawn);
+
+        var draw = () => Provider().GenerateOverlayAsync(item, source, layout, _root, cancellationToken);
+
+        await draw.Should().ThrowAsync<Exception>();
+        Directory.GetFiles(_root).Select(Path.GetFileName).Should().BeEquivalentTo(["poster.png"]);
+    }
+
+    [Fact]
+    public async Task A_poster_drawn_before_is_used_again_and_kept_from_the_orphan_sweep()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (source, layout) = await PosterToDrawAsync();
+        var item = new OverlayMediaDto { Id = Guid.NewGuid(), MediaType = "Movie", Resolution = "2160p" };
+        var url = await Provider().GenerateOverlayAsync(item, source, layout, _root, cancellationToken);
+        var drawn = Path.Combine(_root, url["/api/artwork/custom/".Length..]);
+        File.SetLastWriteTimeUtc(drawn, DateTime.UtcNow.AddDays(-2));
+
+        (await Provider().GenerateOverlayAsync(item, source, layout, _root, cancellationToken)).Should().Be(url);
+
+        File.GetLastWriteTimeUtc(drawn).Should().BeAfter(DateTime.UtcNow.AddMinutes(-5));
+    }
 }

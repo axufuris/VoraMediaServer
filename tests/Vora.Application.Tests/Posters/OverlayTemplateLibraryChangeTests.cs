@@ -20,7 +20,7 @@ public sealed class OverlayTemplateLibraryChangeTests
     public OverlayTemplateLibraryChangeTests()
     {
         _templates.GetAllTemplatesAsync().Returns(_ => _stored.Select(Copy).ToList());
-        _media.GetLibraryIdsAsync().Returns([_first, _second]);
+        _media.GetVideoLibraryIdsAsync().Returns([_first, _second]);
     }
 
     private OverlayTemplateManager Manager() => new(_templates, Substitute.For<ISeriesMultiAudioCanvases>(), _media, _queue);
@@ -154,14 +154,71 @@ public sealed class OverlayTemplateLibraryChangeTests
     }
 
     [Fact]
-    public async Task Creating_a_librarys_own_template_sends_back_what_its_templates_now_change()
+    public async Task Creating_a_librarys_own_template_sends_back_what_its_templates_now_change_and_leaves_the_pass_to_the_admin()
     {
         Stored("Movie", Guid.Empty);
 
         await Manager().CreateTemplateAsync(new OverlayTemplateDto { TargetMediaType = "Season", TargetLibraryId = _first, ConfigurationJson = Layout });
 
         await _media.Received(1).MarkOverlaysStaleAsync(_first, Types("Movie", "Season"));
-        _queue.Received(1).QueueGenerateLibraryPosterOverlays(_first);
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateLibraryPosterOverlays(default);
         await _media.DidNotReceive().MarkOverlaysStaleAsync(_second, Arg.Any<IReadOnlyCollection<string>>());
+    }
+
+    [Fact]
+    public async Task Copying_a_layout_to_several_canvases_queues_no_pass_of_its_own()
+    {
+        await Manager().CreateTemplateAsync(new OverlayTemplateDto { TargetMediaType = "Movie", ConfigurationJson = Layout });
+        await Manager().CreateTemplateAsync(new OverlayTemplateDto { TargetMediaType = "TvShow", ConfigurationJson = Layout });
+
+        await _media.Received(1).MarkOverlaysStaleAsync(_first, Types("Movie"));
+        await _media.Received(1).MarkOverlaysStaleAsync(_first, Types("TvShow"));
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateLibraryPosterOverlays(default);
+    }
+
+    [Fact]
+    public async Task Editing_a_templates_layout_queues_no_pass_of_its_own()
+    {
+        var template = Stored("Movie", null);
+        var edited = Moved(template, null);
+        edited.ConfigurationJson = """[{"type":"content_rating"}]""";
+
+        await Manager().UpdateTemplateAsync(template.Id, edited);
+
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateLibraryPosterOverlays(default);
+    }
+
+    [Fact]
+    public async Task Saving_a_default_from_the_editor_counts_as_an_edit_and_queues_no_pass()
+    {
+        var fallback = Stored("Movie", Guid.Empty);
+
+        await Manager().UpdateTemplateAsync(fallback.Id, Moved(fallback, null));
+
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateLibraryPosterOverlays(default);
+    }
+
+    [Fact]
+    public async Task A_library_with_no_video_gets_no_pass_and_nothing_sent_back()
+    {
+        var music = Guid.NewGuid();
+        var template = Stored("Movie", music);
+
+        await Manager().DeleteTemplateAsync(template.Id);
+
+        await _media.DidNotReceive().MarkOverlaysStaleAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>());
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateLibraryPosterOverlays(default);
+    }
+
+    [Fact]
+    public async Task Deleting_a_template_for_every_library_queues_only_the_libraries_with_video()
+    {
+        var everyLibrary = Stored("Movie", null);
+        Stored("Movie", Guid.Empty);
+
+        await Manager().DeleteTemplateAsync(everyLibrary.Id);
+
+        _queue.Received(2).QueueGenerateLibraryPosterOverlays(Arg.Any<Guid>());
+        _queue.DidNotReceive().QueueGenerateLibraryPosterOverlays(Guid.Empty);
     }
 }

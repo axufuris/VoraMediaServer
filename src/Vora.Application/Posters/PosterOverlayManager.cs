@@ -148,7 +148,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         var synced = true;
         foreach (var library in await LibrariesOfAsync(libraryId))
         {
-            using var drawing = _gate.EnterOrRunWhenFree(library, () => _taskQueue.QueueGenerateLibraryPosterOverlays(library));
+            using var drawing = _gate.EnterOrRunWhenFree(library, () => _taskQueue.QueueGenerateLibraryPosterOverlays(library), cancellationToken);
             if (drawing is null) continue;
             synced &= await SyncLibraryOverlaysAsync(library, cancellationToken);
         }
@@ -156,7 +156,7 @@ public class PosterOverlayManager : IPosterOverlayManager
     }
 
     private async Task<IReadOnlyList<Guid>> LibrariesOfAsync(Guid libraryId) =>
-        libraryId == Guid.Empty ? await _mediaRepo.GetLibraryIdsAsync() : [libraryId];
+        libraryId == Guid.Empty ? await _mediaRepo.GetVideoLibraryIdsAsync() : [libraryId];
 
     private async Task<bool> SyncLibraryOverlaysAsync(Guid libraryId, CancellationToken cancellationToken)
     {
@@ -165,8 +165,8 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (!templates.Any())
         {
-            var itemsToRevert = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, [], DateTime.UtcNow, layoutVersion);
-            foreach (var item in itemsToRevert.Where(m => !string.IsNullOrEmpty(m.OriginalPosterUrl)))
+            var itemsToRevert = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, new Dictionary<string, DateTime>(), layoutVersion);
+            foreach (var item in itemsToRevert.Where(m => PosterOverlayState.Of(m).HasOverlay))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
@@ -185,8 +185,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         var activeProvider = _providers.FirstOrDefault();
         if (activeProvider == null) return false;
 
-        var templatedTypes = OverlayLayouts.MediaTypes.Where(type => OverlayLayouts.For(templates, type) != null).ToList();
-        var itemsToProcess = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, templatedTypes, templates.Select(t => t.UpdatedAt).Max(), layoutVersion);
+        var itemsToProcess = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, OverlayLayouts.UpdatedAtByType(templates), layoutVersion);
 
         // Overlay generation downloads a poster + composites with ImageSharp per
         // item, so run several at once. Each item enriches in its own scope
@@ -243,7 +242,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         {
             if (!SeriesCanvases.InLibrary(await _templateRepo.GetAllTemplatesAsync(), libraryId).Any) continue;
 
-            using var drawing = _gate.EnterOrRunWhenFree(libraryId, () => _taskQueue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId));
+            using var drawing = _gate.EnterOrRunWhenFree(libraryId, () => _taskQueue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId), cancellationToken);
             if (drawing is null) continue;
 
             var allTemplates = await _templateRepo.GetAllTemplatesAsync();
@@ -304,10 +303,12 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (template == null || string.IsNullOrWhiteSpace(template.ConfigurationJson) || template.ConfigurationJson == "[]")
         {
-            return item.LastOverlayGeneratedAt != null && !string.IsNullOrEmpty(item.OriginalPosterUrl) && await RevertToOriginalPosterAsync(_mediaRepo, item)
+            return loaded.HasOverlay && await RevertToOriginalPosterAsync(_mediaRepo, item)
                 ? OverlayRun.Changed
                 : OverlayRun.Unchanged;
         }
+
+        if (item.MissingSince != null) return OverlayRun.Unchanged;
 
         if (string.IsNullOrEmpty(item.OriginalPosterUrl))
         {
@@ -361,7 +362,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         var drawn = new PosterOverlayState(newPosterUrl, item.OriginalPosterUrl, PosterOverlayState.StampNow(), activeProvider.LayoutVersion);
         if (!await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, loaded, drawn)))
         {
-            _logger.LogInformation("The overlay drawn for {Title} ({MediaItemId}) was not saved: its poster changed while it was drawn, most often because a Multi-Audio verdict change sent it back to be redrawn. It is drawn again from its new state.", item.Title, item.Id);
+            _logger.LogInformation("The overlay drawn for {Title} ({MediaItemId}) was not saved: its poster or overlay changed while it was drawn, because another draw or another change was saved first.", item.Title, item.Id);
             return OverlayRun.Unchanged;
         }
 
@@ -423,17 +424,32 @@ public class PosterOverlayManager : IPosterOverlayManager
             return string.Empty;
         }
 
+        byte[] imageBytes;
         try
         {
             var httpClient = _httpClientFactory.CreateClient();
-            var imageBytes = await httpClient.GetByteArrayAsync(fetchUrl, cancellationToken);
+            imageBytes = await httpClient.GetByteArrayAsync(fetchUrl, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            _cache.Set(failedKey, DateTime.UtcNow + FailedDownloadRetryDelay, FailedDownloadRetryDelay);
+            _logger.LogError(ex, "Failed to download artwork from {Url}; trying it again in {Delay}.", fetchUrl, InWords(FailedDownloadRetryDelay));
+            return string.Empty;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Failed to download artwork from {Url}.", fetchUrl);
+            return string.Empty;
+        }
+
+        try
+        {
             await WriteWholeAsync(localPath, imageBytes, cancellationToken);
             return localPath;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _cache.Set(failedKey, DateTime.UtcNow + FailedDownloadRetryDelay, FailedDownloadRetryDelay);
-            _logger.LogError(ex, "Failed to download artwork from {Url}; trying it again in {Delay}.", fetchUrl, InWords(FailedDownloadRetryDelay));
+            _logger.LogError(ex, "Failed to save the artwork downloaded from {Url} to {Path}.", fetchUrl, localPath);
             return string.Empty;
         }
     }

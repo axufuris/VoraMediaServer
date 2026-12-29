@@ -256,4 +256,32 @@ public sealed class PosterOverlaySourceTests : IDisposable
 
         artwork.Requests.Should().Be(1);
     }
+
+    [Fact]
+    public async Task A_download_that_could_not_be_saved_is_asked_for_again_next_time()
+    {
+        var movie = MovieWithRemotePoster();
+        var cache = Path.Combine(_root, "original");
+        Directory.CreateDirectory(Path.Combine(cache, PosterOverlayManager.OriginalArtworkCacheFileName(movie.OriginalPosterUrl ?? "") ?? "unnamed"));
+        var artwork = Serving(Downloads);
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        artwork.Requests.Should().Be(2);
+        Directory.GetFiles(cache).Should().BeEmpty();
+        _written.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_title_in_media_trash_is_not_drawn()
+    {
+        var (movie, _, _) = MovieWithLocalPoster();
+        movie.MissingSince = DateTime.UtcNow;
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _written.Should().BeEmpty();
+        await _provider.DidNotReceive().GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
 }

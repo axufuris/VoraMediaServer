@@ -7,9 +7,9 @@ namespace Vora.Application.Posters;
 // Whether a title's poster overlay draws the Multi-Audio tag: it has audio in two
 // or more different languages (docs/artwork-image-cache.md, "Multi-Audio tag").
 // Tracks are counted by language, not by number, so a film with a 5.1 and a 2.0
-// mix of the same English track is not multi-audio, and a commentary track counts
-// for none, whatever its language. A track with no language, or one tagged as
-// undetermined, says nothing about the title and counts for none either.
+// mix of the same English track, or a commentary track in English, is not
+// multi-audio. A track with no language, or one tagged as undetermined, says
+// nothing about the title and counts for none.
 public static class OverlayAudioLanguages
 {
     private static readonly HashSet<string> Unknown = new(StringComparer.OrdinalIgnoreCase)

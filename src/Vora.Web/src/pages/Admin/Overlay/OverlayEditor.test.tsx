@@ -3,10 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import OverlayEditor from './OverlayEditor';
 
-const mocks = vi.hoisted(() => ({ getTemplateByMediaType: vi.fn(), saveTemplate: vi.fn(), triggerGlobalSync: vi.fn(), alert: vi.fn(), confirm: vi.fn(), getLibraries: vi.fn(), getLibraryById: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getTemplateByMediaType: vi.fn(), saveTemplate: vi.fn(), deleteTemplate: vi.fn(), triggerGlobalSync: vi.fn(), alert: vi.fn(), confirm: vi.fn(), getLibraries: vi.fn(), getLibraryById: vi.fn() }));
 
 vi.mock('../../../api/Streaming/overlayService', () => ({
-    overlayService: { getTemplateByMediaType: mocks.getTemplateByMediaType, saveTemplate: mocks.saveTemplate, deleteTemplate: vi.fn(), triggerGlobalSync: mocks.triggerGlobalSync },
+    overlayService: { getTemplateByMediaType: mocks.getTemplateByMediaType, saveTemplate: mocks.saveTemplate, deleteTemplate: mocks.deleteTemplate, triggerGlobalSync: mocks.triggerGlobalSync },
 }));
 vi.mock('../../../api/Media/libraryService', () => ({
     libraryService: { getLibraries: mocks.getLibraries, getLibraryById: mocks.getLibraryById },
@@ -55,6 +55,7 @@ describe('the overlay editor', () => {
         mocks.getTemplateByMediaType.mockReset();
         mocks.getTemplateByMediaType.mockResolvedValue(null);
         mocks.saveTemplate.mockReset().mockResolvedValue(undefined);
+        mocks.deleteTemplate.mockReset().mockResolvedValue(undefined);
         mocks.triggerGlobalSync.mockReset().mockResolvedValue(undefined);
         mocks.alert.mockReset().mockResolvedValue(undefined);
         mocks.confirm.mockReset().mockResolvedValue(false);
@@ -317,6 +318,16 @@ describe('the overlay editor', () => {
 
             await waitFor(() => expect(mocks.triggerGlobalSync).toHaveBeenCalled());
             expect(copiedTo().map(payload => payload.targetMediaType)).toEqual(['Movie', 'TvShow']);
+        });
+
+        it('deletes a template and leaves reverting its posters to the server', async () => {
+            mocks.confirm.mockResolvedValue(true);
+            renderEditor();
+            fireEvent.click(await screen.findByRole('button', { name: /Delete & Revert/ }));
+
+            await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith('Template deleted. Posters are reverting in the background.'));
+            expect(mocks.deleteTemplate).toHaveBeenCalledWith('movie-template', undefined);
+            expect(mocks.triggerGlobalSync).not.toHaveBeenCalled();
         });
 
         it('cannot copy with nothing picked', async () => {

@@ -12,6 +12,7 @@ using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Application.Thumbnails;
 using Vora.Domain.Entities.Library;
+using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Workers;
 
@@ -271,7 +272,7 @@ public class ScheduledJobWorker : BackgroundService
                 _logger.LogInformation("Triggering Nightly Poster Overlay Sync.");
 
                 var libraries = await libraryManager.GetLibrariesAsync(true, new List<Guid>());
-                foreach (var lib in libraries)
+                foreach (var lib in libraries.Where(l => Enum.TryParse<LibraryType>(l.Type, out var type) && type.HasVideoContent()))
                 {
                     taskQueue.QueueGenerateLibraryPosterOverlays(lib.Id, lib.Name);
                 }

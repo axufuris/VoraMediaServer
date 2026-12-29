@@ -6,6 +6,8 @@ public sealed record PosterOverlayRevert(Guid MediaItemId, PosterOverlayState Lo
 
 public sealed record PosterOverlayState(string? PosterUrl, string? OriginalPosterUrl, DateTime? LastOverlayGeneratedAt, int? OverlayLayoutVersion)
 {
+    public bool HasOverlay => !string.IsNullOrEmpty(OriginalPosterUrl) && !string.Equals(PosterUrl, OriginalPosterUrl, StringComparison.Ordinal);
+
     public static PosterOverlayState Of(Vora.Domain.Entities.Media.MediaItem item) =>
         new(item.PosterUrl, item.OriginalPosterUrl, item.LastOverlayGeneratedAt, item.OverlayLayoutVersion);
 

@@ -1,9 +1,14 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Vora.Application.Media;
 using Vora.Application.Posters;
+using Vora.Application.Posters.Providers;
+using Vora.Application.Settings;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Posters;
@@ -971,8 +976,22 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         rows.Where(r => !r.IsSeason).Should().NotBeEmpty().And.OnlyContain(r => r.OverlayLayoutVersion == 7);
     }
 
+    private async Task GiveOverlaysAsync(CancellationToken cancellationToken, params Guid[] mediaItemIds)
+    {
+        await using var db = database.NewContext();
+        foreach (var id in mediaItemIds)
+        {
+            await db.MediaItems.Where(m => m.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.OriginalPosterUrl, $"https://image.tmdb.org/t/p/w500/{id:N}.jpg")
+                .SetProperty(m => m.PosterUrl, $"/api/artwork/custom/{id:N}_overlay_1.jpg"), cancellationToken);
+        }
+    }
+
+    private static Dictionary<string, DateTime> TemplatesFor(DateTime updatedAt, params string[] types) =>
+        types.ToDictionary(type => type, _ => updatedAt);
+
     [Fact]
-    public async Task The_pending_overlays_of_a_library_are_those_of_the_types_it_is_given()
+    public async Task The_pending_overlays_of_a_library_are_those_of_the_types_it_is_given_and_the_overlays_left_without_a_template()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -982,14 +1001,179 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
             await db.MediaItems.Where(m => m.LibraryId == seed.Library.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, 7), cancellationToken);
         }
         await ClearStampsAsync(seed, cancellationToken);
+        await GiveOverlaysAsync(cancellationToken, seed.First.Id, seed.One.Id);
 
-        var seasonsAndEpisodes = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, ["Season", "Episode"], Drawn, 7));
-        var showsOnly = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, ["TvShow"], Drawn, 7));
-        var none = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, [], Drawn, 7));
+        var seasonsAndEpisodes = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, TemplatesFor(Drawn, "Season", "Episode"), 7));
+        var showsOnly = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, TemplatesFor(Drawn, "TvShow"), 7));
+        var none = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, TemplatesFor(Drawn), 7));
 
         seasonsAndEpisodes.Select(m => m.Id).Should().BeEquivalentTo([seed.One.Id, seed.Two.Id]);
-        showsOnly.Select(m => m.Id).Should().BeEquivalentTo([seed.Show.Id, seed.First.Id, seed.Second.Id]);
-        none.Select(m => m.Id).Should().BeEquivalentTo([seed.First.Id, seed.Second.Id]);
+        showsOnly.Select(m => m.Id).Should().BeEquivalentTo([seed.Show.Id, seed.First.Id, seed.One.Id]);
+        none.Select(m => m.Id).Should().BeEquivalentTo([seed.First.Id, seed.One.Id]);
+    }
+
+    [Fact]
+    public async Task A_template_counts_as_changed_only_for_the_posters_of_its_own_type()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.LibraryId == seed.Library.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, 7), cancellationToken);
+        }
+        var templates = new Dictionary<string, DateTime> { ["TvShow"] = Drawn.AddDays(-1), ["Season"] = Drawn.AddDays(1), ["Episode"] = Drawn.AddDays(-1) };
+
+        var pending = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, templates, 7));
+
+        pending.Select(m => m.Id).Should().BeEquivalentTo([seed.One.Id, seed.Two.Id]);
+    }
+
+    [Fact]
+    public async Task A_title_in_media_trash_is_not_drawn()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.Id == seed.Second.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.MissingSince, Drawn), cancellationToken);
+        }
+
+        var pending = await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(seed.Library.Id, TemplatesFor(Drawn.AddDays(1), "Episode"), 7));
+
+        pending.Select(m => m.Id).Should().BeEquivalentTo([seed.First.Id]);
+    }
+
+    [Fact]
+    public async Task A_poster_sent_back_still_counts_as_overlaid_and_a_stamped_poster_without_an_overlay_does_not()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+
+        (await UseAsync(r => r.AnyItemHasOverlayAppliedAsync(seed.Library.Id))).Should().BeFalse();
+
+        await GiveOverlaysAsync(cancellationToken, seed.One.Id);
+        await ClearStampsAsync(seed, cancellationToken);
+
+        (await UseAsync(r => r.AnyItemHasOverlayAppliedAsync(seed.Library.Id))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Marking_a_type_stale_reaches_a_poster_sent_back_with_its_overlay_on()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.LibraryId == seed.Library.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, 7), cancellationToken);
+        }
+        await GiveOverlaysAsync(cancellationToken, seed.One.Id);
+        await ClearStampsAsync(seed, cancellationToken);
+
+        await DoAsync(r => r.MarkOverlaysStaleAsync(seed.Library.Id, ["Season"]));
+
+        await using var check = database.NewContext();
+        var versions = await check.MediaItems.AsNoTracking().Where(m => m.Id == seed.One.Id || m.Id == seed.Two.Id)
+            .ToDictionaryAsync(m => m.Id, m => m.OverlayLayoutVersion, cancellationToken);
+        versions[seed.One.Id].Should().BeNull();
+        versions[seed.Two.Id].Should().Be(7);
+    }
+
+    [Fact]
+    public async Task Only_libraries_with_video_are_drawn_on()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        var music = new MediaLibrary { Name = "Music " + Guid.NewGuid().ToString("N")[..6], Type = LibraryType.Music, FolderPaths = ["/music"] };
+        await AddAsync(cancellationToken, music);
+
+        var libraries = await UseAsync(r => r.GetVideoLibraryIdsAsync());
+
+        libraries.Should().Contain(seed.Library.Id).And.NotContain(music.Id);
+    }
+
+    private ServiceProvider OverlayServices(string root)
+    {
+        var services = new ServiceCollection();
+        services.AddScoped(_ => database.NewContext());
+        services.AddScoped<IMediaRepository>(sp => new MediaRepository(NullLogger<MediaRepository>.Instance, sp.GetRequiredService<Vora.Infrastructure.Persistence.VoraDbContext>()));
+        services.AddScoped<IOverlayTemplateRepository>(sp => new OverlayTemplateRepository(sp.GetRequiredService<Vora.Infrastructure.Persistence.VoraDbContext>()));
+        services.AddSingleton<Vora.Plugins.Interfaces.IOverlayProvider>(new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance));
+        services.AddSingleton(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(root, "custom"), OriginalArtworkCache = Path.Combine(root, "original") }));
+        services.AddSingleton(Substitute.For<IHttpClientFactory>());
+        services.AddSingleton<Vora.Plugins.Interfaces.ITaskProgressReporter>(new Vora.Plugins.Interfaces.NullTaskProgressReporter());
+        services.AddSingleton(Substitute.For<Vora.Application.Artwork.IArtworkThumbnailService>());
+        services.AddSingleton(Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>());
+        services.AddSingleton<IMemoryCache>(new MemoryCache(new MemoryCacheOptions()));
+        services.AddSingleton<PosterOverlayGate>();
+        services.AddSingleton(Substitute.For<Vora.Application.Tasks.ITaskQueueManager>());
+        services.AddSingleton<Microsoft.Extensions.Logging.ILogger<PosterOverlayManager>>(NullLogger<PosterOverlayManager>.Instance);
+        services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
+        return services.BuildServiceProvider();
+    }
+
+    private async Task<Dictionary<Guid, string?>> PostersAsync(CancellationToken cancellationToken, params Guid[] mediaItemIds)
+    {
+        await using var db = database.NewContext();
+        return await db.MediaItems.AsNoTracking().Where(m => mediaItemIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.PosterUrl, cancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Deleting_a_template_while_its_posters_are_sent_back_to_be_redrawn_takes_their_overlays_off(bool deleteEveryTemplate)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        var root = Directory.CreateTempSubdirectory("vora-overlay-revert-").FullName;
+        using var services = OverlayServices(root);
+        var layoutVersion = services.GetRequiredService<Vora.Plugins.Interfaces.IOverlayProvider>().LayoutVersion;
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.LibraryId == seed.Library.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, layoutVersion), cancellationToken);
+            await db.OverlayTemplates.Where(t => t.TargetLibraryId == seed.Library.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, Drawn.AddDays(-1)), cancellationToken);
+        }
+        await GiveOverlaysAsync(cancellationToken, seed.One.Id, seed.Two.Id);
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.Id == seed.One.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null), cancellationToken);
+            await db.OverlayTemplates
+                .Where(t => t.TargetLibraryId == seed.Library.Id && (deleteEveryTemplate || t.TargetMediaType == "Season"))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            var overlays = scope.ServiceProvider.GetRequiredService<IPosterOverlayManager>();
+            (await overlays.HasPendingOverlayWorkAsync(seed.Library.Id, cancellationToken)).Should().BeTrue();
+            await overlays.RunLibraryOverlaySyncAsync(seed.Library.Id, cancellationToken);
+        }
+
+        var posters = await PostersAsync(cancellationToken, seed.One.Id, seed.Two.Id);
+        posters[seed.One.Id].Should().Be($"https://image.tmdb.org/t/p/w500/{seed.One.Id:N}.jpg");
+        posters[seed.Two.Id].Should().Be($"https://image.tmdb.org/t/p/w500/{seed.Two.Id:N}.jpg");
+        if (deleteEveryTemplate) (await UseAsync(r => r.AnyItemHasOverlayAppliedAsync(seed.Library.Id))).Should().BeFalse();
+        Directory.Delete(root, recursive: true);
+    }
+
+    [Fact]
+    public async Task A_movie_whose_every_copy_goes_missing_with_its_folder_is_trashed_and_not_redrawn()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        var movie = await DualCopyMovieAsync(seed, cancellationToken);
+
+        var missing = await UseAsync(r => r.MarkMediaMissingUnderPathAsync(seed.Folder, Templates));
+
+        missing.PostersToRedraw.Should().NotContain(movie.Id);
+        await using var check = database.NewContext();
+        (await check.MediaItems.AsNoTracking().Where(m => m.Id == movie.Id).Select(m => m.MissingSince).SingleAsync(cancellationToken)).Should().NotBeNull();
     }
 
     [Fact]

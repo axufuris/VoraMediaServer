@@ -454,20 +454,61 @@ public class TaskQueueManagerTests
     }
 
     [Fact]
-    public async Task A_series_redraw_waits_its_turn_behind_the_library_overlay_pass()
+    public async Task A_series_redraw_does_not_wait_behind_a_library_overlay_pass_but_redraws_take_turns()
     {
         _queue.QueueGenerateLibraryPosterOverlays(Guid.NewGuid(), "TV");
         _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid.NewGuid());
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid.NewGuid());
+        _queue.QueueOverlayOrphanSweep();
 
-        var keys = new List<string>();
+        var keys = new Dictionary<string, List<string>>();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var count = 0;
         await foreach (var task in _queue.DequeueAsync(cts.Token))
         {
-            keys.Add(task.ResourceKey);
-            if (keys.Count == 2) break;
+            var kind = task.Name.Split(':')[0];
+            if (!keys.TryGetValue(kind, out var list)) keys[kind] = list = [];
+            list.Add(task.ResourceKey);
+            if (++count == 4) break;
         }
 
-        keys.Distinct().Should().ContainSingle();
+        keys["Redraw Show and Season Posters"].Distinct().Should().ContainSingle();
+        keys["Redraw Show and Season Posters"][0].Should().NotBe(keys["Generate Poster Overlays"][0]);
+        keys["Sweep Orphaned Poster Overlays"][0].Should().Be(keys["Generate Poster Overlays"][0]);
+    }
+
+    [Fact]
+    public void Overlay_passes_asked_for_the_same_library_are_one_task()
+    {
+        var library = Guid.NewGuid();
+
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        _queue.QueueGenerateLibraryPosterOverlays(library);
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.Empty);
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.Empty);
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.NewGuid(), "Movies");
+
+        _queue.GetAllTasks().Select(t => t.Name).Should().BeEquivalentTo(
+            "Generate Poster Overlays: TV", "Generate Poster Overlays: All Libraries", "Generate Poster Overlays: Movies");
+    }
+
+    [Fact]
+    public void An_overlay_pass_asked_for_while_its_library_is_drawn_runs_once_more_after_it()
+    {
+        var library = Guid.NewGuid();
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        var running = _queue.GetAllTasks().Single().Id;
+        _queue.MarkTaskAsRunning(running);
+
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        _queue.GetAllTasks().Should().ContainSingle();
+
+        _queue.RemoveTask(running);
+
+        var again = _queue.GetAllTasks().Should().ContainSingle().Subject;
+        again.Id.Should().NotBe(running);
+        again.Name.Should().Be("Generate Poster Overlays: TV");
     }
 
     private static IServiceProvider RereadServices(FileServices services, ISeriesMultiAudioCanvases canvases, ITaskQueueManager queue) =>

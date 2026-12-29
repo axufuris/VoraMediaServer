@@ -39,6 +39,16 @@ public static class OverlayLayouts
     public static bool DrawnOn(IEnumerable<OverlayTemplate> inEffect, string mediaType, string elementType) =>
         Draws(For(inEffect, mediaType), elementType);
 
+    public static Dictionary<string, DateTime> UpdatedAtByType(IReadOnlyCollection<OverlayTemplate> inEffect)
+    {
+        var updatedAt = new Dictionary<string, DateTime>();
+        foreach (var type in MediaTypes)
+        {
+            if (For(inEffect, type) is { } template) updatedAt[type] = template.UpdatedAt;
+        }
+        return updatedAt;
+    }
+
     public static OverlayTemplate? For(IEnumerable<OverlayTemplate> templates, string mediaType) =>
         templates
             .Where(t => t.TargetMediaType == mediaType)

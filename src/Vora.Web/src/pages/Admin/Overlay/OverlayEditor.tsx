@@ -505,7 +505,6 @@ export default function OverlayEditor() {
 
         try {
             await overlayService.deleteTemplate(activeTemplateId, serverId);
-            await overlayService.triggerGlobalSync(serverId);
 
             setActiveTemplateId(null);
             setElements([]);

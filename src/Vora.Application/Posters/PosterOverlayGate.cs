@@ -10,15 +10,15 @@ public sealed class PosterOverlayGate
     {
         var library = LibraryOf(libraryId);
         await library.Drawing.WaitAsync(cancellationToken);
-        return new Held(library);
+        return new Held(library, cancellationToken);
     }
 
-    public IDisposable? EnterOrRunWhenFree(Guid libraryId, Action whenFree)
+    public IDisposable? EnterOrRunWhenFree(Guid libraryId, Action whenFree, CancellationToken cancellationToken)
     {
         var library = LibraryOf(libraryId);
         while (true)
         {
-            if (library.Drawing.Wait(0)) return new Held(library);
+            if (library.Drawing.Wait(0)) return new Held(library, cancellationToken);
 
             lock (library.WhenFree)
             {
@@ -42,8 +42,13 @@ public sealed class PosterOverlayGate
     private sealed class Held : IDisposable
     {
         private Library? _library;
+        private readonly CancellationToken _cancellationToken;
 
-        public Held(Library library) => _library = library;
+        public Held(Library library, CancellationToken cancellationToken)
+        {
+            _library = library;
+            _cancellationToken = cancellationToken;
+        }
 
         public void Dispose()
         {
@@ -56,6 +61,8 @@ public sealed class PosterOverlayGate
                 library.WhenFree.Clear();
                 library.Drawing.Release();
             }
+
+            if (_cancellationToken.IsCancellationRequested) return;
 
             foreach (var action in waiting) action();
         }

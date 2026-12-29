@@ -64,7 +64,7 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         var outputFileName = $"{item.Id}_overlay_{cacheKey}.jpg";
         var outputPath = System.IO.Path.Combine(outputDirectory, outputFileName);
 
-        if (File.Exists(outputPath))
+        if (File.Exists(outputPath) && KeptFromTheSweep(outputPath))
         {
             return $"{CustomArtworkUrlPrefix}{outputFileName}";
         }
@@ -106,8 +106,30 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
 
         var encoder = new JpegEncoder { Quality = OverlayJpegQuality };
 
-        await baseImage.SaveAsJpegAsync(outputPath, encoder, cancellationToken);
+        var partial = $"{outputPath}.{Guid.NewGuid():N}.part";
+        try
+        {
+            await baseImage.SaveAsJpegAsync(partial, encoder, cancellationToken);
+            File.Move(partial, outputPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(partial)) File.Delete(partial);
+        }
         return $"{CustomArtworkUrlPrefix}{outputFileName}";
+    }
+
+    private static bool KeptFromTheSweep(string path)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     // Clients render posters at 2:3 and episode stills at 16:9, both with badges

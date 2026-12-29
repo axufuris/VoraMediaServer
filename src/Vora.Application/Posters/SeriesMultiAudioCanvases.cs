@@ -29,6 +29,7 @@ public sealed class SeriesMultiAudioCanvases : ISeriesMultiAudioCanvases
 {
     private const string CacheKey = "overlay-templates:series-multi-audio";
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
+    private static long _generation;
 
     private readonly IOverlayTemplateRepository _templates;
     private readonly IMemoryCache _cache;
@@ -47,12 +48,24 @@ public sealed class SeriesMultiAudioCanvases : ISeriesMultiAudioCanvases
             (template.TargetMediaType == OverlayAudioLanguages.ShowCanvas || template.TargetMediaType == OverlayAudioLanguages.SeasonCanvas)
             && OverlayLayouts.Draws(template, OverlayAudioLanguages.ElementType));
 
-    public void Forget() => _cache.Remove(CacheKey);
+    public void Forget()
+    {
+        Interlocked.Increment(ref _generation);
+        _cache.Remove(CacheKey);
+    }
 
-    private async Task<List<OverlayTemplate>> TemplatesAsync() =>
-        await _cache.GetOrCreateAsync(CacheKey, entry =>
+    private async Task<List<OverlayTemplate>> TemplatesAsync()
+    {
+        var generation = Interlocked.Read(ref _generation);
+        if (_cache.TryGetValue(CacheKey, out CachedTemplates? cached) && cached is { } hit && hit.Generation == generation) return hit.Templates;
+
+        var templates = await _templates.GetAllTemplatesAsync();
+        if (Interlocked.Read(ref _generation) == generation)
         {
-            entry.AbsoluteExpirationRelativeToNow = Lifetime;
-            return _templates.GetAllTemplatesAsync();
-        }) ?? [];
+            _cache.Set(CacheKey, new CachedTemplates(generation, templates), Lifetime);
+        }
+        return templates;
+    }
+
+    private sealed record CachedTemplates(long Generation, List<OverlayTemplate> Templates);
 }

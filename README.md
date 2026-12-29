@@ -1004,7 +1004,7 @@ Vora can add badges to your posters and episode thumbnails: resolution
 "Multi-Audio" tag, and a cluster of ratings. A movie or episode gets the
 tag when its audio is in two or more languages; commentary tracks don't
 count. A season gets it when every episode whose audio languages are
-known has two or more (episodes not analysed yet, with untagged audio, or
+known has two or more (episodes not analyzed yet, with untagged audio, or
 missing are left out), and a show when any of its seasons, Specials
 aside, has it. Design the layout in **Admin → Poster Overlays**, with a
 template each for movie, TV show and season posters (2:3) and episode

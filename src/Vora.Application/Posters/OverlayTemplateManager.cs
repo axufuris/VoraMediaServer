@@ -40,7 +40,7 @@ public class OverlayTemplateManager : IOverlayTemplateManager
         var before = await _repository.GetAllTemplatesAsync();
         await _repository.AddTemplateAsync(template);
         _seriesCanvases.Forget();
-        await RedrawWhereTemplatesChangedAsync(before, [.. before, template], [template.TargetLibraryId]);
+        await MarkStaleWhereTemplatesChangedAsync(before, [.. before, template], [template.TargetLibraryId], queuePass: false);
         return ToDto(template);
     }
 
@@ -54,6 +54,7 @@ public class OverlayTemplateManager : IOverlayTemplateManager
 
         var before = await _repository.GetAllTemplatesAsync();
         var movedFrom = existing.TargetLibraryId;
+        var drewType = existing.TargetMediaType;
         existing.Name = string.IsNullOrWhiteSpace(dto.Name) ? existing.Name : dto.Name;
         existing.TargetMediaType = dto.TargetMediaType;
         existing.TargetLibraryId = dto.TargetLibraryId;
@@ -62,7 +63,8 @@ public class OverlayTemplateManager : IOverlayTemplateManager
 
         await _repository.UpdateTemplateAsync(existing);
         _seriesCanvases.Forget();
-        await RedrawWhereTemplatesChangedAsync(before, [.. before.Where(t => t.Id != existing.Id), existing], [movedFrom, existing.TargetLibraryId]);
+        var moved = drewType != existing.TargetMediaType || (movedFrom != existing.TargetLibraryId && !(ForEveryLibrary(movedFrom) && ForEveryLibrary(existing.TargetLibraryId)));
+        await MarkStaleWhereTemplatesChangedAsync(before, [.. before.Where(t => t.Id != existing.Id), existing], [movedFrom, existing.TargetLibraryId], queuePass: moved);
         return ToDto(existing);
     }
 
@@ -72,14 +74,15 @@ public class OverlayTemplateManager : IOverlayTemplateManager
         var deleted = before.FirstOrDefault(t => t.Id == id);
         await _repository.DeleteTemplateAsync(id);
         _seriesCanvases.Forget();
-        if (deleted != null) await RedrawWhereTemplatesChangedAsync(before, [.. before.Where(t => t.Id != id)], [deleted.TargetLibraryId]);
+        if (deleted != null) await MarkStaleWhereTemplatesChangedAsync(before, [.. before.Where(t => t.Id != id)], [deleted.TargetLibraryId], queuePass: true);
     }
 
-    private async Task RedrawWhereTemplatesChangedAsync(List<OverlayTemplate> before, List<OverlayTemplate> after, IReadOnlyCollection<Guid?> targets)
+    private async Task MarkStaleWhereTemplatesChangedAsync(List<OverlayTemplate> before, List<OverlayTemplate> after, IReadOnlyCollection<Guid?> targets, bool queuePass)
     {
-        var libraries = targets.Any(target => target is not Guid libraryId || libraryId == Guid.Empty)
-            ? await _media.GetLibraryIdsAsync()
-            : targets.OfType<Guid>().Distinct().ToList();
+        var everyLibrary = targets.Any(ForEveryLibrary);
+        var libraries = (await _media.GetVideoLibraryIdsAsync())
+            .Where(libraryId => everyLibrary || targets.Contains(libraryId))
+            .ToList();
 
         foreach (var libraryId in libraries)
         {
@@ -91,9 +94,11 @@ public class OverlayTemplateManager : IOverlayTemplateManager
             if (changed.Count == 0) continue;
 
             await _media.MarkOverlaysStaleAsync(libraryId, changed);
-            _taskQueue.QueueGenerateLibraryPosterOverlays(libraryId);
+            if (queuePass) _taskQueue.QueueGenerateLibraryPosterOverlays(libraryId);
         }
     }
+
+    private static bool ForEveryLibrary(Guid? target) => target is not Guid libraryId || libraryId == Guid.Empty;
 
     private static OverlayTemplateDto ToDto(OverlayTemplate template) => new()
     {

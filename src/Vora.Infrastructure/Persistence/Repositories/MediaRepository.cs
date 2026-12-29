@@ -2025,7 +2025,19 @@ public partial class MediaRepository : IMediaRepository
             missing++;
         }
 
-        return new MissingUnderPath(missing, titlesWithRemovedExtras, await watch.MarkChangedPostersAsync(), postersToRedraw);
+        return new MissingUnderPath(missing, titlesWithRemovedExtras, await watch.MarkChangedPostersAsync(), await StillLiveAsync(postersToRedraw));
+    }
+
+    private async Task<List<Guid>> StillLiveAsync(List<Guid> mediaItemIds)
+    {
+        if (mediaItemIds.Count == 0) return mediaItemIds;
+
+        var live = await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => mediaItemIds.Contains(m.Id) && m.MissingSince == null)
+            .Select(m => m.Id)
+            .ToListAsync();
+        return mediaItemIds.Where(live.Contains).ToList();
     }
 
     public Task<List<LocalExtraFile>> GetLocalExtraFilesAsync(Guid libraryId, Guid? titleId = null)
@@ -2622,10 +2634,13 @@ public partial class MediaRepository : IMediaRepository
         return dict;
     }
 
-    public Task<List<Guid>> GetLibraryIdsAsync() =>
-        _context.MediaLibraries.AsNoTracking().OrderBy(l => l.Id).Select(l => l.Id).ToListAsync();
+    public async Task<List<Guid>> GetVideoLibraryIdsAsync()
+    {
+        var libraries = await _context.MediaLibraries.AsNoTracking().OrderBy(l => l.Id).Select(l => new { l.Id, l.Type }).ToListAsync();
+        return libraries.Where(l => l.Type.HasVideoContent()).Select(l => l.Id).ToList();
+    }
 
-    public async Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyCollection<string> templatedTypes, DateTime maxTemplateUpdatedDate, int currentLayoutVersion)
+    public async Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion)
     {
         var query = _context.MediaItems
             .AsNoTracking()
@@ -2641,15 +2656,19 @@ public partial class MediaRepository : IMediaRepository
             query = query.Where(m => m.LibraryId == libraryId);
         }
 
-        var hasMovieTemplate = templatedTypes.Contains("Movie");
-        var hasTvShowTemplate = templatedTypes.Contains("TvShow");
-        var hasSeasonTemplate = templatedTypes.Contains("Season");
-        var hasEpisodeTemplate = templatedTypes.Contains("Episode");
+        var hasMovieTemplate = templateUpdatedAt.TryGetValue("Movie", out var movieTemplateAt);
+        var hasTvShowTemplate = templateUpdatedAt.TryGetValue("TvShow", out var tvShowTemplateAt);
+        var hasSeasonTemplate = templateUpdatedAt.TryGetValue("Season", out var seasonTemplateAt);
+        var hasEpisodeTemplate = templateUpdatedAt.TryGetValue("Episode", out var episodeTemplateAt);
+        movieTemplateAt = AsUtc(movieTemplateAt);
+        tvShowTemplateAt = AsUtc(tvShowTemplateAt);
+        seasonTemplateAt = AsUtc(seasonTemplateAt);
+        episodeTemplateAt = AsUtc(episodeTemplateAt);
 
         return await query
             .Where(m =>
                 // Revert: previously overlaid, but its type no longer has a template.
-                (m.LastOverlayGeneratedAt != null && (
+                (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl && (
                     (m is Movie && !hasMovieTemplate) ||
                     (m is TvShow && !hasTvShowTemplate) ||
                     (m is Season && !hasSeasonTemplate) ||
@@ -2661,23 +2680,30 @@ public partial class MediaRepository : IMediaRepository
                 // returned (then no-ops), so a movie-only template would walk
                 // the entire Shows library.
                 (
+                    m.MissingSince == null &&
+                    (
+                        m.LastOverlayGeneratedAt == null ||
+                        m.LastMetadataRefresh > m.LastOverlayGeneratedAt ||
+                        m.OverlayLayoutVersion == null ||
+                        m.OverlayLayoutVersion != currentLayoutVersion ||
+                        (m is Movie && m.LastOverlayGeneratedAt < movieTemplateAt) ||
+                        (m is TvShow && m.LastOverlayGeneratedAt < tvShowTemplateAt) ||
+                        (m is Season && m.LastOverlayGeneratedAt < seasonTemplateAt) ||
+                        (m is Episode && m.LastOverlayGeneratedAt < episodeTemplateAt)
+                    ) &&
                     (
                         (m is Movie && hasMovieTemplate) ||
                         (m is TvShow && hasTvShowTemplate) ||
                         (m is Season && hasSeasonTemplate) ||
                         (m is Episode && hasEpisodeTemplate)
-                    ) &&
-                    (
-                        m.LastOverlayGeneratedAt == null ||
-                        m.LastMetadataRefresh > m.LastOverlayGeneratedAt ||
-                        m.LastOverlayGeneratedAt < maxTemplateUpdatedDate ||
-                        m.OverlayLayoutVersion == null ||
-                        m.OverlayLayoutVersion != currentLayoutVersion
                     )
                 )
             )
             .ToListAsync();
     }
+
+    private static DateTime AsUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
     public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion) =>
         _context.MediaItems
@@ -2688,7 +2714,7 @@ public partial class MediaRepository : IMediaRepository
     {
         var query = _context.MediaItems
             .AsNoTracking()
-            .Where(m => m.LastOverlayGeneratedAt != null);
+            .Where(m => m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl);
 
         if (libraryId != Guid.Empty)
         {
@@ -2848,7 +2874,8 @@ public partial class MediaRepository : IMediaRepository
         var episodes = mediaTypes.Contains("Episode");
 
         await _context.MediaItems
-            .Where(m => m.LibraryId == libraryId && m.LastOverlayGeneratedAt != null && m.OverlayLayoutVersion != null
+            .Where(m => m.LibraryId == libraryId && m.OverlayLayoutVersion != null
+                && (m.LastOverlayGeneratedAt != null || (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl))
                 && ((movies && m is Movie) || (shows && m is TvShow) || (seasons && m is Season) || (episodes && m is Episode)))
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, (int?)null));
     }
