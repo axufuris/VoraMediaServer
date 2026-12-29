@@ -39,7 +39,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueScanNewMusicFile), q => q.QueueScanNewMusicFile(Library, "/media/music/song.flac")),
         new(nameof(ITaskQueueManager.QueueRereadChangedFiles), q => q.QueueRereadChangedFiles(Library, ["/media/movies/Heat (1995)/Heat.mkv", "/media/movies/Ronin (1998)/Ronin.mkv"])),
         new(nameof(ITaskQueueManager.QueueRefreshMediaItemMetadata), q => q.QueueRefreshMediaItemMetadata(Item, null, true, null)),
-        new(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem), q => q.QueueRefreshMatchedMediaItem(Item, Library, true, ExternalIdSet.From("1399", "tt0944947", "121361"), Other, ExternalIdSet.From("70523", null, "334824"))),
+        new(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem), q => q.QueueRefreshMatchedMediaItem(Item, Library, true, ExternalIdSet.From("1399", "tt0944947", "121361"), Other)),
         new(nameof(ITaskQueueManager.QueueLocalMetadataSync), q => q.QueueLocalMetadataSync(Library, "Movies", Since)),
         new(nameof(ITaskQueueManager.QueueRefreshLibraryVideos), q => q.QueueRefreshLibraryVideos(Library, "Movies")),
         new(nameof(ITaskQueueManager.QueueAnalyzeMediaItemContent), q => q.QueueAnalyzeMediaItemContent(Item, "Heat", true)),
@@ -129,40 +129,7 @@ public class TaskRecipeRoundTripTests
         TaskRecipes.Restore(queue, TaskRecipe.FromJson(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem),
             $$"""{"mediaItemId":"{{Item}}","libraryId":"{{Library}}","isTvShow":true}""")).Should().BeTrue();
 
-        queue.Received(1).QueueRefreshMatchedMediaItem(Item, Library, true, null, null, null);
-    }
-
-    [Fact]
-    public void A_fix_match_that_checked_the_old_match_restores_with_the_ids_it_had_before_and_none_to_apply()
-    {
-        var queue = Substitute.For<ITaskQueueManager>();
-
-        TaskRecipes.Restore(queue, TaskRecipe.FromJson(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem),
-            $$"""{"mediaItemId":"{{Item}}","libraryId":"{{Library}}","isTvShow":true,"checksOldMatch":true,"matchedTvdbId":"111","mergeWith":"{{Other}}"}""")).Should().BeTrue();
-
-        queue.Received(1).QueueRefreshMatchedMediaItem(Item, Library, true, Arg.Is<ExternalIdSet?>(ids => ids == null), Other,
-            Arg.Is<ExternalIdSet?>(ids => ids != null && ids.TvdbId == "111" && ids.TmdbId == null && ids.ImdbId == null));
-    }
-
-    [Fact]
-    public void A_fix_match_that_always_forgot_the_old_show_restores_so_the_old_show_is_still_forgotten()
-    {
-        var queue = Substitute.For<ITaskQueueManager>();
-
-        TaskRecipes.Restore(queue, TaskRecipe.FromJson(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem),
-            $$"""{"mediaItemId":"{{Item}}","libraryId":"{{Library}}","isTvShow":true,"forgetOldMatch":true}""")).Should().BeTrue();
-
-        queue.Received(1).QueueRefreshMatchedMediaItem(Item, Library, true, Arg.Is<ExternalIdSet?>(ids => ids == null), Arg.Is<Guid?>(id => id == null),
-            Arg.Is<ExternalIdSet?>(ids => ids != null && ids.IsEmpty));
-    }
-
-    [Fact]
-    public void An_old_fix_match_that_always_forgot_the_old_show_still_resets_it_when_it_runs()
-    {
-        var before = ExternalIdSet.Empty;
-        var found = new MetadataResult { Title = "Dark", TvdbId = "222" };
-
-        Vora.Application.Metadata.MediaMatchIds.SameTitle(before, ExternalIdSet.From(tvdbId: "222"), found, "tvdb_metadata").Should().BeFalse();
+        queue.Received(1).QueueRefreshMatchedMediaItem(Item, Library, true, null, null);
     }
 
     [Fact]

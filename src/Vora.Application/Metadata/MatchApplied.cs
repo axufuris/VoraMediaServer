@@ -11,7 +11,7 @@ public enum MatchOutcome
     Forgotten
 }
 
-public sealed record MatchApplied(MatchOutcome Outcome, ExternalIdSet Ids);
+public sealed record MatchApplied(MatchOutcome Outcome, string Title);
 
 public sealed record MatchIdentity(string? TmdbId, string? ImdbId, string? TvdbId, IReadOnlyList<string> LockedFields)
 {

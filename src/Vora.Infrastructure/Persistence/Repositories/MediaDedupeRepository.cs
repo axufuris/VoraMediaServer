@@ -61,17 +61,18 @@ public class MediaDedupeRepository : IMediaDedupeRepository
         return result;
     }
 
-    public async Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid otherShowId)
+    public async Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid libraryId, TvShowMergeKey key)
     {
-        List<Guid> ids = [showId, otherShowId];
-        var shows = await _context.Set<TvShow>()
+        var candidates = await _context.Set<TvShow>()
             .AsNoTracking()
-            .Where(t => ids.Contains(t.Id))
-            .Select(t => new { t.Id, t.AddedAt })
+            .Where(t => t.LibraryId == libraryId && (t.Id == showId || t.TmdbId == key.Id || t.ImdbId == key.Id))
+            .Select(t => new { t.Id, t.TmdbId, t.ImdbId, t.AddedAt })
             .ToListAsync();
-        if (shows.Count == 0) return showId;
+        var group = candidates.Where(s => s.Id == showId || TvShowMergeKey.Of(s.TmdbId, s.ImdbId) == key).ToList();
+        if (group.Count == 0) return showId;
 
-        return InMergeOrder(shows.Select(s => (s.Id, s.AddedAt)), await EpisodeCountsAsync(ids))[0];
+        var ids = group.Select(s => s.Id).ToList();
+        return InMergeOrder(group.Select(s => (s.Id, s.AddedAt)), await EpisodeCountsAsync(ids))[0];
     }
 
     private async Task<Dictionary<Guid, int>> EpisodeCountsAsync(List<Guid> showIds) =>

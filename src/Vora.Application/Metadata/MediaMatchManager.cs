@@ -107,10 +107,11 @@ public class MediaMatchManager(
         var existing = await repository.FindOtherItemByExternalIdAsync(item.LibraryId, item.Id, isTvShow, source, externalId);
         var chosen = MediaMatchIds.Chosen(source, externalId, existing == null ? null : ExternalIdSet.From(existing.TmdbId, existing.ImdbId, existing.TvdbId));
 
-        var mergeWith = isTvShow && existing != null && TvShowMergeKey.Of(chosen.TmdbId, chosen.ImdbId) is { } key && key == TvShowMergeKey.Of(existing.TmdbId, existing.ImdbId)
+        var mergeKey = TvShowMergeKey.Of(chosen.TmdbId, chosen.ImdbId);
+        var mergeWith = isTvShow && existing != null && mergeKey != null && mergeKey == TvShowMergeKey.Of(existing.TmdbId, existing.ImdbId)
             ? existing.Id
             : (Guid?)null;
-        var targetId = mergeWith is Guid other ? await dedupeManager.ShowKeptByMergeAsync(item.Id, other) : item.Id;
+        var targetId = mergeWith != null && mergeKey != null ? await dedupeManager.ShowKeptByMergeAsync(item.Id, item.LibraryId, mergeKey) : item.Id;
 
         taskQueue.QueueRefreshMatchedMediaItem(item.Id, item.LibraryId, isTvShow, chosen, mergeWith);
 

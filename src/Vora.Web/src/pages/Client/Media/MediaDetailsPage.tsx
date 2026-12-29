@@ -33,6 +33,7 @@ import { burnInSubtitleId, isNoSubtitle } from '../../../utils/subtitleKind';
 import { useTitleTrackChoices } from '../../../hooks/useTitleTrackChoices';
 import TrackChoiceChips from '../../../components/Media/TrackChoiceChips';
 import type { MediaMatchResult } from '../../../api/Media/libraryAdminService';
+import { fixMatchFailedFor, type AdminAlertEvent } from '../../../api/System/adminNotificationService';
 import { heroFactsLine, pickChipAudioTrack } from '../../../utils/heroQualityChips';
 import { playButtonFor, playTargetFor } from '../../../utils/playTarget';
 import { formatDate, serverTimeMs, yearOf } from '../../../utils/serverTime';
@@ -185,6 +186,8 @@ export default function MediaDetailsPage() {
         }
     }, [id, serverId, openOnSeason]);
 
+    const fixMatchesWatched = useRef<string[]>([]);
+
     const episodeActions = useMediaItemActions(isSeasonPage ? selection.details : null, {
         serverId,
         onChanged: reloadMedia,
@@ -198,19 +201,20 @@ export default function MediaDetailsPage() {
             ? (serverId ? `/server/${serverId}/library/${deleted.libraryId}` : `/library/${deleted.libraryId}`)
             : '/'),
         onMatched: async (result: MediaMatchResult) => {
+            fixMatchesWatched.current = [...fixMatchesWatched.current, ...[id, result.mediaItemId].flatMap(watched => watched ? [watched.toLowerCase()] : [])];
             if (result.mediaItemId !== id) {
                 navigate(serverId ? `/server/${serverId}/media/${result.mediaItemId}` : `/media/${result.mediaItemId}`, { replace: true });
                 await dialog.alert({
-                    title: 'Match applied',
-                    message: 'This was a second copy of a show already in your library, so the two have been merged. Its metadata is refreshing now.',
+                    title: 'Fix match queued',
+                    message: 'This is a second copy of a show already in your library. Once the title you picked is looked up, the two are merged here and this page updates. If it can\'t be looked up, nothing changes and you\'ll be told.',
                 });
                 return;
             }
             await dialog.alert({
-                title: 'Match applied',
+                title: 'Fix match queued',
                 message: result.mergedDuplicate
-                    ? 'A duplicate copy of this show was merged into it. Metadata is refreshing now, and this page will update when it finishes.'
-                    : 'Metadata is refreshing now, and this page will update when it finishes.',
+                    ? 'Once the title you picked is looked up, a duplicate copy of this show is merged into it and its metadata refreshes. This page updates when it finishes; if it can\'t be looked up, nothing changes and you\'ll be told.'
+                    : 'Vora looks up the title you picked in the background, then refreshes its metadata. This page updates when it finishes; if it can\'t be looked up, nothing changes and you\'ll be told.',
             });
         },
     });
@@ -267,6 +271,13 @@ export default function MediaDetailsPage() {
             reloadMedia();
         }
     }, [id, media, reloadMedia]));
+
+    useSignalREvent<AdminAlertEvent>('AdminAlert', useCallback((alert: AdminAlertEvent) => {
+        const failedId = fixMatchFailedFor(alert);
+        if (!failedId || !fixMatchesWatched.current.includes(failedId)) return;
+        fixMatchesWatched.current = fixMatchesWatched.current.filter(watched => watched !== failedId);
+        void dialog.alert({ title: alert.title, message: alert.message });
+    }, [dialog]));
 
     useSignalREvent('MediaAnalysisUpdated', useCallback((updatedId: string) => {
         if (id && updatedId.toLowerCase() === id.toLowerCase()) reloadMedia();

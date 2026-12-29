@@ -6,6 +6,18 @@ namespace Vora.Application.Tests.Metadata;
 public class MediaMatchIdsTests
 {
     [Theory]
+    [InlineData("tvdb_metadata", "1399", "tt0944947", "121361", "tvdb")]
+    [InlineData("tvdb_metadata", "1399", "tt0944947", null, "tmdb")]
+    [InlineData("tmdb_metadata", "1399", "tt0944947", "121361", "tmdb")]
+    [InlineData("tmdb_metadata", null, "tt0944947", "121361", "tvdb")]
+    [InlineData(null, null, "tt0944947", null, "imdb")]
+    [InlineData("tmdb_metadata", null, null, null, null)]
+    public void A_hand_matched_title_pins_the_libraries_id_else_the_first_one_it_holds(string? providerId, string? tmdbId, string? imdbId, string? tvdbId, string? pinned)
+    {
+        MediaMatchIds.PinnedSource(Vora.Plugins.Dtos.ExternalIdSet.From(tmdbId, imdbId, tvdbId), providerId).Should().Be(pinned);
+    }
+
+    [Theory]
     [InlineData("tmdb", "tmdb")]
     [InlineData("TVDB", "tvdb")]
     [InlineData(" Imdb ", "imdb")]

@@ -227,8 +227,8 @@ public class MetadataMappingService : IMetadataMappingService
         return updated;
     }
 
-    private static string? IdAfter(bool keepsIds, string? current, string? found) =>
-        keepsIds && !string.IsNullOrWhiteSpace(current) ? current : found ?? current;
+    private static string? IdAfter(bool pinned, string? current, string? found) =>
+        pinned && !string.IsNullOrWhiteSpace(current) ? current : found ?? current;
 
     private void ApplyCoreMetadata(MediaItem item, MetadataResult metadata, bool forceOverride, string providerName)
     {
@@ -243,10 +243,12 @@ public class MetadataMappingService : IMetadataMappingService
         if (!item.IsLocked(nameof(item.Overview)) || forceOverride) item.Overview = metadata.Overview ?? item.Overview;
         if (!item.IsLocked(nameof(item.ReleaseDate)) || forceOverride) item.ReleaseDate = metadata.ReleaseDate ?? item.ReleaseDate;
         if (!item.IsLocked(nameof(item.HomePage)) || forceOverride) item.HomePage = metadata.HomePage ?? item.HomePage;
-        var keepsIds = MediaMatchManager.IdentityChosenByHand(item.LockedFields);
-        if (!item.IsLocked(nameof(item.TmdbId)) || forceOverride) item.TmdbId = IdAfter(keepsIds, item.TmdbId, metadata.TmdbId);
-        if (!item.IsLocked(nameof(item.ImdbId)) || forceOverride) item.ImdbId = IdAfter(keepsIds, item.ImdbId, metadata.ImdbId);
-        if (!item.IsLocked(nameof(item.TvdbId)) || forceOverride) item.TvdbId = IdAfter(keepsIds, item.TvdbId, metadata.TvdbId);
+        var pinned = MediaMatchManager.IdentityChosenByHand(item.LockedFields)
+            ? MediaMatchIds.PinnedSource(MediaMatchIds.IdsOf(item), item.Library?.MetadataProviderId)
+            : null;
+        if (!item.IsLocked(nameof(item.TmdbId)) || forceOverride) item.TmdbId = IdAfter(pinned == MediaMatchIds.Tmdb, item.TmdbId, metadata.TmdbId);
+        if (!item.IsLocked(nameof(item.ImdbId)) || forceOverride) item.ImdbId = IdAfter(pinned == MediaMatchIds.Imdb, item.ImdbId, metadata.ImdbId);
+        if (!item.IsLocked(nameof(item.TvdbId)) || forceOverride) item.TvdbId = IdAfter(pinned == MediaMatchIds.Tvdb, item.TvdbId, metadata.TvdbId);
         if (!item.IsLocked(nameof(item.IsAdult)) || forceOverride) item.IsAdult = metadata.IsAdult;
 
         if (metadata.Keywords != null) item.Keywords = metadata.Keywords;

@@ -338,6 +338,41 @@ public sealed class FixMatchSeasonArtworkTests
     }
 
     [Fact]
+    public async Task Fixing_the_match_to_a_show_with_no_rating_keeps_the_old_rating_so_a_kids_profile_still_cannot_see_it()
+    {
+        var kids = KidsProfile();
+        var titles = new MediaItem[] { _show, _one, _two, _pilot, _second };
+        foreach (var title in titles) title.ContentRating = "TV-MA";
+        _tvdb.Show = new MetadataResult { Title = "Dark", TvdbId = NewShowId, Seasons = [_newShowsSeasonOne] };
+
+        await ApplyMatchAsync();
+
+        _show.ContentRating.Should().Be("TV-MA");
+        new MediaItem[] { _one, _two, _pilot, _second }.Should().OnlyContain(item => item.ContentRating == null);
+        titles.Should().NotContain(item => kids(item));
+
+        await Manager().RefreshTitleAsync(_show.Id, forceOverride: true, TestContext.Current.CancellationToken);
+
+        _show.ContentRating.Should().Be("TV-MA");
+        titles.Should().NotContain(item => kids(item));
+    }
+
+    [Fact]
+    public async Task An_episodes_own_rating_stays_when_neither_show_has_a_rating_to_hand_it()
+    {
+        var kids = KidsProfile();
+        _pilot.ContentRating = "TV-MA";
+        _two.ContentRating = "TV-14";
+        _tvdb.Show = new MetadataResult { Title = "Dark", TvdbId = NewShowId, ContentRating = "NR", Seasons = [_newShowsSeasonOne] };
+
+        await ApplyMatchAsync();
+
+        _pilot.ContentRating.Should().Be("TV-MA");
+        _two.ContentRating.Should().Be("TV-14");
+        new MediaItem[] { _pilot, _two }.Should().NotContain(item => kids(item));
+    }
+
+    [Fact]
     public async Task Fixing_the_match_leaves_no_season_or_episode_with_the_old_shows_tagline_status_home_page_keywords_cast_or_trailers()
     {
         foreach (var item in new MediaItem[] { _two, _second })
@@ -397,7 +432,7 @@ public sealed class FixMatchSeasonArtworkTests
         _show.Tagline.Should().BeNull();
         _show.HomePage.Should().BeNull();
         _show.Status.Should().BeNull();
-        _show.ContentRating.Should().BeNull();
+        _show.ContentRating.Should().Be("TV-PG");
         _show.Networks.Should().BeEmpty();
         _show.UpcomingEpisodesJson.Should().Be("[]");
         _sweep.Received(1).SweepPhysicalOverlays(Arg.Is<IEnumerable<string?>>(urls => urls.Contains(overlay)), Arg.Any<CancellationToken>());
@@ -506,6 +541,7 @@ public sealed class FixMatchSeasonArtworkTests
         var stored = new[] { _one.PosterUrl, _two.PosterUrl, _pilot.PosterUrl, _second.PosterUrl }.OfType<string>().ToArray();
         _media.SaveChangesAsync().Returns(Task.FromException(new InvalidOperationException("save failed")));
         _media.GetArtworkAddressesAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(stored);
+        var everyTitle = new[] { _show.Id, _one.Id, _two.Id, _pilot.Id, _second.Id };
 
         var fix = () => ApplyMatchAsync();
 
@@ -513,6 +549,14 @@ public sealed class FixMatchSeasonArtworkTests
         _sweep.DidNotReceive().SweepPhysicalOverlays(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>());
         _show.TvdbId.Should().Be(OldShowId);
         _show.IsLocked(MediaMatchManager.MatchLock).Should().BeFalse();
+        Received.InOrder(() =>
+        {
+            _media.ClearMetadataRefreshAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Order().SequenceEqual(everyTitle.Order())));
+            _artworkRows.ClearProviderArtworkAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Order().SequenceEqual(everyTitle.Order())));
+            _media.RemoveLookedUpLinksAsync(Arg.Any<IReadOnlyCollection<MediaItem>>());
+            _media.RemoveOnlineMarkersAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+            _media.SaveChangesAsync();
+        });
 
         _media.SaveChangesAsync().Returns(Task.CompletedTask);
         var retry = await ApplyMatchAsync();
@@ -593,7 +637,7 @@ public sealed class FixMatchSeasonArtworkTests
     }
 
     [Fact]
-    public async Task A_forced_refresh_of_a_hand_matched_show_keeps_the_ids_chosen_and_fills_only_the_blank_ones()
+    public async Task A_forced_refresh_of_a_hand_matched_show_keeps_the_libraries_id_and_lets_the_provider_correct_the_others()
     {
         _show.TvdbId = NewShowId;
         _show.TmdbId = "70523";
@@ -604,7 +648,22 @@ public sealed class FixMatchSeasonArtworkTests
 
         _show.Title.Should().Be("Dark");
         _show.TvdbId.Should().Be(NewShowId);
+        _show.TmdbId.Should().Be("1");
+        _show.ImdbId.Should().Be("tt5753856");
+    }
+
+    [Fact]
+    public async Task A_hand_matched_show_without_the_libraries_id_keeps_the_id_it_was_matched_by_and_fills_the_rest()
+    {
+        _show.TvdbId = null;
+        _show.TmdbId = "70523";
+        _show.LockField(MediaMatchManager.MatchLock);
+        _tvdb.ByTitle = new MetadataResult { Title = "Dark", TvdbId = NewShowId, TmdbId = "70523", ImdbId = "tt5753856", Seasons = [_newShowsSeasonOne] };
+
+        await Manager().RefreshTitleAsync(_show.Id, forceOverride: true, TestContext.Current.CancellationToken);
+
         _show.TmdbId.Should().Be("70523");
+        _show.TvdbId.Should().Be(NewShowId);
         _show.ImdbId.Should().Be("tt5753856");
     }
 

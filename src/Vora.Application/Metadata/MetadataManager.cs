@@ -26,7 +26,7 @@ public interface IMetadataManager
     Task TriggerMediaItemArtworkRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task TriggerMediaItemMetadataRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshTitleAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
-    Task<MatchApplied> ApplyMatchAsync(Guid mediaItemId, ExternalIdSet? chosen, ExternalIdSet? matchedBefore = null, CancellationToken cancellationToken = default);
+    Task<MatchApplied> ApplyMatchAsync(Guid mediaItemId, ExternalIdSet chosen, CancellationToken cancellationToken = default);
     Task TriggerLibraryArtworkRefreshAsync(Guid libraryId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task<bool> RefreshShowEpisodeRatingsAsync(Guid showId, IReadOnlyList<Guid> episodeIds, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshMetadataAsync(Guid mediaItemId, bool forceOverride = false, bool notify = true);
@@ -396,22 +396,22 @@ public class MetadataManager : IMetadataManager
         await RefreshRatingsAsync(mediaItemId, forceOverride);
     }
 
-    public async Task<MatchApplied> ApplyMatchAsync(Guid mediaItemId, ExternalIdSet? chosen, ExternalIdSet? matchedBefore = null, CancellationToken cancellationToken = default)
+    public async Task<MatchApplied> ApplyMatchAsync(Guid mediaItemId, ExternalIdSet chosen, CancellationToken cancellationToken = default)
     {
         var title = await _repository.GetForMetadataSyncAsync(mediaItemId);
         if (title == null || !title.CanBeMatchedToAProvider())
         {
             _logger.LogWarning("The title {MediaItemId} a Fix match was queued for is no longer in the library; nothing was matched.", mediaItemId);
-            return new MatchApplied(MatchOutcome.TitleGone, chosen ?? ExternalIdSet.Empty);
+            return new MatchApplied(MatchOutcome.TitleGone, string.Empty);
         }
 
         var before = MatchIdentity.Of(title);
-        var ids = chosen ?? MediaMatchIds.IdsOf(title);
+        var ids = chosen;
         MatchIdentity.Choose(title, ids);
         if (!LooksUpOnline(title))
         {
             await _repository.UpdateMediaItemAsync(title);
-            return new MatchApplied(MatchOutcome.Kept, ids);
+            return new MatchApplied(MatchOutcome.Kept, title.Title);
         }
 
         (MetadataResult? Metadata, string ProviderId, string ProviderName) textFetch;
@@ -428,31 +428,26 @@ public class MetadataManager : IMetadataManager
         {
             _logger.LogWarning(
                 "The Fix match of \"{Title}\" ({MediaItemId}) to {Ids} changed nothing: the chosen title could not be looked up by its id. It keeps its match and everything it had; try the Fix match again later.",
-                title.Title, title.Id, DescribeIds(ids));
-            return new MatchApplied(MatchOutcome.LookupFailed, ids);
+                title.Title, title.Id, MediaMatchIds.Describe(ids));
+            return new MatchApplied(MatchOutcome.LookupFailed, title.Title);
         }
 
-        var matchedBeforeIds = matchedBefore ?? ExternalIdSet.From(before.TmdbId, before.ImdbId, before.TvdbId);
-        if (title is not TvShow show || MediaMatchIds.SameTitle(matchedBeforeIds, ids, found, title.Library?.MetadataProviderId))
+        var matchedBefore = ExternalIdSet.From(before.TmdbId, before.ImdbId, before.TvdbId);
+        if (title is not TvShow show || MediaMatchIds.SameTitle(matchedBefore, ids, found, title.Library?.MetadataProviderId))
         {
             MatchIdentity.Choose(title, ids);
             await _repository.UpdateMediaItemAsync(title);
-            return new MatchApplied(MatchOutcome.Kept, ids);
+            return new MatchApplied(MatchOutcome.Kept, title.Title);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         await ForgetOldShowAsync(show, before, ids, found, textFetch.ProviderId, textFetch.ProviderName);
-        return new MatchApplied(MatchOutcome.Forgotten, ids);
+        return new MatchApplied(MatchOutcome.Forgotten, show.Title);
     }
 
     private static bool LooksUpOnline(MediaItem title) =>
         (title.Library?.Type.LooksUpMetadataOnline() ?? true)
         && title.Library?.MetadataProviderId != LocalMetadataProvider.ProviderId;
-
-    private static string DescribeIds(ExternalIdSet ids) =>
-        string.Join(", ", new[] { (MediaMatchIds.Tmdb, ids.TmdbId), (MediaMatchIds.Tvdb, ids.TvdbId), (MediaMatchIds.Imdb, ids.ImdbId) }
-            .Where(id => !string.IsNullOrWhiteSpace(id.Item2))
-            .Select(id => $"{MediaMatchIds.Label(id.Item1)} {id.Item2}"));
 
     private async Task ForgetOldShowAsync(TvShow show, MatchIdentity before, ExternalIdSet ids, MetadataResult found, string providerId, string providerName)
     {
@@ -463,6 +458,7 @@ public class MetadataManager : IMetadataManager
         var uploaded = await _artworkRepository.GetUploadedArtworkUrlsAsync(itemIds);
         var episodeNames = new EpisodeFileNames(show.Library?.ScannerRegex);
 
+        await _repository.ClearMetadataRefreshAsync(itemIds);
         await _artworkRepository.ClearProviderArtworkAsync(itemIds);
         await _repository.RemoveLookedUpLinksAsync(children);
         await _repository.RemoveOnlineMarkersAsync(episodes.Where(episode => !episode.IsLocked(MarkerLock.Field)).Select(episode => episode.Id).ToList());
@@ -481,6 +477,7 @@ public class MetadataManager : IMetadataManager
                 }
                 MatchIdentity.Choose(show, ids);
                 await _mappingService.ApplyTextMetadataAsync(show, found, true, providerId, providerName);
+                foreach (var child in children) MetadataReset.TakeShowRating(child, show.ContentRating);
                 await _repository.SaveChangesAsync();
             });
         }

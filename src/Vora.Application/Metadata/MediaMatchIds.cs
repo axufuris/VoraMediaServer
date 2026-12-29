@@ -112,6 +112,14 @@ public static partial class MediaMatchIds
         return false;
     }
 
+    public static string? PinnedSource(ExternalIdSet ids, string? metadataProviderId) =>
+        ComparedFirst(metadataProviderId).FirstOrDefault(source => !string.IsNullOrWhiteSpace(IdOf(ids, source)));
+
+    public static string Describe(ExternalIdSet ids) =>
+        string.Join(", ", new[] { Tmdb, Tvdb, Imdb }
+            .Where(source => !string.IsNullOrWhiteSpace(IdOf(ids, source)))
+            .Select(source => $"{Label(source)} {IdOf(ids, source)}"));
+
     private static string[] ComparedFirst(string? metadataProviderId) =>
         metadataProviderId == "tvdb_metadata" ? [Tvdb, Tmdb, Imdb] : [Tmdb, Tvdb, Imdb];
 

@@ -40,7 +40,7 @@ public interface ITaskQueueManager
     void QueueLibraryAnalysis(Guid libraryId, string? libraryName, LibraryAnalysisReason reason, DateTime? since = null);
     void QueueScanNewMusicFile(Guid libraryId, string filePath);
     void QueueRefreshMediaItemMetadata(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, Guid? libraryId = null);
-    void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, ExternalIdSet? chosenIds = null, Guid? mergeWith = null, ExternalIdSet? matchedBefore = null);
+    void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, ExternalIdSet? chosenIds = null, Guid? mergeWith = null);
     void QueueLocalMetadataSync(Guid libraryId, string? libraryName = null, DateTime? since = null);
     void QueueRefreshLibraryVideos(Guid libraryId, string? libraryName = null);
     void QueueAnalyzeMediaItemContent(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false);
@@ -441,17 +441,18 @@ public class TaskQueueManager : ITaskQueueManager
         mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMediaItemMetadata), new { mediaItemId, mediaItemName, forceOverride, libraryId }));
     }
 
-    public void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, ExternalIdSet? chosenIds = null, Guid? mergeWith = null, ExternalIdSet? matchedBefore = null)
+    public void QueueRefreshMatchedMediaItem(Guid mediaItemId, Guid libraryId, bool isTvShow, ExternalIdSet? chosenIds = null, Guid? mergeWith = null)
     {
         Enqueue($"Refresh Matched Media Item: {ResolveDisplayName(mediaItemId, null)}", async (ct, sp) =>
         {
             var metadataManager = sp.GetRequiredService<IMetadataManager>();
             var overlayManager = sp.GetRequiredService<IPosterOverlayManager>();
+            var notifier = sp.GetRequiredService<IClientNotifier>();
 
-            if (chosenIds != null || matchedBefore != null)
+            if (chosenIds != null)
             {
-                var applied = await metadataManager.ApplyMatchAsync(mediaItemId, chosenIds, matchedBefore, ct);
-                if (applied.Outcome == MatchOutcome.LookupFailed) return;
+                var applied = await metadataManager.ApplyMatchAsync(mediaItemId, chosenIds, ct);
+                if (applied.Outcome == MatchOutcome.LookupFailed) throw await MatchLookupFailedAsync(sp, mediaItemId, applied.Title, chosenIds);
                 if (applied.Outcome == MatchOutcome.TitleGone && mergeWith == null) return;
             }
 
@@ -466,7 +467,6 @@ public class TaskQueueManager : ITaskQueueManager
                 var seasonIds = await overlayManager.GenerateOverlaysForShowSeasonsAsync(refreshed, ct);
                 await overlayManager.GenerateOverlaysForShowEpisodesAsync(refreshed, ct);
 
-                var notifier = sp.GetRequiredService<IClientNotifier>();
                 await notifier.NotifyMediaItemUpdatedAsync(refreshed);
                 foreach (var seasonId in seasonIds)
                 {
@@ -475,6 +475,10 @@ public class TaskQueueManager : ITaskQueueManager
 
                 var dedupeManager = sp.GetRequiredService<IMediaDedupeManager>();
                 await dedupeManager.MergeDuplicateTvShowsAsync(libraryId, ct);
+            }
+            else
+            {
+                await notifier.NotifyMediaItemUpdatedAsync(refreshed);
             }
         }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, mediaItemId: mediaItemId, recipe: TaskRecipe.Of(nameof(QueueRefreshMatchedMediaItem), new
         {
@@ -485,12 +489,19 @@ public class TaskQueueManager : ITaskQueueManager
             chosenTmdbId = chosenIds?.TmdbId,
             chosenImdbId = chosenIds?.ImdbId,
             chosenTvdbId = chosenIds?.TvdbId,
-            mergeWith,
-            checksOldMatch = matchedBefore != null,
-            matchedTmdbId = matchedBefore?.TmdbId,
-            matchedImdbId = matchedBefore?.ImdbId,
-            matchedTvdbId = matchedBefore?.TvdbId
+            mergeWith
         }));
+    }
+
+    public static string FixMatchFailedContext(Guid mediaItemId) => System.Text.Json.JsonSerializer.Serialize(new { fixMatchFailed = mediaItemId });
+
+    private static async Task<InvalidOperationException> MatchLookupFailedAsync(IServiceProvider sp, Guid mediaItemId, string title, ExternalIdSet chosenIds)
+    {
+        var message = $"{MediaMatchIds.Describe(chosenIds)} could not be looked up, so nothing changed: \"{title}\" keeps its match and everything it had. Try the Fix match again later.";
+        await sp.GetRequiredService<IAdminNotificationManager>().RaiseAsync(AdminNotificationSeverity.Warning,
+            $"Fix match of \"{title}\" failed", message, FixMatchFailedContext(mediaItemId));
+        await sp.GetRequiredService<IClientNotifier>().NotifyMediaItemUpdatedAsync(mediaItemId);
+        return new InvalidOperationException($"The Fix match of \"{title}\" ({mediaItemId}) failed: {message}");
     }
 
     private static async Task<Guid?> MergeMatchedShowAsync(IServiceProvider sp, Guid showId, Guid libraryId, ExternalIdSet? chosenIds, CancellationToken ct)

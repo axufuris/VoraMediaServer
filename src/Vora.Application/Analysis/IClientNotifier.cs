@@ -34,7 +34,7 @@ public interface IClientNotifier
     Task NotifyProgramReminderDueAsync(Guid profileId, ProgramReminderVM reminder);
     Task NotifyWatchlistUpdatedAsync(Guid profileId);
     Task NotifyServerPlaybackUpdatedAsync();
-    Task NotifyAdminAlertAsync(string severity, string title, string message);
+    Task NotifyAdminAlertAsync(string severity, string title, string message, string? contextJson);
     Task NotifyAdminAlertUnreadChangedAsync();
     Task NotifyRequestQueueChangedAsync();
     Task NotifyAdminThemeChangedAsync(string themeId);

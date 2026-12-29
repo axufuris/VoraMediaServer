@@ -6,6 +6,8 @@ import { PlayerContext, type PlayableMedia, type PlayerContextType } from '../..
 import type { Episode, MediaItem, UpNextResultVM } from '../../../api/Media/mediaService';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { ShowPageState, type MediaPageState } from '../../../utils/mediaPath';
+import type { MediaMatchResult } from '../../../api/Media/libraryAdminService';
+import type { AdminAlertEvent } from '../../../api/System/adminNotificationService';
 
 const api = vi.hoisted(() => ({
     getMediaItem: vi.fn<(id: string) => Promise<MediaItem>>(),
@@ -49,19 +51,30 @@ vi.mock('../../../api/Users/profileService', () => ({
         }),
     },
 }));
-vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
+const hub = vi.hoisted(() => ({
+    adminAlert: null as ((alert: AdminAlertEvent) => void) | null,
+    onMatched: null as ((result: MediaMatchResult) => void | Promise<void>) | null,
+}));
+vi.mock('../../../hooks/useSignalREvent', () => ({
+    useSignalREvent: (name: string, handler: (alert: AdminAlertEvent) => void) => {
+        if (name === 'AdminAlert') hub.adminAlert = handler;
+    },
+}));
 vi.mock('../../../hooks/useTitleTrackChoices', () => ({
     useTitleTrackChoices: () => ({ videoId: '', audioId: '', subtitleId: 'none', audioPickedHere: false, pickReplaced: false }),
 }));
 vi.mock('../../../components/Media/TrackChoiceChips', () => ({ default: () => null }));
 vi.mock('../../../components/Media/ItemMenu/useMediaItemActions', () => ({
-    useMediaItemActions: (media: MediaItem | null) => ({
-        entries: media ? [
-            { kind: 'action', key: `edit-${media.id}`, label: `Edit ${media.title}`, onSelect: () => undefined },
-            { kind: 'submenu', key: 'manage', label: `Manage ${media.title}…`, entries: [{ kind: 'action', key: 'refresh', label: `Refresh ${media.title}`, onSelect: () => undefined }] },
-        ] : [],
-        dialogs: null,
-    }),
+    useMediaItemActions: (media: MediaItem | null, options: { onMatched?: (result: MediaMatchResult) => void | Promise<void> }) => {
+        if (media && options.onMatched) hub.onMatched = options.onMatched;
+        return {
+            entries: media ? [
+                { kind: 'action', key: `edit-${media.id}`, label: `Edit ${media.title}`, onSelect: () => undefined },
+                { kind: 'submenu', key: 'manage', label: `Manage ${media.title}…`, entries: [{ kind: 'action', key: 'refresh', label: `Refresh ${media.title}`, onSelect: () => undefined }] },
+            ] : [],
+            dialogs: null,
+        };
+    },
 }));
 const backdrop = vi.hoisted(() => ({ autoPlay: true, last: null as { extraId?: string; active: boolean } | null, seen: [] as (string | undefined)[] }));
 vi.mock('../../../hooks/useAutoPlayTrailers', () => ({ useAutoPlayTrailers: () => backdrop.autoPlay }));
@@ -177,6 +190,8 @@ beforeEach(() => {
     logos.on = true;
     backdrop.last = null;
     backdrop.seen = [];
+    hub.adminAlert = null;
+    hub.onMatched = null;
     playMedia.mockReset();
     items = { 'season-1': season(1), 'season-2': season(2, { episodes: [episode(1)] }), 'ep-2': servantsOfTwoMasters, 'ep-3': tomorrowIsTomorrow, shogun: show(2) };
     api.alert.mockReset().mockResolvedValue(undefined);
@@ -844,5 +859,45 @@ describe('the watchlist button on a show, a season and an episode', () => {
 
         expect(await screen.findByRole('button', { name: 'Remove from watchlist' })).toBeInTheDocument();
         expect(watchlist.check).toHaveBeenCalledWith({ mediaItemId: 'season-2' });
+    });
+});
+
+describe('a Fix match started from the title page', () => {
+    const heat: MediaItem = { id: 'heat', title: 'Heat', type: 'Movie', overview: 'A thief and a detective.', libraryId: 'movies', collectionIds: [] };
+    const failed = (id: string): AdminAlertEvent => ({
+        severity: 'Warning',
+        title: 'Fix match of "Heat" failed',
+        message: 'TMDB 949 could not be looked up, so nothing changed: "Heat" keeps its match and everything it had. Try the Fix match again later.',
+        contextJson: JSON.stringify({ fixMatchFailed: id }),
+        timestamp: '2026-12-29T10:00:00Z',
+    });
+
+    it('says the Fix match was queued, then shows the failure when the chosen title could not be looked up', async () => {
+        items = { ...items, heat };
+        openPage('/media/heat');
+        await screen.findByRole('banner');
+
+        await act(async () => { await hub.onMatched?.({ mediaItemId: 'heat', mergedDuplicate: false }); });
+        expect(api.alert).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Fix match queued' }));
+        expect(api.alert).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Match applied' }));
+
+        act(() => hub.adminAlert?.(failed('another-title')));
+        expect(api.alert).toHaveBeenCalledTimes(1);
+
+        act(() => hub.adminAlert?.(failed('HEAT')));
+        await waitFor(() => expect(api.alert).toHaveBeenLastCalledWith(expect.objectContaining({
+            title: 'Fix match of "Heat" failed',
+            message: expect.stringContaining('nothing changed'),
+        })));
+    });
+
+    it('shows no failure for a title whose Fix match was not started on this page', async () => {
+        items = { ...items, heat };
+        openPage('/media/heat');
+        await screen.findByRole('banner');
+
+        act(() => hub.adminAlert?.(failed('heat')));
+
+        expect(api.alert).not.toHaveBeenCalled();
     });
 });

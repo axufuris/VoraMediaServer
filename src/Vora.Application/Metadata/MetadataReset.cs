@@ -78,6 +78,17 @@ public static class MetadataReset
         Unless(episode, MarkerLock.Field, () => episode.OnlineMarkersCheckedAt = null);
     }
 
+    public static void TakeShowRating(MediaItem child, string? showRating)
+    {
+        if (child.ContentRating == null || ContentRatingLabels.IsUnrated(showRating)) return;
+
+        Unless(child, nameof(child.ContentRating), () =>
+        {
+            child.ContentRating = null;
+            child.LastOverlayGeneratedAt = null;
+        });
+    }
+
     public static string UnmatchedEpisodeTitle(EpisodePlacement? placement, string showTitle, Episode episode) =>
         EpisodeTitleFallback.Or(placement?.Title, ShowFolderTitle.OfEpisodeFile(FileOf(episode)) ?? showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber, episode.EndEpisodeNumber);
 
@@ -122,7 +133,6 @@ public static class MetadataReset
         Unless(item, nameof(item.Tagline), () => item.Tagline = null);
         Unless(item, nameof(item.Status), () => item.Status = null);
         Unless(item, nameof(item.HomePage), () => item.HomePage = null);
-        Unless(item, nameof(item.ContentRating), () => item.ContentRating = null);
         Unless(item, nameof(item.Keywords), () => item.Keywords = null);
         Unless(item, nameof(item.OriginalLanguage), () => item.OriginalLanguage = null);
         Unless(item, nameof(item.IsAdult), () => item.IsAdult = false);

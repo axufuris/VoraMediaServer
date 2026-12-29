@@ -1355,7 +1355,9 @@ public partial class MediaRepository : IMediaRepository
         {
             await _context.MediaItems
                 .Where(m => chunk.Contains(m.Id) && _context.Set<MediaItemMarker>().Any(k => k.MediaItemId == m.Id && k.Origin == MarkerOrigin.Online))
-                .ExecuteUpdateAsync(set => set.SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null));
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null)
+                    .SetProperty(m => m.OnlineMarkersCheckedAt, (DateTime?)null));
             await _context.Set<MediaItemMarker>()
                 .Where(k => chunk.Contains(k.MediaItemId) && k.Origin == MarkerOrigin.Online)
                 .ExecuteDeleteAsync();

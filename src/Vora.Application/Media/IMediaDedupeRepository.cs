@@ -6,7 +6,7 @@ namespace Vora.Application.Media;
 public interface IMediaDedupeRepository
 {
     Task<TvShowMergeResultVM> MergeDuplicateTvShowsAsync(Guid? libraryId);
-    Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid otherShowId);
+    Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid libraryId, TvShowMergeKey key);
     Task<List<MediaItem>> GetMediaItemsWithMultiplePartsAsync();
     Task<MediaPart?> GetMediaPartByIdAsync(Guid partId);
     Task<RemovedPart> DeleteMediaPartAsync(MediaPart part, Vora.Application.Posters.ISeriesMultiAudioCanvases canvases);

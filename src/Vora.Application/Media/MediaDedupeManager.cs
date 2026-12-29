@@ -12,7 +12,7 @@ public interface IMediaDedupeManager
     Task<List<DedupeGroupVM>> GetDuplicateMediaAsync();
     Task DeleteDuplicatePartAsync(Guid partId, bool deletePhysicalFile);
     Task<TvShowMergeResultVM> MergeDuplicateTvShowsAsync(Guid? libraryId = null, CancellationToken cancellationToken = default);
-    Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid otherShowId);
+    Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid libraryId, TvShowMergeKey key);
 
     Task<DedupeSettingsVM> GetGlobalSettingsAsync();
     Task<DedupeSettingsVM> GetEffectiveLibrarySettingsAsync(Guid libraryId);
@@ -71,8 +71,8 @@ public class MediaDedupeManager : IMediaDedupeManager
         return result;
     }
 
-    public Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid otherShowId) =>
-        _repository.ShowKeptByMergeAsync(showId, otherShowId);
+    public Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid libraryId, TvShowMergeKey key) =>
+        _repository.ShowKeptByMergeAsync(showId, libraryId, key);
 
     public async Task<List<DedupeGroupVM>> GetDuplicateMediaAsync()
     {
