@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Integrations;
 using Vora.Domain.Entities.Integrations;
@@ -279,5 +281,77 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         tvShow.StatusCode.Should().Be(HttpStatusCode.OK);
         unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ErrorAsync(unknown)).Should().StartWith("type is one of movie");
+    }
+
+    [Fact]
+    public async Task A_type_may_still_be_sent_as_the_number_of_its_kind()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var show = await client.GetAsync("/api/v1/items/recently-added?type=1", TestContext.Current.CancellationToken);
+        using var beyond = await client.GetAsync("/api/v1/items/recently-added?type=9", TestContext.Current.CancellationToken);
+
+        show.StatusCode.Should().Be(HttpStatusCode.OK);
+        beyond.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/items/recently-added")]
+    [InlineData("/api/v1/libraries/{libraryId}/items")]
+    public async Task The_api_description_names_the_kinds_a_type_can_be(string path)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync("/api/v1/openapi.json", TestContext.Current.CancellationToken);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var type = json.RootElement.GetProperty("paths").GetProperty(path).GetProperty("get").GetProperty("parameters")
+            .EnumerateArray().Single(p => p.GetProperty("name").GetString() == "type");
+        type.GetProperty("in").GetString().Should().Be("query");
+        type.GetProperty("schema").GetProperty("enum").EnumerateArray().Select(v => v.GetString()).Should().Equal("Movie", "TvShow", "Season", "Episode", "Track");
+        type.GetProperty("description").GetString().Should().Contain("tvshow");
+    }
+
+    [Fact]
+    public async Task A_stop_takes_no_body_or_a_message_for_the_viewer()
+    {
+        var publicApi = Substitute.For<IPublicApiManager>();
+        publicApi.StopStreamAsync(Arg.Any<Guid>(), Arg.Any<string?>()).Returns(true);
+        using var host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPublicApiManager>();
+            services.AddSingleton(publicApi);
+        }));
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", await SeedKeyAsync(host, true, ApiScopes.ActivityControl));
+        var sessionId = Guid.NewGuid();
+
+        using var bare = await client.PostAsync($"/api/v1/activity/{sessionId}/stop", null, TestContext.Current.CancellationToken);
+        using var told = await client.PostAsync($"/api/v1/activity/{sessionId}/stop", new StringContent("{\"message\":\"Bedtime\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        bare.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        told.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        Received.InOrder(() =>
+        {
+            publicApi.StopStreamAsync(sessionId, null);
+            publicApi.StopStreamAsync(sessionId, "Bedtime");
+        });
+    }
+
+    [Fact]
+    public async Task The_api_description_shows_the_stop_message_as_an_optional_body()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+
+        using var response = await client.GetAsync("/api/v1/openapi.json", TestContext.Current.CancellationToken);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var stop = json.RootElement.GetProperty("paths").GetProperty("/api/v1/activity/{sessionId}/stop").GetProperty("post");
+        stop.GetProperty("parameters").EnumerateArray().Select(p => p.GetProperty("name").GetString()).Should().Equal("sessionId");
+        var body = stop.GetProperty("requestBody");
+        (!body.TryGetProperty("required", out var required) || required.ValueKind == JsonValueKind.False).Should().BeTrue();
+        var schema = body.GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        var name = schema.GetProperty("$ref").GetString()?.Split('/').Last() ?? string.Empty;
+        json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(name).GetProperty("properties").TryGetProperty("message", out _).Should().BeTrue();
     }
 }

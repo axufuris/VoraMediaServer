@@ -29,8 +29,8 @@ public interface IStreamRepository
     Task EndActiveExtraSessionsForDeviceAsync(Guid clientDeviceId);
     Task DeleteSessionAsync(Guid sessionId);
     Task<bool> StopVideoSessionAsync(Guid sessionId);
-    Task<bool> RecordPingAsync(StreamPing ping);
-    Task<bool> ReviveSweptSessionAsync(Guid sessionId);
+    Task<RecordedPing?> RecordPingAsync(StreamPing ping);
+    Task<bool> ReviveSweptSessionAsync(StreamPing ping);
     Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration);
     Task<MediaPart?> GetMediaPartForSessionAsync(Guid sessionId);
     Task<MediaExtra?> GetMediaExtraAsync(Guid extraId);
@@ -40,4 +40,6 @@ public interface IStreamRepository
     Task<IEnumerable<T>> GetProjectedActiveStreamsAsync<T>(TimeSpan activeThreshold, Expression<Func<StreamSession, T>> projection);
 }
 
-public sealed record StreamPing(Guid SessionId, double Position, bool IsPaused, DateTime At, double PausedSeconds);
+public sealed record StreamPing(Guid SessionId, double Position, bool IsPaused, DateTime At);
+
+public sealed record RecordedPing(bool WasPaused);

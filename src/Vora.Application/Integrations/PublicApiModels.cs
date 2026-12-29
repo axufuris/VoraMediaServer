@@ -46,17 +46,32 @@ public enum ApiMediaType
 
 public static class ApiMediaTypes
 {
-    public const string Accepted = "movie, show (or tvshow, tv, series), season, episode, track (or song)";
+    private static readonly (ApiMediaType Type, string[] Names)[] Names =
+    [
+        (ApiMediaType.Movie, ["movie", "movies"]),
+        (ApiMediaType.TvShow, ["show", "shows", "tvshow", "tvshows", "tv", "series"]),
+        (ApiMediaType.Season, ["season", "seasons"]),
+        (ApiMediaType.Episode, ["episode", "episodes"]),
+        (ApiMediaType.Track, ["track", "tracks", "song", "songs"])
+    ];
 
-    public static ApiMediaType? Parse(string? value) => value?.Trim().ToLowerInvariant() switch
+    public static string Accepted { get; } = string.Join("; ", Names.Select(entry => string.Join(", ", entry.Names)));
+
+    public static IReadOnlyList<string> Canonical { get; } = Enum.GetNames<ApiMediaType>();
+
+    public static ApiMediaType? Parse(string? value)
     {
-        "movie" or "movies" => ApiMediaType.Movie,
-        "show" or "shows" or "tvshow" or "tvshows" or "tv" or "series" => ApiMediaType.TvShow,
-        "season" or "seasons" => ApiMediaType.Season,
-        "episode" or "episodes" => ApiMediaType.Episode,
-        "track" or "tracks" or "song" or "songs" => ApiMediaType.Track,
-        _ => null
-    };
+        var name = value?.Trim();
+        if (string.IsNullOrEmpty(name)) return null;
+        foreach (var (type, names) in Names)
+        {
+            if (names.Contains(name, StringComparer.OrdinalIgnoreCase)) return type;
+        }
+        return null;
+    }
+
+    public static ApiMediaType? FromQuery(string? value) =>
+        Parse(value) ?? (int.TryParse(value?.Trim(), out var number) && Enum.IsDefined((ApiMediaType)number) ? (ApiMediaType)number : null);
 }
 
 public class ApiMediaVM
@@ -217,7 +232,6 @@ public class ApiCreateRequest
     [JsonConverter(typeof(StringOrNumberJsonConverter))]
     public string TmdbId { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(StringOrNumberJsonConverter))]
     public string Type { get; set; } = string.Empty;
 }
 

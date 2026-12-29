@@ -74,6 +74,7 @@ public static class PublicApiEndpoints
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.LibraryRead))
             .WithName("ListLibraryTitles")
             .WithSummary("A library's movies and shows (songs for a music library), by title, a page at a time, or one kind with type: movie, show, season, episode or track.")
+            .WithMetadata(PublicApiDescription.MediaTypeQuery.Marker)
             .Produces<ApiPage<ApiMediaVM>>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
@@ -89,6 +90,7 @@ public static class PublicApiEndpoints
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.LibraryRead))
             .WithName("ListRecentlyAdded")
             .WithSummary("The newest movies, shows and episodes, or one kind with type (movie, show, season, episode or track), a page at a time.")
+            .WithMetadata(PublicApiDescription.MediaTypeQuery.Marker)
             .Produces<ApiPage<ApiMediaVM>>()
             .Produces(StatusCodes.Status400BadRequest);
         items.MapGet("/lookup", LookupAsync)
@@ -155,7 +157,7 @@ public static class PublicApiEndpoints
         requests.MapPost("/", CreateRequestAsync)
             .RequireAuthorization(PublicApiPolicies.For(ApiScopes.RequestsWrite))
             .WithName("CreateRequest")
-            .WithSummary("Request a movie or show by its TMDB id (a string or a number), as the key's profile, under its account's approval rules. type is movie or show (Movie and TvShow are read too).")
+            .WithSummary("Request a movie or show by its TMDB id (a string or a number), as the key's profile, under its account's approval rules. type is movie or show (Movie, TvShow and the other names of a show are read too).")
             .Produces<ApiCreateRequestResultVM>(StatusCodes.Status201Created)
             .Produces<ApiCreateRequestResultVM>(StatusCodes.Status200OK)
             .Produces<ApiCreateRequestResultVM>(StatusCodes.Status400BadRequest)
@@ -169,7 +171,7 @@ public static class PublicApiEndpoints
 
     private static bool TryReadType(string? value, out ApiMediaType? type)
     {
-        type = string.IsNullOrWhiteSpace(value) ? null : ApiMediaTypes.Parse(value);
+        type = string.IsNullOrWhiteSpace(value) ? null : ApiMediaTypes.FromQuery(value);
         return string.IsNullOrWhiteSpace(value) || type != null;
     }
 
@@ -196,8 +198,8 @@ public static class PublicApiEndpoints
     private static async Task<IResult> GetActivityAsync(IPublicApiManager manager) =>
         Results.Ok(await manager.GetActivityAsync());
 
-    private static async Task<IResult> StopStreamAsync(Guid sessionId, [FromBody] ApiStopStreamRequest? request, IPublicApiManager manager) =>
-        await manager.StopStreamAsync(sessionId, request?.Message)
+    private static async Task<IResult> StopStreamAsync(Guid sessionId, OptionalJsonBody<ApiStopStreamRequest> body, IPublicApiManager manager) =>
+        await manager.StopStreamAsync(sessionId, body.Value?.Message)
             ? Results.Accepted()
             : Results.NotFound(new { error = "No stream with that id is playing." });
 

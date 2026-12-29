@@ -73,8 +73,8 @@ public static class IntegrationEndpoints
     private static async Task<IResult> UpdateKeyAsync(Guid id, [FromBody] SaveApiKeyRequest request, IApiKeyManager manager) =>
         Answer(await manager.UpdateAsync(id, request));
 
-    private static async Task<IResult> ReplaceKeyAsync(Guid id, IApiKeyManager manager) =>
-        Answer(await manager.ReplaceSecretAsync(id));
+    private static async Task<IResult> ReplaceKeyAsync(Guid id, OptionalJsonBody<ReplaceApiKeyRequest> body, IApiKeyManager manager) =>
+        Answer(await manager.ReplaceSecretAsync(id, body.Value));
 
     private static async Task<IResult> DeleteKeyAsync(Guid id, IApiKeyManager manager) =>
         await manager.DeleteAsync(id) ? Results.NoContent() : Results.NotFound();

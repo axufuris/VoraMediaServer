@@ -166,23 +166,22 @@ UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL
         return wasPlaying.Contains(true);
     }
 
-    public async Task<bool> RecordPingAsync(StreamPing ping) =>
-        await context.StreamSessions
-            .Where(s => s.Id == ping.SessionId && s.EndedAt == null)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.CurrentPosition, ping.Position)
-                .SetProperty(x => x.IsPaused, ping.IsPaused)
-                .SetProperty(x => x.LastPingAt, ping.At)
-                .SetProperty(x => x.TotalPausedDuration, x => x.TotalPausedDuration + ping.PausedSeconds)) > 0;
+    public async Task<RecordedPing?> RecordPingAsync(StreamPing ping)
+    {
+        var wasPaused = await context.Database
+            .SqlQuery<bool>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL FOR UPDATE)
+UPDATE ""StreamSessions"" AS s SET ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
+""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN {ping.IsPaused} THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
+FROM playing WHERE s.""Id"" = playing.""Id"" RETURNING playing.""IsPaused"" AS ""Value""")
+            .ToListAsync();
+        return wasPaused.Count > 0 ? new RecordedPing(wasPaused[0]) : null;
+    }
 
-    public async Task<bool> ReviveSweptSessionAsync(Guid sessionId) =>
-        await context.StreamSessions
-            .Where(s => s.Id == sessionId
-                && s.ExtraId == null
-                && s.EndedAt != null
-                && s.EndedAt == s.LastPingAt
-                && !context.StreamSessions.Any(later => later.ClientDeviceId == s.ClientDeviceId && later.ExtraId == null && later.Id != s.Id && later.StartedAt > s.StartedAt))
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, (DateTime?)null)) > 0;
+    public async Task<bool> ReviveSweptSessionAsync(StreamPing ping) =>
+        await context.Database.ExecuteSqlInterpolatedAsync($@"UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = NULL, ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
+""TotalPausedDuration"" = s.""TotalPausedDuration"" + GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision
+WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND s.""EndedAt"" IS NOT NULL AND s.""EndedAt"" = s.""LastPingAt""
+AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""ClientDeviceId"" = s.""ClientDeviceId"" AND later.""ExtraId"" IS NULL AND later.""Id"" <> s.""Id"" AND later.""StartedAt"" > s.""StartedAt"")") > 0;
 
     public async Task<List<PlaybackFacts>> GetPlaybackFactsAsync(IReadOnlyCollection<Guid> sessionIds)
     {

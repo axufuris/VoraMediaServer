@@ -32,7 +32,7 @@ public interface IStreamManager
     Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null);
     Task<StartedStream?> StartExtraPreviewAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, DeviceCapsDto? capabilities = null, string? clientAddress = null);
     Task<(List<HistorySessionDto> Data, int Total)> GetGroupedHistoryAsync(int page, int pageSize, string search, Guid? profileId = null, IReadOnlyCollection<Guid>? libraryIds = null, IReadOnlyCollection<HistoryDelivery>? deliveries = null, DateTime? since = null, int? offset = null);
-    Task PingSessionAsync(Guid sessionId, double currentPosition, double duration, bool isPaused);
+    Task<bool> PingSessionAsync(Guid sessionId, Guid accountId, double currentPosition, double duration, bool isPaused);
     Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync();
     Task EndDeadSessionsAsync();
     Task StopSessionAsync(Guid sessionId);
@@ -389,23 +389,17 @@ public class StreamManager : IStreamManager
         return await _repository.GetGroupedHistoryAsync(query);
     }
 
-    public async Task PingSessionAsync(Guid sessionId, double currentPosition, double duration, bool isPaused)
+    public async Task<bool> PingSessionAsync(Guid sessionId, Guid accountId, double currentPosition, double duration, bool isPaused)
     {
         var session = await _repository.GetSessionAsync(sessionId);
-        if (session == null) return;
+        if (session == null || session.UserId != accountId) return false;
 
-        var now = DateTime.UtcNow;
-        var ping = new StreamPing(sessionId, currentPosition, isPaused, now, isPaused ? Math.Max(0, (now - session.LastPingAt).TotalSeconds) : 0);
-        var resumed = false;
-        if (session.EndedAt.HasValue || !await _repository.RecordPingAsync(ping))
-        {
-            if (session.ExtraId.HasValue || !await _repository.ReviveSweptSessionAsync(sessionId) || !await _repository.RecordPingAsync(ping)) return;
-            resumed = true;
-        }
+        var outcome = await RecordPingAsync(session, new StreamPing(sessionId, currentPosition, isPaused, DateTime.UtcNow));
+        if (outcome == PingOutcome.Ignored) return true;
 
         var wasComplete = WatchStateTransition.IsComplete(session.CurrentPosition, duration);
         _transcodeService.TouchSession(session.ExtraId ?? session.MediaItemId);
-        await AnnouncePingAsync(session, isPaused, resumed);
+        await AnnouncePingAsync(session, isPaused, outcome);
 
         // Extras (trailers/featurettes) must not write progress onto the parent
         // media item — otherwise watching a 2-minute trailer marks the movie
@@ -423,20 +417,48 @@ public class StreamManager : IStreamManager
                 await _watchlist.RemoveIfFinishedAsync(session.UserProfileId.Value, session.MediaItemId);
             }
         }
+
+        return true;
     }
 
-    private async Task AnnouncePingAsync(StreamSession session, bool isPaused, bool resumed)
+    private enum PingOutcome
+    {
+        Ignored,
+        Recorded,
+        Paused,
+        Resumed,
+        Revived
+    }
+
+    private async Task<PingOutcome> RecordPingAsync(StreamSession session, StreamPing ping)
+    {
+        if (session.EndedAt == null && await _repository.RecordPingAsync(ping) is { } recorded) return Outcome(recorded, ping);
+        if (session.ExtraId.HasValue) return PingOutcome.Ignored;
+        if (await _repository.ReviveSweptSessionAsync(ping)) return PingOutcome.Revived;
+        return await _repository.RecordPingAsync(ping) is { } late ? Outcome(late, ping) : PingOutcome.Ignored;
+    }
+
+    private static PingOutcome Outcome(RecordedPing recorded, StreamPing ping) =>
+        recorded.WasPaused == ping.IsPaused ? PingOutcome.Recorded
+        : ping.IsPaused ? PingOutcome.Paused
+        : PingOutcome.Resumed;
+
+    private async Task AnnouncePingAsync(StreamSession session, bool isPaused, PingOutcome outcome)
     {
         if (_playbackWebhooks == null || session.ExtraId.HasValue) return;
 
-        if (resumed)
+        switch (outcome)
         {
-            await _playbackWebhooks.StartedAsync(session.Id);
-            if (isPaused) await _playbackWebhooks.PauseChangedAsync(session.Id, true);
-        }
-        else if (session.IsPaused != isPaused)
-        {
-            await _playbackWebhooks.PauseChangedAsync(session.Id, isPaused);
+            case PingOutcome.Revived:
+                await _playbackWebhooks.StartedAsync(session.Id);
+                if (isPaused) await _playbackWebhooks.PauseChangedAsync(session.Id, true);
+                break;
+            case PingOutcome.Paused:
+                await _playbackWebhooks.PauseChangedAsync(session.Id, true);
+                break;
+            case PingOutcome.Resumed:
+                await _playbackWebhooks.PauseChangedAsync(session.Id, false);
+                break;
         }
     }
 

@@ -489,6 +489,8 @@ public static class ServiceRegistrationExtensions
             });
             options.DocInclusionPredicate(Vora.Api.Endpoints.PublicApiDescription.Includes);
             options.DocumentFilter<Vora.Api.Endpoints.PublicApiDescription.SecurityFilter>();
+            options.OperationFilter<Vora.Api.Endpoints.PublicApiDescription.MediaTypeQueryFilter>();
+            options.OperationFilter<Vora.Api.Endpoints.OptionalJsonBodyFilter>();
             options.CustomOperationIds(SwaggerOperationIds.Build);
             options.SupportNonNullableReferenceTypes();
             options.UseAllOfToExtendReferenceSchemas();

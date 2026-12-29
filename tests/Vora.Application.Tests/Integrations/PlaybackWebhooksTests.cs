@@ -147,15 +147,79 @@ public class PlaybackWebhooksTests
     }
 
     [Fact]
-    public async Task Nothing_is_held_while_no_webhook_wants_pauses()
+    public async Task Nothing_is_held_while_no_webhook_wants_pauses_or_resumes()
+    {
+        _publisher.Wants(OutgoingWebhookEvents.PlaybackPaused).Returns(false);
+        _publisher.Wants(OutgoingWebhookEvents.PlaybackResumed).Returns(false);
+
+        await _webhooks.PauseChangedAsync(_sessionId, true);
+
+        _hold.Release(_sessionId).Should().BeFalse();
+        await _streams.DidNotReceive().GetPlaybackFactsAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+    }
+
+    [Fact]
+    public async Task A_webhook_that_wants_resumes_but_not_pauses_hears_no_resume_for_a_pause_that_was_dropped()
     {
         _publisher.Wants(OutgoingWebhookEvents.PlaybackPaused).Returns(false);
 
         await _webhooks.PauseChangedAsync(_sessionId, true);
+        _clock.Advance(TimeSpan.FromSeconds(1));
         await _webhooks.PauseChangedAsync(_sessionId, false);
 
-        _hold.Release(_sessionId).Should().BeFalse();
+        await _webhooks.PauseChangedAsync(_sessionId, true);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
         ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 1);
         await _streams.Received(1).GetPlaybackFactsAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+    }
+
+    [Fact]
+    public async Task A_resume_while_the_pause_is_still_being_prepared_drops_both()
+    {
+        var facts = new TaskCompletionSource<List<PlaybackFacts>>();
+        _streams.GetPlaybackFactsAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(facts.Task);
+
+        var pausing = _webhooks.PauseChangedAsync(_sessionId, true);
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+        facts.SetResult([new PlaybackFacts(_mediaId, new PlaybackEventData(_sessionId, "video", null, "Andy", "Andy", "Vora Web", "Edge", null, "DirectPlay", 600, 3600))]);
+        await pausing;
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+    }
+
+    [Fact]
+    public async Task A_stop_while_the_pause_is_still_being_prepared_drops_the_pause()
+    {
+        var facts = new TaskCompletionSource<List<PlaybackFacts>>();
+        _streams.GetPlaybackFactsAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1)).Returns(facts.Task, Task.FromResult(new List<PlaybackFacts>()));
+
+        var pausing = _webhooks.PauseChangedAsync(_sessionId, true);
+        await _webhooks.StoppedAsync([_sessionId]);
+        facts.SetResult([new PlaybackFacts(_mediaId, new PlaybackEventData(_sessionId, "video", null, "Andy", "Andy", "Vora Web", "Edge", null, "DirectPlay", 600, 3600))]);
+        await pausing;
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
+    }
+
+    [Fact]
+    public void A_newer_hold_on_a_session_replaces_the_older_one_and_its_timer()
+    {
+        var announced = new List<string>();
+        var first = _hold.Reserve(_sessionId);
+        _hold.Arm(first, () => announced.Add("first"));
+        var second = _hold.Reserve(_sessionId);
+        _hold.Arm(first, () => announced.Add("first again"));
+        _hold.Arm(second, () => announced.Add("second"));
+
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+
+        announced.Should().Equal("second");
+        _hold.Release(_sessionId).Should().BeFalse();
     }
 }

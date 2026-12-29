@@ -20,7 +20,7 @@ public interface IApiKeyRepository
 
     Task UpdateAsync(ApiKey key);
 
-    Task<bool> ReplaceSecretAsync(Guid id, string prefix, string keyHash);
+    Task<bool> ReplaceSecretAsync(Guid id, string prefix, string keyHash, DateTime? expiresAt);
 
     Task<bool> DeleteAsync(Guid id);
 
@@ -35,7 +35,7 @@ public interface IApiKeyManager
 
     Task<IntegrationResult<ApiKeyVM>> UpdateAsync(Guid id, SaveApiKeyRequest request);
 
-    Task<IntegrationResult<CreatedApiKeyVM>> ReplaceSecretAsync(Guid id);
+    Task<IntegrationResult<CreatedApiKeyVM>> ReplaceSecretAsync(Guid id, ReplaceApiKeyRequest? request = null);
 
     Task<bool> DeleteAsync(Guid id);
 
@@ -55,7 +55,8 @@ public class ApiKeyManager(
     public const string KeyIdClaim = "apiKeyId";
     public const string ScopeClaim = "apiScope";
     public const string KeyNameClaim = "apiKeyName";
-    public const string ExpiredReplaceError = "This key has expired; set a new expiry first.";
+    public const string ExpiredReplaceError = "This key has expired: give the new key an expiry date in the future.";
+    public const string PastExpiryError = "The expiry date has to be in the future.";
 
     private static readonly TimeSpan UseRecordedEvery = TimeSpan.FromMinutes(1);
 
@@ -109,17 +110,19 @@ public class ApiKeyManager(
         return IntegrationResult<ApiKeyVM>.Ok(ApiKeyVM.From(saved, now));
     }
 
-    public async Task<IntegrationResult<CreatedApiKeyVM>> ReplaceSecretAsync(Guid id)
+    public async Task<IntegrationResult<CreatedApiKeyVM>> ReplaceSecretAsync(Guid id, ReplaceApiKeyRequest? request = null)
     {
         var key = await keys.GetAsync(id);
         if (key == null) return IntegrationResult<CreatedApiKeyVM>.Missing();
 
         var now = clock.GetUtcNow().UtcDateTime;
-        if (key.ExpiresAt is { } expires && expires <= now) return IntegrationResult<CreatedApiKeyVM>.Invalid(ExpiredReplaceError);
+        var newExpiry = request?.ExpiresAt?.ToUniversalTime();
+        if (newExpiry is { } future && future <= now) return IntegrationResult<CreatedApiKeyVM>.Invalid(PastExpiryError);
+        if (newExpiry == null && key.ExpiresAt is { } expires && expires <= now) return IntegrationResult<CreatedApiKeyVM>.Invalid(ExpiredReplaceError);
 
         var secret = ApiKeyFormat.NewKey();
         var oldPrefix = key.Prefix;
-        if (!await keys.ReplaceSecretAsync(id, ApiKeyFormat.PrefixOf(secret), ApiKeyFormat.Hash(secret))) return IntegrationResult<CreatedApiKeyVM>.Missing();
+        if (!await keys.ReplaceSecretAsync(id, ApiKeyFormat.PrefixOf(secret), ApiKeyFormat.Hash(secret), newExpiry)) return IntegrationResult<CreatedApiKeyVM>.Missing();
 
         var saved = await keys.GetAsync(id) ?? key;
         logger.LogInformation("API key {Name} ({OldPrefix}…) was replaced by {Prefix}…; the old key no longer works.", LogValue.SingleLine(key.Name), oldPrefix, ApiKeyFormat.PrefixOf(secret));
@@ -211,7 +214,7 @@ public class ApiKeyManager(
         var badNetwork = networks.FirstOrDefault(n => !ApiKeyNetworks.TryNormalize(n, out _));
         if (badNetwork != null) return $"\"{badNetwork}\" is not an IP address or a network such as 192.168.1.0/24.";
 
-        if (requireFutureExpiry && request.ExpiresAt is { } expires && expires.ToUniversalTime() <= now) return "The expiry date has to be in the future.";
+        if (requireFutureExpiry && request.ExpiresAt is { } expires && expires.ToUniversalTime() <= now) return PastExpiryError;
 
         var profile = await users.GetProfileByIdAsync(request.ProfileId);
         if (profile == null) return "Choose the profile the key acts as.";
@@ -279,6 +282,11 @@ public class SaveApiKeyRequest
     public List<string>? AllowedNetworks { get; set; } = new();
     public Guid ProfileId { get; set; }
     public bool IsEnabled { get; set; } = true;
+    public DateTime? ExpiresAt { get; set; }
+}
+
+public class ReplaceApiKeyRequest
+{
     public DateTime? ExpiresAt { get; set; }
 }
 

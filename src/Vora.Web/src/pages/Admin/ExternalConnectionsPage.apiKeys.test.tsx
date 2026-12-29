@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => {
         createApiKey: vi.fn<(body: SaveApiKey, serverId?: string) => Promise<CreatedApiKey>>(),
         updateApiKey: vi.fn<(id: string, body: SaveApiKey, serverId?: string) => Promise<ApiKey>>(),
         deleteApiKey: vi.fn<(id: string, serverId?: string) => Promise<void>>(),
-        replaceApiKey: vi.fn<(id: string, serverId?: string) => Promise<CreatedApiKey>>(),
+        replaceApiKey: vi.fn<(id: string, serverId?: string, expiresAt?: string) => Promise<CreatedApiKey>>(),
         downloadApiDescription: vi.fn<(serverId?: string) => Promise<Blob>>(),
         getAllUsers: vi.fn<(serverId?: string) => Promise<UserVM[]>>(),
         userIdForServer: vi.fn<(serverId?: string) => string | null>(),
@@ -408,14 +408,49 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         expect(shown.getByText(/The old key no longer works/)).toBeInTheDocument();
     });
 
-    it('asks for a new expiry instead of replacing an expired key', async () => {
+    it('replaces an expired key with a new expiry in the same step, never bringing the old one back', async () => {
+        mocks.replaceApiKey.mockResolvedValue({ key: makeKey({ id: 'k2', name: 'Old script', prefix: 'vora_5555555', expiresAt: '2027-03-01T23:59:59Z' }), secret: SECRET });
         renderTab('/admin/server/s1/external-connections/api-keys');
 
         fireEvent.click(within(await screen.findByRole('listitem', { name: 'Old script' })).getByRole('button', { name: 'Replace Old script' }));
 
-        await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith(expect.objectContaining({ title: 'This key has expired' })));
+        const modal = within(await screen.findByRole('dialog'));
+        expect(modal.getByRole('heading', { name: 'Replace this expired key?' })).toBeInTheDocument();
+        const submit = modal.getByRole('button', { name: 'Replace key' });
+        expect(submit).toBeDisabled();
+        fireEvent.change(modal.getByLabelText(/^New expiry/), { target: { value: '2020-01-01' } });
+        expect(submit).toBeDisabled();
+
+        fireEvent.change(modal.getByLabelText(/^New expiry/), { target: { value: '2099-03-01' } });
+        fireEvent.click(submit);
+
+        await waitFor(() => expect(mocks.replaceApiKey).toHaveBeenCalledTimes(1));
+        const [id, serverId, expiresAt] = mocks.replaceApiKey.mock.calls[0];
+        expect(id).toBe('k2');
+        expect(serverId).toBe('s1');
+        expect(new Date(expiresAt ?? '').getFullYear()).toBe(2099);
         expect(mocks.confirm).not.toHaveBeenCalled();
-        expect(mocks.replaceApiKey).not.toHaveBeenCalled();
+        expect(mocks.updateApiKey).not.toHaveBeenCalled();
+        const shown = within(await screen.findByRole('dialog'));
+        expect(shown.getByRole('heading', { name: 'API key replaced' })).toBeInTheDocument();
+        expect(shown.getByDisplayValue(SECRET)).toBeInTheDocument();
+    });
+
+    it("says a key ignores its profile's access hours", async () => {
+        const scheduled: UserVM[] = [
+            { ...users[0], profiles: [{ ...profile('p-kids', 'Kids', false), accessSchedules: [{ dayOfWeek: 1, startTime: '07:00', endTime: '19:00' }] }, profile('p-family', 'Family', true)] },
+            users[1]
+        ];
+        mocks.getAllUsers.mockResolvedValue(scheduled);
+        renderTab();
+
+        const modal = within(await openCreate());
+        const note = /This profile has access hours/;
+        fireEvent.change(modal.getByLabelText(/^Acts as/), { target: { value: 'p-kids' } });
+        expect(modal.getByText(note)).toBeInTheDocument();
+
+        fireEvent.change(modal.getByLabelText(/^Acts as/), { target: { value: 'p-family' } });
+        expect(modal.queryByText(note)).not.toBeInTheDocument();
     });
 
     it('fills its buttons on keyboard focus instead of drawing a ring', async () => {

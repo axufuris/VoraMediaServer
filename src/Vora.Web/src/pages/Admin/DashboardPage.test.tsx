@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { NowPlayingSession, SystemStats } from '../../api/Streaming/streamingAdminService';
@@ -157,5 +157,31 @@ describe('Dashboard stopping a stream', () => {
         fireEvent.click(await screen.findByTitle('Terminate'));
 
         await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith('Failed to terminate stream.'));
+    });
+
+    it('drops a refresh that comes back after the page moved to another server', async () => {
+        let answerRefresh: (sessions: NowPlayingSession[]) => void = () => undefined;
+        const lateRefresh = new Promise<NowPlayingSession[]>(resolve => { answerRefresh = resolve; });
+        let s1Calls = 0;
+        mocks.getNowPlaying.mockReset().mockImplementation((serverId?: string) => {
+            if (serverId !== 's1') return Promise.resolve([]);
+            s1Calls += 1;
+            return s1Calls === 1 ? Promise.resolve([session]) : lateRefresh;
+        });
+        mocks.sendCommand.mockResolvedValue(undefined);
+        const router = createMemoryRouter([{ path: '/admin/server/:serverId', element: <DashboardPage /> }], { initialEntries: ['/admin/server/s1'] });
+        render(<RouterProvider router={router} />);
+
+        fireEvent.click(await screen.findByTitle('Terminate'));
+        await waitFor(() => expect(s1Calls).toBe(2));
+        await act(() => router.navigate('/admin/server/s2'));
+        await waitFor(() => expect(mocks.getNowPlaying).toHaveBeenCalledWith('s2'));
+        await waitFor(() => expect(screen.queryByText('Arrival')).toBeNull());
+        await act(async () => {
+            answerRefresh([session]);
+            await lateRefresh;
+        });
+
+        expect(screen.queryByText('Arrival')).toBeNull();
     });
 });

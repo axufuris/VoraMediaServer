@@ -1,4 +1,6 @@
 using Vora.Application.Analysis;
+using Vora.Application.Integrations;
+using Vora.Domain.Entities.Streaming;
 
 namespace Vora.Application.Streaming;
 
@@ -9,7 +11,7 @@ public interface IStreamCommandManager
     Task<bool> SendAsync(Guid sessionId, string command, string? message);
 }
 
-public class StreamCommandManager(IStreamRepository streams, IClientNotifier notifier) : IStreamCommandManager
+public class StreamCommandManager(IStreamRepository streams, IClientNotifier notifier, IPlaybackWebhooks playbackWebhooks) : IStreamCommandManager
 {
     public const string Stop = "stop";
 
@@ -17,13 +19,22 @@ public class StreamCommandManager(IStreamRepository streams, IClientNotifier not
     {
         var session = await streams.GetSessionAsync(sessionId);
         if (session == null) return false;
-        if (session.EndedAt != null)
-        {
-            if (command == Stop && session.ExtraId == null) await streams.StopVideoSessionAsync(sessionId);
-            return false;
-        }
+        if (command == Stop && session.ExtraId == null) return await StopVideoAsync(session, message);
+        if (session.EndedAt != null) return false;
 
-        await notifier.NotifyStreamCommandAsync(session.UserId, session.UserProfileId, new StreamCommandMessage(sessionId.ToString(), command, message));
+        await NotifyAsync(session, command, message);
         return true;
     }
+
+    private async Task<bool> StopVideoAsync(StreamSession session, string? message)
+    {
+        var wasPlaying = await streams.StopVideoSessionAsync(session.Id);
+        if (wasPlaying) await playbackWebhooks.StoppedAsync([session.Id]);
+
+        await NotifyAsync(session, Stop, message);
+        return wasPlaying;
+    }
+
+    private Task NotifyAsync(StreamSession session, string command, string? message) =>
+        notifier.NotifyStreamCommandAsync(session.UserId, session.UserProfileId, new StreamCommandMessage(session.Id.ToString(), command, message));
 }

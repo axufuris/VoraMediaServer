@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.Swagger;
@@ -40,6 +41,44 @@ public static class PublicApiDescription
                 Description = "An API key from Admin → External Connections → API Keys."
             });
             document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(SecuritySchemeName, document)] = [] }];
+        }
+    }
+
+    public sealed class MediaTypeQuery
+    {
+        public const string Name = "type";
+
+        public static readonly MediaTypeQuery Marker = new();
+
+        private MediaTypeQuery()
+        {
+        }
+    }
+
+    public sealed class MediaTypeQueryFilter : IOperationFilter
+    {
+        public void Apply(OpenApiOperation operation, OperationFilterContext context)
+        {
+            if (operation.Parameters == null || !context.ApiDescription.ActionDescriptor.EndpointMetadata.OfType<MediaTypeQuery>().Any()) return;
+
+            for (var i = 0; i < operation.Parameters.Count; i++)
+            {
+                var parameter = operation.Parameters[i];
+                if (parameter.In != ParameterLocation.Query || parameter.Name != MediaTypeQuery.Name) continue;
+
+                operation.Parameters[i] = new OpenApiParameter
+                {
+                    Name = MediaTypeQuery.Name,
+                    In = ParameterLocation.Query,
+                    Required = false,
+                    Description = "One kind of title. Any case, and other names are read too: " + ApiMediaTypes.Accepted + ".",
+                    Schema = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = ApiMediaTypes.Canonical.Select(name => JsonValue.Create(name)).OfType<JsonNode>().ToList()
+                    }
+                };
+            }
         }
     }
 }

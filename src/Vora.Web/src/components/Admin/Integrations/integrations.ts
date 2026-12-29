@@ -143,6 +143,11 @@ export function isLimitedProfile(users: UserVM[], profileId: string): boolean {
     return false;
 }
 
+export function hasAccessHours(users: UserVM[], profileId: string): boolean {
+    if (!profileId) return false;
+    return users.some(user => user.profiles.some(profile => profile.id === profileId && profile.accessSchedules.length > 0));
+}
+
 export function saveFile(blob: Blob, fileName: string) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

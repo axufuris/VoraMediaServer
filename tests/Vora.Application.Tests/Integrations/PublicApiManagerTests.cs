@@ -188,6 +188,31 @@ public class PublicApiManagerTests
     }
 
     [Theory]
+    [InlineData("0", ApiMediaType.Movie)]
+    [InlineData("1", ApiMediaType.TvShow)]
+    [InlineData("4", ApiMediaType.Track)]
+    [InlineData("shows", ApiMediaType.TvShow)]
+    public void A_query_type_may_also_be_the_number_of_its_kind(string written, ApiMediaType expected)
+    {
+        ApiMediaTypes.FromQuery(written).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("-1")]
+    [InlineData("podcast")]
+    public void A_number_that_is_no_kind_is_none(string written)
+    {
+        ApiMediaTypes.FromQuery(written).Should().BeNull();
+    }
+
+    [Fact]
+    public void The_names_in_the_error_include_the_plurals()
+    {
+        ApiMediaTypes.Accepted.Should().Contain("movies").And.Contain("shows").And.Contain("seasons").And.Contain("episodes").And.Contain("songs");
+    }
+
+    [Theory]
     [InlineData("{\"tmdbId\":438631,\"type\":\"show\"}", "438631", "show")]
     [InlineData("{\"tmdbId\":\"438631\",\"type\":\"TvShow\"}", "438631", "TvShow")]
     [InlineData("{\"tmdbId\":null}", "", "")]

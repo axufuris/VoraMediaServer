@@ -41,13 +41,16 @@ public class PlaybackWebhooks(
 
     private async Task HoldPauseAsync(Guid sessionId)
     {
-        if (!publisher.Wants(OutgoingWebhookEvents.PlaybackPaused)) return;
+        var announcesPause = publisher.Wants(OutgoingWebhookEvents.PlaybackPaused);
+        if (!announcesPause && !publisher.Wants(OutgoingWebhookEvents.PlaybackResumed)) return;
 
+        var pause = pauses.Reserve(sessionId);
         var pausedAt = clock.GetUtcNow().UtcDateTime;
-        foreach (var facts in await FactsAsync(OutgoingWebhookEvents.PlaybackPaused, [sessionId]))
+        var facts = announcesPause ? await FactsAsync(OutgoingWebhookEvents.PlaybackPaused, [sessionId]) : [];
+        pauses.Arm(pause, () =>
         {
-            pauses.Hold(sessionId, () => publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, facts.Data, facts.MediaItemId, pausedAt));
-        }
+            foreach (var fact in facts) publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, fact.Data, fact.MediaItemId, pausedAt);
+        });
     }
 
     private async Task AnnounceAsync(string eventName, IReadOnlyCollection<Guid> sessionIds)
