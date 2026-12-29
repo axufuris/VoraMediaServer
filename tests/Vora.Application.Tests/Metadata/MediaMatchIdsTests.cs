@@ -150,4 +150,32 @@ public class MediaMatchIdsTests
 
         act.Should().Throw<ArgumentException>();
     }
+
+    [Fact]
+    public void A_show_whose_tvdb_id_changed_is_a_new_title_in_a_tvdb_library_even_when_a_stale_imdb_id_matches()
+    {
+        var before = Vora.Plugins.Dtos.ExternalIdSet.From(null, "tt0000001", "111");
+        var found = new Vora.Plugins.Dtos.MetadataResult { Title = "Dead City", TvdbId = "417549", ImdbId = "tt0000001" };
+
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tvdbId: "417549"), found, "tvdb_metadata").Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_show_matched_again_by_another_provider_is_the_same_title_when_the_first_shared_source_agrees()
+    {
+        var before = Vora.Plugins.Dtos.ExternalIdSet.From("70523", null, null);
+        var found = new Vora.Plugins.Dtos.MetadataResult { Title = "Dark", TvdbId = "222", TmdbId = "70523" };
+
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tvdbId: "222"), found, "tvdb_metadata").Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_tmdb_library_compares_tmdb_ids_before_tvdb_ids()
+    {
+        var before = Vora.Plugins.Dtos.ExternalIdSet.From("1", null, "222");
+        var found = new Vora.Plugins.Dtos.MetadataResult { Title = "Dark", TvdbId = "222", TmdbId = "2" };
+
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tmdbId: "2"), found, "tmdb_metadata").Should().BeFalse();
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tmdbId: "2"), found, "tvdb_metadata").Should().BeTrue();
+    }
 }

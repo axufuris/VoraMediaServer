@@ -97,10 +97,13 @@ public sealed class LocalMediaPlace
         _ => null
     };
 
+    public bool NamesArtwork(string fileName) =>
+        !string.IsNullOrWhiteSpace(fileName) && !fileName.Contains('/') && !fileName.Contains('\\')
+        && LocalMediaAssets.IsArtworkName(fileName, Source.SeasonNumber, MediaFiles);
+
     public string? Resolve(string fileName, LocalMediaFolders folders)
     {
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.Contains('/') || fileName.Contains('\\')) return null;
-        if (!LocalMediaAssets.IsArtworkName(fileName, Source.SeasonNumber, MediaFiles)) return null;
+        if (!NamesArtwork(fileName)) return null;
 
         return Directories
             .Select(directory => LocalMediaAssets.NamedFile(folders.Files(directory), fileName))

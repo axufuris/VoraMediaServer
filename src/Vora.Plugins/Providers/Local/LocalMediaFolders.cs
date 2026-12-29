@@ -12,8 +12,11 @@ public sealed class LocalMediaFolders(ILogger logger)
 
     private readonly Dictionary<string, string[]> _files = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<XElement>> _documents = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
 
     public int Listings { get; private set; }
+
+    public bool IsMissing(string directory) => _missing.Contains(directory);
 
     public string[] Files(string? directory)
     {
@@ -24,9 +27,15 @@ public sealed class LocalMediaFolders(ILogger logger)
         try
         {
             Listings++;
-            files = Directory.Exists(directory)
-                ? Directory.GetFiles(directory).Order(StringComparer.Ordinal).ToArray()
-                : [];
+            if (Directory.Exists(directory))
+            {
+                files = Directory.GetFiles(directory).Order(StringComparer.Ordinal).ToArray();
+            }
+            else
+            {
+                _missing.Add(directory);
+                files = [];
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

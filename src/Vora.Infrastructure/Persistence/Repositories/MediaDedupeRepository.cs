@@ -32,9 +32,7 @@ public class MediaDedupeRepository : IMediaDedupeRepository
                 s.Id,
                 s.LibraryId,
                 s.AddedAt,
-                Key = !string.IsNullOrEmpty(s.TmdbId) ? "tmdb:" + s.TmdbId
-                    : !string.IsNullOrEmpty(s.ImdbId) ? "imdb:" + s.ImdbId
-                    : null
+                Key = TvShowMergeKey.Of(s.TmdbId, s.ImdbId)
             })
             .Where(s => s.Key != null)
             .GroupBy(s => new { s.LibraryId, s.Key })
@@ -54,6 +52,7 @@ public class MediaDedupeRepository : IMediaDedupeRepository
             foreach (var dropId in ordered.Skip(1))
             {
                 result.PartsMoved += await MergeShowIntoAsync(keeperId, dropId, result.AffectedEpisodeIds);
+                result.MergedInto[dropId] = keeperId;
                 result.ShowsRemoved++;
             }
             result.GroupsMerged++;

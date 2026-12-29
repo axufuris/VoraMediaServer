@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Analysis;
 using Vora.Application.Media;
+using Vora.Application.Media.ViewModels;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
 using Vora.Application.Tasks;
@@ -17,6 +18,22 @@ public class TitleRefreshTaskTests
     private readonly IMediaDedupeManager _dedupe = Substitute.For<IMediaDedupeManager>();
     private readonly IMediaRepository _media = Substitute.For<IMediaRepository>();
     private static readonly ExternalIdSet OldShow = ExternalIdSet.From(null, null, "111");
+    private static readonly ExternalIdSet NewShow = ExternalIdSet.From("1399", null, "121361");
+
+    public TitleRefreshTaskTests()
+    {
+        Applies(MatchOutcome.Forgotten);
+        _dedupe.MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(_ => new TvShowMergeResultVM());
+        _media.MediaItemExistsAsync(Arg.Any<Guid>()).Returns(true);
+    }
+
+    private void Applies(MatchOutcome outcome) =>
+        _metadata.ApplyMatchAsync(Arg.Any<Guid>(), Arg.Any<ExternalIdSet?>(), Arg.Any<ExternalIdSet?>(), Arg.Any<CancellationToken>())
+            .Returns(new MatchApplied(outcome, NewShow));
+
+    private void Merges(Guid dropped, Guid into) =>
+        _dedupe.MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new TvShowMergeResultVM { MergedInto = { [dropped] = into } }, new TvShowMergeResultVM());
 
     private async Task RunNextAsync()
     {
@@ -44,7 +61,117 @@ public class TitleRefreshTaskTests
     }
 
     [Fact]
-    public async Task A_fix_match_forgets_the_old_show_in_the_task_and_then_refreshes_the_show_by_force()
+    public async Task A_fix_match_applies_the_chosen_ids_in_the_task_and_then_refreshes_the_show_by_force()
+    {
+        var show = Guid.NewGuid();
+        _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>()).Returns([]);
+        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, chosenIds: NewShow);
+
+        await RunNextAsync();
+
+        Received.InOrder(() =>
+        {
+            _metadata.ApplyMatchAsync(show, NewShow, null, Arg.Any<CancellationToken>());
+            _metadata.RefreshTitleAsync(show, true, Arg.Any<CancellationToken>());
+            _overlays.GenerateOverlaysForMediaAsync(show, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Theory]
+    [InlineData(MatchOutcome.LookupFailed)]
+    [InlineData(MatchOutcome.TitleGone)]
+    public async Task A_fix_match_that_saved_nothing_stops_before_the_merge_and_the_refresh(MatchOutcome outcome)
+    {
+        var show = Guid.NewGuid();
+        Applies(outcome);
+        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, chosenIds: NewShow, mergeWith: outcome == MatchOutcome.LookupFailed ? Guid.NewGuid() : null);
+
+        await RunNextAsync();
+
+        await _metadata.Received(1).ApplyMatchAsync(show, NewShow, null, Arg.Any<CancellationToken>());
+        await _metadata.DidNotReceive().RefreshTitleAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _overlays.DidNotReceive().GenerateOverlaysForMediaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_fix_match_onto_a_show_already_in_the_library_applies_the_ids_then_merges_then_refreshes_the_survivor(bool survives)
+    {
+        var show = Guid.NewGuid();
+        var existing = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        var survivor = survives ? show : existing;
+        if (!survives) Merges(show, existing);
+        _overlays.GenerateOverlaysForShowSeasonsAsync(survivor, Arg.Any<CancellationToken>()).Returns([]);
+        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, chosenIds: NewShow, mergeWith: existing);
+
+        await RunNextAsync();
+
+        Received.InOrder(() =>
+        {
+            _metadata.ApplyMatchAsync(show, NewShow, null, Arg.Any<CancellationToken>());
+            _dedupe.MergeDuplicateTvShowsAsync(library, Arg.Any<CancellationToken>());
+            _metadata.RefreshTitleAsync(survivor, true, Arg.Any<CancellationToken>());
+            _overlays.GenerateOverlaysForMediaAsync(survivor, Arg.Any<CancellationToken>());
+            _dedupe.MergeDuplicateTvShowsAsync(library, Arg.Any<CancellationToken>());
+        });
+        await _metadata.DidNotReceive().ApplyMatchAsync(existing, Arg.Any<ExternalIdSet?>(), Arg.Any<ExternalIdSet?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_show_a_fix_match_refreshes_is_the_one_the_merge_kept_not_the_one_it_was_told_to_merge_with()
+    {
+        var show = Guid.NewGuid();
+        var predicted = Guid.NewGuid();
+        var keeper = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        Merges(show, keeper);
+        _media.MediaItemExistsAsync(show).Returns(false);
+        _overlays.GenerateOverlaysForShowSeasonsAsync(keeper, Arg.Any<CancellationToken>()).Returns([]);
+        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, chosenIds: NewShow, mergeWith: predicted);
+
+        await RunNextAsync();
+
+        await _metadata.Received(1).RefreshTitleAsync(keeper, true, Arg.Any<CancellationToken>());
+        await _metadata.DidNotReceive().RefreshTitleAsync(predicted, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _overlays.Received(1).GenerateOverlaysForMediaAsync(keeper, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_fix_match_run_again_after_its_merge_refreshes_the_show_that_holds_the_chosen_ids()
+    {
+        var show = Guid.NewGuid();
+        var keeper = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        Applies(MatchOutcome.TitleGone);
+        _media.MediaItemExistsAsync(show).Returns(false);
+        _media.FindOtherItemByExternalIdAsync(library, show, true, MediaMatchIds.Tmdb, "1399").Returns(new Vora.Application.Media.Dtos.MatchedItemIds(keeper, "1399", null, "121361"));
+        _overlays.GenerateOverlaysForShowSeasonsAsync(keeper, Arg.Any<CancellationToken>()).Returns([]);
+        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, chosenIds: NewShow, mergeWith: Guid.NewGuid());
+
+        await RunNextAsync();
+
+        await _metadata.Received(1).RefreshTitleAsync(keeper, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_fix_match_whose_show_is_gone_with_no_show_holding_its_ids_refreshes_nothing()
+    {
+        var show = Guid.NewGuid();
+        var predicted = Guid.NewGuid();
+        Applies(MatchOutcome.TitleGone);
+        _media.MediaItemExistsAsync(show).Returns(false);
+        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, chosenIds: NewShow, mergeWith: predicted);
+
+        await RunNextAsync();
+
+        await _metadata.DidNotReceive().RefreshTitleAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_fix_match_saved_by_an_older_server_hands_the_task_the_ids_it_had_before()
     {
         var show = Guid.NewGuid();
         _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>()).Returns([]);
@@ -52,52 +179,8 @@ public class TitleRefreshTaskTests
 
         await RunNextAsync();
 
-        Received.InOrder(() =>
-        {
-            _metadata.ForgetOldMatchAsync(show, OldShow, Arg.Any<CancellationToken>());
-            _metadata.RefreshTitleAsync(show, true, Arg.Any<CancellationToken>());
-            _overlays.GenerateOverlaysForMediaAsync(show, Arg.Any<CancellationToken>());
-        });
-    }
-
-    [Fact]
-    public async Task A_fix_match_whose_new_show_cannot_be_looked_up_fails_before_the_refresh()
-    {
-        var show = Guid.NewGuid();
-        _metadata.ForgetOldMatchAsync(show, OldShow, Arg.Any<CancellationToken>()).Returns(Task.FromException<bool>(new InvalidOperationException("not found")));
-        _queue.QueueRefreshMatchedMediaItem(show, Guid.NewGuid(), isTvShow: true, matchedBefore: OldShow, mergeWith: Guid.NewGuid());
-
-        var run = RunNextAsync;
-
-        await run.Should().ThrowAsync<InvalidOperationException>();
-        await _metadata.DidNotReceive().RefreshTitleAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
-        await _dedupe.DidNotReceive().MergeDuplicateTvShowsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_fix_match_onto_a_show_already_in_the_library_forgets_the_old_show_then_merges_then_refreshes_the_survivor(bool survives)
-    {
-        var show = Guid.NewGuid();
-        var existing = Guid.NewGuid();
-        var library = Guid.NewGuid();
-        var survivor = survives ? show : existing;
-        _media.MediaItemExistsAsync(show).Returns(survives);
-        _overlays.GenerateOverlaysForShowSeasonsAsync(survivor, Arg.Any<CancellationToken>()).Returns([]);
-        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, matchedBefore: OldShow, mergeWith: existing);
-
-        await RunNextAsync();
-
-        Received.InOrder(() =>
-        {
-            _metadata.ForgetOldMatchAsync(show, OldShow, Arg.Any<CancellationToken>());
-            _dedupe.MergeDuplicateTvShowsAsync(library, Arg.Any<CancellationToken>());
-            _metadata.RefreshTitleAsync(survivor, true, Arg.Any<CancellationToken>());
-            _overlays.GenerateOverlaysForMediaAsync(survivor, Arg.Any<CancellationToken>());
-            _dedupe.MergeDuplicateTvShowsAsync(library, Arg.Any<CancellationToken>());
-        });
-        await _metadata.DidNotReceive().ForgetOldMatchAsync(existing, Arg.Any<ExternalIdSet>(), Arg.Any<CancellationToken>());
+        await _metadata.Received(1).ApplyMatchAsync(show, null, OldShow, Arg.Any<CancellationToken>());
+        await _metadata.Received(1).RefreshTitleAsync(show, true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -107,7 +190,7 @@ public class TitleRefreshTaskTests
         var season = Guid.NewGuid();
         var library = Guid.NewGuid();
         _overlays.GenerateOverlaysForShowSeasonsAsync(show, Arg.Any<CancellationToken>()).Returns([season]);
-        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, matchedBefore: OldShow);
+        _queue.QueueRefreshMatchedMediaItem(show, library, isTvShow: true, chosenIds: NewShow);
 
         await RunNextAsync();
 
@@ -126,14 +209,28 @@ public class TitleRefreshTaskTests
     public async Task A_fix_match_of_a_movie_draws_only_the_movie()
     {
         var movie = Guid.NewGuid();
-        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false);
+        var chosen = ExternalIdSet.From(tmdbId: "329865");
+        Applies(MatchOutcome.Kept);
+        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false, chosenIds: chosen);
 
         await RunNextAsync();
 
-        await _metadata.DidNotReceive().ForgetOldMatchAsync(Arg.Any<Guid>(), Arg.Any<ExternalIdSet>(), Arg.Any<CancellationToken>());
+        await _metadata.Received(1).ApplyMatchAsync(movie, chosen, null, Arg.Any<CancellationToken>());
         await _metadata.Received(1).RefreshTitleAsync(movie, true, Arg.Any<CancellationToken>());
         await _overlays.Received(1).GenerateOverlaysForMediaAsync(movie, Arg.Any<CancellationToken>());
         await _overlays.DidNotReceive().GenerateOverlaysForShowSeasonsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _overlays.DidNotReceive().GenerateOverlaysForShowEpisodesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_matched_refresh_with_no_ids_to_apply_only_refreshes_as_before()
+    {
+        var movie = Guid.NewGuid();
+        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false);
+
+        await RunNextAsync();
+
+        await _metadata.DidNotReceive().ApplyMatchAsync(Arg.Any<Guid>(), Arg.Any<ExternalIdSet?>(), Arg.Any<ExternalIdSet?>(), Arg.Any<CancellationToken>());
+        await _metadata.Received(1).RefreshTitleAsync(movie, true, Arg.Any<CancellationToken>());
     }
 }

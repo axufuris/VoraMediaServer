@@ -51,7 +51,6 @@ public class MetadataManagerTests
             _seasonRatings,
             _overlaySweep,
             _artwork,
-            Substitute.For<Vora.Application.Metadata.Local.ILocalMediaReader>(),
             NullLogger<MetadataManager>.Instance);
     }
 

@@ -105,31 +105,17 @@ public class MediaMatchManager(
         var isTvShow = item is TvShow;
 
         var existing = await repository.FindOtherItemByExternalIdAsync(item.LibraryId, item.Id, isTvShow, source, externalId);
-        var matchedBefore = MediaMatchIds.IdsOf(item);
+        var chosen = MediaMatchIds.Chosen(source, externalId, existing == null ? null : ExternalIdSet.From(existing.TmdbId, existing.ImdbId, existing.TvdbId));
 
-        item.TmdbId = null;
-        item.ImdbId = null;
-        item.TvdbId = null;
-        MediaMatchIds.Assign(item, source, externalId);
-        item.UnlockField(UnmatchedLock);
-        item.LockField(MatchLock);
-
-        if (existing != null)
-        {
-            item.TmdbId ??= existing.TmdbId;
-            item.ImdbId ??= existing.ImdbId;
-            item.TvdbId ??= existing.TvdbId;
-        }
-
-        await repository.UpdateMediaItemAsync(item);
-
-        var mergeWith = isTvShow ? existing?.Id : null;
+        var mergeWith = isTvShow && existing != null && TvShowMergeKey.Of(chosen.TmdbId, chosen.ImdbId) is { } key && key == TvShowMergeKey.Of(existing.TmdbId, existing.ImdbId)
+            ? existing.Id
+            : (Guid?)null;
         var targetId = mergeWith is Guid other ? await dedupeManager.ShowKeptByMergeAsync(item.Id, other) : item.Id;
 
-        taskQueue.QueueRefreshMatchedMediaItem(item.Id, item.LibraryId, isTvShow, isTvShow ? matchedBefore : null, mergeWith);
+        taskQueue.QueueRefreshMatchedMediaItem(item.Id, item.LibraryId, isTvShow, chosen, mergeWith);
 
         logger.LogInformation(
-            "Matched {MediaType} {MediaItemId} to {Source} {ExternalId}; refreshing {TargetId} (merging a duplicate: {Merged}).",
+            "Queued the Fix match of {MediaType} {MediaItemId} to {Source} {ExternalId}; it is saved once the task looks the title up, then {TargetId} is refreshed (merging a duplicate: {Merged}).",
             isTvShow ? "show" : "movie", item.Id, MediaMatchIds.Label(source), externalId, targetId, mergeWith != null);
 
         return new MediaMatchResultVM { MediaItemId = targetId, MergedDuplicate = mergeWith != null };

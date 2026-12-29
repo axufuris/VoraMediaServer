@@ -192,6 +192,11 @@ public class MediaMetadataRemovalTests
 
         await Manager().ApplyAsync(movie.Id, new ApplyMediaMatchRequest { Source = "tmdb", ExternalId = "771" }, TestContext.Current.CancellationToken);
 
+        movie.IsLocked(MediaMatchManager.UnmatchedLock).Should().BeTrue();
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(movie.Id, LibraryId, false, Arg.Is<ExternalIdSet?>(ids => ids != null && ids.TmdbId == "771"), null);
+
+        MatchIdentity.Choose(movie, ExternalIdSet.From(tmdbId: "771"));
+
         movie.IsLocked(MediaMatchManager.UnmatchedLock).Should().BeFalse();
         movie.IsLocked(MediaMatchManager.MatchLock).Should().BeTrue();
         movie.TmdbId.Should().Be("771");

@@ -187,4 +187,46 @@ public class MediaDedupeRepositoryMergeTests
         Assert.Equal(0, result.GroupsMerged);
         Assert.Equal(2, await db.Set<TvShow>().CountAsync(TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task The_merge_says_which_show_each_dropped_show_went_into()
+    {
+        using var db = NewContext();
+        var libraryId = Guid.NewGuid();
+        db.Add(new MediaLibrary { Id = libraryId, Name = "Shows", Type = LibraryType.TvShow, FolderPaths = new List<string> { "/tv" } });
+
+        var fewer = AddShow(db, libraryId, "1399", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, libraryId, fewer, 1, 1, "/tv/a/S01E01.mkv", "1080p");
+        var more = AddShow(db, libraryId, "1399", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, libraryId, more, 1, 1, "/tv/b/S01E01.mkv", "2160p");
+        AddEpisode(db, libraryId, more, 1, 2, "/tv/b/S01E02.mkv", "2160p");
+        db.SaveChanges();
+
+        var result = await new MediaDedupeRepository(db).MergeDuplicateTvShowsAsync(libraryId);
+
+        Assert.Equal(more.Id, Assert.Single(result.MergedInto, pair => pair.Key == fewer.Id).Value);
+        Assert.DoesNotContain(more.Id, result.MergedInto.Keys);
+    }
+
+    [Fact]
+    public async Task Shows_that_share_only_a_tvdb_id_are_not_merged()
+    {
+        using var db = NewContext();
+        var libraryId = Guid.NewGuid();
+        db.Add(new MediaLibrary { Id = libraryId, Name = "Shows", Type = LibraryType.TvShow, FolderPaths = new List<string> { "/tv" } });
+
+        var a = AddShow(db, libraryId, "", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        a.TvdbId = "121361";
+        AddEpisode(db, libraryId, a, 1, 1, "/tv/a/S01E01.mkv", "1080p");
+        var b = AddShow(db, libraryId, "", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        b.TvdbId = "121361";
+        AddEpisode(db, libraryId, b, 1, 1, "/tv/b/S01E01.mkv", "1080p");
+        db.SaveChanges();
+
+        var result = await new MediaDedupeRepository(db).MergeDuplicateTvShowsAsync(libraryId);
+
+        Assert.Equal(0, result.GroupsMerged);
+        Assert.Empty(result.MergedInto);
+        Assert.Equal(2, await db.Set<TvShow>().CountAsync(TestContext.Current.CancellationToken));
+    }
 }

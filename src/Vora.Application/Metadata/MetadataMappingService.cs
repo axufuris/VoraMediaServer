@@ -227,6 +227,9 @@ public class MetadataMappingService : IMetadataMappingService
         return updated;
     }
 
+    private static string? IdAfter(bool keepsIds, string? current, string? found) =>
+        keepsIds && !string.IsNullOrWhiteSpace(current) ? current : found ?? current;
+
     private void ApplyCoreMetadata(MediaItem item, MetadataResult metadata, bool forceOverride, string providerName)
     {
         item.LastMetadataRefresh = DateTime.UtcNow;
@@ -240,9 +243,10 @@ public class MetadataMappingService : IMetadataMappingService
         if (!item.IsLocked(nameof(item.Overview)) || forceOverride) item.Overview = metadata.Overview ?? item.Overview;
         if (!item.IsLocked(nameof(item.ReleaseDate)) || forceOverride) item.ReleaseDate = metadata.ReleaseDate ?? item.ReleaseDate;
         if (!item.IsLocked(nameof(item.HomePage)) || forceOverride) item.HomePage = metadata.HomePage ?? item.HomePage;
-        if (!item.IsLocked(nameof(item.TmdbId)) || forceOverride) item.TmdbId = metadata.TmdbId ?? item.TmdbId;
-        if (!item.IsLocked(nameof(item.ImdbId)) || forceOverride) item.ImdbId = metadata.ImdbId ?? item.ImdbId;
-        if (!item.IsLocked(nameof(item.TvdbId)) || forceOverride) item.TvdbId = metadata.TvdbId ?? item.TvdbId;
+        var keepsIds = MediaMatchManager.IdentityChosenByHand(item.LockedFields);
+        if (!item.IsLocked(nameof(item.TmdbId)) || forceOverride) item.TmdbId = IdAfter(keepsIds, item.TmdbId, metadata.TmdbId);
+        if (!item.IsLocked(nameof(item.ImdbId)) || forceOverride) item.ImdbId = IdAfter(keepsIds, item.ImdbId, metadata.ImdbId);
+        if (!item.IsLocked(nameof(item.TvdbId)) || forceOverride) item.TvdbId = IdAfter(keepsIds, item.TvdbId, metadata.TvdbId);
         if (!item.IsLocked(nameof(item.IsAdult)) || forceOverride) item.IsAdult = metadata.IsAdult;
 
         if (metadata.Keywords != null) item.Keywords = metadata.Keywords;

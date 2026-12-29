@@ -26,7 +26,7 @@ public sealed class FixMatchSeasonArtworkTests
 {
     private const string NewShowId = "222";
     private const string OldShowId = "111";
-    private static readonly ExternalIdSet MatchedToTheOldShow = ExternalIdSet.From(null, null, OldShowId);
+    private static readonly ExternalIdSet TheNewShow = ExternalIdSet.From(null, null, NewShowId);
     private const string OldSeasonOnePoster = "https://artworks.thetvdb.com/banners/seasons/old-1.jpg";
     private const string OldSeasonTwoPoster = "https://artworks.thetvdb.com/banners/seasons/old-2.jpg";
     private const string OldSeasonBackdrop = "https://artworks.thetvdb.com/banners/seasons/old-backdrop.jpg";
@@ -72,7 +72,7 @@ public sealed class FixMatchSeasonArtworkTests
 
         _show = new TvShow
         {
-            Title = "Dark Matter", TvdbId = NewShowId, LibraryId = _library.Id, Library = _library, LastMetadataRefresh = Drawn,
+            Title = "Dark Matter", TvdbId = OldShowId, LibraryId = _library.Id, Library = _library, LastMetadataRefresh = Drawn,
             BackgroundUrl = OldShowBackdrop, LogoUrl = OldShowLogo
         };
         Known(_show, nameof(TvShow));
@@ -81,7 +81,6 @@ public sealed class FixMatchSeasonArtworkTests
             new MediaArtwork { MediaItemId = _show.Id, Kind = ArtworkKind.Backdrop, Url = OldShowBackdrop, ProviderId = "tvdb_artwork" },
             new MediaArtwork { MediaItemId = _show.Id, Kind = ArtworkKind.Logo, Url = OldShowLogo, ProviderId = "tvdb_artwork" }
         ];
-        _localMedia.ReadNamingAsync(_show.Id).Returns(new LocalNaming("Dark", 2017, new ExternalIdSet()));
         _one = OldShowsSeason(1, "5001", OldSeasonOnePoster);
         _two = OldShowsSeason(2, "5002", OldSeasonTwoPoster);
         _one.BackgroundUrl = OldSeasonBackdrop;
@@ -159,18 +158,18 @@ public sealed class FixMatchSeasonArtworkTests
         return new MetadataManager(
             _media, actors, Substitute.For<IServiceScopeFactory>(), Substitute.For<IClientNotifier>(), fetch, mapping,
             Substitute.For<ISystemSettingsRepository>(), [], new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(),
-            Substitute.For<ISeasonRatingsRefresher>(), _sweep, _artworkRows, _localMedia, NullLogger<MetadataManager>.Instance);
+            Substitute.For<ISeasonRatingsRefresher>(), _sweep, _artworkRows, NullLogger<MetadataManager>.Instance);
     }
 
-    private async Task FixMatchAsync(ExternalIdSet? matchedBefore = null)
+    private async Task FixMatchAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await Manager().ForgetOldMatchAsync(_show.Id, matchedBefore ?? MatchedToTheOldShow, cancellationToken);
+        await Manager().ApplyMatchAsync(_show.Id, TheNewShow, cancellationToken: cancellationToken);
         await Manager().RefreshTitleAsync(_show.Id, forceOverride: true, cancellationToken);
     }
 
-    private Task<bool> ForgetOldMatchAsync(ExternalIdSet? matchedBefore = null) =>
-        Manager().ForgetOldMatchAsync(_show.Id, matchedBefore ?? MatchedToTheOldShow, TestContext.Current.CancellationToken);
+    private Task<MatchApplied> ApplyMatchAsync() =>
+        Manager().ApplyMatchAsync(_show.Id, TheNewShow, cancellationToken: TestContext.Current.CancellationToken);
 
     private static Func<MediaItem, bool> KidsProfile() =>
         MediaAccessRules.Visible(new MediaAccessFilter { AllowedTvRatings = ["TV-Y", "TV-G", "TV-PG"] }).Compile();
@@ -369,7 +368,7 @@ public sealed class FixMatchSeasonArtworkTests
         _two.FullyRefreshedAt = Drawn;
         _pilot.FullyRefreshedAt = Drawn;
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
 
         new MediaItem[] { _show, _one }.Should().AllSatisfy(item => item.LastMetadataRefresh.Should().BeAfter(Drawn));
         new MediaItem[] { _two, _pilot, _second }.Should().AllSatisfy(item => item.LastMetadataRefresh.Should().BeNull());
@@ -390,7 +389,7 @@ public sealed class FixMatchSeasonArtworkTests
         _show.Networks.Add(new Network { Id = 49, Name = "HBO" });
         _show.UpcomingEpisodesJson = """[{"name":"The Old Show's Finale"}]""";
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
 
         _show.PosterUrl.Should().BeNull();
         _show.OriginalPosterUrl.Should().BeNull();
@@ -417,7 +416,7 @@ public sealed class FixMatchSeasonArtworkTests
         _show.Networks.Add(new Network { Id = 49, Name = "HBO" });
         _show.LockField(nameof(TvShow.Networks));
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
 
         _show.PosterUrl.Should().Be(overlay);
         _show.OriginalPosterUrl.Should().Be(UploadedShowPoster);
@@ -434,7 +433,7 @@ public sealed class FixMatchSeasonArtworkTests
         _two.OriginalPosterUrl = UploadedPoster;
         _uploaded.Add(UploadedPoster);
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
 
         _two.PosterUrl.Should().Be(overlay);
         _two.OriginalPosterUrl.Should().Be(UploadedPoster);
@@ -448,7 +447,7 @@ public sealed class FixMatchSeasonArtworkTests
         _second.OnlineMarkersCheckedAt = Drawn;
         _second.LockField(MarkerLock.Field);
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
 
         _pilot.OnlineMarkersCheckedAt.Should().BeNull();
         _second.OnlineMarkersCheckedAt.Should().Be(Drawn);
@@ -463,7 +462,7 @@ public sealed class FixMatchSeasonArtworkTests
         _second.MediaParts.Clear();
         _second.MediaParts.Add(new MediaPart { FilePath = "/shows/Dark (2017)/Season 1/S01E02E03.mkv" });
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
 
         _second.Title.Should().Be("Dark - S01E02-E03");
     }
@@ -502,27 +501,35 @@ public sealed class FixMatchSeasonArtworkTests
     }
 
     [Fact]
-    public async Task A_fix_match_whose_reset_cannot_be_saved_drops_no_overlay_and_keeps_every_artwork_row()
+    public async Task A_fix_match_whose_reset_cannot_be_saved_drops_no_overlay_and_keeps_the_old_match_so_a_retry_resets_it()
     {
         var stored = new[] { _one.PosterUrl, _two.PosterUrl, _pilot.PosterUrl, _second.PosterUrl }.OfType<string>().ToArray();
         _media.SaveChangesAsync().Returns(Task.FromException(new InvalidOperationException("save failed")));
         _media.GetArtworkAddressesAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(stored);
-        var rowsBefore = _storedArtwork.Keys.ToList();
 
-        var fix = () => FixMatchAsync();
+        var fix = () => ApplyMatchAsync();
 
         (await fix.Should().ThrowAsync<InvalidOperationException>()).WithMessage("save failed");
         _sweep.DidNotReceive().SweepPhysicalOverlays(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>());
-        await _artworkRows.DidNotReceive().ClearProviderArtworkAsync(Arg.Any<IReadOnlyCollection<Guid>>());
-        _storedArtwork.Keys.Should().BeEquivalentTo(rowsBefore);
+        _show.TvdbId.Should().Be(OldShowId);
+        _show.IsLocked(MediaMatchManager.MatchLock).Should().BeFalse();
+
+        _media.SaveChangesAsync().Returns(Task.CompletedTask);
+        var retry = await ApplyMatchAsync();
+
+        retry.Outcome.Should().Be(MatchOutcome.Forgotten);
+        _show.TvdbId.Should().Be(NewShowId);
+        _show.IsLocked(MediaMatchManager.MatchLock).Should().BeTrue();
+        _pilot.TvdbId.Should().BeNull();
     }
 
     [Fact]
     public async Task Fixing_the_match_back_to_the_same_show_keeps_the_seasons_episodes_and_artwork_rows()
     {
         var pilotOverlay = _pilot.PosterUrl;
+        _show.TvdbId = NewShowId;
 
-        await FixMatchAsync(ExternalIdSet.From(null, null, NewShowId));
+        await FixMatchAsync();
 
         _two.TvdbId.Should().Be("5002");
         _two.OriginalPosterUrl.Should().Be(OldSeasonTwoPoster);
@@ -534,14 +541,78 @@ public sealed class FixMatchSeasonArtworkTests
     }
 
     [Fact]
-    public async Task A_fix_match_whose_new_show_cannot_be_looked_up_fails_and_changes_nothing()
+    public async Task A_fix_match_whose_new_show_cannot_be_looked_up_changes_nothing_and_a_retry_still_resets()
     {
+        var newShow = _tvdb.Show;
         _tvdb.Show = null;
         var overlays = new[] { _one.PosterUrl, _pilot.PosterUrl };
 
-        var fix = () => FixMatchAsync();
+        var applied = await ApplyMatchAsync();
 
-        await fix.Should().ThrowAsync<InvalidOperationException>();
+        applied.Outcome.Should().Be(MatchOutcome.LookupFailed);
+        await AssertNothingChangedAsync(overlays);
+
+        _tvdb.Show = newShow;
+        var retry = await ApplyMatchAsync();
+
+        retry.Outcome.Should().Be(MatchOutcome.Forgotten);
+        _show.TvdbId.Should().Be(NewShowId);
+        _show.Title.Should().Be("Dark");
+        _pilot.TvdbId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_fix_match_whose_id_finds_nothing_never_takes_the_title_search_hit_of_the_old_show()
+    {
+        _tvdb.Show = null;
+        _tvdb.ByTitle = new MetadataResult { Title = "Dark Matter", TvdbId = OldShowId, Seasons = [_newShowsSeasonOne] };
+        var overlays = new[] { _one.PosterUrl, _pilot.PosterUrl };
+
+        var applied = await ApplyMatchAsync();
+
+        applied.Outcome.Should().Be(MatchOutcome.LookupFailed);
+        await AssertNothingChangedAsync(overlays);
+    }
+
+    [Fact]
+    public async Task A_forced_refresh_of_a_hand_matched_show_whose_id_finds_nothing_never_takes_a_third_show_from_a_title_search()
+    {
+        _show.TvdbId = NewShowId;
+        _show.TmdbId = "70523";
+        _show.LockField(MediaMatchManager.MatchLock);
+        _tvdb.Show = null;
+        _tvdb.ByTitle = new MetadataResult { Title = "Dark Matter Rising", TvdbId = "333", TmdbId = "999", Overview = "Another show." };
+
+        await Manager().RefreshTitleAsync(_show.Id, forceOverride: true, TestContext.Current.CancellationToken);
+
+        _tvdb.TitleSearches.Should().BePositive();
+        _show.TvdbId.Should().Be(NewShowId);
+        _show.TmdbId.Should().Be("70523");
+        _show.Title.Should().Be("Dark Matter");
+        _show.Overview.Should().NotBe("Another show.");
+    }
+
+    [Fact]
+    public async Task A_forced_refresh_of_a_hand_matched_show_keeps_the_ids_chosen_and_fills_only_the_blank_ones()
+    {
+        _show.TvdbId = NewShowId;
+        _show.TmdbId = "70523";
+        _show.LockField(MediaMatchManager.MatchLock);
+        _tvdb.Show = new MetadataResult { Title = "Dark", TvdbId = NewShowId, TmdbId = "1", ImdbId = "tt5753856", Seasons = [_newShowsSeasonOne] };
+
+        await Manager().RefreshTitleAsync(_show.Id, forceOverride: true, TestContext.Current.CancellationToken);
+
+        _show.Title.Should().Be("Dark");
+        _show.TvdbId.Should().Be(NewShowId);
+        _show.TmdbId.Should().Be("70523");
+        _show.ImdbId.Should().Be("tt5753856");
+    }
+
+    private async Task AssertNothingChangedAsync(string?[] overlays)
+    {
+        _show.TvdbId.Should().Be(OldShowId);
+        _show.IsLocked(MediaMatchManager.MatchLock).Should().BeFalse();
+        await _media.DidNotReceive().UpdateMediaItemAsync(Arg.Any<MediaItem>());
         _show.Title.Should().Be("Dark Matter");
         _show.BackgroundUrl.Should().Be(OldShowBackdrop);
         _two.Title.Should().Be("Seven Years Later");
@@ -560,7 +631,6 @@ public sealed class FixMatchSeasonArtworkTests
     public async Task A_kids_profile_never_sees_the_old_shows_episodes_while_the_fix_match_waits_or_after_it()
     {
         var kids = KidsProfile();
-        _show.TvdbId = OldShowId;
         _show.ContentRating = "TV-MA";
         _tvdb.Show = new MetadataResult { Title = "Dark", TvdbId = NewShowId, ContentRating = "TV-MA", Seasons = [_newShowsSeasonOne] };
         var taskQueue = Substitute.For<ITaskQueueManager>();
@@ -570,12 +640,15 @@ public sealed class FixMatchSeasonArtworkTests
 
         await matching.ApplyAsync(_show.Id, new ApplyMediaMatchRequest { Source = "tvdb", ExternalId = NewShowId }, TestContext.Current.CancellationToken);
 
-        taskQueue.Received(1).QueueRefreshMatchedMediaItem(_show.Id, _library.Id, true, Arg.Is<ExternalIdSet?>(ids => ids != null && ids.TvdbId == OldShowId), null);
+        taskQueue.Received(1).QueueRefreshMatchedMediaItem(_show.Id, _library.Id, true, Arg.Is<ExternalIdSet?>(ids => ids != null && ids.TvdbId == NewShowId), null);
+        _show.TvdbId.Should().Be(OldShowId);
+        _show.IsLocked(MediaMatchManager.MatchLock).Should().BeFalse();
+        await _media.DidNotReceive().UpdateMediaItemAsync(Arg.Any<MediaItem>());
         await _media.DidNotReceive().GetEpisodesForMatchResetAsync(Arg.Any<Guid>());
         titles.Should().NotContain(item => kids(item));
         _pilot.Overview.Should().Be("What the old show said about this episode.");
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
         titles.Should().NotContain(item => kids(item));
 
         await Manager().RefreshTitleAsync(_show.Id, forceOverride: true, TestContext.Current.CancellationToken);
@@ -585,12 +658,17 @@ public sealed class FixMatchSeasonArtworkTests
     [Fact]
     public async Task Fixing_the_match_to_the_same_show_on_another_provider_resets_nothing()
     {
-        _show.TmdbId = null;
+        _show.TvdbId = null;
+        _show.TmdbId = "70523";
         _tvdb.Show = new MetadataResult { Title = "Dark", TvdbId = NewShowId, TmdbId = "70523", Seasons = [_newShowsSeasonOne] };
 
-        var reset = await ForgetOldMatchAsync(ExternalIdSet.From("70523", null, null));
+        var applied = await ApplyMatchAsync();
 
-        reset.Should().BeFalse();
+        applied.Outcome.Should().Be(MatchOutcome.Kept);
+        _show.TvdbId.Should().Be(NewShowId);
+        _show.TmdbId.Should().BeNull();
+        _show.IsLocked(MediaMatchManager.MatchLock).Should().BeTrue();
+        await _media.Received(1).UpdateMediaItemAsync(_show);
         _two.Title.Should().Be("Seven Years Later");
         _two.OriginalPosterUrl.Should().Be(OldSeasonTwoPoster);
         _pilot.TvdbId.Should().Be("9001");
@@ -615,9 +693,11 @@ public sealed class FixMatchSeasonArtworkTests
         _show.ThirdPartyRating1 = 8.7m;
         _show.ThirdPartyRating1Name = "imdb";
 
-        var reset = await ForgetOldMatchAsync();
+        var applied = await ApplyMatchAsync();
 
-        reset.Should().BeTrue();
+        applied.Outcome.Should().Be(MatchOutcome.Forgotten);
+        _show.TvdbId.Should().Be(NewShowId);
+        _show.IsLocked(MediaMatchManager.MatchLock).Should().BeTrue();
         _show.Title.Should().Be("Dark");
         _show.Genres.Should().BeEmpty();
         _show.ProductionCompanies.Should().BeEmpty();
@@ -637,7 +717,7 @@ public sealed class FixMatchSeasonArtworkTests
         _show.Genres.Add(new Genre { Id = 18, Name = "Drama" });
         _show.LockField(nameof(MediaItem.Genres));
 
-        await ForgetOldMatchAsync();
+        await ApplyMatchAsync();
 
         _show.Genres.Should().ContainSingle(genre => genre.Name == "Drama");
     }
@@ -645,6 +725,8 @@ public sealed class FixMatchSeasonArtworkTests
     private sealed class FakeTvdb : IMetadataProvider
     {
         public MetadataResult? Show { get; set; }
+        public MetadataResult? ByTitle { get; set; }
+        public int TitleSearches { get; private set; }
         public Dictionary<(int Season, int Episode), MetadataResult> Episodes { get; } = [];
 
         public string Id => "tvdb_metadata";
@@ -658,7 +740,12 @@ public sealed class FixMatchSeasonArtworkTests
         public Task<MetadataResult?> FetchTvShowMetadataByIdAsync(string id, string source, CancellationToken cancellationToken = default) =>
             Task.FromResult(id == NewShowId ? Show : null);
 
-        public Task<MetadataResult?> FetchTvShowMetadataAsync(string query, int? year = null, CancellationToken cancellationToken = default) => Task.FromResult<MetadataResult?>(null);
+        public Task<MetadataResult?> FetchTvShowMetadataAsync(string query, int? year = null, CancellationToken cancellationToken = default)
+        {
+            TitleSearches++;
+            return Task.FromResult(ByTitle);
+        }
+
         public Task<MetadataResult?> FetchEpisodeMetadataAsync(string showTmdbId, int seasonNumber, int episodeNumber, CancellationToken cancellationToken = default) =>
             Task.FromResult(showTmdbId == NewShowId ? Episodes.GetValueOrDefault((seasonNumber, episodeNumber)) : null);
         public Task<MetadataResult?> FetchMovieMetadataAsync(string query, int? year = null, CancellationToken cancellationToken = default) => Task.FromResult<MetadataResult?>(null);

@@ -41,9 +41,9 @@ public sealed class LocalArtworkLocator(IServiceScopeFactory scopes, ILogger<Loc
         {
             var folders = new LocalMediaFolders(logger);
             var place = LocalMediaPlace.From(source, folders);
-            if (place == null) return LocalArtworkFile.None;
+            if (place == null || !place.NamesArtwork(fileName)) return LocalArtworkFile.None;
             if (place.Resolve(fileName, folders) is { } file) return new LocalArtworkFile(file, false);
-            return new LocalArtworkFile(null, place.Directories.Count > 0 && !place.Directories.Any(Directory.Exists));
+            return new LocalArtworkFile(null, place.Directories.Count > 0 && place.Directories.All(folders.IsMissing));
         });
     }
 }

@@ -79,11 +79,14 @@ public static class MetadataReset
     }
 
     public static string UnmatchedEpisodeTitle(EpisodePlacement? placement, string showTitle, Episode episode) =>
-        EpisodeTitleFallback.Or(placement?.Title, showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber, episode.EndEpisodeNumber);
+        EpisodeTitleFallback.Or(placement?.Title, ShowFolderTitle.OfEpisodeFile(FileOf(episode)) ?? showTitle, episode.Season.SeasonNumber, episode.EpisodeNumber, episode.EndEpisodeNumber);
+
+    private static string? FileOf(Episode episode) =>
+        episode.MediaParts.Select(part => part.FilePath).FirstOrDefault(file => !string.IsNullOrWhiteSpace(file));
 
     public static EpisodePlacement? PlacementOf(Episode episode, EpisodeFileNames names)
     {
-        var path = episode.MediaParts.Select(part => part.FilePath).FirstOrDefault(file => !string.IsNullOrWhiteSpace(file));
+        var path = FileOf(episode);
         return path == null
             ? null
             : names.Place(Path.GetFileNameWithoutExtension(path), Path.GetFileName(Path.GetDirectoryName(path)), () => null);

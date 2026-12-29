@@ -98,15 +98,48 @@ public static partial class MediaMatchIds
 
     public static ExternalIdSet IdsOf(MediaItem item) => ExternalIdSet.From(item.TmdbId, item.ImdbId, item.TvdbId);
 
-    public static bool SameTitle(ExternalIdSet matchedBefore, MediaItem matched, MetadataResult found) =>
-        Shares(matchedBefore, IdsOf(matched)) || Shares(matchedBefore, ExternalIdSet.From(found.TmdbId, found.ImdbId, found.TvdbId));
+    public static bool SameTitle(ExternalIdSet matchedBefore, ExternalIdSet chosen, MetadataResult found, string? metadataProviderId)
+    {
+        var after = LocalIdentity.Merge(chosen, LocalIdentity.Ids(found));
+        foreach (var source in ComparedFirst(metadataProviderId))
+        {
+            var (before, now) = (IdOf(matchedBefore, source), IdOf(after, source));
+            if (!string.IsNullOrWhiteSpace(before) && !string.IsNullOrWhiteSpace(now))
+            {
+                return string.Equals(before.Trim(), now.Trim(), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        return false;
+    }
 
-    private static bool Shares(ExternalIdSet before, ExternalIdSet chosen) =>
-        SameId(before.TmdbId, chosen.TmdbId) || SameId(before.TvdbId, chosen.TvdbId) || SameId(before.ImdbId, chosen.ImdbId);
+    private static string[] ComparedFirst(string? metadataProviderId) =>
+        metadataProviderId == "tvdb_metadata" ? [Tvdb, Tmdb, Imdb] : [Tmdb, Tvdb, Imdb];
 
-    private static bool SameId(string? before, string? chosen) =>
-        !string.IsNullOrWhiteSpace(before) && !string.IsNullOrWhiteSpace(chosen)
-        && string.Equals(before.Trim(), chosen.Trim(), StringComparison.OrdinalIgnoreCase);
+    private static string? IdOf(ExternalIdSet ids, string source) => source switch
+    {
+        Tmdb => ids.TmdbId,
+        Tvdb => ids.TvdbId,
+        _ => ids.ImdbId
+    };
+
+    public static ExternalIdSet Chosen(string source, string externalId, ExternalIdSet? duplicate)
+    {
+        var chosen = source switch
+        {
+            Tmdb => ExternalIdSet.From(tmdbId: externalId),
+            Tvdb => ExternalIdSet.From(tvdbId: externalId),
+            Imdb => ExternalIdSet.From(imdbId: externalId),
+            _ => throw new ArgumentException($"Unknown match source '{source}'.", nameof(source))
+        };
+        return duplicate == null ? chosen : LocalIdentity.Merge(chosen, duplicate);
+    }
+
+    public static void Assign(MediaItem item, ExternalIdSet ids)
+    {
+        item.TmdbId = ids.TmdbId;
+        item.ImdbId = ids.ImdbId;
+        item.TvdbId = ids.TvdbId;
+    }
 
     public static void Assign(MediaItem item, string source, string externalId)
     {

@@ -407,7 +407,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
         catch (ImageFormatException ex) when (source.Cached)
         {
-            if (await ReadsAsImageAsync(physicalSourcePath, cancellationToken))
+            if (await ReadsAsImageAsync(physicalSourcePath, cancellationToken) != false)
             {
                 _logger.LogError(ex, "Failed to draw the overlay for {Title} ({MediaItemId}) from {Source}.", item.Title, item.Id, item.OriginalPosterUrl);
             }
@@ -573,7 +573,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
     }
 
-    private static async Task<bool> ReadsAsImageAsync(string path, CancellationToken cancellationToken)
+    private static async Task<bool?> ReadsAsImageAsync(string path, CancellationToken cancellationToken)
     {
         try
         {
@@ -583,6 +583,10 @@ public class PosterOverlayManager : IPosterOverlayManager
         catch (ImageFormatException)
         {
             return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

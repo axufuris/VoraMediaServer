@@ -46,8 +46,11 @@ public static class TaskRecipes
                 return true;
             case nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem):
                 queue.QueueRefreshMatchedMediaItem(r.Guid("mediaItemId"), r.Guid("libraryId"), r.Flag("isTvShow"),
-                    r.Flag("checksOldMatch") ? ExternalIdSet.From(r.Text("matchedTmdbId"), r.Text("matchedImdbId"), r.Text("matchedTvdbId")) : null,
-                    r.OptionalGuid("mergeWith"));
+                    r.Flag("appliesIds") ? ExternalIdSet.From(r.Text("chosenTmdbId"), r.Text("chosenImdbId"), r.Text("chosenTvdbId")) : null,
+                    r.OptionalGuid("mergeWith"),
+                    r.Flag("checksOldMatch") ? ExternalIdSet.From(r.Text("matchedTmdbId"), r.Text("matchedImdbId"), r.Text("matchedTvdbId"))
+                    : r.Flag("forgetOldMatch") ? ExternalIdSet.Empty
+                    : null);
                 return true;
             case nameof(ITaskQueueManager.QueueLocalMetadataSync):
                 queue.QueueLocalMetadataSync(r.Guid("libraryId"), r.Text("libraryName"), r.Time("since") ?? queuedAt);
