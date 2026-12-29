@@ -257,6 +257,35 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         json.RootElement.GetProperty("outcome").GetString().Should().NotBe("Invalid");
     }
 
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("1e3")]
+    [InlineData("-3")]
+    [InlineData("0")]
+    public async Task A_tmdb_id_sent_as_a_number_that_is_not_a_whole_one_above_zero_is_answered_400_with_an_error(string tmdbId)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":" + tmdbId + ",\"type\":\"movie\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ErrorAsync(response)).Should().Be(Vora.Api.Endpoints.PublicApiProblems.UnreadableRequest);
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("abc")]
+    public async Task A_tmdb_id_sent_as_a_string_that_is_not_digits_is_answered_400_with_its_outcome(string tmdbId)
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
+
+        using var response = await client.PostAsync("/api/v1/requests", new StringContent("{\"tmdbId\":\"" + tmdbId + "\",\"type\":\"movie\"}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        json.RootElement.GetProperty("outcome").GetString().Should().Be("Invalid");
+    }
+
     [Fact]
     public async Task A_body_that_cannot_be_read_is_answered_400_with_an_error()
     {

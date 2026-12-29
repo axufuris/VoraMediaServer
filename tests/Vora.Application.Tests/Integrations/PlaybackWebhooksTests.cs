@@ -260,18 +260,62 @@ public class PlaybackWebhooksTests
     }
 
     [Fact]
-    public void A_newer_hold_on_a_session_replaces_the_older_one_and_its_timer()
+    public void A_later_hold_on_a_session_joins_the_earlier_one_and_keeps_its_timer()
     {
         var announced = new List<string>();
         var first = _hold.Reserve(_sessionId);
         _hold.Arm(first, () => announced.Add("first"));
         var second = _hold.Reserve(_sessionId);
-        _hold.Arm(first, () => announced.Add("first again"));
         _hold.Arm(second, () => announced.Add("second"));
+        _hold.Forget(second);
 
         _clock.Advance(PlaybackPauseHold.HoldFor);
 
-        announced.Should().Equal("second");
+        announced.Should().Equal("first");
         _hold.Release(_sessionId).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Two_pausing_pings_at_once_announce_the_pause_whichever_of_them_wrote_it(bool firstWroteIt)
+    {
+        var first = _webhooks.HoldPause(_sessionId);
+        var second = _webhooks.HoldPause(_sessionId);
+        var (wrote, changedNothing) = firstWroteIt ? (first, second) : (second, first);
+
+        await _webhooks.PauseChangedAsync(_sessionId, true, wrote);
+        _webhooks.DropPause(changedNothing ?? throw new InvalidOperationException("Nothing was held."));
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 1);
+    }
+
+    [Fact]
+    public async Task Two_pausing_pings_that_both_changed_nothing_let_go_so_the_next_resume_is_announced()
+    {
+        var first = _webhooks.HoldPause(_sessionId) ?? throw new InvalidOperationException("Nothing was held.");
+        var second = _webhooks.HoldPause(_sessionId) ?? throw new InvalidOperationException("Nothing was held.");
+
+        _webhooks.DropPause(second);
+        _webhooks.DropPause(first);
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 1);
+    }
+
+    [Fact]
+    public async Task A_ping_letting_go_of_a_hold_a_stop_already_ended_leaves_the_next_hold_alone()
+    {
+        var stale = _webhooks.HoldPause(_sessionId) ?? throw new InvalidOperationException("Nothing was held.");
+        await _webhooks.StoppedAsync([_sessionId]);
+        var next = _webhooks.HoldPause(_sessionId);
+
+        _webhooks.DropPause(stale);
+        await _webhooks.PauseChangedAsync(_sessionId, true, next);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+
+        next.Should().NotBeSameAs(stale);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 1);
     }
 }

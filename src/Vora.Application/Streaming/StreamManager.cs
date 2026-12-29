@@ -63,11 +63,11 @@ public class StreamManager : IStreamManager
     private readonly IPartResolutionManager _resolutions;
     private readonly ILogger<StreamManager>? _logger;
     private readonly IPlaybackWebhooks? _playbackWebhooks;
+    private readonly IPlaybackAnnouncementGate _announcements;
 
-    private static readonly SemaphoreSlim SweepOrRevival = new(1, 1);
-
-    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, IPartResolutionManager resolutions, ILogger<StreamManager>? logger = null, IPlaybackWebhooks? playbackWebhooks = null)
+    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, IPartResolutionManager resolutions, IPlaybackAnnouncementGate announcements, ILogger<StreamManager>? logger = null, IPlaybackWebhooks? playbackWebhooks = null)
     {
+        _announcements = announcements;
         _resolutions = resolutions;
         _logger = logger;
         _watchlist = watchlist;
@@ -446,26 +446,19 @@ public class StreamManager : IStreamManager
         return await _repository.RecordPingAsync(ping) is { } late ? Outcome(late, ping) : PingOutcome.Ignored;
     }
 
-    private async Task<bool> ReviveAsync(StreamPing ping, HeldPause? pause)
+    private Task<bool> ReviveAsync(StreamPing ping, HeldPause? pause) => _announcements.RunAsync(async () =>
     {
-        await SweepOrRevival.WaitAsync();
-        try
-        {
-            if (!await _repository.ReviveSweptSessionAsync(ping)) return false;
-            if (_playbackWebhooks == null) return true;
+        if (!await _repository.ReviveSweptSessionAsync(ping)) return false;
+        if (_playbackWebhooks == null) return true;
 
-            await _playbackWebhooks.StartedAsync(ping.SessionId);
-            if (ping.IsPaused) await _playbackWebhooks.PauseChangedAsync(ping.SessionId, true, pause);
-            return true;
-        }
-        finally
-        {
-            SweepOrRevival.Release();
-        }
-    }
+        await _playbackWebhooks.StartedAsync(ping.SessionId);
+        if (ping.IsPaused) await _playbackWebhooks.PauseChangedAsync(ping.SessionId, true, pause);
+        return true;
+    });
 
     private static PingOutcome Outcome(RecordedPing recorded, StreamPing ping) =>
-        recorded.WasPaused == ping.IsPaused ? PingOutcome.Recorded
+        recorded.Outdated ? PingOutcome.Ignored
+        : recorded.WasPaused == ping.IsPaused ? PingOutcome.Recorded
         : ping.IsPaused ? PingOutcome.Paused
         : PingOutcome.Resumed;
 
@@ -487,25 +480,17 @@ public class StreamManager : IStreamManager
         if (pause != null) _playbackWebhooks.DropPause(pause);
     }
 
-    private async Task EndDeviceSessionsAsync(Guid clientDeviceId)
-    {
-        var ended = await _repository.EndActiveSessionsForDeviceAsync(clientDeviceId);
-        if (_playbackWebhooks != null && ended is { Count: > 0 }) await _playbackWebhooks.StoppedAsync(ended);
-    }
+    private Task EndDeviceSessionsAsync(Guid clientDeviceId) =>
+        EndAndAnnounceAsync(() => _repository.EndActiveSessionsForDeviceAsync(clientDeviceId));
 
-    public async Task EndDeadSessionsAsync()
+    public Task EndDeadSessionsAsync() => EndAndAnnounceAsync(_repository.EndDeadSessionsAsync);
+
+    private Task<List<Guid>> EndAndAnnounceAsync(Func<Task<List<Guid>>> end) => _announcements.RunAsync(async () =>
     {
-        await SweepOrRevival.WaitAsync();
-        try
-        {
-            var ended = await _repository.EndDeadSessionsAsync();
-            if (_playbackWebhooks != null && ended is { Count: > 0 }) await _playbackWebhooks.StoppedAsync(ended);
-        }
-        finally
-        {
-            SweepOrRevival.Release();
-        }
-    }
+        var ended = await end();
+        if (_playbackWebhooks != null && ended is { Count: > 0 }) await _playbackWebhooks.StoppedAsync(ended);
+        return ended;
+    });
 
     public async Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync()
     {
@@ -524,8 +509,7 @@ public class StreamManager : IStreamManager
         }
         else if (session != null)
         {
-            var wasPlaying = await _repository.StopVideoSessionAsync(session.Id);
-            if (wasPlaying && _playbackWebhooks != null) await _playbackWebhooks.StoppedAsync([session.Id]);
+            await EndAndAnnounceAsync(async () => await _repository.StopVideoSessionAsync(session.Id) ? [session.Id] : []);
 
             if (session.UserProfileId.HasValue)
             {

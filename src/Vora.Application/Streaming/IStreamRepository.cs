@@ -43,4 +43,4 @@ public interface IStreamRepository
 
 public sealed record StreamPing(Guid SessionId, double Position, bool IsPaused, DateTime At);
 
-public sealed record RecordedPing(bool WasPaused);
+public sealed record RecordedPing(bool WasPaused, bool Outdated = false);

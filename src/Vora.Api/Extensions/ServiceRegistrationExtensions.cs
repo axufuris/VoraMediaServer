@@ -704,6 +704,7 @@ public static class ServiceRegistrationExtensions
         services.AddHttpClient(Vora.Application.Integrations.OutgoingWebhookDispatcher.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddScoped<ISmartListSourceResolver, SmartListSourceResolver>();
+        services.AddSingleton<IPlaybackAnnouncementGate, PlaybackAnnouncementGate>();
         services.AddScoped<IStreamManager, StreamManager>();
         services.AddScoped<IStreamCommandManager, StreamCommandManager>();
         services.AddScoped<IMediaAccessGuard, MediaAccessGuard>();

@@ -11,7 +11,7 @@ public interface IStreamCommandManager
     Task<bool> SendAsync(Guid sessionId, string command, string? message);
 }
 
-public class StreamCommandManager(IStreamRepository streams, IClientNotifier notifier, IPlaybackWebhooks playbackWebhooks) : IStreamCommandManager
+public class StreamCommandManager(IStreamRepository streams, IClientNotifier notifier, IPlaybackWebhooks playbackWebhooks, IPlaybackAnnouncementGate announcements) : IStreamCommandManager
 {
     public const string Stop = "stop";
 
@@ -28,8 +28,12 @@ public class StreamCommandManager(IStreamRepository streams, IClientNotifier not
 
     private async Task<bool> StopVideoAsync(StreamSession session, string? message)
     {
-        var wasPlaying = await streams.StopVideoSessionAsync(session.Id);
-        if (wasPlaying) await playbackWebhooks.StoppedAsync([session.Id]);
+        var wasPlaying = await announcements.RunAsync(async () =>
+        {
+            var stopped = await streams.StopVideoSessionAsync(session.Id);
+            if (stopped) await playbackWebhooks.StoppedAsync([session.Id]);
+            return stopped;
+        });
 
         await NotifyAsync(session, Stop, message);
         return wasPlaying;

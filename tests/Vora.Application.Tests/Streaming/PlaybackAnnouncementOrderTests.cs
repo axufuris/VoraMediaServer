@@ -1,0 +1,155 @@
+using Microsoft.Extensions.Options;
+using Vora.Application.Analysis;
+using Vora.Application.Devices;
+using Vora.Application.Integrations;
+using Vora.Application.Media;
+using Vora.Application.Settings;
+using Vora.Application.Streaming;
+using Vora.Application.Streaming.Dtos;
+using Vora.Application.Watchlist;
+using Vora.Domain.Entities.Media;
+using Vora.Domain.Entities.Settings;
+using Vora.Domain.Entities.Streaming;
+using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
+
+namespace Vora.Application.Tests.Streaming;
+
+public class PlaybackAnnouncementOrderTests
+{
+    private const string DeviceId = "phone-1";
+    private const double Duration = 3600;
+
+    private readonly IStreamRepository _repository = Substitute.For<IStreamRepository>();
+    private readonly IBestPathDecisionManager _decisions = Substitute.For<IBestPathDecisionManager>();
+    private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
+    private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
+    private readonly PlaybackAnnouncementGate _announcements = new();
+    private readonly ClientDevice _device = new() { DeviceId = DeviceId, LastIpAddress = "192.168.1.20", Location = ClientAddress.LocalNetwork };
+    private readonly Guid _accountId = Guid.NewGuid();
+    private readonly Guid _profileId = Guid.NewGuid();
+    private readonly Guid _mediaId = Guid.NewGuid();
+    private readonly Guid _extraId = Guid.NewGuid();
+    private readonly StreamSession _swept;
+
+    public PlaybackAnnouncementOrderTests()
+    {
+        var stream = new MediaStreamInfoDto { Id = _extraId, Parts = [new MediaPartStreamInfoDto { Id = Guid.NewGuid(), FilePath = ExtraFiles.OnDisk, Resolution = "1080p" }] };
+        _repository.GetClientDeviceAsync(DeviceId).Returns(_device);
+        _repository.CreateSessionAsync(Arg.Any<StreamSession>()).Returns(call => call.Arg<StreamSession>());
+        _repository.GetMediaExtraAsync(_extraId).Returns(new MediaExtra { Id = _extraId, MediaItemId = _mediaId });
+        _repository.GetExtraStreamInfoAsync(_extraId).Returns(stream);
+        _settings.GetSettingsAsync().Returns(new ServerSetting());
+        _decisions.DetermineBestPathAsync(default!, default!, default, default!).ReturnsForAnyArgs(new StreamDecisionDto { Strategy = StreamStrategy.DirectPlay });
+
+        _swept = new StreamSession { UserId = _accountId, UserProfileId = _profileId, MediaItemId = _mediaId, ClientDeviceId = _device.Id, EndedAt = DateTime.UtcNow.AddMinutes(-6) };
+        _repository.GetSessionAsync(_swept.Id).Returns(_swept);
+    }
+
+    private StreamManager Manager() => new(
+        _repository,
+        _decisions,
+        _settings,
+        Substitute.For<IStreamingTokenSigner>(),
+        _notifier,
+        Substitute.For<ITranscodeService>(),
+        Options.Create(new StoragePathsOptions()),
+        Substitute.For<IClientLocationResolver>(),
+        Substitute.For<IMediaAnalyzerService>(),
+        Substitute.For<IHardwareCapabilityService>(),
+        Substitute.For<IWatchlistManager>(),
+        Substitute.For<IPartResolutionManager>(),
+        _announcements,
+        playbackWebhooks: _webhooks);
+
+    private Task<bool> PingAsync() => Manager().PingSessionAsync(_swept.Id, _accountId, 1800, Duration, isPaused: false);
+
+    private TaskCompletionSource<bool> HoldTheRevivalBeforeItsAnnouncement(TaskCompletionSource written)
+    {
+        var announce = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _repository.ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(_ =>
+        {
+            written.SetResult();
+            return announce.Task;
+        });
+        return announce;
+    }
+
+    private IReadOnlyCollection<Guid> Swept() => Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(_swept.Id));
+
+    [Fact]
+    public async Task A_new_play_on_the_device_while_a_session_comes_back_announces_its_stop_after_its_start()
+    {
+        var written = new TaskCompletionSource();
+        var announce = HoldTheRevivalBeforeItsAnnouncement(written);
+        _repository.EndActiveSessionsForDeviceAsync(_device.Id).Returns([_swept.Id]);
+
+        var ping = PingAsync();
+        await written.Task;
+        var play = Manager().StartExtraSessionAsync(_extraId, DeviceId, _accountId, _profileId, 0);
+
+        play.IsCompleted.Should().BeFalse();
+        await _repository.DidNotReceive().EndActiveSessionsForDeviceAsync(Arg.Any<Guid>());
+        announce.SetResult(true);
+        await Task.WhenAll(ping, play);
+
+        Received.InOrder(() =>
+        {
+            _webhooks.StartedAsync(_swept.Id);
+            _repository.EndActiveSessionsForDeviceAsync(_device.Id);
+            _webhooks.StoppedAsync(Swept());
+        });
+    }
+
+    [Theory]
+    [InlineData("player")]
+    [InlineData("admin")]
+    public async Task A_stop_while_a_session_comes_back_announces_its_stop_after_its_start(string by)
+    {
+        var written = new TaskCompletionSource();
+        var announce = HoldTheRevivalBeforeItsAnnouncement(written);
+        _repository.StopVideoSessionAsync(_swept.Id).Returns(true);
+
+        var ping = PingAsync();
+        await written.Task;
+        var stop = by == "player"
+            ? Manager().StopSessionAsync(_swept.Id)
+            : new StreamCommandManager(_repository, _notifier, _webhooks, _announcements).SendAsync(_swept.Id, StreamCommandManager.Stop, null);
+
+        stop.IsCompleted.Should().BeFalse();
+        await _repository.DidNotReceive().StopVideoSessionAsync(Arg.Any<Guid>());
+        announce.SetResult(true);
+        await Task.WhenAll(ping, stop);
+
+        Received.InOrder(() =>
+        {
+            _webhooks.StartedAsync(_swept.Id);
+            _repository.StopVideoSessionAsync(_swept.Id);
+            _webhooks.StoppedAsync(Swept());
+        });
+    }
+
+    [Fact]
+    public async Task A_session_that_comes_back_while_the_sweep_announces_its_end_waits_and_starts_after_the_stop()
+    {
+        var swept = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _repository.EndDeadSessionsAsync().Returns(swept.Task);
+        _repository.ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(true);
+
+        var sweep = Manager().EndDeadSessionsAsync();
+        var ping = PingAsync();
+
+        ping.IsCompleted.Should().BeFalse();
+        await _repository.DidNotReceive().ReviveSweptSessionAsync(Arg.Any<StreamPing>());
+        swept.SetResult([_swept.Id]);
+        await Task.WhenAll(sweep, ping);
+
+        Received.InOrder(() =>
+        {
+            _webhooks.StoppedAsync(Swept());
+            _repository.ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id));
+            _webhooks.StartedAsync(_swept.Id);
+        });
+    }
+}

@@ -19,14 +19,8 @@ public sealed class OptionalJsonBody<T> : IEndpointParameterMetadataProvider whe
     public static async ValueTask<OptionalJsonBody<T>> BindAsync(HttpContext context)
     {
         var request = context.Request;
-        if (request.ContentLength == 0) return new(null);
-        var hasBody = HasBody(context);
-        if (!request.HasJsonContentType())
-        {
-            if (string.IsNullOrEmpty(request.ContentType) && !hasBody) return new(null);
-            throw new ArgumentException(NotJsonError);
-        }
-        if (!hasBody) return new(null);
+        if (request.ContentLength == 0 || !HasBody(context) || await IsEmptyAsync(request, context.RequestAborted)) return new(null);
+        if (!request.HasJsonContentType()) throw new ArgumentException(NotJsonError);
 
         try
         {
@@ -36,6 +30,14 @@ public sealed class OptionalJsonBody<T> : IEndpointParameterMetadataProvider whe
         {
             throw new ArgumentException(UnreadableError, e);
         }
+    }
+
+    private static async Task<bool> IsEmptyAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        request.EnableBuffering();
+        var read = await request.Body.ReadAsync(new byte[1], cancellationToken);
+        request.Body.Position = 0;
+        return read == 0;
     }
 
     private static bool HasBody(HttpContext context) =>

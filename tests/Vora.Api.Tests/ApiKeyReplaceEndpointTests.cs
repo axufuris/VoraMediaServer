@@ -111,6 +111,24 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
         await _keys.Received(1).ReplaceSecretAsync(id, Arg.Is<ReplaceApiKeyRequest?>(r => r != null && r.ExpiresAt == expiry));
     }
 
+    [Theory]
+    [InlineData("application/json")]
+    [InlineData("text/plain")]
+    [InlineData(null)]
+    public async Task A_chunked_body_of_no_bytes_reads_as_no_body(string? contentType)
+    {
+        var id = Guid.NewGuid();
+        _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>())
+            .Returns(IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = new ApiKeyVM { Id = id }, Secret = ApiKeyFormat.NewKey() }));
+        using var host = Host();
+        using var client = AdminClient(host);
+
+        using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new ChunkedContent("", contentType), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await _keys.Received(1).ReplaceSecretAsync(id, Arg.Is<ReplaceApiKeyRequest?>(r => r == null));
+    }
+
     [Fact]
     public async Task A_type_named_with_an_empty_body_still_reads_as_no_body()
     {

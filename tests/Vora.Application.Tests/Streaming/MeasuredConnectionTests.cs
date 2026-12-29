@@ -50,7 +50,8 @@ public class MeasuredConnectionTests
         Substitute.For<IMediaAnalyzerService>(),
         _hardware,
         Substitute.For<IWatchlistManager>(),
-        Substitute.For<IPartResolutionManager>());
+        Substitute.For<IPartResolutionManager>(),
+        new PlaybackAnnouncementGate());
 
     private static DeviceCapsDto Caps(int measuredKbps = 0, int bitratePickKbps = 0, int displayWidth = 0, int displayHeight = 0) =>
         new(["hevc", "h264"], ["aac"], ["mp4"], 2, 10_000, bitratePickKbps, DisplayWidth: displayWidth, DisplayHeight: displayHeight, MeasuredBandwidthKbps: measuredKbps);

@@ -16,6 +16,7 @@ public class WatchedWebhookTests
 
     private readonly IStreamRepository _repository = Substitute.For<IStreamRepository>();
     private readonly IPlaybackWebhooks _webhooks = Substitute.For<IPlaybackWebhooks>();
+    private readonly PlaybackAnnouncementGate _announcements = new();
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly Guid _accountId = Guid.NewGuid();
     private readonly Guid _mediaId = Guid.NewGuid();
@@ -36,6 +37,7 @@ public class WatchedWebhookTests
             Substitute.For<IHardwareCapabilityService>(),
             Substitute.For<IWatchlistManager>(),
             Substitute.For<IPartResolutionManager>(),
+            _announcements,
             playbackWebhooks: _webhooks);
     }
 
@@ -113,6 +115,23 @@ public class WatchedWebhookTests
         await PingAsync(session.Id, 100, isPaused: false);
 
         await _webhooks.DidNotReceive().PauseChangedAsync(Arg.Any<Guid>(), Arg.Any<bool>());
+    }
+
+    [Fact]
+    public async Task A_ping_older_than_the_one_already_written_changes_nothing_and_lets_go_of_its_hold()
+    {
+        var session = Session();
+        _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id)).Returns(new RecordedPing(WasPaused: false, Outdated: true));
+        var held = new PlaybackPauseHold(TimeProvider.System).Reserve(session.Id);
+        _webhooks.HoldPause(session.Id).Returns(held);
+
+        var known = await PingAsync(session.Id, Duration * 0.95, isPaused: true);
+
+        known.Should().BeTrue();
+        _webhooks.Received(1).DropPause(held);
+        await _repository.DidNotReceive().ReviveSweptSessionAsync(Arg.Any<StreamPing>());
+        await _repository.DidNotReceive().UpdateUserMediaStateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<double>(), Arg.Any<double>(), Arg.Any<DateTime>());
+        await _webhooks.DidNotReceive().PauseChangedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<HeldPause?>());
     }
 
     [Fact]

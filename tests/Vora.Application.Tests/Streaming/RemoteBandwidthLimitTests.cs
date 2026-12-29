@@ -59,7 +59,8 @@ public class RemoteBandwidthLimitTests
         Substitute.For<IMediaAnalyzerService>(),
         Substitute.For<IHardwareCapabilityService>(),
         Substitute.For<IWatchlistManager>(),
-        Substitute.For<IPartResolutionManager>());
+        Substitute.For<IPartResolutionManager>(),
+        new PlaybackAnnouncementGate());
 
     private static NowPlayingSessionDto RemoteStream(int kbps) => new() { DeviceId = "tv-" + Guid.NewGuid().ToString("N"), IpAddress = "198.51.100.7", BandwidthKbps = kbps };
 

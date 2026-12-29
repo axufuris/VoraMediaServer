@@ -171,12 +171,18 @@ UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL
     public async Task<RecordedPing?> RecordPingAsync(StreamPing ping)
     {
         var wasPaused = await context.Database
-            .SqlQuery<bool>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL FOR UPDATE)
-UPDATE ""StreamSessions"" AS s SET ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
+            .SqlQuery<bool?>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"", ""LastPingAt"" <= {ping.At} AS ""InOrder"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL FOR UPDATE),
+written AS (UPDATE ""StreamSessions"" AS s SET ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
 ""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN {ping.IsPaused} THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
-FROM playing WHERE s.""Id"" = playing.""Id"" RETURNING playing.""IsPaused"" AS ""Value""")
+FROM playing WHERE s.""Id"" = playing.""Id"" AND playing.""InOrder"" RETURNING s.""Id"")
+SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
             .ToListAsync();
-        return wasPaused.Count > 0 ? new RecordedPing(wasPaused[0]) : null;
+        return wasPaused switch
+        {
+            [] => null,
+            [{ } paused] => new RecordedPing(paused),
+            _ => new RecordedPing(false, Outdated: true)
+        };
     }
 
     public async Task<bool> ReviveSweptSessionAsync(StreamPing ping)
@@ -184,7 +190,7 @@ FROM playing WHERE s.""Id"" = playing.""Id"" RETURNING playing.""IsPaused"" AS "
         var oldest = ping.At - StreamManager.SweptSessionsComeBackWithin;
         return await context.Database.ExecuteSqlInterpolatedAsync($@"UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = NULL, ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
 ""TotalPausedDuration"" = s.""TotalPausedDuration"" + GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision
-WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND s.""EndedAt"" IS NOT NULL AND s.""EndedAt"" = s.""LastPingAt"" AND s.""LastPingAt"" >= {oldest}
+WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND s.""EndedAt"" IS NOT NULL AND s.""EndedAt"" = s.""LastPingAt"" AND s.""LastPingAt"" >= {oldest} AND s.""LastPingAt"" <= {ping.At}
 AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND ((later.""ClientDeviceId"" = s.""ClientDeviceId"" AND later.""StartedAt"" > s.""StartedAt"") OR (later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")))
 AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"")") > 0;
     }

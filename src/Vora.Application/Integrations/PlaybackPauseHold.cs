@@ -20,6 +20,8 @@ public sealed class HeldPause
 
     public Guid SessionId { get; }
 
+    internal int Claims { get; set; } = 1;
+
     internal Action? Announce { get; set; }
 
     internal ITimer? Timer { get; set; }
@@ -34,22 +36,24 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
 
     public HeldPause Reserve(Guid sessionId)
     {
-        var pause = new HeldPause(sessionId);
-        HeldPause? earlier;
         lock (_gate)
         {
-            _held.TryGetValue(sessionId, out earlier);
+            if (_held.TryGetValue(sessionId, out var earlier))
+            {
+                earlier.Claims++;
+                return earlier;
+            }
+            var pause = new HeldPause(sessionId);
             _held[sessionId] = pause;
+            return pause;
         }
-        earlier?.Timer?.Dispose();
-        return pause;
     }
 
     public void Arm(HeldPause pause, Action announce)
     {
         lock (_gate)
         {
-            if (!IsHeld(pause)) return;
+            if (!IsHeld(pause) || pause.Timer != null) return;
             pause.Announce = announce;
             pause.Timer = clock.CreateTimer(_ => Announce(pause), null, HoldFor, Timeout.InfiniteTimeSpan);
         }
@@ -71,9 +75,10 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
         lock (_gate)
         {
             if (!IsHeld(pause)) return;
+            pause.Claims--;
+            if (pause.Claims > 0 || pause.Timer != null) return;
             _held.Remove(pause.SessionId);
         }
-        pause.Timer?.Dispose();
     }
 
     public void Dispose()
