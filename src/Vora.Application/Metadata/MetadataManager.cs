@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Actors;
 using Vora.Application.Analysis;
+using Vora.Application.Artwork;
 using Vora.Application.Media;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Metadata.Local;
@@ -23,6 +24,7 @@ public interface IMetadataManager
     Task TriggerMediaItemArtworkRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task TriggerMediaItemMetadataRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshTitleAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
+    Task RefreshMatchedTitleAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task TriggerLibraryArtworkRefreshAsync(Guid libraryId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task<bool> RefreshShowEpisodeRatingsAsync(Guid showId, IReadOnlyList<Guid> episodeIds, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshMetadataAsync(Guid mediaItemId, bool forceOverride = false, bool notify = true);
@@ -47,6 +49,7 @@ public class MetadataManager : IMetadataManager
     private readonly ILocalMetadataChangeFinder _localChanges;
     private readonly ISeasonRatingsRefresher _seasonRatings;
     private readonly IOverlaySweepService _overlaySweep;
+    private readonly IMediaArtworkRepository _artworkRepository;
     private readonly ILogger<MetadataManager> _logger;
 
     private const string TvdbMetadataProviderId = "tvdb_metadata";
@@ -65,6 +68,7 @@ public class MetadataManager : IMetadataManager
         ILocalMetadataChangeFinder localChanges,
         ISeasonRatingsRefresher seasonRatings,
         IOverlaySweepService overlaySweep,
+        IMediaArtworkRepository artworkRepository,
         ILogger<MetadataManager> logger)
     {
         _repository = repository;
@@ -79,6 +83,7 @@ public class MetadataManager : IMetadataManager
         _localChanges = localChanges;
         _seasonRatings = seasonRatings;
         _overlaySweep = overlaySweep;
+        _artworkRepository = artworkRepository;
         _logger = logger;
     }
 
@@ -387,6 +392,27 @@ public class MetadataManager : IMetadataManager
         cancellationToken.ThrowIfCancellationRequested();
         if (itemType != nameof(Episode)) await RefreshArtworkAsync(mediaItemId, forceOverride);
         await RefreshRatingsAsync(mediaItemId, forceOverride);
+    }
+
+    public async Task RefreshMatchedTitleAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
+    {
+        if (await _repository.GetForMetadataSyncAsync(mediaItemId) is TvShow show) await ForgetSeasonArtworkAsync(show);
+
+        await RefreshTitleAsync(mediaItemId, true, cancellationToken);
+    }
+
+    private async Task ForgetSeasonArtworkAsync(TvShow show)
+    {
+        var seasonIds = show.Seasons.Select(season => season.Id).ToList();
+        if (seasonIds.Count == 0) return;
+
+        var uploaded = await _artworkRepository.GetUploadedArtworkUrlsAsync(seasonIds);
+        await SaveDroppingReplacedOverlaysAsync(show, () =>
+        {
+            foreach (var season in show.Seasons) MetadataReset.ForgetSeasonMatch(season, uploaded);
+            return Task.FromResult(true);
+        });
+        await _artworkRepository.ClearProviderArtworkAsync(seasonIds);
     }
 
     private async Task<Guid?> ShowOfSeasonAsync(Guid seasonId) =>

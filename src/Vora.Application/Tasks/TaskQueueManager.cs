@@ -448,7 +448,7 @@ public class TaskQueueManager : ITaskQueueManager
             var metadataManager = sp.GetRequiredService<IMetadataManager>();
             var overlayManager = sp.GetRequiredService<IPosterOverlayManager>();
 
-            await metadataManager.RefreshTitleAsync(mediaItemId, true, ct);
+            await metadataManager.RefreshMatchedTitleAsync(mediaItemId, ct);
             await overlayManager.GenerateOverlaysForMediaAsync(mediaItemId, ct);
 
             if (isTvShow)

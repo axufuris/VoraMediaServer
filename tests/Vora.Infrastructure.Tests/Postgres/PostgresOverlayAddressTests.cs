@@ -3,6 +3,8 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Media;
 using Vora.Application.Posters;
 using Vora.Application.Posters.Providers;
@@ -39,9 +41,9 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         return library;
     }
 
-    private async Task<Movie> MovieAsync(MediaLibrary library, string? posterUrl, DateTime? stamp, int? layout, CancellationToken cancellationToken)
+    private async Task<Movie> MovieAsync(MediaLibrary library, string? posterUrl, DateTime? stamp, int? layout, CancellationToken cancellationToken, string original = Original)
     {
-        var movie = new Movie { Title = "Heat", LibraryId = library.Id, PosterUrl = posterUrl, OriginalPosterUrl = Original, LastOverlayGeneratedAt = stamp, OverlayLayoutVersion = layout };
+        var movie = new Movie { Title = "Heat", LibraryId = library.Id, PosterUrl = posterUrl, OriginalPosterUrl = original, LastOverlayGeneratedAt = stamp, OverlayLayoutVersion = layout };
         await using var db = database.NewContext();
         db.Add(movie);
         await db.SaveChangesAsync(cancellationToken);
@@ -83,7 +85,7 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         var unstamped = await MovieAsync(library, address, null, OlderLayout, cancellationToken);
 
         (await UseAsync(r => r.AnyItemHasOverlayAppliedAsync(library.Id))).Should().Be(isOverlay);
-        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().Be(isOverlay);
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
         (await UseAsync(r => r.GetItemsPendingOverlayGenerationAsync(library.Id, new Dictionary<string, DateTime>(), Current)))
             .Select(m => m.Id).Should().BeEquivalentTo(isOverlay ? new[] { stamped.Id, unstamped.Id } : Array.Empty<Guid>());
 
@@ -113,16 +115,38 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
     }
 
-    [Fact]
-    public async Task A_stamped_plain_poster_from_older_tag_rules_of_the_same_drawing_does_not_ask_for_a_redraw()
+    public static TheoryData<string> MovieLayouts => new() { "", """[{"type":"resolution"}]""", """[{"type":"multi_audio"}]""" };
+
+    [Theory]
+    [MemberData(nameof(MovieLayouts))]
+    public async Task A_stamped_plain_poster_from_older_tag_rules_of_the_same_drawing_asks_for_one_pass_and_not_after_it(string movieLayout)
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
-        var library = await FreshLibraryAsync(cancellationToken);
-        await MovieAsync(library, Original, Drawn, OlderTagRules, cancellationToken);
-        await MovieAsync(library, Original, Drawn, 12, cancellationToken);
+        var library = movieLayout.Length == 0
+            ? await FreshLibraryAsync(cancellationToken)
+            : await FreshLibraryAsync(cancellationToken, new OverlayTemplate { Name = "Movies", TargetMediaType = "Movie", ConfigurationJson = movieLayout });
+        var folder = Directory.CreateTempSubdirectory("vora-plain-poster-").FullName;
+        try
+        {
+            var poster = Path.Combine(folder, "heat.jpg");
+            using (var image = new Image<Rgba32>(200, 300))
+            {
+                await image.SaveAsJpegAsync(poster, cancellationToken);
+            }
+            await MovieAsync(library, poster, Drawn, OlderTagRules, cancellationToken, original: poster);
+            await MovieAsync(library, poster, Drawn, 12, cancellationToken, original: poster);
 
-        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+            (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
+
+            await RunPassAsync(library, cancellationToken);
+
+            (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

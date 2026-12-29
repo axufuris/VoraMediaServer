@@ -36,4 +36,17 @@ public class TitleRefreshTaskTests
         await _metadata.DidNotReceive().TriggerMediaItemArtworkRefreshAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         await _overlays.Received(1).GenerateOverlaysForMediaAsync(show, Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task A_fix_match_refreshes_the_title_through_the_path_that_forgets_the_old_shows_season_artwork()
+    {
+        var movie = Guid.NewGuid();
+        _queue.QueueRefreshMatchedMediaItem(movie, Guid.NewGuid(), isTvShow: false);
+
+        await RunNextAsync();
+
+        await _metadata.Received(1).RefreshMatchedTitleAsync(movie, Arg.Any<CancellationToken>());
+        await _metadata.DidNotReceive().RefreshTitleAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _overlays.Received(1).GenerateOverlaysForMediaAsync(movie, Arg.Any<CancellationToken>());
+    }
 }

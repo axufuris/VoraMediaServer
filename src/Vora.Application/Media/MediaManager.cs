@@ -223,7 +223,7 @@ public class MediaManager : IMediaManager
         var item = await _repository.GetForBasicUpdateAsync(id);
         if (item == null) throw new InvalidOperationException("Media item not found.");
 
-        ApplyPosterChange(item, request.PosterUrl);
+        if (request.PosterUrl != await ShownPosterAsync(item)) ApplyPosterChange(item, request.PosterUrl);
         if (request.BackgroundUrl != await ShownBackgroundAsync(item)) ApplyBackgroundChange(item, request.BackgroundUrl);
         ApplyLogoChange(item, request.LogoUrl);
 
@@ -376,10 +376,18 @@ public class MediaManager : IMediaManager
         item.LogoUrl = newLogoUrl;
     }
 
-    private async Task<string?> ShownBackgroundAsync(MediaItem item) =>
-        item.BackgroundUrl ?? (item is Episode
-            ? await _repository.GetProjectedAsync(item.Id, m => ((Episode)m).Season.TvShow.BackgroundUrl)
+    private async Task<string?> ShownPosterAsync(MediaItem item) =>
+        item.PosterUrl ?? (item is Season
+            ? await _repository.GetProjectedAsync(item.Id, m => ((Season)m).TvShow.PosterUrl)
             : null);
+
+    private async Task<string?> ShownBackgroundAsync(MediaItem item) =>
+        item.BackgroundUrl ?? item switch
+        {
+            Episode => await _repository.GetProjectedAsync(item.Id, m => ((Episode)m).Season.TvShow.BackgroundUrl),
+            Season => await _repository.GetProjectedAsync(item.Id, m => ((Season)m).TvShow.BackgroundUrl),
+            _ => null
+        };
 
     private void ApplyBackgroundChange(MediaItem item, string? newBackgroundUrl)
     {

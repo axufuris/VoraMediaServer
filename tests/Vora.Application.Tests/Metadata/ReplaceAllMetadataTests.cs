@@ -29,7 +29,7 @@ public class ReplaceAllMetadataTests
         _manager = new MetadataManager(
             _media, Substitute.For<IActorRepository>(), _scopes, _notifier, _fetch, Substitute.For<IMetadataMappingService>(),
             Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>(), Array.Empty<Vora.Plugins.Interfaces.IMetadataProvider>(),
-            new Vora.Plugins.Interfaces.NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), NullLogger<MetadataManager>.Instance);
+            new Vora.Plugins.Interfaces.NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(), NullLogger<MetadataManager>.Instance);
 
         var provider = Substitute.For<IServiceProvider>();
         provider.GetService(typeof(IMetadataManager)).Returns(_manager);

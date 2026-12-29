@@ -25,6 +25,7 @@ public class MetadataManagerTests
     private readonly Vora.Application.Metadata.Local.ILocalMetadataChangeFinder _localChanges = Substitute.For<Vora.Application.Metadata.Local.ILocalMetadataChangeFinder>();
     private readonly ISeasonRatingsRefresher _seasonRatings = Substitute.For<ISeasonRatingsRefresher>();
     private readonly Vora.Application.Posters.IOverlaySweepService _overlaySweep = Substitute.For<Vora.Application.Posters.IOverlaySweepService>();
+    private readonly Vora.Application.Artwork.IMediaArtworkRepository _artwork = Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>();
     private readonly MetadataManager _manager;
 
     public MetadataManagerTests()
@@ -49,6 +50,7 @@ public class MetadataManagerTests
             _localChanges,
             _seasonRatings,
             _overlaySweep,
+            _artwork,
             NullLogger<MetadataManager>.Instance);
     }
 

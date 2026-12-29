@@ -1,3 +1,4 @@
+using Vora.Application.Artwork;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Media;
 
@@ -47,6 +48,21 @@ public static class MetadataReset
         Unless(season, nameof(season.OriginalTitle), () => season.OriginalTitle = name);
         Unless(season, nameof(season.ReleaseDate), () => season.ReleaseDate = null);
         Unless(season, nameof(season.VoteAverage), () => season.VoteAverage = null);
+    }
+
+    public static void ForgetSeasonMatch(Season season, IReadOnlySet<string> uploadedArtwork)
+    {
+        season.TmdbId = null;
+        season.TvdbId = null;
+        season.ImdbId = null;
+
+        if (!KeptAcrossAMatch(season.OriginalPosterUrl ?? season.PosterUrl, uploadedArtwork))
+        {
+            season.PosterUrl = null;
+            season.OriginalPosterUrl = null;
+            season.LastOverlayGeneratedAt = null;
+        }
+        if (!KeptAcrossAMatch(season.BackgroundUrl, uploadedArtwork)) season.BackgroundUrl = null;
     }
 
     public static void ClearEpisode(Episode episode, string fileTitle, DateOnly? fileAirDate, IReadOnlySet<string> uploadedArtwork)
@@ -108,6 +124,9 @@ public static class MetadataReset
 
     private static bool IsUploaded(string? url, IReadOnlySet<string> uploadedArtwork) =>
         url != null && uploadedArtwork.Contains(url);
+
+    private static bool KeptAcrossAMatch(string? url, IReadOnlySet<string> uploadedArtwork) =>
+        url == null || IsUploaded(url, uploadedArtwork) || LocalArtworkAddress.Is(url);
 
     private static void Unless(MediaItem item, string field, Action clear)
     {

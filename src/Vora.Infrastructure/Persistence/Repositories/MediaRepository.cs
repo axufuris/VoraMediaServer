@@ -2735,19 +2735,11 @@ public partial class MediaRepository : IMediaRepository
     private static DateTime AsUtc(DateTime value) =>
         value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
-    public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion)
-    {
-        var drawing = OverlayLayoutVersions.DrawingOf(currentLayoutVersion);
-
-        return _context.MediaItems
+    public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion) =>
+        _context.MediaItems
             .AsNoTracking()
             .AnyAsync(m => m.LastOverlayGeneratedAt != null && m.MissingSince == null
-                && (m.OverlayLayoutVersion == null || (m.OverlayLayoutVersion != currentLayoutVersion && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion))
-                && ((m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
-                        && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker))
-                    || m.OverlayLayoutVersion == null
-                    || (m.OverlayLayoutVersion < OverlayLayoutVersions.TagRulesPerDrawing ? m.OverlayLayoutVersion : m.OverlayLayoutVersion / OverlayLayoutVersions.TagRulesPerDrawing) != drawing));
-    }
+                && (m.OverlayLayoutVersion == null || (m.OverlayLayoutVersion != currentLayoutVersion && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion)));
 
     public async Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId)
     {

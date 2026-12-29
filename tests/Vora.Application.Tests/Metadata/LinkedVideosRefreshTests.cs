@@ -155,7 +155,7 @@ public class LinkedVideosRefreshTests
                 Media, Substitute.For<IActorRepository>(), Substitute.For<IServiceScopeFactory>(), Substitute.For<IClientNotifier>(), Fetch, Mapping,
                 Substitute.For<ISystemSettingsRepository>(), Array.Empty<IMetadataProvider>(),
                 new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(),
-                Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), NullLogger<MetadataManager>.Instance);
+                Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(), NullLogger<MetadataManager>.Instance);
             Media.GetDisplayTitlesByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(new Dictionary<Guid, string>());
         }
 

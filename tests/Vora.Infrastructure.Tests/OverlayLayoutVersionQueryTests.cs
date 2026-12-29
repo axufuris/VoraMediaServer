@@ -86,12 +86,23 @@ public class OverlayLayoutVersionQueryTests
         (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(Current)).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task A_stamped_plain_poster_from_older_tag_rules_of_the_same_drawing_needs_no_redraw()
+    [Theory]
+    [InlineData(Current)]
+    [InlineData(Current * Vora.Application.Posters.OverlayLayoutVersions.TagRulesPerDrawing + 1)]
+    public async Task A_stamped_plain_poster_from_older_tag_rules_of_the_same_drawing_needs_redrawing(int layout)
     {
-        await using var db = await SeedPlainAsync(Current, Vora.Application.Posters.OverlayLayoutVersions.Of(Current, 1), Vora.Application.Posters.PosterOverlayState.MarkedStaleLayoutVersion);
+        await using var db = await SeedPlainAsync(layout);
 
-        (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(Vora.Application.Posters.OverlayLayoutVersions.Of(Current, 2))).Should().BeFalse();
+        (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(Vora.Application.Posters.OverlayLayoutVersions.Of(Current, 2))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_stamped_plain_poster_on_the_current_tag_rules_or_marked_stale_needs_no_redraw()
+    {
+        var current = Vora.Application.Posters.OverlayLayoutVersions.Of(Current, 2);
+        await using var db = await SeedPlainAsync(current, Vora.Application.Posters.PosterOverlayState.MarkedStaleLayoutVersion);
+
+        (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(current)).Should().BeFalse();
     }
 
     [Fact]

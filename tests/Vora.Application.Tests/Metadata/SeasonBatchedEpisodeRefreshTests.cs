@@ -72,7 +72,7 @@ public class SeasonBatchedEpisodeRefreshTests
         return new MetadataManager(
             _media, _actors, _scopes, _notifier, fetch, mapping,
             Substitute.For<ISystemSettingsRepository>(), [],
-            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), NullLogger<MetadataManager>.Instance);
+            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(), NullLogger<MetadataManager>.Instance);
     }
 
     private IServiceScope Scope()

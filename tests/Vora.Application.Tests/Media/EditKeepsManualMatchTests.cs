@@ -65,6 +65,55 @@ public class EditKeepsManualMatchTests
         episode.LastOverlayGeneratedAt.Should().NotBeNull();
     }
 
+    private const string ShowOverlay = $"{Vora.Application.Posters.OverlayAddress.Prefix}show_overlay_1.jpg";
+    private const string NewPoster = "https://image.tmdb.org/t/p/original/new-poster.jpg";
+
+    private Season HeldSeasonWithoutArtwork()
+    {
+        var show = new TvShow { Title = "Dark", PosterUrl = ShowOverlay, OriginalPosterUrl = ShowBackdrop, BackgroundUrl = ShowBackdrop };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShow = show, TvShowId = show.Id };
+        _repository.GetForBasicUpdateAsync(season.Id).Returns(season);
+        _repository.GetProjectedAsync(season.Id, Arg.Any<System.Linq.Expressions.Expression<Func<MediaItem, string?>>>())
+            .Returns(call => call.Arg<System.Linq.Expressions.Expression<Func<MediaItem, string?>>>().Compile()(season));
+        return season;
+    }
+
+    [Fact]
+    public async Task Saving_a_season_with_the_shows_poster_it_was_shown_leaves_it_without_one_of_its_own()
+    {
+        var season = HeldSeasonWithoutArtwork();
+
+        await Manager().UpdateMediaMetadataAsync(season.Id, new UpdateMediaRequest { Title = "Season 1", PosterUrl = ShowOverlay });
+
+        season.PosterUrl.Should().BeNull();
+        season.OriginalPosterUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Saving_a_season_with_the_shows_backdrop_it_was_shown_leaves_it_without_one_of_its_own()
+    {
+        var season = HeldSeasonWithoutArtwork();
+
+        await Manager().UpdateMediaMetadataAsync(season.Id, new UpdateMediaRequest { Title = "Season 1", PosterUrl = ShowOverlay, BackgroundUrl = ShowBackdrop });
+
+        season.BackgroundUrl.Should().BeNull();
+        season.PosterUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Choosing_a_new_poster_for_a_season_without_one_gives_it_that_poster()
+    {
+        var season = HeldSeasonWithoutArtwork();
+        season.LastOverlayGeneratedAt = DateTime.UtcNow;
+
+        await Manager().UpdateMediaMetadataAsync(season.Id, new UpdateMediaRequest { Title = "Season 1", PosterUrl = NewPoster, BackgroundUrl = NewBackdrop });
+
+        season.PosterUrl.Should().Be(NewPoster);
+        season.OriginalPosterUrl.Should().Be(NewPoster);
+        season.BackgroundUrl.Should().Be(NewBackdrop);
+        season.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
     [Fact]
     public async Task Choosing_a_new_backdrop_for_an_episode_shows_it_as_the_episodes_still()
     {
