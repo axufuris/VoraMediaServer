@@ -1,5 +1,8 @@
+import { useEffect, useRef } from 'react';
 import type { IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
+import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
 
 interface LiveTvRecordModalProps {
     channel: IptvChannelVM;
@@ -22,12 +25,23 @@ export default function LiveTvRecordModal({
     onRecordSeries,
     onCancel,
 }: LiveTvRecordModalProps) {
+    const cardRef = useRef<HTMLDivElement>(null);
+    const episodeRef = useRef<HTMLButtonElement>(null);
+    useFocusReturn();
+    useModalEscape(cardRef, true, onCancel);
+    useFocusTrap(cardRef, true);
+
+    useEffect(() => {
+        episodeRef.current?.focus({ preventScroll: true });
+    }, []);
+
     return (
         <div
             className="pointer-events-auto fixed inset-0 z-[9100] flex items-center justify-center p-4 backdrop-blur-md"
             style={{ background: 'var(--vora-bg-overlay)' }}
         >
             <div
+                ref={cardRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Record ${program.title}`}
@@ -45,8 +59,11 @@ export default function LiveTvRecordModal({
 
                 <div className="flex flex-col gap-3">
                     <button
+                        ref={episodeRef}
                         type="button"
                         onClick={onRecordEpisode}
+                        data-filled="true"
+                        data-tone="danger"
                         className="vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-500)] py-3 text-sm font-semibold text-[var(--vora-text-primary)] transition-colors"
                     >
                         <span className="h-2.5 w-2.5 rounded-full bg-current" />

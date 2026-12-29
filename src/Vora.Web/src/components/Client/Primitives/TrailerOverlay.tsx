@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
 
 export interface TrailerSource {
     name: string;
@@ -35,9 +38,31 @@ export default function TrailerOverlay({ trailer, onClose }: { trailer: TrailerS
     const src = trailerEmbedUrl(trailer);
     if (!src) return null;
 
+    return <TrailerPlayer name={trailer.name} src={src} onClose={onClose} />;
+}
+
+function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onClose: () => void }) {
+    const rootRef = useRef<HTMLDivElement>(null);
+    const closeRef = useRef<HTMLButtonElement>(null);
+    useFocusReturn();
+    useModalEscape(rootRef, true, onClose);
+    useFocusTrap(rootRef, true);
+
+    useEffect(() => {
+        closeRef.current?.focus({ preventScroll: true });
+    }, []);
+
     return createPortal(
-        <div data-vora-portal="" className="fixed inset-0 z-[99999] flex items-center justify-center bg-[var(--vora-bg-sunken)]">
+        <div
+            ref={rootRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={name}
+            data-vora-portal=""
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-[var(--vora-bg-sunken)]"
+        >
             <button
+                ref={closeRef}
                 type="button"
                 onClick={onClose}
                 title="Close video"
@@ -51,7 +76,7 @@ export default function TrailerOverlay({ trailer, onClose }: { trailer: TrailerS
             <iframe
                 className="h-full w-full border-none bg-[var(--vora-bg-sunken)]"
                 src={src}
-                title={trailer.name}
+                title={name}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
             />

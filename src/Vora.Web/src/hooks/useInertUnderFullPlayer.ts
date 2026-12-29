@@ -8,7 +8,10 @@ function focusBackInto(dialog: HTMLElement, lastFocused: HTMLElement | null) {
         lastFocused.focus({ preventScroll: true });
         return;
     }
-    if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+    if (!dialog.hasAttribute('tabindex')) {
+        dialog.setAttribute('tabindex', '-1');
+        dialog.addEventListener('blur', () => dialog.removeAttribute('tabindex'), { once: true });
+    }
     dialog.focus({ preventScroll: true });
 }
 

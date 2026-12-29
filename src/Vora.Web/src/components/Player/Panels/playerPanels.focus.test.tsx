@@ -126,7 +126,10 @@ describe('focus in the video and Live TV players\' panels', () => {
         const series = screen.getByRole('button', { name: 'Record series' });
         expect(series).toHaveAttribute('data-tone', 'accent');
         expect(series).not.toHaveAttribute('style');
-        expect(screen.getByRole('button', { name: 'Record this episode' })).not.toHaveAttribute('style');
+        const episode = screen.getByRole('button', { name: 'Record this episode' });
+        expect(episode).not.toHaveAttribute('style');
+        expect(episode).toHaveAttribute('data-filled', 'true');
+        expect(episode).toHaveAttribute('data-tone', 'danger');
     });
 
     it('fills Playback info\'s close', () => {

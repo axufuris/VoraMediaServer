@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState } from 'react';
 import { DialogProvider } from './Dialog';
@@ -357,7 +357,7 @@ describe('Dialog system', () => {
         expect(next).toHaveFocus();
     });
 
-    it('leaves Enter on Cancel to Cancel, so tabbing to Cancel and pressing Enter does not delete', async () => {
+    it('opens a danger dialog on Cancel, the safe choice, as the TV apps do, and Enter there cancels', async () => {
         const results: boolean[] = [];
         render(
             <DialogProvider>
@@ -366,6 +366,24 @@ describe('Dialog system', () => {
         );
 
         await userEvent.click(screen.getByText('Open Delete'));
+        expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+        await userEvent.keyboard('{Enter}');
+        await act(async () => { });
+
+        expect(results).toEqual([false]);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('leaves Enter on Cancel to Cancel, so tabbing back to Cancel and pressing Enter does not delete', async () => {
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <DeleteButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Delete'));
+        await userEvent.tab();
         expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
         await userEvent.tab({ shift: true });
         expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
@@ -385,11 +403,212 @@ describe('Dialog system', () => {
         );
 
         await userEvent.click(screen.getByText('Open Delete'));
+        await userEvent.tab();
+        expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
         await userEvent.keyboard('{Enter}');
         await act(async () => { });
 
         expect(results).toEqual([true]);
         expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('ignores a held Enter, so holding OK on the page\'s Delete button never answers the dialog it opens', async () => {
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <DeleteButton onResult={v => results.push(v)} />
+                <ConfirmButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Delete'));
+        const cancel = screen.getByRole('button', { name: 'Cancel' });
+        expect(fireEvent.keyDown(cancel, { key: 'Enter', repeat: true })).toBe(false);
+        await userEvent.tab();
+        expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Delete' }), { key: 'Enter', repeat: true })).toBe(false);
+        await act(async () => { });
+        expect(results).toEqual([]);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await act(async () => { });
+
+        await userEvent.click(screen.getByText('Open Confirm'));
+        fireEvent.keyDown(document.body, { key: 'Enter', repeat: true });
+        await act(async () => { });
+        expect(results).toEqual([false]);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('does not delete on an Enter from the page body or the dialog itself; only the focused Delete button does', async () => {
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <DeleteButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Delete'));
+        screen.getByRole('button', { name: 'Cancel' }).blur();
+        expect(document.activeElement).toBe(document.body);
+        expect(fireEvent.keyDown(document.body, { key: 'Enter' })).toBe(false);
+        await userEvent.click(screen.getByText('Delete the library?'));
+        expect(screen.getByRole('dialog')).toHaveFocus();
+        await userEvent.keyboard('{Enter}');
+        await act(async () => { });
+
+        expect(results).toEqual([]);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('still confirms a plain confirm and dismisses an alert on an Enter from the page body or the dialog\'s text', async () => {
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={v => results.push(v)} />
+                <AlertButton message="All done" />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Confirm'));
+        screen.getByRole('button', { name: 'Confirm' }).blur();
+        fireEvent.keyDown(document.body, { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual([true]);
+
+        await userEvent.click(screen.getByText('Open Confirm'));
+        await userEvent.click(screen.getByText('Delete it?'));
+        expect(screen.getByRole('dialog')).toHaveFocus();
+        await userEvent.keyboard('{Enter}');
+        await act(async () => { });
+        expect(results).toEqual([true, true]);
+
+        await userEvent.click(screen.getByText('Open Alert'));
+        screen.getByRole('button', { name: 'OK' }).blur();
+        fireEvent.keyDown(document.body, { key: 'Enter' });
+        await act(async () => { });
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('swallows an Enter on a control outside the dialog, so the page behind never acts on it', async () => {
+        const results: boolean[] = [];
+        const behind = vi.fn();
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={v => results.push(v)} />
+                <button onClick={behind}>Behind</button>
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Confirm'));
+        const outside = screen.getByText('Behind');
+        expect(fireEvent.keyDown(outside, { key: 'Enter' })).toBe(false);
+        await act(async () => { });
+
+        expect(results).toEqual([]);
+        expect(behind).not.toHaveBeenCalled();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('keeps Tab and Shift+Tab inside the dialog, cycling round its controls', async () => {
+        render(
+            <DialogProvider>
+                <button>Before</button>
+                <PromptButton onResult={() => { }} />
+                <button>After</button>
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Prompt'));
+        const field = screen.getByDisplayValue('preset');
+        const cancel = screen.getByRole('button', { name: 'Cancel' });
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+        expect(field).toHaveFocus();
+
+        await userEvent.tab();
+        expect(cancel).toHaveFocus();
+        await userEvent.tab();
+        expect(confirm).toHaveFocus();
+        await userEvent.tab();
+        expect(field).toHaveFocus();
+        await userEvent.tab({ shift: true });
+        expect(confirm).toHaveFocus();
+
+        screen.getByText('After').focus();
+        await userEvent.tab();
+        expect(field).toHaveFocus();
+        screen.getByText('Before').focus();
+        await userEvent.tab({ shift: true });
+        expect(confirm).toHaveFocus();
+
+        await userEvent.click(screen.getByText('Enter:'));
+        expect(screen.getByRole('dialog')).toHaveFocus();
+        await userEvent.tab({ shift: true });
+        expect(confirm).toHaveFocus();
+    });
+
+    it('leaves Enter to an input method that is still composing', async () => {
+        const results: (string | null)[] = [];
+        render(
+            <DialogProvider>
+                <PromptButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Prompt'));
+        const field = screen.getByDisplayValue('preset');
+        expect(fireEvent.keyDown(field, { key: 'Enter', isComposing: true })).toBe(true);
+        await act(async () => { });
+        expect(results).toEqual([]);
+
+        fireEvent.keyDown(field, { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual(['preset']);
+    });
+
+    it('gives focus back to the first dialog\'s opener when a second dialog opens as the first closes', async () => {
+        function DeleteThenTell() {
+            const dialog = useDialog();
+            return (
+                <button
+                    onClick={async () => {
+                        if (await dialog.confirm('Remove it?')) await dialog.alert('Removed.');
+                    }}
+                >
+                    Remove
+                </button>
+            );
+        }
+        render(
+            <DialogProvider>
+                <DeleteThenTell />
+            </DialogProvider>
+        );
+        const opener = screen.getByText('Remove');
+
+        await userEvent.click(opener);
+        await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+        await act(async () => { });
+        expect(screen.getByText('Removed.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus();
+
+        await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+        await act(async () => { });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(opener).toHaveFocus();
+
+        await userEvent.click(opener);
+        const actEnvironment = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+        Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+        try {
+            const pressEnter = (target: Element) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            pressEnter(screen.getByRole('button', { name: 'Confirm' }));
+            await waitFor(() => expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus());
+            pressEnter(screen.getByRole('button', { name: 'OK' }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+            expect(opener).toHaveFocus();
+        } finally {
+            Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', actEnvironment);
+        }
     });
 
     it('cancels on Space from Cancel', async () => {

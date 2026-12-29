@@ -66,6 +66,20 @@ describe('useInertUnderFullPlayer', () => {
         expect(screen.getByRole('dialog')).toHaveFocus();
     });
 
+    it('takes back the tabindex it gave the modal card once focus leaves the card', () => {
+        render(<Page />);
+
+        click('Expand');
+        focusPlayer();
+        click('Minimize');
+        const card = screen.getByRole('dialog');
+        expect(card).toHaveFocus();
+        expect(card).toHaveAttribute('tabindex', '-1');
+
+        screen.getByRole('button', { name: 'Elsewhere' }).focus();
+        expect(card).not.toHaveAttribute('tabindex');
+    });
+
     it('focuses the modal card when nothing in it had focus', () => {
         render(<Page />);
 
