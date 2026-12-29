@@ -197,7 +197,7 @@ export function SubtitlesButton({ onClick, isActive }: SubtitlesButtonProps) {
             title="Subtitles"
             aria-label="Subtitles"
             aria-pressed={isActive}
-            className={`vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors ${isActive ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
+            className={`vora-icon-button vora-focus-fill relative cursor-pointer rounded-full p-2 transition-colors ${isActive ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
         >
             {/* Filled badge with the two Cs punched out, which stays legible at
                 button size where a stroked outline of the same shape muddies.
@@ -205,6 +205,7 @@ export function SubtitlesButton({ onClick, isActive }: SubtitlesButtonProps) {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd">
                 <path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V6c0-1.1-.89-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z" />
             </svg>
+            {isActive && <span aria-hidden="true" className="pointer-events-none absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-current" />}
         </button>
     );
 }

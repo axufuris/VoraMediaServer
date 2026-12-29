@@ -37,6 +37,10 @@ const hls = vi.hoisted(() => {
         fail(data: FakeErrorData) {
             this.handlers.get(FakeHls.Events.ERROR)?.(FakeHls.Events.ERROR, data);
         }
+
+        parseManifest() {
+            this.handlers.get(FakeHls.Events.MANIFEST_PARSED)?.(FakeHls.Events.MANIFEST_PARSED, { fatal: false, type: '', details: '' });
+        }
     }
 
     return { FakeHls };
@@ -56,8 +60,11 @@ const source = (overrides: Partial<EngineSource> = {}): EngineSource => ({
     ...overrides,
 });
 
+const playIfWanted = vi.fn<(video: HTMLVideoElement) => void>();
+
 beforeEach(() => {
     hls.FakeHls.instances = [];
+    playIfWanted.mockReset();
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => { });
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
 });
@@ -67,20 +74,50 @@ afterEach(() => {
 });
 
 describe('the web video engine', () => {
-    it('plays the original file straight from the <video> element', async () => {
+    it('plays the original file straight from the <video> element, through the player so a paused listener stays paused', async () => {
         const video = document.createElement('video');
-        const engine = new WebVideoEngine({ current: video });
+        const engine = new WebVideoEngine({ current: video }, playIfWanted);
 
         await engine.load(source());
 
         expect(video.src).toBe(`${window.location.origin}/api/streaming/play/session-1?t=signed`);
-        expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
+        expect(playIfWanted).toHaveBeenCalledExactlyOnceWith(video);
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
         expect(engine.read().engine).toBe('The browser, from the file');
+    });
+
+    it('asks the player to start an hls.js stream once its manifest is in, and never starts it itself', async () => {
+        const video = document.createElement('video');
+        const engine = new WebVideoEngine({ current: video }, playIfWanted);
+
+        await engine.load(source({ url: '/api/streaming/hls/s/token/movie.m3u8', strategy: 'Transcode', container: 'hls' }));
+        expect(playIfWanted).not.toHaveBeenCalled();
+
+        hls.FakeHls.instances.at(-1)?.parseManifest();
+        expect(playIfWanted).toHaveBeenCalledExactlyOnceWith(video);
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    });
+
+    it('asks the player to start native HLS on its metadata, once per stream', async () => {
+        vi.spyOn(hls.FakeHls, 'isSupported').mockReturnValue(false);
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+        const video = document.createElement('video');
+        const engine = new WebVideoEngine({ current: video }, playIfWanted);
+
+        await engine.load(source({ url: '/api/streaming/hls/s/token/movie.m3u8', strategy: 'Transcode', container: 'hls' }));
+        expect(playIfWanted).not.toHaveBeenCalled();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        expect(playIfWanted).toHaveBeenCalledExactlyOnceWith(video);
+
+        engine.unload();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        expect(playIfWanted).toHaveBeenCalledOnce();
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
     });
 
     it('lets go of the stream when unloaded', async () => {
         const video = document.createElement('video');
-        const engine = new WebVideoEngine({ current: video });
+        const engine = new WebVideoEngine({ current: video }, playIfWanted);
         await engine.load(source());
 
         engine.unload();
@@ -91,18 +128,18 @@ describe('the web video engine', () => {
     });
 
     it('never switches tracks inside the file, so the session restarts', () => {
-        const engine = new WebVideoEngine({ current: document.createElement('video') });
+        const engine = new WebVideoEngine({ current: document.createElement('video') }, playIfWanted);
 
         expect(engine.selectLocalTracks()).toBe(false);
     });
 
     it('does nothing without a <video> element', async () => {
-        const engine = new WebVideoEngine({ current: null });
+        const engine = new WebVideoEngine({ current: null }, playIfWanted);
 
         await engine.load(source());
 
         expect(engine.canShowTextSubtitles()).toBe(false);
-        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+        expect(playIfWanted).not.toHaveBeenCalled();
     });
 });
 
@@ -115,7 +152,7 @@ const transcode = (overrides: Partial<EngineSource> = {}) => source({
 
 async function watch(load: Partial<EngineSource>, hlsSource: boolean) {
     const video = document.createElement('video');
-    const engine = new WebVideoEngine({ current: video });
+    const engine = new WebVideoEngine({ current: video }, playIfWanted);
     const events: EngineEvent[] = [];
     engine.on(event => events.push(event));
     await engine.load(hlsSource ? transcode(load) : source(load));

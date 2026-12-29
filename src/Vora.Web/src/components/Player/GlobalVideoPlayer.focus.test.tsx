@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
+import { profileService } from '../../api/Users/profileService';
+import GlobalVideoPlayer from './GlobalVideoPlayer';
+
+vi.mock('../../api/Media/mediaService', () => ({
+    mediaService: {
+        getMarkers: vi.fn(() => Promise.resolve([])),
+        getMediaItem: vi.fn(() => Promise.resolve({ id: 'episode-1', title: 'Pilot', type: 'Episode', libraryId: 'library', collectionIds: [] })),
+        getUpNext: vi.fn(() => Promise.resolve({ relatedLists: [] })),
+    },
+}));
+vi.mock('../../api/Users/profileService', () => ({
+    profileService: { getMyPlaybackPreferences: vi.fn() },
+}));
+vi.mock('../../api/Streaming/streamingService', () => ({
+    streamingService: { pingSession: vi.fn(), stopSession: vi.fn(), startSession: vi.fn(), rememberChoice: vi.fn(() => Promise.resolve({})), releaseSubtitleUrls: vi.fn() },
+}));
+vi.mock('../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
+vi.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ subtitleSearch: false }) }));
+vi.mock('../../hooks/useVideoThumbnails', () => ({
+    useVideoThumbnails: () => ({ available: false, cues: [], width: 0, height: 0, imageFor: () => '', wholeSprite: () => Promise.resolve(null), findCue: () => null }),
+}));
+vi.mock('../../dialogs', () => ({
+    useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
+}));
+vi.mock('./engine/WebVideoEngine', () => ({
+    WebVideoEngine: class {
+        readonly kind = 'web';
+        load = vi.fn(() => Promise.resolve());
+        unload = vi.fn();
+        selectLocalTracks = () => false;
+        canShowTextSubtitles = () => true;
+        showTextSubtitle = vi.fn(() => Promise.resolve('shown'));
+        hideTextSubtitle = vi.fn();
+        setChromeState = vi.fn();
+        setScrubSprite = vi.fn();
+        read = () => ({ engine: 'web', droppedFrames: null, totalFrames: null, bufferedSeconds: null, bandwidthKbps: null });
+        on = () => () => { };
+    },
+}));
+
+const episode: PlayableMedia = {
+    id: 'episode-1',
+    title: 'Pilot',
+    subtitle: 'S1 E1 - The Show',
+    streamUrl: '/api/streaming/play/session-1?t=signed',
+    sessionId: 'session-1',
+    startPosition: 0,
+    strategy: 'DirectPlay',
+    videoTrackId: 'video-1',
+    audioTrackId: 'audio-1',
+};
+
+function player(isMinimized = false): PlayerContextType {
+    return {
+        currentMedia: episode, isPlaying: true, isMinimized, volume: 1, sessionId: 'session-1',
+        playMedia: vi.fn(), playQueue: vi.fn(), addToQueue: vi.fn(), playNext: vi.fn(), nextTrack: vi.fn(), previousTrack: vi.fn(),
+        jumpToQueueIndex: vi.fn(), hasNext: false, hasPrevious: false, queue: [], queueIndex: 0, isShuffled: false, toggleShuffle: vi.fn(),
+        repeatMode: 'off', cycleRepeatMode: vi.fn(), togglePlayPause: vi.fn(), seek: vi.fn(), skipForward: vi.fn(), skipBackward: vi.fn(),
+        setMinimized: vi.fn(), isFullscreen: false, toggleFullscreen: vi.fn(), setFullscreen: vi.fn(), closePlayer: vi.fn(() => Promise.resolve()),
+        setVolume: vi.fn(), changeStreams: vi.fn(() => Promise.resolve()), videoRef: { current: null }, radioSeed: null, radioLabel: null,
+        startRadio: vi.fn(), getAudioAnalyser: () => null, playIfWanted: vi.fn(),
+    };
+}
+
+function renderPlayer(context: PlayerContextType, currentTime: number) {
+    const tree = (time: number) => (
+        <MemoryRouter>
+            <PlayerContext.Provider value={context}>
+                <PlayerTimeContext.Provider value={{ currentTime: time, duration: 2700 }}>
+                    <div data-vora-client="">
+                        <GlobalVideoPlayer />
+                    </div>
+                </PlayerTimeContext.Provider>
+            </PlayerContext.Provider>
+        </MemoryRouter>
+    );
+    const view = render(tree(currentTime));
+    return { ...view, at: (time: number) => view.rerender(tree(time)) };
+}
+
+const fillsOrPlays = (button: HTMLElement) =>
+    [button.getAttribute('aria-label') || button.getAttribute('title') || button.textContent, button.classList.contains('vora-focus-fill') || button.classList.contains('vora-play-button')];
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(profileService.getMyPlaybackPreferences).mockResolvedValue({ autoSkipIntro: false, autoSkipCredits: false, autoPlayNext: true, minimumCreditsSceneSeconds: 15 });
+});
+
+describe('focus in the web video player', () => {
+    it('fills every control of the full-screen chrome, Play mixing its own fill, with no inline colour to beat the fill', async () => {
+        renderPlayer(player(), 100);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Media info' })).toBeInTheDocument());
+
+        for (const name of ['Close player', 'Minimize to mini-player', 'Media info', 'Quality and tracks']) {
+            const button = screen.getByRole('button', { name });
+            expect(fillsOrPlays(button)).toEqual([name, true]);
+            expect([name, button.style.color, button.style.border]).toEqual([name, '', '']);
+        }
+        for (const button of screen.getAllByRole('button')) expect(fillsOrPlays(button)[1]).toBe(true);
+        expect(screen.getByRole('button', { name: 'Pause' })).toHaveClass('vora-play-button');
+        for (const slider of screen.getAllByRole('slider')) expect(slider).not.toHaveClass('vora-focus-fill');
+    });
+
+    it('fills every control of the mini bar', async () => {
+        renderPlayer(player(true), 100);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+
+        for (const button of screen.getAllByRole('button')) expect(fillsOrPlays(button)[1]).toBe(true);
+    });
+});

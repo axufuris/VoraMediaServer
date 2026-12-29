@@ -47,6 +47,20 @@ describe('player buttons on focus', () => {
         expect(tokensCss).toContain('[data-vora-client] .vora-play-button:not(:disabled):focus-visible {');
     });
 
+    it('marks subtitles on with a dot in the icon\'s colour as well as the colour, so the fill of focus leaves it showing', () => {
+        render(
+            <div>
+                <SubtitlesButton onClick={() => { }} isActive />
+                <SubtitlesButton onClick={() => { }} isActive={false} />
+            </div>,
+        );
+
+        const [on, off] = screen.getAllByRole('button', { name: 'Subtitles' });
+        expect(on).toHaveAttribute('aria-pressed', 'true');
+        expect(on.querySelector('span.bg-current')).not.toBeNull();
+        expect(off.querySelector('span.bg-current')).toBeNull();
+    });
+
     it('turns Close red on hover through a class, so focus can still fill it', () => {
         render(<CloseButton onClick={() => { }} />);
         expect(screen.getByRole('button', { name: 'Close player' })).toHaveClass('hover:text-[var(--vora-danger-text)]');

@@ -152,23 +152,25 @@ afterEach(() => {
 });
 
 describe('the sleep timer running out between two songs, through the real player', () => {
-    it('ends as a stop, pausing the next song the moment it starts without letting it be heard, and one Play plays it', async () => {
+    it('ends as a stop: the next song never asks to play when it loads, however often, and one Play plays it at full volume', async () => {
         await timeRunsOutBetweenSongs();
+        const played = volumesAtPlay.length;
 
         await loads();
-        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(volumesAtPlay).toHaveLength(played);
         expect(paused).toBe(true);
-        expect(pauses).toBe(2);
+        expect(pauses).toBe(1);
         expect(player().isPlaying).toBe(false);
         expect(sleep().sleepTimer).toBeNull();
         expect(element().volume).toBe(0);
 
         await loads();
-        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(volumesAtPlay).toHaveLength(played);
         expect(paused).toBe(true);
-        expect(pauses).toBe(3);
+        expect(pauses).toBe(1);
 
         act(() => player().togglePlayPause());
+        expect(volumesAtPlay.at(-1)).toBe(1);
         expect(element().volume).toBe(1);
         expect(paused).toBe(false);
         expect(player().isPlaying).toBe(true);
@@ -181,8 +183,9 @@ describe('the sleep timer running out between two songs, through the real player
         expect(element().volume).toBe(0);
 
         advance(5_000);
+        const played = volumesAtPlay.length;
         await loads();
-        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(volumesAtPlay).toHaveLength(played);
         expect(paused).toBe(true);
         expect(player().isPlaying).toBe(false);
         expect(element().volume).toBe(0);
@@ -202,7 +205,7 @@ describe('the sleep timer running out between two songs, through the real player
         expect(player().isPlaying).toBe(true);
     });
 
-    it('pauses a podcast that starts again by itself after the stop, as when it falls back to its host, and keeps it silent', async () => {
+    it('keeps a podcast that falls back to its host after the stop from asking to play, and silent', async () => {
         render(<PlayerProvider><Probe /><LiveRadioPlayer /></PlayerProvider>);
         await act(async () => player().playMedia(episode));
         await loads();
@@ -216,8 +219,9 @@ describe('the sleep timer running out between two songs, through the real player
         await act(async () => { element().dispatchEvent(new Event('error')); });
         await flush();
         expect(element().getAttribute('src')).toBe('https://host.example.test/episode.mp3');
+        const played = volumesAtPlay.length;
         await loads();
-        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(volumesAtPlay).toHaveLength(played);
         expect(paused).toBe(true);
         expect(element().muted).toBe(true);
         expect(player().isPlaying).toBe(false);
@@ -247,10 +251,12 @@ describe('the sleep timer running out between two songs, through the real player
         expect(sleep().sleepTimer).toBeNull();
         expect(player().isPlaying).toBe(false);
 
+        const played = volumesAtPlay.length;
         await loads();
-        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(volumesAtPlay).toHaveLength(played);
         expect(paused).toBe(true);
         expect(player().isPlaying).toBe(false);
+        expect([element().volume, element().muted]).toEqual([0, true]);
     });
 
     it('takes the lock screen Pause and Stop during the fade, between songs, as a stop too', async () => {
@@ -277,21 +283,23 @@ describe('the sleep timer running out between two songs, through the real player
             act(() => press());
             expect([action, player().isPlaying]).toEqual([action, false]);
 
+            const played = volumesAtPlay.length;
             await loads();
-            expect([action, volumesAtPlay.at(-1), paused]).toEqual([action, 0, true]);
+            expect([action, volumesAtPlay.length, paused]).toEqual([action, played, true]);
             cleanup();
             vi.unstubAllGlobals();
             Reflect.deleteProperty(navigator, 'mediaSession');
         }
     });
 
-    it('stays paused and silent when the stream starts again by itself, until Play', async () => {
+    it('stays paused and silent when the stream attaches again, until Play', async () => {
         await timeRunsOutBetweenSongs();
+        const played = volumesAtPlay.length;
         await loads();
         expect(paused).toBe(true);
 
         await loads();
-        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(volumesAtPlay).toHaveLength(played);
         expect(paused).toBe(true);
         expect(player().isPlaying).toBe(false);
 
@@ -302,14 +310,15 @@ describe('the sleep timer running out between two songs, through the real player
         expect(player().isPlaying).toBe(true);
     });
 
-    it('keeps a timer picked during the stop when the stuck song then starts by itself, and plays at full volume on Play', async () => {
+    it('keeps a timer picked during the stop when the stuck song then loads, and plays at full volume on Play', async () => {
         await timeRunsOutBetweenSongs();
         expect(player().isPlaying).toBe(false);
 
         act(() => sleep().startSleepTimer(15));
         expect(element().volume).toBe(0);
+        const played = volumesAtPlay.length;
         await loads();
-        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(volumesAtPlay).toHaveLength(played);
         expect(paused).toBe(true);
         expect(player().isPlaying).toBe(false);
         expect(sleep().sleepTimer).toMatchObject({ kind: 'duration', minutes: 15 });

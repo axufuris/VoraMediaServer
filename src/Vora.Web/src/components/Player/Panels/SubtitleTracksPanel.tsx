@@ -38,16 +38,14 @@ function SubtitleRow({ id, label, hint, isSelected, onSelect }: {
         <button
             type="button"
             onClick={() => onSelect(id)}
-            className="flex w-full cursor-pointer items-center justify-between rounded-md p-3 text-left text-sm transition-colors"
-            style={{
-                background: isSelected ? 'var(--vora-accent-soft)' : 'var(--vora-bg-sunken)',
-                border: `1px solid ${isSelected ? 'var(--vora-accent-500)' : 'var(--vora-border-subtle)'}`,
-                color: 'var(--vora-text-primary)',
-            }}
+            aria-pressed={isSelected}
+            className={`vora-focus-fill flex w-full cursor-pointer items-center justify-between rounded-md border p-3 text-left text-sm text-[var(--vora-text-primary)] transition-colors ${isSelected
+                ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]'
+                : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)]'}`}
         >
             <span className="min-w-0 truncate">
                 {label}
-                {hint && <span className="ml-2 text-xs" style={mutedStyle}>{hint}</span>}
+                {hint && <span className="ml-2 text-xs opacity-70">{hint}</span>}
             </span>
             {isSelected && (
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="shrink-0">
@@ -97,8 +95,7 @@ export default function SubtitleTracksPanel({
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full vora-icon-button transition-colors"
-                        style={labelStyle}
+                        className="vora-icon-button vora-focus-fill inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)] transition-colors"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                     </button>
@@ -142,8 +139,7 @@ export default function SubtitleTracksPanel({
                             <button
                                 type="button"
                                 onClick={() => setIsFindingSubtitles(true)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors"
-                                style={{ color: 'var(--vora-accent-text)' }}
+                                className="vora-focus-fill -mx-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-xs font-semibold text-[var(--vora-accent-text)] transition-colors"
                             >
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />

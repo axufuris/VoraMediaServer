@@ -17,11 +17,13 @@ const mocks = vi.hoisted(() => ({
     setMinimized: vi.fn(),
     setFullscreen: vi.fn(),
     isPhone: false,
+    playIfWanted: vi.fn(),
+    startPassthrough: vi.fn(),
 }));
 
 vi.mock('../../api/Podcasts/podcastService', () => ({ podcastService: { saveEpisodeState: mocks.saveEpisodeState, resolveEpisodeAudio: mocks.resolveEpisodeAudio } }));
 vi.mock('../../api/Iptv/iptvClientService', () => ({ iptvClientService: { getPlaylists: () => Promise.resolve([]) } }));
-vi.mock('../../api/Iptv/passthroughService', () => ({ passthroughService: { startPassthrough: () => new Promise(() => { }) } }));
+vi.mock('../../api/Iptv/passthroughService', () => ({ passthroughService: { startPassthrough: mocks.startPassthrough } }));
 vi.mock('./useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshift: false, canRecord: false }) }));
 vi.mock('../../hooks/useIsPhone', () => ({ useIsPhone: () => mocks.isPhone }));
 vi.mock('../../contexts/usePlayer', () => ({
@@ -45,6 +47,7 @@ vi.mock('../../contexts/usePlayer', () => ({
         hasPrevious: false,
         setFullscreen: mocks.setFullscreen,
         isFullscreen: false,
+        playIfWanted: mocks.playIfWanted,
     }),
     usePlayerTime: () => ({ currentTime: 0, duration: 0 }),
 }));
@@ -80,6 +83,7 @@ beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => { });
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
     mocks.saveEpisodeState.mockResolvedValue(undefined);
+    mocks.startPassthrough.mockImplementation(() => new Promise(() => { }));
     mocks.video.current = document.createElement('video');
 });
 
@@ -94,6 +98,8 @@ afterEach(() => {
     mocks.resolveEpisodeAudio.mockReset();
     mocks.setMinimized.mockReset();
     mocks.setFullscreen.mockReset();
+    mocks.playIfWanted.mockReset();
+    mocks.startPassthrough.mockReset();
 });
 
 describe('LiveRadioPlayer podcast progress', () => {
@@ -214,8 +220,48 @@ describe('LiveRadioPlayer audio element', () => {
     });
 });
 
-describe('LiveRadioPlayer tuning in a station', () => {
+describe('LiveRadioPlayer starting the stream', () => {
     const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
+
+    it('leaves the element without autoplay and asks the player to start a song or an episode on its metadata, so a Pause made while it loaded holds', () => {
+        for (const media of [{ ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' }, episodeFrom('home')]) {
+            mocks.media = media;
+            const { unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+            const video = mocks.video.current;
+            if (!video) throw new Error('no video element');
+            expect([media.id, video.autoplay]).toEqual([media.id, false]);
+            expect(mocks.playIfWanted).not.toHaveBeenCalled();
+
+            video.dispatchEvent(new Event('loadedmetadata'));
+            expect(mocks.playIfWanted).toHaveBeenCalledExactlyOnceWith(video);
+            expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+            mocks.playIfWanted.mockReset();
+            unmount();
+        }
+    });
+
+    it('asks the player again when an episode falls back to its host, and on every station attach, never playing the element itself', async () => {
+        mocks.media = episodeFrom('home');
+        mocks.resolveEpisodeAudio.mockResolvedValue('https://host.example.test/garden-27.mp3');
+        const { unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+        const video = mocks.video.current;
+        if (!video) throw new Error('no video element');
+        video.dispatchEvent(new Event('error'));
+        await waitFor(() => expect(video.getAttribute('src')).toBe('https://host.example.test/garden-27.mp3'));
+        video.dispatchEvent(new Event('loadedmetadata'));
+        expect(mocks.playIfWanted).toHaveBeenCalledExactlyOnceWith(video);
+        unmount();
+
+        mocks.playIfWanted.mockReset();
+        mocks.startPassthrough.mockResolvedValue({ url: '/api/iptv/passthrough/kexp.mp3', streamType: 'audio' });
+        mocks.media = station;
+        const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+        await waitFor(() => expect(mocks.playIfWanted).toHaveBeenCalledOnce());
+        mocks.media = { ...station, streamUrl: 'https://example.test/kexp-2' };
+        rerender(<LiveRadioPlayer />);
+        await waitFor(() => expect(mocks.playIfWanted).toHaveBeenCalledTimes(2));
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    });
 
     it('stops waiting for a station paused while it tunes in, and waits again from Play', async () => {
         vi.useFakeTimers();
@@ -308,6 +354,7 @@ describe('LiveRadioPlayer mini bar', () => {
         const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
         const song: PlayableMedia = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' };
         const onPhone = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
+        mocks.isPhone = true;
 
         for (const media of [song, station, episodeFrom('home')]) {
             mocks.media = media;
@@ -360,13 +407,15 @@ describe('LiveRadioPlayer mini bar', () => {
                 mocks.setFullscreen.mockReset();
                 const { unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
-                const expand = screen.getAllByRole('button', { name: 'Expand player' });
+                const expand = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Expand player"]')];
                 const artwork = expand.find(inPhoneBar);
                 const chevron = expand.find(button => !inPhoneBar(button));
                 if (!artwork || !chevron) throw new Error('missing an Expand player button');
                 const stops = expand.filter(button => button.tabIndex >= 0 && (!isPhone || inPhoneBar(button)));
                 expect([isPhone, media.id, stops]).toEqual([isPhone, media.id, [isPhone ? artwork : chevron]]);
-                expect([isPhone, artwork.tabIndex]).toEqual([isPhone, isPhone ? 0 : -1]);
+                expect([isPhone, artwork.tabIndex, artwork.getAttribute('aria-hidden'), artwork.title]).toEqual([isPhone, isPhone ? 0 : -1, isPhone ? null : 'true', 'Expand player']);
+                const named = screen.getAllByRole('button', { name: 'Expand player' }).filter(button => !isPhone || inPhoneBar(button));
+                expect([isPhone, media.id, named]).toEqual([isPhone, media.id, [isPhone ? artwork : chevron]]);
 
                 await user.click(artwork);
                 if (media.playbackContextType === 'Music') expect(mocks.setFullscreen).toHaveBeenCalledWith(true);

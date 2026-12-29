@@ -201,8 +201,7 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        className="vora-icon-button inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full"
-                        style={{ color: 'var(--vora-text-muted)' }}
+                        className="vora-icon-button vora-focus-fill inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                     </button>

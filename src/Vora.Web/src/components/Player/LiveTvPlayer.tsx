@@ -36,7 +36,7 @@ import { liveStartRefusal } from '../../utils/liveStartError';
 
 export default function LiveTvPlayer() {
     const dialog = useDialog();
-    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, seek, skipForward, skipBackward } = usePlayer();
+    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, seek, skipForward, skipBackward, playIfWanted } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
     const timeshiftBar = useHeldSeek({ mediaKey: currentMedia?.id ?? '', currentTime, max: duration || 100, onSeek: seek });
@@ -181,7 +181,7 @@ export default function LiveTvPlayer() {
                 hls.attachMedia(video);
                 hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
                     if (isMounted) {
-                        video.play().catch(e => console.error(e));
+                        playIfWanted(video);
                         setIsVideoLoading(false);
                     }
                 });
@@ -190,7 +190,7 @@ export default function LiveTvPlayer() {
                 });
             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                 video.src = passthroughUrl;
-                video.play().catch(e => console.error(e));
+                playIfWanted(video);
                 setIsVideoLoading(false);
             }
         };
@@ -225,7 +225,7 @@ export default function LiveTvPlayer() {
 
                     hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
                         if (isMounted) {
-                            video.play().catch(e => console.error("Auto-play blocked:", e));
+                            playIfWanted(video);
                             setIsVideoLoading(false);
                         }
                     });
@@ -243,7 +243,7 @@ export default function LiveTvPlayer() {
                     });
                 } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                     video.src = finalUrl;
-                    video.play().catch(e => console.error(e));
+                    playIfWanted(video);
                     setIsVideoLoading(false);
                 }
             } catch (err) {
@@ -274,7 +274,7 @@ export default function LiveTvPlayer() {
                 timeshiftService.stopTimeshift(activeServer?.id).catch(() => { });
             }
         };
-    }, [currentMedia?.id, currentMedia?.streamUrl, videoRef, canTimeshift, dialog]);
+    }, [currentMedia?.id, currentMedia?.streamUrl, videoRef, canTimeshift, dialog, playIfWanted]);
 
     useEffect(() => {
         if (!canTimeshift || !currentMedia?.id) return;
@@ -461,7 +461,7 @@ export default function LiveTvPlayer() {
                 <video
                     key={currentMedia.sessionId || currentMedia.id}
                     ref={videoRef}
-                    autoPlay playsInline
+                    playsInline
                     onWaiting={() => setIsVideoLoading(true)}
                     onLoadedMetadata={e => setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight })}
                     onPlaying={e => { setIsVideoLoading(false); setPictureSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight }); }}
@@ -504,7 +504,7 @@ export default function LiveTvPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('prev')}
                                 title="Previous channel"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors"
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
@@ -515,7 +515,7 @@ export default function LiveTvPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
                                 title="Next channel"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors"
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                             </button>
@@ -536,7 +536,9 @@ export default function LiveTvPlayer() {
                     </div>
 
                     <div className="flex w-1/4 items-center justify-end gap-4 max-md:w-auto max-md:gap-1">
-                        <MaximizeButton onClick={() => setMinimized(false)} />
+                        <div className="contents max-md:hidden">
+                            <MaximizeButton onClick={() => setMinimized(false)} />
+                        </div>
                         <CloseButton onClick={closePlayer} />
                     </div>
                 </div>
@@ -557,8 +559,7 @@ export default function LiveTvPlayer() {
                             type="button"
                             onClick={closePlayer}
                             aria-label="Close player"
-                            className="vora-icon-button flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
-                            style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 16%, transparent)', color: 'var(--vora-text-primary)' }}
+                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
                         </button>
@@ -582,8 +583,7 @@ export default function LiveTvPlayer() {
                             onClick={() => setMinimized(true)}
                             aria-label="Minimize to mini-player"
                             title="Minimize to mini-player"
-                            className="vora-icon-button flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
-                            style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 16%, transparent)', color: 'var(--vora-text-primary)' }}
+                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
                         </button>
@@ -600,7 +600,7 @@ export default function LiveTvPlayer() {
                                     type="button"
                                     onClick={() => handleChannelChange('prev')}
                                     title="Previous channel"
-                                    className="cursor-pointer rounded-full p-2 vora-icon-button transition-colors"
+                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
                                 >
                                     <svg className="h-8 w-8 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                                 </button>
@@ -611,7 +611,7 @@ export default function LiveTvPlayer() {
                                     type="button"
                                     onClick={() => handleChannelChange('next')}
                                     title="Next channel"
-                                    className="cursor-pointer rounded-full p-2 vora-icon-button transition-colors"
+                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
                                 >
                                     <svg className="h-8 w-8 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                                 </button>
@@ -626,8 +626,7 @@ export default function LiveTvPlayer() {
                                         aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                                         aria-pressed={isFavorite}
                                         title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-                                        className="vora-icon-button inline-flex cursor-pointer items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-2.5 py-1.5 backdrop-blur-md transition-colors disabled:cursor-default"
-                                        style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 18%, transparent)', color: isFavorite ? 'var(--vora-accent-500)' : 'var(--vora-text-primary)' }}
+                                        className={`vora-icon-button vora-focus-fill inline-flex cursor-pointer items-center justify-center rounded-md border border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-2.5 py-1.5 backdrop-blur-md transition-colors disabled:cursor-default ${isFavorite ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
                                     >
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z" /></svg>
                                     </button>
@@ -648,8 +647,7 @@ export default function LiveTvPlayer() {
                                     <button
                                         type="button"
                                         onClick={() => setShowRecordModal(true)}
-                                        className="vora-icon-button inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors"
-                                        style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 18%, transparent)', color: 'var(--vora-text-primary)' }}
+                                        className="vora-icon-button vora-focus-fill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-3 py-1.5 text-xs font-semibold text-[var(--vora-text-primary)] backdrop-blur-md transition-colors"
                                     >
                                         <span className="h-2 w-2 rounded-full" style={{ background: 'var(--vora-danger-500)' }} />
                                         Record
@@ -660,11 +658,11 @@ export default function LiveTvPlayer() {
                                     <button
                                         type="button"
                                         onClick={toggleCc}
-                                        className="inline-flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1 text-xs font-bold transition-colors backdrop-blur-md"
-                                        style={ccEnabled
-                                            ? { background: 'var(--vora-accent-soft)', border: '1px solid var(--vora-accent-soft-hover)', color: 'var(--vora-accent-text)' }
-                                            : { background: 'color-mix(in srgb, var(--vora-bg-canvas) 72%, transparent)', border: '1px solid color-mix(in srgb, var(--vora-text-primary) 18%, transparent)', color: 'var(--vora-text-primary)' }
-                                        }
+                                        aria-pressed={ccEnabled}
+                                        title="Closed captions"
+                                        className={`vora-focus-fill inline-flex cursor-pointer items-center justify-center rounded-md border px-2.5 py-1 text-xs font-bold transition-colors backdrop-blur-md ${ccEnabled
+                                            ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)] underline decoration-2 underline-offset-4'
+                                            : 'border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] text-[var(--vora-text-primary)]'}`}
                                     >
                                         CC
                                     </button>
@@ -673,8 +671,7 @@ export default function LiveTvPlayer() {
                                 <button
                                     type="button"
                                     onClick={() => setShowOverlayGuide(true)}
-                                    className="vora-icon-button inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-3 py-1.5 text-sm font-semibold backdrop-blur-md transition-colors"
-                                    style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 18%, transparent)', color: 'var(--vora-text-primary)' }}
+                                    className="vora-icon-button vora-focus-fill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-3 py-1.5 text-sm font-semibold text-[var(--vora-text-primary)] backdrop-blur-md transition-colors"
                                 >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
                                     Guide
@@ -684,8 +681,8 @@ export default function LiveTvPlayer() {
                                     type="button"
                                     onClick={() => setShowInfo(!showInfo)}
                                     aria-label="Info"
-                                    className="cursor-pointer rounded-full p-2 vora-icon-button transition-colors"
-                                    style={{ color: showInfo ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}
+                                    aria-pressed={showInfo}
+                                    className={`vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors ${showInfo ? 'text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-primary)]'}`}
                                 >
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                                 </button>
@@ -748,7 +745,7 @@ export default function LiveTvPlayer() {
                             <button
                                 type="button"
                                 onClick={closeOverlayGuide}
-                                className="vora-pill absolute right-6 top-6 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold [@media(max-height:500px)]:right-2 [@media(max-height:500px)]:top-2"
+                                className="vora-pill vora-focus-fill absolute right-6 top-6 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold [@media(max-height:500px)]:right-2 [@media(max-height:500px)]:top-2"
                             >
                                 Close
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>

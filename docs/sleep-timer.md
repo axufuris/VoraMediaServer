@@ -28,8 +28,8 @@ It lives in `PlayerProvider` (`useSleepTimerState` in `contexts/useSleepTimer.ts
   - The chip and its moon don't shrink, so from tablet width up the title beside it truncates first.
   - When the chip goes away while it has focus, focus moves to the play button, so a remote is never left with nothing focused.
 - **The mini bar** shows a moon badge with the time alone or *End of track*, as the natives' mini bars do (`SleepTimerBadge`, `role="timer"`, not a control), tighter below `md`.
-  - On a phone the bar is what Android's and iOS's `NowPlayingBar` show: artwork and title, the badge, Play/Pause and Close. Previous and Next (track or station), the skips, the volume, *On air* and the Expand chevron are `max-md:hidden`, so a 360 px screen keeps room for the title; the artwork and title still open the player. The artwork is a button named *Expand player*, so a keyboard opens the player there too, and it takes the client's focus ring as artwork does. From tablet width up the chevron is the keyboard's way in and the artwork is left out of the tab order (`tabIndex={-1}` through `useIsPhone`), so there is one *Expand player* stop at each width; a click on the artwork still opens the player.
-  - The bar's buttons focus as a fill, never a ring, as on the now-playing screens: Previous and Next (track or station), the skips, mute, the chevron and Close take `vora-focus-fill` from `PlayerButtons`, and Play/Pause is a `vora-play-button`.
+  - On a phone the bar is what Android's and iOS's `NowPlayingBar` show: artwork and title, the badge, Play/Pause and Close. Previous and Next (track or station), the skips, the volume, *On air* and the Expand chevron are `max-md:hidden`, so a 360 px screen keeps room for the title; the artwork and title still open the player. The artwork is a button named and titled *Expand player*, so a keyboard opens the player there too, and it takes the client's focus ring as artwork does. From tablet width up the chevron is the keyboard's way in and the artwork is left out of the tab order and the accessibility tree (`tabIndex={-1}` and `aria-hidden` through `useIsPhone`), so there is one *Expand player* stop and name at each width; a click on the artwork still opens the player.
+  - The bar's buttons focus as a fill, never a ring, as on the now-playing screens: Previous and Next (track or station, inline buttons in `LiveRadioPlayer`) take `vora-focus-fill` themselves, the skips, mute, the chevron and Close take it from `PlayerButtons`, and Play/Pause is a `vora-play-button`.
 - **Counting down.** Labels count every second with whole seconds dropped, as the natives do: *29:59* once the first second has started, *0:00* in the last (`SleepTimeLeft`, a timeout to just past each whole second, never a poll). They read *Sleep in 0:00* through the fade.
 - **Focus.** The presets, Cancel, the chip and every now-playing pill fill with `accent-500` on focus, never a ring (`docs/frontend-client-ui.md`).
 
@@ -38,8 +38,8 @@ It lives in `PlayerProvider` (`useSleepTimerState` in `contexts/useSleepTimer.ts
 - **When the time is up it fades out over 10 seconds** (`SLEEP_FADE_MS`, as Android and iOS do; Roku pauses without a fade), set from the time elapsed so a throttled tab still ends on time, then pauses.
 - **Every stop ends in the same hold** (`holdStopped`):
   - The level stays at 0, and an element outside the Web Audio graph is also `muted`. It is muted only after `pause()`, and an element in the graph never is, since muting before the pause can drop Android Chrome's media notification.
-  - The player shows Play.
-  - Anything that starts by itself is paused again at once (`notifyPlaybackStarted` from the provider's `play` listener): a podcast falling back to its host's address and playing on `loadedmetadata`, a station tuning in.
+  - The player shows Play, so the listener no longer wants playback (below), and nothing the players start by themselves asks to play: the next song loading, a podcast falling back to its host's address, a station tuning in.
+  - A Play sent straight to the element during the hold, by a browser without a media session (none current), is paused again at once (`notifyPlaybackStarted` from the provider's `play` listener); Play on screen takes it back.
 - **Any start by the listener ends the hold** and plays at full volume (`takeBackPlayback`): Play, a song, an album, a station, the lock screen's Play. So do closing the player, a video and a reload.
 - **A new element, song or slider level takes the current level** (`applyOutputVolume`), and **Cancel** during the fade puts the volume back at once.
 
@@ -55,18 +55,19 @@ It lives in `PlayerProvider` (`useSleepTimerState` in `contexts/useSleepTimer.ts
 
 ## Loading, and Pause before anything plays
 
-- **The time runs out while the next song or a station is still loading.** It ends there, as on the natives: the loading element is paused and the hold starts, so the player shows Play, the song is paused the moment it starts by itself (a stream that tunes in twice included; nothing polls), and one press of Play plays it at full volume.
-- **Pause pressed while something is still loading** (a song, an episode, a station, a video or a Live TV channel) keeps it paused when it arrives.
-  - The element gives no `pause` event then, so Play shows at once (`showStopped`), and `togglePlayPause` sets `pausedBeforeStartRef` in `PlayerContext` while the stream hasn't arrived (`readyState` below `HAVE_FUTURE_DATA`; a start the browser blocked once the stream was there has nothing still to come).
-  - While it is set, the provider's `play` listener pauses the element again, with no change to the level or mute, every time it starts. That catches the players' own `play()`, which all come before the stream can play: on `loadedmetadata` or hls.js's `MANIFEST_PARSED` in `LiveRadioPlayer`, `WebVideoEngine` and `LiveTvPlayer`, or straight after setting the address. A station or channel that tunes in twice (its effect runs again when `useLivePermissions` turns the token's `canTimeshift` into the live one, and the second stream's `MANIFEST_PARSED` plays it) is paused again both times.
-  - The element's `autoPlay` never starts it: each new address lets the element autoplay again, but the player's own `play()` for that address comes before the stream has enough data to autoplay, and a `play()` (or `pause()`) turns that off until the next address, as the HTML spec has it.
-  - The element's `canplay` clears it, once the stream is there and those `play()` calls are behind it. So a later Play from outside the page plays: the browser's media controls, a media key, picture-in-picture or iOS's own full-screen player. Video and Live TV have no media session to send those through `togglePlayPause`.
-  - It is cleared by `takeBackPlayback` too, so by every play by the listener: Play, the lock screen's or an admin's Play, Next, Previous to an earlier song, a queue row, a new item, and Up Next's next episode, which comes through `playMedia`. Closing the player clears it too.
-  - If the time runs out while it is set, `stopPlayback` holds the stop like any other (`pausedBeforeStart`), rather than ending the timer as for music paused by hand, so the song stays paused and silent when it arrives and plays at full volume on Play.
-  - A start the browser blocked leaves the element paused with Pause showing, as before: the first press shows Play (setting the flag only if the stream hadn't arrived), the second plays.
+- **The players only start what the listener wants playing**, as ExoPlayer's `playWhenReady` does. `PlayerContext` keeps that wish beside `isPlaying` (`isPlayingRef`, set at once by `showPlaying`), and every player's own start goes through `playIfWanted(element)`, which calls `play()` only while it is set:
+  - `LiveRadioPlayer` on a song's or an episode's `loadedmetadata` (an episode falling back to its host's address included) and on each station attach (hls.js's `MANIFEST_PARSED`, native HLS, an audio stream);
+  - `WebVideoEngine` on a file, hls.js's `MANIFEST_PARSED` and native HLS's `loadedmetadata`, given `playIfWanted` by `GlobalVideoPlayer`;
+  - `LiveTvPlayer` on each channel attach, timeshift or passthrough.
+  - Neither element has `autoPlay`, so nothing starts without asking.
+- **What sets the wish**: Play (`togglePlayPause`), anything that starts an item (`startMedia`: a song, an album, Next, Previous, a queue row, music moving on by itself, a station, a channel, Up Next's next episode) and a `play` event that is not already overtaken by a pause (`video.paused` is checked), so a Play from outside the page plays and later attaches play too: the browser's media controls, a media key, picture-in-picture or iOS's own full-screen player.
+- **What clears it**: Pause, a `pause` event from an element still in the page (a removed one, the old `<video>` of a new session or channel, gives one too and is ignored), the sleep timer's stop, the end of an item, closing the player, and a start the browser blocked (`NotAllowedError`), which shows Play.
+- **A quality, audio or subtitle change and a stream restart** (`changeStreams`, `useStreamRecovery`) keep the wish as it was, so a paused film stays paused on its new stream.
+- **Pause pressed while something is still loading** (a song, an episode, a station, a video or a Live TV channel) shows Play at once (`showStopped`, as the element gives no `pause` event then) and keeps it paused when it arrives, however its data comes (a cached file or a preloaded song can jump from nothing to enough data at once) and however often its stream attaches (a station or channel attaches again when `useLivePermissions` turns the token's `canTimeshift` into the live one).
+  - If the time runs out then, the timer just ends, as for music paused by hand: nothing will start it, and Play plays it at full volume.
+- **The time runs out while the next song or a station is still loading.** It ends there, as on the natives: the loading element is paused and the hold starts, so the player shows Play, the song never asks to play when it arrives, and one press of Play plays it at full volume.
 - **A station paused while it is still tuning in** stops its 20-second *not responding* wait and its *Tuning in…* line, and starts both again when Play takes it back (`tuningRef` in `LiveRadioPlayer`, driven by `isPlaying`).
-- **A timer picked during the hold is kept**: the song still stays paused and silent if it starts by itself, and Play plays it at full volume with the new timer running.
-- **A hardware Play sent straight to the element** during the hold, by a browser without a media session (none current), is paused again like an automatic start, since the two can't be told apart; Play on screen takes it back. A Pause made while loading has no hold, so only the starts before `canplay` are paused again.
+- **A timer picked during the hold is kept**: the song still stays paused and silent when it arrives, and Play plays it at full volume with the new timer running.
 
 ## What ends a timer
 
@@ -93,7 +94,8 @@ It lives in `PlayerProvider` (`useSleepTimerState` in `contexts/useSleepTimer.ts
 
 ## Tests
 
-- `contexts/PlayerContext.sleepTimer.test.tsx` — the provider with a stand-in element: the fade, the hold, Pause while loading, what ends a timer, the remembered minutes, and the graph (a fake `AudioContext`: the sleep gain, waking a `suspended` or `interrupted` context, podcasts and stations left out).
+- `contexts/PlayerContext.sleepTimer.test.tsx` — the provider with a stand-in element: the fade, the hold, Pause while loading and `playIfWanted`, what ends a timer, the remembered minutes, and the graph (a fake `AudioContext`: the sleep gain, waking a `suspended` or `interrupted` context, podcasts and stations left out).
 - `contexts/PlayerContext.sleepTimer.betweenSongs.test.tsx` — the time running out between two songs, through the real player.
+- `components/Player/engine/WebVideoEngine.test.ts` — the engine asking `playIfWanted` and never calling `play()` itself.
 - `components/Player/NowPlayingFullscreen.test.tsx`, `PodcastNowPlaying.test.tsx`, `RadioNowPlaying.test.tsx` — the panel, the chip and focus.
-- `components/Player/LiveRadioPlayer.podcast.test.tsx` — the mini bar's badge, the phone bar's controls, its artwork opening the player from the keyboard, one *Expand player* stop at each width, the bar's focus fills and a station tuning in.
+- `components/Player/LiveRadioPlayer.podcast.test.tsx` — every start asking `playIfWanted`, no `autoPlay`, the mini bar's badge, the phone bar's controls, its artwork opening the player from the keyboard, one *Expand player* stop at each width, the bar's focus fills and a station tuning in.

@@ -38,14 +38,13 @@ interface Args {
     canEndAtTrackEnd: boolean;
     isRunning: () => boolean;
     wantsToPlay: () => boolean;
-    pausedBeforeStart: () => boolean;
     pause: () => void;
     markStopped: () => void;
     setLevel: (level: number, rampMs: number) => void;
     setSilenced: (silenced: boolean) => void;
 }
 
-export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsToPlay, pausedBeforeStart, pause, markStopped, setLevel, setSilenced }: Args) {
+export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsToPlay, pause, markStopped, setLevel, setSilenced }: Args) {
     const [sleepTimer, setSleepTimer] = useState<SleepTimer | null>(null);
     const [lastMinutes, setLastMinutes] = useState(() => sleepTimerStore.get());
     const stopsAtTrackEndRef = useRef(false);
@@ -104,10 +103,6 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
 
     const stopPlayback = useCallback(() => {
         stopFading();
-        if (pausedBeforeStart()) {
-            holdStopped();
-            return;
-        }
         if (!isRunning() && !wantsToPlay()) {
             cancel();
             return;
@@ -115,7 +110,7 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
         applyLevel(0);
         pause();
         holdStopped();
-    }, [stopFading, pausedBeforeStart, isRunning, wantsToPlay, cancel, applyLevel, pause, holdStopped]);
+    }, [stopFading, isRunning, wantsToPlay, cancel, applyLevel, pause, holdStopped]);
 
     const fadeOut = useCallback(() => {
         if (fadeRef.current !== null) return;

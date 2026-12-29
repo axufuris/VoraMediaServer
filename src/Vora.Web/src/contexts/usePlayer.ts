@@ -99,6 +99,7 @@ export interface PlayerContextType {
     radioLabel: string | null;
     startRadio: (seed: RadioSeed, label: string, items: PlayableMedia[]) => void;
     getAudioAnalyser: () => AnalyserNode | null;
+    playIfWanted: (element: HTMLMediaElement) => void;
 }
 
 export interface PlayerTimeContextType {

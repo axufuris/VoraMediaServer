@@ -114,7 +114,7 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
                                         {countdown.starting ? 'Starting…' : `Playing in ${Math.ceil(countdown.secondsLeft)}s`}
                                     </span>
                                     {!countdown.starting && onCancelAutoPlay && (
-                                        <button type="button" onClick={onCancelAutoPlay} className="vora-button-secondary cursor-pointer">
+                                        <button type="button" onClick={onCancelAutoPlay} className="vora-button-secondary vora-focus-fill cursor-pointer">
                                             Cancel
                                         </button>
                                     )}
@@ -144,8 +144,7 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
                 type="button"
                 onClick={onClose}
                 aria-label="Close up-next overlay"
-                className="vora-icon-button absolute right-12 top-8 z-50 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] backdrop-blur-md transition-colors max-md:right-4 max-md:top-4 max-md:h-10 max-md:w-10"
-                style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 16%, transparent)', color: 'var(--vora-text-primary)' }}
+                className="vora-icon-button vora-focus-fill absolute right-12 top-8 z-50 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:right-4 max-md:top-4 max-md:h-10 max-md:w-10"
             >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </button>

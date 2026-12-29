@@ -47,8 +47,7 @@ export default function LiveTvRecordModal({
                     <button
                         type="button"
                         onClick={onRecordEpisode}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold transition-colors"
-                        style={{ background: 'var(--vora-danger-500)', color: 'var(--vora-text-primary)' }}
+                        className="vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-500)] py-3 text-sm font-semibold text-[var(--vora-text-primary)] transition-colors"
                     >
                         <span className="h-2.5 w-2.5 rounded-full bg-current" />
                         Record this episode
@@ -78,7 +77,7 @@ export default function LiveTvRecordModal({
                     <button
                         type="button"
                         onClick={onRecordSeries}
-                        className="vora-button-primary w-full cursor-pointer"
+                        className="vora-button-primary vora-focus-fill w-full cursor-pointer"
                     >
                         Record series
                     </button>
@@ -86,7 +85,7 @@ export default function LiveTvRecordModal({
                     <button
                         type="button"
                         onClick={onCancel}
-                        className="vora-button-secondary mt-1 w-full cursor-pointer"
+                        className="vora-button-secondary vora-focus-fill mt-1 w-full cursor-pointer"
                     >
                         Cancel
                     </button>

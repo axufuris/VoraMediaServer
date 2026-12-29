@@ -340,6 +340,11 @@
     border-color: var(--vora-accent-soft-hover);
 }
 
+[data-vora-client] .vora-button-secondary[data-tone="accent"] {
+    color: var(--vora-accent-text);
+    border-color: var(--vora-accent-soft-hover);
+}
+
 [data-vora-client] .vora-input {
     background: var(--vora-bg-surface);
     border: 1px solid var(--vora-border-subtle);
@@ -619,6 +624,12 @@
     background: var(--vora-accent-500);
     border-color: var(--vora-accent-500);
     color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible,
+[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible {
+    background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
+    border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
 }
 
 [data-vora-client] .vora-split-pill-divider {

@@ -37,6 +37,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const dialog = useDialog();
     const [currentMedia, setCurrentMedia] = useState<PlayableMedia | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
+    const isPlayingRef = useRef(false);
+    const showPlaying = useCallback((playing: boolean) => {
+        isPlayingRef.current = playing;
+        setIsPlaying(playing);
+    }, []);
     const [isMinimized, setIsMinimized] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
@@ -65,22 +70,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 setCurrentTime(event.position);
                 setDuration(event.duration);
             } else if (event.type === 'paused') {
-                setIsPlaying(!event.paused);
+                showPlaying(!event.paused);
             } else if (event.type === 'ended') {
-                setIsPlaying(false);
+                showPlaying(false);
             }
         });
         return () => {
             detach();
             if (transportRef.current === transport) transportRef.current = null;
         };
-    }, []);
+    }, [showPlaying]);
 
     const currentMediaRef = useRef<PlayableMedia | null>(null);
     useEffect(() => { currentMediaRef.current = currentMedia; }, [currentMedia]);
-
-    const isPlayingRef = useRef(false);
-    useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
 
     const audioContextRef = useRef<AudioContext | null>(null);
     const audioSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
@@ -130,18 +132,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const pauseForSleep = useCallback(() => {
         videoRef.current?.pause();
     }, []);
-    const showStopped = useCallback(() => {
-        isPlayingRef.current = false;
-        setIsPlaying(false);
-    }, []);
-    const pausedBeforeStartRef = useRef(false);
-    const pausedBeforeStart = useCallback(() => pausedBeforeStartRef.current, []);
+    const showStopped = useCallback(() => showPlaying(false), [showPlaying]);
+    const playIfWanted = useCallback((element: HTMLMediaElement) => {
+        if (!isPlayingRef.current) return;
+        element.play().catch((error: DOMException) => {
+            if (error.name === 'NotAllowedError' && element === videoRef.current && element.paused) showPlaying(false);
+            else if (error.name !== 'AbortError') console.error('Auto-play blocked:', error);
+        });
+    }, [showPlaying]);
     const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, takeBackPlayback: releaseSleepStop, endForPause } = useSleepTimerState({
         active: takesSleepTimer(currentMedia?.playbackContextType),
         canEndAtTrackEnd: endsByItself(currentMedia?.playbackContextType),
         isRunning: isAudioRunning,
         wantsToPlay,
-        pausedBeforeStart,
         pause: pauseForSleep,
         markStopped: showStopped,
         setLevel: setSleepLevel,
@@ -324,7 +327,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, [ensureAudioContext]);
 
     const takeBackPlayback = useCallback((playbackContextType: string | undefined = currentMediaRef.current?.playbackContextType) => {
-        pausedBeforeStartRef.current = false;
         wakeAudioGraph(playbackContextType);
         releaseSleepStop();
     }, [wakeAudioGraph, releaseSleepStop]);
@@ -487,7 +489,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const nowPlaying = usesNowPlayingScreen(media);
         setIsMinimized(nowPlaying);
         if (!nowPlaying) setIsFullscreen(false);
-        setIsPlaying(true);
+        showPlaying(true);
 
         if (media.playbackContextType === 'Music' && media.id) {
             const preloaded = preloadedTrackUrlRef.current;
@@ -508,7 +510,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
 
         setCurrentMedia(media);
-    }, []);
+    }, [showPlaying]);
 
     const playMedia = useCallback((media: PlayableMedia) => {
         takeBackPlayback(media.playbackContextType);
@@ -554,19 +556,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
         const onDurationChange = () => setDuration(video.duration);
         const onPlay = () => {
-            if (pausedBeforeStartRef.current) {
-                video.pause();
-                showStopped();
-                return;
-            }
-            setIsPlaying(true);
+            if (video.paused) return;
+            showPlaying(true);
             notifyPlaybackStarted();
             wakeAudioGraph(currentMediaRef.current?.playbackContextType);
         };
-        const onCanPlay = () => { pausedBeforeStartRef.current = false; };
-        const onPause = () => setIsPlaying(false);
+        const onPause = () => {
+            if (video.isConnected) showPlaying(false);
+        };
         const onEnded = () => {
-            setIsPlaying(false);
+            showPlaying(false);
             const media = currentMediaRef.current;
             if (media?.playbackContextType !== 'Music') {
                 if (stopsAtTrackEndRef.current) cancelSleepTimer();
@@ -621,7 +620,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         video.addEventListener('loadedmetadata', onLoadedMetadata);
         video.addEventListener('durationchange', onDurationChange);
         video.addEventListener('play', onPlay);
-        video.addEventListener('canplay', onCanPlay);
         video.addEventListener('pause', onPause);
         video.addEventListener('ended', onEnded);
 
@@ -630,7 +628,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             video.removeEventListener('loadedmetadata', onLoadedMetadata);
             video.removeEventListener('durationchange', onDurationChange);
             video.removeEventListener('play', onPlay);
-            video.removeEventListener('canplay', onCanPlay);
             video.removeEventListener('pause', onPause);
             video.removeEventListener('ended', onEnded);
         };
@@ -638,7 +635,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // element re-mounts when it changes (e.g. a quality switch starts a new
         // session). Re-run so these listeners bind to the new element — otherwise
         // timeupdate/duration stop updating and the scrubber freezes at 0:00.
-    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay, cancelSleepTimer, stopsAtTrackEndRef, notifyPlaybackStarted, wakeAudioGraph, showStopped]);
+    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay, cancelSleepTimer, stopsAtTrackEndRef, notifyPlaybackStarted, wakeAudioGraph, showPlaying]);
 
     useEffect(() => {
         if (!sessionId) return;
@@ -673,11 +670,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (media?.playbackContextType === 'Music') {
             musicService.playbackStop(media.serverId).catch(() => { /* ignore */ });
         }
-        pausedBeforeStartRef.current = false;
         setCurrentMedia(null);
         setIsFullscreen(false);
         setSessionId(null);
-        setIsPlaying(false);
+        showPlaying(false);
         setQueue([]);
         setQueueIndex(0);
         queueRef.current = [];
@@ -691,7 +687,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 console.error("Failed to stop session remotely", error);
             }
         }
-    }, [sessionId, readPlayback, flushResume]);
+    }, [sessionId, readPlayback, flushResume, showPlaying]);
 
     const playQueue = useCallback((items: PlayableMedia[], startIndex = 0, startPosition?: number) => {
         if (items.length === 0) return;
@@ -900,9 +896,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             if (videoRef.current) {
                 videoRef.current.pause();
             }
-            setIsPlaying(false);
+            showPlaying(false);
         }
-    }, [takeBackPlayback]);
+    }, [takeBackPlayback, showPlaying]);
 
     const previousTrack = useCallback(() => {
         const q = queueRef.current;
@@ -963,7 +959,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
             setSessionId(res.sessionId);
             setCurrentMedia(newMedia);
-            setIsPlaying(true);
         } catch (e) {
             console.error("Failed to change streams", e);
             await dialog.alert("Failed to change streams.");
@@ -982,16 +977,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (isPlayingRef.current) {
             const wasRunning = isAudioRunning();
             video.pause();
-            if (!wasRunning) {
-                pausedBeforeStartRef.current = video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
-                showStopped();
-            }
+            showStopped();
             endForPause(wasRunning);
             return;
         }
         takeBackPlayback();
-        video.play();
-    }, [endForPause, takeBackPlayback, isAudioRunning, showStopped]);
+        showPlaying(true);
+        playIfWanted(video);
+    }, [endForPause, takeBackPlayback, isAudioRunning, showStopped, showPlaying, playIfWanted]);
 
     useSignalREvent<{ sessionId: string, command: string, message?: string }>(
         "StreamCommandReceived",
@@ -1115,6 +1108,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         radioLabel,
         startRadio,
         getAudioAnalyser,
+        playIfWanted,
     }), [
         currentMedia,
         isPlaying,
@@ -1149,6 +1143,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         radioLabel,
         startRadio,
         getAudioAnalyser,
+        playIfWanted,
     ]);
 
     const transportHost = useMemo<PlaybackTransportHost>(() => ({ attachTransport }), [attachTransport]);

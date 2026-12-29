@@ -56,7 +56,7 @@ export default function GuideProgramModal({
                     <button
                         type="button"
                         onClick={onPlay}
-                        className="vora-button-primary flex w-full cursor-pointer items-center justify-center gap-2"
+                        className="vora-button-primary vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2"
                     >
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
                         Play channel
@@ -67,7 +67,7 @@ export default function GuideProgramModal({
                             type="button"
                             onClick={onToggleReminder}
                             aria-pressed={reminderSet}
-                            className="vora-button-secondary flex w-full cursor-pointer items-center justify-center gap-2"
+                            className="vora-button-secondary vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2"
                         >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
                             {reminderSet ? 'Cancel reminder' : 'Remind me'}
@@ -79,8 +79,7 @@ export default function GuideProgramModal({
                             <button
                                 type="button"
                                 onClick={onRecordEpisode}
-                                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold transition-colors"
-                                style={{ background: 'var(--vora-danger-500)', color: 'var(--vora-text-primary)' }}
+                                className="vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-500)] py-3 text-sm font-semibold text-[var(--vora-text-primary)] transition-colors"
                             >
                                 <span className="h-2.5 w-2.5 rounded-full bg-current" />
                                 Record this episode
@@ -113,8 +112,8 @@ export default function GuideProgramModal({
                                     const retention = parseInt((document.getElementById('retention-select') as HTMLSelectElement).value, 10);
                                     onRecordSeries(retention);
                                 }}
-                                className="vora-button-secondary flex w-full cursor-pointer items-center justify-center gap-2"
-                                style={{ color: 'var(--vora-accent-text)', borderColor: 'var(--vora-accent-soft-hover)' }}
+                                data-tone="accent"
+                                className="vora-button-secondary vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2"
                             >
                                 Record series
                             </button>
@@ -124,7 +123,7 @@ export default function GuideProgramModal({
                     <button
                         type="button"
                         onClick={onCancel}
-                        className="vora-button-secondary mt-1 w-full cursor-pointer"
+                        className="vora-button-secondary vora-focus-fill mt-1 w-full cursor-pointer"
                     >
                         Cancel
                     </button>

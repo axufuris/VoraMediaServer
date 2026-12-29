@@ -44,6 +44,7 @@ function describeMediaError(code: number | undefined): string {
 export class WebVideoEngine implements PlaybackEngine {
     readonly kind = 'web';
     private readonly videoRef: RefObject<HTMLVideoElement | null>;
+    private readonly playIfWanted: (video: HTMLVideoElement) => void;
     private readonly events = new EngineEventHub();
     private stream: WebStream | null = null;
     private hls: Hls | null = null;
@@ -51,8 +52,9 @@ export class WebVideoEngine implements PlaybackEngine {
     private sideloadedTrack: HTMLTrackElement | null = null;
     private sideloadListeners: AbortController | null = null;
 
-    constructor(videoRef: RefObject<HTMLVideoElement | null>) {
+    constructor(videoRef: RefObject<HTMLVideoElement | null>, playIfWanted: (video: HTMLVideoElement) => void) {
         this.videoRef = videoRef;
+        this.playIfWanted = playIfWanted;
     }
 
     async load(source: EngineSource): Promise<void> {
@@ -87,9 +89,7 @@ export class WebVideoEngine implements PlaybackEngine {
                 instance.attachMedia(video);
                 this.hls = instance;
                 this.label = 'hls.js';
-                instance.on(HlsClass.Events.MANIFEST_PARSED, () => {
-                    video.play().catch(e => console.error('Auto-play blocked:', e));
-                });
+                instance.on(HlsClass.Events.MANIFEST_PARSED, () => this.playIfWanted(video));
 
                 // 410 is the server saying the segment is past the end of
                 // the file: the video ends there, so stop asking for it.
@@ -129,15 +129,13 @@ export class WebVideoEngine implements PlaybackEngine {
                 this.label = 'Native HLS';
                 this.reportElementErrors(stream);
                 video.src = streamUrl;
-                video.addEventListener('loadedmetadata', () => {
-                    video.play().catch(e => console.error('Auto-play blocked:', e));
-                });
+                video.addEventListener('loadedmetadata', () => this.playIfWanted(video), { signal: stream.listeners.signal });
             }
         } else {
             this.label = 'The browser, from the file';
             this.reportElementErrors(stream);
             video.src = streamUrl;
-            video.play().catch(e => console.error('Auto-play blocked:', e));
+            this.playIfWanted(video);
         }
     }
 

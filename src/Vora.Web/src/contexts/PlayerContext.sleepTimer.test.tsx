@@ -43,6 +43,7 @@ let mutedAtPause: boolean[] = [];
 const mount = () => {
     const rendered = renderHook(() => ({ player: usePlayer(), sleep: useSleepTimer() }), { wrapper });
     const video = document.createElement('video');
+    document.body.appendChild(video);
     rendered.result.current.player.videoRef.current = video;
     return { ...rendered, video };
 };
@@ -82,6 +83,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    document.querySelectorAll('video').forEach(video => video.remove());
     vi.useRealTimers();
     vi.restoreAllMocks();
 });
@@ -123,7 +125,7 @@ describe('the sleep timer', () => {
         expect(video.muted).toBe(false);
     });
 
-    it('keeps a start that reaches the element by itself after the stop paused and silent, such as a podcast falling back to its host, until Play', async () => {
+    it('pauses again a Play sent straight to the element during the stop, by a browser without a media session, and keeps it silent until Play', async () => {
         const { result, video } = await playTwoSongs();
         act(() => result.current.sleep.startSleepTimer(5));
         advance(5 * MINUTE + SLEEP_FADE_MS);
@@ -154,7 +156,7 @@ describe('the sleep timer', () => {
         expect(result.current.player.isPlaying).toBe(false);
     });
 
-    it('keeps a song, episode, station, film or channel paused when it arrives after one press of Pause while it loaded, until Play', async () => {
+    it('keeps a song, episode, station, film or channel paused when it arrives at once after one press of Pause while it loaded, until Play', async () => {
         for (const media of [track('1'), episode, station, film, channel]) {
             paused = true;
             pauses = 0;
@@ -165,20 +167,26 @@ describe('the sleep timer', () => {
             act(() => result.current.player.togglePlayPause());
             expect([media.id, result.current.player.isPlaying]).toEqual([media.id, false]);
 
-            paused = false;
-            act(() => { video.dispatchEvent(new Event('play')); });
-            expect([media.id, paused, result.current.player.isPlaying]).toEqual([media.id, true, false]);
+            Object.defineProperty(video, 'readyState', { configurable: true, get: () => HTMLMediaElement.HAVE_ENOUGH_DATA });
+            act(() => {
+                video.dispatchEvent(new Event('canplay'));
+                video.dispatchEvent(new Event('loadedmetadata'));
+                result.current.player.playIfWanted(video);
+            });
+            expect([media.id, vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length, paused, result.current.player.isPlaying]).toEqual([media.id, 0, true, false]);
             expect([video.volume, video.muted]).toEqual([1, false]);
 
             act(() => result.current.player.togglePlayPause());
+            expect([media.id, vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length, result.current.player.isPlaying]).toEqual([media.id, 1, true]);
             paused = false;
             act(() => { video.dispatchEvent(new Event('play')); });
-            expect([media.id, pauses, result.current.player.isPlaying]).toEqual([media.id, 2, true]);
+            expect([media.id, pauses, result.current.player.isPlaying]).toEqual([media.id, 1, true]);
+            vi.mocked(HTMLMediaElement.prototype.play).mockClear();
             unmount();
         }
     });
 
-    it('pauses every start that arrives after Pause before the stream can play, such as a station tuning in twice, so a later Play from the browser, a media key or picture-in-picture plays', async () => {
+    it('asks nothing of the element after Pause while loading, however often the stream attaches again, and plays a Play from a media key, the browser or picture-in-picture', async () => {
         for (const media of [film, channel, track('1'), episode, station]) {
             paused = true;
             pauses = 0;
@@ -186,21 +194,62 @@ describe('the sleep timer', () => {
             await act(async () => result.current.player.playMedia(media));
             act(() => result.current.player.togglePlayPause());
 
-            paused = false;
-            act(() => { video.dispatchEvent(new Event('play')); });
-            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 2, true, false]);
+            act(() => result.current.player.playIfWanted(video));
+            act(() => { video.dispatchEvent(new Event('canplay')); });
+            act(() => result.current.player.playIfWanted(video));
+            expect([media.id, vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length, paused, result.current.player.isPlaying]).toEqual([media.id, 0, true, false]);
 
             paused = false;
             act(() => { video.dispatchEvent(new Event('play')); });
-            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 3, true, false]);
+            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 1, false, true]);
             expect([video.volume, video.muted]).toEqual([1, false]);
 
-            act(() => { video.dispatchEvent(new Event('canplay')); });
-            paused = false;
-            act(() => { video.dispatchEvent(new Event('play')); });
-            expect([media.id, pauses, paused, result.current.player.isPlaying]).toEqual([media.id, 3, false, true]);
+            act(() => result.current.player.playIfWanted(video));
+            expect([media.id, vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length]).toEqual([media.id, 1]);
+            vi.mocked(HTMLMediaElement.prototype.play).mockClear();
             unmount();
         }
+    });
+
+    it('takes a Pause from the browser, a media key or picture-in-picture as the listener pausing, so a later attach stays paused', async () => {
+        const { result, video } = await play(film);
+        act(() => { video.pause(); });
+        expect(result.current.player.isPlaying).toBe(false);
+
+        act(() => result.current.player.playIfWanted(video));
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    });
+
+    it('ignores the pause a removed element gives, so a new session or channel on a new element still plays', async () => {
+        const { result, video } = await play(film);
+        video.remove();
+        act(() => { video.pause(); });
+        expect(result.current.player.isPlaying).toBe(true);
+
+        const next = document.createElement('video');
+        document.body.appendChild(next);
+        act(() => result.current.player.playIfWanted(next));
+        expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+    });
+
+    it('ignores a play event an earlier pause has already overtaken', async () => {
+        const { result, video } = await play(film);
+        act(() => result.current.player.togglePlayPause());
+        act(() => { video.dispatchEvent(new Event('play')); });
+        expect(result.current.player.isPlaying).toBe(false);
+    });
+
+    it('shows Play when the browser blocks a start it asked for', async () => {
+        const { result, video } = await play(film);
+        paused = true;
+        vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(() => Promise.reject(new DOMException('blocked', 'NotAllowedError')));
+        await act(async () => result.current.player.playIfWanted(video));
+        expect(result.current.player.isPlaying).toBe(false);
+
+        vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(() => Promise.resolve());
+        act(() => result.current.player.togglePlayPause());
+        expect(result.current.player.isPlaying).toBe(true);
+        expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
     });
 
     it('plays a later Play from the browser after Pause on a film whose start was blocked once it had loaded', async () => {
@@ -223,6 +272,8 @@ describe('the sleep timer', () => {
         act(() => result.current.player.togglePlayPause());
         await act(async () => result.current.player.nextTrack());
 
+        act(() => result.current.player.playIfWanted(video));
+        expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
         paused = false;
         act(() => { video.dispatchEvent(new Event('play')); });
         expect(result.current.player.isPlaying).toBe(true);
@@ -241,14 +292,13 @@ describe('the sleep timer', () => {
             act(() => result.current.player.previousTrack());
             expect([position, currentTime, result.current.player.queueIndex]).toEqual([position, 0, position > 0 ? 1 : 0]);
 
-            paused = false;
-            act(() => { video.dispatchEvent(new Event('play')); });
-            expect([position, paused, result.current.player.isPlaying]).toEqual([position, true, false]);
+            act(() => result.current.player.playIfWanted(video));
+            expect([position, vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length, paused, result.current.player.isPlaying]).toEqual([position, 0, true, false]);
             unmount();
         }
     });
 
-    it('holds the stop when the time runs out on a song Pause was pressed on while it loaded, so it stays paused and silent when it arrives', async () => {
+    it('ends the timer when the time runs out on a song Pause was pressed on while it loaded, as for a pause by hand: the song stays paused when it arrives and Play plays it at full volume', async () => {
         const { result, video } = mount();
         await act(async () => result.current.player.playQueue([track('1'), track('2')], 0));
         act(() => result.current.sleep.startSleepTimer(5));
@@ -258,16 +308,19 @@ describe('the sleep timer', () => {
 
         advance(5 * MINUTE);
         expect(result.current.sleep.sleepTimer).toBeNull();
-        expect(video.volume).toBe(0);
-        expect(video.muted).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
 
-        paused = false;
-        act(() => { video.dispatchEvent(new Event('play')); });
+        Object.defineProperty(video, 'readyState', { configurable: true, get: () => HTMLMediaElement.HAVE_ENOUGH_DATA });
+        act(() => {
+            video.dispatchEvent(new Event('canplay'));
+            result.current.player.playIfWanted(video);
+        });
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
         expect(paused).toBe(true);
         expect(result.current.player.isPlaying).toBe(false);
-        expect(video.volume).toBe(0);
 
         act(() => result.current.player.togglePlayPause());
+        expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
         expect(video.volume).toBe(1);
         expect(video.muted).toBe(false);
         paused = false;
@@ -350,7 +403,7 @@ describe('the sleep timer', () => {
         expect(video.volume).toBe(0);
     });
 
-    it('ends at once when the time runs out between two songs, as the natives do: shown paused, the next song paused when it starts, without polling', async () => {
+    it('ends at once when the time runs out between two songs, as the natives do: shown paused, the next song never asked to play, without polling', async () => {
         const { result, video } = await playTwoSongs();
         act(() => result.current.sleep.startSleepTimer(5));
         paused = true;
@@ -366,9 +419,9 @@ describe('the sleep timer', () => {
         expect(vi.getTimerCount()).toBe(0);
         expect(pauses).toBe(1);
 
-        paused = false;
-        act(() => { video.dispatchEvent(new Event('play')); });
-        expect(pauses).toBe(2);
+        act(() => result.current.player.playIfWanted(video));
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+        expect(pauses).toBe(1);
         expect(result.current.player.isPlaying).toBe(false);
         expect(video.volume).toBe(0);
         expect(video.muted).toBe(true);
@@ -405,7 +458,10 @@ describe('the sleep timer', () => {
             return mounted;
         };
 
-        const startsAgain = (video: HTMLVideoElement) => {
+        const startsAgain = (result: { current: { player: ReturnType<typeof usePlayer> } }, video: HTMLVideoElement) => {
+            const asked = vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
+            act(() => result.current.player.playIfWanted(video));
+            if (vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length === asked) return;
             paused = false;
             act(() => { video.dispatchEvent(new Event('play')); });
         };
@@ -422,7 +478,7 @@ describe('the sleep timer', () => {
                 expect([pick, result.current.sleep.sleepTimer]).toEqual([pick, null]);
                 expect([pick, video.volume, video.muted]).toEqual([pick, 1, false]);
 
-                startsAgain(video);
+                startsAgain(result, video);
                 expect([pick, pauses]).toEqual([pick, 1]);
                 expect([pick, result.current.player.isPlaying]).toEqual([pick, true]);
                 unmount();
@@ -449,7 +505,7 @@ describe('the sleep timer', () => {
             await act(async () => result.current.player.nextTrack());
             expect([video.volume, video.muted]).toEqual([0, true]);
 
-            startsAgain(video);
+            startsAgain(result, video);
             expect(paused).toBe(true);
             expect(result.current.player.isPlaying).toBe(false);
         });
@@ -459,8 +515,9 @@ describe('the sleep timer', () => {
             act(() => result.current.player.setVolume(0.7));
             expect(video.volume).toBe(0);
 
-            startsAgain(video);
-            expect(pauses).toBe(2);
+            startsAgain(result, video);
+            expect(pauses).toBe(1);
+            expect(paused).toBe(true);
             expect(video.volume).toBe(0);
 
             act(() => result.current.player.togglePlayPause());
@@ -473,7 +530,7 @@ describe('the sleep timer', () => {
             expect(video.volume).toBe(1);
             expect(video.muted).toBe(false);
 
-            startsAgain(video);
+            startsAgain(result, video);
             expect(pauses).toBe(1);
             expect(result.current.player.isPlaying).toBe(true);
             expect(video.volume).toBe(1);
@@ -487,11 +544,11 @@ describe('the sleep timer', () => {
             expect(result.current.player.isPlaying).toBe(false);
             expect(result.current.sleep.sleepTimer).toBeNull();
 
-            startsAgain(video);
+            startsAgain(result, video);
             expect(result.current.player.isPlaying).toBe(false);
 
             act(() => result.current.player.togglePlayPause());
-            startsAgain(video);
+            startsAgain(result, video);
             expect(result.current.player.isPlaying).toBe(true);
             expect(video.volume).toBe(1);
         });
@@ -501,7 +558,7 @@ describe('the sleep timer', () => {
             await act(async () => result.current.player.playQueue([track('9')], 0));
             expect(result.current.sleep.sleepTimer).toBeNull();
 
-            startsAgain(video);
+            startsAgain(result, video);
             expect(pauses).toBe(1);
             expect(result.current.player.currentMedia?.id).toBe('9');
             expect(result.current.player.isPlaying).toBe(true);
@@ -970,6 +1027,7 @@ describe('the sleep timer in the Web Audio graph', () => {
             expect(player().isPlaying).toBe(false);
             expect(await resumedBy(() => player().togglePlayPause())).toBeGreaterThan(0);
 
+            paused = false;
             expect(await resumedBy(() => mounted.video.dispatchEvent(new Event('play')))).toBeGreaterThan(0);
 
             act(() => player().togglePlayPause());

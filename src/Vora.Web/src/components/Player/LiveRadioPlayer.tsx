@@ -29,7 +29,7 @@ const sameAddress = (a: string, b: string): boolean => {
 };
 
 export default function LiveRadioPlayer() {
-    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen } = usePlayer();
+    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen, playIfWanted } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
     const isPhone = useIsPhone();
@@ -97,7 +97,7 @@ export default function LiveRadioPlayer() {
                         console.warn("Failed to seek to saved position", e);
                     }
                 }
-                video.play().catch(e => console.error(e));
+                playIfWanted(video);
             };
             let started = false;
             const onPlaying = () => {
@@ -211,7 +211,7 @@ export default function LiveRadioPlayer() {
 
             if (streamType === 'audio') {
                 video.src = streamUrl;
-                video.play().catch(e => console.error(e));
+                playIfWanted(video);
                 const onPlaying = () => { setIsLoading(false); video.removeEventListener('playing', onPlaying); };
                 video.addEventListener('playing', onPlaying);
                 return;
@@ -226,7 +226,7 @@ export default function LiveRadioPlayer() {
                 hls.attachMedia(video);
                 hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
                     if (isMounted) {
-                        video.play().catch(e => console.error(e));
+                        playIfWanted(video);
                         setIsLoading(false);
                     }
                 });
@@ -235,7 +235,7 @@ export default function LiveRadioPlayer() {
                 });
             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                 video.src = streamUrl;
-                video.play().catch(e => console.error(e));
+                playIfWanted(video);
                 setIsLoading(false);
             }
         };
@@ -266,7 +266,7 @@ export default function LiveRadioPlayer() {
                     hls.attachMedia(video);
                     hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
                         if (isMounted) {
-                            video.play().catch(e => console.error(e));
+                            playIfWanted(video);
                             setIsLoading(false);
                         }
                     });
@@ -275,7 +275,7 @@ export default function LiveRadioPlayer() {
                     });
                 } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                     video.src = finalUrl;
-                    video.play().catch(e => console.error(e));
+                    playIfWanted(video);
                     setIsLoading(false);
                 }
             } catch (err) {
@@ -307,7 +307,7 @@ export default function LiveRadioPlayer() {
                 timeshiftService.stopTimeshift(activeServer?.id).catch(() => { });
             }
         };
-    }, [currentMedia?.id, currentMedia?.serverId, videoRef, canTimeshift, isAudioOnDemand, isPodcast, currentMedia?.streamUrl, currentMedia?.startPosition]);
+    }, [currentMedia?.id, currentMedia?.serverId, videoRef, canTimeshift, isAudioOnDemand, isPodcast, currentMedia?.streamUrl, currentMedia?.startPosition, playIfWanted]);
 
     useEffect(() => {
         if (isPlaying) tuningRef.current?.resume();
@@ -428,7 +428,7 @@ export default function LiveRadioPlayer() {
                 Through it, an episode from another site plays in silence
                 (no CORS, so the browser hands the graph zeros), so going
                 between music and anything else gets a new element. */}
-            <video key={isMusic ? 'music' : 'audio'} ref={videoRef} autoPlay playsInline className="hidden" />
+            <video key={isMusic ? 'music' : 'audio'} ref={videoRef} playsInline className="hidden" />
 
             {!hiddenForFullscreen && (showBar ? (
                 <div className="flex h-full w-full items-center justify-between px-6 max-md:gap-2 max-md:px-3">
@@ -438,7 +438,8 @@ export default function LiveRadioPlayer() {
                             className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md p-0 transition-all hover:ring-2 max-md:h-12 max-md:w-12"
                             onClick={expandPlayer}
                             tabIndex={isPhone ? undefined : -1}
-                            title={isMusic ? 'Open Now Playing' : 'Expand player'}
+                            aria-hidden={isPhone ? undefined : true}
+                            title="Expand player"
                             aria-label="Expand player"
                             style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}
                         >
