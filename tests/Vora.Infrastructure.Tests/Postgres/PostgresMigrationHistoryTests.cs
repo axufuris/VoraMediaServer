@@ -2756,11 +2756,17 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
             (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("CanUseDiscover").And.NotContain("CanUseReleaseCalendar");
             (await ColumnsAsync(before, "AccessTemplates", cancellationToken)).Should().NotContain("CanUseDiscover").And.NotContain("CanUseReleaseCalendar");
+            (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().NotContain("StateChangedAt");
+            (await ColumnsAsync(before, "PreservedUserMediaData", cancellationToken)).Should().NotContain("StateChangedAt");
+            (await TablesAsync(before, cancellationToken)).Should().Contain("WebhookConfigs").And.NotContain("ApiKeys").And.NotContain("OutgoingWebhooks");
         }
 
         await legacy.MigrateAsync(cancellationToken);
 
         await using var after = legacy.NewContext();
+        (await ColumnsAsync(after, "UserMediaStates", cancellationToken)).Should().Contain("StateChangedAt");
+        (await ColumnsAsync(after, "PreservedUserMediaData", cancellationToken)).Should().Contain("StateChangedAt");
+        (await TablesAsync(after, cancellationToken)).Should().Contain("ApiKeys").And.Contain("OutgoingWebhooks").And.NotContain("WebhookConfigs");
         var user = await after.Users.AsNoTracking().SingleAsync(u => u.Id == userId, cancellationToken);
         user.CanUseDiscover.Should().BeTrue();
         user.CanUseReleaseCalendar.Should().BeTrue();
@@ -2882,5 +2888,73 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             await again.Database.ExecuteSqlRawAsync("DELETE FROM \"UserProfiles\" WHERE \"Id\" = {0}", [profileId], cancellationToken);
             (await again.ApiKeys.AsNoTracking().CountAsync(cancellationToken)).Should().Be(0);
         }
+    }
+
+    [Fact]
+    public async Task A_database_with_api_keys_keeps_its_watch_states_with_no_change_by_hand_recorded()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var stateId = Guid.NewGuid();
+        await legacy.BuildApiKeysStateAsync(async db =>
+        {
+            var user = new User { Email = "sam@example.test", DisplayName = "Sam" };
+            var profile = new UserProfile { Name = "Sam", UserId = user.Id };
+            var library = new MediaLibrary { Name = "Movies", Type = LibraryType.Movie, FolderPaths = ["/movies"] };
+            var movie = new Movie { Title = "Arrival", LibraryId = library.Id };
+            db.AddRange(user, profile, library, movie);
+            db.UserMediaStates.Add(new UserMediaState { Id = stateId, ProfileId = profile.Id, MediaItemId = movie.Id, IsPlayed = true });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().NotContain("StateChangedAt");
+            (await ColumnsAsync(before, "PreservedUserMediaData", cancellationToken)).Should().NotContain("StateChangedAt");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var after = legacy.NewContext();
+        (await ColumnsAsync(after, "UserMediaStates", cancellationToken)).Should().Contain("StateChangedAt");
+        (await ColumnsAsync(after, "PreservedUserMediaData", cancellationToken)).Should().Contain("StateChangedAt");
+        var state = await after.UserMediaStates.AsNoTracking().SingleAsync(s => s.Id == stateId, cancellationToken);
+        state.IsPlayed.Should().BeTrue();
+        state.StateChangedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_database_with_the_hand_change_stamp_keeps_its_trashed_titles_watch_states_with_no_change_by_hand_recorded()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var archiveId = Guid.NewGuid();
+        var lastPlayedAt = new DateTime(2026, 12, 20, 21, 4, 0, DateTimeKind.Utc);
+        await legacy.BuildStateChangedAtStateAsync(async db =>
+        {
+            var user = new User { Email = "sam@example.test", DisplayName = "Sam" };
+            var profile = new UserProfile { Name = "Sam", UserId = user.Id };
+            db.AddRange(user, profile);
+            db.PreservedUserMediaData.Add(new PreservedUserMediaData { Id = archiveId, ProfileId = profile.Id, ContentKey = "tmdb:movie:329865", HasState = true, IsPlayed = true, ResumePositionSeconds = 0, LastPlayedAt = lastPlayedAt });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await ColumnsAsync(before, "PreservedUserMediaData", cancellationToken)).Should().NotContain("StateChangedAt");
+            (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().Contain("StateChangedAt");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using var after = legacy.NewContext();
+        var archive = await after.PreservedUserMediaData.AsNoTracking().SingleAsync(p => p.Id == archiveId, cancellationToken);
+        archive.IsPlayed.Should().BeTrue();
+        archive.LastPlayedAt.Should().Be(lastPlayedAt);
+        archive.StateChangedAt.Should().BeNull();
     }
 }

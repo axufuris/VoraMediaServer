@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
+using Vora.Application.Integrations;
 using Vora.Application.LibraryMigration.ViewModels;
+using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -17,6 +19,8 @@ public interface ILibraryMigrationJobRunner
 
 public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
 {
+    public const int ImportedStatesClearedAtOnce = 1000;
+
     private static readonly TimeSpan CompletedJobRetention = TimeSpan.FromHours(1);
     private static readonly TimeSpan MaxJobAge = TimeSpan.FromHours(24);
 
@@ -323,7 +327,17 @@ public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
                 .OfType<Guid>()
                 .Where(id => !watchedOnPlex.Contains(id))
                 .ToList();
-            watchCleared = await repository.ClearImportedWatchStatesAsync(mapping.ProfileId, unwatchedOnPlex);
+            var playbackWebhooks = scopedServices.GetService<IPlaybackWebhooks>();
+            var announcements = scopedServices.GetRequiredService<IPlaybackAnnouncementGate>();
+            foreach (var chunk in unwatchedOnPlex.Distinct().Chunk(ImportedStatesClearedAtOnce))
+            {
+                watchCleared += await announcements.ForEveryDeviceAsync(async () =>
+                {
+                    var cleared = await repository.ClearImportedWatchStatesAsync(mapping.ProfileId, chunk);
+                    if (cleared.EndedSessionIds.Count > 0 && playbackWebhooks != null) await playbackWebhooks.StoppedAsync(cleared.EndedSessionIds);
+                    return cleared.Cleared;
+                });
+            }
             if (watchCleared > 0)
             {
                 _logger.LogInformation("Library import job {JobId}: {Count} title(s) an earlier import marked watched are unwatched on Plex now and were cleared.", jobId, watchCleared);

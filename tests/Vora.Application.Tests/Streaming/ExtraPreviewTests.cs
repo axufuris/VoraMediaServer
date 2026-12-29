@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.Results;
 using Vora.Application.Devices;
+using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
@@ -23,6 +24,7 @@ public class ExtraPreviewTests
     private readonly IBestPathDecisionManager _decisions = Substitute.For<IBestPathDecisionManager>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
     private readonly IMediaAnalyzerService _analyzer = Substitute.For<IMediaAnalyzerService>();
     private readonly Guid _mediaId = Guid.NewGuid();
     private readonly Guid _extraId = Guid.NewGuid();
@@ -43,7 +45,7 @@ public class ExtraPreviewTests
     private void Decide(StreamStrategy strategy) =>
         _decisions.DetermineBestPathAsync(default!, default!, default, default!).ReturnsForAnyArgs(new StreamDecisionDto { Strategy = strategy });
 
-    private StreamManager Manager() => new(
+    private StreamManager Manager(IPlaybackWebhooks? webhooks = null) => new(
         _repository,
         _decisions,
         _settings,
@@ -55,7 +57,9 @@ public class ExtraPreviewTests
         _analyzer,
         Substitute.For<IHardwareCapabilityService>(),
         Substitute.For<IWatchlistManager>(),
-        Substitute.For<IPartResolutionManager>());
+        Substitute.For<IPartResolutionManager>(),
+        _announcements,
+        playbackWebhooks: webhooks);
 
     [Fact]
     public async Task A_preview_leaves_the_devices_other_streams_playing()
@@ -105,6 +109,32 @@ public class ExtraPreviewTests
     }
 
     [Fact]
+    public async Task An_extra_opened_in_the_player_announces_the_video_it_ended()
+    {
+        var webhooks = Substitute.For<IPlaybackWebhooks>();
+        var movie = Guid.NewGuid();
+        _repository.EndActiveSessionsForDeviceAsync(_device.Id).Returns([movie]);
+
+        await Manager(webhooks).StartExtraSessionAsync(_extraId, DeviceId, Guid.NewGuid(), Guid.NewGuid(), 0);
+
+        await webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { movie })));
+        await webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>(), Arg.Any<DateTime?>());
+    }
+
+    [Fact]
+    public async Task Stopping_a_title_that_had_already_ended_announces_nothing()
+    {
+        var webhooks = Substitute.For<IPlaybackWebhooks>();
+        var session = new StreamSession { MediaItemId = _mediaId, UserProfileId = Guid.NewGuid() };
+        _repository.GetSessionAsync(session.Id).Returns(session);
+        _repository.StopVideoSessionAsync(session.Id).Returns(false);
+
+        await Manager(webhooks).StopSessionAsync(session.Id);
+
+        await webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+    }
+
+    [Fact]
     public async Task Stopping_an_extra_forgets_it_rather_than_keeping_it_as_a_play()
     {
         var session = new StreamSession { MediaItemId = _mediaId, ExtraId = _extraId, UserProfileId = Guid.NewGuid() };
@@ -113,7 +143,7 @@ public class ExtraPreviewTests
         await Manager().StopSessionAsync(session.Id);
 
         await _repository.Received(1).DeleteSessionAsync(session.Id);
-        await _repository.DidNotReceive().UpdateSessionAsync(Arg.Any<StreamSession>());
+        await _repository.DidNotReceive().StopVideoSessionAsync(Arg.Any<Guid>());
         await _notifier.DidNotReceive().NotifyUserMediaStateUpdatedAsync(Arg.Any<Guid>());
     }
 
@@ -123,11 +153,11 @@ public class ExtraPreviewTests
         var profileId = Guid.NewGuid();
         var session = new StreamSession { MediaItemId = _mediaId, UserProfileId = profileId };
         _repository.GetSessionAsync(session.Id).Returns(session);
+        _repository.StopVideoSessionAsync(session.Id).Returns(true);
 
         await Manager().StopSessionAsync(session.Id);
 
-        session.EndedAt.Should().NotBeNull();
-        await _repository.Received(1).UpdateSessionAsync(session);
+        await _repository.Received(1).StopVideoSessionAsync(session.Id);
         await _repository.DidNotReceive().DeleteSessionAsync(Arg.Any<Guid>());
         await _notifier.Received(1).NotifyUserMediaStateUpdatedAsync(profileId);
     }

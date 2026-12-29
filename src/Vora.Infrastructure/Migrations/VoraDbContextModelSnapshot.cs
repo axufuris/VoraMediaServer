@@ -4757,6 +4757,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<double>("ResumePositionSeconds")
                         .HasColumnType("double precision");
 
+                    b.Property<DateTime?>("StateChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ContentKey");
@@ -5209,6 +5212,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<double>("ResumePositionSeconds")
                         .HasColumnType("double precision");
+
+                    b.Property<DateTime?>("StateChangedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 

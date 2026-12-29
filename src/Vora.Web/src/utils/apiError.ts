@@ -29,6 +29,10 @@ export function errorDetail(error: unknown, fallback: string): string {
     return reason ? `${fallback}: ${reason}` : fallback;
 }
 
+export function isNotFound(error: Error): boolean {
+    return axios.isAxiosError(error) && error.response?.status === 404;
+}
+
 export function isMissingOrForbidden(error: unknown): boolean {
     if (!axios.isAxiosError(error)) return false;
     const status = error.response?.status;

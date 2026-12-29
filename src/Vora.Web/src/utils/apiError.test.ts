@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { errorDetail, isMissingOrForbidden, resolveReason } from './apiError';
+import { errorDetail, isMissingOrForbidden, isNotFound, resolveReason } from './apiError';
 
 // Adding a collection poster by URL failed with a fixed "Failed to add URL"
 // while the server had answered 400 with the exact reason in ProblemDetails.
@@ -87,5 +87,18 @@ describe('telling a missing page from a failed one', () => {
     it('treats a request that never got an answer as a failure', () => {
         expect(isMissingOrForbidden(new AxiosError('Network Error', 'ERR_NETWORK'))).toBe(false);
         expect(isMissingOrForbidden(new Error('boom'))).toBe(false);
+    });
+});
+
+describe('telling a stream that has already gone from a failed stop', () => {
+    it('treats only a 404 as gone', () => {
+        expect(isNotFound(problem({ title: 'Not found' }, 404))).toBe(true);
+        expect(isNotFound(problem({ title: 'Forbidden' }, 403))).toBe(false);
+        expect(isNotFound(problem({ title: 'Internal server error' }, 500))).toBe(false);
+    });
+
+    it('treats an error with no answer as a failure', () => {
+        expect(isNotFound(new AxiosError('Network Error', 'ERR_NETWORK'))).toBe(false);
+        expect(isNotFound(new Error('boom'))).toBe(false);
     });
 });

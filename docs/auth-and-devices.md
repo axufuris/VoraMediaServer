@@ -199,7 +199,7 @@ Every authenticated request goes through `Vora.Api/Middleware/DeviceTrackingMidd
 Per-profile ratings + watch-state don't die with a purged media item. When an item is permanently removed (Media Trash auto-purge or manual `DELETE /media/trash/{id}` — see `docs/scanning-and-tasks.md`), each profile's rating and watch-state is first archived into the `PreservedUserMediaData` table, keyed by a **content identity** rather than the item's `MediaItem.Id`:
 
 - `ContentIdentity.Compute` (`Vora.Application/Media/ContentIdentity.cs`) builds a stable key from external ids — movies/shows as `type:tmdb|imdb|tvdb:<id>`, episodes as `episode:<series id>:<season>:<episode>`.
-- When the same content is later re-added (a different `MediaItem.Id`, same content key), the archived rating + watch-state is restored to each profile.
+- When the same content is later re-added (a different `MediaItem.Id`, same content key), the archived rating + watch-state is restored to each profile. Where two watch-states meet (a second copy archived into the same key, or an archive restored over a state already there) the one changed last wins whole, a change counting from the later of its last play (`LastPlayedAt`) and its last change by hand (`StateChangedAt`): a copy marked watched or hidden after the other copy's last play keeps its mark, and a play after the mark keeps the play.
 
 This is why removal is non-destructive to user data even though the row's GUID changes on re-add. The table schema is in `docs/database.md`.
 

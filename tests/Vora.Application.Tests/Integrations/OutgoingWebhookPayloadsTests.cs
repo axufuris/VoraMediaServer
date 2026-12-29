@@ -124,13 +124,40 @@ public class OutgoingWebhookPayloadsTests
     [Theory]
     [InlineData("*bold* _it_ ~~gone~~", "\\*bold\\* \\_it\\_ \\~\\~gone\\~\\~")]
     [InlineData("`code` || spoiler ||", "\\`code\\` \\|\\| spoiler \\|\\|")]
-    [InlineData("> quote [link](https://x.test) # head", "\\> quote \\[link\\]\\(https://x.test\\) \\# head")]
+    [InlineData("> quote [link](https://x.test) # head", "\\> quote \\[link\\]\\(https:\u200B//x.test\\) \\# head")]
     [InlineData("- a list - not here", "\\- a list - not here")]
     [InlineData("back\\slash", "back\\\\slash")]
     [InlineData("two\nlines", "two lines")]
+    [InlineData("<@123456789> <#42> <t:1767225600:R> <:vora:9>", "\\<@123456789\\> \\<\\#42\\> \\<t:1767225600:R\\> \\<:vora:9\\>")]
+    [InlineData("1. first", "1\\. first")]
+    [InlineData("Season 1. Part 2", "Season 1. Part 2")]
+    [InlineData("1.8.0", "1.8.0")]
+    [InlineData("2001.", "2001\\.")]
     public void Discord_text_escapes_every_markdown_character(string raw, string escaped)
     {
         DiscordText.Escape(raw).Should().Be(escaped);
+    }
+
+    [Theory]
+    [InlineData("https://evil.example/x", "https:\u200B//evil.example/x")]
+    [InlineData("HTTP://EVIL.EXAMPLE", "HTTP:\u200B//EVIL.EXAMPLE")]
+    [InlineData("steam://run/1", "steam:\u200B//run/1")]
+    [InlineData("see www.evil.example now", "see www\u200B.evil.example now")]
+    [InlineData("WWW.evil.example", "WWW\u200B.evil.example")]
+    [InlineData("<https://evil.example>", "\\<https:\u200B//evil.example\\>")]
+    [InlineData("Time: 10:30 // www", "Time: 10:30 // www")]
+    public void Discord_text_never_turns_into_a_link(string raw, string escaped)
+    {
+        DiscordText.Escape(raw).Should().Be(escaped);
+    }
+
+    [Fact]
+    public void A_login_that_is_an_address_shows_as_text_in_discord()
+    {
+        var (_, description) = OutgoingWebhookPayloads.Describe(Envelope(OutgoingWebhookEvents.SignInFailed, new SignInFailedData("https://evil.example/x", "203.0.113.4")));
+
+        description.Should().Be("A sign-in as https:\u200B//evil.example/x from 203.0.113.4 failed.");
+        description.Should().NotContain("://");
     }
 
     [Fact]
@@ -143,7 +170,7 @@ public class OutgoingWebhookPayloadsTests
         var (_, playing) = OutgoingWebhookPayloads.Describe(Envelope(OutgoingWebhookEvents.PlaybackStarted, play, media));
         var (_, requested) = OutgoingWebhookPayloads.Describe(Envelope(OutgoingWebhookEvents.RequestCreated, request));
 
-        playing.Should().Be("\\_Andy\\_ · \\[B99\\]\\(https://evil.test\\) S01E01 · \\*Pilot\\* on \\`Shield\\`");
+        playing.Should().Be("\\_Andy\\_ · \\[B99\\]\\(https:\u200B//evil.test\\) S01E01 · \\*Pilot\\* on \\`Shield\\`");
         requested.Should().Be("\\*\\*Jake\\*\\*, \\> Amy requested \\~\\~Dune\\~\\~.");
     }
 

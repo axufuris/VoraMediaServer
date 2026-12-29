@@ -109,7 +109,7 @@ public static class ServiceRegistrationExtensions
         builder.Services.AddVoraJsonOptions();
         builder.Services.AddVoraRateLimiting();
         builder.Services.AddVoraHealthChecks();
-        builder.Services.AddProblemDetails();
+        builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = Vora.Api.Endpoints.PublicApiProblems.AddError);
         builder.Services.AddExceptionHandler<VoraGlobalExceptionHandler>();
         builder.Services.AddVoraResponseCompression();
         return builder;
@@ -489,6 +489,9 @@ public static class ServiceRegistrationExtensions
             });
             options.DocInclusionPredicate(Vora.Api.Endpoints.PublicApiDescription.Includes);
             options.DocumentFilter<Vora.Api.Endpoints.PublicApiDescription.SecurityFilter>();
+            options.OperationFilter<Vora.Api.Endpoints.PublicApiDescription.MediaTypeQueryFilter>();
+            options.OperationFilter<Vora.Api.Endpoints.OptionalJsonBodyFilter>();
+            options.SchemaFilter<Vora.Api.Endpoints.PublicApiDescription.TmdbIdSchemaFilter>();
             options.CustomOperationIds(SwaggerOperationIds.Build);
             options.SupportNonNullableReferenceTypes();
             options.UseAllOfToExtendReferenceSchemas();
@@ -689,6 +692,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Integrations.IPublicApiManager, Vora.Application.Integrations.PublicApiManager>();
         services.AddScoped<Vora.Application.Integrations.IAddedTitleAnnouncer, Vora.Application.Integrations.AddedTitleAnnouncer>();
         services.AddScoped<Vora.Application.Integrations.IPlaybackWebhooks, Vora.Application.Integrations.PlaybackWebhooks>();
+        services.AddSingleton<Vora.Application.Integrations.IPlaybackPauseHold, Vora.Application.Integrations.PlaybackPauseHold>();
         services.AddSingleton<Vora.Application.Integrations.ISignInFailureWebhooks, Vora.Application.Integrations.SignInFailureWebhooks>();
         services.AddScoped<Vora.Application.Integrations.IOutgoingWebhookManager, Vora.Application.Integrations.OutgoingWebhookManager>();
         services.AddScoped<Vora.Application.Integrations.IOutgoingWebhookRepository, Vora.Infrastructure.Persistence.Repositories.OutgoingWebhookRepository>();
@@ -701,6 +705,8 @@ public static class ServiceRegistrationExtensions
         services.AddHttpClient(Vora.Application.Integrations.OutgoingWebhookDispatcher.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddScoped<ISmartListSourceResolver, SmartListSourceResolver>();
+        services.AddSingleton<IPlaybackAnnouncementGate, PlaybackAnnouncementGate>();
+        services.AddSingleton<PingsHeardAfterSilence>();
         services.AddScoped<IStreamManager, StreamManager>();
         services.AddScoped<IStreamCommandManager, StreamCommandManager>();
         services.AddScoped<IMediaAccessGuard, MediaAccessGuard>();

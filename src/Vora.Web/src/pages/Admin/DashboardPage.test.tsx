@@ -1,21 +1,26 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
-import type { SystemStats } from '../../api/Streaming/streamingAdminService';
+import { AxiosError, AxiosHeaders } from 'axios';
+import type { NowPlayingSession, SystemStats } from '../../api/Streaming/streamingAdminService';
 
 const GB = 1024 * 1024 * 1024;
 
 const mocks = vi.hoisted(() => ({
     getSystemStats: vi.fn(),
     getStorageUsage: vi.fn(),
+    getNowPlaying: vi.fn(),
+    sendCommand: vi.fn(),
+    alert: vi.fn(),
+    prompt: vi.fn(),
 }));
 
 vi.mock('../../api/Streaming/streamingAdminService', () => ({
     streamingAdminService: {
-        getNowPlaying: () => Promise.resolve([]),
+        getNowPlaying: mocks.getNowPlaying,
         getSystemStats: mocks.getSystemStats,
-        sendCommand: () => Promise.resolve(),
+        sendCommand: mocks.sendCommand,
     },
 }));
 vi.mock('../../api/System/maintenanceService', () => ({
@@ -27,7 +32,7 @@ vi.mock('../../api/System/adminNotificationService', () => ({
 vi.mock('../../api/Media/libraryService', () => ({ libraryService: { getLibraries: () => Promise.resolve([]) } }));
 vi.mock('../../api/System/pluginAdminService', () => ({ pluginAdminService: { getPlugins: () => Promise.resolve([]) } }));
 vi.mock('../../components/Admin/SetupGuide/SetupGuideBanner', () => ({ default: () => null }));
-vi.mock('../../dialogs', () => ({ useDialog: () => ({ confirm: vi.fn(), alert: vi.fn(), prompt: vi.fn() }) }));
+vi.mock('../../dialogs', () => ({ useDialog: () => ({ confirm: vi.fn(), alert: mocks.alert, prompt: mocks.prompt }) }));
 
 const stats: SystemStats = {
     cpuUsagePercentage: 12,
@@ -49,6 +54,8 @@ const renderPage = () => render(
 
 describe('Dashboard storage row', () => {
     beforeEach(() => {
+        mocks.getNowPlaying.mockReset().mockResolvedValue([]);
+        mocks.sendCommand.mockReset().mockResolvedValue(undefined);
         mocks.getSystemStats.mockReset().mockResolvedValue(stats);
         mocks.getStorageUsage.mockReset().mockResolvedValue({
             measuredAt: new Date().toISOString(),
@@ -111,5 +118,70 @@ describe('Dashboard storage row', () => {
 
         const row = await screen.findByRole('button', { name: /Storage/ });
         await waitFor(() => expect(row).toHaveTextContent('Measuring… · 2.0 GB database · 1.2 TB free'));
+    });
+});
+
+describe('Dashboard stopping a stream', () => {
+    const session: NowPlayingSession = {
+        sessionId: 'sess-1', mediaId: 'm-1', title: 'Arrival', durationSeconds: 6000, clientName: 'Vora Web', deviceName: 'Edge',
+        deviceType: 'Browser', ipAddress: '192.168.0.20', strategy: 'DirectPlay', videoStrategy: 'DirectPlay', audioStrategy: 'DirectPlay',
+        subtitleStrategy: 'None', container: 'mp4', videoCodec: 'h264', audioCodec: 'aac', targetAudioChannels: 2, quality: 'Original',
+        bandwidthKbps: 8000, currentPosition: 600, isPaused: false, userName: 'Andy',
+    };
+
+    beforeEach(() => {
+        mocks.getSystemStats.mockReset().mockResolvedValue(stats);
+        mocks.getStorageUsage.mockReset();
+        mocks.getNowPlaying.mockReset().mockResolvedValueOnce([session]).mockResolvedValue([]);
+        mocks.sendCommand.mockReset();
+        mocks.alert.mockReset().mockResolvedValue(undefined);
+        mocks.prompt.mockReset().mockResolvedValue('');
+    });
+    afterEach(cleanup);
+
+    it('treats a stream that already ended as stopped: no error, and the list is read again', async () => {
+        mocks.sendCommand.mockRejectedValue(new AxiosError('Not Found', 'ERR_BAD_REQUEST', undefined, undefined, { status: 404, statusText: 'Not Found', data: {}, headers: {}, config: { headers: new AxiosHeaders() } }));
+        renderPage();
+
+        fireEvent.click(await screen.findByTitle('Terminate'));
+
+        await waitFor(() => expect(mocks.sendCommand).toHaveBeenCalledWith('sess-1', 'stop', '', 's1'));
+        await waitFor(() => expect(screen.queryByText('Arrival')).toBeNull());
+        expect(mocks.alert).not.toHaveBeenCalled();
+    });
+
+    it('still says so when stopping fails for another reason', async () => {
+        mocks.sendCommand.mockRejectedValue(new AxiosError('Server Error', 'ERR_BAD_RESPONSE', undefined, undefined, { status: 500, statusText: 'Server Error', data: {}, headers: {}, config: { headers: new AxiosHeaders() } }));
+        renderPage();
+
+        fireEvent.click(await screen.findByTitle('Terminate'));
+
+        await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith('Failed to terminate stream.'));
+    });
+
+    it('drops a refresh that comes back after the page moved to another server', async () => {
+        let answerRefresh: (sessions: NowPlayingSession[]) => void = () => undefined;
+        const lateRefresh = new Promise<NowPlayingSession[]>(resolve => { answerRefresh = resolve; });
+        let s1Calls = 0;
+        mocks.getNowPlaying.mockReset().mockImplementation((serverId?: string) => {
+            if (serverId !== 's1') return Promise.resolve([]);
+            s1Calls += 1;
+            return s1Calls === 1 ? Promise.resolve([session]) : lateRefresh;
+        });
+        mocks.sendCommand.mockResolvedValue(undefined);
+        const router = createMemoryRouter([{ path: '/admin/server/:serverId', element: <DashboardPage /> }], { initialEntries: ['/admin/server/s1'] });
+        render(<RouterProvider router={router} />);
+
+        fireEvent.click(await screen.findByTitle('Terminate'));
+        await waitFor(() => expect(s1Calls).toBe(2));
+        await act(() => router.navigate('/admin/server/s2'));
+        await waitFor(() => expect(mocks.getNowPlaying).toHaveBeenCalledWith('s2'));
+        await waitFor(() => expect(screen.queryByText('Arrival')).toBeNull());
+        await act(async () => {
+            answerRefresh([session]);
+            await lateRefresh;
+        });
+
+        expect(screen.queryByText('Arrival')).toBeNull();
     });
 });

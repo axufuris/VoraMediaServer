@@ -18,7 +18,7 @@ namespace Vora.Application.Integrations;
 
 public interface IOutgoingWebhookPublisher
 {
-    void Publish(string eventName, object data, Guid? mediaItemId = null);
+    void Publish(string eventName, object data, Guid? mediaItemId = null, DateTime? occurredAt = null);
 
     void WebhooksChanged();
 
@@ -68,8 +68,8 @@ public sealed class OutgoingWebhookDispatcher(
     private int _refreshing;
     private CancellationToken _stopping = CancellationToken.None;
 
-    public void Publish(string eventName, object data, Guid? mediaItemId = null) =>
-        _events.Writer.TryWrite(new PendingEvent(eventName, data, mediaItemId, clock.GetUtcNow().UtcDateTime));
+    public void Publish(string eventName, object data, Guid? mediaItemId = null, DateTime? occurredAt = null) =>
+        _events.Writer.TryWrite(new PendingEvent(eventName, data, mediaItemId, occurredAt ?? clock.GetUtcNow().UtcDateTime));
 
     public void WebhooksChanged()
     {

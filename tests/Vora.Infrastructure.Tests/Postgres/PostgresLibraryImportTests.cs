@@ -50,7 +50,7 @@ public class PostgresLibraryImportTests(PostgresDatabase database) : IClassFixtu
         int cleared;
         await using (var db = database.NewContext())
         {
-            cleared = await new LibraryMigrationRepository(db).ClearImportedWatchStatesAsync(world.ProfileId, [world.Imported.Id, world.WatchedHere.Id, world.Untouched.Id]);
+            cleared = (await new LibraryMigrationRepository(db).ClearImportedWatchStatesAsync(world.ProfileId, [world.Imported.Id, world.WatchedHere.Id, world.Untouched.Id])).Cleared;
         }
 
         await using var after = database.NewContext();

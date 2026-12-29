@@ -54,6 +54,10 @@ public class PublicApiManager(
 {
     public const int MaxContinueWatching = 50;
 
+    public const string TmdbIdMustBeWhole = "tmdbId must be a positive whole number.";
+    public const int MostTmdbIdDigits = 18;
+    public const string TmdbIdPattern = "^0*[1-9][0-9]{0,17}$";
+    public const long LargestTmdbId = 999_999_999_999_999_999;
     private const string TmdbDiscovery = "tmdb_discovery";
     private const string MovieType = "Movie";
     private const string ShowType = "TvShow";
@@ -129,12 +133,17 @@ public class PublicApiManager(
 
     public async Task<ApiCreateRequestResultVM> CreateRequestAsync(Guid profileId, Guid accountId, MediaAccessFilter access, ApiCreateRequest request, CancellationToken cancellationToken = default)
     {
-        var tmdbId = request.TmdbId?.Trim() ?? string.Empty;
+        var tmdbId = request.TmdbId;
         var type = NormalizedType(request.Type);
-        if (tmdbId.Length == 0 || !tmdbId.All(char.IsAsciiDigit) || type == null)
+        if (tmdbId.Length == 0 || type == null)
         {
             return Refused(ApiRequestOutcome.Invalid, "Send a TMDB id and a type of movie or show.");
         }
+        if (!ApiTmdbIds.TryNormalize(tmdbId, out var significant))
+        {
+            return Refused(ApiRequestOutcome.Invalid, TmdbIdMustBeWhole);
+        }
+        tmdbId = significant;
 
         var wanted = type == MovieType ? ApiMediaType.Movie : ApiMediaType.TvShow;
         var visible = (await media.FindByExternalIdAsync(ApiExternalIdKind.Tmdb, tmdbId, access)).FirstOrDefault(m => m.Type == wanted);
@@ -261,10 +270,10 @@ public class PublicApiManager(
     private static ApiCreateRequestResultVM Refused(ApiRequestOutcome outcome, string message) =>
         new() { Outcome = outcome, Message = message };
 
-    private static string? NormalizedType(string? type) => type?.Trim().ToLowerInvariant() switch
+    private static string? NormalizedType(string? type) => ApiMediaTypes.Parse(type) switch
     {
-        "movie" => MovieType,
-        "show" or "tv" or "tvshow" or "series" => ShowType,
+        ApiMediaType.Movie => MovieType,
+        ApiMediaType.TvShow => ShowType,
         _ => null
     };
 

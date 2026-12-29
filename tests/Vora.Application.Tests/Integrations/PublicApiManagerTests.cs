@@ -161,4 +161,127 @@ public class PublicApiManagerTests
         page.Total.Should().Be(5);
         page.Items.Select(r => r.Title).Should().Equal("Title 1", "Title 2");
     }
+
+    [Theory]
+    [InlineData("movie", ApiMediaType.Movie)]
+    [InlineData("Movie", ApiMediaType.Movie)]
+    [InlineData("show", ApiMediaType.TvShow)]
+    [InlineData("TvShow", ApiMediaType.TvShow)]
+    [InlineData(" series ", ApiMediaType.TvShow)]
+    [InlineData("SEASON", ApiMediaType.Season)]
+    [InlineData("episode", ApiMediaType.Episode)]
+    [InlineData("song", ApiMediaType.Track)]
+    [InlineData("Track", ApiMediaType.Track)]
+    public void A_type_is_read_by_any_of_its_names(string written, ApiMediaType expected)
+    {
+        ApiMediaTypes.Parse(written).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("1")]
+    [InlineData("podcast")]
+    public void An_unknown_type_is_none(string? written)
+    {
+        ApiMediaTypes.Parse(written).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("0", ApiMediaType.Movie)]
+    [InlineData("1", ApiMediaType.TvShow)]
+    [InlineData("4", ApiMediaType.Track)]
+    [InlineData("shows", ApiMediaType.TvShow)]
+    public void A_query_type_may_also_be_the_number_of_its_kind(string written, ApiMediaType expected)
+    {
+        ApiMediaTypes.FromQuery(written).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("-1")]
+    [InlineData("podcast")]
+    public void A_number_that_is_no_kind_is_none(string written)
+    {
+        ApiMediaTypes.FromQuery(written).Should().BeNull();
+    }
+
+    [Fact]
+    public void The_names_in_the_error_include_the_plurals()
+    {
+        ApiMediaTypes.Accepted.Should().Contain("movies").And.Contain("shows").And.Contain("seasons").And.Contain("episodes").And.Contain("songs");
+    }
+
+    [Theory]
+    [InlineData("{\"tmdbId\":438631,\"type\":\"show\"}", "438631", "show")]
+    [InlineData("{\"tmdbId\":\"438631\",\"type\":\"TvShow\"}", "438631", "TvShow")]
+    [InlineData("{\"tmdbId\":null}", "", "")]
+    [InlineData("{\"tmdbId\":1.5}", "1.5", "")]
+    [InlineData("{\"tmdbId\":99999999999999999999}", "99999999999999999999", "")]
+    public void A_request_s_tmdb_id_may_be_a_number_or_a_string(string body, string tmdbId, string type)
+    {
+        var request = System.Text.Json.JsonSerializer.Deserialize<ApiCreateRequest>(body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+
+        request?.TmdbId.Should().Be(tmdbId);
+        request?.Type.Should().Be(type);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1.5")]
+    [InlineData("-3")]
+    [InlineData("1e3")]
+    [InlineData("99999999999999999999")]
+    [InlineData("1234567890123456789")]
+    [InlineData(" 603")]
+    [InlineData("603\n")]
+    public async Task A_tmdb_id_that_is_not_a_positive_whole_number_is_refused_saying_so(string tmdbId)
+    {
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = tmdbId, Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.Invalid);
+        result.Message.Should().Be(PublicApiManager.TmdbIdMustBeWhole);
+    }
+
+    [Fact]
+    public async Task A_tmdb_id_with_leading_zeros_finds_the_title_stored_without_them()
+    {
+        var movie = new ApiMediaVM { Id = Guid.NewGuid(), Type = ApiMediaType.Movie, Title = "Dr. No", Ids = new() };
+        _media.FindByExternalIdAsync(ApiExternalIdKind.Tmdb, "7", _access).Returns([movie]);
+
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = "007", Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.InLibrary);
+        result.MediaId.Should().Be(movie.Id);
+    }
+
+    [Fact]
+    public async Task A_tmdb_id_of_eighteen_digits_after_its_leading_zeros_is_read()
+    {
+        _media.FindByExternalIdAsync(ApiExternalIdKind.Tmdb, "999999999999999999", _access).Returns(new List<ApiMediaVM>());
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = "000" + PublicApiManager.LargestTmdbId, Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.NotFound);
+        await _discovery.Received(1).GetItemDetailsAsync("tmdb_discovery", "999999999999999999", "Movie", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_tmdb_id_with_leading_zeros_is_asked_of_TMDB_without_them()
+    {
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = "000" + TmdbId, Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.Requested);
+        await _discovery.Received(1).GetItemDetailsAsync("tmdb_discovery", TmdbId, "Movie", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_show_may_be_requested_as_TvShow()
+    {
+        _requests.GetAllServersAsync().Returns([]);
+
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = TmdbId, Type = "TvShow" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.NoServer);
+        result.Message.Should().Be("No request server takes shows.");
+    }
 }

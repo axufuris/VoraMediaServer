@@ -15,7 +15,7 @@ import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 import { pickBestAudioTrack } from '../../utils/audioTrackSelection';
 import { EndStretchSeconds, usePlaybackFinished } from './usePlaybackFinished';
 import { useUpNextEnding } from './useUpNextEnding';
-import type { PlaybackEngine } from './engine/PlaybackEngine';
+import { pingsPaused, type PlaybackEngine } from './engine/PlaybackEngine';
 
 type VideoTrackType = NonNullable<MediaPart['videoTracks']>[number];
 type AudioTrackType = NonNullable<MediaPart['audioTracks']>[number];
@@ -382,7 +382,7 @@ export function usePlaybackController(engine: PlaybackEngine) {
 
         if (sessionId) {
             try {
-                await streamingService.pingSession(sessionId, currentTime, duration, true, serverId);
+                await streamingService.pingSession(sessionId, currentTime, duration, pingsPaused(engine.snapshot()), serverId);
                 await streamingService.stopSession(sessionId, serverId);
             } catch (e) { console.error(e); }
         }
