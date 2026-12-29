@@ -8,6 +8,8 @@ public static class OverlayLayouts
 {
     private static readonly JsonSerializerOptions ParseOptions = new() { PropertyNameCaseInsensitive = true };
 
+    public static readonly IReadOnlyList<string> MediaTypes = ["Movie", "TvShow", "Season", "Episode"];
+
     public static List<OverlayElementDto>? Elements(string configurationJson) =>
         JsonSerializer.Deserialize<List<OverlayElementDto>>(configurationJson, ParseOptions);
 

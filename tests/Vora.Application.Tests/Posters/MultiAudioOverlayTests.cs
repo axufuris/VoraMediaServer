@@ -272,6 +272,21 @@ public sealed class MultiAudioOverlayTests : IDisposable
     }
 
     [Fact]
+    public async Task An_awaiting_poster_drawn_again_as_it_was_is_not_reported_as_drawn()
+    {
+        var show = new TvShow { Title = "Show" };
+        await DrawnAsync(show, "TvShow");
+        show.PosterUrl = $"/api/artwork/custom/{show.Id}_overlay_x.jpg";
+        _media.GetSeriesPostersAwaitingOverlayAsync(show.Id).Returns([new SeriesPoster(show.Id, show.LibraryId, IsShow: true)]);
+        _media.ClearReceivedCalls();
+
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(show.Id, TestContext.Current.CancellationToken);
+
+        drawn.Should().BeEmpty();
+        await _media.Received(1).SetPosterOverlayAsync(Arg.Is<PosterOverlayWrite>(w => w.MediaItemId == show.Id && w.Drawn.PosterUrl == show.PosterUrl));
+    }
+
+    [Fact]
     public async Task An_awaiting_poster_that_changed_while_it_was_drawn_is_not_reported_as_drawn()
     {
         var show = new TvShow { Title = "Show" };
@@ -378,7 +393,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
     }
 
     [Fact]
-    public async Task A_series_redraw_waits_for_its_librarys_overlay_pass_and_then_draws_what_still_awaits()
+    public async Task A_series_redraw_during_its_librarys_overlay_pass_is_queued_again_once_the_pass_ends()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var library = Guid.NewGuid();
@@ -386,7 +401,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
         await DrawnAsync(show, "TvShow");
         _media.ClearReceivedCalls();
         var passItem = new TvShow { Title = "Other show", LibraryId = library };
-        _media.GetItemsPendingOverlayGenerationAsync(library, Arg.Any<DateTime>(), Arg.Any<int>()).Returns([passItem]);
+        _media.GetItemsPendingOverlayGenerationAsync(library, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns([passItem]);
         var passDrawing = new TaskCompletionSource();
         var passMayFinish = new TaskCompletionSource();
         var passManager = Substitute.For<IPosterOverlayManager>();
@@ -399,17 +414,52 @@ public sealed class MultiAudioOverlayTests : IDisposable
         _scoped.GetService(typeof(IPosterOverlayManager)).Returns(passManager);
         _media.GetSeriesPostersAwaitingOverlayAsync(show.Id).Returns([new SeriesPoster(show.Id, library, IsShow: true)]);
 
+        _queue.ClearReceivedCalls();
+
         var pass = _manager.RunLibraryOverlaySyncAsync(library, cancellationToken);
         await passDrawing.Task.WaitAsync(cancellationToken);
-        var redraw = _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(show.Id, cancellationToken);
-        await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
 
-        redraw.IsCompleted.Should().BeFalse();
+        (await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(show.Id, cancellationToken)).Should().BeEmpty();
         await _media.DidNotReceive().GetForPosterOverlayAsync(show.Id);
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
 
         passMayFinish.SetResult();
         await pass;
-        (await redraw).Should().BeEquivalentTo([show.Id]);
+
+        _queue.Received(1).QueueGenerateSeriesOverlaysAwaitingMultiAudio(show.Id);
+        (await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(show.Id, cancellationToken)).Should().BeEquivalentTo([show.Id]);
+    }
+
+    [Fact]
+    public async Task A_queued_overlay_pass_for_a_library_being_drawn_is_queued_again_once_that_pass_ends()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = Guid.NewGuid();
+        _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate> { new() { TargetMediaType = "TvShow", ConfigurationJson = Layout, UpdatedAt = DateTime.UtcNow } });
+        var passItem = new TvShow { Title = "Other show", LibraryId = library };
+        _media.GetItemsPendingOverlayGenerationAsync(library, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns([passItem]);
+        var passDrawing = new TaskCompletionSource();
+        var passMayFinish = new TaskCompletionSource();
+        var passManager = Substitute.For<IPosterOverlayManager>();
+        passManager.GenerateOverlaysForMediaAsync(passItem.Id, Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            passDrawing.TrySetResult();
+            await passMayFinish.Task;
+            return true;
+        });
+        _scoped.GetService(typeof(IPosterOverlayManager)).Returns(passManager);
+
+        var pass = _manager.RunLibraryOverlaySyncAsync(library, cancellationToken);
+        await passDrawing.Task.WaitAsync(cancellationToken);
+
+        (await _manager.RunQueuedLibraryOverlaySyncAsync(library, cancellationToken)).Should().BeTrue();
+        await passManager.Received(1).GenerateOverlaysForMediaAsync(passItem.Id, Arg.Any<CancellationToken>());
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateLibraryPosterOverlays(default);
+
+        passMayFinish.SetResult();
+        await pass;
+
+        _queue.Received(1).QueueGenerateLibraryPosterOverlays(library);
     }
 
     [Fact]
@@ -420,7 +470,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
         await DrawnAsync(show, "TvShow");
         var busyLibrary = Guid.NewGuid();
         var passItem = new TvShow { Title = "Other show", LibraryId = busyLibrary };
-        _media.GetItemsPendingOverlayGenerationAsync(busyLibrary, Arg.Any<DateTime>(), Arg.Any<int>()).Returns([passItem]);
+        _media.GetItemsPendingOverlayGenerationAsync(busyLibrary, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns([passItem]);
         var passDrawing = new TaskCompletionSource();
         var passMayFinish = new TaskCompletionSource();
         var passManager = Substitute.For<IPosterOverlayManager>();

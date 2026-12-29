@@ -294,6 +294,8 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         var timelineChanged = false;
         var thumbnailsStale = false;
         var resolutionChanged = false;
+        var overlayFactsBefore = Vora.Application.Posters.OverlayPartFacts.Of(item.MediaParts);
+        var probedParts = new Dictionary<Guid, MediaPart>();
         var seriesCanvases = item.BelongsToATvShow() ? await _seriesCanvases.InLibraryAsync(item.LibraryId) : SeriesCanvases.None;
         var showsToRedraw = new HashSet<Guid>();
 
@@ -358,6 +360,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             { StreamIndex = s.StreamIndex, Codec = s.Codec, Language = s.Language, Title = s.Title, IsDefault = s.IsDefault, IsForced = s.IsForced, IsHearingImpaired = s.IsHearingImpaired }).ToList();
 
             showsToRedraw.UnionWith(await _mediaRepository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles, seriesCanvases));
+            probedParts[part.Id] = new MediaPart { Id = part.Id, FilePath = part.FilePath, Resolution = part.Resolution, VideoTracks = incomingVideo, AudioTracks = incomingAudio };
         }
 
         foreach (var show in showsToRedraw)
@@ -373,7 +376,8 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
         }
         if (thumbnailsStale) item.VideoThumbnailSpriteVersion = null;
 
-        if (resolutionChanged) item.LastOverlayGeneratedAt = null;
+        var overlayFactsAfter = Vora.Application.Posters.OverlayPartFacts.Of(item.MediaParts.Select(part => probedParts.GetValueOrDefault(part.Id) ?? part));
+        if (resolutionChanged || overlayFactsAfter != overlayFactsBefore) item.LastOverlayGeneratedAt = null;
 
         await _mediaRepository.UpdateMediaItemAsync(item);
         if (resolutionChanged && item.MediaParts.Count > 1) await _mediaRepository.SyncItemEditionFromPartsAsync(item.Id);

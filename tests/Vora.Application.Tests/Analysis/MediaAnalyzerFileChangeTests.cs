@@ -286,6 +286,28 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_that_now_carries_a_second_language_is_redrawn()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: DateTime.UtcNow);
+        part.Resolution = "2160p";
+        part.AudioTracks = [new MediaAudioTrack { StreamIndex = 1, Codec = "eac3", Language = "eng" }];
+        var movie = ItemWithThumbnails(part);
+        movie.LastOverlayGeneratedAt = DateTime.UtcNow.AddDays(-1);
+        _analyzer.AnalyzeFileAsync(part.FilePath, Arg.Any<CancellationToken>())
+            .Returns(new MediaAnalysisResult
+            {
+                Duration = Runtime,
+                FileSizeBytes = new FileInfo(part.FilePath).Length,
+                VideoTracks = [new VideoTrackInfo { StreamIndex = 0, Codec = "hevc", Width = 3840, Height = 2160, IsDefault = true }],
+                AudioTracks = [new AudioTrackInfo { StreamIndex = 1, Codec = "eac3", Language = "eng" }, new AudioTrackInfo { StreamIndex = 2, Codec = "eac3", Language = "ger" }]
+            });
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_file_whose_resolution_is_unchanged_keeps_its_poster()
     {
         var drawnAt = DateTime.UtcNow.AddDays(-1);

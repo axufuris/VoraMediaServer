@@ -1,12 +1,13 @@
 namespace Vora.Application.Posters;
 
-public sealed record PosterOverlayWrite(Guid MediaItemId, PosterOverlayState Loaded, PosterOverlayState Drawn, int LayoutVersion);
+public sealed record PosterOverlayWrite(Guid MediaItemId, PosterOverlayState Loaded, PosterOverlayState Drawn);
 
-public sealed record PosterOverlayRevert(Guid MediaItemId, PosterOverlayState Loaded, bool ClearBackground);
+public sealed record PosterOverlayRevert(Guid MediaItemId, PosterOverlayState Loaded);
 
-public sealed record PosterOverlayState(string? PosterUrl, string? OriginalPosterUrl, DateTime? LastOverlayGeneratedAt)
+public sealed record PosterOverlayState(string? PosterUrl, string? OriginalPosterUrl, DateTime? LastOverlayGeneratedAt, int? OverlayLayoutVersion)
 {
-    public static PosterOverlayState Of(Vora.Domain.Entities.Media.MediaItem item) => new(item.PosterUrl, item.OriginalPosterUrl, item.LastOverlayGeneratedAt);
+    public static PosterOverlayState Of(Vora.Domain.Entities.Media.MediaItem item) =>
+        new(item.PosterUrl, item.OriginalPosterUrl, item.LastOverlayGeneratedAt, item.OverlayLayoutVersion);
 
     public static DateTime StampNow()
     {

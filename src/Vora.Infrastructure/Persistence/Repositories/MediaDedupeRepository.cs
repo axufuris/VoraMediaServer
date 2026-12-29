@@ -265,7 +265,7 @@ public class MediaDedupeRepository : IMediaDedupeRepository
         return await _context.MediaParts.FirstOrDefaultAsync(p => p.Id == partId);
     }
 
-    public async Task<Guid?> DeleteMediaPartAsync(MediaPart part, Vora.Application.Posters.ISeriesMultiAudioCanvases canvases)
+    public async Task<RemovedPart> DeleteMediaPartAsync(MediaPart part, Vora.Application.Posters.ISeriesMultiAudioCanvases canvases)
     {
         var seasonId = await _context.Set<Episode>()
             .AsNoTracking()
@@ -273,12 +273,14 @@ public class MediaDedupeRepository : IMediaDedupeRepository
             .Select(e => (Guid?)e.SeasonId)
             .FirstOrDefaultAsync();
         var watch = await SeriesMultiAudioWatch.StartAsync(_context, seasonId is Guid season ? [season] : [], canvases);
+        var ownPosterChanges = part.MediaItemId is Guid owner && await OwnPosterWatch.ChangesWithoutAsync(_context, owner, part.Id);
 
         _context.MediaParts.Remove(part);
         await _context.SaveChangesAsync();
 
+        if (ownPosterChanges && part.MediaItemId is Guid redrawn) await SeriesMultiAudioWatch.ClearOverlayStampsAsync(_context, [redrawn]);
         var marked = await watch.MarkChangedPostersAsync();
-        return marked.Count > 0 ? marked[0] : null;
+        return new RemovedPart(marked.Count > 0 ? marked[0] : null, ownPosterChanges ? part.MediaItemId : null);
     }
 
     public async Task<MediaDedupeSettings?> GetGlobalSettingsAsync()

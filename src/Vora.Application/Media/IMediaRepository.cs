@@ -130,7 +130,7 @@ public interface IMediaRepository
     Task AddMediaExtraAsync(MediaExtra extra);
     Task<List<string>> GetTvShowExtraFilePathsAsync(Guid libraryId);
     Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile);
-    Task DeleteMediaByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
+    Task<RemovedPart> DeleteMediaByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
     Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
     Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId, ISeriesMultiAudioCanvases canvases);
     Task<bool> AnyMediaUnderPathAsync(string folderPath);
@@ -157,7 +157,8 @@ public interface IMediaRepository
     Task<string?> GetTmdbIdAsync(Guid mediaItemId);
     Task<Dictionary<string, Guid>> GetLibraryIdsByTmdbIdsAsync(IEnumerable<string> tmdbIds);
     Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds, MediaAccessFilter? access = null);
-    Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, DateTime maxTemplateUpdatedDate, int currentLayoutVersion);
+    Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyCollection<string> templatedTypes, DateTime maxTemplateUpdatedDate, int currentLayoutVersion);
+    Task<List<Guid>> GetLibraryIdsAsync();
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);
     Task<HashSet<string>> GetReferencedOverlayFileNamesAsync();
@@ -177,10 +178,10 @@ public interface IMediaRepository
 
     Task<List<SeriesAudioTrack>> GetSeriesAudioTracksAsync(Guid showOrSeasonId);
     Task<List<SeriesPoster>> GetSeriesPostersAwaitingOverlayAsync(Guid showId);
-    Task<Guid?> GetShowWithPostersAwaitingOverlayAsync(Guid mediaItemId);
+    Task<Guid?> GetShowWithPostersAwaitingOverlayAsync(Guid mediaItemId, ISeriesMultiAudioCanvases canvases);
     Task<bool> SetPosterOverlayAsync(PosterOverlayWrite write);
     Task<bool> RevertPosterOverlayAsync(PosterOverlayRevert revert);
-    Task MarkOverlaysStaleAsync(IReadOnlyCollection<Guid>? libraryIds);
+    Task MarkOverlaysStaleAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypes);
 
     Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
     Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);

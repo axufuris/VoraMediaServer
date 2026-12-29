@@ -16,6 +16,7 @@ namespace Vora.Application.Posters;
 public interface IPosterOverlayManager
 {
     Task<bool> RunLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default);
+    Task<bool> RunQueuedLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task<List<Guid>> GenerateOverlaysForShowSeasonsAsync(Guid showId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid showId, CancellationToken cancellationToken = default);
@@ -133,13 +134,38 @@ public class PosterOverlayManager : IPosterOverlayManager
 
     public async Task<bool> RunLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default)
     {
-        using var drawing = await _gate.EnterAsync(libraryId, cancellationToken);
+        var synced = true;
+        foreach (var library in await LibrariesOfAsync(libraryId))
+        {
+            using var drawing = await _gate.EnterAsync(library, cancellationToken);
+            synced &= await SyncLibraryOverlaysAsync(library, cancellationToken);
+        }
+        return synced;
+    }
+
+    public async Task<bool> RunQueuedLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default)
+    {
+        var synced = true;
+        foreach (var library in await LibrariesOfAsync(libraryId))
+        {
+            using var drawing = _gate.EnterOrRunWhenFree(library, () => _taskQueue.QueueGenerateLibraryPosterOverlays(library));
+            if (drawing is null) continue;
+            synced &= await SyncLibraryOverlaysAsync(library, cancellationToken);
+        }
+        return synced;
+    }
+
+    private async Task<IReadOnlyList<Guid>> LibrariesOfAsync(Guid libraryId) =>
+        libraryId == Guid.Empty ? await _mediaRepo.GetLibraryIdsAsync() : [libraryId];
+
+    private async Task<bool> SyncLibraryOverlaysAsync(Guid libraryId, CancellationToken cancellationToken)
+    {
         var layoutVersion = _providers.FirstOrDefault()?.LayoutVersion ?? 0;
         var templates = OverlayLayouts.InEffect(await _templateRepo.GetAllTemplatesAsync(), libraryId);
 
         if (!templates.Any())
         {
-            var itemsToRevert = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, DateTime.UtcNow, layoutVersion);
+            var itemsToRevert = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, [], DateTime.UtcNow, layoutVersion);
             foreach (var item in itemsToRevert.Where(m => !string.IsNullOrEmpty(m.OriginalPosterUrl)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -159,7 +185,8 @@ public class PosterOverlayManager : IPosterOverlayManager
         var activeProvider = _providers.FirstOrDefault();
         if (activeProvider == null) return false;
 
-        var itemsToProcess = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, templates.Select(t => t.UpdatedAt).Max(), layoutVersion);
+        var templatedTypes = OverlayLayouts.MediaTypes.Where(type => OverlayLayouts.For(templates, type) != null).ToList();
+        var itemsToProcess = await _mediaRepo.GetItemsPendingOverlayGenerationAsync(libraryId, templatedTypes, templates.Select(t => t.UpdatedAt).Max(), layoutVersion);
 
         // Overlay generation downloads a poster + composites with ImageSharp per
         // item, so run several at once. Each item enriches in its own scope
@@ -214,7 +241,11 @@ public class PosterOverlayManager : IPosterOverlayManager
         var drawn = new List<Guid>();
         foreach (var libraryId in libraries)
         {
-            using var drawing = await _gate.EnterAsync(libraryId, cancellationToken);
+            if (!SeriesCanvases.InLibrary(await _templateRepo.GetAllTemplatesAsync(), libraryId).Any) continue;
+
+            using var drawing = _gate.EnterOrRunWhenFree(libraryId, () => _taskQueue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId));
+            if (drawing is null) continue;
+
             var allTemplates = await _templateRepo.GetAllTemplatesAsync();
             var canvases = SeriesCanvases.InLibrary(allTemplates, libraryId);
             var awaiting = (await _mediaRepo.GetSeriesPostersAwaitingOverlayAsync(showId))
@@ -222,7 +253,7 @@ public class PosterOverlayManager : IPosterOverlayManager
             foreach (var poster in awaiting)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (await GenerateOverlaysForMediaAsync(poster.Id, allTemplates, cancellationToken) is OverlayRun.Changed or OverlayRun.Stale) drawn.Add(poster.Id);
+                if (await GenerateOverlaysForMediaAsync(poster.Id, allTemplates, cancellationToken) == OverlayRun.Changed) drawn.Add(poster.Id);
             }
         }
 
@@ -232,7 +263,7 @@ public class PosterOverlayManager : IPosterOverlayManager
     public async Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default) =>
         await GenerateOverlaysForMediaAsync(mediaItemId, null, cancellationToken) != OverlayRun.Failed;
 
-    private enum OverlayRun { Changed, Stale, Unchanged, Failed }
+    private enum OverlayRun { Changed, Unchanged, Failed }
 
     private async Task<OverlayRun> GenerateOverlaysForMediaAsync(Guid mediaItemId, List<Vora.Domain.Entities.Posters.OverlayTemplate>? allTemplates, CancellationToken cancellationToken)
     {
@@ -289,23 +320,7 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (string.IsNullOrEmpty(physicalSourcePath) || !File.Exists(physicalSourcePath)) return OverlayRun.Unchanged;
 
-        // Badge attributes come from the best (highest-resolution) part, not an
-        // arbitrary one — so when a 4K file is added alongside an existing 1080p,
-        // the resolution/video/audio badges reflect the 4K version.
-        var bestPart = item.MediaParts
-            .OrderByDescending(p => VideoResolution.Height(p.Resolution))
-            .ThenBy(p => p.Id)
-            .FirstOrDefault();
-        var bestVideoTrack = CoverImageTracks.MainVideoTrack(bestPart?.VideoTracks);
-
-        // The audio badge advertises the best audio the title has, across every
-        // part (a lossless/Atmos track on a 1080p file still counts even if the
-        // 4K only carries EAC3). Rank by quality tier first, then channels.
-        var bestAudioTrack = item.MediaParts
-            .SelectMany(p => p.AudioTracks)
-            .OrderByDescending(AudioQualityTier)
-            .ThenByDescending(a => a.Channels ?? 0)
-            .FirstOrDefault();
+        var parts = OverlayPartFacts.Of(item.MediaParts);
 
         string? actualContentRating = item.ContentRating ?? await _mediaRepo.GetParentContentRatingAsync(item.Id);
 
@@ -318,16 +333,16 @@ public class PosterOverlayManager : IPosterOverlayManager
         bool? seriesMultiAudio = !item.CanHavePlayableParts() && OverlayLayouts.Draws(template, OverlayAudioLanguages.ElementType)
             ? await SeriesHasMultipleAudioAsync(item)
             : null;
-        var hasMultipleAudio = seriesMultiAudio ?? OverlayAudioLanguages.HasMultiple(item.MediaParts.SelectMany(p => p.AudioTracks));
+        var hasMultipleAudio = seriesMultiAudio ?? parts.HasMultipleAudio;
 
         var dto = new OverlayMediaDto
         {
             Id = item.Id,
             MediaType = mediaType,
             ContentRating = actualContentRating,
-            Resolution = bestPart?.Resolution,
-            VideoFormat = bestVideoTrack?.HdrType,
-            AudioCodec = bestAudioTrack?.Codec,
+            Resolution = parts.Resolution,
+            VideoFormat = parts.VideoFormat,
+            AudioCodec = parts.AudioCodec,
             HasStinger = item.HasMidCreditsStinger || item.HasPostCreditsStinger,
             HasMultipleAudio = hasMultipleAudio,
             Edition = item.Edition,
@@ -343,26 +358,26 @@ public class PosterOverlayManager : IPosterOverlayManager
         var generated = await activeProvider.GenerateOverlayAsync(dto, physicalSourcePath, template.ConfigurationJson, _overlayDirectory, cancellationToken);
         var newPosterUrl = string.Equals(generated, physicalSourcePath, StringComparison.Ordinal) ? item.OriginalPosterUrl : generated;
 
-        var drawn = new PosterOverlayState(newPosterUrl, item.OriginalPosterUrl, PosterOverlayState.StampNow());
-        if (!await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, loaded, drawn, activeProvider.LayoutVersion)))
+        var drawn = new PosterOverlayState(newPosterUrl, item.OriginalPosterUrl, PosterOverlayState.StampNow(), activeProvider.LayoutVersion);
+        if (!await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, loaded, drawn)))
         {
-            _logger.LogInformation("The overlay drawn for {Title} ({MediaItemId}) was not saved: its poster or overlay changed while it was drawn, by another overlay draw or a metadata change.", item.Title, item.Id);
+            _logger.LogInformation("The overlay drawn for {Title} ({MediaItemId}) was not saved: its poster changed while it was drawn, most often because a Multi-Audio verdict change sent it back to be redrawn. It is drawn again from its new state.", item.Title, item.Id);
             return OverlayRun.Unchanged;
         }
 
-        if (!string.Equals(newPosterUrl, loaded.PosterUrl, StringComparison.Ordinal))
+        var posterChanged = !string.Equals(newPosterUrl, loaded.PosterUrl, StringComparison.Ordinal);
+        if (posterChanged)
         {
             CleanupOldOverlay(loaded.PosterUrl, item.OriginalPosterUrl);
         }
 
         if (seriesMultiAudio is bool drawnVerdict && await SeriesHasMultipleAudioAsync(item) != drawnVerdict
-            && await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, drawn, drawn with { LastOverlayGeneratedAt = null }, activeProvider.LayoutVersion)))
+            && await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, drawn, drawn with { LastOverlayGeneratedAt = null })))
         {
             _taskQueue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(item is Season drawnSeason ? drawnSeason.TvShowId : item.Id);
-            return OverlayRun.Stale;
         }
 
-        return OverlayRun.Changed;
+        return posterChanged ? OverlayRun.Changed : OverlayRun.Unchanged;
     }
 
     private async Task<bool> SeriesHasMultipleAudioAsync(MediaItem item)
@@ -412,16 +427,38 @@ public class PosterOverlayManager : IPosterOverlayManager
         {
             var httpClient = _httpClientFactory.CreateClient();
             var imageBytes = await httpClient.GetByteArrayAsync(fetchUrl, cancellationToken);
-            await File.WriteAllBytesAsync(localPath, imageBytes, cancellationToken);
+            await WriteWholeAsync(localPath, imageBytes, cancellationToken);
             return localPath;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _cache.Set(failedKey, DateTime.UtcNow + FailedDownloadRetryDelay, FailedDownloadRetryDelay);
-            _logger.LogError(ex, "Failed to download artwork from {Url}; trying it again in {Delay}.", fetchUrl, FailedDownloadRetryDelay);
+            _logger.LogError(ex, "Failed to download artwork from {Url}; trying it again in {Delay}.", fetchUrl, InWords(FailedDownloadRetryDelay));
             return string.Empty;
         }
     }
+
+    private static async Task WriteWholeAsync(string path, byte[] bytes, CancellationToken cancellationToken)
+    {
+        var partial = $"{path}.{Guid.NewGuid():N}.part";
+        try
+        {
+            await File.WriteAllBytesAsync(partial, bytes, cancellationToken);
+            File.Move(partial, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(partial)) File.Delete(partial);
+        }
+    }
+
+    public static string InWords(TimeSpan delay) =>
+        delay.TotalHours >= 1 ? Count(delay.TotalHours, "hour")
+        : delay.TotalMinutes >= 1 ? Count(delay.TotalMinutes, "minute")
+        : Count(delay.TotalSeconds, "second");
+
+    private static string Count(double amount, string unit) =>
+        amount == 1 ? $"1 {unit}" : $"{amount:0.#} {unit}s";
 
     private static string FailedDownloadKey(string url) => $"overlay-artwork-download-failed:{url}";
 
@@ -452,21 +489,11 @@ public class PosterOverlayManager : IPosterOverlayManager
         return url;
     }
 
-    private static int AudioQualityTier(Domain.Entities.Media.MediaAudioTrack track)
-    {
-        var codec = track.Codec?.ToLowerInvariant() ?? string.Empty;
-        var title = track.Title?.ToLowerInvariant() ?? string.Empty;
-        if (codec.Contains("truehd") || codec.Contains("dts-hd") || title.Contains("atmos")) return 3;
-        if (codec.Contains("eac3") || codec.Contains("ac3") || (track.Channels ?? 0) >= 6) return 2;
-        return 1;
-    }
-
     private async Task<bool> RevertToOriginalPosterAsync(IMediaRepository repository, MediaItem item)
     {
         var loaded = PosterOverlayState.Of(item);
-        var episodeBackdropWasOverlay = item is Episode && item.BackgroundUrl == item.PosterUrl;
 
-        if (!await repository.RevertPosterOverlayAsync(new PosterOverlayRevert(item.Id, loaded, episodeBackdropWasOverlay)))
+        if (!await repository.RevertPosterOverlayAsync(new PosterOverlayRevert(item.Id, loaded)))
         {
             _logger.LogInformation("The overlay of {Title} ({MediaItemId}) was not taken off: its poster or overlay changed first.", item.Title, item.Id);
             return false;

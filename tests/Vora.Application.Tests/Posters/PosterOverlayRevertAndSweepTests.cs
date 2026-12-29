@@ -78,7 +78,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         var kept = Overlaid("Dead Snow", "deadsnow_overlay_1.png");
         var keptFile = OverlayFile("deadsnow_overlay_1.png", TimeSpan.FromDays(1));
         var deletedFile = OverlayFile("gone_overlay_1.png", TimeSpan.FromDays(1));
-        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { deleted, kept });
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { deleted, kept });
         _scopedMedia.RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r => r.MediaItemId == deleted.Id)).Returns(Task.FromException<bool>(new InvalidOperationException("row is gone")));
 
         await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
@@ -99,7 +99,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         var outside = Path.Combine(_root, "outside_overlay_1.png");
         File.WriteAllBytes(outside, [1]);
         var item = Overlaid("Odd", name);
-        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { item });
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { item });
 
         await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
@@ -112,7 +112,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
     {
         var item = Overlaid("Heat", "heat_overlay_1.png");
         var file = OverlayFile("heat_overlay_1.png", TimeSpan.FromDays(1));
-        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { item });
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { item });
         _scopedMedia.RevertPosterOverlayAsync(Arg.Any<PosterOverlayRevert>()).Returns(false);
 
         await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
@@ -121,18 +121,55 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
     }
 
     [Fact]
-    public async Task Reverting_an_episode_clears_a_backdrop_that_was_the_overlay_and_keeps_its_own()
+    public async Task An_all_library_pass_runs_each_library_with_the_templates_in_effect_there()
     {
-        var overlay = "/api/artwork/custom/pilot_overlay_1.png";
-        var drawnOnBackdrop = new Episode { Title = "Pilot", PosterUrl = overlay, BackgroundUrl = overlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/original/still.jpg", LastOverlayGeneratedAt = DateTime.UtcNow.AddDays(-1) };
-        var ownBackdrop = new Episode { Title = "Second", PosterUrl = "/api/artwork/custom/second_overlay_1.png", BackgroundUrl = "https://image.tmdb.org/t/p/original/backdrop.jpg", OriginalPosterUrl = "https://image.tmdb.org/t/p/original/still2.jpg", LastOverlayGeneratedAt = DateTime.UtcNow.AddDays(-1) };
-        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { drawnOnBackdrop, ownBackdrop });
+        var withTemplate = Guid.NewGuid();
+        var without = Guid.NewGuid();
+        _media.GetLibraryIdsAsync().Returns([withTemplate, without]);
+        _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate>
+        {
+            new() { TargetMediaType = "Movie", TargetLibraryId = withTemplate, ConfigurationJson = "[{\"type\":\"resolution\"}]", UpdatedAt = DateTime.UtcNow },
+        });
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem>());
 
-        await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+        await ManagerWithProvider().RunLibraryOverlaySyncAsync(Guid.Empty, TestContext.Current.CancellationToken);
 
-        await _scopedMedia.Received(1).RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r => r.MediaItemId == drawnOnBackdrop.Id && r.ClearBackground));
-        await _scopedMedia.Received(1).RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r => r.MediaItemId == ownBackdrop.Id && !r.ClearBackground));
+        await _media.Received(1).GetItemsPendingOverlayGenerationAsync(withTemplate, Arg.Is<IReadOnlyCollection<string>>(types => types.SequenceEqual(new[] { "Movie" })), Arg.Any<DateTime>(), Arg.Any<int>());
+        await _media.Received(1).GetItemsPendingOverlayGenerationAsync(without, Arg.Is<IReadOnlyCollection<string>>(types => types.Count == 0), Arg.Any<DateTime>(), Arg.Any<int>());
+        await _media.DidNotReceive().GetItemsPendingOverlayGenerationAsync(Guid.Empty, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>());
     }
+
+    [Fact]
+    public async Task A_librarys_pass_asks_only_for_the_types_its_templates_in_effect_draw()
+    {
+        var library = Guid.NewGuid();
+        _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate>
+        {
+            new() { TargetMediaType = "Season", TargetLibraryId = library, ConfigurationJson = "[{\"type\":\"resolution\"}]", UpdatedAt = DateTime.UtcNow },
+            new() { TargetMediaType = "Movie", TargetLibraryId = Guid.Empty, ConfigurationJson = "[{\"type\":\"resolution\"}]", UpdatedAt = DateTime.UtcNow },
+        });
+        var manager = ManagerWithProvider();
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem>());
+
+        await manager.RunLibraryOverlaySyncAsync(library, TestContext.Current.CancellationToken);
+
+        await _media.Received(1).GetItemsPendingOverlayGenerationAsync(library, Arg.Is<IReadOnlyCollection<string>>(types => types.SequenceEqual(new[] { "Season" })), Arg.Any<DateTime>(), Arg.Any<int>());
+    }
+
+    private PosterOverlayManager ManagerWithProvider() => new(
+        _media,
+        _templates,
+        [Substitute.For<IOverlayProvider>()],
+        Microsoft.Extensions.Options.Options.Create(new StoragePathsOptions { CustomArtwork = _overlays, OriginalArtworkCache = Path.Combine(_root, "original") }),
+        Substitute.For<IHttpClientFactory>(),
+        new NullTaskProgressReporter(),
+        Substitute.For<Vora.Application.Artwork.IArtworkThumbnailService>(),
+        Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
+        Substitute.For<IServiceScopeFactory>(),
+        new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+        new PosterOverlayGate(),
+        Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
+        NullLogger<PosterOverlayManager>.Instance);
 
     [Fact]
     public async Task The_sweep_removes_old_orphans_but_not_a_file_just_written()

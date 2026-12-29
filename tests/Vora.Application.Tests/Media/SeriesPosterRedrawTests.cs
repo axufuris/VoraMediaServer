@@ -121,7 +121,7 @@ public sealed class SeriesPosterRedrawTests : IDisposable
         var part = new MediaPart { Id = Guid.NewGuid(), FilePath = "/media/tv/Show/S01E01.1080p.mkv", MediaItemId = Guid.NewGuid() };
         var dedupe = Substitute.For<IMediaDedupeRepository>();
         dedupe.GetMediaPartByIdAsync(part.Id).Returns(part);
-        dedupe.DeleteMediaPartAsync(part, _canvases).Returns(showId);
+        dedupe.DeleteMediaPartAsync(part, _canvases).Returns(new RemovedPart(showId, null));
 
         await new MediaDedupeManager(dedupe, _media, _queue, _canvases, NullLogger<MediaDedupeManager>.Instance).DeleteDuplicatePartAsync(part.Id, deletePhysicalFile: false);
 
@@ -134,10 +134,26 @@ public sealed class SeriesPosterRedrawTests : IDisposable
         var part = new MediaPart { Id = Guid.NewGuid(), FilePath = "/media/movies/Heat.mkv", MediaItemId = Guid.NewGuid() };
         var dedupe = Substitute.For<IMediaDedupeRepository>();
         dedupe.GetMediaPartByIdAsync(part.Id).Returns(part);
-        dedupe.DeleteMediaPartAsync(part, _canvases).Returns((Guid?)null);
+        dedupe.DeleteMediaPartAsync(part, _canvases).Returns(RemovedPart.None);
 
         await new MediaDedupeManager(dedupe, _media, _queue, _canvases, NullLogger<MediaDedupeManager>.Instance).DeleteDuplicatePartAsync(part.Id, deletePhysicalFile: false);
 
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
+        _queue.DidNotReceiveWithAnyArgs().QueueGeneratePosterOverlays(default);
+    }
+
+    [Fact]
+    public async Task Deleting_a_duplicate_copy_that_changes_the_titles_own_poster_queues_its_redraw()
+    {
+        var movieId = Guid.NewGuid();
+        var part = new MediaPart { Id = Guid.NewGuid(), FilePath = "/media/movies/Heat.de.mkv", MediaItemId = movieId };
+        var dedupe = Substitute.For<IMediaDedupeRepository>();
+        dedupe.GetMediaPartByIdAsync(part.Id).Returns(part);
+        dedupe.DeleteMediaPartAsync(part, _canvases).Returns(new RemovedPart(null, movieId));
+
+        await new MediaDedupeManager(dedupe, _media, _queue, _canvases, NullLogger<MediaDedupeManager>.Instance).DeleteDuplicatePartAsync(part.Id, deletePhysicalFile: false);
+
+        _queue.Received(1).QueueGeneratePosterOverlays(movieId);
         _queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
     }
 }

@@ -218,10 +218,9 @@ public class MediaDedupeManager : IMediaDedupeManager
             }
         }
 
-        if (await _repository.DeleteMediaPartAsync(part, _seriesCanvases) is Guid show)
-        {
-            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
-        }
+        var removed = await _repository.DeleteMediaPartAsync(part, _seriesCanvases);
+        if (removed.ShowId is Guid show) _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
+        if (removed.PosterToRedraw is Guid poster) _taskQueueManager.QueueGeneratePosterOverlays(poster);
     }
 
     public async Task<DedupeSettingsVM> GetGlobalSettingsAsync()

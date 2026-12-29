@@ -8,7 +8,7 @@ public interface IMediaDedupeRepository
     Task<TvShowMergeResultVM> MergeDuplicateTvShowsAsync(Guid? libraryId);
     Task<List<MediaItem>> GetMediaItemsWithMultiplePartsAsync();
     Task<MediaPart?> GetMediaPartByIdAsync(Guid partId);
-    Task<Guid?> DeleteMediaPartAsync(MediaPart part, Vora.Application.Posters.ISeriesMultiAudioCanvases canvases);
+    Task<RemovedPart> DeleteMediaPartAsync(MediaPart part, Vora.Application.Posters.ISeriesMultiAudioCanvases canvases);
 
     Task<MediaDedupeSettings?> GetGlobalSettingsAsync();
     Task<MediaDedupeSettings?> GetLibraryOverrideAsync(Guid libraryId);

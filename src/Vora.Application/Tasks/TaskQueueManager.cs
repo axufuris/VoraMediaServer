@@ -634,6 +634,10 @@ public class TaskQueueManager : ITaskQueueManager
             {
                 QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
             }
+            if (missing.PosterToRedraw is Guid poster)
+            {
+                QueueGeneratePosterOverlays(poster);
+            }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveOrphanedMedia), new { filePath, libraryId }));
     }
 
@@ -651,6 +655,10 @@ public class TaskQueueManager : ITaskQueueManager
             foreach (var show in missing.Shows)
             {
                 QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
+            }
+            foreach (var poster in missing.PostersToRedraw)
+            {
+                QueueGeneratePosterOverlays(poster);
             }
         }, resourceKey: libraryId is Guid library ? LibraryKey(library) : null, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueRemoveMissingMediaUnder), new { folderPath, libraryId }));
     }
@@ -725,9 +733,10 @@ public class TaskQueueManager : ITaskQueueManager
 
     private static async Task QueueSeriesOverlaysAwaitingMultiAudioAsync(IServiceProvider sp, Guid mediaItemId)
     {
-        if (!await sp.GetRequiredService<ISeriesMultiAudioCanvases>().AnyAsync()) return;
+        var canvases = sp.GetRequiredService<ISeriesMultiAudioCanvases>();
+        if (!await canvases.AnyAsync()) return;
 
-        if (await sp.GetRequiredService<IMediaRepository>().GetShowWithPostersAwaitingOverlayAsync(mediaItemId) is Guid show)
+        if (await sp.GetRequiredService<IMediaRepository>().GetShowWithPostersAwaitingOverlayAsync(mediaItemId, canvases) is Guid show)
         {
             sp.GetRequiredService<ITaskQueueManager>().QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }
@@ -1068,7 +1077,7 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue(label, async (ct, sp) =>
         {
             var manager = sp.GetRequiredService<IPosterOverlayManager>();
-            await manager.RunLibraryOverlaySyncAsync(libraryId, ct);
+            await manager.RunQueuedLibraryOverlaySyncAsync(libraryId, ct);
         }, nameResolver, resourceKey: OverlaySyncKey, libraryId: libraryId == Guid.Empty ? null : libraryId, recipe: TaskRecipe.Of(nameof(QueueGenerateLibraryPosterOverlays), new { libraryId, libraryName }));
     }
 
@@ -1656,12 +1665,6 @@ public class TaskQueueManager : ITaskQueueManager
             }
         }
 
-        if (!afterScan)
-        {
-            progress.Report(null);
-            return;
-        }
-
         // Overlays LAST: now the posters get every badge — resolution (scan),
         // content rating (enrich), audio/video codec + HDR (analysis), and
         // stinger (markers). Running this before analysis is what left movies
@@ -1673,6 +1676,12 @@ public class TaskQueueManager : ITaskQueueManager
         if (await overlayManager.HasPendingOverlayWorkAsync(libraryId, ct))
         {
             await RunStepAsync("Generating poster overlays…", () => overlayManager.RunLibraryOverlaySyncAsync(libraryId, ct));
+        }
+
+        if (!afterScan)
+        {
+            progress.Report(null);
+            return;
         }
 
         await QueueAdditionThumbnailsIfWantedAsync(sp, libraryId, libraryName);

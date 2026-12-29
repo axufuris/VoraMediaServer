@@ -154,8 +154,12 @@ public class MediaIngestionService : IMediaIngestionService
     public Task<List<string>> GetLibraryItemFilePathsAsync(LibraryHandle library) =>
         _repository.GetLibraryItemFilePathsAsync(library.Value);
 
-    public Task RemoveMediaItemByPathAsync(string filePath) =>
-        _repository.DeleteMediaByFilePathAsync(filePath, _seriesCanvases);
+    public async Task RemoveMediaItemByPathAsync(string filePath)
+    {
+        var removed = await _repository.DeleteMediaByFilePathAsync(filePath, _seriesCanvases);
+        if (removed.ShowId is Guid show) _taskQueue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
+        if (removed.PosterToRedraw is Guid poster) _taskQueue.QueueGeneratePosterOverlays(poster);
+    }
 
     public Task<List<string>> GetMediaFilePathsAsync(MediaItemHandle item) =>
         _repository.GetMediaFilePathsAsync(item.Value);

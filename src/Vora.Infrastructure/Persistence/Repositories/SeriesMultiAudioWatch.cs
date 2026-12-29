@@ -8,11 +8,13 @@ internal sealed class SeriesMultiAudioWatch
 {
     private readonly VoraDbContext _context;
     private readonly List<WatchedShow> _shows;
+    private readonly List<(Guid ShowId, Guid PosterId)> _undrawn;
 
-    private SeriesMultiAudioWatch(VoraDbContext context, List<WatchedShow> shows)
+    private SeriesMultiAudioWatch(VoraDbContext context, List<WatchedShow> shows, List<(Guid ShowId, Guid PosterId)> undrawn)
     {
         _context = context;
         _shows = shows;
+        _undrawn = undrawn;
     }
 
     public static Task<SeriesMultiAudioWatch> StartAsync(VoraDbContext context, IReadOnlyCollection<Guid> seasonIds, SeriesCanvases canvases) =>
@@ -24,11 +26,12 @@ internal sealed class SeriesMultiAudioWatch
     private static async Task<SeriesMultiAudioWatch> StartAsync(VoraDbContext context, IReadOnlyCollection<Guid> seasonIds, Func<Guid, Task<SeriesCanvases>> canvasesIn)
     {
         var shows = new List<WatchedShow>();
-        if (seasonIds.Count == 0) return new SeriesMultiAudioWatch(context, shows);
+        var undrawn = new List<(Guid ShowId, Guid PosterId)>();
+        if (seasonIds.Count == 0) return new SeriesMultiAudioWatch(context, shows, undrawn);
 
-        var stamped = await context.Set<Season>()
+        var seasons = await context.Set<Season>()
             .AsNoTracking()
-            .Where(s => seasonIds.Contains(s.Id) && (s.LastOverlayGeneratedAt != null || s.TvShow.LastOverlayGeneratedAt != null))
+            .Where(s => seasonIds.Contains(s.Id))
             .Select(s => new
             {
                 Season = new SeriesSeason(s.Id, s.SeasonNumber),
@@ -40,28 +43,50 @@ internal sealed class SeriesMultiAudioWatch
             .ToListAsync();
 
         var watched = new List<(Guid ShowId, List<SeriesSeason> Seasons, HashSet<Guid> SeasonPosters, bool ShowPoster)>();
-        foreach (var show in stamped.GroupBy(s => (s.TvShowId, s.LibraryId)))
+        foreach (var show in seasons.GroupBy(s => (s.TvShowId, s.LibraryId)))
         {
             var canvases = await canvasesIn(show.Key.LibraryId);
-            var seasonPosters = canvases.Seasons
-                ? show.Where(s => s.SeasonStamped).Select(s => s.Season.Id).ToHashSet()
-                : [];
+            var seasonPosters = canvases.Seasons ? show.ToList() : [];
             var showPoster = canvases.Shows
-                && show.Any(s => s.ShowStamped)
                 && show.Any(s => OverlayAudioLanguages.IsRegularSeason(s.Season.SeasonNumber));
-            if (seasonPosters.Count == 0 && !showPoster) continue;
+            var showStamped = show.Any(s => s.ShowStamped);
 
-            watched.Add((show.Key.TvShowId, show.Select(s => s.Season).ToList(), seasonPosters, showPoster));
+            undrawn.AddRange(seasonPosters.Where(s => !s.SeasonStamped).Select(s => (show.Key.TvShowId, s.Season.Id)));
+            if (showPoster && !showStamped) undrawn.Add((show.Key.TvShowId, show.Key.TvShowId));
+
+            var drawnSeasons = seasonPosters.Where(s => s.SeasonStamped).Select(s => s.Season.Id).ToHashSet();
+            var drawnShow = showPoster && showStamped;
+            if (drawnSeasons.Count == 0 && !drawnShow) continue;
+
+            watched.Add((show.Key.TvShowId, show.Select(s => s.Season).ToList(), drawnSeasons, drawnShow));
         }
-        if (watched.Count == 0) return new SeriesMultiAudioWatch(context, shows);
+        if (watched.Count == 0) return new SeriesMultiAudioWatch(context, shows, undrawn);
 
         var before = (await SeasonTracksAsync(context, watched.SelectMany(show => show.Seasons).ToList())).ToLookup(track => track.SeasonId);
         shows.AddRange(watched.Select(show => new WatchedShow(show.ShowId, show.Seasons, show.SeasonPosters, show.ShowPoster, VerdictOf(show.Seasons, before))));
 
-        return new SeriesMultiAudioWatch(context, shows);
+        return new SeriesMultiAudioWatch(context, shows, undrawn);
     }
 
     public async Task<IReadOnlyList<Guid>> MarkChangedPostersAsync()
+    {
+        var changed = await PostersWhoseVerdictChangedAsync();
+        changed.AddRange(_undrawn);
+        if (changed.Count == 0) return [];
+
+        var candidates = changed.Select(c => c.PosterId).Distinct().ToList();
+        var stamped = (await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => candidates.Contains(m.Id) && m.LastOverlayGeneratedAt != null)
+            .Select(m => m.Id)
+            .ToListAsync()).ToHashSet();
+        if (stamped.Count == 0) return [];
+
+        await ClearOverlayStampsAsync(_context, stamped);
+        return changed.Where(c => stamped.Contains(c.PosterId)).Select(c => c.ShowId).Distinct().ToList();
+    }
+
+    private async Task<List<(Guid ShowId, Guid PosterId)>> PostersWhoseVerdictChangedAsync()
     {
         if (_shows.Count == 0) return [];
 
@@ -73,20 +98,13 @@ internal sealed class SeriesMultiAudioWatch
             .ToList();
         var taggedByOtherSeasons = await ShowsTaggedByOtherSeasonsAsync(_context, showsFlipped);
 
-        var posters = new List<Guid>();
-        var marked = new List<Guid>();
+        var changed = new List<(Guid ShowId, Guid PosterId)>();
         foreach (var (show, after) in verdicts)
         {
-            var changed = show.Before.PostersThatDiffer(after, show.ShowId).Where(show.SeasonPosters.Contains).ToList();
-            if (showsFlipped.Contains(show) && !taggedByOtherSeasons.Contains(show.ShowId)) changed.Add(show.ShowId);
-            if (changed.Count == 0) continue;
-
-            posters.AddRange(changed);
-            marked.Add(show.ShowId);
+            changed.AddRange(show.Before.PostersThatDiffer(after, show.ShowId).Where(show.SeasonPosters.Contains).Select(poster => (show.ShowId, poster)));
+            if (showsFlipped.Contains(show) && !taggedByOtherSeasons.Contains(show.ShowId)) changed.Add((show.ShowId, show.ShowId));
         }
-
-        await ClearOverlayStampsAsync(_context, posters);
-        return marked;
+        return changed;
     }
 
     private static SeriesMultiAudio VerdictOf(IEnumerable<SeriesSeason> seasons, ILookup<Guid, SeriesAudioTrack> tracks) =>

@@ -215,6 +215,37 @@ public sealed class PosterOverlaySourceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_download_cancelled_as_it_arrives_leaves_nothing_in_the_cache_and_the_next_one_is_kept_whole()
+    {
+        var movie = MovieWithRemotePoster();
+        var cache = Path.Combine(_root, "original");
+        using var cancelled = new CancellationTokenSource();
+        Serving(_ =>
+        {
+            cancelled.Cancel();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) });
+        });
+
+        var cancelledRun = () => _manager.GenerateOverlaysForMediaAsync(movie.Id, cancelled.Token);
+        await cancelledRun.Should().ThrowAsync<OperationCanceledException>();
+        Directory.GetFiles(cache).Should().BeEmpty();
+
+        Serving(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) }));
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        var kept = Directory.GetFiles(cache).Should().ContainSingle().Subject;
+        Path.GetFileName(kept).Should().Be(PosterOverlayManager.OriginalArtworkCacheFileName(movie.OriginalPosterUrl ?? ""));
+        File.ReadAllBytes(kept).Should().Equal(1, 2, 3);
+    }
+
+    [Theory]
+    [InlineData(1, "1 hour")]
+    [InlineData(2, "2 hours")]
+    [InlineData(0.5, "30 minutes")]
+    public void A_retry_delay_reads_as_words(double hours, string words) =>
+        PosterOverlayManager.InWords(TimeSpan.FromHours(hours)).Should().Be(words);
+
+    [Fact]
     public async Task A_download_that_timed_out_counts_as_a_failure()
     {
         var movie = MovieWithRemotePoster();
