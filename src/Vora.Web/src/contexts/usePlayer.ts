@@ -60,6 +60,11 @@ export interface PlayableMedia {
 
 export type RepeatMode = 'off' | 'all' | 'one';
 
+export interface PlayWishHold {
+    release: () => void;
+    giveUp: () => void;
+}
+
 export interface PlayerContextType {
     currentMedia: PlayableMedia | null;
     isPlaying: boolean;
@@ -99,6 +104,8 @@ export interface PlayerContextType {
     radioLabel: string | null;
     startRadio: (seed: RadioSeed, label: string, items: PlayableMedia[]) => void;
     getAudioAnalyser: () => AnalyserNode | null;
+    playIfWanted: (element: HTMLMediaElement) => void;
+    holdPlayWish: (element: HTMLMediaElement) => PlayWishHold;
 }
 
 export interface PlayerTimeContextType {

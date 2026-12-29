@@ -11,9 +11,10 @@ interface HarnessProps {
     onSkip?: () => void;
     onPlayPause?: () => void;
     onSkipForward?: (seconds: number) => void;
+    fullPlayer?: boolean;
 }
 
-function Harness({ shownKey, held = false, onSkip = vi.fn(), onPlayPause = vi.fn(), onSkipForward = vi.fn() }: HarnessProps) {
+function Harness({ shownKey, held = false, onSkip = vi.fn(), onPlayPause = vi.fn(), onSkipForward = vi.fn(), fullPlayer = false }: HarnessProps) {
     const home = useRef<HTMLDivElement>(null);
     const button = useRef<HTMLButtonElement>(null);
     useSkipPromptFocus({ shownKey, held, button, home });
@@ -30,7 +31,7 @@ function Harness({ shownKey, held = false, onSkip = vi.fn(), onPlayPause = vi.fn
     return (
         <>
             <button type="button">Behind the player</button>
-            <div ref={home} tabIndex={-1} data-testid="player">
+            <div ref={home} tabIndex={-1} data-testid="player" data-vora-full-player={fullPlayer ? '' : undefined}>
                 <button type="button">Subtitles</button>
                 {shownKey && <SkipPromptButton ref={button} label={shownKey.startsWith('commercial') ? 'Skip commercial' : 'Skip Intro'} tone="accent" onClick={onSkip} />}
             </div>
@@ -88,6 +89,35 @@ describe('useSkipPromptFocus', () => {
         rerender(<Harness shownKey="credits-to-end" />);
         expect(subtitles).toHaveFocus();
         dialog.remove();
+    });
+
+    it('takes focus over a page dialog left under the full-size player, but not past one of its own or one over it', () => {
+        const pageModal = document.createElement('div');
+        pageModal.setAttribute('aria-modal', 'true');
+        document.body.appendChild(pageModal);
+        const { rerender } = render(<Harness shownKey={null} fullPlayer />);
+        const subtitles = screen.getByRole('button', { name: 'Subtitles' });
+        subtitles.focus();
+
+        rerender(<Harness shownKey="intro:90.00" fullPlayer />);
+        expect(skipButton()).toHaveFocus();
+
+        subtitles.focus();
+        const ownModal = document.createElement('div');
+        ownModal.setAttribute('aria-modal', 'true');
+        screen.getByTestId('player').appendChild(ownModal);
+        rerender(<Harness shownKey="credits-to-end" fullPlayer />);
+        expect(subtitles).toHaveFocus();
+        ownModal.remove();
+
+        const overModal = document.createElement('div');
+        overModal.setAttribute('aria-modal', 'true');
+        overModal.setAttribute('data-vora-over-player', '');
+        document.body.appendChild(overModal);
+        rerender(<Harness shownKey="commercial:600-720" fullPlayer />);
+        expect(subtitles).toHaveFocus();
+        overModal.remove();
+        pageModal.remove();
     });
 
     it('does not take focus back once the viewer moved off it, until the next prompt', () => {

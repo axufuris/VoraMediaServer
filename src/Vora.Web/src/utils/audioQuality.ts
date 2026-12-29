@@ -1,6 +1,8 @@
 const STORAGE_KEY = 'audio_quality_preference';
 const CROSSFADE_KEY = 'audio_crossfade_seconds';
 const EQ_KEY = 'audio_eq_preset';
+export const SLEEP_MINUTES_KEY = 'audio_last_sleep_minutes';
+const DEFAULT_SLEEP_MINUTES = 30;
 
 export type AudioQuality = 'Auto' | 'High' | 'Medium' | 'Low' | 'Original';
 export type EqPreset = 'Off' | 'BassBoost' | 'TrebleBoost' | 'Vocal' | 'Loudness';
@@ -42,6 +44,20 @@ export const eqPresetStore = {
     },
     set: (value: EqPreset): void => {
         try { localStorage.setItem(EQ_KEY, value); } catch { /* ignore */ }
+    }
+};
+
+export const clampSleepMinutes = (minutes: number): number => Math.max(1, Math.min(240, Math.round(minutes)));
+
+export const sleepTimerStore = {
+    get: (): number => {
+        try {
+            const v = parseInt(localStorage.getItem(SLEEP_MINUTES_KEY) ?? '', 10);
+            return Number.isFinite(v) && v > 0 ? Math.min(240, v) : DEFAULT_SLEEP_MINUTES;
+        } catch { return DEFAULT_SLEEP_MINUTES; }
+    },
+    set: (minutes: number): void => {
+        try { localStorage.setItem(SLEEP_MINUTES_KEY, String(clampSleepMinutes(minutes))); } catch { return; }
     }
 };
 

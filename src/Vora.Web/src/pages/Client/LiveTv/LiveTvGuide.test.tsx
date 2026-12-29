@@ -6,8 +6,10 @@ import type { IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
 import type { UseGuideDataResult } from './hooks/useGuideData';
 import type { TaggedLiveTvSearchResult } from '../../../api/Discovery/searchService';
+import type { PlayableMedia } from '../../../contexts/usePlayer';
 import { serverVault } from '../../../utils/serverVault';
 import { StorageKeys } from '../../../utils/storageKeys';
+import { declarationsOf, readTokensCss } from '../../../test/cssRules';
 
 const START = new Date('2026-09-24T20:00:00Z').getTime();
 
@@ -46,7 +48,8 @@ const reminderMocks = vi.hoisted(() => {
 });
 vi.mock('../../../hooks/useProgramReminders', () => ({ useProgramReminders: () => reminderMocks.reminders }));
 vi.mock('../../../api/Users/userService', () => ({ userService: { getMyLiveTvPermissions: () => new Promise(() => { }), getUserAccount: () => new Promise(() => { }) } }));
-vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: vi.fn() }) }));
+const playerMocks = vi.hoisted(() => ({ player: { playMedia: () => { }, currentMedia: null as PlayableMedia | null, isMinimized: true } }));
+vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => playerMocks.player }));
 const searchMocks = vi.hoisted(() => ({ searchLiveTv: vi.fn<(query: string) => Promise<TaggedLiveTvSearchResult[]>>(() => Promise.resolve([])) }));
 vi.mock('../../../api/Discovery/searchService', () => ({ searchService: { searchLiveTv: searchMocks.searchLiveTv } }));
 vi.mock('../../../components/Search/useLiveTvSearchActions', () => ({
@@ -159,19 +162,48 @@ describe('LiveTvGuide recording on a second server', () => {
         vi.useRealTimers();
         vi.unstubAllGlobals();
         localStorage.clear();
+        playerMocks.player = { playMedia: () => { }, currentMedia: null, isMinimized: true };
     });
 
+    const page = (path: string) => (
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route path="/livetv" element={<LiveTvGuide />} />
+                <Route path="/server/:serverId/livetv" element={<LiveTvGuide />} />
+            </Routes>
+        </MemoryRouter>
+    );
+
     const openProgram = (path: string) => {
-        render(
-            <MemoryRouter initialEntries={[path]}>
-                <Routes>
-                    <Route path="/livetv" element={<LiveTvGuide />} />
-                    <Route path="/server/:serverId/livetv" element={<LiveTvGuide />} />
-                </Routes>
-            </MemoryRouter>,
-        );
+        const view = render(page(path));
         fireEvent.contextMenu(screen.getByText('bravo show'));
+        return view;
     };
+
+    it('closes the programme dialog when the mini player opens over it, the dialog sitting under the players as other modals do', () => {
+        const live: PlayableMedia = { id: 'alpha', title: 'Alpha News', streamUrl: 'http://x/alpha', playbackContextType: 'LiveTv' };
+        playerMocks.player = { playMedia: () => { }, currentMedia: live, isMinimized: true };
+        const { rerender } = openProgram('/livetv');
+        const programDialog = screen.getByRole('dialog', { name: 'bravo show' });
+        expect(programDialog).toHaveClass('z-[200]');
+        expect(programDialog).not.toHaveClass('z-[99999]');
+
+        rerender(page('/livetv'));
+        expect(screen.getByRole('dialog', { name: 'bravo show' })).toBeInTheDocument();
+
+        playerMocks.player = { ...playerMocks.player, isMinimized: false };
+        rerender(page('/livetv'));
+        expect(screen.queryByRole('dialog', { name: 'bravo show' })).toBeNull();
+    });
+
+    it('keeps a programme dialog opened over the full player, as the guide inside the player opens it', () => {
+        const live: PlayableMedia = { id: 'alpha', title: 'Alpha News', streamUrl: 'http://x/alpha', playbackContextType: 'LiveTv' };
+        playerMocks.player = { playMedia: () => { }, currentMedia: live, isMinimized: false };
+        const { rerender } = openProgram('/livetv');
+
+        rerender(page('/livetv'));
+        expect(screen.getByRole('dialog', { name: 'bravo show' })).toBeInTheDocument();
+    });
 
     it("offers recording when that server's profile may record", () => {
         openProgram('/server/second/livetv');
@@ -195,5 +227,41 @@ describe('LiveTvGuide recording on a second server', () => {
 
         expect(screen.getByRole('button', { name: /Play channel/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Record this episode/ })).toBeNull();
+    });
+});
+
+describe('LiveTvGuide filter menus', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(START);
+        vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it('fills a Regions or Resolutions row with the accent when its checkbox has the keyboard, instead of ringing the checkbox', () => {
+        const tokensCss = readTokensCss();
+        render(<MemoryRouter><LiveTvGuide /></MemoryRouter>);
+
+        for (const [menu, rows] of [[/^Regions/, ['All regions', 'Unknown']], [/^Resolutions/, ['All resolutions', 'Unknown']]] as const) {
+            fireEvent.click(screen.getByRole('button', { name: menu }));
+            const boxes = screen.getAllByRole('checkbox');
+            expect(boxes.map(box => box.parentElement?.textContent)).toEqual(rows);
+            for (const box of boxes) {
+                const row = box.parentElement;
+                expect(row?.tagName).toBe('LABEL');
+                expect(row).toHaveClass('vora-row-interactive');
+                expect(row?.style.color).toBe('');
+            }
+            fireEvent.click(screen.getByRole('button', { name: menu }));
+            expect(screen.queryAllByRole('checkbox')).toEqual([]);
+        }
+
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-row-interactive:has(> input:is([type="checkbox"], [type="radio"]):focus-visible)')).toEqual(
+            expect.arrayContaining(['background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']));
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-row-interactive > input:is([type="checkbox"], [type="radio"]):focus-visible')).toContain('outline: none');
     });
 });

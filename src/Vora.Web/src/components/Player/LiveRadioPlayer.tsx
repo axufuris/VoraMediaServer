@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import type Hls from 'hls.js';
 import { loadHls } from '../../utils/loadHls';
-import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
+import { usePlayer, usePlayerTime, type PlayWishHold } from '../../contexts/usePlayer';
 import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { type IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import { iptvClientService } from '../../api/Iptv/iptvClientService';
@@ -15,6 +15,8 @@ import RadioNowPlaying from './RadioNowPlaying';
 import PodcastNowPlaying from './PodcastNowPlaying';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { useLivePermissions } from './useLivePermissions';
+import { SleepTimerBadge } from './NowPlaying/SleepTimerChip';
+import { useIsPhone } from '../../hooks/useIsPhone';
 
 const EPISODE_ERROR = 'This episode could not be played. Its podcast host may be offline or blocking playback.';
 
@@ -27,11 +29,13 @@ const sameAddress = (a: string, b: string): boolean => {
 };
 
 export default function LiveRadioPlayer() {
-    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen } = usePlayer();
+    const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen, playIfWanted, holdPlayWish } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
+    const isPhone = useIsPhone();
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
+    const tuningRef = useRef<{ pause: () => void; resume: () => void } | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [streamError, setStreamError] = useState<string | null>(null);
     const [channels, setChannels] = useState<IptvChannelVM[]>([]);
@@ -82,10 +86,12 @@ export default function LiveRadioPlayer() {
         if (isAudioOnDemand) {
             const startPosition = currentMedia.startPosition ?? 0;
             let resumeAt = startPosition;
+            let wishHold: PlayWishHold | null = null;
             video.src = currentMedia.streamUrl;
 
             const onLoadedMetadata = () => {
                 if (!isMounted) return;
+                wishHold?.release();
                 if (resumeAt > 5 && (video.duration === 0 || resumeAt < video.duration - 5)) {
                     try {
                         video.currentTime = resumeAt;
@@ -93,11 +99,18 @@ export default function LiveRadioPlayer() {
                         console.warn("Failed to seek to saved position", e);
                     }
                 }
-                video.play().catch(e => console.error(e));
+                playIfWanted(video);
             };
+            let started = false;
             const onPlaying = () => {
+                started = true;
                 if (isMounted) { setIsLoading(false); setStreamError(null); }
             };
+            const episodeTuning = {
+                pause: () => { if (isMounted && !started) setIsLoading(false); },
+                resume: () => { if (isMounted && !started) setIsLoading(true); },
+            };
+            tuningRef.current = episodeTuning;
 
             // An episode's address is the feed's, usually a chain of tracking
             // redirects. A tracker blocker breaks it part-way (uBlock Origin
@@ -109,6 +122,7 @@ export default function LiveRadioPlayer() {
             let triedResolved = false;
             const failEpisode = () => {
                 if (!isMounted) return;
+                wishHold?.giveUp();
                 setIsLoading(false);
                 setStreamError(EPISODE_ERROR);
             };
@@ -116,6 +130,7 @@ export default function LiveRadioPlayer() {
                 if (!isMounted) return;
                 if (triedResolved) { failEpisode(); return; }
                 triedResolved = true;
+                wishHold = holdPlayWish(video);
                 resumeAt = video.currentTime > 0 ? video.currentTime : startPosition;
                 const episodeServerId = currentMedia.serverId ?? serverVault.getActiveServer()?.id;
                 podcastService.resolveEpisodeAudio(currentMedia.id, episodeServerId)
@@ -133,6 +148,8 @@ export default function LiveRadioPlayer() {
 
             return () => {
                 isMounted = false;
+                wishHold?.release();
+                if (tuningRef.current === episodeTuning) tuningRef.current = null;
                 video.removeEventListener('loadedmetadata', onLoadedMetadata);
                 video.removeEventListener('playing', onPlaying);
                 video.removeEventListener('error', onError);
@@ -145,20 +162,40 @@ export default function LiveRadioPlayer() {
         // Without these the loading spinner spins forever. Surface a message and
         // stop the spinner on any fatal HLS error, media error, or timeout.
         const STREAM_ERROR = 'This station could not be played. It may be offline or blocking playback.';
+        let settled = false;
+        let pausedWhileTuning = false;
         const failStream = (message: string) => {
             if (!isMounted) return;
+            settled = true;
             clearTimeout(loadTimeout);
             setIsLoading(false);
             setStreamError(message);
         };
         const onVideoPlaying = () => {
             if (!isMounted) return;
+            settled = true;
             clearTimeout(loadTimeout);
             setStreamError(null);
             setIsLoading(false);
         };
         const onVideoError = () => failStream(STREAM_ERROR);
-        const loadTimeout = setTimeout(() => failStream('This station is not responding. Try another station.'), 20000);
+        const waitForStation = () => setTimeout(() => failStream('This station is not responding. Try another station.'), 20000);
+        let loadTimeout = waitForStation();
+        const stationTuning = {
+            pause: () => {
+                if (!isMounted || settled || pausedWhileTuning) return;
+                pausedWhileTuning = true;
+                clearTimeout(loadTimeout);
+                setIsLoading(false);
+            },
+            resume: () => {
+                if (!isMounted || settled || !pausedWhileTuning) return;
+                pausedWhileTuning = false;
+                loadTimeout = waitForStation();
+                setIsLoading(true);
+            },
+        };
+        tuningRef.current = stationTuning;
         video.addEventListener('playing', onVideoPlaying);
         video.addEventListener('error', onVideoError);
 
@@ -179,7 +216,7 @@ export default function LiveRadioPlayer() {
 
             if (streamType === 'audio') {
                 video.src = streamUrl;
-                video.play().catch(e => console.error(e));
+                playIfWanted(video);
                 const onPlaying = () => { setIsLoading(false); video.removeEventListener('playing', onPlaying); };
                 video.addEventListener('playing', onPlaying);
                 return;
@@ -194,7 +231,7 @@ export default function LiveRadioPlayer() {
                 hls.attachMedia(video);
                 hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
                     if (isMounted) {
-                        video.play().catch(e => console.error(e));
+                        playIfWanted(video);
                         setIsLoading(false);
                     }
                 });
@@ -203,7 +240,7 @@ export default function LiveRadioPlayer() {
                 });
             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                 video.src = streamUrl;
-                video.play().catch(e => console.error(e));
+                playIfWanted(video);
                 setIsLoading(false);
             }
         };
@@ -234,7 +271,7 @@ export default function LiveRadioPlayer() {
                     hls.attachMedia(video);
                     hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
                         if (isMounted) {
-                            video.play().catch(e => console.error(e));
+                            playIfWanted(video);
                             setIsLoading(false);
                         }
                     });
@@ -243,7 +280,7 @@ export default function LiveRadioPlayer() {
                     });
                 } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                     video.src = finalUrl;
-                    video.play().catch(e => console.error(e));
+                    playIfWanted(video);
                     setIsLoading(false);
                 }
             } catch (err) {
@@ -262,6 +299,7 @@ export default function LiveRadioPlayer() {
 
         return () => {
             isMounted = false;
+            if (tuningRef.current === stationTuning) tuningRef.current = null;
             clearTimeout(loadTimeout);
             video.removeEventListener('playing', onVideoPlaying);
             video.removeEventListener('error', onVideoError);
@@ -274,7 +312,12 @@ export default function LiveRadioPlayer() {
                 timeshiftService.stopTimeshift(activeServer?.id).catch(() => { });
             }
         };
-    }, [currentMedia?.id, currentMedia?.serverId, videoRef, canTimeshift, isAudioOnDemand, isPodcast, currentMedia?.streamUrl, currentMedia?.startPosition]);
+    }, [currentMedia?.id, currentMedia?.serverId, videoRef, canTimeshift, isAudioOnDemand, isPodcast, currentMedia?.streamUrl, currentMedia?.startPosition, playIfWanted, holdPlayWish]);
+
+    useEffect(() => {
+        if (isPlaying) tuningRef.current?.resume();
+        else tuningRef.current?.pause();
+    }, [isPlaying, currentMedia?.id]);
 
     useEffect(() => {
         if (!isPodcast || !currentMedia?.id) return;
@@ -383,28 +426,33 @@ export default function LiveRadioPlayer() {
             : { background: 'var(--vora-bg-canvas)' };
 
     return (
-        <div ref={playerContainerRef} className={containerClass} style={containerStyle}>
+        <div ref={playerContainerRef} data-vora-player="" className={containerClass} style={containerStyle}>
 
             {/* Music feeds the element into the EQ's Web Audio graph
                 (ensureAudioGraph), and an element can't be taken out of one.
                 Through it, an episode from another site plays in silence
                 (no CORS, so the browser hands the graph zeros), so going
                 between music and anything else gets a new element. */}
-            <video key={isMusic ? 'music' : 'audio'} ref={videoRef} autoPlay playsInline className="hidden" />
+            <video key={isMusic ? 'music' : 'audio'} ref={videoRef} playsInline className="hidden" />
 
             {!hiddenForFullscreen && (showBar ? (
                 <div className="flex h-full w-full items-center justify-between px-6 max-md:gap-2 max-md:px-3">
                     <div className="flex min-w-0 flex-1 items-center gap-4 max-md:gap-3">
-                        <div
-                            className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md transition-all hover:ring-2 max-md:h-12 max-md:w-12"
+                        <button
+                            type="button"
+                            className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md p-0 transition-all hover:ring-2 max-md:h-12 max-md:w-12"
                             onClick={expandPlayer}
-                            title={isMusic ? 'Open Now Playing' : 'Expand player'}
+                            onMouseDown={isPhone ? undefined : event => event.preventDefault()}
+                            tabIndex={isPhone ? undefined : -1}
+                            aria-hidden={isPhone ? undefined : true}
+                            title="Expand player"
+                            aria-label="Expand player"
                             style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}
                         >
                             {currentMedia.posterUrl
-                                ? <img src={currentMedia.posterUrl} alt={currentMedia.title} className="max-h-full max-w-full object-contain" />
-                                : <svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--vora-text-disabled)' }}><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
-                        </div>
+                                ? <img src={currentMedia.posterUrl} alt="" className="max-h-full max-w-full object-contain" />
+                                : <svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" style={{ color: 'var(--vora-text-disabled)' }}><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
+                        </button>
                         <div className="flex flex-col overflow-hidden">
                             <span
                                 className="cursor-pointer truncate font-semibold hover:underline"
@@ -420,13 +468,13 @@ export default function LiveRadioPlayer() {
                     </div>
 
                     <div className="mx-8 flex items-center gap-4 max-md:mx-0 max-md:gap-3">
+                        <SleepTimerBadge />
                         {!isAudioOnDemand && (
                             <button
                                 type="button"
                                 onClick={() => handleChannelChange('prev')}
                                 title="Previous station"
-                                className="cursor-pointer transition-colors max-md:hidden"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
@@ -437,8 +485,7 @@ export default function LiveRadioPlayer() {
                                 onClick={previousTrack}
                                 disabled={!hasPrevious && currentTime <= 3}
                                 title="Previous track"
-                                className="cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                             </button>
@@ -451,8 +498,7 @@ export default function LiveRadioPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
                                 title="Next station"
-                                className="cursor-pointer transition-colors"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                             </button>
@@ -463,8 +509,7 @@ export default function LiveRadioPlayer() {
                                 onClick={nextTrack}
                                 disabled={!hasNext}
                                 title="Next track"
-                                className="cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30"
-                                style={{ color: 'var(--vora-text-muted)' }}
+                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                             </button>
@@ -481,7 +526,9 @@ export default function LiveRadioPlayer() {
                         <div className="contents max-md:hidden">
                             <VolumeControl value={volume} onChange={setVolume} />
                         </div>
-                        <MaximizeButton onClick={expandPlayer} />
+                        <div className="contents max-md:hidden">
+                            <MaximizeButton onClick={expandPlayer} />
+                        </div>
                         <CloseButton onClick={closePlayer} />
                     </div>
                 </div>

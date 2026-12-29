@@ -9,6 +9,7 @@ import { profileIdForServer } from '../../../api/client';
 import { useLivePermissions } from '../../../components/Player/useLivePermissions';
 import { useDialog } from '../../../dialogs';
 import GuideProgramModal from '../../../components/Iptv/GuideProgramModal';
+import { useCloseWhenPlayerExpands } from '../../../components/Iptv/useCloseWhenPlayerExpands';
 import { useProgramReminders } from '../../../hooks/useProgramReminders';
 import { reminderErrorMessage } from '../../../utils/programReminders';
 import { ROW_HEIGHT, PX_PER_MINUTE, HOURS_TO_SHOW, CHANNEL_COLUMN_WIDTH, PHONE_CHANNEL_COLUMN_WIDTH, parseDate } from './guideConstants';
@@ -77,6 +78,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
 
     const [contextMenu, setContextMenu] = useState<{ x: number, y: number, channelId: string } | null>(null);
     const [programModal, setProgramModal] = useState<{ isOpen: boolean, channel: IptvChannelVM, program: IptvProgramDto } | null>(null);
+    useCloseWhenPlayerExpands(useCallback(() => setProgramModal(null), []));
     const reminders = useProgramReminders(serverId);
     const hasReminder = useCallback((program: IptvProgramDto) => !!reminders.reminderFor(program.channelId, program.startTime), [reminders]);
     const toggleReminder = useCallback(async (channel: IptvChannelVM, program: IptvProgramDto) => {
@@ -437,16 +439,14 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     <button
                         type="button"
                         onClick={() => toggleFavorite(contextMenu.channelId)}
-                        className="block w-full cursor-pointer px-4 py-2.5 text-left vora-row-interactive"
-                        style={{ color: 'var(--vora-text-primary)' }}
+                        className="vora-row-interactive vora-focus-fill block w-full cursor-pointer px-4 py-2.5 text-left text-[var(--vora-text-primary)]"
                     >
                         {prefs.favoriteChannels.includes(contextMenu.channelId) ? 'Remove favorite' : 'Add to favorites'}
                     </button>
                     <button
                         type="button"
                         onClick={() => hideChannel(contextMenu.channelId)}
-                        className="block w-full cursor-pointer px-4 py-2.5 text-left font-medium vora-row-interactive"
-                        style={{ color: 'var(--vora-danger-text)' }}
+                        className="vora-row-interactive vora-focus-fill block w-full cursor-pointer px-4 py-2.5 text-left font-medium text-[var(--vora-danger-text)]"
                     >
                         Hide channel
                     </button>
@@ -463,12 +463,9 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     <button
                         type="button"
                         onClick={() => updatePrefs({ ...prefs, hideEmpty: !prefs.hideEmpty })}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-                        style={{
-                            background: prefs.hideEmpty ? 'var(--vora-accent-soft)' : 'var(--vora-bg-raised)',
-                            color: prefs.hideEmpty ? 'var(--vora-accent-text)' : 'var(--vora-text-secondary)',
-                            border: `1px solid ${prefs.hideEmpty ? 'var(--vora-accent-soft-hover)' : 'var(--vora-border-subtle)'}`,
-                        }}
+                        className={`vora-focus-fill inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${prefs.hideEmpty
+                            ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
+                            : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
                     >
                         {prefs.hideEmpty && (
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
@@ -480,12 +477,9 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                         <button
                             type="button"
                             onClick={() => setShowRegionMenu(!showRegionMenu)}
-                            className="inline-flex min-w-[120px] cursor-pointer items-center justify-between gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-                            style={{
-                                background: prefs.regions.length > 0 ? 'var(--vora-accent-soft)' : 'var(--vora-bg-raised)',
-                                color: prefs.regions.length > 0 ? 'var(--vora-accent-text)' : 'var(--vora-text-secondary)',
-                                border: `1px solid ${prefs.regions.length > 0 ? 'var(--vora-accent-soft-hover)' : 'var(--vora-border-subtle)'}`,
-                            }}
+                            className={`vora-focus-fill inline-flex min-w-[120px] cursor-pointer items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${prefs.regions.length > 0
+                                ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
+                                : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
                         >
                             <span>Regions {prefs.regions.length > 0 && `· ${prefs.regions.length}`}</span>
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
@@ -497,13 +491,13 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                                     className="absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
                                     style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
                                 >
-                                    <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                    <label className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                         <input type="checkbox" checked={prefs.regions.length === 0} onChange={() => updatePrefs({ ...prefs, regions: [] })} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                         All regions
                                     </label>
                                     <div style={{ height: 1, background: 'var(--vora-border-subtle)', margin: '4px 0' }} />
                                     {regions.map(r => (
-                                        <label key={r} className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                        <label key={r} className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                             <input type="checkbox" checked={prefs.regions.includes(r)} onChange={() => toggleArrayItem(r, prefs.regions, 'regions')} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                             {r}
                                         </label>
@@ -517,12 +511,9 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                         <button
                             type="button"
                             onClick={() => setShowResMenu(!showResMenu)}
-                            className="inline-flex min-w-[120px] cursor-pointer items-center justify-between gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-                            style={{
-                                background: prefs.resolutions.length > 0 ? 'var(--vora-accent-soft)' : 'var(--vora-bg-raised)',
-                                color: prefs.resolutions.length > 0 ? 'var(--vora-accent-text)' : 'var(--vora-text-secondary)',
-                                border: `1px solid ${prefs.resolutions.length > 0 ? 'var(--vora-accent-soft-hover)' : 'var(--vora-border-subtle)'}`,
-                            }}
+                            className={`vora-focus-fill inline-flex min-w-[120px] cursor-pointer items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${prefs.resolutions.length > 0
+                                ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
+                                : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
                         >
                             <span>Resolutions {prefs.resolutions.length > 0 && `· ${prefs.resolutions.length}`}</span>
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
@@ -534,13 +525,13 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                                     className="absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
                                     style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
                                 >
-                                    <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                    <label className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                         <input type="checkbox" checked={prefs.resolutions.length === 0} onChange={() => updatePrefs({ ...prefs, resolutions: [] })} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                         All resolutions
                                     </label>
                                     <div style={{ height: 1, background: 'var(--vora-border-subtle)', margin: '4px 0' }} />
                                     {resolutions.map(r => (
-                                        <label key={r} className="flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>
+                                        <label key={r} className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                             <input type="checkbox" checked={prefs.resolutions.includes(r)} onChange={() => toggleArrayItem(r, prefs.resolutions, 'resolutions')} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
                                             {r}
                                         </label>
@@ -631,8 +622,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                         type="button"
                         aria-label="Scroll categories left"
                         onClick={() => scrollCategories(-1)}
-                        className="absolute left-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full"
-                        style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-md)', color: 'var(--vora-text-primary)' }}
+                        className="vora-focus-fill absolute left-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--vora-border-strong)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-md)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6" /></svg>
                     </button>
@@ -642,8 +632,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                         type="button"
                         aria-label="Scroll categories right"
                         onClick={() => scrollCategories(1)}
-                        className="absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full"
-                        style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-md)', color: 'var(--vora-text-primary)' }}
+                        className="vora-focus-fill absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--vora-border-strong)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-md)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 18 15 12 9 6" /></svg>
                     </button>
@@ -661,12 +650,11 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                             key={cat.key}
                             type="button"
                             onClick={() => { setActiveCategory(cat.key); setScrollTop(0); scrollContainerRef.current?.scrollTo(0, 0); }}
-                            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
-                            style={{
-                                background: isActive ? 'var(--vora-accent-500)' : 'var(--vora-bg-raised)',
-                                color: isActive ? 'var(--vora-accent-contrast)' : 'var(--vora-text-secondary)',
-                                border: `1px solid ${isActive ? 'var(--vora-accent-500)' : 'var(--vora-border-subtle)'}`,
-                            }}
+                            aria-pressed={isActive}
+                            data-filled={isActive ? 'true' : undefined}
+                            className={`vora-focus-fill inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${isActive
+                                ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]'
+                                : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
                         >
                             {cat.key === 'Favorites' && (
                                 <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">

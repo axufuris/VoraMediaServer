@@ -175,6 +175,41 @@ describe('usePlayerKeyboard', () => {
         dialog.remove();
     });
 
+    it('keeps Space and the arrows over a page modal left under the full-size player, and stands down for one of its own or one over it', () => {
+        const onSkipForward = vi.fn();
+        const onPlayPause = vi.fn();
+        render(<Harness onSkipForward={onSkipForward} onPlayPause={onPlayPause} />);
+        const player = document.createElement('div');
+        player.setAttribute('data-vora-full-player', '');
+        const pageModal = document.createElement('div');
+        pageModal.setAttribute('aria-modal', 'true');
+        document.body.append(pageModal, player);
+
+        press(' ');
+        const right = press('ArrowRight');
+        expect(onPlayPause).toHaveBeenCalledTimes(1);
+        expect(onSkipForward).toHaveBeenCalledWith(30);
+        expect(right.defaultPrevented).toBe(true);
+
+        const ownModal = document.createElement('div');
+        ownModal.setAttribute('aria-modal', 'true');
+        player.appendChild(ownModal);
+        expect(press('ArrowRight').defaultPrevented).toBe(false);
+        ownModal.remove();
+
+        const overModal = document.createElement('div');
+        overModal.setAttribute('aria-modal', 'true');
+        overModal.setAttribute('data-vora-over-player', '');
+        document.body.appendChild(overModal);
+        expect(press(' ').defaultPrevented).toBe(false);
+
+        expect(onSkipForward).toHaveBeenCalledTimes(1);
+        expect(onPlayPause).toHaveBeenCalledTimes(1);
+        overModal.remove();
+        player.remove();
+        pageModal.remove();
+    });
+
     it('leaves Left and Right alone on a stream that cannot seek', () => {
         const onSkipForward = vi.fn();
         const onVolume = vi.fn();

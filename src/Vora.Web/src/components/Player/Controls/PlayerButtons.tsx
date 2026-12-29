@@ -4,28 +4,24 @@ interface PlayPauseButtonProps {
     isPlaying: boolean;
     onClick: () => void;
     size?: 'sm' | 'lg';
-    tone?: 'accent' | 'neutral';
+    buttonRef?: Ref<HTMLButtonElement>;
 }
 
-export function PlayPauseButton({ isPlaying, onClick, size = 'lg', tone = 'accent' }: PlayPauseButtonProps) {
+export function PlayPauseButton({ isPlaying, onClick, size = 'lg', buttonRef }: PlayPauseButtonProps) {
     const isSmall = size === 'sm';
     const dimension = isSmall ? 40 : 64;
     const iconSize = isSmall ? 18 : 28;
 
-    const background = tone === 'accent' ? 'var(--vora-accent-500)' : 'var(--vora-text-primary)';
-    const color = tone === 'accent' ? 'var(--vora-accent-contrast)' : 'var(--vora-bg-canvas)';
-
     return (
         <button
+            ref={buttonRef}
             type="button"
             onClick={onClick}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="flex cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 max-md:shrink-0"
+            className="vora-play-button flex cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 max-md:shrink-0"
             style={{
                 width: dimension,
                 height: dimension,
-                background,
-                color,
                 boxShadow: 'var(--vora-shadow-lg)',
                 border: 'none',
             }}
@@ -59,8 +55,7 @@ export function SkipButton({ seconds, onClick, size = 'lg', direction }: SkipBut
                 onClick={onClick}
                 title={title}
                 aria-label={title}
-                className="relative cursor-pointer rounded-full p-1.5 vora-icon-button transition-colors"
-                style={{ color: 'var(--vora-text-secondary)' }}
+                className="vora-icon-button vora-focus-fill relative cursor-pointer rounded-full p-1.5 text-[var(--vora-text-secondary)] transition-colors"
             >
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d={path} /></svg>
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[7px] font-bold" style={{ marginTop: 3 }} aria-hidden="true">{seconds}</span>
@@ -73,8 +68,7 @@ export function SkipButton({ seconds, onClick, size = 'lg', direction }: SkipBut
             onClick={onClick}
             title={title}
             aria-label={title}
-            className="relative cursor-pointer rounded-full p-1.5 vora-icon-button transition-colors"
-            style={{ color: 'var(--vora-text-primary)' }}
+            className="vora-icon-button vora-focus-fill relative cursor-pointer rounded-full p-1.5 text-[var(--vora-text-primary)] transition-colors"
         >
             <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d={path} /></svg>
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] font-bold" style={{ marginTop: 4 }}>{seconds}</span>
@@ -91,7 +85,7 @@ interface SkipPromptButtonProps {
 
 const SkipPromptTone: Record<SkipPromptButtonProps['tone'], string> = {
     accent: 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]',
-    neutral: 'border-[color-mix(in_srgb,var(--vora-text-primary)_22%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_85%,transparent)] text-[var(--vora-text-primary)] focus-visible:border-[var(--vora-accent-500)] focus-visible:bg-[var(--vora-accent-500)] focus-visible:text-[var(--vora-accent-contrast)]',
+    neutral: 'border-[color-mix(in_srgb,var(--vora-text-primary)_22%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_85%,transparent)] text-[var(--vora-text-primary)]',
 };
 
 // Skip Intro, Skip Credits, Skip commercial. It takes focus when it appears
@@ -104,12 +98,13 @@ export function SkipPromptButton({ label, onClick, tone, ref }: SkipPromptButton
             ref={ref}
             type="button"
             data-player-space=""
+            data-filled={tone === 'accent' ? 'true' : undefined}
             onClick={(e) => {
                 e.stopPropagation();
                 onClick();
             }}
             onKeyUp={(e) => { if (e.key === ' ') e.preventDefault(); }}
-            className={`pointer-events-auto flex transform cursor-pointer items-center gap-3 rounded-md border px-6 py-3 text-lg font-semibold shadow-[var(--vora-shadow-overlay)] backdrop-blur-md transition-all hover:scale-105 focus-visible:outline-none! ${SkipPromptTone[tone]}`}
+            className={`pointer-events-auto flex transform cursor-pointer items-center gap-3 rounded-md border px-6 py-3 text-lg font-semibold shadow-[var(--vora-shadow-overlay)] backdrop-blur-md transition-all hover:scale-105 vora-focus-fill ${SkipPromptTone[tone]}`}
         >
             {label}
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" /></svg>
@@ -130,8 +125,7 @@ export function VolumeControl({ value, onChange }: VolumeControlProps) {
                 type="button"
                 aria-label={isMuted ? 'Unmute' : 'Mute'}
                 onClick={() => onChange(isMuted ? 0.7 : 0)}
-                className="cursor-pointer rounded-full p-1.5 vora-icon-button transition-colors"
-                style={{ color: 'var(--vora-text-primary)' }}
+                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-primary)] transition-colors"
             >
                 {isMuted ? (
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -179,8 +173,7 @@ export function FullscreenButton({ onClick }: FullscreenButtonProps) {
             onClick={onClick}
             title="Toggle fullscreen"
             aria-label="Toggle fullscreen"
-            className="cursor-pointer rounded-full p-1.5 vora-icon-button transition-colors"
-            style={{ color: 'var(--vora-text-primary)' }}
+            className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-primary)] transition-colors"
         >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3" />
@@ -207,8 +200,7 @@ export function SubtitlesButton({ onClick, isActive }: SubtitlesButtonProps) {
             title="Subtitles"
             aria-label="Subtitles"
             aria-pressed={isActive}
-            className="cursor-pointer rounded-full p-2 vora-icon-button transition-colors"
-            style={{ color: isActive ? 'var(--vora-accent-500)' : 'var(--vora-text-primary)' }}
+            className={`vora-icon-button vora-focus-fill relative cursor-pointer rounded-full p-2 transition-colors ${isActive ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
         >
             {/* Filled badge with the two Cs punched out, which stays legible at
                 button size where a stroked outline of the same shape muddies.
@@ -216,6 +208,7 @@ export function SubtitlesButton({ onClick, isActive }: SubtitlesButtonProps) {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd">
                 <path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V6c0-1.1-.89-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z" />
             </svg>
+            {isActive && <span aria-hidden="true" className="pointer-events-none absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-current" />}
         </button>
     );
 }
@@ -231,8 +224,7 @@ export function MaximizeButton({ onClick }: MaximizeButtonProps) {
             onClick={onClick}
             title="Expand player"
             aria-label="Expand player"
-            className="cursor-pointer rounded-full p-1.5 vora-icon-button transition-colors"
-            style={{ color: 'var(--vora-text-secondary)' }}
+            className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-secondary)] transition-colors"
         >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="7 14 12 9 17 14" />
@@ -264,8 +256,7 @@ export function EpisodeNavButton({ direction, onClick, disabled, title, size = '
             disabled={disabled}
             title={title ?? (isPrev ? 'Previous episode' : 'Next episode')}
             aria-label={title ?? (isPrev ? 'Previous episode' : 'Next episode')}
-            className={`vora-icon-button flex ${dimension} cursor-pointer items-center justify-center rounded-full transition-all disabled:cursor-not-allowed disabled:opacity-30`}
-            style={{ color: 'var(--vora-text-primary)' }}
+            className={`vora-icon-button vora-focus-fill flex ${dimension} cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-primary)] transition-all disabled:cursor-not-allowed disabled:opacity-30`}
         >
             <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 {isPrev ? (
@@ -291,10 +282,7 @@ export function CloseButton({ onClick }: CloseButtonProps) {
             onClick={onClick}
             title="Close player"
             aria-label="Close player"
-            className="cursor-pointer rounded-full p-1.5 transition-colors"
-            style={{ color: 'var(--vora-text-secondary)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--vora-danger-text)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--vora-text-secondary)'; }}
+            className="vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-secondary)] transition-colors hover:text-[var(--vora-danger-text)]"
         >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <line x1="18" y1="6" x2="6" y2="18" />

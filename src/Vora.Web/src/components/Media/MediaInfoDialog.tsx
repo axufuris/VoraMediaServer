@@ -11,6 +11,9 @@ import {
     formatResolution,
     subtitleSource,
 } from '../../utils/mediaInfo';
+import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
+import { useModalEscape } from '../../hooks/useModalEscape';
+import { useFocusTrap } from '../../hooks/useModalFocus';
 
 // The file-level facts for a movie or episode: where each file lives and what's
 // in it. One dialog for both the video player and the media details page, so
@@ -156,30 +159,29 @@ function Empty() {
 export default function MediaInfoDialog({ parts, placement, onClose, title = 'Media info', lead }: MediaInfoDialogProps) {
     const titleId = useId();
     const closeRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const layerRef = useRef<HTMLDivElement>(null);
+    useInertUnderFullPlayer(dialogRef, layerRef);
+    useModalEscape(dialogRef, true, onClose);
+    useFocusTrap(dialogRef, true);
 
     useEffect(() => {
         closeRef.current?.focus();
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation();
-                onClose();
-            }
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, []);
 
     return (
         <div
             className={`${placement === 'fixed' ? 'fixed z-[200] p-4' : 'absolute z-50'} inset-0 flex animate-fade-in items-center justify-center backdrop-blur-md`}
             onClick={onClose}
+            ref={layerRef}
             style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 78%, transparent)' }}
         >
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl p-6"
+                className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl p-6 focus-visible:outline-none!"
                 onClick={e => e.stopPropagation()}
                 style={{
                     background: 'var(--vora-bg-raised)',
@@ -201,8 +203,7 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        className="vora-icon-button inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full"
-                        style={{ color: 'var(--vora-text-muted)' }}
+                        className="vora-icon-button vora-focus-fill inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                     </button>

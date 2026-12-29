@@ -50,6 +50,45 @@ describe('useEscapeToClose', () => {
         expect(onClose).not.toHaveBeenCalled();
     });
 
+    it('closes over a page modal left under the full-size player, and leaves Escape to one of its own or one over it', () => {
+        const onClose = vi.fn();
+        render(<Harness onClose={onClose} />);
+        const player = document.createElement('div');
+        player.setAttribute('data-vora-full-player', '');
+        const pageModal = document.createElement('div');
+        pageModal.setAttribute('aria-modal', 'true');
+        document.body.append(pageModal, player);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
+
+        const ownModal = document.createElement('div');
+        ownModal.setAttribute('aria-modal', 'true');
+        player.appendChild(ownModal);
+        fireEvent.keyDown(window, { key: 'Escape' });
+        ownModal.remove();
+
+        const overModal = document.createElement('div');
+        overModal.setAttribute('aria-modal', 'true');
+        overModal.setAttribute('data-vora-over-player', '');
+        document.body.appendChild(overModal);
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        expect(onClose).toHaveBeenCalledTimes(1);
+        overModal.remove();
+        player.remove();
+        pageModal.remove();
+    });
+
+    it('claims a held Escape without closing, so one press steps back one layer', () => {
+        const onClose = vi.fn();
+        render(<Harness onClose={onClose} />);
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('does nothing while disabled', () => {
         const onClose = vi.fn();
         render(<Harness onClose={onClose} enabled={false} />);

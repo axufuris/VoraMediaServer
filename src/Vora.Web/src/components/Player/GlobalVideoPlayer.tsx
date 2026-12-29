@@ -1,6 +1,6 @@
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
 import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import type { MediaMarker } from '../../api/Media/mediaService';
 import { useAutoHideControls } from './Controls/useAutoHideControls';
 import { usePictureClick } from './Controls/usePictureClick';
@@ -77,13 +77,15 @@ function MarkerBands({ markers, duration }: { markers: MediaMarker[]; duration: 
 export default function GlobalVideoPlayer() {
     const {
         currentMedia, isPlaying, isMinimized, volume, sessionId,
-        togglePlayPause, seek, skipForward, skipBackward, setMinimized, closePlayer, setVolume, videoRef,
+        togglePlayPause, seek, skipForward, skipBackward, setMinimized, closePlayer, setVolume, videoRef, playIfWanted,
     } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
-    const [engine] = useState(() => new WebVideoEngine(videoRef));
+    const fullPlayPauseRef = useRef<HTMLButtonElement>(null);
+    const focusPlayOnExpandRef = useRef(false);
+    const [engine] = useState(() => new WebVideoEngine(videoRef, playIfWanted));
     const controller = usePlaybackController(engine);
     useStreamRecovery({
         engine,
@@ -141,6 +143,17 @@ export default function GlobalVideoPlayer() {
     const [hoverPercent, setHoverPercent] = useState<number | null>(null);
     const [hoverBarRect, setHoverBarRect] = useState<DOMRect | null>(null);
 
+    const expandFromMiniBar = () => {
+        focusPlayOnExpandRef.current = true;
+        setMinimized(false);
+    };
+
+    useEffect(() => {
+        if (isMinimized || !focusPlayOnExpandRef.current) return;
+        focusPlayOnExpandRef.current = false;
+        (fullPlayPauseRef.current ?? playerContainerRef.current)?.focus({ preventScroll: true });
+    }, [isMinimized]);
+
     if (!currentMedia) return null;
 
     const formatTime = (seconds: number) => {
@@ -170,7 +183,7 @@ export default function GlobalVideoPlayer() {
     };
 
     const handleVideoBoxClick = () => {
-        if (isMinimized) setMinimized(false);
+        if (isMinimized) expandFromMiniBar();
         else if (tileIsButton) watchFullScreen();
     };
 
@@ -187,6 +200,8 @@ export default function GlobalVideoPlayer() {
         <div
             ref={playerContainerRef}
             tabIndex={-1}
+            data-vora-player=""
+            data-vora-full-player={isMinimized ? undefined : ''}
             className={`focus-visible:outline-none! transition-all duration-300 ease-in-out ${isMinimized
                 ? 'fixed bottom-0 left-0 right-0 z-[99999] flex h-24 flex-col vora-glass'
                 : 'fixed inset-0 z-[99999] bg-[var(--vora-bg-canvas)]'
@@ -249,7 +264,7 @@ export default function GlobalVideoPlayer() {
                         <div className="flex flex-col overflow-hidden">
                             <span
                                 className="cursor-pointer truncate font-semibold hover:underline"
-                                onClick={() => setMinimized(false)}
+                                onClick={expandFromMiniBar}
                                 style={{ color: 'var(--vora-text-primary)' }}
                             >
                                 {currentMedia.title}
@@ -296,7 +311,7 @@ export default function GlobalVideoPlayer() {
                     </div>
 
                     <div className="flex w-1/4 items-center justify-end gap-4 max-md:w-auto max-md:gap-1">
-                        <MaximizeButton onClick={() => setMinimized(false)} />
+                        <MaximizeButton onClick={expandFromMiniBar} />
                         <CloseButton onClick={closePlayer} />
                     </div>
                 </div>
@@ -344,8 +359,7 @@ export default function GlobalVideoPlayer() {
                             type="button"
                             onClick={closePlayer}
                             aria-label="Close player"
-                            className="vora-icon-button flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
-                            style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 16%, transparent)', color: 'var(--vora-text-primary)' }}
+                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
                         </button>
@@ -382,8 +396,7 @@ export default function GlobalVideoPlayer() {
                             onClick={() => setMinimized(true)}
                             aria-label="Minimize to mini-player"
                             title="Minimize to mini-player"
-                            className="vora-icon-button flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
-                            style={{ border: '1px solid color-mix(in srgb, var(--vora-text-primary) 16%, transparent)', color: 'var(--vora-text-primary)' }}
+                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
                         </button>
@@ -411,7 +424,7 @@ export default function GlobalVideoPlayer() {
                                     />
                                 )}
                                 <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />
-                                <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} />
+                                <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} buttonRef={fullPlayPauseRef} />
                                 <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />
                                 {isEpisode && (
                                     <EpisodeNavButton
@@ -429,7 +442,7 @@ export default function GlobalVideoPlayer() {
                                     onClick={() => setShowInfo(true)}
                                     aria-label="Media info"
                                     title="Media info"
-                                    className="cursor-pointer rounded-full p-2 vora-icon-button transition-colors"
+                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
                                 >
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                                 </button>
@@ -444,7 +457,7 @@ export default function GlobalVideoPlayer() {
                                     onClick={() => setShowSettings(true)}
                                     aria-label="Quality and tracks"
                                     title="Quality &amp; tracks"
-                                    className="cursor-pointer rounded-full p-2 vora-icon-button transition-colors"
+                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
                                 >
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" /></svg>
                                 </button>

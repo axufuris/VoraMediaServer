@@ -68,8 +68,7 @@ export default function PlayerSettingsPanel({
                         type="button"
                         onClick={onCancel}
                         aria-label="Close"
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full vora-icon-button transition-colors"
-                        style={{ color: 'var(--vora-text-muted)' }}
+                        className="vora-icon-button vora-focus-fill inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)] transition-colors"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                     </button>
@@ -132,8 +131,8 @@ export default function PlayerSettingsPanel({
                             </select>
                         </div>
                         <div className="mt-7 flex justify-end gap-2 border-t pt-5" style={{ borderColor: 'var(--vora-border-subtle)' }}>
-                            <button type="button" onClick={onCancel} className="vora-button-secondary cursor-pointer">Cancel</button>
-                            <button type="button" onClick={onApply} className="vora-button-primary cursor-pointer">Apply</button>
+                            <button type="button" onClick={onCancel} className="vora-button-secondary vora-focus-fill cursor-pointer">Cancel</button>
+                            <button type="button" onClick={onApply} className="vora-button-primary vora-focus-fill cursor-pointer">Apply</button>
                         </div>
                     </div>
                 ) : (

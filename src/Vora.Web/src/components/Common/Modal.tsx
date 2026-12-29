@@ -1,4 +1,7 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useRef } from 'react';
+import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
+import { useModalEscape } from '../../hooks/useModalEscape';
+import { useFocusTrap } from '../../hooks/useModalFocus';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 export type ModalZIndex = 'z-[200]' | 'z-[210]';
@@ -53,28 +56,27 @@ export function Modal({
     cardClassName = 'flex flex-col max-h-[90vh]',
     children
 }: ModalProps) {
-    useEffect(() => {
-        if (!isOpen || !closeOnEscape) return;
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isOpen, closeOnEscape, onClose]);
+    const overlayRef = useRef<HTMLDivElement>(null);
+    const cardRef = useRef<HTMLDivElement>(null);
+    useInertUnderFullPlayer(cardRef, overlayRef, isOpen);
+    useModalEscape(cardRef, isOpen, onClose, closeOnEscape);
+    useFocusTrap(cardRef, isOpen);
 
     if (!isOpen) return null;
 
     const overlayBg = 'bg-[var(--vora-bg-overlay)]';
     const shadowClass = 'shadow-[var(--vora-shadow-overlay)]';
     const overlayClass = `${position} inset-0 ${zIndex} flex items-start justify-center overflow-y-auto ${overlayBg} backdrop-blur-sm ${overlayPadding}`;
-    const cardClass = `${SURFACE_CLASS[surface]} my-auto rounded-xl border ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
+    const cardClass = `${SURFACE_CLASS[surface]} my-auto rounded-xl border focus-visible:outline-none! ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
 
     return (
         <div
+            ref={overlayRef}
             className={overlayClass}
             onClick={closeOnBackdropClick ? onClose : undefined}
         >
             <div
+                ref={cardRef}
                 className={cardClass}
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"

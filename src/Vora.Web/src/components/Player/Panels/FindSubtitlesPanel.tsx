@@ -85,7 +85,7 @@ export default function FindSubtitlesPanel({ mediaItemId, serverId, onBack, onDo
                     type="button"
                     onClick={search}
                     disabled={isSearching}
-                    className="vora-button-primary cursor-pointer disabled:cursor-default disabled:opacity-60"
+                    className="vora-button-primary vora-focus-fill cursor-pointer disabled:cursor-default disabled:opacity-60"
                 >
                     {isSearching ? 'Searching…' : 'Search'}
                 </button>
@@ -142,7 +142,7 @@ export default function FindSubtitlesPanel({ mediaItemId, serverId, onBack, onDo
                                     type="button"
                                     onClick={() => download(result)}
                                     disabled={downloadingId !== null}
-                                    className="vora-button-secondary shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60"
+                                    className="vora-button-secondary vora-focus-fill shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60"
                                 >
                                     {downloadingId === result.providerFileId ? 'Adding…' : 'Download'}
                                 </button>
@@ -153,7 +153,7 @@ export default function FindSubtitlesPanel({ mediaItemId, serverId, onBack, onDo
             </div>
 
             <div className="mt-7 flex justify-end border-t pt-5" style={{ borderColor: 'var(--vora-border-subtle)' }}>
-                <button type="button" onClick={onBack} className="vora-button-secondary cursor-pointer">Back</button>
+                <button type="button" onClick={onBack} className="vora-button-secondary vora-focus-fill cursor-pointer">Back</button>
             </div>
         </div>
     );

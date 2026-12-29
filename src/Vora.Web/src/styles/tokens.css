@@ -340,6 +340,11 @@
     border-color: var(--vora-accent-soft-hover);
 }
 
+[data-vora-client] .vora-button-secondary[data-tone="accent"] {
+    color: var(--vora-accent-text);
+    border-color: var(--vora-accent-soft-hover);
+}
+
 [data-vora-client] .vora-input {
     background: var(--vora-bg-surface);
     border: 1px solid var(--vora-border-subtle);
@@ -498,6 +503,17 @@
     border-color: var(--vora-accent-soft-hover);
 }
 
+[data-vora-client] .vora-row-interactive:has(> input:is([type="checkbox"], [type="radio"]):focus-visible) {
+    background: var(--vora-accent-500);
+    border-color: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-row-interactive > input:is([type="checkbox"], [type="radio"]):focus-visible {
+    outline: none;
+    accent-color: var(--vora-accent-contrast);
+}
+
 [data-vora-client] .vora-icon-button {
     transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
                 color var(--vora-duration-fast) var(--vora-ease-out);
@@ -593,9 +609,66 @@
 }
 
 [data-vora-client] .vora-split-pill > button:hover,
-[data-vora-client] .vora-split-pill > button:focus-visible,
 [data-vora-client] .vora-split-pill > button[aria-expanded="true"] {
     background: var(--vora-accent-soft);
+}
+
+[data-vora-client] .vora-split-pill > button:not(:disabled):focus-visible {
+    outline: none;
+    background: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-play-button {
+    background: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-play-button:not(:disabled):focus-visible {
+    outline: none;
+    background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
+    scale: 1.1;
+}
+
+[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {
+    outline: none;
+    background: var(--vora-accent-500);
+    border-color: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible,
+[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible {
+    background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
+    border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
+}
+
+[data-vora-client] .vora-focus-fill[data-filled="true"][data-tone="danger"]:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="danger"]:not(:disabled):focus-visible {
+    background: color-mix(in srgb, var(--vora-danger-500) 65%, var(--vora-text-primary));
+    border-color: color-mix(in srgb, var(--vora-danger-500) 65%, var(--vora-text-primary));
+}
+
+[data-vora-client] .vora-focus-fill[data-filled="true"][data-tone="success"]:not(:disabled):focus-visible,
+[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="success"]:not(:disabled):focus-visible {
+    background: color-mix(in srgb, var(--vora-success-500) 65%, var(--vora-text-primary));
+    border-color: color-mix(in srgb, var(--vora-success-500) 65%, var(--vora-text-primary));
+}
+
+[data-vora-portal] :is(input, textarea, select):focus-visible {
+    outline: 2px solid var(--vora-accent-500);
+    outline-offset: 2px;
+}
+
+[data-vora-dialog-host] {
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+    font-feature-settings: var(--default-font-feature-settings, normal);
+    font-variation-settings: var(--default-font-variation-settings, normal);
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+    color: CanvasText;
 }
 
 [data-vora-client] .vora-split-pill-divider {

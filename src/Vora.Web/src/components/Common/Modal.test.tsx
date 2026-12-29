@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from './Modal';
+import { appRoot } from '../../test/appRoot';
 
 describe('Modal', () => {
     it('renders nothing when isOpen is false', () => {
@@ -98,6 +99,165 @@ describe('Modal', () => {
         );
         fireEvent.keyDown(window, { key: 'Escape' });
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('leaves Escape to a full-size player it was left under, and keeps its own Escape inside one', () => {
+        const player = document.createElement('div');
+        player.setAttribute('data-vora-full-player', '');
+        document.body.appendChild(player);
+        const underneath = vi.fn();
+        const inside = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={underneath}>
+                <p>Edit metadata</p>
+            </Modal>
+        );
+        const saveStation = render(
+            <Modal isOpen={true} onClose={inside}>
+                <p>Save station</p>
+            </Modal>,
+            { container: player }
+        );
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(inside).toHaveBeenCalledOnce();
+        expect(underneath).not.toHaveBeenCalled();
+
+        saveStation.unmount();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(underneath).not.toHaveBeenCalled();
+
+        player.remove();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(underneath).toHaveBeenCalledOnce();
+    });
+
+    it('closes only the modal opened last on Escape, then the one under it', () => {
+        const outer = vi.fn();
+        const inner = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={outer}>
+                <p>Edit library</p>
+            </Modal>
+        );
+        const folders = render(
+            <Modal isOpen={true} onClose={inner} zIndex="z-[210]">
+                <p>Pick a folder</p>
+            </Modal>
+        );
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(inner).toHaveBeenCalledOnce();
+        expect(outer).not.toHaveBeenCalled();
+
+        folders.unmount();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(outer).toHaveBeenCalledOnce();
+        expect(inner).toHaveBeenCalledOnce();
+    });
+
+    it('lets a modal that keeps its Escape hold it for the modals under it', () => {
+        const outer = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={outer}>
+                <p>Outgoing webhook</p>
+            </Modal>
+        );
+        render(
+            <Modal isOpen={true} onClose={() => { }} closeOnEscape={false}>
+                <p>Copy the secret</p>
+            </Modal>
+        );
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(outer).not.toHaveBeenCalled();
+    });
+
+    it('leaves an Escape something inside it already answered, and claims the ones it answers', () => {
+        const onClose = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={onClose}>
+                <input aria-label="Name" onKeyDown={e => { if (e.key === 'Escape') e.preventDefault(); }} />
+            </Modal>
+        );
+
+        fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' });
+        expect(onClose).not.toHaveBeenCalled();
+
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        act(() => { window.dispatchEvent(event); });
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('closes through the latest onClose without listening again on each render', () => {
+        const first = vi.fn();
+        const latest = vi.fn();
+        const add = vi.spyOn(window, 'addEventListener');
+        const view = render(
+            <Modal isOpen={true} onClose={first}>
+                <p>x</p>
+            </Modal>
+        );
+        const keyListeners = () => add.mock.calls.filter(([type]) => type === 'keydown').length;
+        const before = keyListeners();
+        view.rerender(
+            <Modal isOpen={true} onClose={latest}>
+                <p>x</p>
+            </Modal>
+        );
+        expect(keyListeners()).toBe(before);
+        add.mockRestore();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(first).not.toHaveBeenCalled();
+        expect(latest).toHaveBeenCalledOnce();
+    });
+
+    it('leaves Tab inside a date field to the browser, so it moves between the day, month and year', () => {
+        render(
+            <>
+                <button type="button">Page</button>
+                <Modal isOpen onClose={() => { }}>
+                    <input type="date" aria-label="Release date" />
+                    <input type="text" aria-label="Title" />
+                    <input type="date" aria-label="Expires" />
+                </Modal>
+            </>,
+            { container: appRoot() }
+        );
+        const released = screen.getByLabelText('Release date');
+        const expires = screen.getByLabelText('Expires');
+
+        act(() => { released.focus(); });
+        expect(fireEvent.keyDown(released, { key: 'Tab' })).toBe(true);
+        expect(fireEvent.keyDown(released, { key: 'Tab', shiftKey: true })).toBe(true);
+        act(() => { expires.focus(); });
+        expect(fireEvent.keyDown(expires, { key: 'Tab' })).toBe(true);
+        expect(expires).toHaveFocus();
+
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(released).toHaveFocus();
+    });
+
+    it('holds focus on its card when it has nothing to tab to', () => {
+        render(
+            <>
+                <button type="button">Page</button>
+                <Modal isOpen onClose={() => { }}>
+                    <p>Working</p>
+                </Modal>
+            </>,
+            { container: appRoot() }
+        );
+        const card = screen.getByRole('dialog');
+        expect(card).not.toHaveAttribute('tabindex');
+
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(card).toHaveFocus();
+        expect(card).toHaveAttribute('tabindex', '-1');
+        expect(fireEvent.keyDown(card, { key: 'Tab' })).toBe(false);
+        expect(card).toHaveFocus();
     });
 
     it('does not fire onClose on non-Escape keys', () => {

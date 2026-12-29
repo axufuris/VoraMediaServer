@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { IptvPlaylistVM } from '../../../api/Iptv/iptvAdminService';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
@@ -7,6 +7,7 @@ import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService'
 import { deviceService, type ClientDeviceVM } from '../../../api/Users/deviceService';
 import type { UserProfileVM } from '../../../api/Users/profileService';
 import { userService, type UserVM } from '../../../api/Users/userService';
+import { useModalEscape } from '../../../hooks/useModalEscape';
 import { resolveReason } from '../../../utils/apiError';
 import FeatureTabs from '../Features/FeatureTabs';
 import HealthBadge from '../Primitives/HealthBadge';
@@ -341,18 +342,14 @@ function AccountTab({ user, serverId, isSelf, busy, onTurnOff, onTurnOn, onDelet
 export default function AccountPanel(props: AccountPanelProps) {
     const { user, isSelf, escapeCloses, onClose } = props;
     const [tab, setTab] = useState<AccountPanelTab>('access');
-
-    useEffect(() => {
-        if (!escapeCloses) return;
-        const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [escapeCloses, onClose]);
+    const panelRef = useRef<HTMLElement>(null);
+    useModalEscape(panelRef, true, onClose, escapeCloses);
 
     return (
         <div className="fixed inset-0 z-[200] flex justify-end">
             <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-[var(--vora-bg-overlay)] cursor-default" />
             <aside
+                ref={panelRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={user.displayName}

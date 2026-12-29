@@ -1,9 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import SearchPalette from './SearchPalette';
+import AdminShell from './AdminShell';
+import { Modal } from '../../Common/Modal';
+import { appRoot } from '../../../test/appRoot';
 
 vi.mock('../../../api/System/pluginAdminService', () => ({ pluginAdminService: { getPlugins: () => Promise.resolve([]) } }));
+vi.mock('./SidebarV2', () => ({ default: () => null }));
+vi.mock('./TopAppBar', () => ({ default: () => null }));
+vi.mock('../SetupGuide/SetupGuidePrompt', () => ({ default: () => null }));
 
 const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
 
@@ -87,5 +94,58 @@ describe('the Cmd-K palette and the device defaults', () => {
         search(text);
 
         expect(screen.getByRole('button', { name: /Client Defaults/ })).toBeInTheDocument();
+    });
+});
+
+describe('the Cmd-K palette and Escape', () => {
+    it('closes on Escape, and claims a held Escape without closing', () => {
+        const onClose = vi.fn();
+        render(
+            <MemoryRouter initialEntries={['/admin']}>
+                <SearchPalette isOpen onClose={onClose} />
+            </MemoryRouter>
+        );
+        const field = screen.getByPlaceholderText('Jump to an admin page…');
+
+        expect(fireEvent.keyDown(field, { key: 'Escape', repeat: true })).toBe(false);
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(field, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+});
+
+describe('the Cmd-K palette over an admin modal', () => {
+    it('takes focus and the typing, and Escape closes the palette only, giving focus back to the modal', async () => {
+        const closeModal = vi.fn();
+        render(
+            <MemoryRouter initialEntries={['/admin']}>
+                <Routes>
+                    <Route path="/admin" element={<AdminShell />}>
+                        <Route index element={<Modal isOpen surface="light" onClose={closeModal}><input aria-label="Name" /></Modal>} />
+                    </Route>
+                </Routes>
+            </MemoryRouter>,
+            { container: appRoot() }
+        );
+        const name = screen.getByLabelText('Name');
+        act(() => { name.focus(); });
+
+        fireEvent.keyDown(name, { key: 'k', ctrlKey: true });
+        await act(async () => { });
+        const field = screen.getByPlaceholderText('Jump to an admin page…');
+        expect(field).toHaveFocus();
+
+        await userEvent.type(field, 'logs');
+        expect(field).toHaveValue('logs');
+        expect(name).toHaveValue('');
+
+        await userEvent.keyboard('{Escape}');
+        expect(screen.queryByPlaceholderText('Jump to an admin page…')).not.toBeInTheDocument();
+        expect(closeModal).not.toHaveBeenCalled();
+        expect(name).toHaveFocus();
+
+        await userEvent.keyboard('{Escape}');
+        expect(closeModal).toHaveBeenCalledOnce();
     });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { currentPlayerKeySteps, isTypingTarget, nextVolume, playerKeyAction, spaceBelongsToTarget } from '../../../utils/playerKeys';
+import { modalAbovePlayer } from '../../../utils/playerLayer';
 
 export type PlayerKeyIndicatorState =
     | { kind: 'seek'; seconds: number }
@@ -21,8 +22,6 @@ interface UsePlayerKeyboardOptions {
     indicatorMs?: number;
     serverId?: string;
 }
-
-const modalIsOpen = () => document.querySelector('[aria-modal="true"]') !== null;
 
 // Space plays and pauses, Left/Right seek and Up/Down change the volume while a
 // full-size player is on screen, in a window or fullscreen. The keys are taken
@@ -62,7 +61,7 @@ export function usePlayerKeyboard({
         };
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || modalIsOpen()) return;
+            if (event.defaultPrevented || modalAbovePlayer()) return;
             const action = playerKeyAction(event, currentPlayerKeySteps(serverId), canSeek, plainArrows);
             if (!action) return;
 

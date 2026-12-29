@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { modalAbovePlayer } from '../../utils/playerLayer';
 
 interface SkipPromptFocusOptions {
     // The prompt on screen (Skip Intro, Skip Credits, Skip commercial…), or
@@ -11,8 +12,6 @@ interface SkipPromptFocusOptions {
     // control focused before it is gone or outside the player.
     home: RefObject<HTMLElement | null>;
 }
-
-const modalIsOpen = () => document.querySelector('[aria-modal="true"]') !== null;
 
 function focusIsLost(): boolean {
     const active = document.activeElement;
@@ -32,7 +31,7 @@ export function useSkipPromptFocus({ shownKey, held, button, home }: SkipPromptF
         if (shownKey === null) return;
         const element = button.current;
         const player = home.current;
-        if (element && !held && !modalIsOpen() && tookFocusFor.current !== shownKey) {
+        if (element && !held && !modalAbovePlayer() && tookFocusFor.current !== shownKey) {
             tookFocusFor.current = shownKey;
             const active = document.activeElement;
             if (active !== element) {

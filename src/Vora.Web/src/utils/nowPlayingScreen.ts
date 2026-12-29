@@ -10,3 +10,14 @@ export interface NowPlayingCandidate {
 export function usesNowPlayingScreen(media: NowPlayingCandidate | null | undefined): boolean {
     return media?.playbackContextType === 'Music';
 }
+
+export interface PlayerView {
+    currentMedia: NowPlayingCandidate | null;
+    isMinimized: boolean;
+    isFullscreen: boolean;
+}
+
+export function playerCoversPage({ currentMedia, isMinimized, isFullscreen }: PlayerView): boolean {
+    if (!currentMedia) return false;
+    return usesNowPlayingScreen(currentMedia) ? isFullscreen : !isMinimized;
+}

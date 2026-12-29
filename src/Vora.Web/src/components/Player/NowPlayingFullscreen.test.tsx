@@ -1,17 +1,24 @@
-import { readFileSync } from 'node:fs';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NowPlayingFullscreen from './NowPlayingFullscreen';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
+import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
 import type { LyricsVM, TrackInfoVM } from '../../api/Music/musicService';
+import { declarationsOf, readTokensCss, ruleComesAfter } from '../../test/cssRules';
+
+const visibleText = (element: HTMLElement) => Array.from(element.childNodes)
+    .filter(node => !(node instanceof HTMLElement && node.classList.contains('sr-only')))
+    .map(node => node.textContent)
+    .join('')
+    .trim();
 
 const getTrackLyrics = vi.fn<(trackId: string, serverId?: string) => Promise<LyricsVM | null>>();
 const getTrackInfo = vi.fn<(trackId: string, serverId?: string) => Promise<TrackInfoVM | null>>(() => Promise.resolve(null));
 const addToPlaylist = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
 const createPlaylistFromQueue = vi.fn<(name: string, ids: string[], serverId?: string) => Promise<{ id: string }>>(() => Promise.resolve({ id: 'new' }));
 const prompt = vi.fn<() => Promise<string | null>>(() => Promise.resolve(null));
-const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
+const tokensCss = readTokensCss();
 
 vi.mock('../../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => prompt() }),
@@ -89,22 +96,28 @@ const player = (overrides: Partial<PlayerContextType> = {}): PlayerContextType =
     radioLabel: null,
     startRadio: vi.fn(),
     getAudioAnalyser: () => null,
+    playIfWanted: vi.fn(),
+    holdPlayWish: vi.fn(),
     ...overrides,
 });
 
-const screenWith = (value: PlayerContextType) => (
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+
+const screenWith = (value: PlayerContextType, sleep: SleepTimerContextType = noSleepTimer) => (
     <MemoryRouter>
         <PlayerContext.Provider value={value}>
             <PlayerTimeContext.Provider value={{ currentTime: 30, duration: 191 }}>
-                <div data-vora-client="">
-                    <NowPlayingFullscreen />
-                </div>
+                <SleepTimerContext.Provider value={sleep}>
+                    <div data-vora-client="">
+                        <NowPlayingFullscreen />
+                    </div>
+                </SleepTimerContext.Provider>
             </PlayerTimeContext.Provider>
         </PlayerContext.Provider>
     </MemoryRouter>
 );
 
-const renderScreen = (value: PlayerContextType) => render(screenWith(value));
+const renderScreen = (value: PlayerContextType, sleep: SleepTimerContextType = noSleepTimer) => render(screenWith(value, sleep));
 
 describe('music now playing', () => {
     beforeEach(() => {
@@ -118,6 +131,19 @@ describe('music now playing', () => {
         const { container } = renderScreen(player({ isFullscreen: false }));
 
         expect(container.querySelector('header')).toBeNull();
+    });
+
+    it('takes focus from a search box when the mini bar opens it, so Space plays and pauses instead of typing', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const page = (value: PlayerContextType) => <><input aria-label="Search" />{screenWith(value)}</>;
+        const { rerender } = render(page(player({ isFullscreen: false })));
+        const search = screen.getByRole('textbox', { name: 'Search' });
+        search.focus();
+
+        rerender(page(player()));
+
+        expect(screen.getByRole('button', { name: 'Pause' })).toHaveFocus();
+        expect(search).not.toHaveFocus();
     });
 
     it('keeps the music transport and the seek bar', () => {
@@ -184,6 +210,251 @@ describe('music now playing', () => {
         expect(document.getElementById('now-playing-audio-settings')).not.toBeNull();
     });
 
+    it('fills every control on focus instead of a ring, with no inline colour in the way', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        renderScreen(player());
+        for (const name of ['Minimize', 'Stop and close player', 'Shuffle: off', 'Previous', 'Next', 'Repeat: off', 'Mute', 'Queue', 'Audio']) {
+            const button = screen.getByRole('button', { name });
+            expect([name, button.classList.contains('vora-focus-fill')]).toEqual([name, true]);
+            expect([name, button.style.color]).toEqual([name, '']);
+        }
+        const play = screen.getByRole('button', { name: 'Pause' });
+        expect(play).toHaveClass('vora-play-button');
+        expect(play.style.background).toBe('');
+    });
+
+    it('fills its pills and the panel Close with the accent on focus, never a ring', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        renderScreen(player());
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+
+        for (const name of ['Queue', 'Audio']) {
+            expect(screen.getByRole('button', { name })).toHaveClass('vora-pill', 'vora-focus-fill');
+        }
+        const close = within(document.getElementById('now-playing-audio-settings') as HTMLElement).getByRole('button', { name: /close/i });
+        expect(close).toHaveClass('vora-focus-fill');
+        expect(close.style.color).toBe('');
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible', '[data-vora-client] .vora-pill:not(:disabled):hover')).toBe(true);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-play-button:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'scale: 1.1']);
+    });
+
+    it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const pill = screen.getByRole('button', { name: 'Audio' });
+
+        fireEvent.click(pill);
+        const panel = screen.getByRole('dialog', { name: 'Audio settings' });
+        fireEvent.keyDown(within(panel).getByRole('button', { name: '15m, 15 minutes' }), { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(value.setFullscreen).not.toHaveBeenCalled();
+        expect(pill).toHaveFocus();
+
+        fireEvent.click(pill);
+        fireEvent.click(within(screen.getByRole('dialog', { name: 'Audio settings' })).getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(pill).toHaveFocus();
+
+        fireEvent.click(pill);
+        expect(screen.getByRole('dialog', { name: 'Audio settings' })).toContainElement(document.activeElement as HTMLElement);
+        pill.focus();
+        fireEvent.keyDown(pill, { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(pill).toHaveFocus();
+        expect(value.setFullscreen).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['Audio quality select', 'select', 0],
+        ['crossfade slider', 'input[type="range"]', 0],
+        ['EQ preset select', 'select', 1],
+    ])('closes only the Audio panel on Escape from its %s', (_name, selector, index) => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const pill = screen.getByRole('button', { name: 'Audio' });
+        fireEvent.click(pill);
+        const control = screen.getByRole('dialog', { name: 'Audio settings' }).querySelectorAll<HTMLElement>(selector)[index];
+        control.focus();
+
+        fireEvent.keyDown(control, { key: 'Escape' });
+
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(value.setFullscreen).not.toHaveBeenCalled();
+        expect(pill).toHaveFocus();
+    });
+
+    it('starts a sleep timer from the audio settings, with the last pick lit and focused', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const startSleepTimer = vi.fn();
+        renderScreen(player(), { sleepTimer: null, lastMinutes: 45, startSleepTimer, cancelSleepTimer: vi.fn() });
+        expect(screen.queryByRole('button', { name: /Sleep in/ })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+
+        const picker = screen.getByRole('group', { name: 'Sleep timer' });
+        const help = within(picker).getByText('Stop playback after the picked duration.');
+        const buttons = within(picker).getAllByRole('button');
+        expect(help.compareDocumentPosition(buttons[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current track']);
+        expect(buttons.filter(button => button.dataset.active === 'true').map(visibleText)).toEqual(['45m']);
+        expect(within(picker).getByRole('button', { name: '45m, 45 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
+        expect(within(picker).getByRole('button', { name: '45m, 45 minutes, last used' })).toHaveFocus();
+        expect(buttons.every(button => button.classList.contains('vora-focus-fill'))).toBe(true);
+
+        fireEvent.click(within(picker).getByRole('button', { name: '30m, 30 minutes' }));
+        fireEvent.click(within(picker).getByRole('button', { name: 'End of current track' }));
+        expect(startSleepTimer.mock.calls).toEqual([[30], ['endOfTrack']]);
+    });
+
+    describe('a running sleep timer', () => {
+        beforeEach(() => { vi.useFakeTimers(); });
+        afterEach(() => { vi.useRealTimers(); });
+
+        const running = (cancelSleepTimer = vi.fn()): SleepTimerContextType => ({
+            sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 11.5 * 60_000 },
+            lastMinutes: 30,
+            startSleepTimer: vi.fn(),
+            cancelSleepTimer,
+        });
+
+        it('shows a moon chip in the header that counts down every second', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), running());
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            expect(chip.closest('header')).not.toBeNull();
+            expect(chip).toHaveClass('vora-pill', 'vora-focus-fill');
+
+            act(() => { vi.advanceTimersByTime(1000); });
+            expect(chip).toHaveTextContent('Sleep in 11:29');
+            act(() => { vi.advanceTimersByTime(60_000); });
+            expect(chip).toHaveTextContent('Sleep in 10:29');
+        });
+
+        it('opens the audio settings from the chip with focus on Cancel, and Cancel turns it off', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            const cancelSleepTimer = vi.fn();
+            renderScreen(player(), running(cancelSleepTimer));
+
+            fireEvent.click(screen.getByRole('button', { name: 'Sleep in 11:30' }));
+
+            const picker = screen.getByRole('group', { name: 'Sleep timer' });
+            expect(within(picker).getByText('Sleep in 11:30')).toBeInTheDocument();
+            expect(within(picker).queryByRole('button', { name: /^30m, 30 minutes/ })).toBeNull();
+            const cancel = within(picker).getByRole('button', { name: 'Cancel the sleep timer' });
+            expect(cancel).toHaveFocus();
+
+            fireEvent.click(cancel);
+            expect(cancelSleepTimer).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads End of track on the chip and After current track in the panel', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), { ...running(), sleepTimer: { kind: 'endOfTrack' } });
+
+            fireEvent.click(screen.getByRole('button', { name: 'Sleep timer End of track' }));
+            expect(within(screen.getByRole('group', { name: 'Sleep timer' })).getByText('After current track')).toBeInTheDocument();
+        });
+
+        it('says the chip opens the Audio settings dialog it points at', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), running());
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            const audio = screen.getByRole('button', { name: 'Audio' });
+            expect([chip.getAttribute('aria-haspopup'), audio.getAttribute('aria-haspopup')]).toEqual(['dialog', 'dialog']);
+            expect([chip.getAttribute('aria-expanded'), audio.getAttribute('aria-expanded')]).toEqual(['false', 'false']);
+            expect(audio).not.toHaveAttribute('aria-pressed');
+            fireEvent.click(chip);
+            expect(chip).toHaveAttribute('aria-controls', screen.getByRole('dialog', { name: 'Audio settings' }).id);
+            expect(chip.getAttribute('aria-controls')).not.toBe('');
+            expect([chip.getAttribute('aria-expanded'), audio.getAttribute('aria-expanded')]).toEqual(['true', 'true']);
+
+            fireEvent.click(audio);
+            expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+            expect([chip.getAttribute('aria-expanded'), audio.getAttribute('aria-expanded')]).toEqual(['false', 'false']);
+        });
+
+        it('keeps its words on a phone, as the other apps do', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            const { rerender } = renderScreen(player(), running());
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            expect(visibleText(chip)).toBe('Sleep in 11:30');
+            expect(chip.querySelector('.max-md\\:sr-only')).toBeNull();
+            expect(chip).toHaveClass('shrink-0', 'max-w-full', 'overflow-hidden');
+            expect(chip.querySelector('svg')).toHaveClass('shrink-0');
+            expect(chip.closest('header')).toHaveClass('grid-cols-3', 'max-md:grid-cols-[1fr_auto_1fr]');
+
+            rerender(screenWith(player(), { ...running(), sleepTimer: { kind: 'endOfTrack' } }));
+            const endOfTrack = screen.getByRole('button', { name: 'Sleep timer End of track' });
+            expect(visibleText(endOfTrack)).toBe('End of track');
+            expect(endOfTrack.querySelector('.max-md\\:sr-only')).toBeNull();
+        });
+
+        it('drops whole seconds as the other apps do, 0:00 in the last one', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), { ...running(), sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 1500 } });
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 0:01' });
+            act(() => { vi.advanceTimersByTime(600); });
+            expect(chip).toHaveTextContent('Sleep in 0:00');
+        });
+
+        it('hands focus to the play button when the chip goes away while it has focus, so a remote still has somewhere to be', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            const { rerender } = renderScreen(player(), running());
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            chip.focus();
+
+            rerender(screenWith(player(), noSleepTimer));
+            expect(screen.queryByRole('button', { name: /Sleep in/ })).toBeNull();
+            expect(screen.getByRole('button', { name: /^(Play|Pause)$/ })).toHaveFocus();
+        });
+
+        it('leaves focus alone when the chip goes away without it', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            const { rerender } = renderScreen(player(), running());
+            const shuffle = screen.getByRole('button', { name: /Shuffle/ });
+            shuffle.focus();
+
+            rerender(screenWith(player(), noSleepTimer));
+            expect(shuffle).toHaveFocus();
+        });
+
+        it('gives focus back to the chip when the panel it opened closes, and to the Audio pill when the pill opened it', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), running());
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            chip.focus();
+            fireEvent.click(chip);
+            const cancel = screen.getByRole('button', { name: 'Cancel the sleep timer' });
+            expect(cancel).toHaveFocus();
+            fireEvent.keyDown(cancel, { key: 'Escape' });
+            expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+            expect(chip).toHaveFocus();
+
+            const pill = screen.getByRole('button', { name: 'Audio' });
+            pill.focus();
+            fireEvent.click(pill);
+            fireEvent.click(within(screen.getByRole('dialog', { name: 'Audio settings' })).getByRole('button', { name: 'Close' }));
+            expect(pill).toHaveFocus();
+        });
+
+        it('reads Sleep in 0:00 through the fade, as the other apps do', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), { ...running(), sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() - 4000 } });
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 0:00' });
+            expect(chip).not.toHaveTextContent('Stopping');
+            fireEvent.click(chip);
+            expect(within(screen.getByRole('group', { name: 'Sleep timer' })).getByText('Sleep in 0:00')).toBeInTheDocument();
+        });
+    });
+
     it('minimizes on Escape', () => {
         getTrackLyrics.mockResolvedValue(null);
         const value = player();
@@ -191,6 +462,37 @@ describe('music now playing', () => {
 
         fireEvent.keyDown(window, { key: 'Escape' });
 
+        expect(value.setFullscreen).toHaveBeenCalledWith(false);
+    });
+
+    it('leaves Escape to a dialog open over the screen', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const modal = document.createElement('div');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('data-vora-over-player', '');
+        document.body.appendChild(modal);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        modal.remove();
+
+        expect(value.setFullscreen).not.toHaveBeenCalled();
+    });
+
+    it('minimizes on Escape and keeps Space over a page dialog left under the screen', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const modal = document.createElement('div');
+        modal.setAttribute('aria-modal', 'true');
+        document.body.appendChild(modal);
+
+        fireEvent.keyDown(window, { key: ' ' });
+        fireEvent.keyDown(window, { key: 'Escape' });
+        modal.remove();
+
+        expect(value.togglePlayPause).toHaveBeenCalledTimes(1);
         expect(value.setFullscreen).toHaveBeenCalledWith(false);
     });
 
@@ -236,7 +538,19 @@ describe('music now playing', () => {
         renderScreen(player({ radioSeed: { seedKind: 'Artist', seedArtistId: 'blink' }, radioLabel: 'blink-182 Radio' }));
 
         expect(screen.getByText('blink-182 Radio')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Save station/ })).toBeInTheDocument();
+        const save = screen.getByRole('button', { name: /Save station/ });
+        expect(save).toHaveClass('max-md:shrink-0', 'max-md:whitespace-nowrap', 'max-md:px-0');
+        expect(save).not.toHaveClass('shrink-0', 'whitespace-nowrap');
+        expect(within(save).getByText('Save station')).toHaveClass('max-md:sr-only');
+        expect(screen.getByRole('button', { name: 'Audio' })).not.toHaveClass('max-md:px-0');
+
+        fireEvent.click(save);
+        for (const name of ['Cancel', 'Save']) expect(screen.getByRole('button', { name })).toHaveClass('vora-focus-fill');
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('vora-button-primary');
+        const deeperFill = ['background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))'];
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible')).toEqual(deeperFill);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible')).toEqual(deeperFill);
+        expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible', '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBe(true);
     });
 
     it('offers the current track to a playlist, the way the album menu does', async () => {
@@ -339,7 +653,10 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         renderScreen(player({ queue: [...others, track], queueIndex: 30 }));
 
         const queueButton = screen.getByRole('button', { name: 'Queue' });
+        expect([queueButton.getAttribute('aria-expanded'), queueButton.hasAttribute('aria-pressed'), queueButton.hasAttribute('aria-haspopup')]).toEqual(['false', false, false]);
         fireEvent.click(queueButton);
+        expect(queueButton).toHaveAttribute('aria-expanded', 'true');
+        expect(queueButton).toHaveAttribute('aria-controls', screen.getByRole('complementary', { name: 'Queue' }).id);
         const playing = screen.getByRole('button', { name: /Carousel/ });
         expect(playing).toHaveAttribute('aria-current', 'true');
         expect(scrollIntoView).toHaveBeenCalledTimes(1);
@@ -491,9 +808,9 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         expect(other).toHaveClass('vora-queue-row');
         expect(other).not.toHaveAttribute('aria-current');
         expect(playing).not.toHaveAttribute('style');
-        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible\s*\{\s*outline:\s*none;\s*background:\s*var\(--vora-accent-500\);\s*border-color:\s*var\(--vora-accent-500\);\s*color:\s*var\(--vora-accent-contrast\);/);
-        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible \.vora-playing-bars > span\s*\{\s*background:\s*var\(--vora-accent-contrast\);/);
-        expect(tokensCss.indexOf('.vora-queue-row:focus-visible {')).toBeGreaterThan(tokensCss.indexOf('.vora-queue-row[aria-current="true"] {'));
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible .vora-playing-bars > span')).toEqual(['background: var(--vora-accent-contrast)']);
+        expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible', '[data-vora-client] .vora-queue-row[aria-current="true"]')).toBe(true);
     });
 
     it('stills the queue equalizer while the song is paused', () => {

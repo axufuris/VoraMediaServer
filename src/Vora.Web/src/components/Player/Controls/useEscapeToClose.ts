@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { isTypingTarget } from '../../../utils/playerKeys';
-
-const modalIsOpen = () => document.querySelector('[aria-modal="true"]') !== null;
+import { modalAbovePlayer } from '../../../utils/playerLayer';
 
 // Escape steps back out of a view laid over the player (the live guide), as
 // Back does on the TV apps. A text field keeps its Escape, and an open modal
@@ -10,9 +9,9 @@ export function useEscapeToClose(enabled: boolean, onClose: () => void) {
     useEffect(() => {
         if (!enabled) return;
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape' || event.defaultPrevented || modalIsOpen() || isTypingTarget(event.target)) return;
+            if (event.key !== 'Escape' || event.defaultPrevented || modalAbovePlayer() || isTypingTarget(event.target)) return;
             event.preventDefault();
-            onClose();
+            if (!event.repeat) onClose();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);

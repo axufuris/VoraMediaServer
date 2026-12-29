@@ -1,5 +1,8 @@
+import { useEffect, useId, useRef, useState } from 'react';
 import type { IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
+import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
 
 interface LiveTvRecordModalProps {
     channel: IptvChannelVM;
@@ -7,8 +10,8 @@ interface LiveTvRecordModalProps {
     formatTime: (dateStr: string) => string;
     recordRetention: number;
     onChangeRetention: (n: number) => void;
-    onRecordEpisode: () => void;
-    onRecordSeries: () => void;
+    onRecordEpisode: () => Promise<void> | void;
+    onRecordSeries: () => Promise<void> | void;
     onCancel: () => void;
 }
 
@@ -22,12 +25,38 @@ export default function LiveTvRecordModal({
     onRecordSeries,
     onCancel,
 }: LiveTvRecordModalProps) {
+    const cardRef = useRef<HTMLDivElement>(null);
+    const episodeRef = useRef<HTMLButtonElement>(null);
+    const retentionId = useId();
+    const schedulingRef = useRef(false);
+    const [scheduling, setScheduling] = useState(false);
+    useFocusReturn(true);
+    useModalEscape(cardRef, true, onCancel);
+    useFocusTrap(cardRef, true);
+
+    const schedule = async (record: () => Promise<void> | void) => {
+        if (schedulingRef.current) return;
+        schedulingRef.current = true;
+        setScheduling(true);
+        try {
+            await record();
+        } finally {
+            schedulingRef.current = false;
+            setScheduling(false);
+        }
+    };
+
+    useEffect(() => {
+        episodeRef.current?.focus({ preventScroll: true });
+    }, []);
+
     return (
         <div
-            className="pointer-events-auto fixed inset-0 z-[999999] flex items-center justify-center p-4 backdrop-blur-md"
+            className="pointer-events-auto fixed inset-0 z-[9100] flex items-center justify-center p-4 backdrop-blur-md"
             style={{ background: 'var(--vora-bg-overlay)' }}
         >
             <div
+                ref={cardRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Record ${program.title}`}
@@ -45,10 +74,13 @@ export default function LiveTvRecordModal({
 
                 <div className="flex flex-col gap-3">
                     <button
+                        ref={episodeRef}
                         type="button"
-                        onClick={onRecordEpisode}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold transition-colors"
-                        style={{ background: 'var(--vora-danger-500)', color: 'var(--vora-text-primary)' }}
+                        onClick={() => void schedule(onRecordEpisode)}
+                        aria-disabled={scheduling || undefined}
+                        data-filled="true"
+                        data-tone="danger"
+                        className="vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-500)] py-3 text-sm font-semibold text-[var(--vora-text-primary)] transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
                     >
                         <span className="h-2.5 w-2.5 rounded-full bg-current" />
                         Record this episode
@@ -58,10 +90,11 @@ export default function LiveTvRecordModal({
                         className="mt-2 rounded-md p-3"
                         style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}
                     >
-                        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Series retention</label>
+                        <label htmlFor={retentionId} className="mb-2 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Series retention</label>
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-sm" style={{ color: 'var(--vora-text-primary)' }}>Keep maximum episodes:</span>
                             <select
+                                id={retentionId}
                                 value={recordRetention}
                                 onChange={e => onChangeRetention(parseInt(e.target.value, 10))}
                                 className="cursor-pointer rounded-md px-2 py-1 text-sm outline-none"
@@ -77,8 +110,9 @@ export default function LiveTvRecordModal({
 
                     <button
                         type="button"
-                        onClick={onRecordSeries}
-                        className="vora-button-primary w-full cursor-pointer"
+                        onClick={() => void schedule(onRecordSeries)}
+                        aria-disabled={scheduling || undefined}
+                        className="vora-button-primary vora-focus-fill w-full cursor-pointer aria-disabled:cursor-wait aria-disabled:opacity-60"
                     >
                         Record series
                     </button>
@@ -86,7 +120,7 @@ export default function LiveTvRecordModal({
                     <button
                         type="button"
                         onClick={onCancel}
-                        className="vora-button-secondary mt-1 w-full cursor-pointer"
+                        className="vora-button-secondary vora-focus-fill mt-1 w-full cursor-pointer"
                     >
                         Cancel
                     </button>

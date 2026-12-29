@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { pluginAdminService } from '../../../api/System/pluginAdminService';
+import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
 import { ADMIN_NAV, Icons, resolveAdminPath, type AdminNavEntry } from './adminNavData';
 
 function score(entry: AdminNavEntry, query: string): number {
@@ -33,6 +35,10 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [hasAiPlugin, setHasAiPlugin] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const cardRef = useRef<HTMLDivElement>(null);
+    useModalEscape(cardRef, isOpen, onClose);
+    useFocusTrap(cardRef, isOpen);
+    useFocusReturn(isOpen);
 
     // Same runtime gate as the sidebar: don't surface AI pages in search if no
     // AI plugin is installed. Fetched when the palette opens (and re-fetched
@@ -88,10 +94,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            onClose();
-        } else if (e.key === 'ArrowDown') {
+        if (e.key === 'ArrowDown') {
             e.preventDefault();
             setSelectedIndex(prev => Math.min(results.length - 1, prev + 1));
         } else if (e.key === 'ArrowUp') {
@@ -112,6 +115,10 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
             onClick={onClose}
         >
             <div
+                ref={cardRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Jump to an admin page"
                 className="vora-card shadow-[var(--vora-shadow-overlay)] w-full max-w-xl overflow-hidden"
                 onClick={e => e.stopPropagation()}
             >

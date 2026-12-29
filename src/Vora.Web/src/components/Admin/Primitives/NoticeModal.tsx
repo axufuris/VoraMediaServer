@@ -1,4 +1,6 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useFocusTrap } from '../../../hooks/useModalFocus';
 
 interface NoticeState {
     isOpen: boolean;
@@ -19,11 +21,14 @@ export function useNoticeModal(): { noticeModal: ReactNode; showModal: ShowNotic
     const showModal = useCallback<ShowNotice>((title, message, isError = false) => {
         setNotice({ isOpen: true, title, message, isError });
     }, []);
-    const closeModal = () => setNotice(prev => ({ ...prev, isOpen: false }));
+    const closeModal = useCallback(() => setNotice(prev => ({ ...prev, isOpen: false })), []);
+    const cardRef = useRef<HTMLDivElement>(null);
+    useModalEscape(cardRef, notice.isOpen, closeModal);
+    useFocusTrap(cardRef, notice.isOpen);
 
     const noticeModal = notice.isOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4" onClick={closeModal}>
-            <div className="vora-card shadow-[var(--vora-shadow-overlay)] p-6 max-w-sm w-full text-center" onClick={e => e.stopPropagation()}>
+            <div ref={cardRef} role="dialog" aria-modal="true" aria-label={notice.title} className="vora-card shadow-[var(--vora-shadow-overlay)] p-6 max-w-sm w-full text-center" onClick={e => e.stopPropagation()}>
                 <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 ${notice.isError ? 'bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)]' : 'bg-[var(--vora-success-soft)] text-[var(--vora-success-text)]'}`}>
                     {notice.isError ? (
                         <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>

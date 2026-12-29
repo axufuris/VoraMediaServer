@@ -48,6 +48,8 @@ const makePlayerContextStub = (): PlayerContextType => ({
     radioLabel: null,
     startRadio: () => { },
     getAudioAnalyser: () => null,
+    playIfWanted: vi.fn(),
+    holdPlayWish: vi.fn(),
 });
 
 describe('usePlayer', () => {

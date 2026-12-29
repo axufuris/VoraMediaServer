@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useFocusTrap } from '../../../hooks/useModalFocus';
 import {
     smartPlaylistService,
     emptyDefinition,
@@ -181,6 +183,9 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const cardRef = useRef<HTMLDivElement>(null);
+    useModalEscape(cardRef, true, onClose);
+    useFocusTrap(cardRef, true);
 
     const fields = useMemo(() => getFieldsForType(mediaType), [mediaType]);
     const sortOptions = useMemo(() => SORT_OPTIONS_BY_TYPE[mediaType] ?? SORT_OPTIONS_BY_TYPE.Music, [mediaType]);
@@ -250,7 +255,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-            <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div ref={cardRef} role="dialog" aria-modal="true" aria-label={initialId ? 'Edit Smart Playlist' : 'New Smart Playlist'} className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-4xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="sticky top-0 bg-[var(--vora-bg-raised)] border-b border-[var(--vora-border-subtle)] px-6 py-4 flex items-center justify-between">
                     <h2 className="text-xl font-bold text-[var(--vora-text-primary)] flex items-center gap-2">
                         <span className={`text-${typeBadgeColor}-400`}>⚙</span>

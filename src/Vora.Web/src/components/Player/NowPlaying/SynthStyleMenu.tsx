@@ -33,7 +33,7 @@ const COLORS: { value: SynthColors; label: string }[] = [
     { value: 'theme', label: 'Theme accent' },
 ];
 
-const optionClass = 'vora-pill flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-medium';
+const optionClass = 'vora-pill vora-focus-fill flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-medium';
 
 export default function SynthStyleMenu({ id, style, colors, onStyle, onColors, onClose }: SynthStyleMenuProps) {
     const panelRef = useRef<HTMLDivElement>(null);
@@ -52,8 +52,9 @@ export default function SynthStyleMenu({ id, style, colors, onStyle, onColors, o
             aria-label="Synth style"
             onKeyDown={e => {
                 if (e.key === 'Escape') {
+                    e.preventDefault();
                     e.stopPropagation();
-                    onClose();
+                    if (!e.repeat) onClose();
                 }
             }}
             className="absolute bottom-full right-4 z-20 mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl p-4 md:right-8"

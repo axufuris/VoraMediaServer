@@ -1,7 +1,11 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useSpatialNavigation } from '../../../hooks/useSpatialNavigation';
 import { usePlayerKeyboard } from '../Controls/usePlayerKeyboard';
 import PlayerKeyIndicator from '../Controls/PlayerKeyIndicator';
+import { useElementHeight } from '../useElementHeight';
+import { useSleepTimer } from '../../../contexts/useSleepTimer';
+import { SleepTimerChip } from './SleepTimerChip';
+import { modalAbovePlayer } from '../../../utils/playerLayer';
 
 // The player's keys on an audio screen. Space plays and pauses; Shift with
 // Left/Right seeks and Shift with Up/Down changes the volume, because the plain
@@ -20,6 +24,29 @@ export interface NowPlayingKeys {
 
 const doNothing = () => { };
 
+const titleClass = 'truncate text-center text-xs font-semibold uppercase tracking-widest';
+const titleStyle: CSSProperties = { color: 'var(--vora-text-muted)' };
+
+interface HeaderTitleWithSleepTimerProps {
+    label: string;
+    onOpen: () => void;
+    onRemovedWithFocus: () => void;
+    panelId?: string;
+    panelOpen: boolean;
+}
+
+function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus, panelId, panelOpen }: HeaderTitleWithSleepTimerProps) {
+    const { sleepTimer } = useSleepTimer();
+    return (
+        <div className="flex min-w-0 items-center justify-center gap-3">
+            <div className={`min-w-0 ${titleClass}${sleepTimer ? ' max-md:hidden' : ''}`} style={titleStyle}>
+                {label}
+            </div>
+            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} panelOpen={panelOpen} />
+        </div>
+    );
+}
+
 // The full-screen frame shared by every audio "now playing" screen: blurred
 // artwork backdrop, glass header, a main area and a control bar. Music and live
 // radio render through it so the two screens cannot drift into different
@@ -37,6 +64,9 @@ interface NowPlayingShellProps {
     overlays?: ReactNode;
     initialFocusRef?: RefObject<HTMLElement | null>;
     playerKeys?: NowPlayingKeys;
+    onOpenSleepTimer?: () => void;
+    sleepTimerPanelId?: string;
+    sleepTimerPanelOpen?: boolean;
 }
 
 export function NowPlayingShell({
@@ -51,8 +81,13 @@ export function NowPlayingShell({
     overlays,
     initialFocusRef,
     playerKeys,
+    onOpenSleepTimer,
+    sleepTimerPanelId,
+    sleepTimerPanelOpen = false,
 }: NowPlayingShellProps) {
     const screenRef = useRef<HTMLDivElement>(null);
+    const [controlsRef, controlsHeight] = useElementHeight<HTMLDivElement>();
+    const controlsStyle: CSSProperties & Record<'--now-playing-controls-h', string> = { '--now-playing-controls-h': `${controlsHeight}px` };
 
     useSpatialNavigation(screenRef, true);
 
@@ -71,20 +106,26 @@ export function NowPlayingShell({
 
     // A D-pad can only move focus that already exists, and a remote cannot
     // click to create it, so the screen hands focus to its main control on open.
-    useEffect(() => {
+    const focusMainControl = useCallback(() => {
         initialFocusRef?.current?.focus();
     }, [initialFocusRef]);
 
     useEffect(() => {
+        focusMainControl();
+    }, [focusMainControl]);
+
+    useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onMinimize();
+            if (e.key !== 'Escape' || e.defaultPrevented || modalAbovePlayer()) return;
+            e.preventDefault();
+            if (!e.repeat) onMinimize();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [onMinimize]);
 
     return (
-        <div ref={screenRef} className="fixed inset-0 z-[100000] flex flex-col overflow-hidden" style={{ background: 'var(--vora-bg-canvas)', color: 'var(--vora-text-primary)' }}>
+        <div ref={screenRef} data-vora-full-player="" className="fixed inset-0 z-[100000] flex flex-col overflow-hidden" style={{ background: 'var(--vora-bg-canvas)', color: 'var(--vora-text-primary)' }}>
             <div className="absolute inset-0 z-0">
                 {posterUrl ? (
                     <img
@@ -101,7 +142,7 @@ export function NowPlayingShell({
             </div>
 
             <header
-                className="relative z-20 grid shrink-0 grid-cols-3 items-center px-6 py-4 vora-glass max-md:px-3 max-md:py-3"
+                className="relative z-20 grid shrink-0 grid-cols-3 items-center px-6 py-4 vora-glass max-md:grid-cols-[1fr_auto_1fr] max-md:px-3 max-md:py-3"
                 style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
             >
                 <div className="flex justify-start">
@@ -110,15 +151,18 @@ export function NowPlayingShell({
                         onClick={onMinimize}
                         aria-label="Minimize"
                         title="Minimize (Esc)"
-                        className="vora-icon-button inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full"
-                        style={{ color: 'var(--vora-text-secondary)' }}
+                        className="vora-icon-button vora-focus-fill inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-secondary)]"
                     >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
                     </button>
                 </div>
-                <div className="truncate text-center text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>
-                    {label}
-                </div>
+                {onOpenSleepTimer ? (
+                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} panelId={sleepTimerPanelId} panelOpen={sleepTimerPanelOpen} />
+                ) : (
+                    <div className={titleClass} style={titleStyle}>
+                        {label}
+                    </div>
+                )}
                 <div className="flex items-center justify-end gap-1.5">
                     {headerActions}
                     <button
@@ -126,8 +170,7 @@ export function NowPlayingShell({
                         onClick={onClose}
                         aria-label="Stop and close player"
                         title="Stop & close player"
-                        className="vora-icon-button ml-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full"
-                        style={{ color: 'var(--vora-text-secondary)' }}
+                        className="vora-icon-button vora-focus-fill ml-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-secondary)]"
                     >
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                     </button>
@@ -138,7 +181,7 @@ export function NowPlayingShell({
                 {children}
             </div>
 
-            <div className="relative z-10 shrink-0 px-8 pb-7 pt-2 max-md:px-4 max-md:pb-5">
+            <div ref={controlsRef} style={controlsStyle} className="relative z-10 shrink-0 px-8 pb-7 pt-2 max-md:px-4 max-md:pb-5">
                 {controls}
             </div>
 

@@ -1,4 +1,11 @@
+import { useEffect, useRef, type FocusEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useInertUnderFullPlayer } from '../../../hooks/useInertUnderFullPlayer';
+import { useModalEscape } from '../../../hooks/useModalEscape';
+import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
+import { usePlayerCoversPage } from '../../../contexts/playerCover';
+import { passesFocusOn } from '../../../utils/focusTrap';
+import { useCloseWhenCovered } from '../../Iptv/useCloseWhenPlayerExpands';
 
 export interface TrailerSource {
     name: string;
@@ -35,14 +42,41 @@ export default function TrailerOverlay({ trailer, onClose }: { trailer: TrailerS
     const src = trailerEmbedUrl(trailer);
     if (!src) return null;
 
+    return <TrailerPlayer name={trailer.name} src={src} onClose={onClose} />;
+}
+
+function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onClose: () => void }) {
+    const rootRef = useRef<HTMLDivElement>(null);
+    const closeRef = useRef<HTMLButtonElement>(null);
+    useFocusReturn(true);
+    useInertUnderFullPlayer(rootRef, rootRef);
+    useModalEscape(rootRef, true, onClose);
+    useFocusTrap(rootRef, true);
+    useCloseWhenCovered(usePlayerCoversPage(), onClose);
+
+    const focusClose = (e: FocusEvent<HTMLSpanElement>) => {
+        if (!passesFocusOn(e.currentTarget)) closeRef.current?.focus({ preventScroll: true });
+    };
+
+    useEffect(() => {
+        closeRef.current?.focus({ preventScroll: true });
+    }, []);
+
     return createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-[var(--vora-bg-sunken)]">
+        <div
+            ref={rootRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={name}
+            data-vora-portal=""
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-[var(--vora-bg-sunken)]"
+        >
             <button
+                ref={closeRef}
                 type="button"
                 onClick={onClose}
                 title="Close video"
-                className="absolute left-1/2 top-6 z-10 flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold tracking-wider backdrop-blur-md transition-colors"
-                style={{ background: 'color-mix(in srgb, var(--vora-bg-raised) 80%, transparent)', border: '1px solid var(--vora-border-strong)', color: 'var(--vora-text-primary)' }}
+                className="vora-focus-fill absolute left-1/2 top-6 z-10 flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-[var(--vora-border-strong)] bg-[color-mix(in_srgb,var(--vora-bg-raised)_80%,transparent)] px-6 py-2.5 text-sm font-bold tracking-wider text-[var(--vora-text-primary)] backdrop-blur-md transition-colors"
             >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -52,10 +86,11 @@ export default function TrailerOverlay({ trailer, onClose }: { trailer: TrailerS
             <iframe
                 className="h-full w-full border-none bg-[var(--vora-bg-sunken)]"
                 src={src}
-                title={trailer.name}
+                title={name}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
             />
+            <span tabIndex={0} data-focus-sentinel="" className="sr-only" onFocus={focusClose} />
         </div>,
         document.body
     );

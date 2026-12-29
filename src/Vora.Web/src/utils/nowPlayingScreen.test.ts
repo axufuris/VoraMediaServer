@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { usesNowPlayingScreen } from './nowPlayingScreen';
+import { playerCoversPage, usesNowPlayingScreen } from './nowPlayingScreen';
 
 describe('which media gets the now-playing screen', () => {
     it('sends music to the now-playing screen', () => {
@@ -18,5 +18,21 @@ describe('which media gets the now-playing screen', () => {
 
     it('is exact about the type name', () => {
         expect(usesNowPlayingScreen({ playbackContextType: 'music' })).toBe(false);
+    });
+});
+
+describe('whether the player covers the page', () => {
+    const video = { playbackContextType: 'Movie' };
+    const song = { playbackContextType: 'Music' };
+
+    it.each([
+        ['nothing playing', null, false, false, false],
+        ['a video in the mini bar', video, true, false, false],
+        ['a video full size', video, false, false, true],
+        ['music in its bar', song, true, false, false],
+        ['music in its bar with the flag the bar ignores', song, false, false, false],
+        ['music on its full screen', song, true, true, true],
+    ] as const)('%s', (_, currentMedia, isMinimized, isFullscreen, covers) => {
+        expect(playerCoversPage({ currentMedia, isMinimized, isFullscreen })).toBe(covers);
     });
 });

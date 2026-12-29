@@ -29,7 +29,11 @@ export default function DeviceNicknameEditor({ label, initial, onSave, onCancel 
     return (
         <form
             onSubmit={event => { event.preventDefault(); void submit(); }}
-            onKeyDown={event => { if (event.key === 'Escape') onCancel(); }}
+            onKeyDown={event => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                if (!event.repeat) onCancel();
+            }}
             className="min-w-[16rem] space-y-1.5"
         >
             <div className="flex items-center gap-2">

@@ -353,6 +353,9 @@ export default function ProfileSelectionPage() {
                     style={{ background: 'var(--vora-bg-overlay)', backdropFilter: 'blur(8px)' }}
                 >
                     <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Profile Lock"
                         className="rounded-xl p-8 max-w-sm w-full text-center"
                         style={{
                             background: 'var(--vora-bg-raised)',
