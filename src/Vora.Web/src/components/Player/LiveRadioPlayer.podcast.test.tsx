@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import LiveRadioPlayer from './LiveRadioPlayer';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 import { serverVault, type VoraServer } from '../../utils/serverVault';
@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
     resolveEpisodeAudio: vi.fn(),
     media: null as PlayableMedia | null,
     video: { current: null as HTMLVideoElement | null },
+    isPlaying: true,
+    isMinimized: true,
 }));
 
 vi.mock('../../api/Podcasts/podcastService', () => ({ podcastService: { saveEpisodeState: mocks.saveEpisodeState, resolveEpisodeAudio: mocks.resolveEpisodeAudio } }));
@@ -20,8 +22,8 @@ vi.mock('./useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshi
 vi.mock('../../contexts/usePlayer', () => ({
     usePlayer: () => ({
         currentMedia: mocks.media,
-        isPlaying: true,
-        isMinimized: true,
+        isPlaying: mocks.isPlaying,
+        isMinimized: mocks.isMinimized,
         volume: 1,
         videoRef: mocks.video,
         togglePlayPause: () => { },
@@ -78,6 +80,9 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.useRealTimers();
+    mocks.isPlaying = true;
+    mocks.isMinimized = true;
     vi.restoreAllMocks();
     mocks.saveEpisodeState.mockReset();
     mocks.resolveEpisodeAudio.mockReset();
@@ -201,6 +206,43 @@ describe('LiveRadioPlayer audio element', () => {
     });
 });
 
+describe('LiveRadioPlayer tuning in a station', () => {
+    const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
+
+    it('stops waiting for a station paused while it tunes in, and waits again from Play', async () => {
+        vi.useFakeTimers();
+        mocks.media = station;
+        mocks.isMinimized = false;
+        const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.getByText('Tuning in…')).toBeInTheDocument();
+
+        mocks.isPlaying = false;
+        rerender(<LiveRadioPlayer />);
+        expect(screen.queryByText('Tuning in…')).toBeNull();
+        act(() => { vi.advanceTimersByTime(60_000); });
+        expect(screen.queryByText(/not responding/)).toBeNull();
+
+        mocks.isPlaying = true;
+        rerender(<LiveRadioPlayer />);
+        expect(screen.getByText('Tuning in…')).toBeInTheDocument();
+        act(() => { vi.advanceTimersByTime(19_000); });
+        expect(screen.queryByText(/not responding/)).toBeNull();
+        act(() => { vi.advanceTimersByTime(1_000); });
+        expect(screen.getByText('This station is not responding. Try another station.')).toBeInTheDocument();
+    });
+
+    it('still says a station that never answers is not responding after 20 seconds of playing', async () => {
+        vi.useFakeTimers();
+        mocks.media = station;
+        mocks.isMinimized = false;
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+        await act(async () => { await Promise.resolve(); });
+        act(() => { vi.advanceTimersByTime(20_000); });
+        expect(screen.getByText('This station is not responding. Try another station.')).toBeInTheDocument();
+    });
+});
+
 describe('LiveRadioPlayer mini bar', () => {
     afterEach(() => {
         sleep = { ...sleep, sleepTimer: null };
@@ -214,6 +256,7 @@ describe('LiveRadioPlayer mini bar', () => {
     });
 
     it('shows the time left as a moon badge, End of track for a podcast stopping after this one, and 0:00 through the fade', () => {
+        vi.useFakeTimers();
         mocks.media = episodeFrom('home');
         sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() + 15 * 60_000 } };
         const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
@@ -234,6 +277,21 @@ describe('LiveRadioPlayer mini bar', () => {
         rerender(<LiveRadioPlayer />);
         expect(screen.getByRole('timer')).toHaveTextContent('Sleep timer 0:00');
         expect(screen.getByRole('timer')).not.toHaveTextContent('Stopping');
+    });
+
+    it('keeps the badge tight on a phone, so the title keeps its room, and drops whole seconds as the other apps do', () => {
+        vi.useFakeTimers();
+        mocks.media = episodeFrom('home');
+        sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 30 * 60_000 } };
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+
+        const badge = screen.getByRole('timer');
+        expect(badge).toHaveClass('shrink-0', 'max-md:px-1.5', 'max-md:gap-0.5');
+        expect(badge.querySelector('svg')).toHaveClass('shrink-0');
+        act(() => { vi.advanceTimersByTime(1000); });
+        expect(badge).toHaveTextContent('Sleep timer 29:59');
+        act(() => { vi.advanceTimersByTime(30 * 60_000 - 1500); });
+        expect(badge).toHaveTextContent('Sleep timer 0:00');
     });
 
     it('plays a station on an element of its own, so a podcast episode from another site never lands on one the Web Audio graph holds', () => {

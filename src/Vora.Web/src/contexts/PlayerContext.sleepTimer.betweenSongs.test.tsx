@@ -3,7 +3,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useEffect } from 'react';
 import { PlayerProvider } from './PlayerContext';
 import { usePlayer, type PlayableMedia, type PlayerContextType } from './usePlayer';
-import { SLEEP_FADE_MS, SLEEP_WAIT_FOR_NEXT_MS, useSleepTimer, type SleepTimerContextType } from './useSleepTimer';
+import { SLEEP_FADE_MS, useSleepTimer, type SleepTimerContextType } from './useSleepTimer';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 
 interface StreamCommand { sessionId: string; command: string; message?: string }
@@ -25,7 +25,13 @@ vi.mock('../api/Streaming/streamingService', () => ({ streamingService: services
 vi.mock('../api/Iptv/iptvClientService', () => ({ iptvClientService: services.proxy() }));
 vi.mock('../api/Iptv/timeshiftService', () => ({ timeshiftService: services.proxy() }));
 vi.mock('../api/Iptv/passthroughService', () => ({ passthroughService: services.proxy() }));
-vi.mock('../api/Podcasts/podcastService', () => ({ podcastService: services.proxy() }));
+vi.mock('../api/Podcasts/podcastService', () => ({
+    podcastService: new Proxy({}, {
+        get: (_target, prop) => prop === 'resolveEpisodeAudio'
+            ? () => Promise.resolve('https://host.example.test/episode.mp3')
+            : services.resolved,
+    }),
+}));
 vi.mock('../components/Player/useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshift: false, canRecord: false }) }));
 vi.mock('../hooks/useSignalREvent', () => ({
     useSignalREvent: (name: string, handler: (payload: StreamCommand) => void) => {
@@ -38,6 +44,7 @@ vi.mock('../dialogs', () => ({
 
 const MINUTE = 60_000;
 const track = (id: string): PlayableMedia => ({ id, title: `Track ${id}`, streamUrl: '', playbackContextType: 'Music', sessionId: 'session-1' });
+const episode: PlayableMedia = { id: 'ep-1', title: 'Episode', streamUrl: 'https://tracker.example.test/episode.mp3', playbackContextType: 'Podcast' };
 
 let paused = true;
 let pauses = 0;
@@ -107,7 +114,9 @@ const timeRunsOutBetweenSongs = async () => {
     advance(SLEEP_FADE_MS);
     expect(element().volume).toBe(0);
     expect(element().muted).toBe(true);
-    expect(sleep().sleepTimer).not.toBeNull();
+    expect(sleep().sleepTimer).toBeNull();
+    expect(player().isPlaying).toBe(false);
+    expect(pauses).toBe(1);
 };
 
 beforeEach(() => {
@@ -143,13 +152,13 @@ afterEach(() => {
 });
 
 describe('the sleep timer running out between two songs, through the real player', () => {
-    it('pauses the next song the moment it starts, without letting it be heard', async () => {
+    it('ends as a stop, pausing the next song the moment it starts without letting it be heard, and one Play plays it', async () => {
         await timeRunsOutBetweenSongs();
 
         await loads();
         expect(volumesAtPlay.at(-1)).toBe(0);
         expect(paused).toBe(true);
-        expect(pauses).toBe(1);
+        expect(pauses).toBe(2);
         expect(player().isPlaying).toBe(false);
         expect(sleep().sleepTimer).toBeNull();
         expect(element().volume).toBe(0);
@@ -157,7 +166,7 @@ describe('the sleep timer running out between two songs, through the real player
         await loads();
         expect(volumesAtPlay.at(-1)).toBe(0);
         expect(paused).toBe(true);
-        expect(pauses).toBe(2);
+        expect(pauses).toBe(3);
 
         act(() => player().togglePlayPause());
         expect(element().volume).toBe(1);
@@ -165,10 +174,9 @@ describe('the sleep timer running out between two songs, through the real player
         expect(player().isPlaying).toBe(true);
     });
 
-    it('keeps a song that loads after the minute it waits paused, and silent until then', async () => {
+    it('keeps a song that loads much later paused, and silent until then', async () => {
         await timeRunsOutBetweenSongs();
-        advance(SLEEP_WAIT_FOR_NEXT_MS);
-        expect(sleep().sleepTimer).toBeNull();
+        advance(MINUTE);
         expect(player().isPlaying).toBe(false);
         expect(element().volume).toBe(0);
 
@@ -180,22 +188,44 @@ describe('the sleep timer running out between two songs, through the real player
         expect(element().volume).toBe(0);
     });
 
-    it('keeps the next song paused and silent after Pause in the wait', async () => {
+    it('plays the next song at full volume on one press of Play, before it has loaded', async () => {
         await timeRunsOutBetweenSongs();
         act(() => player().togglePlayPause());
-        expect(sleep().sleepTimer).toBeNull();
-        expect(player().isPlaying).toBe(false);
+        expect(element().volume).toBe(1);
+        expect(element().muted).toBe(false);
+        expect(paused).toBe(false);
+        expect(player().isPlaying).toBe(true);
 
+        await loads();
+        expect(paused).toBe(false);
+        expect(pauses).toBe(1);
+        expect(player().isPlaying).toBe(true);
+    });
+
+    it('pauses a podcast that starts again by itself after the stop, as when it falls back to its host, and keeps it silent', async () => {
+        render(<PlayerProvider><Probe /><LiveRadioPlayer /></PlayerProvider>);
+        await act(async () => player().playMedia(episode));
+        await loads();
+        expect(paused).toBe(false);
+        act(() => sleep().startSleepTimer(5));
+        advance(5 * MINUTE + SLEEP_FADE_MS);
+        expect(pauses).toBe(1);
+        expect(player().isPlaying).toBe(false);
+        expect(element().muted).toBe(true);
+
+        await act(async () => { element().dispatchEvent(new Event('error')); });
+        await flush();
+        expect(element().getAttribute('src')).toBe('https://host.example.test/episode.mp3');
         await loads();
         expect(volumesAtPlay.at(-1)).toBe(0);
         expect(paused).toBe(true);
+        expect(element().muted).toBe(true);
         expect(player().isPlaying).toBe(false);
-        expect(element().volume).toBe(0);
 
         act(() => player().togglePlayPause());
-        expect(element().volume).toBe(1);
         expect(paused).toBe(false);
-        expect(player().isPlaying).toBe(true);
+        expect(element().volume).toBe(1);
+        expect(element().muted).toBe(false);
     });
 
     const endsDuringTheFade = async () => {
@@ -274,7 +304,6 @@ describe('the sleep timer running out between two songs, through the real player
 
     it('keeps a timer picked during the stop when the stuck song then starts by itself, and plays at full volume on Play', async () => {
         await timeRunsOutBetweenSongs();
-        advance(SLEEP_WAIT_FOR_NEXT_MS);
         expect(player().isPlaying).toBe(false);
 
         act(() => sleep().startSleepTimer(15));
@@ -293,7 +322,7 @@ describe('the sleep timer running out between two songs, through the real player
         expect(sleep().sleepTimer).toMatchObject({ kind: 'duration', minutes: 15 });
     });
 
-    it('takes the admin Pause and Play the same way as the screen, a stop in the wait and full volume on Play', async () => {
+    it('takes the admin Pause and Play the same way as the screen: Pause leaves the stop as it is, Play plays at full volume', async () => {
         await timeRunsOutBetweenSongs();
         expect(services.streamCommand).not.toBeNull();
 

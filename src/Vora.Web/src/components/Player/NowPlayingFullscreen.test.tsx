@@ -349,13 +349,64 @@ describe('music now playing', () => {
             const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
             expect(visibleText(chip)).toBe('Sleep in 11:30');
             expect(chip.querySelector('.max-md\\:sr-only')).toBeNull();
-            expect(chip).toHaveClass('min-w-0', 'max-w-full', 'overflow-hidden');
+            expect(chip).toHaveClass('shrink-0', 'max-w-full', 'overflow-hidden');
+            expect(chip.querySelector('svg')).toHaveClass('shrink-0');
             expect(chip.closest('header')).toHaveClass('grid-cols-3', 'max-md:grid-cols-[1fr_auto_1fr]');
 
             rerender(screenWith(player(), { ...running(), sleepTimer: { kind: 'endOfTrack' } }));
             const endOfTrack = screen.getByRole('button', { name: 'End of track' });
             expect(visibleText(endOfTrack)).toBe('End of track');
             expect(endOfTrack.querySelector('.max-md\\:sr-only')).toBeNull();
+        });
+
+        it('drops whole seconds as the other apps do, 0:00 in the last one', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), { ...running(), sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 1500 } });
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 0:01' });
+            act(() => { vi.advanceTimersByTime(600); });
+            expect(chip).toHaveTextContent('Sleep in 0:00');
+        });
+
+        it('hands focus to the play button when the chip goes away while it has focus, so a remote still has somewhere to be', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            const { rerender } = renderScreen(player(), running());
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            chip.focus();
+
+            rerender(screenWith(player(), noSleepTimer));
+            expect(screen.queryByRole('button', { name: /Sleep in/ })).toBeNull();
+            expect(screen.getByRole('button', { name: /^(Play|Pause)$/ })).toHaveFocus();
+        });
+
+        it('leaves focus alone when the chip goes away without it', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            const { rerender } = renderScreen(player(), running());
+            const shuffle = screen.getByRole('button', { name: /Shuffle/ });
+            shuffle.focus();
+
+            rerender(screenWith(player(), noSleepTimer));
+            expect(shuffle).toHaveFocus();
+        });
+
+        it('gives focus back to the chip when the panel it opened closes, and to the Audio pill when the pill opened it', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), running());
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            chip.focus();
+            fireEvent.click(chip);
+            const cancel = screen.getByRole('button', { name: 'Cancel the sleep timer' });
+            expect(cancel).toHaveFocus();
+            fireEvent.keyDown(cancel, { key: 'Escape' });
+            expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+            expect(chip).toHaveFocus();
+
+            const pill = screen.getByRole('button', { name: 'Audio' });
+            pill.focus();
+            fireEvent.click(pill);
+            fireEvent.click(within(screen.getByRole('dialog', { name: 'Audio settings' })).getByRole('button', { name: 'Close' }));
+            expect(pill).toHaveFocus();
         });
 
         it('reads Sleep in 0:00 through the fade, as the other apps do', () => {
@@ -435,7 +486,10 @@ describe('music now playing', () => {
         renderScreen(player({ radioSeed: { seedKind: 'Artist', seedArtistId: 'blink' }, radioLabel: 'blink-182 Radio' }));
 
         expect(screen.getByText('blink-182 Radio')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Save station/ })).toBeInTheDocument();
+        const save = screen.getByRole('button', { name: /Save station/ });
+        expect(save).toHaveClass('whitespace-nowrap', 'max-md:px-0');
+        expect(within(save).getByText('Save station')).toHaveClass('max-md:sr-only');
+        expect(screen.getByRole('button', { name: 'Audio' })).not.toHaveClass('max-md:px-0');
     });
 
     it('offers the current track to a playlist, the way the album menu does', async () => {

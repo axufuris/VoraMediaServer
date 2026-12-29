@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useSpatialNavigation } from '../../../hooks/useSpatialNavigation';
 import { usePlayerKeyboard } from '../Controls/usePlayerKeyboard';
 import PlayerKeyIndicator from '../Controls/PlayerKeyIndicator';
@@ -29,16 +29,17 @@ const titleStyle: CSSProperties = { color: 'var(--vora-text-muted)' };
 interface HeaderTitleWithSleepTimerProps {
     label: string;
     onOpen: () => void;
+    onRemovedWithFocus: () => void;
 }
 
-function HeaderTitleWithSleepTimer({ label, onOpen }: HeaderTitleWithSleepTimerProps) {
+function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus }: HeaderTitleWithSleepTimerProps) {
     const { sleepTimer } = useSleepTimer();
     return (
         <div className="flex min-w-0 items-center justify-center gap-3">
             <div className={`min-w-0 ${titleClass}${sleepTimer ? ' max-md:hidden' : ''}`} style={titleStyle}>
                 {label}
             </div>
-            <SleepTimerChip onOpen={onOpen} />
+            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} />
         </div>
     );
 }
@@ -98,9 +99,13 @@ export function NowPlayingShell({
 
     // A D-pad can only move focus that already exists, and a remote cannot
     // click to create it, so the screen hands focus to its main control on open.
-    useEffect(() => {
+    const focusMainControl = useCallback(() => {
         initialFocusRef?.current?.focus();
     }, [initialFocusRef]);
+
+    useEffect(() => {
+        focusMainControl();
+    }, [focusMainControl]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -143,7 +148,7 @@ export function NowPlayingShell({
                     </button>
                 </div>
                 {onOpenSleepTimer ? (
-                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} />
+                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} />
                 ) : (
                     <div className={titleClass} style={titleStyle}>
                         {label}

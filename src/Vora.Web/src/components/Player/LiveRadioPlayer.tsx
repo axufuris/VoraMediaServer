@@ -33,6 +33,7 @@ export default function LiveRadioPlayer() {
     const skips = usePlayerKeySteps(currentMedia?.serverId);
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
+    const tuningRef = useRef<{ pause: () => void; resume: () => void } | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [streamError, setStreamError] = useState<string | null>(null);
     const [channels, setChannels] = useState<IptvChannelVM[]>([]);
@@ -96,9 +97,16 @@ export default function LiveRadioPlayer() {
                 }
                 video.play().catch(e => console.error(e));
             };
+            let started = false;
             const onPlaying = () => {
+                started = true;
                 if (isMounted) { setIsLoading(false); setStreamError(null); }
             };
+            const episodeTuning = {
+                pause: () => { if (isMounted && !started) setIsLoading(false); },
+                resume: () => { if (isMounted && !started) setIsLoading(true); },
+            };
+            tuningRef.current = episodeTuning;
 
             // An episode's address is the feed's, usually a chain of tracking
             // redirects. A tracker blocker breaks it part-way (uBlock Origin
@@ -134,6 +142,7 @@ export default function LiveRadioPlayer() {
 
             return () => {
                 isMounted = false;
+                if (tuningRef.current === episodeTuning) tuningRef.current = null;
                 video.removeEventListener('loadedmetadata', onLoadedMetadata);
                 video.removeEventListener('playing', onPlaying);
                 video.removeEventListener('error', onError);
@@ -146,20 +155,40 @@ export default function LiveRadioPlayer() {
         // Without these the loading spinner spins forever. Surface a message and
         // stop the spinner on any fatal HLS error, media error, or timeout.
         const STREAM_ERROR = 'This station could not be played. It may be offline or blocking playback.';
+        let settled = false;
+        let pausedWhileTuning = false;
         const failStream = (message: string) => {
             if (!isMounted) return;
+            settled = true;
             clearTimeout(loadTimeout);
             setIsLoading(false);
             setStreamError(message);
         };
         const onVideoPlaying = () => {
             if (!isMounted) return;
+            settled = true;
             clearTimeout(loadTimeout);
             setStreamError(null);
             setIsLoading(false);
         };
         const onVideoError = () => failStream(STREAM_ERROR);
-        const loadTimeout = setTimeout(() => failStream('This station is not responding. Try another station.'), 20000);
+        const waitForStation = () => setTimeout(() => failStream('This station is not responding. Try another station.'), 20000);
+        let loadTimeout = waitForStation();
+        const stationTuning = {
+            pause: () => {
+                if (!isMounted || settled || pausedWhileTuning) return;
+                pausedWhileTuning = true;
+                clearTimeout(loadTimeout);
+                setIsLoading(false);
+            },
+            resume: () => {
+                if (!isMounted || settled || !pausedWhileTuning) return;
+                pausedWhileTuning = false;
+                loadTimeout = waitForStation();
+                setIsLoading(true);
+            },
+        };
+        tuningRef.current = stationTuning;
         video.addEventListener('playing', onVideoPlaying);
         video.addEventListener('error', onVideoError);
 
@@ -263,6 +292,7 @@ export default function LiveRadioPlayer() {
 
         return () => {
             isMounted = false;
+            if (tuningRef.current === stationTuning) tuningRef.current = null;
             clearTimeout(loadTimeout);
             video.removeEventListener('playing', onVideoPlaying);
             video.removeEventListener('error', onVideoError);
@@ -276,6 +306,11 @@ export default function LiveRadioPlayer() {
             }
         };
     }, [currentMedia?.id, currentMedia?.serverId, videoRef, canTimeshift, isAudioOnDemand, isPodcast, currentMedia?.streamUrl, currentMedia?.startPosition]);
+
+    useEffect(() => {
+        if (isPlaying) tuningRef.current?.resume();
+        else tuningRef.current?.pause();
+    }, [isPlaying, currentMedia?.id]);
 
     useEffect(() => {
         if (!isPodcast || !currentMedia?.id) return;

@@ -8,6 +8,7 @@ import { StorageKeys } from '../utils/storageKeys';
 import { usesNowPlayingScreen } from '../utils/nowPlayingScreen';
 import { songCredits, songCreditsOf, trackSubtitle } from '../utils/trackSubtitle';
 import { safeMediaUrl } from '../utils/safeUrl';
+import { hlsPlaysNatively } from '../utils/loadHls';
 import { playQualifies } from '../utils/playQualification';
 import { useDialog } from '../dialogs';
 import {
@@ -40,7 +41,7 @@ const radioStreamsComeFromThisPage = (): boolean => {
 };
 
 const playsThroughAudioGraph = (playbackContextType: string | undefined): boolean =>
-    playbackContextType === 'Music' || (playbackContextType === 'LiveRadio' && radioStreamsComeFromThisPage());
+    playbackContextType === 'Music' || (playbackContextType === 'LiveRadio' && radioStreamsComeFromThisPage() && !hlsPlaysNatively());
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
     const dialog = useDialog();
@@ -100,6 +101,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const fadingOutRef = useRef(false);
 
     const sleepLevelRef = useRef(1);
+    const sleepSilencedRef = useRef(false);
     const applyOutputVolume = useCallback((rampMs = 0) => {
         const video = videoRef.current;
         const level = sleepLevelRef.current;
@@ -119,12 +121,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         if (video) {
             video.volume = volumeRef.current * (inGraph ? 1 : level);
-            video.muted = level === 0;
+            video.muted = !inGraph && sleepSilencedRef.current;
         }
     }, []);
     const setSleepLevel = useCallback((level: number, rampMs: number) => {
         sleepLevelRef.current = level;
         applyOutputVolume(rampMs);
+    }, [applyOutputVolume]);
+    const setSleepSilenced = useCallback((silenced: boolean) => {
+        sleepSilencedRef.current = silenced;
+        applyOutputVolume();
     }, [applyOutputVolume]);
     const isAudioRunning = useCallback(() => {
         const video = videoRef.current;
@@ -134,18 +140,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const pauseForSleep = useCallback(() => {
         videoRef.current?.pause();
     }, []);
-    const markStoppedForSleep = useCallback(() => {
+    const showStopped = useCallback(() => {
         isPlayingRef.current = false;
         setIsPlaying(false);
     }, []);
-    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, takeBackPlayback, endForPause } = useSleepTimerState({
+    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, takeBackPlayback: releaseSleepStop, endForPause } = useSleepTimerState({
         active: takesSleepTimer(currentMedia?.playbackContextType),
         canEndAtTrackEnd: endsByItself(currentMedia?.playbackContextType),
         isRunning: isAudioRunning,
         wantsToPlay,
         pause: pauseForSleep,
-        markStopped: markStoppedForSleep,
+        markStopped: showStopped,
         setLevel: setSleepLevel,
+        setSilenced: setSleepSilenced,
     });
 
     const [queue, setQueue] = useState<PlayableMedia[]>([]);
@@ -292,31 +299,50 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const currentEqPreset = useCallback(() => currentMediaRef.current?.playbackContextType === 'Music' ? eqPresetStore.get() : 'Off', []);
 
+    const ensureAudioContext = useCallback((): AudioContext | null => {
+        const existing = audioContextRef.current;
+        if (existing) return existing;
+        const Ctx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return null;
+        const ctx = new Ctx();
+        const gain = ctx.createGain();
+        gain.gain.value = 1;
+        const sleepGain = ctx.createGain();
+        sleepGain.gain.value = 1;
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.8;
+        gain.connect(sleepGain);
+        sleepGain.connect(analyser);
+        analyser.connect(ctx.destination);
+        audioContextRef.current = ctx;
+        audioGainRef.current = gain;
+        audioSleepGainRef.current = sleepGain;
+        audioAnalyserRef.current = analyser;
+        return ctx;
+    }, []);
+
+    const wakeAudioGraph = useCallback((playbackContextType: string | undefined) => {
+        try {
+            const ctx = playsThroughAudioGraph(playbackContextType) ? ensureAudioContext() : audioContextRef.current;
+            if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { /* ignore */ });
+        } catch (err) {
+            console.warn('AudioContext resume failed', err);
+        }
+    }, [ensureAudioContext]);
+
+    const takeBackPlayback = useCallback((playbackContextType: string | undefined = currentMediaRef.current?.playbackContextType) => {
+        wakeAudioGraph(playbackContextType);
+        releaseSleepStop();
+    }, [wakeAudioGraph, releaseSleepStop]);
+
     const ensureAudioGraph = useCallback(() => {
         const video = videoRef.current;
         if (!video) return;
         if (audioContextRef.current && audioSourceRef.current?.mediaElement === video) return;
         try {
-            let ctx = audioContextRef.current;
-            if (!ctx) {
-                const Ctx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-                if (!Ctx) return;
-                ctx = new Ctx();
-                const gain = ctx.createGain();
-                gain.gain.value = 1;
-                const sleepGain = ctx.createGain();
-                sleepGain.gain.value = 1;
-                const analyser = ctx.createAnalyser();
-                analyser.fftSize = 2048;
-                analyser.smoothingTimeConstant = 0.8;
-                gain.connect(sleepGain);
-                sleepGain.connect(analyser);
-                analyser.connect(ctx.destination);
-                audioContextRef.current = ctx;
-                audioGainRef.current = gain;
-                audioSleepGainRef.current = sleepGain;
-                audioAnalyserRef.current = analyser;
-            }
+            const ctx = ensureAudioContext();
+            if (!ctx) return;
             try { audioSourceRef.current?.disconnect(); } catch { /* ignore */ }
             audioSourceRef.current = ctx.createMediaElementSource(video);
             applyEqPreset(currentEqPreset());
@@ -324,7 +350,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         } catch (err) {
             console.warn('AudioContext setup failed', err);
         }
-    }, [applyEqPreset, applyOutputVolume, currentEqPreset]);
+    }, [ensureAudioContext, applyEqPreset, applyOutputVolume, currentEqPreset]);
 
     useEffect(() => {
         if (!playsThroughAudioGraph(currentMedia?.playbackContextType)) return;
@@ -336,14 +362,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 return;
             }
             ensureAudioGraph();
-            const ctx = audioContextRef.current;
-            if (ctx && ctx.state === 'suspended') {
-                ctx.resume().catch(() => { /* ignore */ });
-            }
+            wakeAudioGraph(currentMediaRef.current?.playbackContextType);
         };
         attempt(0);
         return () => { cancelled = true; };
-    }, [currentMedia?.id, currentMedia?.playbackContextType, ensureAudioGraph]);
+    }, [currentMedia?.id, currentMedia?.playbackContextType, ensureAudioGraph, wakeAudioGraph]);
 
     useEffect(() => {
         const gain = audioGainRef.current;
@@ -495,7 +518,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const playMedia = useCallback((media: PlayableMedia) => {
-        takeBackPlayback();
+        takeBackPlayback(media.playbackContextType);
         startMedia(media);
     }, [takeBackPlayback, startMedia]);
 
@@ -540,6 +563,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const onPlay = () => {
             setIsPlaying(true);
             notifyPlaybackStarted();
+            wakeAudioGraph(currentMediaRef.current?.playbackContextType);
         };
         const onPause = () => setIsPlaying(false);
         const onEnded = () => {
@@ -613,7 +637,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // element re-mounts when it changes (e.g. a quality switch starts a new
         // session). Re-run so these listeners bind to the new element — otherwise
         // timeupdate/duration stop updating and the scrubber freezes at 0:00.
-    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay, cancelSleepTimer, stopsAtTrackEndRef, notifyPlaybackStarted]);
+    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay, cancelSleepTimer, stopsAtTrackEndRef, notifyPlaybackStarted, wakeAudioGraph]);
 
     useEffect(() => {
         if (!sessionId) return;
@@ -669,7 +693,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const playQueue = useCallback((items: PlayableMedia[], startIndex = 0, startPosition?: number) => {
         if (items.length === 0) return;
-        takeBackPlayback();
+        takeBackPlayback(items[Math.max(0, Math.min(startIndex, items.length - 1))].playbackContextType);
         setRadioSeed(null);
         setRadioLabel(null);
         const safeIndex = Math.max(0, Math.min(startIndex, items.length - 1));
@@ -699,7 +723,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const startRadio = useCallback((seed: RadioSeed, label: string, items: PlayableMedia[]) => {
         if (items.length === 0) return;
-        takeBackPlayback();
+        takeBackPlayback(items[0].playbackContextType);
         linearQueueRef.current = [...items];
         setQueue(items);
         setQueueIndex(0);
@@ -796,7 +820,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (items.length === 0) return;
         const q = queueRef.current;
         if (q.length === 0) {
-            takeBackPlayback();
+            takeBackPlayback(items[0].playbackContextType);
             const newQueue = [...items];
             setQueue(newQueue);
             setQueueIndex(0);
@@ -819,7 +843,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const q = queueRef.current;
         const idx = queueIndexRef.current;
         if (q.length === 0) {
-            takeBackPlayback();
+            takeBackPlayback(items[0].playbackContextType);
             const newQueue = [...items];
             setQueue(newQueue);
             setQueueIndex(0);
@@ -954,12 +978,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (isPlayingRef.current) {
             const wasRunning = isAudioRunning();
             video.pause();
+            if (!wasRunning) showStopped();
             endForPause(wasRunning);
             return;
         }
         takeBackPlayback();
         video.play();
-    }, [endForPause, takeBackPlayback, isAudioRunning]);
+    }, [endForPause, takeBackPlayback, isAudioRunning, showStopped]);
 
     useSignalREvent<{ sessionId: string, command: string, message?: string }>(
         "StreamCommandReceived",

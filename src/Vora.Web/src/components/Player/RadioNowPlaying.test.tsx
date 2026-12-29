@@ -253,7 +253,7 @@ describe('radio now playing', () => {
     });
 
     it('shows a running timer in the header', () => {
-        renderRadio({}, { ...noSleepTimer, sleepTimer: { kind: 'duration', minutes: 5, endsAt: Date.now() + 5 * 60_000 } });
+        renderRadio({}, { ...noSleepTimer, sleepTimer: { kind: 'duration', minutes: 5, endsAt: Date.now() + 5 * 60_000 + 500 } });
 
         fireEvent.click(screen.getByRole('button', { name: 'Sleep in 5:00' }));
         expect(screen.getByRole('button', { name: 'Cancel the sleep timer' })).toHaveFocus();

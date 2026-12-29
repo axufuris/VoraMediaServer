@@ -23,7 +23,6 @@ interface NowPlayingAudioPanelProps {
 
 export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }: NowPlayingAudioPanelProps) {
     const bodyRef = useRef<HTMLDivElement>(null);
-
     useEffect(() => {
         const body = bodyRef.current;
         if (!body) return;
@@ -35,10 +34,13 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
 
     const closeRef = useRef(onClose);
     useEffect(() => { closeRef.current = onClose; }, [onClose]);
+    const openedFromSleepTimerRef = useRef(focusRequest > 0);
+    useEffect(() => { openedFromSleepTimerRef.current = focusRequest > 0; }, [focusRequest]);
 
     const close = useCallback(() => {
         closeRef.current();
-        document.querySelector<HTMLElement>(`[aria-controls="${id}"]`)?.focus();
+        const chip = openedFromSleepTimerRef.current ? document.querySelector<HTMLElement>('[data-sleep-timer-chip]') : null;
+        (chip ?? document.querySelector<HTMLElement>(`[aria-controls="${id}"]`))?.focus();
     }, [id]);
 
     useEffect(() => {

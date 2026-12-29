@@ -1,7 +1,7 @@
 const STORAGE_KEY = 'audio_quality_preference';
 const CROSSFADE_KEY = 'audio_crossfade_seconds';
 const EQ_KEY = 'audio_eq_preset';
-const SLEEP_MINUTES_KEY = 'audio_last_sleep_minutes';
+export const SLEEP_MINUTES_KEY = 'audio_last_sleep_minutes';
 const DEFAULT_SLEEP_MINUTES = 30;
 
 export type AudioQuality = 'Auto' | 'High' | 'Medium' | 'Low' | 'Original';
