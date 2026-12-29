@@ -107,21 +107,22 @@ public class PosterOverlayManager : IPosterOverlayManager
             cancellationToken.ThrowIfCancellationRequested();
 
             var fileName = System.IO.Path.GetFileName(path);
-            if (!fileName.Contains("_overlay_", StringComparison.Ordinal)) continue;
+            if (!fileName.Contains(OverlayAddress.Marker, StringComparison.Ordinal)) continue;
             if (referenced.Contains(fileName)) continue;
-            if (File.GetLastWriteTimeUtc(path) > newerThan) continue;
-
-            _thumbnails.RemoveThumbnailsForSource($"/api/artwork/custom/{fileName}");
 
             try
             {
+                if (File.GetLastWriteTimeUtc(path) > newerThan) continue;
                 File.Delete(path);
                 deleted++;
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Failed to delete orphaned overlay file at {Path}.", path);
+                continue;
             }
+
+            _thumbnails.RemoveThumbnailsForSource($"{OverlayAddress.Prefix}{fileName}");
         }
 
         if (deleted > 0)
@@ -245,8 +246,8 @@ public class PosterOverlayManager : IPosterOverlayManager
             using var drawing = _gate.EnterOrRunWhenFree(libraryId, () => _taskQueue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId), cancellationToken);
             if (drawing is null) continue;
 
-            var allTemplates = await _templateRepo.GetAllTemplatesAsync();
-            var canvases = SeriesCanvases.InLibrary(allTemplates, libraryId);
+            var allTemplates = await TemplatesToDrawWithAsync();
+            var canvases = SeriesCanvases.InLibrary(allTemplates.Templates, libraryId);
             var awaiting = (await _mediaRepo.GetSeriesPostersAwaitingOverlayAsync(showId))
                 .Where(poster => poster.LibraryId == libraryId && (poster.IsShow ? canvases.Shows : canvases.Seasons));
             foreach (var poster in awaiting)
@@ -264,12 +265,21 @@ public class PosterOverlayManager : IPosterOverlayManager
 
     private enum OverlayRun { Changed, Unchanged, Failed }
 
-    private async Task<OverlayRun> GenerateOverlaysForMediaAsync(Guid mediaItemId, List<Vora.Domain.Entities.Posters.OverlayTemplate>? allTemplates, CancellationToken cancellationToken)
+    private sealed record TemplatesToDraw(List<Vora.Domain.Entities.Posters.OverlayTemplate> Templates, DateTime DrawnAt);
+
+    private async Task<TemplatesToDraw> TemplatesToDrawWithAsync()
     {
+        var drawnAt = PosterOverlayState.StampNow();
+        return new TemplatesToDraw(await _templateRepo.GetAllTemplatesAsync(), drawnAt);
+    }
+
+    private async Task<OverlayRun> GenerateOverlaysForMediaAsync(Guid mediaItemId, TemplatesToDraw? allTemplates, CancellationToken cancellationToken)
+    {
+        var drawnAt = allTemplates?.DrawnAt ?? PosterOverlayState.StampNow();
         var item = await _mediaRepo.GetForPosterOverlayAsync(mediaItemId);
         if (item == null) return OverlayRun.Failed;
 
-        var templates = OverlayLayouts.InEffect(allTemplates ?? await _templateRepo.GetAllTemplatesAsync(), item.LibraryId);
+        var templates = OverlayLayouts.InEffect(allTemplates?.Templates ?? await _templateRepo.GetAllTemplatesAsync(), item.LibraryId);
 
         if (!templates.Any()) return OverlayRun.Unchanged;
 
@@ -278,7 +288,7 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         try
         {
-            return await ProcessSingleItemAsync(item, templates, activeProvider, cancellationToken);
+            return await ProcessSingleItemAsync(item, templates, activeProvider, drawnAt, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -287,7 +297,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
     }
 
-    private async Task<OverlayRun> ProcessSingleItemAsync(MediaItem item, IEnumerable<Vora.Domain.Entities.Posters.OverlayTemplate> templates, IOverlayProvider activeProvider, CancellationToken cancellationToken = default)
+    private async Task<OverlayRun> ProcessSingleItemAsync(MediaItem item, IEnumerable<Vora.Domain.Entities.Posters.OverlayTemplate> templates, IOverlayProvider activeProvider, DateTime drawnAt, CancellationToken cancellationToken)
     {
         var loaded = PosterOverlayState.Of(item);
         string mediaType = item switch
@@ -359,7 +369,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         var generated = await activeProvider.GenerateOverlayAsync(dto, physicalSourcePath, template.ConfigurationJson, _overlayDirectory, cancellationToken);
         var newPosterUrl = string.Equals(generated, physicalSourcePath, StringComparison.Ordinal) ? item.OriginalPosterUrl : generated;
 
-        var drawn = new PosterOverlayState(newPosterUrl, item.OriginalPosterUrl, PosterOverlayState.StampNow(), activeProvider.LayoutVersion);
+        var drawn = new PosterOverlayState(newPosterUrl, item.OriginalPosterUrl, drawnAt, activeProvider.LayoutVersion);
         if (!await _mediaRepo.SetPosterOverlayAsync(new PosterOverlayWrite(item.Id, loaded, drawn)))
         {
             _logger.LogInformation("The overlay drawn for {Title} ({MediaItemId}) was not saved: its poster or overlay changed while it was drawn, because another draw or another change was saved first.", item.Title, item.Id);
@@ -523,7 +533,7 @@ public class PosterOverlayManager : IPosterOverlayManager
     {
         if (string.IsNullOrWhiteSpace(currentUrl) || currentUrl == originalUrl) return;
 
-        if (currentUrl.StartsWith("/api/artwork/custom/", StringComparison.OrdinalIgnoreCase) && currentUrl.Contains("_overlay_"))
+        if (OverlayAddress.Is(currentUrl))
         {
             _thumbnails.RemoveThumbnailsForSource(currentUrl);
 

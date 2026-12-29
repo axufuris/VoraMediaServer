@@ -36,9 +36,6 @@ public interface IMediaManager
 
 public class MediaManager : IMediaManager
 {
-    private const string OverlayMarker = "_overlay_";
-    private const string CustomArtworkUrlPrefix = "/api/artwork/custom/";
-
     private readonly IMediaRepository _repository;
     private readonly IClientNotifier _notifier;
     private readonly ITaskQueueManager _taskQueueManager;
@@ -400,7 +397,7 @@ public class MediaManager : IMediaManager
 
         foreach (var url in urlsToCheck)
         {
-            if (string.IsNullOrEmpty(url) || !url.Contains(OverlayMarker) || !url.StartsWith(CustomArtworkUrlPrefix)) continue;
+            if (!OverlayAddress.Is(url)) continue;
 
             var fileName = url.Split('/').Last();
             var physicalPath = SafePathResolver.ResolveContainedFilePath(overlayDir, fileName);

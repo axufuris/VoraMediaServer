@@ -2668,7 +2668,8 @@ public partial class MediaRepository : IMediaRepository
         return await query
             .Where(m =>
                 // Revert: previously overlaid, but its type no longer has a template.
-                (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl && (
+                (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                    && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker) && (
                     (m is Movie && !hasMovieTemplate) ||
                     (m is TvShow && !hasTvShowTemplate) ||
                     (m is Season && !hasSeasonTemplate) ||
@@ -2708,13 +2709,15 @@ public partial class MediaRepository : IMediaRepository
     public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion) =>
         _context.MediaItems
             .AsNoTracking()
-            .AnyAsync(m => m.LastOverlayGeneratedAt != null && (m.OverlayLayoutVersion == null || m.OverlayLayoutVersion != currentLayoutVersion));
+            .AnyAsync(m => m.LastOverlayGeneratedAt != null
+                && (m.OverlayLayoutVersion == null || (m.OverlayLayoutVersion != currentLayoutVersion && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion)));
 
     public async Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId)
     {
         var query = _context.MediaItems
             .AsNoTracking()
-            .Where(m => m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl);
+            .Where(m => m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker));
 
         if (libraryId != Guid.Empty)
         {
@@ -2726,7 +2729,7 @@ public partial class MediaRepository : IMediaRepository
 
     public async Task<HashSet<string>> GetReferencedOverlayFileNamesAsync()
     {
-        const string overlayMarker = "_overlay_";
+        const string overlayMarker = OverlayAddress.Marker;
 
         var urls = await _context.MediaItems
             .AsNoTracking()
@@ -2747,7 +2750,7 @@ public partial class MediaRepository : IMediaRepository
 
     private static void AddOverlayFileName(HashSet<string> names, string? url)
     {
-        if (string.IsNullOrEmpty(url) || !url.Contains("_overlay_", StringComparison.Ordinal)) return;
+        if (string.IsNullOrEmpty(url) || !url.Contains(OverlayAddress.Marker, StringComparison.Ordinal)) return;
         names.Add(url.Split('/').Last());
     }
 
@@ -2874,10 +2877,11 @@ public partial class MediaRepository : IMediaRepository
         var episodes = mediaTypes.Contains("Episode");
 
         await _context.MediaItems
-            .Where(m => m.LibraryId == libraryId && m.OverlayLayoutVersion != null
-                && (m.LastOverlayGeneratedAt != null || (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl))
+            .Where(m => m.LibraryId == libraryId && m.OverlayLayoutVersion != null && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion
+                && (m.LastOverlayGeneratedAt != null || (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                    && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker)))
                 && ((movies && m is Movie) || (shows && m is TvShow) || (seasons && m is Season) || (episodes && m is Episode)))
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, (int?)null));
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, (int?)PosterOverlayState.MarkedStaleLayoutVersion));
     }
 
     private static Guid? FirstOf(IReadOnlyList<Guid> shows) => shows.Count > 0 ? shows[0] : null;

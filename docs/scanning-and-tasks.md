@@ -4,18 +4,9 @@ How new media gets ingested and how long-running work is queued, named, and canc
 
 ## The admin task list is paged
 
-`GET /api/tasks?skip=&take=` returns `QueuedTaskPageVM { items, total, running,
-skip, take }` — `take` defaults to 25 and is capped at 200, and a window past the
-end returns nothing rather than being clamped back into range, so an overrun is
-visible instead of silently handing back a different page.
+`GET /api/tasks?skip=&take=` returns `QueuedTaskPageVM { items, total, running, skip, take }` — `take` defaults to 25 and is capped at 200, and a window past the end returns nothing rather than being clamped back into range, so an overrun is visible instead of silently handing back a different page.
 
-A first scan of a library queues **one task per file**, so the queue routinely
-holds tens of thousands of entries. The endpoint used to return all of them, on
-every `TasksUpdated` event and every 5s poll, and the page rendered a row for
-each. Running tasks sort first, so whatever is actually in flight is always on
-the first page. `TaskDashboard` clamps its page number against the live total, so
-a queue draining underneath the viewer moves them to the last real page instead
-of an empty table.
+A first scan of a library queues **one task per file**, so the queue routinely holds tens of thousands of entries. The endpoint used to return all of them, on every `TasksUpdated` event and every 5s poll, and the page rendered a row for each. Running tasks sort first, so whatever is actually in flight is always on the first page. `TaskDashboard` clamps its page number against the live total, so a queue draining underneath the viewer moves them to the last real page instead of an empty table.
 
 ## Background task queue
 
@@ -31,7 +22,6 @@ The worker is a **bounded, key-aware dispatcher** — not a single sequential lo
 - FIFO within a key: a key-blocked task stays pending and starts when its key frees. On shutdown the dispatcher **awaits in-flight tasks** so each removes itself cleanly.
 
 Each task carries:
-
 - `Id`, `Name`, `Status` — surfaced to the admin Tasks UI via `GetAllTasks()` + the `TasksUpdated` SignalR push.
 - `WorkItem(CancellationToken, IServiceProvider)` — the actual work; gets a fresh DI scope per run.
 - `ResourceKey` — mutual-exclusion group (see above).
@@ -67,7 +57,7 @@ Long tasks that iterate a set of items (metadata / artwork / ratings refresh, an
 
 ### Why the shared scope matters (season-poster regression)
 
-Season posters are written by `ProcessTvSeasonsAsync` during the **show's** metadata refresh, onto the season rows. An earlier design ran the scan in one `DbContext` and enrichment in a *separate* context while the scanner's context was still open on those rows — a concurrent-context clobber that left season posters null. Keeping a unit's scan **and** enrich in **one scope** removes that entirely; separate units use separate scopes, so parallelism stays isolated. **Do not** reintroduce a design where enrichment runs in a different context from the scan that created the rows.
+Season posters are written by `ProcessTvSeasonsAsync` during the **show's** metadata refresh, onto the season rows, through the same `ApplyProviderPoster` as a title's own poster: a provider poster other than the season's `OriginalPosterUrl` replaces both addresses and deletes the old overlay file, and a locked poster or a kept local one is left alone. An earlier design ran the scan in one `DbContext` and enrichment in a *separate* context while the scanner's context was still open on those rows — a concurrent-context clobber that left season posters null. Keeping a unit's scan **and** enrich in **one scope** removes that entirely; separate units use separate scopes, so parallelism stays isolated. **Do not** reintroduce a design where enrichment runs in a different context from the scan that created the rows.
 
 ### Parallel-safe shared rows (`ReferenceWriteGate`)
 
@@ -85,7 +75,6 @@ await task.WorkItem(linkedCts.Token, scope.ServiceProvider);
 ```
 
 Rules that make cancel actually work — don't regress these:
-
 - The worker passes the **linked** token, never bare `stoppingToken`. (The original bug: it passed `stoppingToken`, which `CancelTask` never touches, so cancel did nothing.)
 - `CancelTask` cancels the source but **keeps** the `_taskTokens` entry so a running task's linked token fires and a still-queued task is observed as cancelled and skipped. `RemoveTask` disposes it in the worker's `finally`.
 - **Long loops must observe the token, and the methods they call must accept one.** The gap is rarely a loop ignoring a token it was given — it is a method that takes no token at all, so nothing can interrupt it. `PurgeLibraryThumbnailsAsync` was the example: a per-item loop with no parameter to check. The one deliberate exception is `ScheduledJobWorker.CheckAndRunSchedulesAsync`, whose caller wraps it in `catch (Exception)` and logs an error — throwing on cancel there would log a spurious error on every shutdown, and its loop is a bounded check-and-queue.
@@ -137,7 +126,6 @@ Unrelated extension lists elsewhere (`MusicEndpoints`' extension→format map, `
 **Exclude filters are enforced watcher-side, on both adds and deletes.** Before enqueuing, `FolderWatcherService` checks the file name against the library's `ExcludeFilters` (e.g. `.TDARR`, transcoder working dirs) via the shared `IsExcludedAsync` helper. A single-file scan also re-checks, but the watcher must reject first — otherwise the task is queued (and shows up in the UI) before the scanner no-ops it. The **delete** path checks too: an excluded file was never ingested, so its deletion must not queue an `Auto-Cleanup` (`QueueRemoveOrphanedMedia`) task — otherwise a transcoder churning `*.TDARR` temp files floods the queue with no-op cleanups.
 
 The per-file work item:
-
 1. `ILibraryManager.TriggerFileScanAsync(libraryId, filePath)` → dispatches by library type to the scanner's single-file method and returns a `ScanFileResult { MediaItemId, ParentShowId, NewSeasonCreated }`.
 2. Runs targeted analysis + `RefreshTitleAsync` for the ingested leaf item (episode/movie): an episode's text, cast and still come from its season's answer, and that one episode is rated. The metadata refresh links the item's own **cast**, so actors appear on the item immediately.
 3. **Only if a new season was created**, refreshes the parent show's metadata once (see next section).
@@ -208,4 +196,3 @@ A movie or show whose folder carries no usable external id (no tag, or an empty 
 - **Refresh:** `QueueRefreshMatchedMediaItem` runs a forced metadata, artwork and ratings refresh on the survivor, then — for shows — the duplicate merge again, since the refresh can fill in the TMDB/IMDb ids the merge groups by.
 
 Vora never renames folders to fix a match: the media library is read-only (see `StoragePathsOptions` and `docs/subtitles.md`), and paths belong to whatever manages the files. The match lives in the database.
-

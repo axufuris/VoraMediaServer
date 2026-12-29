@@ -67,4 +67,10 @@ public sealed class OverlayLayoutUpgradeTests : IDisposable
     {
         new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance).LayoutVersion.Should().BeGreaterThanOrEqualTo(11);
     }
+
+    [Fact]
+    public void Posters_drawn_before_commentary_stopped_counting_for_the_multi_audio_tag_are_visited_again()
+    {
+        new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance).LayoutVersion.Should().BeGreaterThan(12);
+    }
 }

@@ -274,6 +274,50 @@ public sealed class PosterOverlaySourceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_template_edited_while_a_poster_is_drawn_leaves_that_poster_older_than_the_edit()
+    {
+        var (movie, _, file) = MovieWithLocalPoster();
+        var editedAt = DateTime.MinValue;
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), file, Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await Task.Delay(20);
+                editedAt = DateTime.UtcNow;
+                await Task.Delay(20);
+                return "/api/artwork/custom/alien_overlay_1.jpg";
+            });
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        _written.Should().ContainSingle().Which.Drawn.LastOverlayGeneratedAt.Should().BeBefore(editedAt);
+    }
+
+    [Fact]
+    public async Task A_draw_takes_its_stamp_before_it_reads_the_templates_and_the_title()
+    {
+        var (movie, _, _) = MovieWithLocalPoster();
+        var readAt = new List<DateTime>();
+        _templates.GetAllTemplatesAsync().Returns(_ =>
+        {
+            readAt.Add(DateTime.UtcNow);
+            return new List<OverlayTemplate> { new() { TargetMediaType = "Movie", ConfigurationJson = Layout } };
+        });
+        _media.GetForPosterOverlayAsync(movie.Id).Returns(_ =>
+        {
+            readAt.Add(DateTime.UtcNow);
+            return movie;
+        });
+        _provider.GenerateOverlayAsync(Arg.Any<OverlayMediaDto>(), Arg.Any<string>(), Layout, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns("/api/artwork/custom/alien_overlay_1.jpg");
+
+        await _manager.GenerateOverlaysForMediaAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        readAt.Should().HaveCount(2);
+        var stamp = _written.Should().ContainSingle().Which.Drawn.LastOverlayGeneratedAt;
+        readAt.Should().OnlyContain(read => stamp <= read);
+    }
+
+    [Fact]
     public async Task A_title_in_media_trash_is_not_drawn()
     {
         var (movie, _, _) = MovieWithLocalPoster();

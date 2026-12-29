@@ -5,6 +5,7 @@ using Vora.Application.Artwork;
 using Vora.Application.Collections;
 using Vora.Application.FileSystem;
 using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Library;
@@ -278,12 +279,7 @@ public class MetadataMappingService : IMetadataMappingService
 
         if (!keepsLocalPoster && (!item.IsLocked(nameof(item.PosterUrl)) || forceOverride))
         {
-            if (metadata.PosterUrl != null && metadata.PosterUrl != item.OriginalPosterUrl)
-            {
-                CleanupOrphanedOverlay(item);
-                item.OriginalPosterUrl = metadata.PosterUrl;
-                item.PosterUrl = metadata.PosterUrl;
-            }
+            ApplyProviderPoster(item, metadata.PosterUrl);
         }
 
         if (!keepsLocalBackground && (!item.IsLocked(nameof(item.BackgroundUrl)) || forceOverride))
@@ -642,7 +638,7 @@ public class MetadataMappingService : IMetadataMappingService
                 if (!season.IsLocked(nameof(season.SortTitle)) || forceOverride) season.SortTitle = seasonName;
                 if (!season.IsLocked(nameof(season.Overview)) || forceOverride) season.Overview = parsedSeason.Overview;
                 var keepsLocalPoster = tvItem.Library?.PreferLocalArtwork == true && LocalArtworkAddress.Is(season.OriginalPosterUrl);
-                if (!keepsLocalPoster && (!season.IsLocked(nameof(season.PosterUrl)) || forceOverride)) season.PosterUrl = parsedSeason.PosterUrl;
+                if (!keepsLocalPoster && (!season.IsLocked(nameof(season.PosterUrl)) || forceOverride)) ApplyProviderPoster(season, parsedSeason.PosterUrl);
                 if (!season.IsLocked(nameof(season.ReleaseDate)) || forceOverride) season.ReleaseDate = parsedSeason.AirDate;
                 if (!season.IsLocked(nameof(season.EpisodeCount)) || forceOverride) season.EpisodeCount = parsedSeason.EpisodeCount;
                 if (!season.IsLocked(nameof(season.VoteAverage)) || forceOverride) season.VoteAverage = parsedSeason.VoteAverage;
@@ -658,6 +654,15 @@ public class MetadataMappingService : IMetadataMappingService
         }
     }
 
+    private void ApplyProviderPoster(MediaItem item, string? posterUrl)
+    {
+        if (posterUrl == null || posterUrl == item.OriginalPosterUrl) return;
+
+        CleanupOrphanedOverlay(item);
+        item.OriginalPosterUrl = posterUrl;
+        item.PosterUrl = posterUrl;
+    }
+
     private void CleanupOrphanedOverlay(MediaItem item)
     {
         var overlayDir = StorageRoots.CustomArtwork(_storagePaths);
@@ -666,7 +671,7 @@ public class MetadataMappingService : IMetadataMappingService
 
         foreach (var url in urlsToCheck)
         {
-            if (!string.IsNullOrEmpty(url) && url.Contains("_overlay_") && url.StartsWith("/api/artwork/custom/"))
+            if (OverlayAddress.Is(url))
             {
                 var fileName = url.Split('/').Last();
                 var physicalPath = SafePathResolver.ResolveContainedFilePath(overlayDir, fileName);

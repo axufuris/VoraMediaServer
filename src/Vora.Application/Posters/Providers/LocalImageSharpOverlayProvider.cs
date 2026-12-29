@@ -41,6 +41,8 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
     public bool IsSystemPlugin => true;
     public string Type => "OverlayEngine";
 
+    internal Action<string, DateTime> TouchFile { get; init; } = File.SetLastWriteTimeUtc;
+
     public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => new List<PluginSettingDefinitionDto>
     {
         new() { Key = "enable_schedule", Label = "Enable Nightly Generation", Type = "boolean", DefaultValue = "false" },
@@ -119,15 +121,16 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
         return $"{CustomArtworkUrlPrefix}{outputFileName}";
     }
 
-    private static bool KeptFromTheSweep(string path)
+    private bool KeptFromTheSweep(string path)
     {
         try
         {
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+            TouchFile(path, DateTime.UtcNow);
             return true;
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            logger.LogDebug(ex, "The drawn poster at {Path} could not be kept from the orphan sweep; drawing it again.", path);
             return false;
         }
     }
@@ -163,11 +166,15 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
     }
 
     private const string CacheKeyVersion = "v12-seasons-borrow-show-ratings";
+    private const int TagRulesVersion = 1;
+    private const int TagRulesVersionsPerDrawing = 100;
 
     // Derived from CacheKeyVersion's leading "vN" so a single bump (which authors
     // already do when the compositing output changes) both busts the cached files
     // and forces every already-overlaid item to re-generate once via the regen gate.
-    public int LayoutVersion => int.TryParse(
+    public int LayoutVersion => DrawingVersion * TagRulesVersionsPerDrawing + TagRulesVersion;
+
+    private static int DrawingVersion => int.TryParse(
         new string(CacheKeyVersion.SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).ToArray()),
         out var v) ? v : 1;
 

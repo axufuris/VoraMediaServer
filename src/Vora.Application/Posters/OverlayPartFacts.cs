@@ -26,7 +26,8 @@ public sealed record OverlayPartFacts(string? Resolution, string? VideoFormat, s
 
     public static MediaAudioTrack? BestAudioTrack(IEnumerable<MediaPart> parts) =>
         parts
-            .SelectMany(p => p.AudioTracks)
+            .OrderBy(p => p.Id)
+            .SelectMany(p => p.AudioTracks.OrderBy(a => a.StreamIndex))
             .OrderByDescending(AudioQualityTier)
             .ThenByDescending(a => a.Channels ?? 0)
             .FirstOrDefault();

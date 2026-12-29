@@ -207,4 +207,26 @@ public class LocalImageSharpOverlayRenderingTests : IDisposable
 
         File.GetLastWriteTimeUtc(drawn).Should().BeAfter(DateTime.UtcNow.AddMinutes(-5));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_poster_drawn_before_that_may_not_be_touched_is_drawn_again_over_it(bool ownedByAnotherUser)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (source, layout) = await PosterToDrawAsync();
+        var item = new OverlayMediaDto { Id = Guid.NewGuid(), MediaType = "Movie", Resolution = "2160p" };
+        var url = await Provider().GenerateOverlayAsync(item, source, layout, _root, cancellationToken);
+        var drawn = Path.Combine(_root, url["/api/artwork/custom/".Length..]);
+        File.WriteAllBytes(drawn, [1]);
+        var refused = new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance)
+        {
+            TouchFile = (_, _) => throw (ownedByAnotherUser ? new UnauthorizedAccessException() : (Exception)new IOException())
+        };
+
+        (await refused.GenerateOverlayAsync(item, source, layout, _root, cancellationToken)).Should().Be(url);
+
+        new FileInfo(drawn).Length.Should().BeGreaterThan(1);
+        Directory.GetFiles(_root).Select(Path.GetFileName).Should().BeEquivalentTo(["poster.png", Path.GetFileName(drawn)]);
+    }
 }

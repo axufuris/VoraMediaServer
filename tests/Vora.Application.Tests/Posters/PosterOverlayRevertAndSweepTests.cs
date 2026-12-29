@@ -186,6 +186,17 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
     }
 
     [Fact]
+    public async Task A_plain_poster_beside_another_original_is_not_taken_off_to_that_original()
+    {
+        var season = new Season { Id = Guid.NewGuid(), Title = "Season 1", PosterUrl = "https://image.tmdb.org/t/p/original/b.jpg", OriginalPosterUrl = "https://image.tmdb.org/t/p/original/a.jpg", LastOverlayGeneratedAt = DateTime.UtcNow };
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyDictionary<string, DateTime>>(), Arg.Any<int>()).Returns(new List<MediaItem> { season });
+
+        await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        await _scopedMedia.DidNotReceive().RevertPosterOverlayAsync(Arg.Any<PosterOverlayRevert>());
+    }
+
+    [Fact]
     public async Task A_season_sent_back_whose_own_template_goes_is_taken_off_while_other_types_keep_theirs()
     {
         var library = Guid.NewGuid();

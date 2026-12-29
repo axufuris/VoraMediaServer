@@ -47,6 +47,14 @@ public class OverlayLayoutVersionQueryTests
     }
 
     [Fact]
+    public async Task A_poster_a_template_change_marked_stale_is_not_from_an_older_layout()
+    {
+        await using var db = await SeedAsync((DateTime.UtcNow, Vora.Application.Posters.PosterOverlayState.MarkedStaleLayoutVersion), (DateTime.UtcNow, Current));
+
+        (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).AnyOverlayFromAnotherLayoutAsync(Current)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Posters_never_overlaid_or_already_current_need_nothing()
     {
         await using var db = await SeedAsync((null, null), (null, 10), (DateTime.UtcNow, Current));

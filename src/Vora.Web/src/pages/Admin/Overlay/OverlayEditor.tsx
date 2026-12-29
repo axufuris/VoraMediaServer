@@ -427,9 +427,9 @@ export default function OverlayEditor() {
 
     const askToUpdateLibraryNow = () => dialog.confirm({
         title: 'Save Template',
-        message: 'Your template has been saved. Would you like to process the entire library now, or wait for the nightly schedule?',
+        message: 'Your template has been saved. Would you like to process the entire library now, or leave it to the next library scan, ratings refresh or scheduled overlay pass?',
         confirmText: 'Update Library Now',
-        cancelText: 'Wait for Schedule'
+        cancelText: 'Later'
     });
 
     const isPortrait = PORTRAIT_CANVASES.some(canvas => canvas.value === mediaType);
