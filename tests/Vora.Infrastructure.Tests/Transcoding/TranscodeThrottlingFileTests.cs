@@ -13,6 +13,8 @@ public sealed class TranscodeThrottlingFileTests : IDisposable
 {
     private static readonly FFmpegTranscodeService.TranscodeHost Jellyfin = new(HasJellyfinFfmpeg: true, CanUseGpuHdrTonemap: false);
 
+    private const int SegmentsInTheBuffer = 8;
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "vora-throttle-" + Guid.NewGuid().ToString("N"));
 
     public TranscodeThrottlingFileTests()
@@ -32,6 +34,15 @@ public sealed class TranscodeThrottlingFileTests : IDisposable
     }
 
     private static int Segments(string output, Guid mediaItemId) => Directory.GetFiles(output, $"{mediaItemId}_*.ts").Length;
+
+    private static async Task WaitForMoreSegmentsThanAsync(int count, string output, Guid mediaItemId, CancellationToken cancellationToken)
+    {
+        var giveUp = DateTime.UtcNow.AddMinutes(1);
+        while (Segments(output, mediaItemId) <= count && DateTime.UtcNow < giveUp)
+        {
+            await Task.Delay(100, cancellationToken);
+        }
+    }
 
     [Fact]
     public async Task A_transcode_far_ahead_of_the_player_pauses_and_picks_up_when_the_player_catches_up()
@@ -64,7 +75,9 @@ public sealed class TranscodeThrottlingFileTests : IDisposable
         {
             await transcoder.StartTranscodeSessionAsync(source, output, decision, cancellationToken);
             transcoder.NotifySegmentServed(decision.MediaItemId, 0);
-            for (var tick = 0; tick < 20; tick++)
+            await WaitForMoreSegmentsThanAsync(SegmentsInTheBuffer, output, decision.MediaItemId, cancellationToken);
+
+            for (var tick = 0; tick < 5; tick++)
             {
                 await transcoder.ThrottleAsync(Jellyfin, cancellationToken);
                 await Task.Delay(100, cancellationToken);
@@ -78,7 +91,7 @@ public sealed class TranscodeThrottlingFileTests : IDisposable
 
             transcoder.NotifySegmentServed(decision.MediaItemId, whilePaused - 1);
             await transcoder.ThrottleAsync(Jellyfin, cancellationToken);
-            await Task.Delay(2000, cancellationToken);
+            await WaitForMoreSegmentsThanAsync(whilePaused, output, decision.MediaItemId, cancellationToken);
 
             Segments(output, decision.MediaItemId).Should().BeGreaterThan(whilePaused, "a resumed transcode carries on");
         }
