@@ -110,8 +110,7 @@ export function NowPlayingIconButton({ label, onClick, children, active = false,
             aria-label={label}
             aria-pressed={pressed}
             disabled={disabled}
-            className="vora-icon-button inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full disabled:cursor-default disabled:opacity-30"
-            style={{ color: active ? 'var(--vora-accent-text)' : emphasis === 'primary' ? 'var(--vora-text-primary)' : 'var(--vora-text-muted)' }}
+            className={`vora-icon-button vora-focus-fill inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full disabled:cursor-default disabled:opacity-30 ${active ? 'text-[var(--vora-accent-text)]' : emphasis === 'primary' ? 'text-[var(--vora-text-primary)]' : 'text-[var(--vora-text-muted)]'}`}
         >
             {children}
         </button>
@@ -132,8 +131,8 @@ export function NowPlayingPlayButton({ isPlaying, onClick, buttonRef }: NowPlayi
             onClick={onClick}
             title={isPlaying ? 'Pause' : 'Play'}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105"
-            style={{ background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)', boxShadow: 'var(--vora-shadow-lg)' }}
+            className="vora-play-button flex h-16 w-16 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105"
+            style={{ boxShadow: 'var(--vora-shadow-lg)' }}
         >
             {isPlaying ? (
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
@@ -234,8 +233,7 @@ export function NowPlayingSkipButton({ seconds, direction, onClick }: NowPlaying
             onClick={onClick}
             title={label}
             aria-label={label}
-            className="vora-icon-button relative inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
-            style={{ color: 'var(--vora-text-primary)' }}
+            className="vora-icon-button vora-focus-fill relative inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-primary)]"
         >
             <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={path} /></svg>
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] font-bold" style={{ marginTop: 5 }} aria-hidden="true">{seconds}</span>

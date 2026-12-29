@@ -603,6 +603,16 @@
     color: var(--vora-accent-contrast);
 }
 
+[data-vora-client] .vora-play-button {
+    background: var(--vora-accent-500);
+    color: var(--vora-accent-contrast);
+}
+
+[data-vora-client] .vora-play-button:not(:disabled):focus-visible {
+    outline: none;
+    background: var(--vora-accent-hover);
+}
+
 [data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {
     outline: none;
     background: var(--vora-accent-500);

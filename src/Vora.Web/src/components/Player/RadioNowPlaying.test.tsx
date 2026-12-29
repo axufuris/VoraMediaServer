@@ -56,6 +56,18 @@ const renderRadio = (overrides: Partial<Parameters<typeof RadioNowPlaying>[0]> =
 
 describe('radio now playing', () => {
     // A live stream has no position to move within.
+    it('fills every control on focus instead of a ring, with no inline colour in the way', () => {
+        renderRadio();
+        for (const name of ['Minimize', 'Stop and close player', 'Previous station', 'Next station', 'Mute', 'Stations', 'Audio']) {
+            const button = screen.getByRole('button', { name });
+            expect([name, button.classList.contains('vora-focus-fill')]).toEqual([name, true]);
+            expect([name, button.style.color]).toEqual([name, '']);
+        }
+        const play = screen.getByRole('button', { name: 'Pause' });
+        expect(play).toHaveClass('vora-play-button');
+        expect(play.style.background).toBe('');
+    });
+
     it('has no skip back or skip forward', () => {
         renderRadio();
 

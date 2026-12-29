@@ -22,7 +22,6 @@ import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlayb
 import { useMusicResumeSaver } from './useMusicResumeSaver';
 import { useMediaSession } from './useMediaSession';
 import { SleepTimerContext, endsByItself, takesSleepTimer, useSleepTimerState } from './useSleepTimer';
-import { onProfileLeft } from '../utils/profileSessionEvents';
 import type { EngineSnapshot, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 interface PendingPlay {
@@ -128,7 +127,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         markStopped: markStoppedForSleep,
         setLevel: setSleepLevel,
     });
-    useEffect(() => onProfileLeft(cancelSleepTimer), [cancelSleepTimer]);
 
     const [queue, setQueue] = useState<PlayableMedia[]>([]);
     const [queueIndex, setQueueIndex] = useState(0);
@@ -667,8 +665,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     );
 
     const playQueue = useCallback((items: PlayableMedia[], startIndex = 0, startPosition?: number) => {
-        takeBackPlayback();
         if (items.length === 0) return;
+        takeBackPlayback();
         setRadioSeed(null);
         setRadioLabel(null);
         const safeIndex = Math.max(0, Math.min(startIndex, items.length - 1));
@@ -697,8 +695,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, [isShuffled, takeBackPlayback]);
 
     const startRadio = useCallback((seed: RadioSeed, label: string, items: PlayableMedia[]) => {
-        takeBackPlayback();
         if (items.length === 0) return;
+        takeBackPlayback();
         linearQueueRef.current = [...items];
         setQueue(items);
         setQueueIndex(0);
@@ -951,13 +949,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const video = videoRef.current;
         if (!video) return;
         if (isPlayingRef.current) {
+            const wasRunning = isAudioRunning();
             video.pause();
-            endForPause();
+            endForPause(wasRunning);
             return;
         }
         takeBackPlayback();
         video.play();
-    }, [endForPause, takeBackPlayback]);
+    }, [endForPause, takeBackPlayback, isAudioRunning]);
 
     const seek = useCallback((time: number) => {
         const transport = transportRef.current;

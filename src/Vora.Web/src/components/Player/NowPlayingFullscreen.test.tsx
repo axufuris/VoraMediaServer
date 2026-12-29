@@ -194,6 +194,19 @@ describe('music now playing', () => {
         expect(document.getElementById('now-playing-audio-settings')).not.toBeNull();
     });
 
+    it('fills every control on focus instead of a ring, with no inline colour in the way', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        renderScreen(player());
+        for (const name of ['Minimize', 'Stop and close player', 'Shuffle: off', 'Previous', 'Next', 'Repeat: off', 'Mute', 'Queue', 'Audio']) {
+            const button = screen.getByRole('button', { name });
+            expect([name, button.classList.contains('vora-focus-fill')]).toEqual([name, true]);
+            expect([name, button.style.color]).toEqual([name, '']);
+        }
+        const play = screen.getByRole('button', { name: 'Pause' });
+        expect(play).toHaveClass('vora-play-button');
+        expect(play.style.background).toBe('');
+    });
+
     it('fills its pills and the panel Close with the accent on focus, never a ring', () => {
         getTrackLyrics.mockResolvedValue(null);
         renderScreen(player());
@@ -207,6 +220,7 @@ describe('music now playing', () => {
         expect(close.style.color).toBe('');
         expect(tokensCss).toContain('[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {');
         expect(tokensCss.indexOf('.vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBeGreaterThan(tokensCss.indexOf('.vora-pill:not(:disabled):hover'));
+        expect(tokensCss).toMatch(/\.vora-play-button:not\(:disabled\):focus-visible\s*\{\s*outline:\s*none;\s*background:\s*var\(--vora-accent-hover\);/);
     });
 
     it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {

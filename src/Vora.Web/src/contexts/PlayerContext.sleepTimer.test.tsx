@@ -206,6 +206,9 @@ describe('the sleep timer', () => {
         expect(pauses).toBe(1);
         expect(result.current.player.isPlaying).toBe(false);
         expect(result.current.sleep.sleepTimer).toBeNull();
+        expect(video.volume).toBe(0);
+
+        act(() => result.current.player.togglePlayPause());
         expect(video.volume).toBe(1);
     });
 
@@ -293,9 +296,10 @@ describe('the sleep timer', () => {
             expect(pauses).toBe(2);
             expect(result.current.player.isPlaying).toBe(false);
             expect(result.current.sleep.sleepTimer).toBeNull();
-            expect(video.volume).toBe(1);
+            expect(video.volume).toBe(0);
 
             act(() => result.current.player.togglePlayPause());
+            expect(video.volume).toBe(1);
             startsAgain(video);
             expect(pauses).toBe(2);
             expect(result.current.player.isPlaying).toBe(true);
@@ -428,9 +432,10 @@ describe('the sleep timer', () => {
         act(() => { video.dispatchEvent(new Event('play')); });
         expect(pauses).toBe(1);
         expect(result.current.player.isPlaying).toBe(false);
-        expect(video.volume).toBe(1);
+        expect(video.volume).toBe(0);
 
         act(() => result.current.player.togglePlayPause());
+        expect(video.volume).toBe(1);
         act(() => { video.dispatchEvent(new Event('play')); });
         expect(pauses).toBe(1);
         expect(result.current.player.isPlaying).toBe(true);

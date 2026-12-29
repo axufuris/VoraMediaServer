@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { useEffect } from 'react';
 import { PlayerProvider } from './PlayerContext';
 import { usePlayer, type PlayableMedia, type PlayerContextType } from './usePlayer';
 import { SLEEP_FADE_MS, SLEEP_WAIT_FOR_NEXT_MS, useSleepTimer, type SleepTimerContextType } from './useSleepTimer';
+import { announceProfileLeft } from '../utils/profileSessionEvents';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 
 const services = vi.hoisted(() => {
@@ -143,7 +144,17 @@ describe('the sleep timer running out between two songs, through the real player
         expect(pauses).toBe(1);
         expect(player().isPlaying).toBe(false);
         expect(sleep().sleepTimer).toBeNull();
+        expect(element().volume).toBe(0);
+
+        await loads();
+        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(paused).toBe(true);
+        expect(pauses).toBe(2);
+
+        act(() => player().togglePlayPause());
         expect(element().volume).toBe(1);
+        expect(paused).toBe(false);
+        expect(player().isPlaying).toBe(true);
     });
 
     it('keeps a song that loads after the minute it waits paused, and silent until then', async () => {
@@ -158,7 +169,7 @@ describe('the sleep timer running out between two songs, through the real player
         expect(volumesAtPlay.at(-1)).toBe(0);
         expect(paused).toBe(true);
         expect(player().isPlaying).toBe(false);
-        expect(element().volume).toBe(1);
+        expect(element().volume).toBe(0);
     });
 
     it('keeps the next song paused and silent after Pause in the wait', async () => {
@@ -171,10 +182,96 @@ describe('the sleep timer running out between two songs, through the real player
         expect(volumesAtPlay.at(-1)).toBe(0);
         expect(paused).toBe(true);
         expect(player().isPlaying).toBe(false);
-        expect(element().volume).toBe(1);
+        expect(element().volume).toBe(0);
 
         act(() => player().togglePlayPause());
+        expect(element().volume).toBe(1);
         expect(paused).toBe(false);
         expect(player().isPlaying).toBe(true);
+    });
+
+    const endsDuringTheFade = async () => {
+        render(<PlayerProvider><Probe /><LiveRadioPlayer /></PlayerProvider>);
+        await act(async () => player().playQueue([track('1'), track('2')], 0));
+        await flush();
+        await loads();
+        act(() => sleep().startSleepTimer(5));
+        advance(5 * MINUTE + SLEEP_FADE_MS / 2);
+        expect(sleep().stopping).toBe(true);
+        await songEnds();
+        expect(player().currentMedia?.id).toBe('2');
+        expect(player().isPlaying).toBe(true);
+    };
+
+    it('takes Pause during the fade, with the next song still loading, as a stop', async () => {
+        await endsDuringTheFade();
+        act(() => player().togglePlayPause());
+        expect(sleep().sleepTimer).toBeNull();
+        expect(player().isPlaying).toBe(false);
+
+        await loads();
+        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(paused).toBe(true);
+        expect(player().isPlaying).toBe(false);
+    });
+
+    it('takes the lock screen Pause and Stop during the fade, between songs, as a stop too', async () => {
+        for (const action of ['pause', 'stop'] as const) {
+            const handlers = new Map<string, () => void>();
+            Object.defineProperty(navigator, 'mediaSession', {
+                configurable: true,
+                value: {
+                    metadata: null,
+                    playbackState: 'none',
+                    setActionHandler: (name: string, handler: (() => void) | null) => {
+                        if (handler) handlers.set(name, handler);
+                        else handlers.delete(name);
+                    },
+                    setPositionState: () => { },
+                },
+            });
+            vi.stubGlobal('MediaMetadata', class { constructor(readonly init: object) { } });
+            paused = true;
+            volumesAtPlay = [];
+            await endsDuringTheFade();
+            const press = handlers.get(action);
+            if (!press) throw new Error(`no ${action} handler`);
+            act(() => press());
+            expect([action, player().isPlaying]).toEqual([action, false]);
+
+            await loads();
+            expect([action, volumesAtPlay.at(-1), paused]).toEqual([action, 0, true]);
+            cleanup();
+            vi.unstubAllGlobals();
+            Reflect.deleteProperty(navigator, 'mediaSession');
+        }
+    });
+
+    it('stays paused and silent when the stream starts again by itself, until Play', async () => {
+        await timeRunsOutBetweenSongs();
+        await loads();
+        expect(paused).toBe(true);
+
+        await loads();
+        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(paused).toBe(true);
+        expect(player().isPlaying).toBe(false);
+
+        act(() => player().togglePlayPause());
+        await loads();
+        expect(paused).toBe(false);
+        expect(element().volume).toBe(1);
+        expect(player().isPlaying).toBe(true);
+    });
+
+    it('lets go of the stop when the profile is left', async () => {
+        await timeRunsOutBetweenSongs();
+        await loads();
+        expect(paused).toBe(true);
+
+        act(() => announceProfileLeft());
+        expect(element().volume).toBe(1);
+        await loads();
+        expect(paused).toBe(false);
     });
 });

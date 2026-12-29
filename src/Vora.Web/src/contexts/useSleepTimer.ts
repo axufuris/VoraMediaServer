@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { clampSleepMinutes, sleepTimerStore } from '../utils/audioQuality';
+import { onProfileLeft } from '../utils/profileSessionEvents';
 
 export const SLEEP_TIMER_MINUTES = [5, 15, 30, 45, 60, 90] as const;
 export const SLEEP_FADE_MS = 10_000;
@@ -130,16 +131,10 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
     }, [isRunning, stopPlayback, applyLevel]);
 
     const notifyPlaybackStarted = useCallback(() => {
-        if (waitRef.current !== null) {
-            pause();
-            finish();
-            return;
-        }
-        if (!pauseNextStartRef.current) return;
-        pauseNextStartRef.current = false;
+        if (waitRef.current === null && !pauseNextStartRef.current) return;
         pause();
-        applyLevel(1);
-    }, [pause, finish, applyLevel]);
+        holdStopped();
+    }, [pause, holdStopped]);
 
     const releasePendingStop = useCallback(() => {
         if (waitRef.current !== null) finish();
@@ -151,10 +146,15 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
         else if (levelRef.current !== 1) applyLevel(1);
     }, [finish, applyLevel]);
 
-    const endForPause = useCallback(() => {
-        if (waitRef.current !== null) holdStopped();
+    const endForPause = useCallback((wasRunning: boolean) => {
+        if (waitRef.current !== null || (fadeRef.current !== null && !wasRunning)) holdStopped();
         else if (fadeRef.current !== null) finish();
     }, [holdStopped, finish]);
+
+    const release = useCallback(() => {
+        pauseNextStartRef.current = false;
+        finish();
+    }, [finish]);
 
     const startSleepTimer = useCallback((choice: SleepTimerChoice) => {
         stopActivity();
@@ -191,6 +191,8 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
         const handle = window.setTimeout(fadeOut, Math.max(0, sleepTimer.endsAt - Date.now()));
         return () => window.clearTimeout(handle);
     }, [sleepTimer, fadeOut]);
+
+    useEffect(() => onProfileLeft(release), [release]);
 
     const context = useMemo<SleepTimerContextType>(
         () => ({ sleepTimer, stopping, lastMinutes, startSleepTimer, cancelSleepTimer: finish }),

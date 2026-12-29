@@ -47,6 +47,18 @@ describe('podcast now playing', () => {
         vi.restoreAllMocks();
     });
 
+    it('fills every control on focus instead of a ring, with no inline colour in the way', () => {
+        renderPodcast();
+        for (const name of ['Minimize', 'Stop and close player', 'Back 10 seconds', 'Forward 30 seconds', 'Mute', 'Audio']) {
+            const button = screen.getByRole('button', { name });
+            expect([name, button.classList.contains('vora-focus-fill')]).toEqual([name, true]);
+            expect([name, button.style.color]).toEqual([name, '']);
+        }
+        const play = screen.getByRole('button', { name: 'Pause' });
+        expect(play).toHaveClass('vora-play-button');
+        expect(play.style.background).toBe('');
+    });
+
     it('shows the episode and its show', () => {
         renderPodcast();
 
