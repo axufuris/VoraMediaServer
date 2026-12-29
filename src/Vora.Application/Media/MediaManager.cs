@@ -50,6 +50,7 @@ public class MediaManager : IMediaManager
     private readonly ILogger<MediaManager> _logger;
 
     private readonly Vora.Application.Subtitles.ISubtitlePreExtractionManager _subtitlePreExtraction;
+    private readonly Vora.Application.Posters.ISeriesMultiAudioCanvases _seriesCanvases;
 
     private readonly Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager _onlineMarkers;
 
@@ -64,6 +65,7 @@ public class MediaManager : IMediaManager
         Vora.Application.Thumbnails.IVideoThumbnailStorageService thumbnailStorage,
         Vora.Application.Artwork.IArtworkThumbnailService artworkThumbnails,
         Vora.Application.Subtitles.ISubtitlePreExtractionManager subtitlePreExtraction,
+        Vora.Application.Posters.ISeriesMultiAudioCanvases seriesCanvases,
         ILogger<MediaManager> logger)
     {
         _repository = repository;
@@ -76,6 +78,7 @@ public class MediaManager : IMediaManager
         _thumbnailStorage = thumbnailStorage;
         _artworkThumbnails = artworkThumbnails;
         _subtitlePreExtraction = subtitlePreExtraction;
+        _seriesCanvases = seriesCanvases;
         _logger = logger;
     }
 
@@ -283,7 +286,7 @@ public class MediaManager : IMediaManager
         _thumbnailStorage.DeleteItemDirectory(id);
         await _subtitlePreExtraction.PurgeItemAsync(id);
 
-        if (await _repository.DeleteMediaItemAsync(id) is Guid show)
+        if (await _repository.DeleteMediaItemAsync(id, _seriesCanvases) is Guid show)
         {
             _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }
@@ -298,7 +301,7 @@ public class MediaManager : IMediaManager
         var item = await _repository.GetForBasicUpdateAsync(id);
         if (item == null || item.MissingSince == null) return;
 
-        if (await _repository.RestoreMissingMediaAsync(id) is Guid show)
+        if (await _repository.RestoreMissingMediaAsync(id, _seriesCanvases) is Guid show)
         {
             _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }

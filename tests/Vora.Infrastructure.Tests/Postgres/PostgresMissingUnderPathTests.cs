@@ -48,7 +48,7 @@ public class PostgresMissingUnderPathTests(PostgresDatabase database) : IClassFi
 
             (await repo.AnyMediaUnderPathAsync(folder)).Should().BeTrue();
             (await repo.AnyMediaUnderPathAsync(Path.Combine(root, "Odd"))).Should().BeFalse();
-            var trashed = await repo.MarkMediaMissingUnderPathAsync(folder);
+            var trashed = await repo.MarkMediaMissingUnderPathAsync(folder, NoSeriesCanvases.Instance);
 
             trashed.Missing.Should().Be(1);
             await using var check = database.NewContext();

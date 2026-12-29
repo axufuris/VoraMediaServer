@@ -11,4 +11,5 @@ public interface IOverlayTemplateRepository
     Task AddTemplateAsync(OverlayTemplate template);
     Task UpdateTemplateAsync(OverlayTemplate template);
     Task DeleteTemplateAsync(Guid id);
+    Task MarkAllTemplatesChangedAsync();
 }

@@ -52,6 +52,7 @@ public class MediaIngestionServiceTests : IDisposable
             _settingsRepo,
             _adminNotifications,
             options,
+            Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
             NullLogger<MediaIngestionService>.Instance);
     }
 

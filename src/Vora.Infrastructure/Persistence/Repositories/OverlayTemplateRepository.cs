@@ -58,4 +58,10 @@ public class OverlayTemplateRepository : IOverlayTemplateRepository
             await _context.SaveChangesAsync();
         }
     }
+
+    public async Task MarkAllTemplatesChangedAsync()
+    {
+        var now = DateTime.UtcNow;
+        await _context.OverlayTemplates.ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, now));
+    }
 }

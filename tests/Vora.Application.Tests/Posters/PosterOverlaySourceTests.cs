@@ -47,6 +47,8 @@ public sealed class PosterOverlaySourceTests : IDisposable
         _localArtwork,
         Substitute.For<IServiceScopeFactory>(),
         cache,
+        new PosterOverlayGate(),
+        Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
         NullLogger<PosterOverlayManager>.Instance);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

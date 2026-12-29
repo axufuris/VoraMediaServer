@@ -55,7 +55,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         var goneTwo = Episode("Show", Path.Combine("Season 2", "e3.mkv"), onDisk: false, number: 3);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show"));
+        var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show"), NoSeriesCanvases.Instance);
 
         trashed.Missing.Should().Be(2);
         trashed.Shows.Should().BeEmpty();
@@ -71,7 +71,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         var neighbour = Episode("Show Two", "e1.mkv", onDisk: false, number: 1);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show"));
+        var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show"), NoSeriesCanvases.Instance);
 
         trashed.Missing.Should().Be(0);
         (await MissingSinceAsync(neighbour)).Should().BeNull();
@@ -84,7 +84,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         var gone = Episode("Show", "e1.mkv", onDisk: false, number: 1);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show") + Path.DirectorySeparatorChar);
+        var trashed = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Show") + Path.DirectorySeparatorChar, NoSeriesCanvases.Instance);
 
         trashed.Missing.Should().Be(1);
         (await MissingSinceAsync(gone)).Should().NotBeNull();
@@ -117,7 +117,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         var trailerPath = trailer.Parts.Single().FilePath;
         _db.ChangeTracker.Clear();
 
-        var changed = await Repo().MarkMediaMissingByFilePathAsync(trailerPath);
+        var changed = await Repo().MarkMediaMissingByFilePathAsync(trailerPath, NoSeriesCanvases.Instance);
 
         changed.TitleWithRemovedExtras.Should().Be(movie.Id);
         _db.ChangeTracker.Clear();
@@ -136,7 +136,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         _db.ChangeTracker.Clear();
 
-        var changed = await Repo().MarkMediaMissingByFilePathAsync(trailer.Parts.Single().FilePath);
+        var changed = await Repo().MarkMediaMissingByFilePathAsync(trailer.Parts.Single().FilePath, NoSeriesCanvases.Instance);
 
         changed.TitleWithRemovedExtras.Should().BeNull();
         (await _db.MediaExtras.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
@@ -152,7 +152,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         var gonePath = trailer.Parts.First(p => !File.Exists(p.FilePath)).FilePath;
         _db.ChangeTracker.Clear();
 
-        var changed = await Repo().MarkMediaMissingByFilePathAsync(gonePath);
+        var changed = await Repo().MarkMediaMissingByFilePathAsync(gonePath, NoSeriesCanvases.Instance);
 
         changed.TitleWithRemovedExtras.Should().Be(movie.Id);
         _db.ChangeTracker.Clear();
@@ -168,7 +168,7 @@ public sealed class MediaMissingUnderPathTests : IDisposable
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         _db.ChangeTracker.Clear();
 
-        var missing = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Heat (1995)"));
+        var missing = await Repo().MarkMediaMissingUnderPathAsync(Path.Combine(_root, "Heat (1995)"), NoSeriesCanvases.Instance);
 
         missing.Missing.Should().Be(1);
         missing.TitlesWithRemovedExtras.Should().Equal(movie.Id);

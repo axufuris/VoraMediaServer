@@ -265,14 +265,14 @@ public class MediaDedupeRepository : IMediaDedupeRepository
         return await _context.MediaParts.FirstOrDefaultAsync(p => p.Id == partId);
     }
 
-    public async Task<Guid?> DeleteMediaPartAsync(MediaPart part)
+    public async Task<Guid?> DeleteMediaPartAsync(MediaPart part, Vora.Application.Posters.ISeriesMultiAudioCanvases canvases)
     {
         var seasonId = await _context.Set<Episode>()
             .AsNoTracking()
             .Where(e => e.Id == part.MediaItemId && e.MissingSince == null)
             .Select(e => (Guid?)e.SeasonId)
             .FirstOrDefaultAsync();
-        var watch = await SeriesMultiAudioWatch.StartAsync(_context, seasonId is Guid season ? [season] : []);
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, seasonId is Guid season ? [season] : [], canvases);
 
         _context.MediaParts.Remove(part);
         await _context.SaveChangesAsync();

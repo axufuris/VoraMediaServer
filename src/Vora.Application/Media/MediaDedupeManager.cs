@@ -31,13 +31,15 @@ public class MediaDedupeManager : IMediaDedupeManager
     private readonly IMediaDedupeRepository _repository;
     private readonly IMediaRepository _mediaRepository;
     private readonly ITaskQueueManager _taskQueueManager;
+    private readonly Vora.Application.Posters.ISeriesMultiAudioCanvases _seriesCanvases;
     private readonly ILogger<MediaDedupeManager> _logger;
 
-    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, ITaskQueueManager taskQueueManager, ILogger<MediaDedupeManager> logger)
+    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, ITaskQueueManager taskQueueManager, Vora.Application.Posters.ISeriesMultiAudioCanvases seriesCanvases, ILogger<MediaDedupeManager> logger)
     {
         _repository = repository;
         _mediaRepository = mediaRepository;
         _taskQueueManager = taskQueueManager;
+        _seriesCanvases = seriesCanvases;
         _logger = logger;
     }
 
@@ -216,7 +218,7 @@ public class MediaDedupeManager : IMediaDedupeManager
             }
         }
 
-        if (await _repository.DeleteMediaPartAsync(part) is Guid show)
+        if (await _repository.DeleteMediaPartAsync(part, _seriesCanvases) is Guid show)
         {
             _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
         }

@@ -26,6 +26,7 @@ public class MediaDetailsCoverImageTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
+        Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
         NullLogger<MediaManager>.Instance);
 
     private static MediaDetailsVM Episode(params MediaDetailsPartVideoTrackVM[] videoTracks) => new()

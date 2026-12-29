@@ -130,17 +130,17 @@ public interface IMediaRepository
     Task AddMediaExtraAsync(MediaExtra extra);
     Task<List<string>> GetTvShowExtraFilePathsAsync(Guid libraryId);
     Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile);
-    Task DeleteMediaByFilePathAsync(string filePath);
-    Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath);
-    Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId);
+    Task DeleteMediaByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
+    Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
+    Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId, ISeriesMultiAudioCanvases canvases);
     Task<bool> AnyMediaUnderPathAsync(string folderPath);
-    Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath);
+    Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath, ISeriesMultiAudioCanvases canvases);
     Task<List<LocalExtraFile>> GetLocalExtraFilesAsync(Guid libraryId, Guid? titleId = null);
     Task<List<Guid>> RemoveExtraPartsAsync(IReadOnlyCollection<Guid> partIds);
     Task<List<TrashMediaItemVM>> GetMissingMediaAsync();
     Task<List<Guid>> GetExpiredMissingMediaIdsAsync(DateTime cutoffUtc);
-    Task<Guid?> RestoreMissingMediaAsync(Guid id);
-    Task<Guid?> DeleteMediaItemAsync(Guid id);
+    Task<Guid?> RestoreMissingMediaAsync(Guid id, ISeriesMultiAudioCanvases canvases);
+    Task<Guid?> DeleteMediaItemAsync(Guid id, ISeriesMultiAudioCanvases canvases);
     Task AddMediaPartAsync(MediaPart part);
     Task SyncItemEditionFromPartsAsync(Guid mediaItemId);
     Task AddMediaCastMembersAsync(IEnumerable<MediaCastMember> castMembers);
@@ -179,6 +179,8 @@ public interface IMediaRepository
     Task<List<SeriesPoster>> GetSeriesPostersAwaitingOverlayAsync(Guid showId);
     Task<Guid?> GetShowWithPostersAwaitingOverlayAsync(Guid mediaItemId);
     Task<bool> SetPosterOverlayAsync(PosterOverlayWrite write);
+    Task<bool> RevertPosterOverlayAsync(PosterOverlayRevert revert);
+    Task MarkOverlaysStaleAsync(IReadOnlyCollection<Guid>? libraryIds);
 
     Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
     Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);

@@ -29,6 +29,7 @@ public class EditKeepsManualMatchTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
+        Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
         NullLogger<MediaManager>.Instance);
 
     private Movie Held(params string[] locked)

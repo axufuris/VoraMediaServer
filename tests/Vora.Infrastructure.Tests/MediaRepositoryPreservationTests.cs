@@ -47,7 +47,7 @@ public class MediaRepositoryPreservationTests
         db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = movie.Id, ResumePositionSeconds = 1234, IsPlayed = false, LastPlayedAt = DateTime.UtcNow });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await repo.DeleteMediaItemAsync(movie.Id);
+        await repo.DeleteMediaItemAsync(movie.Id, NoSeriesCanvases.Instance);
 
         Assert.Equal(1, await db.PreservedUserMediaData.CountAsync(TestContext.Current.CancellationToken));
 
@@ -75,7 +75,7 @@ public class MediaRepositoryPreservationTests
         await repo.AddMediaItemAsync(movie);
         db.UserMediaRatings.Add(new UserMediaRating { ProfileId = profileId, MediaItemId = movie.Id, Rating = 9m, RatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        await repo.DeleteMediaItemAsync(movie.Id);
+        await repo.DeleteMediaItemAsync(movie.Id, NoSeriesCanvases.Instance);
 
         var unrelated = new Movie { Title = "Other", LibraryId = libraryId, TmdbId = "999" };
         await repo.AddMediaItemAsync(unrelated);
@@ -136,7 +136,7 @@ public class MediaRepositoryPreservationTests
         db.UserMediaRatings.Add(new UserMediaRating { ProfileId = profileId, MediaItemId = movie.Id, Rating = 7m, RatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await repo.DeleteMediaItemAsync(movie.Id);
+        await repo.DeleteMediaItemAsync(movie.Id, NoSeriesCanvases.Instance);
 
         Assert.Equal(0, await db.PreservedUserMediaData.CountAsync(TestContext.Current.CancellationToken));
     }

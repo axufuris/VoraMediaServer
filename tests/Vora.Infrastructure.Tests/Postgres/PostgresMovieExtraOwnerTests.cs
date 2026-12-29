@@ -71,6 +71,7 @@ public sealed class PostgresMovieExtraOwnerTests(PostgresDatabase database) : IC
             settings,
             Substitute.For<IAdminNotificationManager>(),
             Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, ".artwork") }),
+            Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
             NullLogger<MediaIngestionService>.Instance);
         var scanner = new VoraLocalMediaScannerProvider(NullLogger<VoraLocalMediaScannerProvider>.Instance, ingestion, new NullTaskProgressReporter());
 

@@ -25,6 +25,7 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         var scope = Substitute.For<IServiceScope>();
         var provider = Substitute.For<IServiceProvider>();
         provider.GetService(typeof(IMediaRepository)).Returns(_scopedMedia);
+        _scopedMedia.RevertPosterOverlayAsync(Arg.Any<PosterOverlayRevert>()).Returns(true);
         scope.ServiceProvider.Returns(provider);
         var scopes = Substitute.For<IServiceScopeFactory>();
         scopes.CreateScope().Returns(scope);
@@ -43,6 +44,8 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
             Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
             scopes,
             new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+            new PosterOverlayGate(),
+            Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
             NullLogger<PosterOverlayManager>.Instance);
     }
 
@@ -76,11 +79,13 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         var keptFile = OverlayFile("deadsnow_overlay_1.png", TimeSpan.FromDays(1));
         var deletedFile = OverlayFile("gone_overlay_1.png", TimeSpan.FromDays(1));
         _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { deleted, kept });
-        _scopedMedia.UpdateMediaItemAsync(Arg.Is<MediaItem>(m => m.Id == deleted.Id)).Returns(Task.FromException(new InvalidOperationException("row is gone")));
+        _scopedMedia.RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r => r.MediaItemId == deleted.Id)).Returns(Task.FromException<bool>(new InvalidOperationException("row is gone")));
 
         await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
-        await _scopedMedia.Received(1).UpdateMediaItemAsync(Arg.Is<MediaItem>(m => m.Id == kept.Id && m.PosterUrl == kept.OriginalPosterUrl && m.LastOverlayGeneratedAt == null));
+        await _scopedMedia.Received(1).RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r =>
+            r.MediaItemId == kept.Id && r.Loaded.PosterUrl == kept.PosterUrl && r.Loaded.OriginalPosterUrl == kept.OriginalPosterUrl && r.Loaded.LastOverlayGeneratedAt == kept.LastOverlayGeneratedAt));
+        await _scopedMedia.DidNotReceive().UpdateMediaItemAsync(Arg.Any<MediaItem>());
         File.Exists(keptFile).Should().BeFalse();
         File.Exists(deletedFile).Should().BeTrue();
     }
@@ -99,7 +104,34 @@ public sealed class PosterOverlayRevertAndSweepTests : IDisposable
         await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         File.Exists(outside).Should().BeTrue();
-        await _scopedMedia.Received(1).UpdateMediaItemAsync(Arg.Is<MediaItem>(m => m.Id == item.Id && m.PosterUrl == item.OriginalPosterUrl));
+        await _scopedMedia.Received(1).RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r => r.MediaItemId == item.Id));
+    }
+
+    [Fact]
+    public async Task A_revert_refused_because_the_poster_changed_keeps_the_overlay_file()
+    {
+        var item = Overlaid("Heat", "heat_overlay_1.png");
+        var file = OverlayFile("heat_overlay_1.png", TimeSpan.FromDays(1));
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { item });
+        _scopedMedia.RevertPosterOverlayAsync(Arg.Any<PosterOverlayRevert>()).Returns(false);
+
+        await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        File.Exists(file).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Reverting_an_episode_clears_a_backdrop_that_was_the_overlay_and_keeps_its_own()
+    {
+        var overlay = "/api/artwork/custom/pilot_overlay_1.png";
+        var drawnOnBackdrop = new Episode { Title = "Pilot", PosterUrl = overlay, BackgroundUrl = overlay, OriginalPosterUrl = "https://image.tmdb.org/t/p/original/still.jpg", LastOverlayGeneratedAt = DateTime.UtcNow.AddDays(-1) };
+        var ownBackdrop = new Episode { Title = "Second", PosterUrl = "/api/artwork/custom/second_overlay_1.png", BackgroundUrl = "https://image.tmdb.org/t/p/original/backdrop.jpg", OriginalPosterUrl = "https://image.tmdb.org/t/p/original/still2.jpg", LastOverlayGeneratedAt = DateTime.UtcNow.AddDays(-1) };
+        _media.GetItemsPendingOverlayGenerationAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>()).Returns(new List<MediaItem> { drawnOnBackdrop, ownBackdrop });
+
+        await _manager.RunLibraryOverlaySyncAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        await _scopedMedia.Received(1).RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r => r.MediaItemId == drawnOnBackdrop.Id && r.ClearBackground));
+        await _scopedMedia.Received(1).RevertPosterOverlayAsync(Arg.Is<PosterOverlayRevert>(r => r.MediaItemId == ownBackdrop.Id && !r.ClearBackground));
     }
 
     [Fact]

@@ -7,6 +7,8 @@ using Vora.Application.Backups.ViewModels;
 using Vora.Application.FileSystem;
 using Vora.Application.Integrations;
 using Vora.Application.Libraries;
+using Vora.Application.Posters;
+using Vora.Application.Tasks;
 using Vora.Application.Watchers;
 
 namespace Vora.Application.Backups;
@@ -21,6 +23,7 @@ public sealed class BackupManager : IBackupManager
 {
     public const string LibraryDefinitionsKey = "library.definitions";
     public const string OutgoingWebhooksKey = "settings.outgoing-webhooks";
+    public const string OverlayTemplatesKey = "templates.overlay";
 
     private const string FilePrefix = "vora-backup-";
     private const string Extension = ".zip";
@@ -452,6 +455,10 @@ public sealed class BackupManager : IBackupManager
             {
                 scope.ServiceProvider.GetService<IOutgoingWebhookPublisher>()?.WebhooksChanged();
             }
+            if (selected.Any(s => s.Key == OverlayTemplatesKey))
+            {
+                await RedrawPosterOverlaysAsync(scope.ServiceProvider);
+            }
             var notifier = scope.ServiceProvider.GetService<IClientNotifier>();
             if (notifier != null)
             {
@@ -460,6 +467,14 @@ public sealed class BackupManager : IBackupManager
         }
 
         return result;
+    }
+
+    private static async Task RedrawPosterOverlaysAsync(IServiceProvider services)
+    {
+        var templates = services.GetService<IOverlayTemplateRepository>();
+        if (templates != null) await templates.MarkAllTemplatesChangedAsync();
+        services.GetService<ISeriesMultiAudioCanvases>()?.Forget();
+        services.GetService<ITaskQueueManager>()?.QueueGenerateLibraryPosterOverlays(Guid.Empty);
     }
 
     public async Task DeleteBackupAsync(string fileName, CancellationToken ct = default)

@@ -29,6 +29,8 @@ public sealed class OverlayLayoutUpgradeTests : IDisposable
         Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
         Substitute.For<IServiceScopeFactory>(),
         new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+        new PosterOverlayGate(),
+        Substitute.For<Vora.Application.Tasks.ITaskQueueManager>(),
         NullLogger<PosterOverlayManager>.Instance);
 
     // A change to how posters are drawn (the ratings keeping their slots) only

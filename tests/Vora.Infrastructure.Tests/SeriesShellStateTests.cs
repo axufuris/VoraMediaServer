@@ -81,7 +81,7 @@ public class SeriesShellStateTests
         lib.Episode(season, 8, path);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).MarkMediaMissingByFilePathAsync(path);
+        await Repo(db).MarkMediaMissingByFilePathAsync(path, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().NotBeNull();
@@ -100,7 +100,7 @@ public class SeriesShellStateTests
         lib.Episode(season, 8, MissingPath("S03E08.mkv"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).MarkMediaMissingByFilePathAsync(path);
+        await Repo(db).MarkMediaMissingByFilePathAsync(path, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().BeNull();
@@ -120,7 +120,7 @@ public class SeriesShellStateTests
         lib.Episode(seasonThree, 8, path);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).MarkMediaMissingByFilePathAsync(path);
+        await Repo(db).MarkMediaMissingByFilePathAsync(path, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, seasonThree, show);
         seasonMissing.Should().NotBeNull();
@@ -139,7 +139,7 @@ public class SeriesShellStateTests
         var episode = lib.Episode(season, 8, MissingPath("S03E08.mkv"), missingSince: Today);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).RestoreMissingMediaAsync(episode.Id);
+        await Repo(db).RestoreMissingMediaAsync(episode.Id, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().BeNull();
@@ -155,7 +155,7 @@ public class SeriesShellStateTests
         show.MissingSince = Today;
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).RestoreMissingMediaAsync(show.Id);
+        await Repo(db).RestoreMissingMediaAsync(show.Id, NoSeriesCanvases.Instance);
 
         db.ChangeTracker.Clear();
         (await db.Set<TvShow>().AsNoTracking().SingleAsync(t => t.Id == show.Id, TestContext.Current.CancellationToken)).MissingSince.Should().Be(Today);
@@ -171,7 +171,7 @@ public class SeriesShellStateTests
         var episode = lib.Episode(season, 8, MissingPath("S03E08.mkv"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).DeleteMediaItemAsync(episode.Id);
+        await Repo(db).DeleteMediaItemAsync(episode.Id, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().NotBeNull();
@@ -284,7 +284,7 @@ public class SeriesShellStateTests
 
         (await repo.GetEmptyTrashedSeasonIdsAsync()).Should().Equal(season.Id);
 
-        await repo.DeleteMediaItemAsync(season.Id);
+        await repo.DeleteMediaItemAsync(season.Id, NoSeriesCanvases.Instance);
 
         (await repo.GetEmptyTrashedShowIdsAsync()).Should().Equal(show.Id);
     }

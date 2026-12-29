@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using Vora.Application.Media;
 using Vora.Application.Posters;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -17,6 +18,23 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
     private const string MultiAudioLayout = """[{"type":"multi_audio"}]""";
     private const string ResolutionLayout = """[{"type":"resolution"}]""";
     private static readonly SeriesCanvases Everywhere = new(Shows: true, Seasons: true);
+
+    private ISeriesMultiAudioCanvases Templates => new StoredTemplates(database);
+
+    private sealed class StoredTemplates(PostgresDatabase database) : ISeriesMultiAudioCanvases
+    {
+        public async Task<SeriesCanvases> InLibraryAsync(Guid libraryId)
+        {
+            await using var db = database.NewContext();
+            return SeriesCanvases.InLibrary(await db.OverlayTemplates.AsNoTracking().ToListAsync(), libraryId);
+        }
+
+        public Task<bool> AnyAsync() => Task.FromResult(true);
+
+        public void Forget()
+        {
+        }
+    }
 
     private sealed record Seed(string Folder, MediaLibrary Library, TvShow Show, Season One, Season Two, Episode First, Episode Second, MediaPart FirstPart, MediaPart SecondPart, Movie Movie);
 
@@ -100,11 +118,14 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         }
     }
 
-    private async Task<int> SeriesTrackReadsWhileAsync(SeriesCanvases canvases, MediaPart part, params MediaAudioTrack[] tracks)
+    private Task<int> SeriesTrackReadsWhileAsync(SeriesCanvases canvases, MediaPart part, params MediaAudioTrack[] tracks) =>
+        SeriesTrackReadsWhileAsync(repository => repository.SyncMediaTracksAsync(part.Id, [], tracks.ToList(), [], canvases));
+
+    private async Task<int> SeriesTrackReadsWhileAsync(Func<MediaRepository, Task> use)
     {
         var reads = new SeriesTrackReads();
         await using var db = database.NewContext(reads);
-        await new MediaRepository(NullLogger<MediaRepository>.Instance, db).SyncMediaTracksAsync(part.Id, [], tracks.ToList(), [], canvases);
+        await use(new MediaRepository(NullLogger<MediaRepository>.Instance, db));
         return reads.Count;
     }
 
@@ -285,7 +306,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var cancellationToken = TestContext.Current.CancellationToken;
         var seed = await SeedAsync(cancellationToken, Track("ger"), Track("eng", 2));
 
-        var missing = await UseAsync(r => r.MarkMediaMissingByFilePathAsync(seed.FirstPart.FilePath));
+        var missing = await UseAsync(r => r.MarkMediaMissingByFilePathAsync(seed.FirstPart.FilePath, Templates));
 
         missing.ShowId.Should().Be(seed.Show.Id);
         (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, seed.One.Id]);
@@ -298,7 +319,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var cancellationToken = TestContext.Current.CancellationToken;
         var seed = await SeedAsync(cancellationToken, Track("ger"), Track("eng", 2));
 
-        var missing = await UseAsync(r => r.MarkMediaMissingUnderPathAsync(seed.Folder));
+        var missing = await UseAsync(r => r.MarkMediaMissingUnderPathAsync(seed.Folder, Templates));
 
         missing.Shows.Should().BeEquivalentTo([seed.Show.Id]);
         (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, seed.One.Id]);
@@ -314,7 +335,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var trashed = EpisodeWith(three, 1, PartWith(Track("eng"), Track("fre", 2)), missingSince: Drawn);
         await AddAsync(cancellationToken, three, trashed);
 
-        (await UseAsync(r => r.RestoreMissingMediaAsync(trashed.Id))).Should().Be(seed.Show.Id);
+        (await UseAsync(r => r.RestoreMissingMediaAsync(trashed.Id, Templates))).Should().Be(seed.Show.Id);
 
         (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, three.Id]);
     }
@@ -340,10 +361,10 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var trashed = EpisodeWith(seed.One, 2, PartWith(Track("eng")), missingSince: Drawn);
         await AddAsync(cancellationToken, trashed);
 
-        (await UseAsync(r => r.DeleteMediaItemAsync(trashed.Id))).Should().BeNull();
+        (await UseAsync(r => r.DeleteMediaItemAsync(trashed.Id, Templates))).Should().BeNull();
         (await StaleAsync(seed, cancellationToken)).Should().BeEmpty();
 
-        (await UseAsync(r => r.DeleteMediaItemAsync(seed.First.Id))).Should().Be(seed.Show.Id);
+        (await UseAsync(r => r.DeleteMediaItemAsync(seed.First.Id, Templates))).Should().Be(seed.Show.Id);
         (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, seed.One.Id]);
     }
 
@@ -354,7 +375,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var cancellationToken = TestContext.Current.CancellationToken;
         var seed = await SeedAsync(cancellationToken, Track("ger"), Track("eng", 2));
 
-        await DoAsync(r => r.DeleteMediaItemAsync(seed.One.Id));
+        await DoAsync(r => r.DeleteMediaItemAsync(seed.One.Id, Templates));
 
         (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id]);
     }
@@ -366,7 +387,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var cancellationToken = TestContext.Current.CancellationToken;
         var seed = await SeedAsync(cancellationToken);
 
-        await DoAsync(r => r.DeleteMediaItemAsync(seed.Second.Id));
+        await DoAsync(r => r.DeleteMediaItemAsync(seed.Second.Id, Templates));
 
         (await StaleAsync(seed, cancellationToken)).Should().BeEmpty();
     }
@@ -385,7 +406,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         {
             var dedupe = new MediaDedupeRepository(db);
             var dualCopy = await dedupe.GetMediaPartByIdAsync(seed.FirstPart.Id);
-            changed = await dedupe.DeleteMediaPartAsync(dualCopy.Should().NotBeNull().And.Subject.As<MediaPart>());
+            changed = await dedupe.DeleteMediaPartAsync(dualCopy.Should().NotBeNull().And.Subject.As<MediaPart>(), Templates);
         }
 
         changed.Should().Be(seed.Show.Id);
@@ -406,7 +427,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         {
             var dedupe = new MediaDedupeRepository(db);
             var copy = await dedupe.GetMediaPartByIdAsync(otherCopy.Id);
-            changed = await dedupe.DeleteMediaPartAsync(copy.Should().NotBeNull().And.Subject.As<MediaPart>());
+            changed = await dedupe.DeleteMediaPartAsync(copy.Should().NotBeNull().And.Subject.As<MediaPart>(), Templates);
         }
 
         changed.Should().BeNull();
@@ -421,7 +442,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var seed = await SeedAsync(cancellationToken, Track("ger"), Track("eng", 2));
         await AddAsync(cancellationToken, new MediaPart { FilePath = "/shows/dark-s01e01-2160p.mkv", MediaItemId = seed.First.Id, AudioTracks = [Track("eng")] });
 
-        await DoAsync(r => r.DeleteMediaByFilePathAsync(seed.FirstPart.FilePath));
+        await DoAsync(r => r.DeleteMediaByFilePathAsync(seed.FirstPart.FilePath, Templates));
 
         (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, seed.One.Id]);
     }
@@ -530,7 +551,7 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var cancellationToken = TestContext.Current.CancellationToken;
         var seed = await SeedAsync(cancellationToken, ResolutionLayout, Track("ger"), Track("eng", 2));
 
-        (await UseAsync(r => r.DeleteMediaItemAsync(seed.First.Id))).Should().BeNull();
+        (await UseAsync(r => r.DeleteMediaItemAsync(seed.First.Id, Templates))).Should().BeNull();
 
         (await StaleAsync(seed, cancellationToken)).Should().BeEmpty();
     }
@@ -578,6 +599,125 @@ public class PostgresSeriesMultiAudioTests(PostgresDatabase database) : IClassFi
         var row = await check.MediaItems.AsNoTracking().SingleAsync(m => m.Id == seed.One.Id, cancellationToken);
         row.PosterUrl.Should().Be(seed.One.PosterUrl);
         row.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_scan_restoring_a_trashed_dual_language_episode_with_a_file_sends_its_posters_back()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        var three = SeasonOf(seed.Show, 3);
+        var trashed = EpisodeWith(three, 1, PartWith(Track("eng"), Track("fre", 2)), missingSince: Drawn);
+        await AddAsync(cancellationToken, three, trashed);
+
+        (await UseAsync(r => r.RestoreTrashedTitlesWithFilesAsync(seed.Library.Id, Templates))).Should().Be(1);
+
+        (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, three.Id]);
+    }
+
+    [Fact]
+    public async Task A_scan_removing_the_only_file_of_a_dual_language_episode_deletes_it_and_sends_its_posters_back()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken, Track("ger"), Track("eng", 2));
+
+        await DoAsync(r => r.DeleteMediaByFilePathAsync(seed.FirstPart.FilePath, Templates));
+
+        await using (var db = database.NewContext())
+        {
+            (await db.Set<Episode>().AnyAsync(e => e.Id == seed.First.Id, cancellationToken)).Should().BeFalse();
+        }
+        (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, seed.One.Id]);
+    }
+
+    [Fact]
+    public async Task A_folder_holding_two_shows_reads_their_tracks_in_one_query_before_and_one_after()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken, Track("ger"), Track("eng", 2));
+        var other = new TvShow { Title = "Babylon Berlin", LibraryId = seed.Library.Id, LastOverlayGeneratedAt = Drawn, PosterUrl = "https://image.tmdb.org/t/p/w500/babylon.jpg" };
+        var otherSeason = SeasonOf(other, 1);
+        var otherPart = PartWith(Track("ger"), Track("eng", 2));
+        otherPart.FilePath = Path.Combine(seed.Folder, "Babylon Berlin", "S01E01.mkv");
+        await AddAsync(cancellationToken, other, otherSeason, EpisodeWith(otherSeason, 1, otherPart));
+
+        MissingUnderPath? missing = null;
+        var reads = await SeriesTrackReadsWhileAsync(async r => missing = await r.MarkMediaMissingUnderPathAsync(seed.Folder, Templates));
+
+        reads.Should().Be(2);
+        missing.Should().NotBeNull().And.Subject.As<MissingUnderPath>().Shows.Should().BeEquivalentTo([seed.Show.Id, other.Id]);
+        (await StaleAsync(seed, cancellationToken)).Should().BeEquivalentTo([seed.Show.Id, seed.One.Id]);
+    }
+
+    [Fact]
+    public async Task A_show_with_nothing_awaiting_a_redraw_is_not_named()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+
+        (await UseAsync(r => r.GetShowWithPostersAwaitingOverlayAsync(seed.First.Id))).Should().BeNull();
+        (await UseAsync(r => r.GetShowWithPostersAwaitingOverlayAsync(Guid.NewGuid()))).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Taking_an_overlay_off_changes_only_the_overlay_columns_and_an_episodes_matching_backdrop()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        const string overlay = "/api/artwork/custom/first_overlay_1.jpg";
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.Id == seed.First.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.OriginalPosterUrl, "https://image.tmdb.org/t/p/w500/still.jpg")
+                .SetProperty(m => m.PosterUrl, overlay)
+                .SetProperty(m => m.BackgroundUrl, overlay)
+                .SetProperty(m => m.OverlayLayoutVersion, 7), cancellationToken);
+        }
+        var loaded = PosterOverlayState.Of((await UseAsync(r => r.GetForPosterOverlayAsync(seed.First.Id))).Should().NotBeNull().And.Subject.As<MediaItem>());
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.Id == seed.First.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.Title, "Secrets"), cancellationToken);
+        }
+
+        (await UseAsync(r => r.RevertPosterOverlayAsync(new PosterOverlayRevert(seed.First.Id, loaded with { PosterUrl = "/api/artwork/custom/other_overlay_1.jpg" }, true)))).Should().BeFalse();
+        (await UseAsync(r => r.RevertPosterOverlayAsync(new PosterOverlayRevert(seed.First.Id, loaded, true)))).Should().BeTrue();
+
+        await using var check = database.NewContext();
+        var row = await check.MediaItems.AsNoTracking().SingleAsync(m => m.Id == seed.First.Id, cancellationToken);
+        row.Title.Should().Be("Secrets");
+        row.PosterUrl.Should().Be("https://image.tmdb.org/t/p/w500/still.jpg");
+        row.BackgroundUrl.Should().BeNull();
+        row.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Marking_a_librarys_overlays_stale_leaves_their_stamps_and_other_libraries_alone()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seed = await SeedAsync(cancellationToken);
+        var elsewhere = await SeedAsync(cancellationToken);
+        await using (var db = database.NewContext())
+        {
+            await db.MediaItems.Where(m => m.LibraryId == seed.Library.Id || m.LibraryId == elsewhere.Library.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, 7), cancellationToken);
+        }
+
+        await DoAsync(r => r.MarkOverlaysStaleAsync([seed.Library.Id]));
+
+        await using var check = database.NewContext();
+        var rows = await check.MediaItems.AsNoTracking()
+            .Where(m => m.LibraryId == seed.Library.Id || m.LibraryId == elsewhere.Library.Id)
+            .Select(m => new { m.LibraryId, m.LastOverlayGeneratedAt, m.OverlayLayoutVersion })
+            .ToListAsync(cancellationToken);
+        rows.Where(r => r.LibraryId == seed.Library.Id && r.LastOverlayGeneratedAt != null).Should().OnlyContain(r => r.OverlayLayoutVersion == null);
+        rows.Where(r => r.LibraryId == seed.Library.Id && r.LastOverlayGeneratedAt != null).Should().OnlyContain(r => r.LastOverlayGeneratedAt == Drawn);
+        rows.Where(r => r.LibraryId == elsewhere.Library.Id).Should().OnlyContain(r => r.OverlayLayoutVersion == 7);
     }
 
     [Fact]

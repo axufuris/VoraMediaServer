@@ -31,6 +31,7 @@ public class MediaIngestionService : IMediaIngestionService
     private readonly IMediaAnalyzerService _analyzerService;
     private readonly Vora.Application.Metadata.ReferenceWriteGate _writeGate;
     private readonly ISystemSettingsRepository _settingsRepo;
+    private readonly ISeriesMultiAudioCanvases _seriesCanvases;
     private readonly IAdminNotificationManager _adminNotifications;
     private readonly ILogger<MediaIngestionService> _logger;
     private readonly string _artworkBasePath;
@@ -46,6 +47,7 @@ public class MediaIngestionService : IMediaIngestionService
         ISystemSettingsRepository settingsRepo,
         IAdminNotificationManager adminNotifications,
         IOptions<StoragePathsOptions> storagePaths,
+        ISeriesMultiAudioCanvases seriesCanvases,
         ILogger<MediaIngestionService> logger)
     {
         _adminNotifications = adminNotifications;
@@ -57,6 +59,7 @@ public class MediaIngestionService : IMediaIngestionService
         _analyzerService = analyzerService;
         _writeGate = writeGate;
         _settingsRepo = settingsRepo;
+        _seriesCanvases = seriesCanvases;
         _logger = logger;
 
         _artworkBasePath = StorageRoots.CustomArtwork(storagePaths.Value);
@@ -152,7 +155,7 @@ public class MediaIngestionService : IMediaIngestionService
         _repository.GetLibraryItemFilePathsAsync(library.Value);
 
     public Task RemoveMediaItemByPathAsync(string filePath) =>
-        _repository.DeleteMediaByFilePathAsync(filePath);
+        _repository.DeleteMediaByFilePathAsync(filePath, _seriesCanvases);
 
     public Task<List<string>> GetMediaFilePathsAsync(MediaItemHandle item) =>
         _repository.GetMediaFilePathsAsync(item.Value);

@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Posters;
 using Vora.Domain.Entities.Media;
-using Vora.Domain.Entities.Posters;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
@@ -19,15 +18,8 @@ internal sealed class SeriesMultiAudioWatch
     public static Task<SeriesMultiAudioWatch> StartAsync(VoraDbContext context, IReadOnlyCollection<Guid> seasonIds, SeriesCanvases canvases) =>
         StartAsync(context, seasonIds, _ => Task.FromResult(canvases));
 
-    public static Task<SeriesMultiAudioWatch> StartAsync(VoraDbContext context, IReadOnlyCollection<Guid> seasonIds)
-    {
-        List<OverlayTemplate>? templates = null;
-        return StartAsync(context, seasonIds, async libraryId =>
-        {
-            templates ??= await context.OverlayTemplates.AsNoTracking().ToListAsync();
-            return SeriesCanvases.InLibrary(templates, libraryId);
-        });
-    }
+    public static Task<SeriesMultiAudioWatch> StartAsync(VoraDbContext context, IReadOnlyCollection<Guid> seasonIds, ISeriesMultiAudioCanvases canvases) =>
+        StartAsync(context, seasonIds, canvases.InLibraryAsync);
 
     private static async Task<SeriesMultiAudioWatch> StartAsync(VoraDbContext context, IReadOnlyCollection<Guid> seasonIds, Func<Guid, Task<SeriesCanvases>> canvasesIn)
     {
@@ -47,6 +39,7 @@ internal sealed class SeriesMultiAudioWatch
             })
             .ToListAsync();
 
+        var watched = new List<(Guid ShowId, List<SeriesSeason> Seasons, HashSet<Guid> SeasonPosters, bool ShowPoster)>();
         foreach (var show in stamped.GroupBy(s => (s.TvShowId, s.LibraryId)))
         {
             var canvases = await canvasesIn(show.Key.LibraryId);
@@ -58,33 +51,46 @@ internal sealed class SeriesMultiAudioWatch
                 && show.Any(s => OverlayAudioLanguages.IsRegularSeason(s.Season.SeasonNumber));
             if (seasonPosters.Count == 0 && !showPoster) continue;
 
-            var seasons = show.Select(s => s.Season).ToList();
-            var before = OverlayAudioLanguages.Series(await SeasonTracksAsync(context, seasons));
-            shows.Add(new WatchedShow(show.Key.TvShowId, seasons, seasonPosters, showPoster, before));
+            watched.Add((show.Key.TvShowId, show.Select(s => s.Season).ToList(), seasonPosters, showPoster));
         }
+        if (watched.Count == 0) return new SeriesMultiAudioWatch(context, shows);
+
+        var before = (await SeasonTracksAsync(context, watched.SelectMany(show => show.Seasons).ToList())).ToLookup(track => track.SeasonId);
+        shows.AddRange(watched.Select(show => new WatchedShow(show.ShowId, show.Seasons, show.SeasonPosters, show.ShowPoster, VerdictOf(show.Seasons, before))));
 
         return new SeriesMultiAudioWatch(context, shows);
     }
 
     public async Task<IReadOnlyList<Guid>> MarkChangedPostersAsync()
     {
-        var marked = new List<Guid>();
-        foreach (var show in _shows)
-        {
-            var after = OverlayAudioLanguages.Series(await SeasonTracksAsync(_context, show.Seasons));
-            var posters = show.Before.PostersThatDiffer(after, show.ShowId).Where(show.SeasonPosters.Contains).ToList();
-            if (show.ShowPoster && show.Before.Show != after.Show && !await AnotherSeasonQualifiesAsync(_context, show))
-            {
-                posters.Add(show.ShowId);
-            }
-            if (posters.Count == 0) continue;
+        if (_shows.Count == 0) return [];
 
-            await ClearOverlayStampsAsync(_context, posters);
+        var tracks = (await SeasonTracksAsync(_context, _shows.SelectMany(show => show.Seasons).ToList())).ToLookup(track => track.SeasonId);
+        var verdicts = _shows.Select(show => (Show: show, After: VerdictOf(show.Seasons, tracks))).ToList();
+        var showsFlipped = verdicts
+            .Where(verdict => verdict.Show.ShowPoster && verdict.Show.Before.Show != verdict.After.Show)
+            .Select(verdict => verdict.Show)
+            .ToList();
+        var taggedByOtherSeasons = await ShowsTaggedByOtherSeasonsAsync(_context, showsFlipped);
+
+        var posters = new List<Guid>();
+        var marked = new List<Guid>();
+        foreach (var (show, after) in verdicts)
+        {
+            var changed = show.Before.PostersThatDiffer(after, show.ShowId).Where(show.SeasonPosters.Contains).ToList();
+            if (showsFlipped.Contains(show) && !taggedByOtherSeasons.Contains(show.ShowId)) changed.Add(show.ShowId);
+            if (changed.Count == 0) continue;
+
+            posters.AddRange(changed);
             marked.Add(show.ShowId);
         }
 
+        await ClearOverlayStampsAsync(_context, posters);
         return marked;
     }
+
+    private static SeriesMultiAudio VerdictOf(IEnumerable<SeriesSeason> seasons, ILookup<Guid, SeriesAudioTrack> tracks) =>
+        OverlayAudioLanguages.Series(seasons.SelectMany(season => tracks[season.Id]));
 
     public static async Task ClearOverlayStampsAsync(VoraDbContext context, IReadOnlyCollection<Guid> mediaItemIds)
     {
@@ -106,16 +112,25 @@ internal sealed class SeriesMultiAudioWatch
         return await SeasonTracksAsync(context, seasons);
     }
 
-    private static async Task<bool> AnotherSeasonQualifiesAsync(VoraDbContext context, WatchedShow show)
+    private static async Task<HashSet<Guid>> ShowsTaggedByOtherSeasonsAsync(VoraDbContext context, IReadOnlyCollection<WatchedShow> shows)
     {
-        var watched = show.Seasons.Select(s => s.Id).ToList();
+        if (shows.Count == 0) return [];
+
+        var showIds = shows.Select(show => show.ShowId).ToList();
+        var watched = shows.SelectMany(show => show.Seasons).Select(season => season.Id).ToList();
         var others = await context.Set<Season>()
             .AsNoTracking()
-            .Where(s => s.TvShowId == show.ShowId && s.SeasonNumber != OverlayAudioLanguages.SpecialsSeasonNumber && !watched.Contains(s.Id))
-            .Select(s => new SeriesSeason(s.Id, s.SeasonNumber))
+            .Where(s => showIds.Contains(s.TvShowId) && s.SeasonNumber != OverlayAudioLanguages.SpecialsSeasonNumber && !watched.Contains(s.Id))
+            .Select(s => new { Season = new SeriesSeason(s.Id, s.SeasonNumber), s.TvShowId })
             .ToListAsync();
+        if (others.Count == 0) return [];
 
-        return others.Count > 0 && OverlayAudioLanguages.Series(await SeasonTracksAsync(context, others)).Show;
+        var tracks = (await SeasonTracksAsync(context, others.Select(other => other.Season).ToList())).ToLookup(track => track.SeasonId);
+        return others
+            .GroupBy(other => other.TvShowId)
+            .Where(show => VerdictOf(show.Select(other => other.Season), tracks).Show)
+            .Select(show => show.Key)
+            .ToHashSet();
     }
 
     private static async Task<List<SeriesAudioTrack>> SeasonTracksAsync(VoraDbContext context, IReadOnlyCollection<SeriesSeason> seasons)

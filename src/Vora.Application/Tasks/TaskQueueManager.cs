@@ -625,7 +625,7 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue($"Auto-Cleanup: {Path.GetFileName(filePath)}", async (ct, sp) =>
         {
             var mediaRepo = sp.GetRequiredService<IMediaRepository>();
-            var missing = await mediaRepo.MarkMediaMissingByFilePathAsync(filePath);
+            var missing = await mediaRepo.MarkMediaMissingByFilePathAsync(filePath, sp.GetRequiredService<ISeriesMultiAudioCanvases>());
             if (missing.TitleWithRemovedExtras is Guid title)
             {
                 await sp.GetRequiredService<IClientNotifier>().NotifyMediaItemUpdatedAsync(title);
@@ -642,7 +642,7 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue($"Auto-Cleanup: {Path.GetFileName(folderPath.TrimEnd('/', '\\'))}", async (ct, sp) =>
         {
             var mediaRepo = sp.GetRequiredService<IMediaRepository>();
-            var missing = await mediaRepo.MarkMediaMissingUnderPathAsync(folderPath);
+            var missing = await mediaRepo.MarkMediaMissingUnderPathAsync(folderPath, sp.GetRequiredService<ISeriesMultiAudioCanvases>());
             var notifier = sp.GetRequiredService<IClientNotifier>();
             foreach (var title in missing.TitlesWithRemovedExtras)
             {
@@ -1436,7 +1436,7 @@ public class TaskQueueManager : ITaskQueueManager
         var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
         await libraryManager.ReportUnreachableFoldersAsync(libraryId, ct);
         await sp.GetRequiredService<IDeletedExtrasManager>().RemoveDeletedExtrasAsync(libraryId, cancellationToken: ct);
-        await sp.GetRequiredService<IMediaRepository>().RestoreTrashedTitlesWithFilesAsync(libraryId);
+        await sp.GetRequiredService<IMediaRepository>().RestoreTrashedTitlesWithFilesAsync(libraryId, sp.GetRequiredService<ISeriesMultiAudioCanvases>());
 
         var libraryVm = await libraryManager.GetLibraryByIdAsync(libraryId);
         var libraryType = libraryVm?.Type switch
