@@ -22,6 +22,9 @@ import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlayb
 import { useMusicResumeSaver } from './useMusicResumeSaver';
 import { useMediaSession } from './useMediaSession';
 import { mediaElementSnapshot, pingsPaused, type EngineSnapshot, type PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
+import { watchWaiting } from '../components/Player/engine/mediaWaiting';
+
+const SleptAfterMs = 90_000;
 
 interface PendingPlay {
     trackId: string;
@@ -398,7 +401,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const nowPlaying = usesNowPlayingScreen(media);
         setIsMinimized(nowPlaying);
         if (!nowPlaying) setIsFullscreen(false);
-        setIsPlaying(true);
+        setIsPlaying(nowPlaying || !transportRef.current?.snapshot().paused);
 
         if (media.playbackContextType === 'Music' && media.id) {
             const preloaded = preloadedTrackUrlRef.current;
@@ -437,6 +440,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const video = videoRef.current;
         if (!video) return;
+        watchWaiting(video);
 
         const updateTime = () => {
             setCurrentTime(video.currentTime);
@@ -520,18 +524,39 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         if (!sessionId) return;
+        let heardAt = Date.now();
 
-        const ping = async () => {
+        const ping = async (paused: boolean) => {
             const playback = readPlayback();
             try {
-                await streamingService.pingSession(sessionId, playback.position, playback.duration, pingsPaused(playback), currentServerIdRef.current);
+                await streamingService.pingSession(sessionId, playback.position, playback.duration, paused || pingsPaused(playback), currentServerIdRef.current);
             } catch (error) {
                 console.error("Failed to ping stream session", error);
             }
         };
 
-        const interval = setInterval(ping, 10000);
-        return () => clearInterval(interval);
+        const pausedAfterSleep = () => {
+            const now = Date.now();
+            const slept = now - heardAt > SleptAfterMs;
+            heardAt = now;
+            const video = videoRef.current;
+            if (!slept || transportRef.current || !video) return false;
+            video.pause();
+            return true;
+        };
+
+        const tick = () => { void ping(pausedAfterSleep()); };
+        const woke = () => { if (pausedAfterSleep()) void ping(true); };
+        const shown = () => { if (document.visibilityState === 'visible') woke(); };
+
+        const interval = setInterval(tick, 10000);
+        document.addEventListener('resume', woke);
+        document.addEventListener('visibilitychange', shown);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('resume', woke);
+            document.removeEventListener('visibilitychange', shown);
+        };
     }, [sessionId, readPlayback]);
 
     // The player goes away first and the server hears about it after, so a

@@ -116,6 +116,33 @@ describe('a player engine that is not the <video> element', () => {
         expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 42, 1200, true, undefined);
     });
 
+    it('shows the next file as paused while the engine holds a pause across it', () => {
+        const { result } = renderPlayer();
+        const { transport, events, playback } = fakeTransport();
+        act(() => { result.current.host.attachTransport(transport); });
+        act(() => result.current.player.playMedia(episode));
+        expect(result.current.player.isPlaying).toBe(true);
+
+        playback.paused = true;
+        act(() => events.emit({ type: 'paused', paused: true }));
+        act(() => result.current.player.playMedia({ ...episode, id: 'next', sessionId: 'session-2' }));
+
+        expect(result.current.player.isPlaying).toBe(false);
+    });
+
+    it('is never paused by a long gap between pings, which the desktop shell handles itself', () => {
+        const { result } = renderPlayer();
+        const { transport } = fakeTransport();
+        act(() => { result.current.host.attachTransport(transport); });
+        act(() => result.current.player.playMedia(episode));
+
+        vi.setSystemTime(Date.now() + 5 * 60_000);
+        act(() => { vi.advanceTimersByTime(10_000); });
+
+        expect(transport.pause).not.toHaveBeenCalled();
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, false, undefined);
+    });
+
     it('drives the clock and the play state the chrome reads', () => {
         const { result } = renderPlayer();
         const { transport, events } = fakeTransport();
@@ -202,15 +229,24 @@ describe('a player engine that is not the <video> element', () => {
     });
 });
 
-function videoAt(state: { paused: boolean; seeking: boolean; readyState: number }) {
+interface VideoState {
+    paused: boolean;
+    seeking: boolean;
+    readyState: number;
+    currentTime?: number;
+}
+
+function videoAt(state: VideoState) {
     const video = document.createElement('video');
-    Object.defineProperty(video, 'currentTime', { get: () => 42, set: () => { } });
+    Object.defineProperty(video, 'currentTime', { get: () => state.currentTime ?? 42, set: () => { } });
     Object.defineProperty(video, 'duration', { value: 1200 });
     Object.defineProperty(video, 'paused', { get: () => state.paused });
     Object.defineProperty(video, 'seeking', { get: () => state.seeking });
     Object.defineProperty(video, 'readyState', { get: () => state.readyState });
     return video;
 }
+
+const playingVideo = (): VideoState => ({ paused: false, seeking: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
 
 describe('the <video> element', () => {
     it.each([
@@ -230,14 +266,109 @@ describe('the <video> element', () => {
         expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, pingedPaused, undefined);
     });
 
-    it('tells the server on close whether it was playing at that moment', async () => {
+    it.each([
+        { waitedMs: 2_000, pingedPaused: true },
+        { waitedMs: 1_500, pingedPaused: false },
+    ])('tells the server on close that it was waiting for the stream only once that had lasted two seconds: %o', async ({ waitedMs, pingedPaused }) => {
         const state = { paused: false, seeking: false, readyState: HTMLMediaElement.HAVE_CURRENT_DATA };
         const { result } = renderPlayer();
         result.current.player.videoRef.current = videoAt(state);
         act(() => result.current.player.playMedia(episode));
+        act(() => { vi.advanceTimersByTime(waitedMs); });
 
         await act(() => result.current.player.closePlayer());
 
-        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 42, 1200, true, undefined);
+        expect(streamingService.pingSession).toHaveBeenCalledWith('session-1', 42, 1200, pingedPaused, undefined);
+    });
+
+    it('is pinged as playing when a moment of buffering or a quick seek comes just before the ping', () => {
+        const state = playingVideo();
+        const { result } = renderPlayer();
+        const video = videoAt(state);
+        result.current.player.videoRef.current = video;
+        act(() => result.current.player.playMedia(episode));
+
+        act(() => { vi.advanceTimersByTime(8_500); });
+        state.readyState = HTMLMediaElement.HAVE_CURRENT_DATA;
+        video.dispatchEvent(new Event('waiting'));
+        act(() => { vi.advanceTimersByTime(1_500); });
+
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, false, undefined);
+
+        state.readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+        video.dispatchEvent(new Event('playing'));
+        act(() => { vi.advanceTimersByTime(9_000); });
+        state.seeking = true;
+        video.dispatchEvent(new Event('seeking'));
+        act(() => { vi.advanceTimersByTime(1_000); });
+
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, false, undefined);
+
+        act(() => { vi.advanceTimersByTime(10_000); });
+
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, true, undefined);
+    });
+
+    it('is pinged as playing while its time moves on below HAVE_FUTURE_DATA', () => {
+        const state: VideoState = { ...playingVideo(), readyState: HTMLMediaElement.HAVE_CURRENT_DATA, currentTime: 42 };
+        const { result } = renderPlayer();
+        const video = videoAt(state);
+        result.current.player.videoRef.current = video;
+        act(() => result.current.player.playMedia(episode));
+
+        for (let i = 0; i < 40; i++) {
+            act(() => { vi.advanceTimersByTime(250); });
+            state.currentTime = 42 + (i + 1) / 4;
+            act(() => { video.dispatchEvent(new Event('timeupdate')); });
+        }
+
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 51.75, 1200, false, undefined);
+    });
+});
+
+describe('a <video> in a browser after the computer slept', () => {
+    it('is paused and pinged paused by the first ping that comes long after the one before', () => {
+        const { result } = renderPlayer();
+        result.current.player.videoRef.current = videoAt(playingVideo());
+        act(() => result.current.player.playMedia(episode));
+
+        vi.setSystemTime(Date.now() + 5 * 60_000);
+        act(() => { vi.advanceTimersByTime(10_000); });
+
+        expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1);
+        expect(streamingService.pingSession).toHaveBeenCalledTimes(1);
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, true, undefined);
+    });
+
+    it.each(['resume', 'visibilitychange'])('is paused and pinged paused at once on the page\'s %s after a long gap', (event) => {
+        const { result } = renderPlayer();
+        result.current.player.videoRef.current = videoAt(playingVideo());
+        act(() => result.current.player.playMedia(episode));
+        act(() => { vi.advanceTimersByTime(10_000); });
+
+        vi.setSystemTime(Date.now() + 5 * 60_000);
+        act(() => { document.dispatchEvent(new Event(event)); });
+
+        expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1);
+        expect(streamingService.pingSession).toHaveBeenCalledTimes(2);
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, true, undefined);
+
+        act(() => { vi.advanceTimersByTime(10_000); });
+
+        expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1);
+    });
+
+    it('plays on through a hidden tab\'s pings a minute apart and a quick return to the page', () => {
+        const { result } = renderPlayer();
+        result.current.player.videoRef.current = videoAt(playingVideo());
+        act(() => result.current.player.playMedia(episode));
+
+        vi.setSystemTime(Date.now() + 50_000);
+        act(() => { vi.advanceTimersByTime(10_000); });
+        act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+
+        expect(HTMLMediaElement.prototype.pause).not.toHaveBeenCalled();
+        expect(streamingService.pingSession).toHaveBeenCalledTimes(1);
+        expect(streamingService.pingSession).toHaveBeenLastCalledWith('session-1', 42, 1200, false, undefined);
     });
 });

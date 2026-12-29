@@ -122,11 +122,11 @@ The renderer runs code served by a network server, so lock it down:
   page gets `paused: true` first, then `error` / `closed`.
 - The computer going to sleep pauses mpv on every platform, and a screen lock pauses it
   on Windows (Electron's `lock-screen` never fires on Linux) (`powerPause.ts`). Nothing
-  ever resumes it: the viewer presses play. A file loaded after such a pause (the next
-  episode) stays paused until the viewer presses play, Next or Previous, or picks a
-  quality, audio or subtitle track. Otherwise Next and auto-advance start the next file
-  playing, unless the viewer paused while it loaded. After every `file-loaded`, and after
-  the pause is set for a new file, the shell sends the current pause state again.
+  ever resumes it: the viewer presses play. A pause the viewer made is held through the
+  next file's load and through a quality, audio or subtitle pick; a sleep or lock pause
+  is held through the next file's load too, and a track pick also lets it go. Only play,
+  Next, Previous or the video ending lets the next file play. After every `file-loaded`,
+  and after the pause is set for a new file, the shell sends the current pause state again.
 
 ## mpv discovery (`mpvDiscovery.ts`)
 

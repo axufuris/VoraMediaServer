@@ -60,10 +60,11 @@ JSON IPC over the pipe/socket with `net.connect`. Implement `command(args)` with
 `request_id` correlation and a timeout, `observe_property`, and an event stream.
 
 Observe: `time-pos`, `duration`, `pause`, `paused-for-cache`, `eof-reached`,
-`track-list`, `video-params`, `video-out-params`, `audio-params`, `hwdec-current`. Events: `file-loaded`, `end-file` (with `reason`), `shutdown`, `client-message` (intents from Lua).
+`track-list`, `video-params`, `video-out-params`, `audio-params`, `hwdec-current`.
+Events: `file-loaded`, `end-file` (with `reason`), `shutdown`, `client-message` (Lua intents).
 
 Forward to the renderer as `PlayerEvent`s: `time` (throttled to 4/s), `paused` (sent again after every `file-loaded`, so the page takes each file's pause state from the shell, and `paused: true` before `error` / `closed` when mpv exits on its own),
-`buffering` (`paused-for-cache`: the page pings the server as paused while it lasts, `DesktopMpvEngine.snapshot().waiting`, but its play button keeps the viewer's state, so a stall can still be paused), `ended` (`eof-reached` true), `error` (`end-file` reason `error`, or the
+`buffering` (`paused-for-cache`: the page pings the server as paused once it has lasted 2 seconds, `DesktopMpvEngine.snapshot().waiting`, but its play button keeps the viewer's state, so a stall can still be paused), `ended` (`eof-reached` true), `error` (`end-file` reason `error`, or the
 process dying on its own), `intent`, `info` (video/audio params for the Info
 panel). mpv process exit → `closed`. Track and `sub-add` commands wait for `file-loaded`.
 Sleep, and on Windows a screen lock, pause mpv, and it never resumes by itself (`03-shell.md`).

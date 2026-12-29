@@ -15,6 +15,16 @@ public class PingProgressTests
     private const double Duration = 3600;
     private const double LastPosition = 1800;
 
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; private set; } = DateTimeOffset.UtcNow;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+
+        public void Advance(int seconds) => Now += TimeSpan.FromSeconds(seconds);
+    }
+
+    private readonly ManualClock _clock = new();
     private readonly IStreamRepository _repository = Substitute.For<IStreamRepository>();
     private readonly PlaybackAnnouncementGate _announcements = new(TimeProvider.System);
     private readonly PingsHeardAfterSilence _heardAfterSilence = new();
@@ -41,7 +51,8 @@ public class PingProgressTests
             Substitute.For<IPartResolutionManager>(),
             _announcements,
             playbackWebhooks: Substitute.For<IPlaybackWebhooks>(),
-            heardAfterSilence: heardAfterSilence ?? _heardAfterSilence);
+            heardAfterSilence: heardAfterSilence ?? _heardAfterSilence,
+            clock: _clock);
     }
 
     private StreamSession Session(DateTime lastPingAt, bool swept = false, bool paused = false)
@@ -71,18 +82,18 @@ public class PingProgressTests
     private DateTime PingedAt => _ping?.At ?? throw new InvalidOperationException("No ping was written.");
 
     [Theory]
-    [InlineData(AfterSilence.Revived, false, PingMovement.Unmoved)]
-    [InlineData(AfterSilence.WasPlaying, false, PingMovement.Unmoved)]
-    [InlineData(AfterSilence.Revived, true, PingMovement.Played)]
-    [InlineData(AfterSilence.WasPaused, true, PingMovement.Played)]
-    public async Task A_ping_heard_after_silence_writes_progress_only_over_changes_made_by_hand_before_the_stream_went_quiet(AfterSilence outcome, bool pausedWhenItWentQuiet, PingMovement movement)
+    [InlineData(AfterSilence.Revived, false)]
+    [InlineData(AfterSilence.WasPlaying, false)]
+    [InlineData(AfterSilence.Revived, true)]
+    [InlineData(AfterSilence.WasPaused, true)]
+    public async Task A_first_ping_heard_after_silence_writes_progress_as_unmoved_only_over_changes_made_by_hand_before_the_stream_went_quiet_however_far_it_moved(AfterSilence outcome, bool pausedWhenItWentQuiet)
     {
         var session = Session(DateTime.UtcNow.AddMinutes(-12), swept: outcome == AfterSilence.Revived, paused: pausedWhenItWentQuiet);
         HeardAfterSilence(session, outcome);
 
         await Manager().PingSessionAsync(session.Id, _accountId, 1810, Duration, isPaused: false);
 
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration, PingedAt, session.LastPingAt, false, movement);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration, PingedAt, session.LastPingAt, false, PingMovement.Unmoved, session.LastPingAt);
     }
 
     [Fact]
@@ -93,7 +104,7 @@ public class PingProgressTests
 
         await Manager().PingSessionAsync(session.Id, _accountId, 1810, Duration, isPaused: false);
 
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration, PingedAt, PingedAt, false, PingMovement.Played);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration, PingedAt, PingedAt, false, PingMovement.Unmoved, session.LastPingAt);
     }
 
     [Fact]
@@ -104,7 +115,7 @@ public class PingProgressTests
 
         await Manager().PingSessionAsync(session.Id, _accountId, 1810, Duration, isPaused: false);
 
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration, PingedAt, PingedAt, true, PingMovement.Played);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1810, Duration, PingedAt, PingedAt, true, PingMovement.Played, session.LastPingAt);
     }
 
     [Theory]
@@ -125,14 +136,19 @@ public class PingProgressTests
 
         await Manager().PingSessionAsync(session.Id, _accountId, position, Duration, paused);
 
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, position, Duration, PingedAt, PingedAt, true, movement);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, position, Duration, PingedAt, PingedAt, true, movement, session.LastPingAt);
     }
 
     [Theory]
     [InlineData(1810, false, 10, true)]
+    [InlineData(1805, false, 5, true)]
     [InlineData(1801, false, 1, true)]
-    [InlineData(1815, false, 10, true)]
-    [InlineData(1816, false, 10, false)]
+    [InlineData(1810, false, 5, true)]
+    [InlineData(1815, false, 5, true)]
+    [InlineData(1816, false, 5, false)]
+    [InlineData(1820, false, 10, true)]
+    [InlineData(1825, false, 10, true)]
+    [InlineData(1826, false, 10, false)]
     [InlineData(1800.5, false, 10, false)]
     [InlineData(1790, false, 10, false)]
     [InlineData(2400, false, 10, false)]
@@ -140,11 +156,19 @@ public class PingProgressTests
     [InlineData(1810, false, 0, false)]
     [InlineData(1810, false, -10, false)]
     [InlineData(1900, false, 400, false)]
-    public void A_ping_plays_on_from_one_heard_after_the_silence_only_when_it_is_playing_and_moved_about_as_far_as_the_time_between_them(double position, bool paused, int secondsLater, bool playsOn)
+    public void A_ping_plays_on_from_one_heard_after_the_silence_only_when_it_is_playing_and_moved_no_further_than_twice_the_time_between_them(double position, bool paused, int secondsLater, bool playsOn)
+    {
+        var heard = new StreamPing(Guid.NewGuid(), LastPosition, false, DateTime.UtcNow);
+
+        StreamManager.PlaysOnFrom(heard, new StreamPing(heard.SessionId, position, paused, heard.At.AddSeconds(secondsLater))).Should().Be(playsOn);
+    }
+
+    [Fact]
+    public void A_ping_never_plays_on_from_a_paused_one()
     {
         var heard = new StreamPing(Guid.NewGuid(), LastPosition, true, DateTime.UtcNow);
 
-        StreamManager.PlaysOnFrom(heard, new StreamPing(heard.SessionId, position, paused, heard.At.AddSeconds(secondsLater))).Should().Be(playsOn);
+        StreamManager.PlaysOnFrom(heard, new StreamPing(heard.SessionId, LastPosition + 10, false, heard.At.AddSeconds(10))).Should().BeFalse();
     }
 
     [Fact]
@@ -156,41 +180,77 @@ public class PingProgressTests
         await Manager().PingSessionAsync(session.Id, _accountId, 1808, Duration, isPaused: false);
 
         await _repository.Received(1).RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id), null);
-        await _repository.DidNotReceiveWithAnyArgs().UpdateUserMediaStateAsync(default, default, default, default, default, default, default, default);
+        await _repository.DidNotReceiveWithAnyArgs().UpdateUserMediaStateAsync(default, default, default, default, default, default, default, default, default);
         _heardAfterSilence.LastFor(session.Id).Should().Be(_ping);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_paused_ping_heard_after_the_silence_is_never_held_to_play_on_from(bool pausedWhenItWentQuiet)
+    {
+        var session = Session(DateTime.UtcNow.AddMinutes(-12), swept: true, paused: pausedWhenItWentQuiet);
+        HeardAfterSilence(session, AfterSilence.Held);
+
+        await Manager().PingSessionAsync(session.Id, _accountId, 1800, Duration, isPaused: true);
+        _clock.Advance(10);
+        await Manager().PingSessionAsync(session.Id, _accountId, 1810, Duration, isPaused: false);
+
+        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>(), Arg.Is<DateTime?>(at => at.HasValue));
+        _heardAfterSilence.LastFor(session.Id).Should().Be(_ping);
+        _ping?.Position.Should().Be(1810);
     }
 
     [Fact]
     public async Task The_next_ping_that_played_on_from_the_one_held_after_the_silence_names_when_that_one_was_heard_and_saves_as_played()
     {
-        var session = Session(DateTime.UtcNow.AddMinutes(-12), swept: true);
+        var session = Session(DateTime.UtcNow.AddMinutes(-12), swept: true, paused: true);
         HeardAfterSilence(session, AfterSilence.Held);
-        await Manager().PingSessionAsync(session.Id, _accountId, 1808, Duration, isPaused: true);
+        await Manager().PingSessionAsync(session.Id, _accountId, 1808, Duration, isPaused: false);
         var held = _ping ?? throw new InvalidOperationException("No ping was heard.");
         HeardAfterSilence(session, AfterSilence.Revived);
+        _clock.Advance(10);
 
-        await Manager().PingSessionAsync(session.Id, _accountId, 1811, Duration, isPaused: false);
+        await Manager().PingSessionAsync(session.Id, _accountId, 1818, Duration, isPaused: false);
 
-        await _repository.Received(1).RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.Position == 1811), held.At);
-        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1811, Duration, PingedAt, session.LastPingAt, false, PingMovement.Played);
+        await _repository.Received(1).RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.Position == 1818), held.At);
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 1818, Duration, PingedAt, session.LastPingAt, false, PingMovement.Played, session.LastPingAt);
         _heardAfterSilence.LastFor(session.Id).Should().BeNull();
     }
 
     [Theory]
-    [InlineData(1900, false)]
-    [InlineData(1790, false)]
-    [InlineData(1811, true)]
-    public async Task A_seek_a_step_back_or_a_paused_ping_after_the_held_one_does_not_play_on_and_becomes_the_one_to_play_on_from(double position, bool paused)
+    [InlineData(1900)]
+    [InlineData(1790)]
+    public async Task A_seek_or_a_step_back_after_the_held_ping_does_not_play_on_and_becomes_the_one_to_play_on_from(double position)
     {
         var session = Session(DateTime.UtcNow.AddMinutes(-12), swept: true);
         HeardAfterSilence(session, AfterSilence.Held);
         await Manager().PingSessionAsync(session.Id, _accountId, 1808, Duration, isPaused: false);
+        _clock.Advance(10);
 
-        await Manager().PingSessionAsync(session.Id, _accountId, position, Duration, paused);
+        await Manager().PingSessionAsync(session.Id, _accountId, position, Duration, isPaused: false);
 
         await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>(), Arg.Is<DateTime?>(at => at.HasValue));
         _heardAfterSilence.LastFor(session.Id).Should().Be(_ping);
         _ping?.Position.Should().Be(position);
+    }
+
+    [Fact]
+    public async Task A_paused_ping_after_the_held_one_lets_it_go_so_the_next_playing_ping_is_held_again()
+    {
+        var session = Session(DateTime.UtcNow.AddMinutes(-12), swept: true);
+        HeardAfterSilence(session, AfterSilence.Held);
+        await Manager().PingSessionAsync(session.Id, _accountId, 1808, Duration, isPaused: false);
+        _clock.Advance(10);
+
+        await Manager().PingSessionAsync(session.Id, _accountId, 1811, Duration, isPaused: true);
+
+        _heardAfterSilence.LastFor(session.Id).Should().BeNull();
+        _clock.Advance(10);
+        await Manager().PingSessionAsync(session.Id, _accountId, 1821, Duration, isPaused: false);
+
+        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>(), Arg.Is<DateTime?>(at => at.HasValue));
+        _heardAfterSilence.LastFor(session.Id).Should().Be(_ping);
     }
 
     [Fact]
@@ -199,8 +259,9 @@ public class PingProgressTests
         var session = Session(DateTime.UtcNow.AddMinutes(-12), swept: true);
         HeardAfterSilence(session, AfterSilence.Held);
         await Manager().PingSessionAsync(session.Id, _accountId, 1808, Duration, isPaused: false);
+        _clock.Advance(10);
 
-        await Manager(new PingsHeardAfterSilence()).PingSessionAsync(session.Id, _accountId, 1811, Duration, isPaused: false);
+        await Manager(new PingsHeardAfterSilence()).PingSessionAsync(session.Id, _accountId, 1818, Duration, isPaused: false);
 
         await _repository.Received(2).RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == session.Id), null);
     }

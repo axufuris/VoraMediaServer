@@ -193,15 +193,14 @@ SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
         var oldest = ping.At - StreamManager.SweptSessionsComeBackWithin;
         var quietSince = ping.At - StreamManager.QuietSessionsEndAfter;
         var clockStepped = ping.At + StreamManager.PingsCrossWithin;
-        var matchWithin = StreamManager.PositionsMatchWithinSeconds;
         var playedOn = playedOnSince.HasValue;
         var heardAt = playedOnSince ?? ping.At;
         var outcome = await context.Database
             .SqlQuery<string>($@"WITH quiet AS (SELECT s.""Id"", s.""EndedAt"" IS NULL AS ""Open"", s.""IsPaused"" AS ""WasPaused"",
 (s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})) AS ""InOrder"",
 (s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
-AND ((NOT {ping.IsPaused} AND ((s.""IsPaused"" AND abs({ping.Position} - s.""CurrentPosition"") >= {matchWithin}) OR ({playedOn} AND {heardAt} > s.""LastPingAt""))
-AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"" AND later.""EndedAt"" IS NULL AND later.""LastPingAt"" >= {quietSince}))
+AND ((NOT {ping.IsPaused} AND {playedOn} AND {heardAt} > s.""LastPingAt""
+AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"" AND later.""EndedAt"" IS NULL AND NOT later.""IsPaused"" AND later.""LastPingAt"" >= {quietSince}))
 OR (NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")
 AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"" + interval '1 second')))) AS ""MayGoOn""
 FROM ""StreamSessions"" AS s WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND (s.""EndedAt"" = s.""LastPingAt"" OR (s.""EndedAt"" IS NULL AND s.""LastPingAt"" < {quietSince})) FOR UPDATE OF s),
@@ -338,7 +337,7 @@ SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN N
     public Task DeleteSessionAsync(Guid sessionId) =>
         context.StreamSessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync();
 
-    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool heardLive, PingMovement movement)
+    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool heardLive, PingMovement movement, DateTime lastHeardAt)
     {
         var writing = DateTime.UtcNow;
         var isComplete = WatchStateTransition.IsComplete(currentPosition, mediaDuration);
@@ -350,6 +349,8 @@ SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN N
         var stampedBeforeAClockStep = (writing > playedAt ? writing : playedAt) + StreamManager.PingsCrossWithin;
         var writable = state.Where(s => s.StateChangedAt == null || s.StateChangedAt <= keepsHandChangesAfter || (heardLive && s.StateChangedAt > stampedBeforeAClockStep));
         if (movement != PingMovement.Played) writable = writable.Where(s => s.StateChangedAt == null || s.StateChangedAt < s.LastPlayedAt || (heardLive && s.StateChangedAt > stampedBeforeAClockStep));
+        var itsOwnLastProgress = lastHeardAt.AddSeconds(1);
+        if (movement == PingMovement.Unmoved) writable = writable.Where(s => s.LastPlayedAt <= itsOwnLastProgress || s.LastPlayedAt > stampedBeforeAClockStep);
         var rowsAffected = await writable
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.ResumePositionSeconds, resumePosition)

@@ -1,4 +1,5 @@
 import type { ChromeIntent, PlayerChromeState, PlayerOutputInfo, ScrubSpriteSpec, TrackRef } from '../../../desktop/desktopBridge';
+import { isWaiting } from './mediaWaiting';
 
 export interface EngineSource {
     url: string;
@@ -38,15 +39,13 @@ export interface EngineSnapshot {
     waiting: boolean;
 }
 
-const HAVE_FUTURE_DATA = 3;
-
 export function mediaElementSnapshot(media: HTMLMediaElement | null): EngineSnapshot {
     if (!media) return { position: 0, duration: 0, paused: true, waiting: false };
     return {
         position: media.currentTime || 0,
         duration: media.duration || 0,
         paused: media.paused,
-        waiting: media.seeking || media.readyState < HAVE_FUTURE_DATA,
+        waiting: isWaiting(media),
     };
 }
 

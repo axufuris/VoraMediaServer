@@ -52,6 +52,7 @@ public class StreamManager : IStreamManager
     public static readonly TimeSpan ReadsSweepAtMostEvery = TimeSpan.FromSeconds(5);
     public const double PositionsMatchWithinSeconds = 1;
     public static readonly TimeSpan PingsArriveUnevenBy = TimeSpan.FromSeconds(5);
+    public const double FastestPlaybackSpeed = 2;
     public const int UploadFloorKbps = 1_500;
 
     private readonly IStreamRepository _repository;
@@ -70,11 +71,13 @@ public class StreamManager : IStreamManager
     private readonly IPlaybackWebhooks? _playbackWebhooks;
     private readonly IPlaybackAnnouncementGate _announcements;
     private readonly PingsHeardAfterSilence _heardAfterSilence;
+    private readonly TimeProvider _clock;
 
-    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, IPartResolutionManager resolutions, IPlaybackAnnouncementGate announcements, ILogger<StreamManager>? logger = null, IPlaybackWebhooks? playbackWebhooks = null, PingsHeardAfterSilence? heardAfterSilence = null)
+    public StreamManager(IStreamRepository repository, IBestPathDecisionManager decisionManager, ISystemSettingsRepository settingsRepo, IStreamingTokenSigner tokenSigner, IClientNotifier notifier, ITranscodeService transcodeService, IOptions<StoragePathsOptions> storagePaths, IClientLocationResolver locations, IMediaAnalyzerService analyzer, IHardwareCapabilityService hardware, IWatchlistManager watchlist, IPartResolutionManager resolutions, IPlaybackAnnouncementGate announcements, ILogger<StreamManager>? logger = null, IPlaybackWebhooks? playbackWebhooks = null, PingsHeardAfterSilence? heardAfterSilence = null, TimeProvider? clock = null)
     {
         _announcements = announcements;
         _heardAfterSilence = heardAfterSilence ?? new PingsHeardAfterSilence();
+        _clock = clock ?? TimeProvider.System;
         _resolutions = resolutions;
         _logger = logger;
         _watchlist = watchlist;
@@ -408,7 +411,7 @@ public class StreamManager : IStreamManager
         var session = await _repository.GetSessionAsync(sessionId);
         if (session == null || session.UserId != accountId) return false;
 
-        var ping = new StreamPing(sessionId, currentPosition, isPaused, DateTime.UtcNow);
+        var ping = new StreamPing(sessionId, currentPosition, isPaused, _clock.GetUtcNow().UtcDateTime);
         var pause = MayStartAPause(session, ping) ? _playbackWebhooks?.HoldPause(sessionId) : null;
         HeardPing heard;
         try
@@ -438,22 +441,18 @@ public class StreamManager : IStreamManager
     {
         var elapsed = ping.At - heard.At;
         var moved = ping.Position - heard.Position;
-        return !ping.IsPaused
+        return !heard.IsPaused
+            && !ping.IsPaused
             && elapsed > TimeSpan.Zero
             && elapsed <= QuietSessionsEndAfter
             && moved >= PositionsMatchWithinSeconds
-            && moved <= (elapsed + PingsArriveUnevenBy).TotalSeconds;
+            && moved <= (elapsed * FastestPlaybackSpeed + PingsArriveUnevenBy).TotalSeconds;
     }
 
     public static PingMovement MovementOf(StreamSession session, StreamPing ping) =>
         PlaysOn(ping.IsPaused, session.CurrentPosition, ping.Position) ? PingMovement.Played
         : Moved(session.CurrentPosition, ping.Position) ? PingMovement.Moved
         : PingMovement.Unmoved;
-
-    public static PingMovement MovementAfterSilence(StreamSession session, StreamPing ping, bool playedOnSinceHeard) =>
-        playedOnSinceHeard || (session.IsPaused && PlaysOn(ping.IsPaused, session.CurrentPosition, ping.Position))
-            ? PingMovement.Played
-            : PingMovement.Unmoved;
 
     private async Task SaveProgressAsync(StreamSession session, StreamPing ping, double duration, bool playedOnSinceHeard = false)
     {
@@ -464,8 +463,10 @@ public class StreamManager : IStreamManager
 
         var heardAfterSilence = session.EndedAt.HasValue || session.LastPingAt < ping.At - QuietSessionsEndAfter;
         var keepsHandChangesAfter = heardAfterSilence && session.LastPingAt < ping.At ? session.LastPingAt : ping.At;
-        var movement = heardAfterSilence ? MovementAfterSilence(session, ping, playedOnSinceHeard) : MovementOf(session, ping);
-        var becamePlayed = await _repository.UpdateUserMediaStateAsync(session.UserProfileId.Value, session.MediaItemId, ping.Position, duration, ping.At, keepsHandChangesAfter, !heardAfterSilence, movement);
+        var movement = !heardAfterSilence ? MovementOf(session, ping)
+            : playedOnSinceHeard ? PingMovement.Played
+            : PingMovement.Unmoved;
+        var becamePlayed = await _repository.UpdateUserMediaStateAsync(session.UserProfileId.Value, session.MediaItemId, ping.Position, duration, ping.At, keepsHandChangesAfter, !heardAfterSilence, movement, session.LastPingAt);
         if (becamePlayed && _playbackWebhooks != null) await _playbackWebhooks.WatchedAsync(session.Id);
 
         // The ping that takes an item past its finish line finishes it, so
@@ -510,14 +511,14 @@ public class StreamManager : IStreamManager
     private async Task<PingOutcome?> HearAfterSilenceAsync(StreamPing ping, HeldPause? pause, DateTime? playedOnSince)
     {
         var afterSilence = await _repository.RecordPingAfterSilenceAsync(ping, playedOnSince);
-        if (afterSilence is AfterSilence.Ended or AfterSilence.Held) _heardAfterSilence.Remember(ping);
+        if (!ping.IsPaused && afterSilence is AfterSilence.Ended or AfterSilence.Held) _heardAfterSilence.Remember(ping);
         else if (afterSilence != null) _heardAfterSilence.Forget(ping.SessionId);
 
         switch (afterSilence)
         {
             case AfterSilence.Revived:
                 if (_playbackWebhooks == null) return PingOutcome.Revived;
-                var revivedAt = DateTime.UtcNow;
+                var revivedAt = _clock.GetUtcNow().UtcDateTime;
                 await _playbackWebhooks.StartedAsync(ping.SessionId, revivedAt: revivedAt);
                 if (ping.IsPaused) await _playbackWebhooks.PauseChangedAsync(ping.SessionId, true, pause, revivedAt);
                 return PingOutcome.Revived;

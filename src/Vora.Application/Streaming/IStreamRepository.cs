@@ -31,7 +31,7 @@ public interface IStreamRepository
     Task<bool> StopVideoSessionAsync(Guid sessionId);
     Task<RecordedPing?> RecordPingAsync(StreamPing ping);
     Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping, DateTime? playedOnSince);
-    Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool heardLive, PingMovement movement);
+    Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt, DateTime keepsHandChangesAfter, bool heardLive, PingMovement movement, DateTime lastHeardAt);
     Task<bool> IsStillPausedAsync(Guid sessionId);
     Task<bool> IsStillOpenAsync(Guid sessionId);
     Task<MediaPart?> GetMediaPartForSessionAsync(Guid sessionId);
