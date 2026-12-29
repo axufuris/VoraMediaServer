@@ -192,7 +192,7 @@ public static class AuthEndpoints
                     extensions: new Dictionary<string, object?> { ["pending"] = result.PendingHandle, ["outcome"] = result.PendingKind?.ToString() });
 
             default:
-                failures.Report(request.Email, httpContext.GetTrustedClientAddress(forwarding.Value));
+                failures.Report(request.Email, httpContext.GetCallerAddress(forwarding.Value));
                 return Results.Unauthorized();
         }
     }
