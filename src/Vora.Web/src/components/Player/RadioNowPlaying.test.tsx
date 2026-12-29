@@ -188,7 +188,7 @@ describe('radio now playing', () => {
 
         fireEvent.click(pill);
         const panel = screen.getByRole('dialog', { name: 'Audio settings' });
-        fireEvent.keyDown(within(panel).getByRole('button', { name: '15 minutes' }), { key: 'Escape' });
+        fireEvent.keyDown(within(panel).getByRole('button', { name: '15m, 15 minutes' }), { key: 'Escape' });
         expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
         expect(props.onMinimize).not.toHaveBeenCalled();
         expect(pill).toHaveFocus();
@@ -247,10 +247,10 @@ describe('radio now playing', () => {
         const buttons = within(picker).getAllByRole('button');
         expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m']);
         expect(buttons.filter(button => button.dataset.active === 'true').map(visibleText)).toEqual(['30m']);
-        expect(within(picker).getByRole('button', { name: '30 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
-        expect(within(picker).getByRole('button', { name: '30 minutes, last used' })).toHaveFocus();
+        expect(within(picker).getByRole('button', { name: '30m, 30 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
+        expect(within(picker).getByRole('button', { name: '30m, 30 minutes, last used' })).toHaveFocus();
 
-        fireEvent.click(within(picker).getByRole('button', { name: '90 minutes' }));
+        fireEvent.click(within(picker).getByRole('button', { name: '90m, 90 minutes' }));
         expect(startSleepTimer).toHaveBeenCalledWith(90);
     });
 

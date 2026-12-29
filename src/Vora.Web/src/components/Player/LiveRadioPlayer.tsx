@@ -442,7 +442,6 @@ export default function LiveRadioPlayer() {
                             type="button"
                             className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md p-0 transition-all hover:ring-2 max-md:h-12 max-md:w-12"
                             onClick={expandPlayer}
-                            onMouseDown={isPhone ? undefined : event => event.preventDefault()}
                             tabIndex={isPhone ? undefined : -1}
                             aria-hidden={isPhone ? undefined : true}
                             title="Expand player"

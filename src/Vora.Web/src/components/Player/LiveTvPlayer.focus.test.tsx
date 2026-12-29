@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
 import type { IptvChannelVM, IptvPlaylistVM } from '../../api/Iptv/iptvAdminService';
@@ -96,6 +98,25 @@ const renderPlayer = (context: PlayerContextType) => render(
     </MemoryRouter>,
 );
 
+function GuideWithMiniPlayer({ onToggle }: { onToggle: () => void }) {
+    const [base] = useState(() => player(true));
+    const [isMinimized, setMinimized] = useState(true);
+    const [isPlaying, setPlaying] = useState(true);
+    const [togglePlayPause] = useState(() => () => { setPlaying(playing => !playing); onToggle(); });
+    return (
+        <MemoryRouter>
+            <PlayerContext.Provider value={{ ...base, isMinimized, isPlaying, setMinimized, togglePlayPause }}>
+                <PlayerTimeContext.Provider value={{ currentTime: 0, duration: 0 }}>
+                    <div data-vora-client="">
+                        <input aria-label="Search the guide" />
+                        <LiveTvPlayer />
+                    </div>
+                </PlayerTimeContext.Provider>
+            </PlayerContext.Provider>
+        </MemoryRouter>
+    );
+}
+
 const fills = (button: HTMLElement) =>
     [button.getAttribute('aria-label') || button.getAttribute('title') || button.textContent, button.classList.contains('vora-focus-fill') || button.classList.contains('vora-play-button')];
 
@@ -158,7 +179,7 @@ describe('focus in the Live TV player', () => {
         expect(screen.getByRole('button', { name: 'Close player' }).closest('.max-md\\:hidden')).toBeNull();
     });
 
-    it('gives the mini bar one Expand player stop at each width: the picture on a phone, where the chevron is hidden, and the chevron from tablet width up, where a click on the picture opens the player without focusing it', async () => {
+    it('gives the mini bar one Expand player stop at each width: the picture on a phone, where the chevron is hidden, and the chevron from tablet width up, where a click on the picture still opens the player', async () => {
         const inPhoneBar = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
         for (const isPhone of [true, false]) {
             mocks.isPhone = isPhone;
@@ -177,11 +198,36 @@ describe('focus in the Live TV player', () => {
             expect([isPhone, named]).toEqual([isPhone, [isPhone ? picture : chevron]]);
             for (const button of screen.getAllByRole('button').filter(button => button !== picture)) expect(fills(button)[1]).toBe(true);
 
-            expect([isPhone, fireEvent.mouseDown(picture)]).toEqual([isPhone, isPhone]);
             fireEvent.click(picture);
             expect(context.setMinimized).toHaveBeenCalledWith(false);
             unmount();
         }
+    });
+
+    it.each(['picture', 'chevron'] as const)('moves focus from the guide search into the full player when the mini bar\'s %s opens it at desktop width, so Space plays and pauses instead of typing', async opener => {
+        const user = userEvent.setup();
+        const onToggle = vi.fn();
+        render(<GuideWithMiniPlayer onToggle={onToggle} />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+
+        const search = screen.getByRole('textbox', { name: 'Search the guide' });
+        await user.click(search);
+        await user.keyboard('news');
+        const expand = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Expand player"]')];
+        const button = expand.find(found => (found.closest('.max-md\\:hidden') === null) === (opener === 'picture'));
+        if (!button) throw new Error(`no ${opener} in the mini bar`);
+
+        await user.click(button);
+
+        expect(button.isConnected).toBe(false);
+        const pause = screen.getByRole('button', { name: 'Pause' });
+        expect(pause).toHaveFocus();
+        expect(search).not.toHaveFocus();
+
+        await user.keyboard(' ');
+        expect(onToggle).toHaveBeenCalledTimes(1);
+        expect(search).toHaveValue('news');
+        expect(screen.getByRole('button', { name: 'Play' })).toHaveFocus();
     });
 
     it('starts the channel through playIfWanted once the stream is parsed, never by autoplay', async () => {

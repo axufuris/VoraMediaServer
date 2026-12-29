@@ -4,15 +4,17 @@ interface PlayPauseButtonProps {
     isPlaying: boolean;
     onClick: () => void;
     size?: 'sm' | 'lg';
+    buttonRef?: Ref<HTMLButtonElement>;
 }
 
-export function PlayPauseButton({ isPlaying, onClick, size = 'lg' }: PlayPauseButtonProps) {
+export function PlayPauseButton({ isPlaying, onClick, size = 'lg', buttonRef }: PlayPauseButtonProps) {
     const isSmall = size === 'sm';
     const dimension = isSmall ? 40 : 64;
     const iconSize = isSmall ? 18 : 28;
 
     return (
         <button
+            ref={buttonRef}
             type="button"
             onClick={onClick}
             aria-label={isPlaying ? 'Pause' : 'Play'}

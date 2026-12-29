@@ -43,7 +43,7 @@ export function NowPlayingPill({ label, icon, active, onClick, title, controls, 
             aria-haspopup={opensDialog ? 'dialog' : undefined}
             disabled={disabled}
             data-active={active}
-            className={`vora-pill vora-focus-fill inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium disabled:cursor-default disabled:opacity-80${iconOnlyOnPhone ? ' max-md:w-9 max-md:justify-center max-md:px-0' : ''}`}
+            className={`vora-pill vora-focus-fill inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium disabled:cursor-default disabled:opacity-80 max-md:shrink-0 max-md:whitespace-nowrap${iconOnlyOnPhone ? ' max-md:w-9 max-md:justify-center max-md:px-0' : ''}`}
         >
             {icon}
             {iconOnlyOnPhone ? <span className="max-md:sr-only">{label}</span> : label}

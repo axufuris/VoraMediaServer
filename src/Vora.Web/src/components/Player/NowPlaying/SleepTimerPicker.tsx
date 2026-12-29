@@ -27,7 +27,15 @@ export default function SleepTimerPicker({ offerEndOfTrack = true }: SleepTimerP
     }, [running]);
 
     const onBlur = (e: FocusEvent<HTMLDivElement>) => {
-        if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) holdsFocusRef.current = false;
+        const group = e.currentTarget;
+        const left = e.target;
+        if (e.relatedTarget instanceof Node) {
+            if (!group.contains(e.relatedTarget)) holdsFocusRef.current = false;
+            return;
+        }
+        queueMicrotask(() => {
+            if (left.isConnected && !group.contains(document.activeElement)) holdsFocusRef.current = false;
+        });
     };
 
     return (
@@ -64,8 +72,8 @@ export default function SleepTimerPicker({ offerEndOfTrack = true }: SleepTimerP
                                 onClick={() => startSleepTimer(minutes)}
                                 className={optionClass}
                             >
-                                <span aria-hidden="true">{minutes}m</span>
-                                <span className="sr-only">{`${minutes} minutes${minutes === lastMinutes ? ', last used' : ''}`}</span>
+                                {minutes}m
+                                <span className="sr-only">{`, ${minutes} minutes${minutes === lastMinutes ? ', last used' : ''}`}</span>
                             </button>
                         ))}
                     </div>

@@ -46,6 +46,8 @@ export default function LiveTvPlayer() {
     const { canTimeshift, canRecord } = useLivePermissions();
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
+    const fullPlayPauseRef = useRef<HTMLButtonElement>(null);
+    const focusPlayOnExpandRef = useRef(false);
     const [showInfo, setShowInfo] = useState(false);
     const [showOverlayGuide, setShowOverlayGuide] = useState(false);
     const [hoveredGuideItem, setHoveredGuideItem] = useState<{ channel: IptvChannelVM, program: IptvProgramDto | null } | null>(null);
@@ -442,6 +444,17 @@ export default function LiveTvPlayer() {
 
     const toggleFullScreen = useFullscreen(playerContainerRef);
 
+    const expandFromMiniBar = () => {
+        focusPlayOnExpandRef.current = true;
+        setMinimized(false);
+    };
+
+    useEffect(() => {
+        if (isMinimized || !focusPlayOnExpandRef.current) return;
+        focusPlayOnExpandRef.current = false;
+        fullPlayPauseRef.current?.focus();
+    }, [isMinimized]);
+
     if (!currentMedia) return null;
 
     return (
@@ -474,8 +487,7 @@ export default function LiveTvPlayer() {
             {isMinimized && (
                 <button
                     type="button"
-                    onClick={() => setMinimized(false)}
-                    onMouseDown={isPhone ? undefined : event => event.preventDefault()}
+                    onClick={expandFromMiniBar}
                     tabIndex={isPhone ? undefined : -1}
                     aria-hidden={isPhone ? undefined : true}
                     title="Expand player"
@@ -501,7 +513,7 @@ export default function LiveTvPlayer() {
                         <div className="flex flex-col overflow-hidden">
                             <span
                                 className="cursor-pointer truncate font-semibold hover:underline"
-                                onClick={() => setMinimized(false)}
+                                onClick={expandFromMiniBar}
                                 style={{ color: 'var(--vora-text-primary)' }}
                             >
                                 {currentMedia.title}
@@ -551,7 +563,7 @@ export default function LiveTvPlayer() {
 
                     <div className="flex w-1/4 items-center justify-end gap-4 max-md:w-auto max-md:gap-1">
                         <div className="contents max-md:hidden">
-                            <MaximizeButton onClick={() => setMinimized(false)} />
+                            <MaximizeButton onClick={expandFromMiniBar} />
                         </div>
                         <CloseButton onClick={closePlayer} />
                     </div>
@@ -619,7 +631,7 @@ export default function LiveTvPlayer() {
                                     <svg className="h-8 w-8 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                                 </button>
                                 {canTimeshift && <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />}
-                                <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} />
+                                <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} buttonRef={fullPlayPauseRef} />
                                 {canTimeshift && <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />}
                                 <button
                                     type="button"

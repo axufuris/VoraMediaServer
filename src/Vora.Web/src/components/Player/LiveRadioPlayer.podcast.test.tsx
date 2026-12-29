@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     isMinimized: true,
     setMinimized: vi.fn(),
     setFullscreen: vi.fn(),
+    isFullscreen: false,
     isPhone: false,
     playIfWanted: vi.fn(),
     holdPlayWish: () => ({ release: () => { }, giveUp: () => { } }),
@@ -47,7 +48,7 @@ vi.mock('../../contexts/usePlayer', () => ({
         hasNext: false,
         hasPrevious: false,
         setFullscreen: mocks.setFullscreen,
-        isFullscreen: false,
+        isFullscreen: mocks.isFullscreen,
         playIfWanted: mocks.playIfWanted,
         holdPlayWish: mocks.holdPlayWish,
     }),
@@ -94,6 +95,7 @@ afterEach(() => {
     vi.useRealTimers();
     mocks.isPlaying = true;
     mocks.isMinimized = true;
+    mocks.isFullscreen = false;
     mocks.isPhone = false;
     vi.restoreAllMocks();
     mocks.saveEpisodeState.mockReset();
@@ -395,7 +397,7 @@ describe('LiveRadioPlayer mini bar', () => {
         }
     });
 
-    it('gives the keyboard one Expand player stop at each width: the artwork on a phone, the chevron from tablet width up, where the artwork still opens the player on a click without taking focus', async () => {
+    it('gives the keyboard one Expand player stop at each width: the artwork on a phone, the chevron from tablet width up, where the artwork still opens the player on a click, and the player it opens takes focus', async () => {
         const user = userEvent.setup();
         const inPhoneBar = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
         const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
@@ -405,9 +407,13 @@ describe('LiveRadioPlayer mini bar', () => {
             for (const media of [song, station, episodeFrom('home')]) {
                 mocks.isPhone = isPhone;
                 mocks.media = media;
+                mocks.isMinimized = true;
+                mocks.isFullscreen = false;
                 mocks.setMinimized.mockReset();
                 mocks.setFullscreen.mockReset();
-                const { unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+                mocks.setMinimized.mockImplementation((minimized: boolean) => { mocks.isMinimized = minimized; });
+                mocks.setFullscreen.mockImplementation((fullscreen: boolean) => { mocks.isFullscreen = fullscreen; });
+                const { rerender, unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
                 const expand = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Expand player"]')];
                 const artwork = expand.find(inPhoneBar);
@@ -420,9 +426,11 @@ describe('LiveRadioPlayer mini bar', () => {
                 expect([isPhone, media.id, named]).toEqual([isPhone, media.id, [isPhone ? artwork : chevron]]);
 
                 await user.click(artwork);
-                expect([isPhone, media.id, document.activeElement === artwork]).toEqual([isPhone, media.id, isPhone]);
                 if (media.playbackContextType === 'Music') expect(mocks.setFullscreen).toHaveBeenCalledWith(true);
                 else expect(mocks.setMinimized).toHaveBeenCalledWith(false);
+                rerender(<LiveRadioPlayer />);
+                expect([isPhone, media.id, artwork.isConnected]).toEqual([isPhone, media.id, false]);
+                if (media.playbackContextType !== 'Music') expect([isPhone, media.id, document.activeElement]).toEqual([isPhone, media.id, screen.getByRole('button', { name: 'Pause' })]);
                 unmount();
             }
         }

@@ -234,7 +234,7 @@ describe('music now playing', () => {
 
         fireEvent.click(pill);
         const panel = screen.getByRole('dialog', { name: 'Audio settings' });
-        fireEvent.keyDown(within(panel).getByRole('button', { name: '15 minutes' }), { key: 'Escape' });
+        fireEvent.keyDown(within(panel).getByRole('button', { name: '15m, 15 minutes' }), { key: 'Escape' });
         expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
         expect(value.setFullscreen).not.toHaveBeenCalled();
         expect(pill).toHaveFocus();
@@ -286,11 +286,11 @@ describe('music now playing', () => {
         expect(help.compareDocumentPosition(buttons[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current track']);
         expect(buttons.filter(button => button.dataset.active === 'true').map(visibleText)).toEqual(['45m']);
-        expect(within(picker).getByRole('button', { name: '45 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
-        expect(within(picker).getByRole('button', { name: '45 minutes, last used' })).toHaveFocus();
+        expect(within(picker).getByRole('button', { name: '45m, 45 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
+        expect(within(picker).getByRole('button', { name: '45m, 45 minutes, last used' })).toHaveFocus();
         expect(buttons.every(button => button.classList.contains('vora-focus-fill'))).toBe(true);
 
-        fireEvent.click(within(picker).getByRole('button', { name: '30 minutes' }));
+        fireEvent.click(within(picker).getByRole('button', { name: '30m, 30 minutes' }));
         fireEvent.click(within(picker).getByRole('button', { name: 'End of current track' }));
         expect(startSleepTimer.mock.calls).toEqual([[30], ['endOfTrack']]);
     });
@@ -329,7 +329,7 @@ describe('music now playing', () => {
 
             const picker = screen.getByRole('group', { name: 'Sleep timer' });
             expect(within(picker).getByText('Sleep in 11:30')).toBeInTheDocument();
-            expect(within(picker).queryByRole('button', { name: '30 minutes' })).toBeNull();
+            expect(within(picker).queryByRole('button', { name: /^30m, 30 minutes/ })).toBeNull();
             const cancel = within(picker).getByRole('button', { name: 'Cancel the sleep timer' });
             expect(cancel).toHaveFocus();
 
@@ -509,12 +509,18 @@ describe('music now playing', () => {
 
         expect(screen.getByText('blink-182 Radio')).toBeInTheDocument();
         const save = screen.getByRole('button', { name: /Save station/ });
-        expect(save).toHaveClass('whitespace-nowrap', 'max-md:px-0');
+        expect(save).toHaveClass('max-md:shrink-0', 'max-md:whitespace-nowrap', 'max-md:px-0');
+        expect(save).not.toHaveClass('shrink-0', 'whitespace-nowrap');
         expect(within(save).getByText('Save station')).toHaveClass('max-md:sr-only');
         expect(screen.getByRole('button', { name: 'Audio' })).not.toHaveClass('max-md:px-0');
 
         fireEvent.click(save);
         for (const name of ['Cancel', 'Save']) expect(screen.getByRole('button', { name })).toHaveClass('vora-focus-fill');
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('vora-button-primary');
+        const deeperFill = ['background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))'];
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible')).toEqual(deeperFill);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible')).toEqual(deeperFill);
+        expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible', '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBe(true);
     });
 
     it('offers the current track to a playlist, the way the album menu does', async () => {
