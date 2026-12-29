@@ -297,6 +297,7 @@ export default function NowPlayingFullscreen() {
             onMinimize={minimize}
             onClose={() => { setFullscreen(false); closePlayer(); }}
             onOpenSleepTimer={openAudioFromSleepTimer}
+            sleepTimerPanelId="now-playing-audio-settings"
             initialFocusRef={playButtonRef}
             playerKeys={{
                 isPlaying,

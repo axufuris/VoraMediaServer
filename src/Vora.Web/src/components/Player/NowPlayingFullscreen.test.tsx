@@ -10,7 +10,8 @@ import type { LyricsVM, TrackInfoVM } from '../../api/Music/musicService';
 const visibleText = (element: HTMLElement) => Array.from(element.childNodes)
     .filter(node => !(node instanceof HTMLElement && node.classList.contains('sr-only')))
     .map(node => node.textContent)
-    .join('');
+    .join('')
+    .trim();
 
 const getTrackLyrics = vi.fn<(trackId: string, serverId?: string) => Promise<LyricsVM | null>>();
 const getTrackInfo = vi.fn<(trackId: string, serverId?: string) => Promise<TrackInfoVM | null>>(() => Promise.resolve(null));
@@ -338,8 +339,19 @@ describe('music now playing', () => {
             getTrackLyrics.mockResolvedValue(null);
             renderScreen(player(), { ...running(), sleepTimer: { kind: 'endOfTrack' } });
 
-            fireEvent.click(screen.getByRole('button', { name: 'End of track' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Sleep timer End of track' }));
             expect(within(screen.getByRole('group', { name: 'Sleep timer' })).getByText('After current track')).toBeInTheDocument();
+        });
+
+        it('says the chip opens the Audio settings dialog it points at', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), running());
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
+            fireEvent.click(chip);
+            expect(chip).toHaveAttribute('aria-controls', screen.getByRole('dialog', { name: 'Audio settings' }).id);
+            expect(chip.getAttribute('aria-controls')).not.toBe('');
         });
 
         it('keeps its words on a phone, as the other apps do', () => {
@@ -354,7 +366,7 @@ describe('music now playing', () => {
             expect(chip.closest('header')).toHaveClass('grid-cols-3', 'max-md:grid-cols-[1fr_auto_1fr]');
 
             rerender(screenWith(player(), { ...running(), sleepTimer: { kind: 'endOfTrack' } }));
-            const endOfTrack = screen.getByRole('button', { name: 'End of track' });
+            const endOfTrack = screen.getByRole('button', { name: 'Sleep timer End of track' });
             expect(visibleText(endOfTrack)).toBe('End of track');
             expect(endOfTrack.querySelector('.max-md\\:sr-only')).toBeNull();
         });

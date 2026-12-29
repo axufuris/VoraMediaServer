@@ -30,16 +30,17 @@ interface HeaderTitleWithSleepTimerProps {
     label: string;
     onOpen: () => void;
     onRemovedWithFocus: () => void;
+    panelId?: string;
 }
 
-function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus }: HeaderTitleWithSleepTimerProps) {
+function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus, panelId }: HeaderTitleWithSleepTimerProps) {
     const { sleepTimer } = useSleepTimer();
     return (
         <div className="flex min-w-0 items-center justify-center gap-3">
             <div className={`min-w-0 ${titleClass}${sleepTimer ? ' max-md:hidden' : ''}`} style={titleStyle}>
                 {label}
             </div>
-            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} />
+            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} />
         </div>
     );
 }
@@ -62,6 +63,7 @@ interface NowPlayingShellProps {
     initialFocusRef?: RefObject<HTMLElement | null>;
     playerKeys?: NowPlayingKeys;
     onOpenSleepTimer?: () => void;
+    sleepTimerPanelId?: string;
 }
 
 export function NowPlayingShell({
@@ -77,6 +79,7 @@ export function NowPlayingShell({
     initialFocusRef,
     playerKeys,
     onOpenSleepTimer,
+    sleepTimerPanelId,
 }: NowPlayingShellProps) {
     const screenRef = useRef<HTMLDivElement>(null);
     const [controlsRef, controlsHeight] = useElementHeight<HTMLDivElement>();
@@ -148,7 +151,7 @@ export function NowPlayingShell({
                     </button>
                 </div>
                 {onOpenSleepTimer ? (
-                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} />
+                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} panelId={sleepTimerPanelId} />
                 ) : (
                     <div className={titleClass} style={titleStyle}>
                         {label}

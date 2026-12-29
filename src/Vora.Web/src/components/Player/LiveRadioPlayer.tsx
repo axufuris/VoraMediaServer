@@ -426,7 +426,7 @@ export default function LiveRadioPlayer() {
                 Through it, an episode from another site plays in silence
                 (no CORS, so the browser hands the graph zeros), so going
                 between music and anything else gets a new element. */}
-            <video key={isMusic ? 'music' : isLiveRadio ? 'radio' : 'audio'} ref={videoRef} autoPlay playsInline className="hidden" />
+            <video key={isMusic ? 'music' : 'audio'} ref={videoRef} autoPlay playsInline className="hidden" />
 
             {!hiddenForFullscreen && (showBar ? (
                 <div className="flex h-full w-full items-center justify-between px-6 max-md:gap-2 max-md:px-3">
@@ -488,7 +488,7 @@ export default function LiveRadioPlayer() {
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
                                 title="Next station"
-                                className="cursor-pointer transition-colors"
+                                className="cursor-pointer transition-colors max-md:hidden"
                                 style={{ color: 'var(--vora-text-muted)' }}
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
@@ -500,7 +500,7 @@ export default function LiveRadioPlayer() {
                                 onClick={nextTrack}
                                 disabled={!hasNext}
                                 title="Next track"
-                                className="cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+                                className="cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
                                 style={{ color: 'var(--vora-text-muted)' }}
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
@@ -518,7 +518,9 @@ export default function LiveRadioPlayer() {
                         <div className="contents max-md:hidden">
                             <VolumeControl value={volume} onChange={setVolume} />
                         </div>
-                        <MaximizeButton onClick={expandPlayer} />
+                        <div className="contents max-md:hidden">
+                            <MaximizeButton onClick={expandPlayer} />
+                        </div>
                         <CloseButton onClick={closePlayer} />
                     </div>
                 </div>

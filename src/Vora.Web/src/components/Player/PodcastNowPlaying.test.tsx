@@ -265,7 +265,7 @@ describe('podcast now playing', () => {
     it('reads End of track and After current track, the words the other apps use on a podcast too', () => {
         renderPodcast({}, { ...noSleepTimer, sleepTimer: { kind: 'endOfTrack' } });
 
-        fireEvent.click(screen.getByRole('button', { name: 'End of track' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Sleep timer End of track' }));
         expect(screen.getByText('After current track')).toBeInTheDocument();
         expect(screen.queryByText(/episode/)).toBeNull();
     });

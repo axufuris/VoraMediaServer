@@ -294,20 +294,22 @@ describe('LiveRadioPlayer mini bar', () => {
         expect(badge).toHaveTextContent('Sleep timer 0:00');
     });
 
-    it('plays a station on an element of its own, so a podcast episode from another site never lands on one the Web Audio graph holds', () => {
-        mocks.media = episodeFrom('home');
-        const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
-        const episodeElement = mocks.video.current;
-        expect(episodeElement).not.toBeNull();
+    it('shows only the badge, Play and Close beside the title on a phone, as the other apps do, so the title keeps its room', () => {
+        vi.useFakeTimers();
+        sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 30 * 60_000 } };
+        const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
+        const song: PlayableMedia = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' };
+        const onPhone = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
 
-        mocks.media = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
-        rerender(<LiveRadioPlayer />);
-        const stationElement = mocks.video.current;
-        expect(stationElement).not.toBeNull();
-        expect(stationElement).not.toBe(episodeElement);
+        for (const media of [song, station, episodeFrom('home')]) {
+            mocks.media = media;
+            const { unmount } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
-        mocks.media = episodeFrom('home');
-        rerender(<LiveRadioPlayer />);
-        expect(mocks.video.current).not.toBe(stationElement);
+            const shown = screen.getAllByRole('button').filter(onPhone).map(button => button.getAttribute('aria-label') ?? button.getAttribute('title'));
+            expect([media.id, shown]).toEqual([media.id, ['Pause', 'Close player']]);
+            expect(onPhone(screen.getByRole('timer'))).toBe(true);
+            expect(screen.getByRole('button', { name: 'Expand player' })).toBeInTheDocument();
+            unmount();
+        }
     });
 });

@@ -75,6 +75,7 @@ export default function RadioNowPlaying({
             onMinimize={onMinimize}
             onClose={onClose}
             onOpenSleepTimer={openAudioFromSleepTimer}
+            sleepTimerPanelId={AUDIO_PANEL_ID}
             initialFocusRef={playButtonRef}
             playerKeys={{ isPlaying, onPlayPause: onTogglePlay, volume, onVolume: onVolumeChange, enabled: !audioOpen, serverId: station.serverId }}
             controls={

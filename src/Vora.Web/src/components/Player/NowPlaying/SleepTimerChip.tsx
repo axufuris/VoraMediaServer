@@ -38,19 +38,20 @@ const moonIcon = (size: number) => (
 interface SleepTimerChipProps {
     onOpen: () => void;
     onRemovedWithFocus?: () => void;
+    panelId?: string;
 }
 
-export function SleepTimerChip({ onOpen, onRemovedWithFocus }: SleepTimerChipProps) {
+export function SleepTimerChip({ onOpen, onRemovedWithFocus, panelId }: SleepTimerChipProps) {
     const { sleepTimer } = useSleepTimer();
     if (!sleepTimer) return null;
-    return <SleepTimerChipButton timer={sleepTimer} onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} />;
+    return <SleepTimerChipButton timer={sleepTimer} onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} />;
 }
 
 interface SleepTimerChipButtonProps extends SleepTimerChipProps {
     timer: SleepTimer;
 }
 
-function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus }: SleepTimerChipButtonProps) {
+function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId }: SleepTimerChipButtonProps) {
     const buttonRef = useRef<HTMLButtonElement>(null);
 
     useLayoutEffect(() => {
@@ -66,6 +67,8 @@ function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus }: SleepTimerC
             type="button"
             onClick={onOpen}
             title="Sleep timer: open the audio settings"
+            aria-haspopup="dialog"
+            aria-controls={panelId}
             data-active="true"
             data-sleep-timer-chip=""
             className="vora-pill vora-focus-fill inline-flex h-7 max-w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-xs font-semibold normal-case tracking-normal max-md:px-2"
@@ -77,7 +80,7 @@ function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus }: SleepTimerC
 }
 
 function SleepTimerText({ timer }: { timer: SleepTimer }) {
-    if (timer.kind === 'endOfTrack') return <span>{END_OF_TRACK_LABEL}</span>;
+    if (timer.kind === 'endOfTrack') return <><span className="sr-only">Sleep timer</span> <span>{END_OF_TRACK_LABEL}</span></>;
     return <span>Sleep in <SleepTimeLeft endsAt={timer.endsAt} /></span>;
 }
 

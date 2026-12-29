@@ -11,10 +11,3 @@ export const loadHls = (): Promise<typeof Hls> => {
     }
     return hlsPromise;
 };
-
-const hasMediaSource = (): boolean => 'ManagedMediaSource' in window || 'MediaSource' in window || 'WebKitMediaSource' in window;
-
-export const hlsPlaysNatively = (): boolean => {
-    if (typeof window === 'undefined' || hasMediaSource()) return false;
-    return document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
-};

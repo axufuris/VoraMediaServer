@@ -34,6 +34,7 @@ const track = (id: string): PlayableMedia => ({ id, title: `Track ${id}`, stream
 const episode: PlayableMedia = { id: 'ep', title: 'Episode', streamUrl: 'https://example.test/ep.mp3', playbackContextType: 'Podcast' };
 const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
 const film: PlayableMedia = { id: 'film', title: 'Film', streamUrl: 'https://example.test/film.m3u8', sessionId: 'session' };
+const channel: PlayableMedia = { id: 'bbc', title: 'BBC One', streamUrl: 'https://example.test/bbc', playbackContextType: 'LiveTv' };
 
 let paused = false;
 let pauses = 0;
@@ -151,6 +152,70 @@ describe('the sleep timer', () => {
         paused = true;
         act(() => result.current.player.togglePlayPause());
         expect(result.current.player.isPlaying).toBe(false);
+    });
+
+    it('keeps a song, episode, station, film or channel paused when it arrives after one press of Pause while it loaded, until Play', async () => {
+        for (const media of [track('1'), episode, station, film, channel]) {
+            paused = true;
+            pauses = 0;
+            const { result, video, unmount } = mount();
+            await act(async () => result.current.player.playMedia(media));
+            expect([media.id, result.current.player.isPlaying]).toEqual([media.id, true]);
+
+            act(() => result.current.player.togglePlayPause());
+            expect([media.id, result.current.player.isPlaying]).toEqual([media.id, false]);
+
+            paused = false;
+            act(() => { video.dispatchEvent(new Event('play')); });
+            expect([media.id, paused, result.current.player.isPlaying]).toEqual([media.id, true, false]);
+            expect([video.volume, video.muted]).toEqual([1, false]);
+
+            act(() => result.current.player.togglePlayPause());
+            paused = false;
+            act(() => { video.dispatchEvent(new Event('play')); });
+            expect([media.id, pauses, result.current.player.isPlaying]).toEqual([media.id, 2, true]);
+            unmount();
+        }
+    });
+
+    it('plays what Next starts after Pause was pressed on a song still loading', async () => {
+        const { result, video } = mount();
+        paused = true;
+        await act(async () => result.current.player.playQueue([track('1'), track('2')], 0));
+        act(() => result.current.player.togglePlayPause());
+        await act(async () => result.current.player.nextTrack());
+
+        paused = false;
+        act(() => { video.dispatchEvent(new Event('play')); });
+        expect(result.current.player.isPlaying).toBe(true);
+        expect(pauses).toBe(1);
+    });
+
+    it('holds the stop when the time runs out on a song Pause was pressed on while it loaded, so it stays paused and silent when it arrives', async () => {
+        const { result, video } = mount();
+        await act(async () => result.current.player.playQueue([track('1'), track('2')], 0));
+        act(() => result.current.sleep.startSleepTimer(5));
+        paused = true;
+        act(() => result.current.player.togglePlayPause());
+        expect(result.current.player.isPlaying).toBe(false);
+
+        advance(5 * MINUTE);
+        expect(result.current.sleep.sleepTimer).toBeNull();
+        expect(video.volume).toBe(0);
+        expect(video.muted).toBe(true);
+
+        paused = false;
+        act(() => { video.dispatchEvent(new Event('play')); });
+        expect(paused).toBe(true);
+        expect(result.current.player.isPlaying).toBe(false);
+        expect(video.volume).toBe(0);
+
+        act(() => result.current.player.togglePlayPause());
+        expect(video.volume).toBe(1);
+        expect(video.muted).toBe(false);
+        paused = false;
+        act(() => { video.dispatchEvent(new Event('play')); });
+        expect(result.current.player.isPlaying).toBe(true);
     });
 
     it('fades from the volume slider and gives it back on the next play, and the slider still works during the fade', async () => {
@@ -305,6 +370,23 @@ describe('the sleep timer', () => {
                 expect([pick, result.current.player.isPlaying]).toEqual([pick, true]);
                 unmount();
             }
+        });
+
+        it('keeps the stop through a queue row that is not there and Next at the end of the queue, which start nothing', async () => {
+            const { result, video } = await stopped();
+            act(() => result.current.player.jumpToQueueIndex(7));
+            expect([video.volume, video.muted]).toEqual([0, true]);
+
+            await act(async () => result.current.player.jumpToQueueIndex(2));
+            act(() => result.current.sleep.startSleepTimer(5));
+            advance(5 * MINUTE);
+            expect([video.volume, video.muted]).toEqual([0, true]);
+            await act(async () => result.current.player.nextTrack());
+            expect([video.volume, video.muted]).toEqual([0, true]);
+
+            startsAgain(video);
+            expect(paused).toBe(true);
+            expect(result.current.player.isPlaying).toBe(false);
         });
 
         it('keeps the stop when the slider moves', async () => {
@@ -629,6 +711,10 @@ describe('the sleep timer', () => {
         act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'audio_quality_preference', storageArea: localStorage })); });
         act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'audio_last_sleep_minutes', storageArea: sessionStorage })); });
         expect(result.current.sleep.lastMinutes).toBe(60);
+
+        localStorage.clear();
+        act(() => { window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage })); });
+        expect(result.current.sleep.lastMinutes).toBe(30);
     });
 
     it('starts from 30 minutes when the saved pick cannot be read', () => {
@@ -701,7 +787,7 @@ class FakeGain extends FakeNode {
     gain = new FakeParam();
 }
 
-const graph = { gains: [] as FakeGain[], sources: [] as HTMLMediaElement[], filters: 0, contexts: 0, resumes: 0, state: 'running' as AudioContextState };
+const graph = { gains: [] as FakeGain[], sources: [] as HTMLMediaElement[], filters: 0, contexts: 0, resumes: 0, state: 'running' as string };
 
 class FakeAudioContext {
     state = graph.state;
@@ -738,7 +824,6 @@ describe('the sleep timer in the Web Audio graph', () => {
 
     afterEach(() => {
         vi.unstubAllGlobals();
-        vi.unstubAllEnvs();
     });
 
     const crossfadeGain = () => graph.gains[0];
@@ -787,70 +872,6 @@ describe('the sleep timer in the Web Audio graph', () => {
         expect(video.muted).toBe(false);
     });
 
-    it('fades a station through the sleep gain too, with no equalizer, and keeps a station that stalled and tunes in again silent in the graph', async () => {
-        localStorage.setItem('audio_eq_preset', 'BassBoost');
-        const { result, video } = await play(station);
-        await act(async () => { await Promise.resolve(); });
-        expect(graph.sources).toEqual([video]);
-        expect(graph.filters).toBe(0);
-        act(() => result.current.sleep.startSleepTimer(5));
-
-        advance(5 * MINUTE + SLEEP_FADE_MS / 2);
-        expect(sleepGain().gain.value).toBeCloseTo(0.5, 1);
-        expect(video.volume).toBe(1);
-
-        paused = true;
-        advance(SLEEP_FADE_MS / 2);
-        expect(result.current.player.isPlaying).toBe(false);
-        expect(sleepGain().gain.value).toBe(0);
-        expect(video.muted).toBe(false);
-        expect(pauses).toBe(1);
-
-        paused = false;
-        act(() => { video.dispatchEvent(new Event('play')); });
-        expect(pauses).toBe(2);
-        expect(sleepGain().gain.value).toBe(0);
-        expect(video.muted).toBe(false);
-    });
-
-    it('keeps a station out of the graph where the browser plays HLS itself, as on an iPhone before iOS 17.1, and fades and mutes its element instead', async () => {
-        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((type: string) => type === 'application/vnd.apple.mpegurl' ? 'maybe' : '');
-        const { result, video } = await play(station);
-        await act(async () => { await Promise.resolve(); });
-        expect(graph.sources).toEqual([]);
-        act(() => result.current.sleep.startSleepTimer(5));
-
-        advance(5 * MINUTE + SLEEP_FADE_MS / 2);
-        expect(video.volume).toBeCloseTo(0.5);
-
-        advance(SLEEP_FADE_MS / 2);
-        expect(pauses).toBe(1);
-        expect(mutedAtPause).toEqual([false]);
-        expect(video.muted).toBe(true);
-
-        act(() => result.current.player.togglePlayPause());
-        expect(video.volume).toBe(1);
-        expect(video.muted).toBe(false);
-    });
-
-    it('puts a station in the graph where hls.js plays it through Media Source, even when the browser could play HLS itself', async () => {
-        vi.stubGlobal('MediaSource', class { });
-        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((type: string) => type === 'application/vnd.apple.mpegurl' ? 'maybe' : '');
-        const { video } = await play(station);
-        await act(async () => { await Promise.resolve(); });
-        expect(graph.sources).toEqual([video]);
-    });
-
-    it('keeps a station out of the graph when the API is on another origin, whose streams the page cannot read', async () => {
-        vi.stubEnv('VITE_API_URL', 'https://api.elsewhere.test');
-        const { result, video } = await play(station);
-        await act(async () => { await Promise.resolve(); });
-        expect(graph.sources).toEqual([]);
-        act(() => result.current.sleep.startSleepTimer(5));
-        advance(5 * MINUTE + SLEEP_FADE_MS / 2);
-        expect(video.volume).toBeCloseTo(0.5);
-    });
-
     it('resumes a suspended context on every play by the listener and on the element starting, so iOS never plays the graph silent', async () => {
         graph.state = 'suspended';
         const handlers = new Map<string, () => void>();
@@ -892,21 +913,53 @@ describe('the sleep timer in the Web Audio graph', () => {
             expect(await resumedBy(lockScreenPlay)).toBeGreaterThan(0);
 
             expect(await resumedBy(() => player().startRadio({ seedKind: 'Artist', seedArtistId: 'a' }, 'Radio', [track('8')]))).toBeGreaterThan(0);
-            expect(await resumedBy(() => player().playMedia(station))).toBeGreaterThan(0);
             expect(graph.contexts).toBe(1);
         } finally {
             Reflect.deleteProperty(navigator, 'mediaSession');
         }
     });
 
-    it('leaves a podcast episode, which comes from another site, out of the graph and fades its element', async () => {
-        const { result, video } = await play(episode);
-        await act(async () => { await Promise.resolve(); });
-        expect(graph.sources).toEqual([]);
-        act(() => result.current.sleep.startSleepTimer(5));
+    it('resumes a context WebKit has interrupted, as after a phone call, and leaves a closed one alone', async () => {
+        graph.state = 'interrupted';
+        const mounted = mount();
+        graph.resumes = 0;
+        await act(async () => mounted.result.current.player.playQueue([track('1')], 0));
+        expect(graph.resumes).toBeGreaterThan(0);
+        mounted.unmount();
 
-        advance(5 * MINUTE + SLEEP_FADE_MS / 2);
-        expect(video.volume).toBeCloseTo(0.5);
+        graph.state = 'closed';
+        graph.contexts = 0;
+        const closed = mount();
+        graph.resumes = 0;
+        await act(async () => closed.result.current.player.playQueue([track('1')], 0));
+        expect(graph.contexts).toBe(1);
+        expect(graph.resumes).toBe(0);
+    });
+
+    it('leaves a podcast episode and a station out of the graph, since iOS Safari can stop Web Audio when the phone locks, and fades and mutes their elements', async () => {
+        for (const media of [episode, station]) {
+            paused = false;
+            pauses = 0;
+            mutedAtPause = [];
+            const { result, video, unmount } = await play(media);
+            await act(async () => { await Promise.resolve(); });
+            expect([media.id, graph.sources]).toEqual([media.id, []]);
+            expect(graph.contexts).toBe(0);
+            act(() => result.current.sleep.startSleepTimer(5));
+
+            advance(5 * MINUTE + SLEEP_FADE_MS / 2);
+            expect(video.volume).toBeCloseTo(0.5);
+
+            advance(SLEEP_FADE_MS / 2);
+            expect(pauses).toBe(1);
+            expect(mutedAtPause).toEqual([false]);
+            expect(video.muted).toBe(true);
+
+            act(() => result.current.player.togglePlayPause());
+            expect(video.volume).toBe(1);
+            expect(video.muted).toBe(false);
+            unmount();
+        }
     });
 
     it('lets a crossfade already fading the song out finish when End of track is picked, then puts the gain back', async () => {

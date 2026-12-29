@@ -40,7 +40,7 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
     const close = useCallback(() => {
         closeRef.current();
         const chip = openedFromSleepTimerRef.current ? document.querySelector<HTMLElement>('[data-sleep-timer-chip]') : null;
-        (chip ?? document.querySelector<HTMLElement>(`[aria-controls="${id}"]`))?.focus();
+        (chip ?? document.querySelector<HTMLElement>(`[aria-controls="${id}"]:not([data-sleep-timer-chip])`))?.focus();
     }, [id]);
 
     useEffect(() => {

@@ -1,0 +1,96 @@
+# Sleep timer
+
+The web's sleep timer for music, podcasts and live radio, as on Android, iOS, Apple TV and Roku. The rest of the audio player is in [`music-and-audio.md`](music-and-audio.md).
+
+It lives in `PlayerProvider` (`useSleepTimerState` in `contexts/useSleepTimer.ts`, read through `useSleepTimer`), so it keeps counting while the player is minimized and across songs. It is held in memory only.
+
+## Picking a time
+
+- **Where.** At the top of each screen's **Audio** panel: `SleepTimerPicker` inside `NowPlayingAudioPanel`, a dialog with the same pill and placement on the music, podcast and radio screens.
+- **Focus.** Opening the panel moves focus into it: onto **Cancel** while a timer runs, otherwise onto the remembered pick (`[data-sleep-last="true"]`).
+- **Closing.** Escape from any control but a text field (the panel's selects and sliders included) or **Close** shuts only the panel.
+  - Focus goes back to the control that opened it: the Audio pill or the header chip, or the pill when that control is gone.
+  - With a dialog open over the screen, Escape belongs to that dialog, and neither the panel nor the screen moves.
+- **Choices.** *Stop playback after the picked duration.*, then 5, 15, 30, 45, 60 or 90 minutes (read as "5 minutes", the last pick as "…, last used") and **End of current track**.
+  - End of current track is left off live radio, and an End of track timer is dropped when a station starts. The natives offer it on a station, where it never fires on iOS and Apple TV.
+- **Remembered minutes.** The last minutes picked are kept per device (`sleepTimerStore`, `audio_last_sleep_minutes`, the natives' key; see `docs/auth-and-devices.md`), and that preset rests lit in the soft accent.
+  - The default is 30, also when storage can't be read or written. Picks are kept within 1 to 240.
+  - Other tabs of this browser follow through the `storage` event; `localStorage.clear()` in another tab (an event with no key) puts the default back.
+
+## What the listener sees
+
+- **The natives' words on every screen**, podcasts included (`sleepTimerLabels.ts`).
+- **The panel**, while a timer runs, shows the banner *Sleep in m:ss* or *After current track* with **Cancel** in place of the presets.
+- **The header chip** (`SleepTimerChip`) reads *Sleep in m:ss* or *End of track* beside a moon and opens the panel with focus on Cancel.
+  - It says what it opens: `aria-haspopup="dialog"` and `aria-controls` with the panel's id (`NowPlayingShell`'s `sleepTimerPanelId`). *End of track* is read as "Sleep timer End of track" through a hidden prefix.
+  - The panel's own fallback for giving focus back skips the chip (`[aria-controls]:not([data-sleep-timer-chip])`), so the Audio pill gets it back when the pill opened the panel.
+  - On a phone it replaces the screen's title and keeps its words. The header's middle column sizes to it below `md` (`max-md:grid-cols-[1fr_auto_1fr]`), so *Sleep in 89:59* fits a 360 px screen without squeezing the moon.
+  - The chip and its moon don't shrink, so from tablet width up the title beside it truncates first.
+  - When the chip goes away while it has focus, focus moves to the play button, so a remote is never left with nothing focused.
+- **The mini bar** shows a moon badge with the time alone or *End of track*, as the natives' mini bars do (`SleepTimerBadge`, `role="timer"`, not a control), tighter below `md`.
+  - On a phone the bar is what Android's and iOS's `NowPlayingBar` show: artwork and title, the badge, Play/Pause and Close. Previous and Next (track or station), the skips, the volume, *On air* and the Expand chevron are `max-md:hidden`, so a 360 px screen keeps room for the title; the artwork and title still open the player. Tablet and desktop are unchanged.
+- **Counting down.** Labels count every second with whole seconds dropped, as the natives do: *29:59* once the first second has started, *0:00* in the last (`SleepTimeLeft`, a timeout to just past each whole second, never a poll). They read *Sleep in 0:00* through the fade.
+- **Focus.** The presets, Cancel, the chip and every now-playing pill fill with `accent-500` on focus, never a ring (`docs/frontend-client-ui.md`).
+
+## The fade and the hold
+
+- **When the time is up it fades out over 10 seconds** (`SLEEP_FADE_MS`, as Android and iOS do; Roku pauses without a fade), set from the time elapsed so a throttled tab still ends on time, then pauses.
+- **Every stop ends in the same hold** (`holdStopped`):
+  - The level stays at 0, and an element outside the Web Audio graph is also `muted`. It is muted only after `pause()`, and an element in the graph never is, since muting before the pause can drop Android Chrome's media notification.
+  - The player shows Play.
+  - Anything that starts by itself is paused again at once (`notifyPlaybackStarted` from the provider's `play` listener): a podcast falling back to its host's address and playing on `loadedmetadata`, a station tuning in.
+- **Any start by the listener ends the hold** and plays at full volume (`takeBackPlayback`): Play, a song, an album, a station, the lock screen's Play. So do closing the player, a video and a reload.
+- **A new element, song or slider level takes the current level** (`applyOutputVolume`), and **Cancel** during the fade puts the volume back at once.
+
+### Where it fades
+
+- **Music** goes through the Web Audio graph (`source → EQ → crossfade gain → sleep gain → analyser`) and fades the **sleep gain**, a `linearRampToValueAtTime` per step so it never steps near silence. So music fades on iOS Safari too, which ignores an element's volume.
+  - Every play of music by the listener (`togglePlayPause`, `playMedia`, `playQueue`, `startRadio`, the lock screen's Play through `togglePlayPause`) and the element's own `play` wake the context (`wakeAudioGraph`): it is resumed in any state but `running` and `closed`, so both `suspended` and WebKit's `interrupted` (after a call or another app took the audio) come back.
+  - A play of music makes the context in that same gesture if there is none yet, because iOS Safari only lets a context run from a tap, and a graph left suspended plays silence.
+- **Podcasts and live radio** stay out of the graph and fade the element's volume under the slider (`setSleepLevel`; the slider never moves).
+  - An episode comes from the podcast's host (or the address `GET /api/podcasts/episodes/{id}/audio` resolves, still the host's), and the server has no route that serves an episode itself, so it can't go through the graph without CORS from every host.
+  - A station could, but through the graph only iOS gains a fade (every other browser fades the element's volume), and iOS Safari can stop Web Audio when the phone locks: a silent station at bedtime is worse than no fade. So radio plays on the podcasts' element, keyed `audio` (`LiveRadioPlayer` keys it `music` / `audio`), with no EQ.
+  - **On iOS Safari an episode or a station pauses after the 10 seconds without an audible fade**, and is then muted, which iOS does honour.
+
+## Loading, and Pause before anything plays
+
+- **The time runs out while the next song or a station is still loading.** It ends there, as on the natives: the loading element is paused and the hold starts, so the player shows Play, the song is paused the moment it starts by itself (a stream that tunes in twice included; nothing polls), and one press of Play plays it at full volume.
+- **Pause pressed while something is still loading** (a song, an episode, a station, a video or a Live TV channel) keeps it paused when it arrives.
+  - The element gives no `pause` event then, so Play shows at once (`showStopped`), and `togglePlayPause` sets `pausedBeforeStartRef` in `PlayerContext`.
+  - While it is set, the provider's `play` listener pauses the element again, with no change to the level or mute. That catches the players' own `play()` once the stream is there: on `loadedmetadata` or hls.js's `MANIFEST_PARSED` in `LiveRadioPlayer`, `WebVideoEngine` and `LiveTvPlayer`, and the element's `autoPlay`.
+  - It is cleared by `takeBackPlayback`, so by every play by the listener: Play, the lock screen's or an admin's Play, Next, Previous, a queue row, a new item, and Up Next's next episode, which comes through `playMedia`. Closing the player clears it too.
+  - If the time runs out while it is set, `stopPlayback` holds the stop like any other (`pausedBeforeStart`), rather than ending the timer as for music paused by hand, so the song stays paused and silent when it arrives and plays at full volume on Play.
+  - A start the browser blocked leaves the element paused with Pause showing, as before: the first press shows Play (and sets the flag), the second plays.
+- **A station paused while it is still tuning in** stops its 20-second *not responding* wait and its *Tuning in…* line, and starts both again when Play takes it back (`tuningRef` in `LiveRadioPlayer`, driven by `isPlaying`).
+- **A timer picked during the hold is kept**: the song still stays paused and silent if it starts by itself, and Play plays it at full volume with the new timer running.
+- **A hardware Play sent straight to the element** during the hold, by a browser without a media session (none current), is paused again like an automatic start, since the two can't be told apart; Play on screen takes it back.
+
+## What ends a timer
+
+- **As on Android and iOS, only Cancel (or a new pick) ends a running timer**, and once the fade has ended the timer is over.
+- **Everything else leaves it running**: Next, Previous, a queue row, a new album, radio or station, the lock screen's controls, an admin's Play or Pause from the dashboard (through `togglePlayPause`, like the screen) and the volume slider.
+  - During the fade the new song keeps fading and is paused at the end, and the slider only moves the level the fade starts from.
+  - After the fade, any of those starts plays at full volume.
+  - A press that starts nothing leaves the hold as it is: a queue row that isn't there, Next at the end of a queue that doesn't repeat, and Previous with no element and no earlier song. `takeBackPlayback` runs only on the paths that start something.
+- **Pause during the fade** lets the fade run on and the timer end with it; Play in between plays on at the faded level.
+  - Pause during a fade whose song has just ended with the next still loading (read before pausing) ends it as a stop and keeps whatever is loading paused and silent (`endForPause`).
+- **Paused by hand when the time runs out**, it just ends.
+
+## End of track
+
+- It stops in `onEnded` before the queue or repeat moves on (repeat one included), staying on the finished song as the natives do.
+- A crossfade already fading the song out is left to finish, and the crossfade gain is put back to 1; no crossfade into the next song starts while it is set.
+- On the last song of a queue that doesn't repeat, the queue's Continue Listening point is cleared as when a queue ends by itself.
+
+## When it is dropped
+
+- When the player closes or a video plays, and End of track also when a station starts, since a station never ends.
+- Switching profile (from the menu, the server list or an access change sending you to the profile list) doesn't close the player, so the timer keeps counting, as on Android and Roku.
+- Signing out loads the sign-in page, which ends the player and the timer with it.
+
+## Tests
+
+- `contexts/PlayerContext.sleepTimer.test.tsx` — the provider with a stand-in element: the fade, the hold, Pause while loading, what ends a timer, the remembered minutes, and the graph (a fake `AudioContext`: the sleep gain, waking a `suspended` or `interrupted` context, podcasts and stations left out).
+- `contexts/PlayerContext.sleepTimer.betweenSongs.test.tsx` — the time running out between two songs, through the real player.
+- `components/Player/NowPlayingFullscreen.test.tsx`, `PodcastNowPlaying.test.tsx`, `RadioNowPlaying.test.tsx` — the panel, the chip and focus.
+- `components/Player/LiveRadioPlayer.podcast.test.tsx` — the mini bar's badge, the phone bar's controls and a station tuning in.
