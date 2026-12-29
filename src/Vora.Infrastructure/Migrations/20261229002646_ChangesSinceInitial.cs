@@ -801,11 +801,55 @@ ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""CanUseReleaseCalendar
             migrationBuilder.Sql(@"
 ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""CanSearchSubtitles"" boolean NOT NULL DEFAULT TRUE;
 ALTER TABLE ""AccessTemplates"" ADD COLUMN IF NOT EXISTS ""CanSearchSubtitles"" boolean NOT NULL DEFAULT TRUE;");
+
+            migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS ""WebhookConfigs"";
+CREATE TABLE IF NOT EXISTS ""ApiKeys"" (
+    ""Id"" uuid NOT NULL,
+    ""Name"" character varying(128) NOT NULL,
+    ""Prefix"" character varying(16) NOT NULL,
+    ""KeyHash"" character varying(64) NOT NULL,
+    ""Scopes"" text[] NOT NULL,
+    ""AllowedNetworks"" text[] NOT NULL,
+    ""ProfileId"" uuid NOT NULL,
+    ""CreatedAt"" timestamp with time zone NOT NULL,
+    ""ExpiresAt"" timestamp with time zone,
+    ""LastUsedAt"" timestamp with time zone,
+    ""LastUsedFrom"" character varying(45),
+    ""IsEnabled"" boolean NOT NULL DEFAULT TRUE,
+    CONSTRAINT ""PK_ApiKeys"" PRIMARY KEY (""Id""),
+    CONSTRAINT ""FK_ApiKeys_UserProfiles_ProfileId"" FOREIGN KEY (""ProfileId"") REFERENCES ""UserProfiles"" (""Id"") ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ApiKeys_KeyHash"" ON ""ApiKeys"" (""KeyHash"");
+CREATE INDEX IF NOT EXISTS ""IX_ApiKeys_ProfileId"" ON ""ApiKeys"" (""ProfileId"");
+ALTER TABLE ""ApiKeys"" ADD COLUMN IF NOT EXISTS ""IsEnabled"" boolean NOT NULL DEFAULT TRUE;
+CREATE TABLE IF NOT EXISTS ""OutgoingWebhooks"" (
+    ""Id"" uuid NOT NULL,
+    ""Name"" character varying(128) NOT NULL,
+    ""Url"" character varying(2048) NOT NULL,
+    ""Format"" character varying(32) NOT NULL,
+    ""Events"" text[] NOT NULL,
+    ""SecretCiphertext"" character varying(2048) NOT NULL,
+    ""IsEnabled"" boolean NOT NULL,
+    ""CreatedAt"" timestamp with time zone NOT NULL,
+    CONSTRAINT ""PK_OutgoingWebhooks"" PRIMARY KEY (""Id"")
+);");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS ""ApiKeys"";
+DROP TABLE IF EXISTS ""OutgoingWebhooks"";
+CREATE TABLE IF NOT EXISTS ""WebhookConfigs"" (
+    ""Id"" uuid NOT NULL,
+    ""Name"" character varying(128) NOT NULL,
+    ""PayloadUrl"" character varying(1024) NOT NULL,
+    ""SubscribedEvents"" text NOT NULL,
+    CONSTRAINT ""PK_WebhookConfigs"" PRIMARY KEY (""Id"")
+);");
+
             migrationBuilder.Sql(@"
 ALTER TABLE ""Users"" DROP COLUMN IF EXISTS ""CanSearchSubtitles"";
 ALTER TABLE ""AccessTemplates"" DROP COLUMN IF EXISTS ""CanSearchSubtitles"";");

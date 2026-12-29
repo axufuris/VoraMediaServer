@@ -108,7 +108,7 @@ public class TrackLyricsTests : IDisposable
     {
         var song = Wav("05 - Downhearted Blues.wav");
         await File.WriteAllTextAsync(Path.Combine(_root, "05 - Downhearted Blues.LRC"),
-            "[ar:Bessie Smith]\n[ti:Downhearted Blues]\n[00:12.50]Gee, but it's hard to love someone\n[00:18.00]When that someone don't love you\n");
+            "[ar:Bessie Smith]\n[ti:Downhearted Blues]\n[00:12.50]Gee, but it's hard to love someone\n[00:18.00]When that someone don't love you\n", TestContext.Current.CancellationToken);
         Track("Bessie Smith", "Various Artists", isCompilation: true, filePath: song);
 
         var lyrics = await Lyrics();

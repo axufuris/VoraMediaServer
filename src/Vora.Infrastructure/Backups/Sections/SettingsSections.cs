@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Backups;
 using Vora.Application.Webhooks;
+using Vora.Domain.Entities.Integrations;
 using Vora.Domain.Entities.Notifications;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Users;
@@ -76,13 +77,13 @@ public sealed class PluginSettingsBackupSection : EntityTableBackupSection<Plugi
     protected override DbSet<PluginSettingValue> Set(VoraDbContext db) => db.PluginSettings;
 }
 
-public sealed class WebhooksBackupSection : EntityTableBackupSection<WebhookConfig>
+public sealed class OutgoingWebhooksBackupSection : EntityTableBackupSection<OutgoingWebhook>
 {
-    public WebhooksBackupSection(VoraDbContext db) : base(db) { }
-    public override string Key => "settings.webhooks";
-    public override string DisplayName => "Webhooks";
+    public OutgoingWebhooksBackupSection(VoraDbContext db) : base(db) { }
+    public override string Key => BackupManager.OutgoingWebhooksKey;
+    public override string DisplayName => "Outgoing Webhooks";
     public override BackupSectionGroup Group => BackupSectionGroup.Settings;
-    protected override DbSet<WebhookConfig> Set(VoraDbContext db) => db.WebhookConfigs;
+    protected override DbSet<OutgoingWebhook> Set(VoraDbContext db) => db.OutgoingWebhooks;
 }
 
 public sealed partial class DataProtectionKeysBackupSection : IBackupSection

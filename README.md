@@ -974,6 +974,28 @@ already saved a value through the admin UI, you can clear it in the
 UI to let the env var take effect on the next start, or just continue
 to manage it through the UI from then on.
 
+## API keys and outgoing webhooks
+
+Scripts, dashboards and home automation can talk to Vora through a small,
+stable API under `/api/v1`: what is playing, watch history (with TMDB, TVDB
+and IMDb ids), libraries and their titles a page at a time, a show's seasons
+and episodes, title lookups and search, the key's own profile's watched state
+and Continue Watching (and marking titles watched), starting a library scan,
+stopping a stream, and making requests that follow the chosen profile's
+approval rules. Make a key in **Admin → External Connections → API Keys**,
+choose what it may do and the profile it acts as, and send it in the
+`X-Api-Key` header. A key is never an admin; a key can be paused or replaced
+from the same tab, which also downloads the OpenAPI description of the API.
+Behind a reverse proxy, a key's allowed networks are checked against the
+proxy's address unless the proxy is named in `ForwardedHeaders__KnownProxies__0`
+(or `ForwardedHeaders__KnownNetworks__0`).
+
+**Outgoing Webhooks** on the next tab post signed JSON (or a Discord
+message) when playback starts, pauses or stops, a title is watched or added, a request
+is made, approved or arrives, a recording finishes, an update is out or a
+sign-in fails. See [`docs/public-api.md`](docs/public-api.md) for the routes,
+the scopes, the events and how to check a signature.
+
 ## Poster overlays
 
 Vora can add badges to your posters and episode thumbnails: resolution
@@ -1067,6 +1089,8 @@ Project documentation lives under [`docs/`](docs/). Highlights:
   app structure and conventions
 - [`docs/database.md`](docs/database.md) — schema, migrations, vector
   extension
+- [`docs/public-api.md`](docs/public-api.md) — API keys, the `/api/v1`
+  routes and outgoing webhooks
 - [`docs/setup-guide.md`](docs/setup-guide.md) — the first-run Setup
   Guide for server admins
 - [`docs/scanning-and-tasks.md`](docs/scanning-and-tasks.md) — media

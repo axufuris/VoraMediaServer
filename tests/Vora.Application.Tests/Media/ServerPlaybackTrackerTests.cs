@@ -1,3 +1,4 @@
+using Vora.Application.Integrations;
 using Vora.Application.Media;
 
 namespace Vora.Application.Tests.Media;
@@ -157,5 +158,36 @@ public class ServerPlaybackTrackerTests
     public void GetActive_returns_empty_when_no_sessions()
     {
         new ServerPlaybackTracker().GetActive(null).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Each_play_of_a_song_has_its_own_session_id_kept_from_start_to_stop()
+    {
+        var webhooks = Substitute.For<IOutgoingWebhookPublisher>();
+        webhooks.Wants(Arg.Any<string>()).Returns(true);
+        var events = new List<(string Event, PlaybackEventData Data)>();
+        webhooks.When(w => w.Publish(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<Guid?>()))
+            .Do(call => events.Add((call.ArgAt<string>(0), call.ArgAt<PlaybackEventData>(1))));
+        var tracker = new ServerPlaybackTracker(webhooks);
+        var profileId = Guid.NewGuid();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+
+        tracker.Heartbeat(MakeBeat(profileId, first));
+        tracker.Heartbeat(MakeBeat(profileId, first));
+        tracker.Heartbeat(MakeBeat(profileId, second));
+        tracker.Stop(profileId);
+        tracker.Heartbeat(MakeBeat(profileId, second));
+
+        events.Select(e => e.Event).Should().Equal(
+            OutgoingWebhookEvents.PlaybackStarted,
+            OutgoingWebhookEvents.PlaybackStopped,
+            OutgoingWebhookEvents.PlaybackStarted,
+            OutgoingWebhookEvents.PlaybackStopped,
+            OutgoingWebhookEvents.PlaybackStarted);
+        events[0].Data.SessionId.Should().Be(events[1].Data.SessionId);
+        events[2].Data.SessionId.Should().Be(events[3].Data.SessionId);
+        events.Select(e => e.Data.SessionId).Distinct().Should().HaveCount(3);
+        events.Should().OnlyContain(e => e.Data.SessionId != profileId && e.Data.ProfileId == profileId);
     }
 }

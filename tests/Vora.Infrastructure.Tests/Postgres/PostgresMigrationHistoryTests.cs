@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.SmartLists;
 using Vora.Domain.Entities.Discovery;
+using Vora.Domain.Entities.Integrations;
 using Vora.Domain.Entities.Iptv;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -2841,5 +2842,45 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using var again = legacy.NewContext();
         (await again.Users.AsNoTracking().SingleAsync(u => u.Id == userId, cancellationToken)).CanSearchSubtitles.Should().BeFalse();
         (await again.AccessTemplates.AsNoTracking().SingleAsync(t => t.Id == templateId, cancellationToken)).CanSearchSubtitles.Should().BeFalse();
+    }
+    [Fact]
+    public async Task A_database_with_the_subtitle_switch_gets_api_keys_and_outgoing_webhooks_and_loses_the_old_webhook_table()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var legacy = new LegacyDatabase();
+        var userId = Guid.NewGuid();
+        var profileId = Guid.NewGuid();
+        await legacy.BuildSubtitleSwitchStateAsync(async db =>
+        {
+            db.Users.Add(new User { Id = userId, Email = "sam@example.test", DisplayName = "Sam" });
+            db.Add(new UserProfile { Id = profileId, Name = "Sam", UserId = userId });
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        await using (var before = legacy.NewContext())
+        {
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
+            (await TablesAsync(before, cancellationToken)).Should().Contain("WebhookConfigs").And.NotContain("ApiKeys").And.NotContain("OutgoingWebhooks");
+        }
+
+        await legacy.MigrateAsync(cancellationToken);
+
+        await using (var after = legacy.NewContext())
+        {
+            (await TablesAsync(after, cancellationToken)).Should().Contain("ApiKeys").And.Contain("OutgoingWebhooks").And.NotContain("WebhookConfigs");
+            after.ApiKeys.Add(new ApiKey { Name = "Dashboard", Prefix = "vora_1234567", KeyHash = new string('a', 64), Scopes = ["activity:read"], ProfileId = profileId });
+            after.OutgoingWebhooks.Add(new OutgoingWebhook { Name = "Discord", Url = "https://example.test/discord", Format = OutgoingWebhookFormat.Discord, Events = ["playback.started"], SecretCiphertext = "sealed" });
+            await after.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var again = legacy.NewContext())
+        {
+            (await again.ApiKeys.AsNoTracking().SingleAsync(cancellationToken)).Scopes.Should().Equal("activity:read");
+            (await again.Database.SqlQueryRaw<string>("SELECT column_default AS \"Value\" FROM information_schema.columns WHERE table_name = 'ApiKeys' AND column_name = 'IsEnabled'").SingleAsync(cancellationToken)).Should().Be("true");
+            (await again.OutgoingWebhooks.AsNoTracking().SingleAsync(cancellationToken)).Format.Should().Be(OutgoingWebhookFormat.Discord);
+            await again.Database.ExecuteSqlRawAsync("DELETE FROM \"UserProfiles\" WHERE \"Id\" = {0}", [profileId], cancellationToken);
+            (await again.ApiKeys.AsNoTracking().CountAsync(cancellationToken)).Should().Be(0);
+        }
     }
 }

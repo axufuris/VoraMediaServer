@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Breadcrumb from './Breadcrumb';
 
@@ -24,12 +24,21 @@ describe('the admin breadcrumb for External Connections', () => {
         expect(trail.queryByRole('link', { name: 'Request Servers' })).not.toBeInTheDocument();
     });
 
-    it('ends on Webhooks on the Webhooks tab', () => {
+    it('ends on Incoming Webhooks on the Webhooks tab', () => {
         renderAt('/admin/external-connections/webhooks');
 
         const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
         expect(trail.getByRole('link', { name: 'External Connections' })).toBeInTheDocument();
-        expect(trail.getByText('Webhooks')).toBeInTheDocument();
+        expect(trail.getByText('Incoming Webhooks')).toBeInTheDocument();
+    });
+
+    it('ends on Outgoing Webhooks and API Keys on their tabs', () => {
+        renderAt('/admin/external-connections/outgoing-webhooks');
+        expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Outgoing Webhooks')).toBeInTheDocument();
+        cleanup();
+
+        renderAt('/admin/external-connections/api-keys');
+        expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('API Keys')).toBeInTheDocument();
     });
 
     it('leaves the server out of the trail on the multi-server form', () => {
@@ -37,7 +46,7 @@ describe('the admin breadcrumb for External Connections', () => {
 
         const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
         expect(trail.getByRole('link', { name: 'External Connections' })).toHaveAttribute('href', '/admin/server/s1/external-connections');
-        expect(trail.getByText('Webhooks')).toBeInTheDocument();
+        expect(trail.getByText('Incoming Webhooks')).toBeInTheDocument();
         expect(trail.queryByText('S1')).not.toBeInTheDocument();
     });
 });

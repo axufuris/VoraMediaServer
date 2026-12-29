@@ -3,6 +3,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Iptv.ViewModels;
 using Vora.Application.LibraryMigration.ViewModels;
 using Vora.Application.Logging.ViewModels;
+using Vora.Application.Streaming;
 
 namespace Vora.Api.Hubs;
 
@@ -22,6 +23,12 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
 
     public Task NotifyUserMediaStateUpdatedAsync(Guid profileId) =>
         hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("UserMediaStateUpdated", profileId.ToString());
+
+    public Task NotifyStreamCommandAsync(Guid accountId, Guid? profileId, StreamCommandMessage command) =>
+        (profileId is { } profile
+            ? hubContext.Clients.Group(VoraHub.ProfileGroupName(profile))
+            : hubContext.Clients.Group(VoraHub.UserGroupName(accountId)))
+        .SendAsync("StreamCommandReceived", command);
 
     public Task NotifyMediaAnalysisUpdatedAsync(Guid mediaItemId) =>
         hubContext.Clients.All.SendAsync("MediaAnalysisUpdated", mediaItemId);
