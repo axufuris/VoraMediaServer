@@ -2705,6 +2705,7 @@ public partial class MediaRepository : IMediaRepository
         var shows = mediaTypesWithTemplates.Contains("TvShow");
         var seasons = mediaTypesWithTemplates.Contains("Season");
         var episodes = mediaTypesWithTemplates.Contains("Episode");
+        if (movies && shows && seasons && episodes) return;
 
         await _context.MediaItems
             .Where(m => m.LibraryId == libraryId && m.LastOverlayGeneratedAt != null
@@ -2734,13 +2735,19 @@ public partial class MediaRepository : IMediaRepository
     private static DateTime AsUtc(DateTime value) =>
         value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
-    public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion) =>
-        _context.MediaItems
+    public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion)
+    {
+        var drawing = OverlayLayoutVersions.DrawingOf(currentLayoutVersion);
+
+        return _context.MediaItems
             .AsNoTracking()
             .AnyAsync(m => m.LastOverlayGeneratedAt != null && m.MissingSince == null
-                && m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
-                && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker)
-                && (m.OverlayLayoutVersion == null || (m.OverlayLayoutVersion != currentLayoutVersion && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion)));
+                && (m.OverlayLayoutVersion == null || (m.OverlayLayoutVersion != currentLayoutVersion && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion))
+                && ((m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                        && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker))
+                    || m.OverlayLayoutVersion == null
+                    || (m.OverlayLayoutVersion < OverlayLayoutVersions.TagRulesPerDrawing ? m.OverlayLayoutVersion : m.OverlayLayoutVersion / OverlayLayoutVersions.TagRulesPerDrawing) != drawing));
+    }
 
     public async Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId)
     {
@@ -2756,6 +2763,16 @@ public partial class MediaRepository : IMediaRepository
 
         return await query.AnyAsync();
     }
+
+    public async Task<string[]> GetArtworkAddressesAsync(IReadOnlyCollection<Guid> mediaItemIds) =>
+        (await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => mediaItemIds.Contains(m.Id))
+            .Select(m => new { m.PosterUrl, m.BackgroundUrl })
+            .ToListAsync())
+        .SelectMany(m => new[] { m.PosterUrl, m.BackgroundUrl })
+        .OfType<string>()
+        .ToArray();
 
     public async Task<HashSet<string>> GetReferencedOverlayFileNamesAsync()
     {

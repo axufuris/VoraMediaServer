@@ -15,15 +15,18 @@ public static class ProviderImageAddress
             ? first == second
             : string.Equals(AtFullSize(first), AtFullSize(second), StringComparison.Ordinal);
 
-    public static bool Larger(string candidate, string current) => Width(candidate) > Width(current);
+    public static bool Larger(string candidate, string current) =>
+        IsFullSize(candidate) ? !IsFullSize(current) : !IsFullSize(current) && Width(candidate) > Width(current);
 
-    private static int Width(string url) =>
+    private static bool IsFullSize(string url) =>
+        string.Equals(SizeSegment(url), TmdbFullSize, StringComparison.OrdinalIgnoreCase);
+
+    private static int? Width(string url) =>
         SizeSegment(url) switch
         {
             null => 0,
-            var size when string.Equals(size, TmdbFullSize, StringComparison.OrdinalIgnoreCase) => int.MaxValue,
-            var size when size.Length > 1 && int.TryParse(size.AsSpan(1), out var pixels) => pixels,
-            _ => 0
+            var size when size.Length > 1 && (size[0] == 'w' || size[0] == 'W') && int.TryParse(size.AsSpan(1), out var pixels) => pixels,
+            _ => null
         };
 
     private static string? SizeSegment(string url)

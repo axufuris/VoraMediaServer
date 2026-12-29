@@ -20,6 +20,7 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
     private static readonly DateTime Drawn = new(2026, 11, 1, 8, 0, 0, DateTimeKind.Utc);
     private const string Original = "https://image.tmdb.org/t/p/w500/heat.jpg";
     private const int OlderLayout = 7;
+    private const int OlderTagRules = 1200;
     private const int Current = 1201;
 
     private async Task<MediaLibrary> FreshLibraryAsync(CancellationToken cancellationToken, params OverlayTemplate[] templates)
@@ -78,7 +79,7 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         var cancellationToken = TestContext.Current.CancellationToken;
         var library = await FreshLibraryAsync(cancellationToken);
         var address = OverlayAddress.Prefix + fileName;
-        var stamped = await MovieAsync(library, address, Drawn, OlderLayout, cancellationToken);
+        var stamped = await MovieAsync(library, address, Drawn, OlderTagRules, cancellationToken);
         var unstamped = await MovieAsync(library, address, null, OlderLayout, cancellationToken);
 
         (await UseAsync(r => r.AnyItemHasOverlayAppliedAsync(library.Id))).Should().Be(isOverlay);
@@ -94,7 +95,7 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
     }
 
     [Fact]
-    public async Task A_stamped_plain_poster_from_an_older_layout_never_asks_for_a_redraw_and_a_pass_clears_its_stamp()
+    public async Task A_stamped_plain_poster_from_an_older_drawing_asks_for_one_pass_and_the_pass_clears_its_stamp()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -103,13 +104,62 @@ public class PostgresOverlayAddressTests(PostgresDatabase database) : IClassFixt
         var plain = await MovieAsync(library, Original, Drawn, OlderLayout, cancellationToken);
         var beforeLayouts = await MovieAsync(library, Original, Drawn, null, cancellationToken);
 
-        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeTrue();
 
         await RunPassAsync(library, cancellationToken);
 
         (await RowAsync(plain.Id, cancellationToken)).Stamp.Should().BeNull();
         (await RowAsync(beforeLayouts.Id, cancellationToken)).Stamp.Should().BeNull();
         (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_stamped_plain_poster_from_older_tag_rules_of_the_same_drawing_does_not_ask_for_a_redraw()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken);
+        await MovieAsync(library, Original, Drawn, OlderTagRules, cancellationToken);
+        await MovieAsync(library, Original, Drawn, 12, cancellationToken);
+
+        (await UseAsync(r => r.AnyOverlayFromAnotherLayoutAsync(Current))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Stored_artwork_addresses_are_read_for_the_titles_named()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken);
+        var overlay = $"{OverlayAddress.Prefix}{Guid.NewGuid():N}_overlay_1.jpg";
+        var named = await MovieAsync(library, overlay, Drawn, Current, cancellationToken);
+        var withoutPoster = await MovieAsync(library, null, null, null, cancellationToken);
+        await MovieAsync(library, Original, null, null, cancellationToken);
+
+        (await UseAsync(r => r.GetArtworkAddressesAsync([named.Id, withoutPoster.Id]))).Should().BeEquivalentTo([overlay]);
+    }
+
+    [Fact]
+    public async Task Stored_provider_posters_are_read_without_uploads_backdrops_or_other_titles()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var library = await FreshLibraryAsync(cancellationToken);
+        var named = await MovieAsync(library, Original, null, null, cancellationToken);
+        var other = await MovieAsync(library, Original, null, null, cancellationToken);
+        await using (var db = database.NewContext())
+        {
+            db.AddRange(
+                new MediaArtwork { MediaItemId = named.Id, Url = "https://artworks.thetvdb.com/poster.jpg", Kind = ArtworkKind.Poster, ProviderId = "tvdb_artwork" },
+                new MediaArtwork { MediaItemId = named.Id, Url = "https://artworks.thetvdb.com/backdrop.jpg", Kind = ArtworkKind.Backdrop, ProviderId = "tvdb_artwork" },
+                new MediaArtwork { MediaItemId = named.Id, Url = "/api/artwork/custom/upload.jpg", Kind = ArtworkKind.Poster, ProviderId = "upload", IsUserUploaded = true },
+                new MediaArtwork { MediaItemId = other.Id, Url = "https://artworks.thetvdb.com/other.jpg", Kind = ArtworkKind.Poster, ProviderId = "tvdb_artwork" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await using var read = database.NewContext();
+        (await new MediaArtworkRepository(read).GetProviderPosterUrlsAsync([named.Id]))
+            .Should().Equal((named.Id, "https://artworks.thetvdb.com/poster.jpg"));
     }
 
     [Fact]

@@ -17,10 +17,4 @@ public static class OverlayAddress
             .Where(url => Is(url))
             .OfType<string>()
             .ToHashSet(StringComparer.Ordinal);
-
-    public static IReadOnlyList<string> NoLongerOn(IReadOnlySet<string> before, MediaItem item)
-    {
-        var after = On(item);
-        return before.Where(url => !after.Contains(url)).ToList();
-    }
 }

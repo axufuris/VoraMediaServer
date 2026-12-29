@@ -461,13 +461,15 @@ public class MetadataManager : IMetadataManager
 
         var textFetch = await _fetchService.GetTextMetadataAsync(item);
 
-        if (textFetch.Metadata != null)
+        if (textFetch.Metadata is { } metadata)
         {
             var seasonsWithoutVideos = item is TvShow fetchedShow ? SeasonsToAskForVideos(fetchedShow, forceOverride) : [];
-            var drawnBeforeText = OverlayAddress.On(item);
-            await _mappingService.ApplyTextMetadataAsync(item, textFetch.Metadata, forceOverride, textFetch.ProviderId, textFetch.ProviderName);
-            await TryResolveMovieTvdbIdAsync(item, forceOverride);
-            await SaveDroppingReplacedOverlaysAsync(item, drawnBeforeText);
+            await SaveDroppingReplacedOverlaysAsync(item, async () =>
+            {
+                await _mappingService.ApplyTextMetadataAsync(item, metadata, forceOverride, textFetch.ProviderId, textFetch.ProviderName);
+                await TryResolveMovieTvdbIdAsync(item, forceOverride);
+                return true;
+            });
             await RefreshSeasonVideosAsync(seasonsWithoutVideos);
             await ResolveRequestForAsync(item);
         }
@@ -477,34 +479,63 @@ public class MetadataManager : IMetadataManager
             await _repository.UpdateMediaItemAsync(season);
         }
 
-        var drawnBeforeSecondary = OverlayAddress.On(item);
-        var updatedSecondary = false;
         if (item is Episode)
         {
-            var ratingsInMetadata = _fetchService.GetRatingsInMetadata(item, textFetch.Metadata, textFetch.ProviderId);
-            var artwork = await _fetchService.GetArtworkAsync(item);
-            updatedSecondary = await _mappingService.ApplySecondaryDataAsync(item, ratingsInMetadata, artwork, forceOverride);
+            await SaveDroppingReplacedOverlaysAsync(item, async () =>
+            {
+                var ratingsInMetadata = _fetchService.GetRatingsInMetadata(item, textFetch.Metadata, textFetch.ProviderId);
+                var artwork = await _fetchService.GetArtworkAsync(item);
+                return await _mappingService.ApplySecondaryDataAsync(item, ratingsInMetadata, artwork, forceOverride);
+            });
         }
         else if (withRatingsAndArtwork)
         {
-            var secondaryFetch = await _fetchService.GetSecondaryDataAsync(item, forceOverride);
-            updatedSecondary = await _mappingService.ApplySecondaryDataAsync(item, secondaryFetch.Ratings, secondaryFetch.Artwork, forceOverride);
-        }
-
-        if (updatedSecondary)
-        {
-            await SaveDroppingReplacedOverlaysAsync(item, drawnBeforeSecondary);
+            await SaveDroppingReplacedOverlaysAsync(item, async () =>
+            {
+                var secondaryFetch = await _fetchService.GetSecondaryDataAsync(item, forceOverride);
+                return await _mappingService.ApplySecondaryDataAsync(item, secondaryFetch.Ratings, secondaryFetch.Artwork, forceOverride);
+            });
         }
 
         if (notify) await NotifyItemAndParentsAsync(item);
     }
 
-    private async Task SaveDroppingReplacedOverlaysAsync(MediaItem item, IReadOnlySet<string> drawnBefore)
+    private async Task SaveDroppingReplacedOverlaysAsync(MediaItem item, Func<Task<bool>> changeAsync)
     {
-        await _repository.UpdateMediaItemAsync(item);
+        var drawnBefore = OverlayAddress.On(item);
+        var saved = false;
+        try
+        {
+            if (await changeAsync()) await _repository.UpdateMediaItemAsync(item);
+            saved = true;
+        }
+        finally
+        {
+            await DropReplacedOverlaysAsync(item, drawnBefore, saved);
+        }
+    }
 
-        var replaced = OverlayAddress.NoLongerOn(drawnBefore, item);
+    private async Task DropReplacedOverlaysAsync(MediaItem item, IReadOnlySet<string> drawnBefore, bool saved)
+    {
+        if (drawnBefore.Count == 0) return;
+
+        var stillShown = saved ? OverlayAddress.On(item) : await StoredArtworkAddressesAsync(item, drawnBefore);
+        var replaced = drawnBefore.Where(url => !stillShown.Contains(url)).ToList();
         if (replaced.Count > 0) _overlaySweep.SweepPhysicalOverlays(replaced);
+    }
+
+    private async Task<IReadOnlySet<string>> StoredArtworkAddressesAsync(MediaItem item, IReadOnlySet<string> drawnBefore)
+    {
+        try
+        {
+            List<Guid> ids = item is TvShow show ? [item.Id, .. show.Seasons.Select(season => season.Id)] : [item.Id];
+            return (await _repository.GetArtworkAddressesAsync(ids)).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't read back the saved posters of {MediaItemId}; the overlays they replaced are left to the orphan sweep.", item.Id);
+            return drawnBefore;
+        }
     }
 
     private static List<Guid> SeasonsToAskForVideos(TvShow show, bool forceOverride) =>
@@ -557,12 +588,7 @@ public class MetadataManager : IMetadataManager
 
         var artworkEntities = await _fetchService.GetArtworkAsync(item);
 
-        var drawnBefore = OverlayAddress.On(item);
-        var updated = await _mappingService.ApplyArtworkAsync(item, artworkEntities, forceOverride);
-        if (updated)
-        {
-            await SaveDroppingReplacedOverlaysAsync(item, drawnBefore);
-        }
+        await SaveDroppingReplacedOverlaysAsync(item, () => _mappingService.ApplyArtworkAsync(item, artworkEntities, forceOverride));
 
         await NotifyItemAndParentsAsync(item);
     }

@@ -224,7 +224,7 @@ public class MediaManager : IMediaManager
         if (item == null) throw new InvalidOperationException("Media item not found.");
 
         ApplyPosterChange(item, request.PosterUrl);
-        ApplyBackgroundChange(item, request.BackgroundUrl);
+        if (request.BackgroundUrl != await ShownBackgroundAsync(item)) ApplyBackgroundChange(item, request.BackgroundUrl);
         ApplyLogoChange(item, request.LogoUrl);
 
         item.Title = request.Title;
@@ -376,6 +376,11 @@ public class MediaManager : IMediaManager
         item.LogoUrl = newLogoUrl;
     }
 
+    private async Task<string?> ShownBackgroundAsync(MediaItem item) =>
+        item.BackgroundUrl ?? (item is Episode
+            ? await _repository.GetProjectedAsync(item.Id, m => ((Episode)m).Season.TvShow.BackgroundUrl)
+            : null);
+
     private void ApplyBackgroundChange(MediaItem item, string? newBackgroundUrl)
     {
         if (string.IsNullOrEmpty(newBackgroundUrl) || newBackgroundUrl == item.BackgroundUrl) return;
@@ -385,6 +390,7 @@ public class MediaManager : IMediaManager
             CleanupOrphanedOverlay(item);
             _artworkThumbnails.RemoveThumbnailsForSource(item.PosterUrl);
             item.OriginalPosterUrl = newBackgroundUrl;
+            item.PosterUrl = newBackgroundUrl;
             item.LastOverlayGeneratedAt = null;
         }
         _artworkThumbnails.RemoveThumbnailsForSource(item.BackgroundUrl);

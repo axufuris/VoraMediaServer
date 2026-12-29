@@ -30,6 +30,10 @@ public class ProviderImageAddressTests
     [InlineData("https://image.tmdb.org/t/p/w1280/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", true)]
     [InlineData("https://image.tmdb.org/t/p/w500/a.jpg", "https://image.tmdb.org/t/p/original/a.jpg", false)]
     [InlineData("https://image.tmdb.org/t/p/w500/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", false)]
+    [InlineData("https://image.tmdb.org/t/p/original/a.jpg", "https://image.tmdb.org/t/p/h632/a.jpg", true)]
+    [InlineData("https://image.tmdb.org/t/p/h632/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", false)]
+    [InlineData("https://image.tmdb.org/t/p/w780/a.jpg", "https://image.tmdb.org/t/p/h632/a.jpg", false)]
+    [InlineData("https://image.tmdb.org/t/p/h632/a.jpg", "https://image.tmdb.org/t/p/original/a.jpg", false)]
     public void Only_a_bigger_size_is_larger(string candidate, string current, bool larger)
     {
         ProviderImageAddress.Larger(candidate, current).Should().Be(larger);

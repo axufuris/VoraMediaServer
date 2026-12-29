@@ -167,13 +167,11 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
     private const string CacheKeyVersion = "v12-seasons-borrow-show-ratings";
     private const int TagRulesVersion = 1;
 
-    // The drawing version is CacheKeyVersion's leading "vN", so a single bump (which
-    // authors already do when the compositing output changes) both busts the cached
-    // files and redraws every overlaid item once via the regen gate. TagRulesVersion
-    // is added beneath it (OverlayLayoutVersions) for a change to which titles get the
-    // Multi-Audio tag, which only revisits posters whose template draws that tag.
     public int LayoutVersion => OverlayLayoutVersions.Of(DrawingVersion, TagRulesVersion);
 
+    // Derived from CacheKeyVersion's leading "vN" so a single bump (which authors
+    // already do when the compositing output changes) both busts the cached files
+    // and forces every already-overlaid item to re-generate once via the regen gate.
     private static int DrawingVersion => int.TryParse(
         new string(CacheKeyVersion.SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).ToArray()),
         out var v) ? v : 1;

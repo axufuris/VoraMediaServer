@@ -164,6 +164,7 @@ public interface IMediaRepository
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);
     Task<HashSet<string>> GetReferencedOverlayFileNamesAsync();
+    Task<string[]> GetArtworkAddressesAsync(IReadOnlyCollection<Guid> mediaItemIds);
     Task<string?> GetParentContentRatingAsync(Guid mediaItemId);
 
     // The ratings an item's poster overlay draws; null for an unknown item. A

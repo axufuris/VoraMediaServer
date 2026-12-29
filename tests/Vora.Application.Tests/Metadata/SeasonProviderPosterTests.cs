@@ -19,8 +19,11 @@ public sealed class SeasonProviderPosterTests : IDisposable
     private const string PosterB = "https://image.tmdb.org/t/p/w500/b.jpg";
     private const string PosterAFullSize = "https://image.tmdb.org/t/p/original/a.jpg";
     private const string TopVoted = "https://image.tmdb.org/t/p/original/top.jpg";
+    private const string TvdbPick = "https://artworks.thetvdb.com/banners/seasons/1.jpg";
+    private const string OtherShowPoster = "https://image.tmdb.org/t/p/w500/other.jpg";
 
     private readonly string _artwork = Path.Combine(Path.GetTempPath(), "vora-season-poster-" + Guid.NewGuid().ToString("N"));
+    private readonly Dictionary<Guid, List<MediaArtwork>> _storedArtwork = [];
     private readonly MetadataMappingService _mapper;
 
     public SeasonProviderPosterTests()
@@ -28,7 +31,14 @@ public sealed class SeasonProviderPosterTests : IDisposable
         Directory.CreateDirectory(_artwork);
         var pluginSettings = Substitute.For<IPluginSettingsProvider>();
         pluginSettings.GetMetadataLanguageAsync().Returns("eng");
-        _mapper = new MetadataMappingService(Substitute.For<IMediaRepository>(), Substitute.For<IMediaArtworkRepository>(), Substitute.For<IActorRepository>(), Substitute.For<ICollectionRepository>(),
+        var artworkRows = Substitute.For<IMediaArtworkRepository>();
+        artworkRows.When(r => r.ReplaceProviderMediaArtworkAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<MediaArtwork>>()))
+            .Do(call => _storedArtwork[call.Arg<Guid>()] = call.Arg<IEnumerable<MediaArtwork>>().ToList());
+        artworkRows.GetProviderPosterUrlsAsync(Arg.Any<IReadOnlyCollection<Guid>>())
+            .Returns(call => call.Arg<IReadOnlyCollection<Guid>>()
+                .SelectMany(id => _storedArtwork.GetValueOrDefault(id, []).Where(a => a.Kind == ArtworkKind.Poster).Select(a => (id, a.Url)))
+                .ToArray());
+        _mapper = new MetadataMappingService(Substitute.For<IMediaRepository>(), artworkRows, Substitute.For<IActorRepository>(), Substitute.For<ICollectionRepository>(),
             Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), pluginSettings, Substitute.For<IMetadataFetchService>());
     }
 
@@ -43,12 +53,15 @@ public sealed class SeasonProviderPosterTests : IDisposable
         return (show, season);
     }
 
-    private Task RefreshAsync(TvShow show, string? seasonPoster) =>
+    private Task RefreshAsync(TvShow show, string? seasonPoster, bool forceOverride = false) =>
+        RefreshAsync(show, forceOverride, seasonPoster);
+
+    private Task RefreshAsync(TvShow show, bool forceOverride, params string?[] seasonPosters) =>
         _mapper.ApplyTextMetadataAsync(show, new MetadataResult
         {
             Title = "Show",
-            Seasons = [new SeasonResult { Id = 11, SeasonNumber = 1, PosterUrl = seasonPoster }]
-        }, false, "tmdb_metadata", "TMDB");
+            Seasons = seasonPosters.Select((poster, index) => new SeasonResult { Id = 11 + index, SeasonNumber = index + 1, PosterUrl = poster }).ToList()
+        }, forceOverride, "tmdb_metadata", "TMDB");
 
     private string OverlayFile(Season season)
     {
@@ -214,15 +227,120 @@ public sealed class SeasonProviderPosterTests : IDisposable
     }
 
     [Fact]
-    public async Task A_season_left_with_a_plain_poster_beside_its_original_is_put_back_on_its_original()
+    public async Task A_season_left_with_a_plain_poster_beside_a_stale_original_takes_the_providers_poster_as_its_original()
     {
         var (show, season) = ShowWithSeason(PosterB, PosterA);
         season.LastOverlayGeneratedAt = Drawn;
 
+        await RefreshAsync(show, TopVoted);
+
+        season.PosterUrl.Should().Be(TopVoted);
+        season.OriginalPosterUrl.Should().Be(TopVoted);
+        season.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_season_left_with_a_plain_poster_beside_a_stale_original_keeps_that_poster_when_the_provider_has_none()
+    {
+        var (show, season) = ShowWithSeason(PosterB, PosterA);
+        season.LastOverlayGeneratedAt = Drawn;
+
+        await RefreshAsync(show, null);
+
+        season.PosterUrl.Should().Be(PosterB);
+        season.OriginalPosterUrl.Should().Be(PosterB);
+        season.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_routine_refresh_follows_a_new_tmdb_season_poster()
+    {
+        var (show, season) = ShowWithSeason(null, PosterA);
+        var overlay = OverlayFile(season);
+        season.PosterUrl = overlay;
+        season.LastOverlayGeneratedAt = Drawn;
+
         await RefreshAsync(show, PosterB);
 
-        season.PosterUrl.Should().Be(PosterA);
-        season.OriginalPosterUrl.Should().Be(PosterA);
+        season.PosterUrl.Should().Be(PosterB);
+        season.OriginalPosterUrl.Should().Be(PosterB);
         season.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_forced_refresh_takes_the_new_tmdb_poster_over_the_seasons_artwork_pick()
+    {
+        var (show, season) = ShowWithSeason(null, null);
+        await RefreshAsync(show, PosterA);
+        await ArtworkStepAsync(season, TvdbPick);
+        season.PosterUrl = OverlayFile(season);
+        season.LastOverlayGeneratedAt = Drawn;
+
+        await RefreshAsync(show, PosterB, forceOverride: true);
+
+        season.PosterUrl.Should().Be(PosterB);
+        season.OriginalPosterUrl.Should().Be(PosterB);
+        season.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_tvdb_season_pick_is_kept_on_a_routine_refresh_and_replaced_on_fix_match()
+    {
+        var (show, season) = ShowWithSeason(null, null);
+        await RefreshAsync(show, PosterA);
+        await ArtworkStepAsync(season, TvdbPick);
+        season.PosterUrl.Should().Be(TvdbPick);
+
+        await RefreshAsync(show, PosterA);
+
+        season.PosterUrl.Should().Be(TvdbPick);
+        season.OriginalPosterUrl.Should().Be(TvdbPick);
+
+        await RefreshAsync(show, OtherShowPoster, forceOverride: true);
+
+        season.PosterUrl.Should().Be(OtherShowPoster);
+        season.OriginalPosterUrl.Should().Be(OtherShowPoster);
+    }
+
+    [Fact]
+    public async Task A_season_left_on_a_plain_poster_beside_its_artwork_pick_is_put_back_on_the_pick()
+    {
+        var (show, season) = ShowWithSeason(null, null);
+        await RefreshAsync(show, PosterA);
+        await ArtworkStepAsync(season, TvdbPick);
+        season.PosterUrl = PosterA;
+        season.LastOverlayGeneratedAt = Drawn;
+
+        await RefreshAsync(show, PosterA);
+
+        season.PosterUrl.Should().Be(TvdbPick);
+        season.OriginalPosterUrl.Should().Be(TvdbPick);
+        season.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Fixing_the_match_gives_every_season_the_new_shows_poster()
+    {
+        var library = new MediaLibrary { Name = "TV" };
+        var show = new TvShow { Title = "Show", Library = library };
+        var picked = new Season { Title = "Season 1", SeasonNumber = 1, TvShow = show, Library = library };
+        var followed = new Season { Title = "Season 2", SeasonNumber = 2, TvShow = show, Library = library };
+        show.Seasons.Add(picked);
+        show.Seasons.Add(followed);
+        await RefreshAsync(show, false, PosterA, PosterB);
+        await ArtworkStepAsync(picked, TvdbPick);
+        foreach (var season in show.Seasons)
+        {
+            season.PosterUrl = OverlayFile(season);
+            season.LastOverlayGeneratedAt = Drawn;
+        }
+
+        await RefreshAsync(show, true, OtherShowPoster, TopVoted);
+
+        picked.PosterUrl.Should().Be(OtherShowPoster);
+        picked.OriginalPosterUrl.Should().Be(OtherShowPoster);
+        followed.PosterUrl.Should().Be(TopVoted);
+        followed.OriginalPosterUrl.Should().Be(TopVoted);
+        show.Seasons.Should().OnlyContain(season => season.LastOverlayGeneratedAt == null);
     }
 }

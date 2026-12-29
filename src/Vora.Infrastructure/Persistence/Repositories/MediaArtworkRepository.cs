@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Vora.Application.Artwork;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
@@ -51,6 +52,15 @@ public class MediaArtworkRepository(VoraDbContext context) : IMediaArtworkReposi
             .Select(a => a.Url)
             .ToListAsync())
         .ToHashSet(StringComparer.Ordinal);
+
+    public async Task<(Guid MediaItemId, string Url)[]> GetProviderPosterUrlsAsync(IReadOnlyCollection<Guid> mediaItemIds) =>
+        (await context.Set<MediaArtwork>()
+            .AsNoTracking()
+            .Where(a => mediaItemIds.Contains(a.MediaItemId) && !a.IsUserUploaded && a.Kind == ArtworkKind.Poster)
+            .Select(a => new { a.MediaItemId, a.Url })
+            .ToListAsync())
+        .Select(a => (a.MediaItemId, a.Url))
+        .ToArray();
 
     public async Task AddMediaArtworkAsync(MediaArtwork artwork)
     {

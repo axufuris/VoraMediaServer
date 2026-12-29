@@ -601,6 +601,7 @@ public class MetadataMappingService : IMetadataMappingService
         if (!metadata.Seasons.Any()) return;
 
         var existingSeasonDict = tvItem.Seasons.ToDictionary(s => s.SeasonNumber);
+        var artworkPicks = forceOverride ? new HashSet<(Guid, string)>() : await SeasonArtworkPicksAsync(tvItem);
 
         foreach (var parsedSeason in metadata.Seasons)
         {
@@ -617,7 +618,11 @@ public class MetadataMappingService : IMetadataMappingService
                 if (!season.IsLocked(nameof(season.SortTitle)) || forceOverride) season.SortTitle = seasonName;
                 if (!season.IsLocked(nameof(season.Overview)) || forceOverride) season.Overview = parsedSeason.Overview;
                 var keepsLocalPoster = tvItem.Library?.PreferLocalArtwork == true && LocalArtworkAddress.Is(season.OriginalPosterUrl);
-                if (!keepsLocalPoster && (!season.IsLocked(nameof(season.PosterUrl)) || forceOverride)) ApplySeasonProviderPoster(season, parsedSeason.PosterUrl);
+                if (!keepsLocalPoster && (!season.IsLocked(nameof(season.PosterUrl)) || forceOverride))
+                {
+                    if (season.OriginalPosterUrl is { } original && artworkPicks.Contains((season.Id, original))) KeepSeasonArtworkPick(season);
+                    else ApplySeasonProviderPoster(season, parsedSeason.PosterUrl);
+                }
                 if (!season.IsLocked(nameof(season.ReleaseDate)) || forceOverride) season.ReleaseDate = parsedSeason.AirDate;
                 if (!season.IsLocked(nameof(season.EpisodeCount)) || forceOverride) season.EpisodeCount = parsedSeason.EpisodeCount;
                 if (!season.IsLocked(nameof(season.VoteAverage)) || forceOverride) season.VoteAverage = parsedSeason.VoteAverage;
@@ -633,19 +638,37 @@ public class MetadataMappingService : IMetadataMappingService
         }
     }
 
-    private static void ApplySeasonProviderPoster(Season season, string? posterUrl)
+    private async Task<HashSet<(Guid, string)>> SeasonArtworkPicksAsync(TvShow show)
     {
-        if (string.IsNullOrEmpty(season.OriginalPosterUrl))
-        {
-            ApplyProviderPoster(season, posterUrl);
-            return;
-        }
+        var seasonIds = show.Seasons.Where(s => !string.IsNullOrEmpty(s.OriginalPosterUrl)).Select(s => s.Id).ToList();
+        return seasonIds.Count == 0 ? [] : (await _artworkRepository.GetProviderPosterUrlsAsync(seasonIds)).ToHashSet();
+    }
 
+    private static void KeepSeasonArtworkPick(Season season)
+    {
         if (OverlayAddress.Is(season.PosterUrl) || season.PosterUrl == season.OriginalPosterUrl) return;
 
         season.PosterUrl = season.OriginalPosterUrl;
         season.LastOverlayGeneratedAt = null;
     }
+
+    private static void ApplySeasonProviderPoster(Season season, string? posterUrl)
+    {
+        if (!HasPlainPosterBesideItsOriginal(season))
+        {
+            ApplyProviderPoster(season, posterUrl);
+            return;
+        }
+
+        var current = posterUrl ?? season.PosterUrl;
+        season.OriginalPosterUrl = current;
+        season.PosterUrl = current;
+        season.LastOverlayGeneratedAt = null;
+    }
+
+    private static bool HasPlainPosterBesideItsOriginal(Season season) =>
+        !string.IsNullOrEmpty(season.OriginalPosterUrl) && !string.IsNullOrEmpty(season.PosterUrl)
+        && !OverlayAddress.Is(season.PosterUrl) && season.PosterUrl != season.OriginalPosterUrl;
 
     private static bool ApplyProviderPoster(MediaItem item, string? posterUrl)
     {

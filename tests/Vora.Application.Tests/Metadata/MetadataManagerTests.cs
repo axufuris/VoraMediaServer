@@ -321,12 +321,41 @@ public class MetadataManagerTests
     [Fact]
     public async Task A_refresh_whose_save_fails_keeps_the_overlay_it_would_have_replaced()
     {
-        var (show, _) = ShowWhoseRefreshReplacesASeasonOverlay();
+        var (show, oldOverlay) = ShowWhoseRefreshReplacesASeasonOverlay();
         _media.UpdateMediaItemAsync(show).Returns(Task.FromException(new InvalidOperationException("save failed")));
+        _media.GetArtworkAddressesAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns([oldOverlay]);
 
         var refresh = () => _manager.RefreshMetadataAsync(show.Id, forceOverride: true);
 
         await refresh.Should().ThrowAsync<InvalidOperationException>();
+        _overlaySweep.DidNotReceive().SweepPhysicalOverlays(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_refresh_that_fails_after_saving_a_new_season_poster_still_drops_the_overlay_it_replaced()
+    {
+        var (show, oldOverlay) = ShowWhoseRefreshReplacesASeasonOverlay();
+        var season = show.Seasons.Single();
+        _media.UpdateMediaItemAsync(show).Returns(Task.FromException(new InvalidOperationException("save failed")));
+        _media.GetArtworkAddressesAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(show.Id) && ids.Contains(season.Id)))
+            .Returns(["https://image.tmdb.org/t/p/original/new.jpg"]);
+
+        var refresh = () => _manager.RefreshMetadataAsync(show.Id, forceOverride: true);
+
+        await refresh.Should().ThrowAsync<InvalidOperationException>();
+        _overlaySweep.Received(1).SweepPhysicalOverlays(Arg.Is<IEnumerable<string?>>(urls => urls.SequenceEqual(new[] { oldOverlay })), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_refresh_that_cannot_read_back_what_it_saved_leaves_the_overlay_for_the_orphan_sweep()
+    {
+        var (show, _) = ShowWhoseRefreshReplacesASeasonOverlay();
+        _media.UpdateMediaItemAsync(show).Returns(Task.FromException(new InvalidOperationException("save failed")));
+        _media.GetArtworkAddressesAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(Task.FromException<string[]>(new InvalidOperationException("database gone")));
+
+        var refresh = () => _manager.RefreshMetadataAsync(show.Id, forceOverride: true);
+
+        (await refresh.Should().ThrowAsync<InvalidOperationException>()).WithMessage("save failed");
         _overlaySweep.DidNotReceive().SweepPhysicalOverlays(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>());
     }
 }
