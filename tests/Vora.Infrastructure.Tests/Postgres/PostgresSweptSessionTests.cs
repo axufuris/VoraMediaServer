@@ -159,7 +159,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         var state = await StateAsync(world);
         state.Should().NotBeNull();
         state?.ResumePositionSeconds.Should().Be(1800);
-        await _webhooks.Received(1).StartedAsync(backgrounded.Id);
+        await _webhooks.Received(1).StartedAsync(backgrounded.Id, Arg.Any<DateTime?>());
         await _webhooks.Received(1).PauseChangedAsync(backgrounded.Id, true, Arg.Any<HeldPause?>(), Arg.Any<DateTime?>());
     }
 
@@ -185,7 +185,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         after.CurrentPosition.Should().Be(600);
         (await StateAsync(world)).Should().BeNull();
         await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Single() == closed.Id));
-        await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
+        await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>(), Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         after.EndedAt.Should().BeAfter(after.LastPingAt);
         after.EndedAt.Should().BeBefore(after.LastPingAt.AddSeconds(1));
         await _webhooks.Received(1).StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
-        await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
+        await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>(), Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -309,7 +309,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         back.IsPaused.Should().BeFalse();
         back.TotalPausedDuration.Should().BeInRange(11.5 * 60, 13 * 60);
         WatchProgress.WatchedSeconds(back.StartedAt, back.LastPingAt, back.TotalPausedDuration).Should().BeInRange(19.5 * 60, 20.5 * 60);
-        await _webhooks.Received(1).StartedAsync(backgrounded.Id);
+        await _webhooks.Received(1).StartedAsync(backgrounded.Id, Arg.Any<DateTime?>());
         await _webhooks.DidNotReceiveWithAnyArgs().PauseChangedAsync(default, default);
     }
 
@@ -332,7 +332,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         var back = await ReadAsync(swept.Id);
         back.EndedAt.Should().BeNull();
         back.CurrentPosition.Should().BeInRange(1800, 1803);
-        await _webhooks.Received(1).StartedAsync(swept.Id);
+        await _webhooks.Received(1).StartedAsync(swept.Id, Arg.Any<DateTime?>());
         await _webhooks.DidNotReceiveWithAnyArgs().PauseChangedAsync(default, default);
     }
 
@@ -394,7 +394,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         await PingAsync(world, playing.Id, 1800);
 
         (await ReadAsync(playing.Id)).EndedAt.Should().BeNull();
-        await _webhooks.Received(1).StartedAsync(playing.Id);
+        await _webhooks.Received(1).StartedAsync(playing.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -452,7 +452,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         after.EndedAt.Should().Be(stopped.EndedAt);
         after.CurrentPosition.Should().Be(600);
         await _webhooks.Received(1).StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
-        await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
+        await _webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>(), Arg.Any<DateTime?>());
         await notifier.Received(2).NotifyStreamCommandAsync(world.Account.Id, world.Profile.Id, Arg.Is<StreamCommandMessage>(m => m.SessionId == live.Id.ToString() && m.Command == StreamCommandManager.Stop));
     }
 
@@ -507,7 +507,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
 
         (await ReadAsync(phone.Id)).EndedAt.Should().NotBeNull();
         (await StateAsync(world))?.ResumePositionSeconds.Should().Be(3100);
-        await _webhooks.DidNotReceive().StartedAsync(phone.Id);
+        await _webhooks.DidNotReceive().StartedAsync(phone.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -526,7 +526,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         var state = await StateAsync(world);
         state?.ResumePositionSeconds.Should().Be(2400);
         state?.LastPlayedAt.Should().BeAfter(phone.LastPingAt);
-        await _webhooks.Received(1).StartedAsync(phone.Id);
+        await _webhooks.Received(1).StartedAsync(phone.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -545,7 +545,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         (await ReadAsync(forgotten.Id)).EndedAt.Should().NotBeNull();
         (await StateAsync(world)).Should().BeNull();
         (await ReadAsync(recent.Id)).EndedAt.Should().BeNull();
-        await _webhooks.DidNotReceive().StartedAsync(forgotten.Id);
+        await _webhooks.DidNotReceive().StartedAsync(forgotten.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -569,7 +569,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         after.EndedAt.Should().BeAfter(after.LastPingAt);
         after.CurrentPosition.Should().Be(600);
         (await StateAsync(world)).Should().BeNull();
-        await _webhooks.DidNotReceive().StartedAsync(swept.Id);
+        await _webhooks.DidNotReceive().StartedAsync(swept.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -586,7 +586,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
 
         (await ReadAsync(swept.Id)).EndedAt.Should().NotBeNull();
         (await StateAsync(world)).Should().BeNull();
-        await _webhooks.DidNotReceive().StartedAsync(swept.Id);
+        await _webhooks.DidNotReceive().StartedAsync(swept.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -603,7 +603,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
 
         (await ReadAsync(swept.Id)).EndedAt.Should().BeNull();
         (await StateAsync(world))?.ResumePositionSeconds.Should().Be(1800);
-        await _webhooks.Received(1).StartedAsync(swept.Id);
+        await _webhooks.Received(1).StartedAsync(swept.Id, Arg.Any<DateTime?>());
     }
 
     [Fact]
@@ -785,5 +785,153 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         untouched.EndedAt.Should().Be(untouched.LastPingAt);
         var sealedOff = await ReadAsync(recent.Id);
         sealedOff.EndedAt.Should().BeAfter(sealedOff.LastPingAt);
+    }
+
+    private async Task ShiftBackAsync(World world, Guid sessionId, TimeSpan by)
+    {
+        await using var db = database.NewContext();
+        await db.StreamSessions.Where(s => s.Id == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastPingAt, s => s.LastPingAt - by), TestContext.Current.CancellationToken);
+        await db.UserMediaStates.Where(s => s.ProfileId == world.Profile.Id && s.MediaItemId == world.Movie.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastPlayedAt, s => s.LastPlayedAt - by), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_session_brought_to_now_after_a_clock_step_that_then_goes_quiet_comes_back_on_its_next_ping(bool sweptWhileQuiet)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var stranded = world.Play(DateTime.UtcNow.AddHours(1), paused: true);
+        await AddAsync(database, stranded);
+        await SeedStateAsync(world, 600, stranded.LastPingAt);
+
+        await SweepAsync();
+        (await StateAsync(world))?.LastPlayedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        await ShiftBackAsync(world, stranded.Id, StreamManager.QuietSessionsEndAfter + TimeSpan.FromMinutes(1));
+        if (sweptWhileQuiet) await SweepAsync();
+
+        await PingAsync(world, stranded.Id, 1800);
+
+        var back = await ReadAsync(stranded.Id);
+        back.EndedAt.Should().BeNull();
+        back.CurrentPosition.Should().Be(1800);
+        (await StateAsync(world))?.ResumePositionSeconds.Should().Be(1800);
+        await _webhooks.Received(sweptWhileQuiet ? 1 : 0).StartedAsync(stranded.Id, Arg.Any<DateTime?>());
+    }
+
+    [Theory]
+    [InlineData(200, true)]
+    [InlineData(2000, false)]
+    public async Task Progress_stamped_a_moment_after_the_last_ping_by_the_version_before_this_one_does_not_keep_a_quiet_session_from_going_on(int stampedAfterMs, bool goesOn)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var phone = world.Play(DateTime.UtcNow.AddMinutes(-30), startedAt: DateTime.UtcNow.AddMinutes(-70), paused: true, position: 2400);
+        await AddAsync(database, phone);
+        await SeedStateAsync(world, 2400, phone.LastPingAt.AddMilliseconds(stampedAfterMs));
+
+        await PingAsync(world, phone.Id, 2410);
+
+        var after = await ReadAsync(phone.Id);
+        if (goesOn)
+        {
+            after.EndedAt.Should().BeNull();
+            after.CurrentPosition.Should().Be(2410);
+        }
+        else
+        {
+            after.EndedAt.Should().Be(after.LastPingAt);
+            after.CurrentPosition.Should().Be(2400);
+        }
+        await _webhooks.Received(goesOn ? 0 : 1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(phone.Id)));
+    }
+
+    [Fact]
+    public async Task A_trailer_quiet_for_longer_than_the_sweep_waits_that_no_sweep_ended_still_records_its_ping()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var trailer = world.Play(DateTime.UtcNow - StreamManager.QuietSessionsEndAfter - TimeSpan.FromMinutes(5), extraId: Guid.NewGuid(), position: 30);
+        await AddAsync(database, trailer);
+
+        await PingAsync(world, trailer.Id, 45);
+
+        var after = await ReadAsync(trailer.Id);
+        after.EndedAt.Should().BeNull();
+        after.CurrentPosition.Should().Be(45);
+        after.LastPingAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        (await StateAsync(world)).Should().BeNull();
+        await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+        await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
+    }
+
+    private async Task PingWhileTheRowIsLockedAsync(World world, Guid sessionId, double position, Func<StreamRepository, Task> lockingWrite)
+    {
+        await using var db = database.NewContext();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await lockingWrite(new StreamRepository(db));
+
+        var ping = PingAsync(world, sessionId, position);
+        await WaitForAPingWaitingOnTheRowAsync();
+        ping.IsCompleted.Should().BeFalse();
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        await ping.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+    }
+
+    private async Task WaitForAPingWaitingOnTheRowAsync()
+    {
+        await using var probe = database.NewContext();
+        for (var i = 0; i < 1500; i++)
+        {
+            var waiting = await probe.Database
+                .SqlQuery<int>($@"SELECT count(*)::int AS ""Value"" FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE '%WITH quiet AS%'")
+                .ToListAsync(TestContext.Current.CancellationToken);
+            if (waiting is [> 0]) return;
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        throw new TimeoutException("The ping never waited for the row.");
+    }
+
+    [Fact]
+    public async Task A_ping_to_a_quiet_session_that_waits_for_a_ping_writing_it_is_recorded_after_it_as_an_ordinary_one()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var quiet = world.Play(DateTime.UtcNow.AddMinutes(-12));
+        await AddAsync(database, quiet);
+
+        AfterSilence? first = null;
+        await PingWhileTheRowIsLockedAsync(world, quiet.Id, 1800, async repository =>
+            first = await repository.RecordPingAfterSilenceAsync(new StreamPing(quiet.Id, 1700, false, DateTime.UtcNow)));
+
+        first.Should().Be(AfterSilence.WasPlaying);
+        var after = await ReadAsync(quiet.Id);
+        after.EndedAt.Should().BeNull();
+        after.CurrentPosition.Should().Be(1800);
+        after.TotalPausedDuration.Should().BeInRange(11.5 * 60, 13 * 60);
+        await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+        await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
+    }
+
+    [Fact]
+    public async Task A_ping_to_a_quiet_session_that_waits_for_the_sweep_ending_it_brings_it_back_once_the_sweep_is_done()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var world = await SeedAsync();
+        var quiet = world.Play(DateTime.UtcNow.AddMinutes(-12));
+        await AddAsync(database, quiet);
+
+        List<Guid> ended = [];
+        await PingWhileTheRowIsLockedAsync(world, quiet.Id, 1800, async repository => ended = await repository.EndDeadSessionsAsync());
+
+        ended.Should().Contain(quiet.Id);
+        var back = await ReadAsync(quiet.Id);
+        back.EndedAt.Should().BeNull();
+        back.CurrentPosition.Should().Be(1800);
+        back.TotalPausedDuration.Should().BeInRange(11.5 * 60, 13 * 60);
+        await _webhooks.Received(1).StartedAsync(quiet.Id, Arg.Any<DateTime?>());
+        await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
     }
 }

@@ -232,6 +232,9 @@ public class PublicApiManagerTests
     [InlineData("-3")]
     [InlineData("1e3")]
     [InlineData("99999999999999999999")]
+    [InlineData("1234567890123456789")]
+    [InlineData(" 603")]
+    [InlineData("603\n")]
     public async Task A_tmdb_id_that_is_not_a_positive_whole_number_is_refused_saying_so(string tmdbId)
     {
         var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = tmdbId, Type = "movie" }, TestContext.Current.CancellationToken);
@@ -250,6 +253,16 @@ public class PublicApiManagerTests
 
         result.Outcome.Should().Be(ApiRequestOutcome.InLibrary);
         result.MediaId.Should().Be(movie.Id);
+    }
+
+    [Fact]
+    public async Task A_tmdb_id_of_eighteen_digits_after_its_leading_zeros_is_read()
+    {
+        _media.FindByExternalIdAsync(ApiExternalIdKind.Tmdb, "999999999999999999", _access).Returns(new List<ApiMediaVM>());
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = "000" + PublicApiManager.LargestTmdbId, Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.NotFound);
+        await _discovery.Received(1).GetItemDetailsAsync("tmdb_discovery", "999999999999999999", "Movie", Arg.Any<CancellationToken>());
     }
 
     [Fact]

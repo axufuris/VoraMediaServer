@@ -14,7 +14,11 @@ internal static class StreamHistoryProjection
         var now = DateTime.UtcNow;
         var deadCutoff = now - StreamManager.QuietSessionsEndAfter;
         var clockSteppedBack = now + StreamManager.QuietSessionsEndAfter;
-        await context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt > clockSteppedBack).ExecuteUpdateAsync(set => set.SetProperty(s => s.LastPingAt, now));
+        var stranded = context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt > clockSteppedBack);
+        await context.UserMediaStates
+            .Where(state => state.LastPlayedAt > now && stranded.Any(s => s.UserProfileId == state.ProfileId && s.MediaItemId == state.MediaItemId))
+            .ExecuteUpdateAsync(set => set.SetProperty(state => state.LastPlayedAt, now));
+        await stranded.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastPingAt, now));
         var dead = context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt < deadCutoff);
         await dead.Where(s => s.ExtraId != null).ExecuteDeleteAsync();
         return await context.Database

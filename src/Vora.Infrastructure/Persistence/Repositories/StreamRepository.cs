@@ -197,7 +197,7 @@ SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
             .SqlQuery<string>($@"WITH quiet AS (SELECT s.""Id"", s.""EndedAt"" IS NULL AS ""Open"", s.""IsPaused"" AS ""WasPaused"",
 (s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
 AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")
-AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"")) AS ""MayGoOn""
+AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"" + interval '1 second')) AS ""MayGoOn""
 FROM ""StreamSessions"" AS s WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND (s.""EndedAt"" = s.""LastPingAt"" OR (s.""EndedAt"" IS NULL AND s.""LastPingAt"" < {quietSince})) FOR UPDATE OF s)
 UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN quiet.""MayGoOn"" THEN NULL ELSE s.""LastPingAt"" END,
 ""CurrentPosition"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.Position} ELSE s.""CurrentPosition"" END,

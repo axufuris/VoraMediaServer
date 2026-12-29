@@ -11,6 +11,10 @@ public interface IPlaybackPauseHold
     void Cancel(Guid sessionId);
 
     void Forget(HeldPause pause);
+
+    void Announced(Guid sessionId, DateTime pausedAt);
+
+    DateTime? TakeAnnounced(Guid sessionId);
 }
 
 public sealed class HeldPause
@@ -32,9 +36,11 @@ public sealed class HeldPause
 public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, IDisposable
 {
     public static readonly TimeSpan HoldFor = TimeSpan.FromSeconds(2.5);
+    public static readonly TimeSpan AnnouncedPausesKeptFor = TimeSpan.FromDays(1);
 
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, HeldPause> _held = new();
+    private readonly Dictionary<Guid, DateTime> _announced = new();
 
     public HeldPause Reserve(Guid sessionId)
     {
@@ -81,9 +87,28 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
         HeldPause? pause;
         lock (_gate)
         {
+            _announced.Remove(sessionId);
             if (!_held.Remove(sessionId, out pause)) return;
         }
         pause.Timer?.Dispose();
+    }
+
+    public void Announced(Guid sessionId, DateTime pausedAt)
+    {
+        var forgetBefore = clock.GetUtcNow().UtcDateTime - AnnouncedPausesKeptFor;
+        lock (_gate)
+        {
+            foreach (var stale in _announced.Where(entry => entry.Value < forgetBefore).Select(entry => entry.Key).ToList()) _announced.Remove(stale);
+            _announced[sessionId] = pausedAt;
+        }
+    }
+
+    public DateTime? TakeAnnounced(Guid sessionId)
+    {
+        lock (_gate)
+        {
+            return _announced.Remove(sessionId, out var pausedAt) ? pausedAt : null;
+        }
     }
 
     public void Forget(HeldPause pause)
@@ -104,6 +129,7 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
         {
             held = _held.Values.ToList();
             _held.Clear();
+            _announced.Clear();
         }
         foreach (var pause in held) pause.Timer?.Dispose();
     }

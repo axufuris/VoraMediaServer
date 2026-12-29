@@ -263,6 +263,8 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
     [InlineData("-3")]
     [InlineData("0")]
     [InlineData("99999999999999999999")]
+    [InlineData("1000000000000000000")]
+    [InlineData("7.0")]
     public async Task A_tmdb_id_sent_as_a_number_that_is_not_a_whole_one_above_zero_is_answered_400_saying_so(string tmdbId)
     {
         using var client = KeyClient(await SeedKeyAsync(ApiScopes.RequestsWrite));
@@ -383,6 +385,8 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         var name = schema.GetProperty("$ref").GetString()?.Split('/').Last() ?? string.Empty;
         var tmdbId = json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(name).GetProperty("properties").GetProperty("tmdbId");
         tmdbId.GetProperty("oneOf").EnumerateArray().Select(s => s.GetProperty("type").GetString()).Should().Equal("string", "integer");
+        tmdbId.GetProperty("oneOf")[0].GetProperty("pattern").GetString().Should().Be(PublicApiManager.TmdbIdPattern);
+        tmdbId.GetProperty("oneOf")[1].GetProperty("maximum").GetInt64().Should().Be(PublicApiManager.LargestTmdbId);
         tmdbId.GetProperty("description").GetString().Should().Be(Vora.Api.Endpoints.PublicApiDescription.TmdbIdSchemaFilter.Description);
     }
 

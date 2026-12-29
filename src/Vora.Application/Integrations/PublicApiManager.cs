@@ -1,4 +1,3 @@
-using System.Globalization;
 using Vora.Application.Discovery;
 using Vora.Application.Media;
 using Vora.Application.Requests;
@@ -56,6 +55,9 @@ public class PublicApiManager(
     public const int MaxContinueWatching = 50;
 
     public const string TmdbIdMustBeWhole = "tmdbId must be a positive whole number.";
+    public const int MostTmdbIdDigits = 18;
+    public const string TmdbIdPattern = "^0*[1-9][0-9]{0,17}$";
+    public const long LargestTmdbId = 999_999_999_999_999_999;
     private const string TmdbDiscovery = "tmdb_discovery";
     private const string MovieType = "Movie";
     private const string ShowType = "TvShow";
@@ -131,17 +133,18 @@ public class PublicApiManager(
 
     public async Task<ApiCreateRequestResultVM> CreateRequestAsync(Guid profileId, Guid accountId, MediaAccessFilter access, ApiCreateRequest request, CancellationToken cancellationToken = default)
     {
-        var tmdbId = request.TmdbId?.Trim() ?? string.Empty;
+        var tmdbId = request.TmdbId;
         var type = NormalizedType(request.Type);
         if (tmdbId.Length == 0 || type == null)
         {
             return Refused(ApiRequestOutcome.Invalid, "Send a TMDB id and a type of movie or show.");
         }
-        if (!long.TryParse(tmdbId, NumberStyles.None, CultureInfo.InvariantCulture, out var wholeTmdbId) || wholeTmdbId <= 0)
+        var significant = tmdbId.TrimStart('0');
+        if (!tmdbId.All(char.IsAsciiDigit) || significant.Length is 0 or > MostTmdbIdDigits)
         {
             return Refused(ApiRequestOutcome.Invalid, TmdbIdMustBeWhole);
         }
-        tmdbId = wholeTmdbId.ToString(CultureInfo.InvariantCulture);
+        tmdbId = significant;
 
         var wanted = type == MovieType ? ApiMediaType.Movie : ApiMediaType.TvShow;
         var visible = (await media.FindByExternalIdAsync(ApiExternalIdKind.Tmdb, tmdbId, access)).FirstOrDefault(m => m.Type == wanted);

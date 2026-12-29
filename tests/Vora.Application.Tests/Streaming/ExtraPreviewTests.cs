@@ -118,7 +118,7 @@ public class ExtraPreviewTests
         await Manager(webhooks).StartExtraSessionAsync(_extraId, DeviceId, Guid.NewGuid(), Guid.NewGuid(), 0);
 
         await webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { movie })));
-        await webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>());
+        await webhooks.DidNotReceive().StartedAsync(Arg.Any<Guid>(), Arg.Any<DateTime?>());
     }
 
     [Fact]

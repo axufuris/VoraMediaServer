@@ -6,7 +6,7 @@ namespace Vora.Application.Integrations;
 
 public interface IPlaybackWebhooks
 {
-    Task StartedAsync(Guid sessionId);
+    Task StartedAsync(Guid sessionId, DateTime? at = null);
 
     HeldPause? HoldPause(Guid sessionId);
 
@@ -30,7 +30,7 @@ public class PlaybackWebhooks(
     IServiceScopeFactory scopes,
     ILogger<PlaybackWebhooks> logger) : IPlaybackWebhooks
 {
-    public Task StartedAsync(Guid sessionId) => AnnounceAsync(OutgoingWebhookEvents.PlaybackStarted, [sessionId]);
+    public Task StartedAsync(Guid sessionId, DateTime? at = null) => AnnounceAsync(OutgoingWebhookEvents.PlaybackStarted, [sessionId], at);
 
     public HeldPause? HoldPause(Guid sessionId) => WantsPauses() ? pauses.Reserve(sessionId) : null;
 
@@ -39,7 +39,10 @@ public class PlaybackWebhooks(
     public Task PauseChangedAsync(Guid sessionId, bool paused, HeldPause? held = null, DateTime? at = null)
     {
         if (paused) return HoldPauseAsync(sessionId, held, at ?? Now());
-        return pauses.Release(sessionId) ? Task.CompletedTask : AnnounceResumeAsync(sessionId, at ?? Now());
+        if (pauses.Release(sessionId)) return Task.CompletedTask;
+        if (WantsPauses()) return AnnounceResumeAsync(sessionId, at ?? Now());
+        pauses.TakeAnnounced(sessionId);
+        return Task.CompletedTask;
     }
 
     public Task StoppedAsync(IReadOnlyCollection<Guid> sessionIds)
@@ -63,18 +66,25 @@ public class PlaybackWebhooks(
         }
 
         var pause = held ?? pauses.Reserve(sessionId);
-        var facts = publisher.Wants(OutgoingWebhookEvents.PlaybackPaused) ? FactsAsync(OutgoingWebhookEvents.PlaybackPaused, [sessionId]) : Task.FromResult<List<PlaybackFacts>>([]);
-        void Announce() => _ = AnnounceOnDeviceAsync(OutgoingWebhookEvents.PlaybackPaused, facts, pausedAt, repository => repository.IsStillPausedAsync(sessionId));
+        var facts = FactsAsync(OutgoingWebhookEvents.PlaybackPaused, [sessionId]);
+        void Announce() => _ = AnnounceOnDeviceAsync(OutgoingWebhookEvents.PlaybackPaused, facts, async repository =>
+        {
+            if (!await repository.IsStillPausedAsync(sessionId)) return null;
+            pauses.Announced(sessionId, pausedAt);
+            return pausedAt;
+        });
         if (!pauses.Arm(pause, Announce)) pauses.Arm(pauses.Reserve(sessionId), Announce);
         await facts;
     }
 
     private Task AnnounceResumeAsync(Guid sessionId, DateTime resumedAt) =>
-        publisher.Wants(OutgoingWebhookEvents.PlaybackResumed)
-            ? AnnounceOnDeviceAsync(OutgoingWebhookEvents.PlaybackResumed, FactsAsync(OutgoingWebhookEvents.PlaybackResumed, [sessionId]), resumedAt, repository => repository.IsStillOpenAsync(sessionId))
-            : Task.CompletedTask;
+        AnnounceOnDeviceAsync(OutgoingWebhookEvents.PlaybackResumed, FactsAsync(OutgoingWebhookEvents.PlaybackResumed, [sessionId]), async repository =>
+        {
+            if (!await repository.IsStillOpenAsync(sessionId)) return null;
+            return pauses.TakeAnnounced(sessionId) is { } pausedAt ? (pausedAt > resumedAt ? pausedAt : resumedAt) : null;
+        });
 
-    private async Task AnnounceOnDeviceAsync(string eventName, Task<List<PlaybackFacts>> pending, DateTime occurredAt, Func<IStreamRepository, Task<bool>> stillSo)
+    private async Task AnnounceOnDeviceAsync(string eventName, Task<List<PlaybackFacts>> pending, Func<IStreamRepository, Task<DateTime?>> decide)
     {
         try
         {
@@ -83,7 +93,7 @@ public class PlaybackWebhooks(
             await announcements.ForDeviceAsync(first.ClientDeviceId, async () =>
             {
                 await using var scope = scopes.CreateAsyncScope();
-                if (!await stillSo(scope.ServiceProvider.GetRequiredService<IStreamRepository>())) return false;
+                if (await decide(scope.ServiceProvider.GetRequiredService<IStreamRepository>()) is not { } occurredAt || !publisher.Wants(eventName)) return false;
                 foreach (var fact in facts) publisher.Publish(eventName, fact.Data, fact.MediaItemId, occurredAt);
                 return true;
             });
@@ -94,13 +104,13 @@ public class PlaybackWebhooks(
         }
     }
 
-    private async Task AnnounceAsync(string eventName, IReadOnlyCollection<Guid> sessionIds)
+    private async Task AnnounceAsync(string eventName, IReadOnlyCollection<Guid> sessionIds, DateTime? at = null)
     {
         if (sessionIds.Count == 0 || !publisher.Wants(eventName)) return;
 
         foreach (var facts in await FactsAsync(eventName, sessionIds))
         {
-            publisher.Publish(eventName, facts.Data, facts.MediaItemId);
+            publisher.Publish(eventName, facts.Data, facts.MediaItemId, at);
         }
     }
 

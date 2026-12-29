@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.OpenApi;
@@ -46,7 +47,7 @@ public static class PublicApiDescription
 
     public sealed class TmdbIdSchemaFilter : ISchemaFilter
     {
-        public const string Description = "The title's TMDB id, as a string of digits or as a whole number above zero.";
+        public const string Description = "The title's TMDB id, above zero and at most 18 digits, as a string of digits or as a number written in digits alone (7.0 and 1e3 are refused).";
 
         public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
         {
@@ -60,8 +61,8 @@ public static class PublicApiDescription
                 Description = Description,
                 OneOf =
                 [
-                    new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^0*[1-9][0-9]*$" },
-                    new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Minimum = "1" }
+                    new OpenApiSchema { Type = JsonSchemaType.String, Pattern = PublicApiManager.TmdbIdPattern },
+                    new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Minimum = "1", Maximum = PublicApiManager.LargestTmdbId.ToString(CultureInfo.InvariantCulture) }
                 ]
             };
         }

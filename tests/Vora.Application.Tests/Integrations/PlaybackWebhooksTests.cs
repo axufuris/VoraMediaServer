@@ -87,6 +87,12 @@ public class PlaybackWebhooksTests
     private void ReceivedEvent(string eventName, int times) =>
         _publisher.Received(times).Publish(eventName, Arg.Any<object>(), Arg.Any<Guid?>(), Arg.Any<DateTime?>());
 
+    private async Task AnnouncedPauseAsync(Guid? sessionId = null)
+    {
+        await _webhooks.PauseChangedAsync(sessionId ?? _sessionId, true);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+    }
+
     [Fact]
     public async Task A_pause_is_announced_once_it_has_lasted_the_hold_with_the_time_it_began()
     {
@@ -179,7 +185,6 @@ public class PlaybackWebhooksTests
 
         ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
         ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 1);
-        await _streams.Received(1).GetPlaybackFactsAsync(Arg.Any<IReadOnlyCollection<Guid>>());
     }
 
     [Fact]
@@ -244,6 +249,7 @@ public class PlaybackWebhooksTests
     [Fact]
     public async Task A_pause_held_for_a_ping_that_changed_nothing_is_forgotten_so_the_next_resume_is_announced()
     {
+        await AnnouncedPauseAsync();
         var held = _webhooks.HoldPause(_sessionId);
         _webhooks.DropPause(held ?? throw new InvalidOperationException("Nothing was held."));
         await _webhooks.PauseChangedAsync(_sessionId, false);
@@ -314,7 +320,7 @@ public class PlaybackWebhooksTests
     }
 
     [Fact]
-    public async Task A_pause_held_across_a_resume_is_still_dropped_if_the_stream_no_longer_is_paused()
+    public async Task A_pause_held_across_a_resume_sends_neither_if_the_stream_no_longer_is_paused()
     {
         var held = _webhooks.HoldPause(_sessionId);
         await _webhooks.PauseChangedAsync(_sessionId, false);
@@ -324,10 +330,104 @@ public class PlaybackWebhooksTests
         _streams.IsStillPausedAsync(_sessionId).Returns(false);
         _clock.Advance(TimeSpan.FromMilliseconds(1));
 
-        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 1);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
         ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
         await _streams.Received(1).IsStillPausedAsync(_sessionId);
         _hold.Release(_sessionId).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_resume_that_lands_while_the_held_pause_waits_for_the_device_s_gate_sends_neither()
+    {
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await _webhooks.PauseChangedAsync(_sessionId, true);
+        var sweeping = _announcements.ForEveryDeviceAsync(() => gate.Task);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+
+        _streams.IsStillPausedAsync(_sessionId).Returns(false);
+        var resuming = _webhooks.PauseChangedAsync(_sessionId, false);
+        resuming.IsCompleted.Should().BeFalse();
+        await _streams.DidNotReceive().IsStillPausedAsync(Arg.Any<Guid>());
+        gate.SetResult(true);
+        await Task.WhenAll(sweeping, resuming);
+        await WaitForAsync(() => _streams.ReceivedCalls().Any(call => call.GetMethodInfo().Name == nameof(IStreamRepository.IsStillPausedAsync)));
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+    }
+
+    [Fact]
+    public async Task A_resume_whose_pause_was_announced_while_it_waited_for_the_device_s_gate_is_sent_after_it()
+    {
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pausedAt = _clock.Now.UtcDateTime;
+        await _webhooks.PauseChangedAsync(_sessionId, true);
+        var stopping = _announcements.ForDeviceAsync(_deviceId, () => gate.Task);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+
+        var resuming = _webhooks.PauseChangedAsync(_sessionId, false, at: pausedAt.AddSeconds(-1));
+        gate.SetResult(false);
+        await Task.WhenAll(stopping, resuming);
+        await WaitForAsync(() => _publisher.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IOutgoingWebhookPublisher.Publish)) == 2);
+
+        Received.InOrder(() =>
+        {
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, Arg.Any<object>(), _mediaId, pausedAt);
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackResumed, Arg.Any<object>(), _mediaId, pausedAt);
+        });
+    }
+
+    [Fact]
+    public async Task A_resume_with_no_announced_pause_before_it_is_not_sent()
+    {
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+    }
+
+    [Fact]
+    public async Task A_stop_forgets_the_announced_pause_so_no_resume_follows_it()
+    {
+        await AnnouncedPauseAsync();
+        await _webhooks.StoppedAsync([_sessionId]);
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 1);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+    }
+
+    [Fact]
+    public async Task A_resume_uses_up_its_pause_so_a_second_resume_is_not_sent()
+    {
+        await AnnouncedPauseAsync();
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 1);
+    }
+
+    [Fact]
+    public async Task A_webhook_that_wants_pauses_but_not_resumes_still_uses_up_the_pause_on_a_resume()
+    {
+        _publisher.Wants(OutgoingWebhookEvents.PlaybackResumed).Returns(false);
+        await AnnouncedPauseAsync();
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+
+        _hold.TakeAnnounced(_sessionId).Should().BeNull();
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 1);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+    }
+
+    [Fact]
+    public async Task An_announced_pause_kept_longer_than_a_day_is_forgotten_when_the_next_pause_is_announced()
+    {
+        var other = Guid.NewGuid();
+        await AnnouncedPauseAsync();
+        _clock.Advance(PlaybackPauseHold.AnnouncedPausesKeptFor);
+        await AnnouncedPauseAsync(other);
+
+        _hold.TakeAnnounced(_sessionId).Should().BeNull();
+        _hold.TakeAnnounced(other).Should().NotBeNull();
     }
 
     [Fact]
@@ -355,6 +455,7 @@ public class PlaybackWebhooksTests
     [Fact]
     public async Task Two_pausing_pings_that_both_changed_nothing_let_go_so_the_next_resume_is_announced()
     {
+        await AnnouncedPauseAsync();
         var first = _webhooks.HoldPause(_sessionId) ?? throw new InvalidOperationException("Nothing was held.");
         var second = _webhooks.HoldPause(_sessionId) ?? throw new InvalidOperationException("Nothing was held.");
 
@@ -411,6 +512,7 @@ public class PlaybackWebhooksTests
     [Fact]
     public async Task A_resume_waits_for_a_stop_on_the_device_and_is_dropped_when_that_stop_ended_the_stream()
     {
+        await AnnouncedPauseAsync();
         var stop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopping = StopOnTheDeviceAsync(stop.Task, ends: true);
 
@@ -428,7 +530,8 @@ public class PlaybackWebhooksTests
     [Fact]
     public async Task A_resume_is_announced_with_the_time_of_its_ping_once_the_device_s_gate_is_free()
     {
-        var resumedAt = _clock.Now.UtcDateTime.AddSeconds(-3);
+        await AnnouncedPauseAsync();
+        var resumedAt = _clock.Now.UtcDateTime.AddSeconds(-1);
         var stop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopping = StopOnTheDeviceAsync(stop.Task, ends: false);
 

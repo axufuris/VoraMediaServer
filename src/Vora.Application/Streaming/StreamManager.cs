@@ -467,8 +467,9 @@ public class StreamManager : IStreamManager
         {
             case AfterSilence.Revived:
                 if (_playbackWebhooks == null) return PingOutcome.Revived;
-                await _playbackWebhooks.StartedAsync(ping.SessionId);
-                if (ping.IsPaused) await _playbackWebhooks.PauseChangedAsync(ping.SessionId, true, pause, ping.At);
+                var revivedAt = DateTime.UtcNow;
+                await _playbackWebhooks.StartedAsync(ping.SessionId, revivedAt);
+                if (ping.IsPaused) await _playbackWebhooks.PauseChangedAsync(ping.SessionId, true, pause, revivedAt);
                 return PingOutcome.Revived;
             case AfterSilence.Ended:
                 if (_playbackWebhooks != null) await _playbackWebhooks.StoppedAsync([ping.SessionId]);
