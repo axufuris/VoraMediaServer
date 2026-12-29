@@ -108,7 +108,7 @@ export function NowPlayingShell({
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onMinimize();
+            if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) onMinimize();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);

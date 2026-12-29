@@ -610,7 +610,8 @@
 
 [data-vora-client] .vora-play-button:not(:disabled):focus-visible {
     outline: none;
-    background: var(--vora-accent-hover);
+    background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
+    scale: 1.1;
 }
 
 [data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {

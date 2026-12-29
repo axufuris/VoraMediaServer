@@ -53,9 +53,13 @@ const NonTypingInputTypes = new Set(['range', 'checkbox', 'radio', 'button', 'su
 // typing: the volume slider would otherwise take Up/Down for itself and Left
 // and Right too, so a focused one gets the player's keys like everything else.
 export function isTypingTarget(target: EventTarget | null): boolean {
+    return isTextEntryTarget(target) || target instanceof HTMLSelectElement;
+}
+
+export function isTextEntryTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
     if (target.closest('[contenteditable]:not([contenteditable="false"])')) return true;
-    if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+    if (target instanceof HTMLTextAreaElement) return true;
     if (target instanceof HTMLInputElement) return !NonTypingInputTypes.has(target.type);
     return false;
 }

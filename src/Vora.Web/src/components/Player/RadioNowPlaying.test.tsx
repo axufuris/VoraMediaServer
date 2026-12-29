@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import RadioNowPlaying from './RadioNowPlaying';
@@ -136,6 +137,23 @@ describe('radio now playing', () => {
         expect(screen.getByRole('button', { name: /WFMU/ })).toHaveAttribute('aria-current', 'false');
     });
 
+    it('fills a focused station row with the accent and never rings it, the current one included', () => {
+        renderRadio();
+        fireEvent.click(screen.getByRole('button', { name: 'Stations' }));
+        const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
+
+        for (const name of [/Classic Vinyl HD/, /WFMU/]) {
+            const row = screen.getByRole('button', { name });
+            expect(row).toHaveClass('vora-queue-row');
+            expect(row).not.toHaveClass('vora-row-interactive');
+            expect(row.style.background).toBe('');
+            expect(row.style.borderColor).toBe('');
+            for (const text of Array.from(row.querySelectorAll<HTMLElement>('div.truncate'))) expect(text.style.color).toBe('');
+        }
+        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible\s*\{\s*outline:\s*none;\s*background:\s*var\(--vora-accent-500\);\s*border-color:\s*var\(--vora-accent-500\);\s*color:\s*var\(--vora-accent-contrast\);/);
+        expect(tokensCss.indexOf('.vora-queue-row:focus-visible {')).toBeGreaterThan(tokensCss.indexOf('.vora-queue-row[aria-current="true"] {'));
+    });
+
     it('hides the station list toggle when there are no stations to list', () => {
         renderRadio({ stations: [] });
 
@@ -148,6 +166,18 @@ describe('radio now playing', () => {
         fireEvent.keyDown(window, { key: 'Escape' });
 
         expect(props.onMinimize).toHaveBeenCalledOnce();
+    });
+
+    it('leaves Escape to a dialog open over the screen', () => {
+        const props = renderRadio();
+        const modal = document.createElement('div');
+        modal.setAttribute('aria-modal', 'true');
+        document.body.appendChild(modal);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        modal.remove();
+
+        expect(props.onMinimize).not.toHaveBeenCalled();
     });
 
     it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {

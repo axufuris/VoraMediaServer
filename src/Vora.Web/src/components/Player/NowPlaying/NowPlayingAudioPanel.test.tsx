@@ -2,26 +2,37 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { NowPlayingAudioPanel, NowPlayingAudioPill } from './NowPlayingAudioPanel';
+import { NowPlayingShell } from './NowPlayingShell';
 
 function Screen({ onMinimize, withModal = false }: { onMinimize: () => void; withModal?: boolean }) {
     const [open, setOpen] = useState(true);
     return (
-        <div
-            data-vora-client=""
-            onKeyDown={e => { if (e.key === 'Escape') onMinimize(); }}
-        >
-            <NowPlayingAudioPill open={open} panelId="audio-panel" onClick={() => setOpen(v => !v)} />
-            {open && (
-                <NowPlayingAudioPanel id="audio-panel" onClose={() => setOpen(false)}>
-                    <button type="button">5 minutes</button>
-                    <input aria-label="Search" />
-                </NowPlayingAudioPanel>
-            )}
-            {withModal && (
-                <div role="dialog" aria-modal="true" aria-label="Save station">
-                    <button type="button">Save</button>
-                </div>
-            )}
+        <div data-vora-client="">
+            <NowPlayingShell
+                artworkKey="carousel"
+                label="Now playing"
+                onMinimize={onMinimize}
+                onClose={() => { }}
+                controls={
+                    <>
+                        <NowPlayingAudioPill open={open} panelId="audio-panel" onClick={() => setOpen(v => !v)} />
+                        {open && (
+                            <NowPlayingAudioPanel id="audio-panel" onClose={() => setOpen(false)}>
+                                <button type="button">5 minutes</button>
+                                <select aria-label="EQ preset"><option>Off</option><option>Vocal</option></select>
+                                <input aria-label="Search" />
+                            </NowPlayingAudioPanel>
+                        )}
+                    </>
+                }
+                overlays={withModal && (
+                    <div role="dialog" aria-modal="true" aria-label="Save station">
+                        <button type="button">Save</button>
+                    </div>
+                )}
+            >
+                <div />
+            </NowPlayingShell>
         </div>
     );
 }
@@ -30,7 +41,8 @@ afterEach(() => cleanup());
 
 describe('NowPlayingAudioPanel', () => {
     it('takes focus when it opens and closes on Escape wherever focus is, handing focus to its pill', () => {
-        render(<Screen onMinimize={vi.fn()} />);
+        const onMinimize = vi.fn();
+        render(<Screen onMinimize={onMinimize} />);
         expect(screen.getByRole('button', { name: '5 minutes' })).toHaveFocus();
 
         const pill = screen.getByRole('button', { name: 'Audio' });
@@ -38,9 +50,23 @@ describe('NowPlayingAudioPanel', () => {
         fireEvent.keyDown(pill, { key: 'Escape' });
         expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
         expect(pill).toHaveFocus();
+        expect(onMinimize).not.toHaveBeenCalled();
     });
 
-    it('leaves Escape to a dialog opened over it', () => {
+    it('closes on Escape from a select, which is not text entry', () => {
+        const onMinimize = vi.fn();
+        render(<Screen onMinimize={onMinimize} />);
+        const select = screen.getByRole('combobox', { name: 'EQ preset' });
+        select.focus();
+
+        fireEvent.keyDown(select, { key: 'Escape' });
+
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Audio' })).toHaveFocus();
+        expect(onMinimize).not.toHaveBeenCalled();
+    });
+
+    it('leaves Escape to a dialog opened over it, and the screen stays', () => {
         const onMinimize = vi.fn();
         render(<Screen onMinimize={onMinimize} withModal />);
         const save = screen.getByRole('button', { name: 'Save' });
@@ -50,7 +76,7 @@ describe('NowPlayingAudioPanel', () => {
 
         expect(screen.getByRole('dialog', { name: 'Audio settings' })).toBeInTheDocument();
         expect(save).toHaveFocus();
-        expect(onMinimize).toHaveBeenCalledTimes(1);
+        expect(onMinimize).not.toHaveBeenCalled();
     });
 
     it('leaves Escape to a text field that has focus', () => {

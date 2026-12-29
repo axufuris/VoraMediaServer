@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { NowPlayingPill } from './NowPlayingControls';
-import { isTypingTarget } from '../../../utils/playerKeys';
+import { isTextEntryTarget } from '../../../utils/playerKeys';
 
 const audioIcon = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>;
 
@@ -38,7 +38,7 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || isTypingTarget(e.target)) return;
+            if (e.key !== 'Escape' || isTextEntryTarget(e.target)) return;
             if (document.querySelector('[aria-modal="true"]')) return;
             e.stopPropagation();
             close();

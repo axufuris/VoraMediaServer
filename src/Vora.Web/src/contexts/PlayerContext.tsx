@@ -645,25 +645,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
     }, [sessionId, readPlayback, flushResume]);
 
-    useSignalREvent<{ sessionId: string, command: string, message?: string }>(
-        "StreamCommandReceived",
-        useCallback((payload) => {
-            if (!sessionId || payload.sessionId !== sessionId) return;
-
-            const transport = transportRef.current;
-            if (payload.command === 'play') {
-                if (transport) transport.play();
-                else videoRef.current?.play();
-            } else if (payload.command === 'pause') {
-                if (transport) transport.pause();
-                else videoRef.current?.pause();
-            } else if (payload.command === 'stop') {
-                closePlayer();
-                setAdminMessage(payload.message || "The administrator has terminated your stream.");
-            }
-        }, [sessionId, closePlayer])
-    );
-
     const playQueue = useCallback((items: PlayableMedia[], startIndex = 0, startPosition?: number) => {
         if (items.length === 0) return;
         takeBackPlayback();
@@ -957,6 +938,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         takeBackPlayback();
         video.play();
     }, [endForPause, takeBackPlayback, isAudioRunning]);
+
+    useSignalREvent<{ sessionId: string, command: string, message?: string }>(
+        "StreamCommandReceived",
+        useCallback((payload) => {
+            if (!sessionId || payload.sessionId !== sessionId) return;
+
+            if (payload.command === 'play') {
+                if (!isPlayingRef.current) togglePlayPause();
+            } else if (payload.command === 'pause') {
+                if (isPlayingRef.current) togglePlayPause();
+            } else if (payload.command === 'stop') {
+                closePlayer();
+                setAdminMessage(payload.message || "The administrator has terminated your stream.");
+            }
+        }, [sessionId, closePlayer, togglePlayPause])
+    );
 
     const seek = useCallback((time: number) => {
         const transport = transportRef.current;

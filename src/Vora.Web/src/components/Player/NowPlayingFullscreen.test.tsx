@@ -220,7 +220,7 @@ describe('music now playing', () => {
         expect(close.style.color).toBe('');
         expect(tokensCss).toContain('[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {');
         expect(tokensCss.indexOf('.vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBeGreaterThan(tokensCss.indexOf('.vora-pill:not(:disabled):hover'));
-        expect(tokensCss).toMatch(/\.vora-play-button:not\(:disabled\):focus-visible\s*\{\s*outline:\s*none;\s*background:\s*var\(--vora-accent-hover\);/);
+        expect(tokensCss).toMatch(/\.vora-play-button:not\(:disabled\):focus-visible\s*\{\s*outline:\s*none;\s*background:\s*color-mix\(in srgb, var\(--vora-accent-500\) 65%, var\(--vora-text-primary\)\);\s*scale:\s*1\.1;/);
     });
 
     it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {
@@ -248,6 +248,26 @@ describe('music now playing', () => {
         expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
         expect(pill).toHaveFocus();
         expect(value.setFullscreen).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['Audio quality select', 'select', 0],
+        ['crossfade slider', 'input[type="range"]', 0],
+        ['EQ preset select', 'select', 1],
+    ])('closes only the Audio panel on Escape from its %s', (_name, selector, index) => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const pill = screen.getByRole('button', { name: 'Audio' });
+        fireEvent.click(pill);
+        const control = screen.getByRole('dialog', { name: 'Audio settings' }).querySelectorAll<HTMLElement>(selector)[index];
+        control.focus();
+
+        fireEvent.keyDown(control, { key: 'Escape' });
+
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(value.setFullscreen).not.toHaveBeenCalled();
+        expect(pill).toHaveFocus();
     });
 
     it('starts a sleep timer from the audio settings, with the last pick lit', () => {
@@ -354,6 +374,20 @@ describe('music now playing', () => {
         fireEvent.keyDown(window, { key: 'Escape' });
 
         expect(value.setFullscreen).toHaveBeenCalledWith(false);
+    });
+
+    it('leaves Escape to a dialog open over the screen', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const modal = document.createElement('div');
+        modal.setAttribute('aria-modal', 'true');
+        document.body.appendChild(modal);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        modal.remove();
+
+        expect(value.setFullscreen).not.toHaveBeenCalled();
     });
 
     it('plays and pauses on Space', () => {

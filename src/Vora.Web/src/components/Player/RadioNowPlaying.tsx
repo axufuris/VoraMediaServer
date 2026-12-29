@@ -144,11 +144,7 @@ export default function RadioNowPlaying({
                                     type="button"
                                     onClick={() => onSelectStation(item)}
                                     aria-current={isCurrent}
-                                    className="vora-row-interactive flex w-full cursor-pointer items-center gap-3 rounded-md border p-2 text-left"
-                                    style={{
-                                        background: isCurrent ? 'var(--vora-accent-soft)' : undefined,
-                                        borderColor: isCurrent ? 'var(--vora-accent-soft-hover)' : 'transparent',
-                                    }}
+                                    className="vora-queue-row flex w-full cursor-pointer items-center gap-3 rounded-md p-2 text-left"
                                 >
                                     <div
                                         className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded"
@@ -157,8 +153,8 @@ export default function RadioNowPlaying({
                                         {item.logoUrl ? <img src={secureImageUrl(item.logoUrl)} alt="" className="h-full w-full object-contain" /> : null}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <div className="truncate text-sm font-medium" style={{ color: isCurrent ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}>{item.name}</div>
-                                        {item.groupTitle && <div className="truncate text-xs" style={{ color: 'var(--vora-text-muted)' }}>{item.groupTitle}</div>}
+                                        <div className="truncate text-sm font-medium">{item.name}</div>
+                                        {item.groupTitle && <div className="vora-queue-row-detail truncate text-xs">{item.groupTitle}</div>}
                                     </div>
                                 </button>
                             );

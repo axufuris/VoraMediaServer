@@ -7,9 +7,12 @@ import { SLEEP_FADE_MS, SLEEP_WAIT_FOR_NEXT_MS, useSleepTimer, type SleepTimerCo
 import { announceProfileLeft } from '../utils/profileSessionEvents';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 
+interface StreamCommand { sessionId: string; command: string; message?: string }
+
 const services = vi.hoisted(() => {
     const resolved = () => Promise.resolve(undefined);
-    return { resolved, proxy: () => new Proxy({}, { get: () => resolved }) };
+    const state: { streamCommand: ((payload: StreamCommand) => void) | null } = { streamCommand: null };
+    return Object.assign(state, { resolved, proxy: () => new Proxy({}, { get: () => resolved }) });
 });
 
 vi.mock('../api/Music/musicService', () => ({
@@ -25,13 +28,17 @@ vi.mock('../api/Iptv/timeshiftService', () => ({ timeshiftService: services.prox
 vi.mock('../api/Iptv/passthroughService', () => ({ passthroughService: services.proxy() }));
 vi.mock('../api/Podcasts/podcastService', () => ({ podcastService: services.proxy() }));
 vi.mock('../components/Player/useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshift: false, canRecord: false }) }));
-vi.mock('../hooks/useSignalREvent', () => ({ useSignalREvent: () => { } }));
+vi.mock('../hooks/useSignalREvent', () => ({
+    useSignalREvent: (name: string, handler: (payload: StreamCommand) => void) => {
+        if (name === 'StreamCommandReceived') services.streamCommand = handler;
+    },
+}));
 vi.mock('../dialogs', () => ({
     useDialog: () => ({ alert: services.resolved, confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
 }));
 
 const MINUTE = 60_000;
-const track = (id: string): PlayableMedia => ({ id, title: `Track ${id}`, streamUrl: '', playbackContextType: 'Music' });
+const track = (id: string): PlayableMedia => ({ id, title: `Track ${id}`, streamUrl: '', playbackContextType: 'Music', sessionId: 'session-1' });
 
 let paused = true;
 let pauses = 0;
@@ -110,6 +117,7 @@ beforeEach(() => {
     pauses = 0;
     volumesAtPlay = [];
     latest.player = null;
+    services.streamCommand = null;
     latest.sleep = null;
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => { });
     vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => paused);
@@ -258,6 +266,46 @@ describe('the sleep timer running out between two songs, through the real player
         expect(player().isPlaying).toBe(false);
 
         act(() => player().togglePlayPause());
+        await loads();
+        expect(paused).toBe(false);
+        expect(element().volume).toBe(1);
+        expect(player().isPlaying).toBe(true);
+    });
+
+    it('keeps a timer picked during the stop when the stuck song then starts by itself, and plays at full volume on Play', async () => {
+        await timeRunsOutBetweenSongs();
+        advance(SLEEP_WAIT_FOR_NEXT_MS);
+        expect(player().isPlaying).toBe(false);
+
+        act(() => sleep().startSleepTimer(15));
+        expect(element().volume).toBe(0);
+        await loads();
+        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(paused).toBe(true);
+        expect(player().isPlaying).toBe(false);
+        expect(sleep().sleepTimer).toMatchObject({ kind: 'duration', minutes: 15 });
+        expect(sleep().stopping).toBe(false);
+
+        act(() => player().togglePlayPause());
+        expect(volumesAtPlay.at(-1)).toBe(1);
+        expect(paused).toBe(false);
+        expect(element().volume).toBe(1);
+        expect(player().isPlaying).toBe(true);
+        expect(sleep().sleepTimer).toMatchObject({ kind: 'duration', minutes: 15 });
+    });
+
+    it('takes the admin Pause and Play the same way as the screen, a stop in the wait and full volume on Play', async () => {
+        await timeRunsOutBetweenSongs();
+        expect(services.streamCommand).not.toBeNull();
+
+        act(() => services.streamCommand?.({ sessionId: 'session-1', command: 'pause' }));
+        expect(sleep().sleepTimer).toBeNull();
+        expect(player().isPlaying).toBe(false);
+        await loads();
+        expect(paused).toBe(true);
+        expect(element().volume).toBe(0);
+
+        act(() => services.streamCommand?.({ sessionId: 'session-1', command: 'play' }));
         await loads();
         expect(paused).toBe(false);
         expect(element().volume).toBe(1);

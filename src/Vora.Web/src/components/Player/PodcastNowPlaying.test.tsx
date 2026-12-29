@@ -156,6 +156,18 @@ describe('podcast now playing', () => {
         expect(props.onMinimize).toHaveBeenCalledOnce();
     });
 
+    it('leaves Escape to a dialog open over the screen', () => {
+        const props = renderPodcast();
+        const modal = document.createElement('div');
+        modal.setAttribute('aria-modal', 'true');
+        document.body.appendChild(modal);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        modal.remove();
+
+        expect(props.onMinimize).not.toHaveBeenCalled();
+    });
+
     it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {
         const props = renderPodcast();
         const pill = screen.getByRole('button', { name: 'Audio' });
