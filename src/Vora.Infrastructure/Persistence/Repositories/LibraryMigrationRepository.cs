@@ -146,23 +146,17 @@ public class LibraryMigrationRepository : ILibraryMigrationRepository
     {
         if (mediaItemIds.Count == 0) return new ImportedWatchStatesCleared(0, []);
 
-        var cleared = 0;
-        var endedSessions = new List<Guid>();
-        foreach (var chunk in mediaItemIds.Distinct().Chunk(1000))
-        {
-            var ids = chunk.ToArray();
-            await using var transaction = await _context.Database.BeginTransactionAsync();
-            var clearedIds = await _context.Database.SqlQuery<Guid>($"""
-                DELETE FROM "UserMediaStates"
-                WHERE "ProfileId" = {profileId} AND "MediaItemId" = ANY({ids})
-                  AND "LastPlayedAt" = date_trunc('second', "LastPlayedAt")
-                RETURNING "MediaItemId" AS "Value"
-                """).ToListAsync();
-            if (clearedIds.Count > 0) endedSessions.AddRange(await StreamSessionSeals.SealWhatCouldComeBackAsync(_context, profileId, clearedIds.ToArray()));
-            await transaction.CommitAsync();
-            cleared += clearedIds.Count;
-        }
-        return new ImportedWatchStatesCleared(cleared, endedSessions);
+        var ids = mediaItemIds.Distinct().ToArray();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var clearedIds = await _context.Database.SqlQuery<Guid>($"""
+            DELETE FROM "UserMediaStates"
+            WHERE "ProfileId" = {profileId} AND "MediaItemId" = ANY({ids})
+              AND "LastPlayedAt" = date_trunc('second', "LastPlayedAt")
+            RETURNING "MediaItemId" AS "Value"
+            """).ToListAsync();
+        var endedSessions = clearedIds.Count > 0 ? await StreamSessionSeals.SealWhatCouldComeBackAsync(_context, profileId, clearedIds.ToArray()) : [];
+        await transaction.CommitAsync();
+        return new ImportedWatchStatesCleared(clearedIds.Count, endedSessions);
     }
 
     public async Task<IReadOnlyCollection<Guid>> BulkSetAdminRatingsAsync(IReadOnlyCollection<RatingUpsert> entries)

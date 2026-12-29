@@ -89,6 +89,62 @@ public class MediaRepositoryPreservationTests
         state.Should().BeEquivalentTo(new { IsPlayed = true, LastPlayedAt = playedAt, StateChangedAt = (DateTime?)markedAt });
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task DeletingTwoCopies_KeepsWhicheverWasChangedLast_AChangeByHandCountingAsAChange(bool markedCopyFirst, bool playedAfterTheMark)
+    {
+        using var db = NewContext();
+        var (libraryId, profileId) = Seed(db);
+        var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var markedAt = new DateTime(2026, 12, 20, 21, 4, 0, DateTimeKind.Utc);
+        var playedAt = playedAfterTheMark ? markedAt.AddHours(1) : markedAt.AddHours(-1);
+
+        var played = new Movie { Title = "Arrival", LibraryId = libraryId, TmdbId = "329865" };
+        var marked = new Movie { Title = "Arrival", LibraryId = libraryId, TmdbId = "329865" };
+        await repo.AddMediaItemAsync(played);
+        await repo.AddMediaItemAsync(marked);
+        db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = played.Id, ResumePositionSeconds = 2400, LastPlayedAt = playedAt });
+        db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = marked.Id, IsPlayed = true, LastPlayedAt = markedAt.AddHours(-2), StateChangedAt = markedAt });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await repo.DeleteMediaItemAsync(markedCopyFirst ? marked.Id : played.Id);
+        await repo.DeleteMediaItemAsync(markedCopyFirst ? played.Id : marked.Id);
+
+        var archive = await db.PreservedUserMediaData.SingleAsync(TestContext.Current.CancellationToken);
+        if (playedAfterTheMark) archive.Should().BeEquivalentTo(new { IsPlayed = false, ResumePositionSeconds = 2400.0, LastPlayedAt = (DateTime?)playedAt, StateChangedAt = (DateTime?)null });
+        else archive.Should().BeEquivalentTo(new { IsPlayed = true, ResumePositionSeconds = 0.0, StateChangedAt = (DateTime?)markedAt });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReAdd_OverAStateAlreadyThere_KeepsWhicheverWasChangedLast_AChangeByHandCountingAsAChange(bool playedAfterTheMark)
+    {
+        using var db = NewContext();
+        var (libraryId, profileId) = Seed(db);
+        var repo = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var markedAt = new DateTime(2026, 12, 20, 21, 4, 0, DateTimeKind.Utc);
+        var playedAt = playedAfterTheMark ? markedAt.AddHours(1) : markedAt.AddHours(-1);
+
+        var movie = new Movie { Title = "Arrival", LibraryId = libraryId, TmdbId = "329865" };
+        await repo.AddMediaItemAsync(movie);
+        db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = movie.Id, IsPlayed = true, LastPlayedAt = markedAt.AddHours(-2), StateChangedAt = markedAt });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await repo.DeleteMediaItemAsync(movie.Id);
+
+        var readded = new Movie { Title = "Arrival", LibraryId = libraryId, TmdbId = "329865" };
+        db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = readded.Id, ResumePositionSeconds = 2400, LastPlayedAt = playedAt });
+        await repo.AddMediaItemAsync(readded);
+
+        var state = await db.UserMediaStates.SingleAsync(s => s.MediaItemId == readded.Id && s.ProfileId == profileId, TestContext.Current.CancellationToken);
+        if (playedAfterTheMark) state.Should().BeEquivalentTo(new { IsPlayed = false, ResumePositionSeconds = 2400.0, LastPlayedAt = playedAt, StateChangedAt = (DateTime?)null });
+        else state.Should().BeEquivalentTo(new { IsPlayed = true, ResumePositionSeconds = 0.0, StateChangedAt = (DateTime?)markedAt });
+        (await db.PreservedUserMediaData.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+    }
+
     [Fact]
     public async Task ReAdd_WithDifferentExternalId_DoesNotRestore()
     {

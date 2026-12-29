@@ -407,43 +407,46 @@ public class StreamManager : IStreamManager
 
         var ping = new StreamPing(sessionId, currentPosition, isPaused, DateTime.UtcNow);
         var pause = MayStartAPause(session, ping) ? _playbackWebhooks?.HoldPause(sessionId) : null;
-        PingOutcome outcome;
+        HeardPing heard;
         try
         {
-            outcome = await RecordPingAsync(session, ping, pause);
+            heard = await RecordPingAsync(session, ping, pause, duration);
         }
         catch
         {
             if (pause != null) _playbackWebhooks?.DropPause(pause);
             throw;
         }
-        await AnnouncePingAsync(session, ping, outcome, pause);
-        if (outcome == PingOutcome.Ignored) return true;
+        await AnnouncePingAsync(session, ping, heard.Outcome, pause);
+        if (heard.Outcome == PingOutcome.Ignored) return true;
 
-        var wasComplete = WatchStateTransition.IsComplete(session.CurrentPosition, duration);
         _transcodeService.TouchSession(session.ExtraId ?? session.MediaItemId);
+        if (!heard.ProgressSaved) await SaveProgressAsync(session, ping, duration);
+        return true;
+    }
 
+    public static bool PlaysOn(bool isPaused, double lastPosition, double position) =>
+        !isPaused && Math.Abs(position - lastPosition) >= PositionsMatchWithinSeconds;
+
+    private async Task SaveProgressAsync(StreamSession session, StreamPing ping, double duration)
+    {
         // Extras (trailers/featurettes) must not write progress onto the parent
         // media item — otherwise watching a 2-minute trailer marks the movie
         // as watched.
-        if (!session.ExtraId.HasValue && session.UserProfileId.HasValue)
+        if (session.ExtraId.HasValue || !session.UserProfileId.HasValue) return;
+
+        var heardAfterSilence = session.EndedAt.HasValue || session.LastPingAt < ping.At - QuietSessionsEndAfter;
+        var keepsHandChangesAfter = heardAfterSilence ? session.LastPingAt : ping.At;
+        var becamePlayed = await _repository.UpdateUserMediaStateAsync(session.UserProfileId.Value, session.MediaItemId, ping.Position, duration, ping.At, keepsHandChangesAfter, PlaysOn(ping.IsPaused, session.CurrentPosition, ping.Position));
+        if (becamePlayed && _playbackWebhooks != null) await _playbackWebhooks.WatchedAsync(session.Id);
+
+        // The ping that takes an item past its finish line finishes it, so
+        // a movie, or a show's last episode, comes off the profile's
+        // watchlist. Only that ping: the ones after it have nothing to add.
+        if (!WatchStateTransition.IsComplete(session.CurrentPosition, duration) && WatchStateTransition.IsComplete(ping.Position, duration))
         {
-            var heardAfterSilence = session.EndedAt.HasValue || session.LastPingAt < ping.At - QuietSessionsEndAfter;
-            var keepsHandChangesAfter = heardAfterSilence ? session.LastPingAt : ping.At;
-            var positionMoved = Math.Abs(currentPosition - session.CurrentPosition) >= PositionsMatchWithinSeconds;
-            var becamePlayed = await _repository.UpdateUserMediaStateAsync(session.UserProfileId.Value, session.MediaItemId, currentPosition, duration, ping.At, keepsHandChangesAfter, positionMoved);
-            if (becamePlayed && _playbackWebhooks != null) await _playbackWebhooks.WatchedAsync(session.Id);
-
-            // The ping that takes an item past its finish line finishes it, so
-            // a movie, or a show's last episode, comes off the profile's
-            // watchlist. Only that ping: the ones after it have nothing to add.
-            if (!wasComplete && WatchStateTransition.IsComplete(currentPosition, duration))
-            {
-                await _watchlist.RemoveIfFinishedAsync(session.UserProfileId.Value, session.MediaItemId);
-            }
+            await _watchlist.RemoveIfFinishedAsync(session.UserProfileId.Value, session.MediaItemId);
         }
-
-        return true;
     }
 
     private enum PingOutcome
@@ -455,18 +458,27 @@ public class StreamManager : IStreamManager
         Revived
     }
 
+    private readonly record struct HeardPing(PingOutcome Outcome, bool ProgressSaved = false);
+
     private static bool MayStartAPause(StreamSession session, StreamPing ping) =>
         ping.IsPaused && !session.ExtraId.HasValue && (session.EndedAt.HasValue || !session.IsPaused);
 
-    private async Task<PingOutcome> RecordPingAsync(StreamSession session, StreamPing ping, HeldPause? pause)
+    private async Task<HeardPing> RecordPingAsync(StreamSession session, StreamPing ping, HeldPause? pause, double duration)
     {
-        if (session.EndedAt == null && await _repository.RecordPingAsync(ping) is { } recorded) return Outcome(recorded, ping);
-        if (session.ExtraId.HasValue) return PingOutcome.Ignored;
-        if (await RecordAfterSilenceAsync(session, ping, pause) is { } afterSilence) return afterSilence;
-        return await _repository.RecordPingAsync(ping) is { } late ? Outcome(late, ping) : PingOutcome.Ignored;
+        if (session.EndedAt == null && await _repository.RecordPingAsync(ping) is { } recorded) return new HeardPing(Outcome(recorded, ping));
+        if (session.ExtraId.HasValue) return new HeardPing(PingOutcome.Ignored);
+        if (await RecordAfterSilenceAsync(session, ping, pause, duration) is { } afterSilence) return new HeardPing(afterSilence, ProgressSaved: true);
+        return new HeardPing(await _repository.RecordPingAsync(ping) is { } late ? Outcome(late, ping) : PingOutcome.Ignored);
     }
 
-    private Task<PingOutcome?> RecordAfterSilenceAsync(StreamSession session, StreamPing ping, HeldPause? pause) => _announcements.ForDeviceAndTitleAsync(session.ClientDeviceId, session.UserProfileId, session.MediaItemId, async () =>
+    private Task<PingOutcome?> RecordAfterSilenceAsync(StreamSession session, StreamPing ping, HeldPause? pause, double duration) => _announcements.ForDeviceAndTitleAsync(session.ClientDeviceId, session.UserProfileId, session.MediaItemId, async () =>
+    {
+        var outcome = await HearAfterSilenceAsync(ping, pause);
+        if (outcome is { } heard && heard != PingOutcome.Ignored) await SaveProgressAsync(session, ping, duration);
+        return outcome;
+    });
+
+    private async Task<PingOutcome?> HearAfterSilenceAsync(StreamPing ping, HeldPause? pause)
     {
         switch (await _repository.RecordPingAfterSilenceAsync(ping))
         {
@@ -484,9 +496,9 @@ public class StreamManager : IStreamManager
             case AfterSilence.WasPaused:
                 return Outcome(new RecordedPing(WasPaused: true), ping);
             default:
-                return (PingOutcome?)null;
+                return null;
         }
-    });
+    }
 
     private static PingOutcome Outcome(RecordedPing recorded, StreamPing ping) =>
         recorded.Outdated ? PingOutcome.Ignored

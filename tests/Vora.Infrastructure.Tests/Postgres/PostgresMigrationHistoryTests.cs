@@ -2912,11 +2912,14 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         {
             (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial);
             (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().NotContain("StateChangedAt");
+            (await ColumnsAsync(before, "PreservedUserMediaData", cancellationToken)).Should().NotContain("StateChangedAt");
         }
 
         await legacy.MigrateAsync(cancellationToken);
 
         await using var after = legacy.NewContext();
+        (await ColumnsAsync(after, "UserMediaStates", cancellationToken)).Should().Contain("StateChangedAt");
+        (await ColumnsAsync(after, "PreservedUserMediaData", cancellationToken)).Should().Contain("StateChangedAt");
         var state = await after.UserMediaStates.AsNoTracking().SingleAsync(s => s.Id == stateId, cancellationToken);
         state.IsPlayed.Should().BeTrue();
         state.StateChangedAt.Should().BeNull();

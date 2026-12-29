@@ -19,6 +19,8 @@ public interface ILibraryMigrationJobRunner
 
 public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
 {
+    public const int ImportedStatesClearedAtOnce = 1000;
+
     private static readonly TimeSpan CompletedJobRetention = TimeSpan.FromHours(1);
     private static readonly TimeSpan MaxJobAge = TimeSpan.FromHours(24);
 
@@ -326,12 +328,16 @@ public class LibraryMigrationJobRunner : ILibraryMigrationJobRunner
                 .Where(id => !watchedOnPlex.Contains(id))
                 .ToList();
             var playbackWebhooks = scopedServices.GetService<IPlaybackWebhooks>();
-            watchCleared = await scopedServices.GetRequiredService<IPlaybackAnnouncementGate>().ForEveryDeviceAsync(async () =>
+            var announcements = scopedServices.GetRequiredService<IPlaybackAnnouncementGate>();
+            foreach (var chunk in unwatchedOnPlex.Distinct().Chunk(ImportedStatesClearedAtOnce))
             {
-                var cleared = await repository.ClearImportedWatchStatesAsync(mapping.ProfileId, unwatchedOnPlex);
-                if (cleared.EndedSessionIds.Count > 0 && playbackWebhooks != null) await playbackWebhooks.StoppedAsync(cleared.EndedSessionIds);
-                return cleared.Cleared;
-            });
+                watchCleared += await announcements.ForEveryDeviceAsync(async () =>
+                {
+                    var cleared = await repository.ClearImportedWatchStatesAsync(mapping.ProfileId, chunk);
+                    if (cleared.EndedSessionIds.Count > 0 && playbackWebhooks != null) await playbackWebhooks.StoppedAsync(cleared.EndedSessionIds);
+                    return cleared.Cleared;
+                });
+            }
             if (watchCleared > 0)
             {
                 _logger.LogInformation("Library import job {JobId}: {Count} title(s) an earlier import marked watched are unwatched on Plex now and were cleared.", jobId, watchCleared);
