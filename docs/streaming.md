@@ -15,11 +15,15 @@ GET  /api/streaming/hls/s/{token}/{file} → playlist and segments
 GET  /api/streaming/sessions/{sessionId}/subtitle/{trackId}.vtt
                                  → text subtitle, from the cache a scan warmed
                                    (extracted on demand if it isn't there yet)
+GET  /api/streaming/play/{id}/subtitle/{trackId}.vtt?t=
+                                 → the same, by the play token, for a Cast receiver
 ```
 
 `FFmpegTranscodeService` decides every launch, seek, pause and stop, and runs FFmpeg through `ITranscodeExecutor` (in `Vora.Transcoding`). `LocalTranscodeExecutor.Prepare` builds the arguments (`PlaybackArguments.Build`, with `TranscodeOptions` read from the settings at each launch) and the run's `Start` starts the process; the run reports FFmpeg's progress lines and exactly one exit (code, stderr, whether Vora stopped it), writes the pause and resume keys, and kills the process. With `Workers__Dispatch` on, a session may run on a **transcode worker** instead (`WorkerTranscodeExecutor`, chosen before a local slot is taken and kept across seeks): its arguments, and so the launch log line and Playback info, arrive when the worker starts it, pause, resume and stop go to the worker, and its finished segments are uploaded into this folder under the same names before it reports its exit, so everything below works unchanged. A worker that leaves hands its sessions back, and they restart from the first segment not yet here (`docs/distributed-transcoding.md`).
 
-`/play` and the HLS route are **not** `RequireAuthorization`. They are gated by short-lived HMAC tokens from `IStreamingTokenSigner`, so a `<video src>` works without carrying an auth header. `/start`, `/start-extra`, and the subtitle route are authenticated normally.
+`/play` and the HLS route are **not** `RequireAuthorization`. They are gated by short-lived HMAC tokens from `IStreamingTokenSigner`, so a `<video src>` works without carrying an auth header. `/start`, `/start-extra`, and the subtitle route are authenticated normally; its play-token copy under `/play` is for a Cast receiver (`docs/subtitles.md`).
+
+**Once its token checks out, `/play`, the HLS route and the play-token subtitle answer with `Access-Control-Allow-Origin: *`.** A Chromecast's receiver page runs on Google's origin and fetches an HLS playlist, its segments and text tracks by script, so without the header the browser hid every answer and every Remux or Transcode cast from the Android app failed with `LOAD_FAILED` (a Direct Play file, read by the video element, still played). The token is in the address and no cookie or header is involved, so the header gives a page nothing its address did not already give it. A refused token gets no header. `PlayEndpointTests`, `HlsSegmentEndpointTests` and `PlaySubtitleEndpointTests` pin it.
 
 **HEAD on `/play`** runs the same token and session checks. A DirectPlay session answers with the file's headers (length, type, `Accept-Ranges: bytes`) and no body; a session that streams through HLS answers 405 with `Allow: GET` and starts nothing, because the GET starts FFmpeg. The route used to be GET-only, so a HEAD fell through to the web app's `index.html`. Any unknown `/api/...` path or method is now a 404, not the web app (`MapFallback("/api/{**rest}")` ahead of `MapFallbackToFile`).
 

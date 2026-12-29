@@ -88,6 +88,21 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
     }
 
     [Fact]
+    public async Task A_cast_receiver_on_another_origin_may_read_the_stream_but_not_without_its_token()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (client, signer) = Host();
+        var id = Session("DirectPlay");
+
+        var signed = await client.GetAsync(PlayUrl(signer, id), cancellationToken);
+        var unsigned = await client.GetAsync($"/api/streaming/play/{id}", cancellationToken);
+
+        signed.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal("*");
+        unsigned.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        unsigned.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+    }
+
+    [Fact]
     public async Task A_direct_play_get_names_the_files_type()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

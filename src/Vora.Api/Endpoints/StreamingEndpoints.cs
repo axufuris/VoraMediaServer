@@ -113,6 +113,10 @@ public static class StreamingEndpoints
             .RequireAuthorization();
 
         group.MapMethods("/play/{sessionId:guid}", [HttpMethods.Get, HttpMethods.Head], PlaySessionAsync);
+        group.MapGet("/play/{sessionId:guid}/subtitle/{subtitleTrackId}.vtt", GetPlaySubtitleAsync)
+            .WithName("GetPlaySubtitle")
+            .Produces(StatusCodes.Status200OK, contentType: "text/vtt")
+            .Produces(StatusCodes.Status404NotFound);
         group.MapGet("/hls/s/{token}/{fileName}", ServeHlsChunkAsync);
 
         return group;
@@ -368,6 +372,50 @@ public static class StreamingEndpoints
             return Results.NotFound();
         }
 
+        return await ServeSessionSubtitleAsync(sessionId, trackId, streamRepo, settingsRepo, subtitleExtractor, log, ct);
+    }
+
+    private static async Task<IResult> GetPlaySubtitleAsync(
+        Guid sessionId,
+        string subtitleTrackId,
+        [FromQuery] string? t,
+        HttpContext http,
+        IStreamRepository streamRepo,
+        ISystemSettingsRepository settingsRepo,
+        ISubtitleExtractionService subtitleExtractor,
+        IStreamingTokenSigner signer,
+        ILoggerFactory loggerFactory,
+        CancellationToken ct)
+    {
+        var log = loggerFactory.CreateLogger("Vora.Api.Streaming.Subtitle");
+
+        if (!Guid.TryParse(subtitleTrackId, out var trackId)) return Results.NotFound();
+
+        if (string.IsNullOrEmpty(t) || !signer.TryVerify(t, PlayTokenScope, out var payload) || payload != sessionId.ToString())
+        {
+            log.LogWarning("Play subtitle 404 (token verify failed) sessionId={SessionId} hasToken={HasToken}", sessionId, !string.IsNullOrEmpty(t));
+            return Results.NotFound();
+        }
+
+        if (await streamRepo.GetSessionAsync(sessionId) == null)
+        {
+            log.LogWarning("Play subtitle 404 (session not found) sessionId={SessionId}", sessionId);
+            return Results.NotFound();
+        }
+
+        http.Response.Headers.AccessControlAllowOrigin = "*";
+        return await ServeSessionSubtitleAsync(sessionId, trackId, streamRepo, settingsRepo, subtitleExtractor, log, ct);
+    }
+
+    private static async Task<IResult> ServeSessionSubtitleAsync(
+        Guid sessionId,
+        Guid trackId,
+        IStreamRepository streamRepo,
+        ISystemSettingsRepository settingsRepo,
+        ISubtitleExtractionService subtitleExtractor,
+        ILogger log,
+        CancellationToken ct)
+    {
         var part = await streamRepo.GetMediaPartForSessionAsync(sessionId);
         if (part == null || !File.Exists(part.FilePath))
         {
@@ -457,6 +505,8 @@ public static class StreamingEndpoints
             return Results.NotFound();
         }
 
+        http.Response.Headers.AccessControlAllowOrigin = "*";
+
         var session = await streamRepo.GetSessionAsync(sessionId);
         if (session == null)
         {
@@ -537,6 +587,7 @@ public static class StreamingEndpoints
     private static async Task<IResult> ServeHlsChunkAsync(
         string token,
         string fileName,
+        HttpContext http,
         ISystemSettingsRepository settingsRepo,
         IStreamingTokenSigner signer,
         ITranscodeService transcodeService,
@@ -547,7 +598,7 @@ public static class StreamingEndpoints
 
         try
         {
-            return await ServeHlsChunkInnerAsync(token, fileName, settingsRepo, signer, transcodeService, log, ct);
+            return await ServeHlsChunkInnerAsync(token, fileName, http, settingsRepo, signer, transcodeService, log, ct);
         }
         catch (OperationCanceledException)
         {
@@ -561,6 +612,7 @@ public static class StreamingEndpoints
     private static async Task<IResult> ServeHlsChunkInnerAsync(
         string token,
         string fileName,
+        HttpContext http,
         ISystemSettingsRepository settingsRepo,
         IStreamingTokenSigner signer,
         ITranscodeService transcodeService,
@@ -583,6 +635,8 @@ public static class StreamingEndpoints
                 fileName, payload);
             return Results.NotFound();
         }
+
+        http.Response.Headers.AccessControlAllowOrigin = "*";
 
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         if (ext is not (".m3u8" or ".ts" or ".m4s" or ".mp4" or ".vtt"))

@@ -37,7 +37,20 @@ public class HlsSegmentEndpointTests : IClassFixture<VoraApiTestFactory>
         var notReady = await client.GetAsync($"/api/streaming/hls/s/{token}/{mediaItemId}_1.ts", cancellationToken);
 
         pastTheEnd.StatusCode.Should().Be(HttpStatusCode.Gone);
+        pastTheEnd.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal("*");
         notReady.StatusCode.Should().Be(HttpStatusCode.NotFound);
         transcoder.DidNotReceive().NotifySegmentServed(Arg.Any<Guid>(), Arg.Any<int>());
+    }
+
+    [Fact]
+    public async Task A_file_of_another_stream_gets_no_cross_origin_header()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var token = _factory.Services.GetRequiredService<IStreamingTokenSigner>().Sign(StreamManager.HlsTokenScope, Guid.NewGuid().ToString(), TimeSpan.FromMinutes(5));
+
+        var response = await _factory.CreateClient().GetAsync($"/api/streaming/hls/s/{token}/{Guid.NewGuid()}_0.ts", cancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
     }
 }
