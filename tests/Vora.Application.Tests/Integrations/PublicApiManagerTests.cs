@@ -241,6 +241,27 @@ public class PublicApiManagerTests
     }
 
     [Fact]
+    public async Task A_tmdb_id_with_leading_zeros_finds_the_title_stored_without_them()
+    {
+        var movie = new ApiMediaVM { Id = Guid.NewGuid(), Type = ApiMediaType.Movie, Title = "Dr. No", Ids = new() };
+        _media.FindByExternalIdAsync(ApiExternalIdKind.Tmdb, "7", _access).Returns([movie]);
+
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = "007", Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.InLibrary);
+        result.MediaId.Should().Be(movie.Id);
+    }
+
+    [Fact]
+    public async Task A_tmdb_id_with_leading_zeros_is_asked_of_TMDB_without_them()
+    {
+        var result = await _manager.CreateRequestAsync(_profileId, _accountId, _access, new ApiCreateRequest { TmdbId = "000" + TmdbId, Type = "movie" }, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(ApiRequestOutcome.Requested);
+        await _discovery.Received(1).GetItemDetailsAsync("tmdb_discovery", TmdbId, "Movie", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_show_may_be_requested_as_TvShow()
     {
         _requests.GetAllServersAsync().Returns([]);

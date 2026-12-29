@@ -141,6 +141,7 @@ public class PublicApiManager(
         {
             return Refused(ApiRequestOutcome.Invalid, TmdbIdMustBeWhole);
         }
+        tmdbId = wholeTmdbId.ToString(CultureInfo.InvariantCulture);
 
         var wanted = type == MovieType ? ApiMediaType.Movie : ApiMediaType.TvShow;
         var visible = (await media.FindByExternalIdAsync(ApiExternalIdKind.Tmdb, tmdbId, access)).FirstOrDefault(m => m.Type == wanted);

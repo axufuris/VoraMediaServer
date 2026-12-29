@@ -9,17 +9,16 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 
 internal static class StreamHistoryProjection
 {
-    private static readonly TimeSpan DeadSessionThreshold = TimeSpan.FromMinutes(5);
-
     public static async Task<List<Guid>> EndDeadSessionsAsync(VoraDbContext context)
     {
         var now = DateTime.UtcNow;
-        var deadCutoff = now.Subtract(DeadSessionThreshold);
-        var clockSteppedBack = now.Add(DeadSessionThreshold);
-        var dead = context.StreamSessions.Where(s => s.EndedAt == null && (s.LastPingAt < deadCutoff || s.LastPingAt > clockSteppedBack));
+        var deadCutoff = now - StreamManager.QuietSessionsEndAfter;
+        var clockSteppedBack = now + StreamManager.QuietSessionsEndAfter;
+        await context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt > clockSteppedBack).ExecuteUpdateAsync(set => set.SetProperty(s => s.LastPingAt, now));
+        var dead = context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt < deadCutoff);
         await dead.Where(s => s.ExtraId != null).ExecuteDeleteAsync();
         return await context.Database
-            .SqlQuery<Guid>($@"UPDATE ""StreamSessions"" SET ""EndedAt"" = ""LastPingAt"" WHERE ""EndedAt"" IS NULL AND ""ExtraId"" IS NULL AND (""LastPingAt"" < {deadCutoff} OR ""LastPingAt"" > {clockSteppedBack}) RETURNING ""Id"" AS ""Value""")
+            .SqlQuery<Guid>($@"UPDATE ""StreamSessions"" SET ""EndedAt"" = ""LastPingAt"" WHERE ""EndedAt"" IS NULL AND ""ExtraId"" IS NULL AND ""LastPingAt"" < {deadCutoff} RETURNING ""Id"" AS ""Value""")
             .ToListAsync();
     }
 

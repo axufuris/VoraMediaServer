@@ -172,8 +172,9 @@ UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL
     public async Task<RecordedPing?> RecordPingAsync(StreamPing ping)
     {
         var clockStepped = ping.At + StreamManager.PingsCrossWithin;
+        var quietSince = ping.At - StreamManager.QuietSessionsEndAfter;
         var wasPaused = await context.Database
-            .SqlQuery<bool?>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"", (""LastPingAt"" <= {ping.At} OR ""LastPingAt"" > {clockStepped}) AS ""InOrder"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL FOR UPDATE),
+            .SqlQuery<bool?>($@"WITH playing AS (SELECT ""Id"", ""IsPaused"", (""LastPingAt"" <= {ping.At} OR ""LastPingAt"" > {clockStepped}) AS ""InOrder"" FROM ""StreamSessions"" WHERE ""Id"" = {ping.SessionId} AND ""EndedAt"" IS NULL AND (""ExtraId"" IS NOT NULL OR ""LastPingAt"" >= {quietSince}) FOR UPDATE),
 written AS (UPDATE ""StreamSessions"" AS s SET ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
 ""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN {ping.IsPaused} THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
 FROM playing WHERE s.""Id"" = playing.""Id"" AND playing.""InOrder"" RETURNING s.""Id"")
@@ -187,19 +188,33 @@ SELECT CASE WHEN ""InOrder"" THEN ""IsPaused"" END AS ""Value"" FROM playing")
         };
     }
 
-    public async Task<bool> ReviveSweptSessionAsync(StreamPing ping)
+    public async Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping)
     {
         var oldest = ping.At - StreamManager.SweptSessionsComeBackWithin;
+        var quietSince = ping.At - StreamManager.QuietSessionsEndAfter;
         var clockStepped = ping.At + StreamManager.PingsCrossWithin;
-        return await context.Database.ExecuteSqlInterpolatedAsync($@"UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = NULL, ""CurrentPosition"" = {ping.Position}, ""IsPaused"" = {ping.IsPaused}, ""LastPingAt"" = {ping.At},
-""TotalPausedDuration"" = s.""TotalPausedDuration"" + GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision
-WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND s.""EndedAt"" IS NOT NULL AND s.""EndedAt"" = s.""LastPingAt"" AND s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
-AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND ((later.""ClientDeviceId"" = s.""ClientDeviceId"" AND later.""StartedAt"" > s.""StartedAt"") OR (later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")))
-AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"")") > 0;
+        var outcome = await context.Database
+            .SqlQuery<string>($@"WITH quiet AS (SELECT s.""Id"", s.""EndedAt"" IS NULL AS ""Open"", s.""IsPaused"" AS ""WasPaused"",
+(s.""LastPingAt"" >= {oldest} AND (s.""LastPingAt"" <= {ping.At} OR s.""LastPingAt"" > {clockStepped})
+AND NOT EXISTS (SELECT 1 FROM ""StreamSessions"" AS later WHERE later.""Id"" <> s.""Id"" AND later.""UserProfileId"" = s.""UserProfileId"" AND later.""MediaItemId"" = s.""MediaItemId"" AND later.""ExtraId"" IS NULL AND later.""StartedAt"" > s.""LastPingAt"")
+AND NOT EXISTS (SELECT 1 FROM ""UserMediaStates"" AS state WHERE state.""ProfileId"" = s.""UserProfileId"" AND state.""MediaItemId"" = s.""MediaItemId"" AND state.""LastPlayedAt"" > s.""LastPingAt"")) AS ""MayGoOn""
+FROM ""StreamSessions"" AS s WHERE s.""Id"" = {ping.SessionId} AND s.""ExtraId"" IS NULL AND (s.""EndedAt"" = s.""LastPingAt"" OR (s.""EndedAt"" IS NULL AND s.""LastPingAt"" < {quietSince})) FOR UPDATE OF s)
+UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN quiet.""MayGoOn"" THEN NULL ELSE s.""LastPingAt"" END,
+""CurrentPosition"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.Position} ELSE s.""CurrentPosition"" END,
+""IsPaused"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.IsPaused} ELSE s.""IsPaused"" END,
+""LastPingAt"" = CASE WHEN quiet.""MayGoOn"" THEN {ping.At} ELSE s.""LastPingAt"" END,
+""TotalPausedDuration"" = s.""TotalPausedDuration"" + CASE WHEN quiet.""MayGoOn"" THEN GREATEST(0, EXTRACT(EPOCH FROM ({ping.At} - s.""LastPingAt"")))::double precision ELSE 0 END
+FROM quiet WHERE s.""Id"" = quiet.""Id"" AND (quiet.""MayGoOn"" OR quiet.""Open"")
+RETURNING CASE WHEN NOT quiet.""MayGoOn"" THEN 'Ended' WHEN NOT quiet.""Open"" THEN 'Revived' WHEN quiet.""WasPaused"" THEN 'WasPaused' ELSE 'WasPlaying' END AS ""Value""")
+            .ToListAsync();
+        return outcome is [var value] ? Enum.Parse<AfterSilence>(value) : null;
     }
 
     public Task<bool> IsStillPausedAsync(Guid sessionId) =>
         context.StreamSessions.AsNoTracking().AnyAsync(s => s.Id == sessionId && s.EndedAt == null && s.IsPaused);
+
+    public Task<bool> IsStillOpenAsync(Guid sessionId) =>
+        context.StreamSessions.AsNoTracking().AnyAsync(s => s.Id == sessionId && s.EndedAt == null);
 
     public async Task<List<PlaybackFacts>> GetPlaybackFactsAsync(IReadOnlyCollection<Guid> sessionIds)
     {

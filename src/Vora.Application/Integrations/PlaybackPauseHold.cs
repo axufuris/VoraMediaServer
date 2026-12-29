@@ -8,6 +8,8 @@ public interface IPlaybackPauseHold
 
     bool Release(Guid sessionId);
 
+    void Cancel(Guid sessionId);
+
     void Forget(HeldPause pause);
 }
 
@@ -63,13 +65,25 @@ public sealed class PlaybackPauseHold(TimeProvider clock) : IPlaybackPauseHold, 
 
     public bool Release(Guid sessionId)
     {
+        ITimer? timer;
+        lock (_gate)
+        {
+            if (!_held.TryGetValue(sessionId, out var pause) || pause.Timer == null) return false;
+            _held.Remove(sessionId);
+            timer = pause.Timer;
+        }
+        timer.Dispose();
+        return true;
+    }
+
+    public void Cancel(Guid sessionId)
+    {
         HeldPause? pause;
         lock (_gate)
         {
-            if (!_held.Remove(sessionId, out pause)) return false;
+            if (!_held.Remove(sessionId, out pause)) return;
         }
         pause.Timer?.Dispose();
-        return true;
     }
 
     public void Forget(HeldPause pause)

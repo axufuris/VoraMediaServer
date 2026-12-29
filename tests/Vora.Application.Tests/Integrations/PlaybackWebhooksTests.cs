@@ -77,6 +77,7 @@ public class PlaybackWebhooksTests
         _webhooks = new PlaybackWebhooks(_streams, _publisher, _hold, _announcements, _clock, scopes, NullLogger<PlaybackWebhooks>.Instance);
         _publisher.Wants(Arg.Any<string>()).Returns(true);
         _streams.IsStillPausedAsync(Arg.Any<Guid>()).Returns(true);
+        _streams.IsStillOpenAsync(Arg.Any<Guid>()).Returns(true);
         _streams.GetPlaybackFactsAsync(Arg.Any<IReadOnlyCollection<Guid>>())
             .Returns(call => call.Arg<IReadOnlyCollection<Guid>>()
                 .Select(id => new PlaybackFacts(_mediaId, _deviceId, new PlaybackEventData(id, "video", null, "Andy", "Andy", "Vora Web", "Edge", null, "DirectPlay", 600, 3600)))
@@ -313,7 +314,7 @@ public class PlaybackWebhooksTests
     }
 
     [Fact]
-    public async Task A_pause_whose_hold_was_let_go_is_held_again_and_dropped_if_the_stream_no_longer_is_paused()
+    public async Task A_pause_held_across_a_resume_is_still_dropped_if_the_stream_no_longer_is_paused()
     {
         var held = _webhooks.HoldPause(_sessionId);
         await _webhooks.PauseChangedAsync(_sessionId, false);
@@ -323,6 +324,7 @@ public class PlaybackWebhooksTests
         _streams.IsStillPausedAsync(_sessionId).Returns(false);
         _clock.Advance(TimeSpan.FromMilliseconds(1));
 
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 1);
         ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 0);
         await _streams.Received(1).IsStillPausedAsync(_sessionId);
         _hold.Release(_sessionId).Should().BeFalse();
@@ -376,5 +378,66 @@ public class PlaybackWebhooksTests
 
         next.Should().NotBeSameAs(stale);
         ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 1);
+    }
+
+    [Fact]
+    public async Task A_resume_while_the_next_pausing_ping_is_still_being_written_is_announced_between_the_two_pauses()
+    {
+        await _webhooks.PauseChangedAsync(_sessionId, true);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+        var next = _webhooks.HoldPause(_sessionId);
+        await _webhooks.PauseChangedAsync(_sessionId, false);
+        await _webhooks.PauseChangedAsync(_sessionId, true, next);
+        _clock.Advance(PlaybackPauseHold.HoldFor);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackPaused, 2);
+        Received.InOrder(() =>
+        {
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, Arg.Any<object>(), Arg.Any<Guid?>(), Arg.Any<DateTime?>());
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackResumed, Arg.Any<object>(), Arg.Any<Guid?>(), Arg.Any<DateTime?>());
+            _publisher.Publish(OutgoingWebhookEvents.PlaybackPaused, Arg.Any<object>(), Arg.Any<Guid?>(), Arg.Any<DateTime?>());
+        });
+    }
+
+    private Task<bool> StopOnTheDeviceAsync(Task stop, bool ends) => _announcements.ForDeviceAsync(_deviceId, async () =>
+    {
+        await stop;
+        if (!ends) return false;
+        _streams.IsStillOpenAsync(_sessionId).Returns(false);
+        await _webhooks.StoppedAsync([_sessionId]);
+        return true;
+    });
+
+    [Fact]
+    public async Task A_resume_waits_for_a_stop_on_the_device_and_is_dropped_when_that_stop_ended_the_stream()
+    {
+        var stop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopping = StopOnTheDeviceAsync(stop.Task, ends: true);
+
+        var resuming = _webhooks.PauseChangedAsync(_sessionId, false, at: _clock.Now.UtcDateTime);
+
+        resuming.IsCompleted.Should().BeFalse();
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+        stop.SetResult();
+        await Task.WhenAll(stopping, resuming);
+
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackStopped, 1);
+        ReceivedEvent(OutgoingWebhookEvents.PlaybackResumed, 0);
+    }
+
+    [Fact]
+    public async Task A_resume_is_announced_with_the_time_of_its_ping_once_the_device_s_gate_is_free()
+    {
+        var resumedAt = _clock.Now.UtcDateTime.AddSeconds(-3);
+        var stop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopping = StopOnTheDeviceAsync(stop.Task, ends: false);
+
+        var resuming = _webhooks.PauseChangedAsync(_sessionId, false, at: resumedAt);
+
+        resuming.IsCompleted.Should().BeFalse();
+        stop.SetResult();
+        await Task.WhenAll(stopping, resuming);
+
+        _publisher.Received(1).Publish(OutgoingWebhookEvents.PlaybackResumed, Arg.Is<PlaybackEventData>(d => d.SessionId == _sessionId), _mediaId, resumedAt);
     }
 }

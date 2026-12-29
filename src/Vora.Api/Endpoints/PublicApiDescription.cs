@@ -60,7 +60,7 @@ public static class PublicApiDescription
                 Description = Description,
                 OneOf =
                 [
-                    new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^[0-9]+$" },
+                    new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^0*[1-9][0-9]*$" },
                     new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Minimum = "1" }
                 ]
             };

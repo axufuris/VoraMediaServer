@@ -30,9 +30,10 @@ public interface IStreamRepository
     Task DeleteSessionAsync(Guid sessionId);
     Task<bool> StopVideoSessionAsync(Guid sessionId);
     Task<RecordedPing?> RecordPingAsync(StreamPing ping);
-    Task<bool> ReviveSweptSessionAsync(StreamPing ping);
+    Task<AfterSilence?> RecordPingAfterSilenceAsync(StreamPing ping);
     Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration, DateTime playedAt);
     Task<bool> IsStillPausedAsync(Guid sessionId);
+    Task<bool> IsStillOpenAsync(Guid sessionId);
     Task<MediaPart?> GetMediaPartForSessionAsync(Guid sessionId);
     Task<MediaExtra?> GetMediaExtraAsync(Guid extraId);
     Task<ExtraThumbnailSourceDto?> GetExtraThumbnailSourceAsync(Guid extraId);
@@ -44,3 +45,11 @@ public interface IStreamRepository
 public sealed record StreamPing(Guid SessionId, double Position, bool IsPaused, DateTime At);
 
 public sealed record RecordedPing(bool WasPaused, bool Outdated = false);
+
+public enum AfterSilence
+{
+    Revived,
+    Ended,
+    WasPlaying,
+    WasPaused
+}

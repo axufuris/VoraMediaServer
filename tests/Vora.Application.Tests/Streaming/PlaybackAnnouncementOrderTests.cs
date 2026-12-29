@@ -82,10 +82,10 @@ public class PlaybackAnnouncementOrderTests
 
     private Task<bool> PingAsync() => Manager().PingSessionAsync(_swept.Id, _accountId, 1800, Duration, isPaused: false);
 
-    private TaskCompletionSource<bool> HoldTheRevivalBeforeItsAnnouncement(TaskCompletionSource written)
+    private TaskCompletionSource<AfterSilence?> HoldTheRevivalBeforeItsAnnouncement(TaskCompletionSource written)
     {
-        var announce = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _repository.ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(_ =>
+        var announce = new TaskCompletionSource<AfterSilence?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(_ =>
         {
             written.SetResult();
             return announce.Task;
@@ -108,7 +108,7 @@ public class PlaybackAnnouncementOrderTests
 
         play.IsCompleted.Should().BeFalse();
         await _repository.DidNotReceive().EndActiveSessionsForDeviceAsync(Arg.Any<Guid>());
-        announce.SetResult(true);
+        announce.SetResult(AfterSilence.Revived);
         await Task.WhenAll(ping, play);
 
         Received.InOrder(() =>
@@ -136,7 +136,7 @@ public class PlaybackAnnouncementOrderTests
 
         stop.IsCompleted.Should().BeFalse();
         await _repository.DidNotReceive().StopVideoSessionAsync(Arg.Any<Guid>());
-        announce.SetResult(true);
+        announce.SetResult(AfterSilence.Revived);
         await Task.WhenAll(ping, stop);
 
         Received.InOrder(() =>
@@ -159,7 +159,7 @@ public class PlaybackAnnouncementOrderTests
 
         play.IsCompleted.Should().BeFalse();
         await _repository.DidNotReceive().CreateSessionAsync(Arg.Any<StreamSession>());
-        announce.SetResult(true);
+        announce.SetResult(AfterSilence.Revived);
         await Task.WhenAll(ping, play);
 
         Received.InOrder(() =>
@@ -186,7 +186,7 @@ public class PlaybackAnnouncementOrderTests
 
         ping.IsCompleted.Should().BeFalse();
         await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(other.Id)));
-        announce.SetResult(true);
+        announce.SetResult(AfterSilence.Revived);
         await ping;
     }
 
@@ -195,21 +195,121 @@ public class PlaybackAnnouncementOrderTests
     {
         var swept = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _repository.EndDeadSessionsAsync().Returns(swept.Task);
-        _repository.ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(true);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(AfterSilence.Revived);
 
         var sweep = Manager().EndDeadSessionsAsync();
         var ping = PingAsync();
 
         ping.IsCompleted.Should().BeFalse();
-        await _repository.DidNotReceive().ReviveSweptSessionAsync(Arg.Any<StreamPing>());
+        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>());
         swept.SetResult([_swept.Id]);
         await Task.WhenAll(sweep, ping);
 
         Received.InOrder(() =>
         {
             _webhooks.StoppedAsync(Swept());
-            _repository.ReviveSweptSessionAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id));
+            _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id));
             _webhooks.StartedAsync(_swept.Id);
         });
+    }
+
+    private Guid DeviceOnTheTitlesStripe()
+    {
+        var stripe = PlaybackAnnouncementGate.StripeOf(_profileId, _mediaId);
+        while (true)
+        {
+            var id = Guid.NewGuid();
+            if (PlaybackAnnouncementGate.StripeOf(id) == stripe) return id;
+        }
+    }
+
+    [Fact]
+    public async Task A_play_on_a_device_that_shares_its_title_s_stripe_takes_the_stripe_once_and_starts()
+    {
+        var device = new ClientDevice { Id = DeviceOnTheTitlesStripe(), DeviceId = "phone-2", LastIpAddress = "192.168.1.40", Location = ClientAddress.LocalNetwork };
+        _repository.GetClientDeviceAsync("phone-2").Returns(device);
+
+        await Manager().StartSessionAsync(_mediaId, "phone-2", _accountId, _profileId, MediaAccessFilter.Everything, 0)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await Manager().StartSessionAsync(_mediaId, "phone-2", _accountId, _profileId, MediaAccessFilter.Everything, 0)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await _webhooks.Received(2).StartedAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task A_session_coming_back_on_a_device_that_shares_its_title_s_stripe_takes_the_stripe_once()
+    {
+        _swept.ClientDeviceId = DeviceOnTheTitlesStripe();
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == _swept.Id)).Returns(AfterSilence.Revived);
+
+        await PingAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await PingAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await _webhooks.Received(2).StartedAsync(_swept.Id);
+    }
+
+    [Fact]
+    public async Task A_play_while_the_sweep_announces_its_ends_waits_and_starts_after_the_stop()
+    {
+        var swept = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _repository.EndDeadSessionsAsync().Returns(swept.Task);
+
+        var sweep = Manager().EndDeadSessionsAsync();
+        var play = Manager().StartSessionAsync(_mediaId, DeviceId, _accountId, _profileId, MediaAccessFilter.Everything, 0);
+
+        play.IsCompleted.Should().BeFalse();
+        await _repository.DidNotReceive().EndActiveSessionsForDeviceAsync(Arg.Any<Guid>());
+        await _repository.DidNotReceive().CreateSessionAsync(Arg.Any<StreamSession>());
+        swept.SetResult([_swept.Id]);
+        await Task.WhenAll(sweep, play);
+
+        Received.InOrder(() =>
+        {
+            _webhooks.StoppedAsync(Swept());
+            _repository.EndActiveSessionsForDeviceAsync(_device.Id);
+            _repository.CreateSessionAsync(Arg.Is<StreamSession>(s => s.ClientDeviceId == _device.Id));
+            _webhooks.StartedAsync(Arg.Is<Guid>(id => id != _swept.Id));
+        });
+    }
+
+    [Fact]
+    public async Task A_ping_to_a_quiet_session_that_may_not_go_on_ends_it_under_the_device_s_stripe_and_records_nothing()
+    {
+        var quiet = new StreamSession { UserId = _accountId, UserProfileId = _profileId, MediaItemId = _mediaId, ClientDeviceId = _device.Id };
+        _repository.GetSessionAsync(quiet.Id).Returns(quiet);
+        _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns((RecordedPing?)null);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns(AfterSilence.Ended);
+        var stop = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopping = _announcements.ForDeviceAsync(_device.Id, () => stop.Task);
+
+        var ping = Manager().PingSessionAsync(quiet.Id, _accountId, 2400, Duration, isPaused: false);
+
+        ping.IsCompleted.Should().BeFalse();
+        await _repository.DidNotReceive().RecordPingAfterSilenceAsync(Arg.Any<StreamPing>());
+        stop.SetResult(true);
+        await Task.WhenAll(stopping, ping);
+
+        await _webhooks.Received(1).StoppedAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Single() == quiet.Id));
+        await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
+        await _webhooks.DidNotReceiveWithAnyArgs().PauseChangedAsync(default, default);
+        await _repository.DidNotReceiveWithAnyArgs().UpdateUserMediaStateAsync(default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task A_playing_ping_to_a_quiet_paused_session_that_may_go_on_records_and_announces_the_resume_at_the_ping()
+    {
+        var quiet = new StreamSession { UserId = _accountId, UserProfileId = _profileId, MediaItemId = _mediaId, ClientDeviceId = _device.Id, IsPaused = true };
+        _repository.GetSessionAsync(quiet.Id).Returns(quiet);
+        _repository.RecordPingAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns((RecordedPing?)null);
+        _repository.RecordPingAfterSilenceAsync(Arg.Is<StreamPing>(p => p.SessionId == quiet.Id)).Returns(AfterSilence.WasPaused);
+        var before = DateTime.UtcNow;
+
+        await Manager().PingSessionAsync(quiet.Id, _accountId, 2400, Duration, isPaused: false);
+
+        await _webhooks.Received(1).PauseChangedAsync(quiet.Id, Arg.Is(false), Arg.Any<HeldPause?>(), Arg.Is<DateTime?>(at => at >= before));
+        await _webhooks.DidNotReceiveWithAnyArgs().StartedAsync(default);
+        await _webhooks.DidNotReceive().StoppedAsync(Arg.Any<IReadOnlyCollection<Guid>>());
+        await _repository.Received(1).UpdateUserMediaStateAsync(_profileId, _mediaId, 2400, Duration, Arg.Any<DateTime>());
     }
 }
