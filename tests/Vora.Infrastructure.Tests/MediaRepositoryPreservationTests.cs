@@ -78,7 +78,7 @@ public class MediaRepositoryPreservationTests
         db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = movie.Id, IsPlayed = true, LastPlayedAt = playedAt, StateChangedAt = markedAt });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await repo.DeleteMediaItemAsync(movie.Id);
+        await repo.DeleteMediaItemAsync(movie.Id, NoSeriesCanvases.Instance);
 
         (await db.PreservedUserMediaData.SingleAsync(TestContext.Current.CancellationToken)).StateChangedAt.Should().Be(markedAt);
 
@@ -110,8 +110,8 @@ public class MediaRepositoryPreservationTests
         db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = marked.Id, IsPlayed = true, LastPlayedAt = markedAt.AddHours(-2), StateChangedAt = markedAt });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await repo.DeleteMediaItemAsync(markedCopyFirst ? marked.Id : played.Id);
-        await repo.DeleteMediaItemAsync(markedCopyFirst ? played.Id : marked.Id);
+        await repo.DeleteMediaItemAsync(markedCopyFirst ? marked.Id : played.Id, NoSeriesCanvases.Instance);
+        await repo.DeleteMediaItemAsync(markedCopyFirst ? played.Id : marked.Id, NoSeriesCanvases.Instance);
 
         var archive = await db.PreservedUserMediaData.SingleAsync(TestContext.Current.CancellationToken);
         if (playedAfterTheMark) archive.Should().BeEquivalentTo(new { IsPlayed = false, ResumePositionSeconds = 2400.0, LastPlayedAt = (DateTime?)playedAt, StateChangedAt = (DateTime?)null });
@@ -133,7 +133,7 @@ public class MediaRepositoryPreservationTests
         await repo.AddMediaItemAsync(movie);
         db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = movie.Id, IsPlayed = true, LastPlayedAt = markedAt.AddHours(-2), StateChangedAt = markedAt });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        await repo.DeleteMediaItemAsync(movie.Id);
+        await repo.DeleteMediaItemAsync(movie.Id, NoSeriesCanvases.Instance);
 
         var readded = new Movie { Title = "Arrival", LibraryId = libraryId, TmdbId = "329865" };
         db.UserMediaStates.Add(new UserMediaState { ProfileId = profileId, MediaItemId = readded.Id, ResumePositionSeconds = 2400, LastPlayedAt = playedAt });
