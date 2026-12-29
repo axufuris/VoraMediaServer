@@ -24,6 +24,13 @@ const PORTRAIT_CANVASES: { value: MediaType; label: string; inSentence: string }
 
 const LARGEST_CARD_WIDTH = 192;
 
+const MULTI_AUDIO_HINT: Record<MediaType, string> = {
+    Movie: 'Shown when the movie has audio in two or more languages.',
+    Episode: 'Shown when the episode has audio in two or more languages.',
+    Season: 'Shown when every episode of the season has audio in two or more languages. Episodes not analysed yet are left out.',
+    TvShow: 'Shown when every episode of at least one season has audio in two or more languages. Episodes not analysed yet are left out.',
+};
+
 // The corner box a viewer sees on most of these posters, shown from the start
 // so badges are never placed under it: a show or season has episodes left, a
 // film or an episode has been watched.
@@ -613,9 +620,14 @@ export default function OverlayEditor() {
                                                 ))}
                                             </div>
                                         ) : (
-                                            <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} className="vora-input !py-1 text-xs">
-                                                {PREVIEW_OPTIONS[el.type].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
-                                            </select>
+                                            <>
+                                                {el.type === 'multi_audio' && (
+                                                    <p className="m-0 text-xs leading-snug text-[var(--vora-text-muted)]">{MULTI_AUDIO_HINT[mediaType]}</p>
+                                                )}
+                                                <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} className="vora-input !py-1 text-xs">
+                                                    {PREVIEW_OPTIONS[el.type].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
+                                                </select>
+                                            </>
                                         )}
                                     </div>
                                 ))}

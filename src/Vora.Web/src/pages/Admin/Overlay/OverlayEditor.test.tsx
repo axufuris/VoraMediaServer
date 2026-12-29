@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import OverlayEditor from './OverlayEditor';
 
@@ -135,7 +135,9 @@ describe('the overlay editor', () => {
             renderEditor();
             await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
 
-            fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
+            await act(async () => {
+                fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
+            });
 
             expect(screen.getByRole('button', { name: 'Multi-Audio' })).toBeEnabled();
         });
@@ -153,6 +155,24 @@ describe('the overlay editor', () => {
 
             await waitFor(() => expect(mocks.saveTemplate).toHaveBeenCalled());
             expect(savedLayouts()).toEqual([{ target: 'Movie', types: ['multi_audio'] }]);
+        });
+
+        it.each([
+            ['Movie', 'Shown when the movie has audio in two or more languages.'],
+            ['Episode', 'Shown when the episode has audio in two or more languages.'],
+            ['Season', 'Shown when every episode of the season has audio in two or more languages. Episodes not analysed yet are left out.'],
+            ['TvShow', 'Shown when every episode of at least one season has audio in two or more languages. Episodes not analysed yet are left out.'],
+        ])('says when the %s canvas draws it', async (value, hint) => {
+            renderEditor();
+            await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
+            await act(async () => {
+                fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
+            });
+
+            expect(screen.queryByText(hint)).toBeNull();
+            fireEvent.click(screen.getByRole('button', { name: 'Multi-Audio' }));
+
+            expect(screen.getByText(hint)).toBeInTheDocument();
         });
 
         it('loads a saved tag back onto the canvas', async () => {
