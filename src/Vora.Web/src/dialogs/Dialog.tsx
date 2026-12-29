@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { DialogContext, type AlertOptions, type ConfirmOptions, type PromptOptions, type DialogApi } from './useDialog';
 
 type DialogState =
@@ -15,6 +16,15 @@ const normalizeConfirm = (input: ConfirmOptions | string): ConfirmOptions =>
 
 const normalizePrompt = (input: PromptOptions | string): PromptOptions =>
     typeof input === 'string' ? { message: input } : input;
+
+const subscribeToFullscreen = (onChange: () => void) => {
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+};
+
+const fullscreenElement = (): Element | null => document.fullscreenElement;
+
+const noFullscreenElement = (): Element | null => null;
 
 export function DialogProvider({ children }: { children: ReactNode }) {
     const [stack, setStack] = useState<DialogState[]>([]);
@@ -32,13 +42,17 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     }), []);
 
     const closeTop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+    const fullscreen = useSyncExternalStore(subscribeToFullscreen, fullscreenElement, noFullscreenElement);
 
     return (
         <DialogContext.Provider value={api}>
             {children}
-            {stack.map((dialog, idx) => (
-                <DialogShell key={idx} dialog={dialog} onClose={closeTop} isTop={idx === stack.length - 1} />
-            ))}
+            {stack.length > 0 && createPortal(
+                stack.map((dialog, idx) => (
+                    <DialogShell key={idx} dialog={dialog} onClose={closeTop} isTop={idx === stack.length - 1} />
+                )),
+                fullscreen ?? document.body
+            )}
         </DialogContext.Provider>
     );
 }
@@ -87,9 +101,18 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
                 handleConfirm();
             }
         };
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
+        window.addEventListener('keydown', handler, true);
+        return () => window.removeEventListener('keydown', handler, true);
     }, [isTop, dialog.kind, handleCancel, handleConfirm]);
+
+    useEffect(() => {
+        const opener = document.activeElement;
+        return () => {
+            const focused = document.activeElement;
+            if (focused !== null && focused !== document.body) return;
+            if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+        };
+    }, []);
 
     useEffect(() => {
         if (!isTop) return;

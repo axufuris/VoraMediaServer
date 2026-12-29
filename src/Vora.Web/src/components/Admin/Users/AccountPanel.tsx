@@ -344,7 +344,11 @@ export default function AccountPanel(props: AccountPanelProps) {
 
     useEffect(() => {
         if (!escapeCloses) return;
-        const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            onClose();
+        };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [escapeCloses, onClose]);

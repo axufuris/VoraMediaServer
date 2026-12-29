@@ -452,7 +452,7 @@ export default function LiveTvPlayer() {
     useEffect(() => {
         if (isMinimized || !focusPlayOnExpandRef.current) return;
         focusPlayOnExpandRef.current = false;
-        fullPlayPauseRef.current?.focus({ preventScroll: true });
+        (fullPlayPauseRef.current ?? playerContainerRef.current)?.focus({ preventScroll: true });
     }, [isMinimized]);
 
     if (!currentMedia) return null;
@@ -460,8 +460,9 @@ export default function LiveTvPlayer() {
     return (
         <div
             ref={playerContainerRef}
+            tabIndex={-1}
             data-vora-full-player={isMinimized ? undefined : ''}
-            className={`transition-all duration-300 ease-in-out ${isMinimized ? 'fixed bottom-0 left-0 right-0 z-[99999] flex h-24 flex-col vora-glass' : 'fixed inset-0 z-[99999]'}`}
+            className={`focus-visible:outline-none! transition-all duration-300 ease-in-out ${isMinimized ? 'fixed bottom-0 left-0 right-0 z-[99999] flex h-24 flex-col vora-glass' : 'fixed inset-0 z-[99999]'}`}
             style={isMinimized
                 ? { borderTop: '1px solid var(--vora-border-subtle)' }
                 : { background: 'var(--vora-bg-canvas)' }}

@@ -11,6 +11,7 @@ import {
     formatResolution,
     subtitleSource,
 } from '../../utils/mediaInfo';
+import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 import { isUnderFullPlayer } from '../../utils/playerLayer';
 
 // The file-level facts for a movie or episode: where each file lives and what's
@@ -159,23 +160,35 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
     const closeRef = useRef<HTMLButtonElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
 
+    const onCloseRef = useRef(onClose);
+    const layerRef = useRef<HTMLDivElement>(null);
+    useInertUnderFullPlayer(dialogRef, layerRef);
+
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
+
     useEffect(() => {
         closeRef.current?.focus();
+    }, []);
+
+    useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
             if (dialogRef.current && isUnderFullPlayer(dialogRef.current)) return;
-            if (e.key === 'Escape') {
-                e.stopPropagation();
-                onClose();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            onCloseRef.current();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, []);
 
     return (
         <div
             className={`${placement === 'fixed' ? 'fixed z-[200] p-4' : 'absolute z-50'} inset-0 flex animate-fade-in items-center justify-center backdrop-blur-md`}
             onClick={onClose}
+            ref={layerRef}
             style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 78%, transparent)' }}
         >
             <div

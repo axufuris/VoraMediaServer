@@ -187,7 +187,7 @@ The video player exposes prev/next-episode buttons when a TV episode is playing.
 
 - The MainLayout header is `z-[100]`. Sidebar dropdowns / chevron menu sit at `z-[105]–z-[110]`.
 - The `Modal` primitive defaults to `z-[200]` and supports `z-[210]` for nested modals. Any handwritten overlay (`<div className="fixed inset-0 …">`) must also use `z-[200]+` or it will sit under the header.
-- Dialogs (`useDialog`) use `z-[1000]`; full-screen players use `z-[99999]`. Don't sit anything else in that range.
+- Full-screen players use `z-[99999]` (`z-[100000]` for the audio screens) and dialogs (`useDialog`) `z-[100001]`, over them; in browser fullscreen a dialog renders inside the fullscreen element. Don't sit anything else in that range.
 
 ## Brand assets
 

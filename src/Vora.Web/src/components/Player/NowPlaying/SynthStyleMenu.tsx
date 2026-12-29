@@ -52,6 +52,7 @@ export default function SynthStyleMenu({ id, style, colors, onStyle, onColors, o
             aria-label="Synth style"
             onKeyDown={e => {
                 if (e.key === 'Escape') {
+                    e.preventDefault();
                     e.stopPropagation();
                     onClose();
                 }

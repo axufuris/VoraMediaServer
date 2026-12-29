@@ -1,8 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { DialogProvider } from './Dialog';
 import { useDialog } from './useDialog';
+import { Modal } from '../components/Common/Modal';
 
 function AlertButton({ message = 'You clicked' }: { message?: string }) {
     const dialog = useDialog();
@@ -233,5 +235,110 @@ describe('Dialog system', () => {
         await userEvent.click(screen.getByRole('button', { name: 'OK' }));
 
         expect(new Set(seen).size).toBe(1);
+    });
+
+    it('closes only itself on Escape over a page modal, and the modal takes the next Escape', async () => {
+        const closeModal = vi.fn();
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <Modal isOpen onClose={closeModal}>
+                    <ConfirmButton onResult={v => results.push(v)} />
+                </Modal>
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Confirm'));
+        expect(screen.getByText('Delete it?')).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await act(async () => { });
+
+        expect(screen.queryByText('Delete it?')).toBeNull();
+        expect(results).toEqual([false]);
+        expect(closeModal).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(closeModal).toHaveBeenCalledOnce();
+    });
+
+    it('opens inside the element in browser fullscreen, so it shows over a fullscreen player, and back in the page after', async () => {
+        const player = document.createElement('div');
+        document.body.appendChild(player);
+        let fullscreenElement: Element | null = player;
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+        render(
+            <DialogProvider>
+                <AlertButton />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Alert'));
+        expect(player).toContainElement(screen.getByRole('dialog'));
+
+        fullscreenElement = null;
+        act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
+        const dialog = screen.getByRole('dialog');
+        expect(player).not.toContainElement(dialog);
+        expect(dialog.parentElement).toBe(document.body);
+
+        fullscreenElement = player;
+        act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
+        expect(player).toContainElement(screen.getByRole('dialog'));
+
+        Reflect.deleteProperty(document, 'fullscreenElement');
+        player.remove();
+    });
+
+    it('gives focus back to the control that opened it when it closes', async () => {
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={() => { }} />
+            </DialogProvider>
+        );
+        const opener = screen.getByText('Open Confirm');
+
+        await userEvent.click(opener);
+        expect(screen.getByRole('button', { name: 'Confirm' })).toHaveFocus();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await act(async () => { });
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(opener).toHaveFocus();
+    });
+
+    it('leaves focus alone when its opener is gone, or something else took focus as it closed', async () => {
+        function RemovesItself() {
+            const dialog = useDialog();
+            const [shown, setShown] = useState(true);
+            return (
+                <>
+                    {shown && <button onClick={async () => { await dialog.alert('Done'); }}>Open Alert</button>}
+                    <button onClick={() => setShown(false)}>Hide</button>
+                    <input aria-label="Next" />
+                </>
+            );
+        }
+        render(
+            <DialogProvider>
+                <RemovesItself />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Alert'));
+        act(() => { fireEvent.click(screen.getByText('Hide')); });
+        await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+        expect(document.activeElement).toBe(document.body);
+
+        const next = screen.getByLabelText('Next');
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={() => next.focus()} />
+            </DialogProvider>
+        );
+        await userEvent.click(screen.getByText('Open Confirm'));
+        await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+        expect(next).toHaveFocus();
     });
 });

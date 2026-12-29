@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from './Modal';
 
 describe('Modal', () => {
@@ -111,7 +111,7 @@ describe('Modal', () => {
                 <p>Edit metadata</p>
             </Modal>
         );
-        render(
+        const saveStation = render(
             <Modal isOpen={true} onClose={inside}>
                 <p>Save station</p>
             </Modal>,
@@ -119,11 +119,98 @@ describe('Modal', () => {
         );
 
         fireEvent.keyDown(window, { key: 'Escape' });
+        expect(inside).toHaveBeenCalledOnce();
+        expect(underneath).not.toHaveBeenCalled();
+
+        saveStation.unmount();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(underneath).not.toHaveBeenCalled();
+
         player.remove();
         fireEvent.keyDown(window, { key: 'Escape' });
-
         expect(underneath).toHaveBeenCalledOnce();
-        expect(inside).toHaveBeenCalledTimes(2);
+    });
+
+    it('closes only the modal opened last on Escape, then the one under it', () => {
+        const outer = vi.fn();
+        const inner = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={outer}>
+                <p>Edit library</p>
+            </Modal>
+        );
+        const folders = render(
+            <Modal isOpen={true} onClose={inner} zIndex="z-[210]">
+                <p>Pick a folder</p>
+            </Modal>
+        );
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(inner).toHaveBeenCalledOnce();
+        expect(outer).not.toHaveBeenCalled();
+
+        folders.unmount();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(outer).toHaveBeenCalledOnce();
+        expect(inner).toHaveBeenCalledOnce();
+    });
+
+    it('lets a modal that keeps its Escape hold it for the modals under it', () => {
+        const outer = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={outer}>
+                <p>Outgoing webhook</p>
+            </Modal>
+        );
+        render(
+            <Modal isOpen={true} onClose={() => { }} closeOnEscape={false}>
+                <p>Copy the secret</p>
+            </Modal>
+        );
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(outer).not.toHaveBeenCalled();
+    });
+
+    it('leaves an Escape something inside it already answered, and claims the ones it answers', () => {
+        const onClose = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={onClose}>
+                <input aria-label="Name" onKeyDown={e => { if (e.key === 'Escape') e.preventDefault(); }} />
+            </Modal>
+        );
+
+        fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' });
+        expect(onClose).not.toHaveBeenCalled();
+
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        act(() => { window.dispatchEvent(event); });
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('closes through the latest onClose without listening again on each render', () => {
+        const first = vi.fn();
+        const latest = vi.fn();
+        const add = vi.spyOn(window, 'addEventListener');
+        const view = render(
+            <Modal isOpen={true} onClose={first}>
+                <p>x</p>
+            </Modal>
+        );
+        const keyListeners = () => add.mock.calls.filter(([type]) => type === 'keydown').length;
+        const before = keyListeners();
+        view.rerender(
+            <Modal isOpen={true} onClose={latest}>
+                <p>x</p>
+            </Modal>
+        );
+        expect(keyListeners()).toBe(before);
+        add.mockRestore();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(first).not.toHaveBeenCalled();
+        expect(latest).toHaveBeenCalledOnce();
     });
 
     it('does not fire onClose on non-Escape keys', () => {

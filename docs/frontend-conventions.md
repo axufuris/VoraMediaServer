@@ -171,9 +171,11 @@ const name = await dialog.prompt({ message: 'New name', defaultValue: '' });
 
 Use this anywhere you'd otherwise reach for `window.alert/confirm/prompt`. **Never** use the native ones; they don't fit the player overlay z-index and look broken in our shell.
 
+The dialogs render into `document.body`, or into `document.fullscreenElement` while the browser is in fullscreen (the video and Live TV players' `useFullscreen`), since nothing outside that element shows then. Their Escape and Enter listener runs in the capture phase and claims the key, so a page `Modal` under a dialog stays open. A dialog gives focus back to the element focused when it opened, if that element is still in the page and nothing else took focus as it closed.
+
 ## Shared modal primitives
 
-`Modal`, `ModalHeader`, `ModalBody`, `ModalFooter` from `components/Common/Modal.tsx` provide the overlay/card scaffold for all in-page modals (Edit Collection, Edit Metadata, etc.). They handle Escape key, optional backdrop dismiss, surface color, size, z-index, and overlay padding. Use them instead of hand-rolling `fixed inset-0` overlays.
+`Modal`, `ModalHeader`, `ModalBody`, `ModalFooter` from `components/Common/Modal.tsx` provide the overlay/card scaffold for all in-page modals (Edit Collection, Edit Metadata, etc.). They handle Escape key (only the modal opened last answers it, and not when something already claimed it), optional backdrop dismiss, surface color, size, z-index, and overlay padding. Use them instead of hand-rolling `fixed inset-0` overlays.
 
 **Z-index convention.** The MainLayout header is `z-[100]`. Modal overlays must sit above it. The `Modal` primitive defaults to `z-[200]` and supports `z-[210]` for nested modals. If you write a handwritten overlay anyway, use `z-[200]+`. Full-screen players are at `z-[99999]` (`z-[100000]` for the audio screens) and dialogs (`useDialog`) at `z-[100001]`, over them; a dialog outside a player that has to sit over it carries `data-vora-over-player` (`utils/playerLayer.ts`).
 

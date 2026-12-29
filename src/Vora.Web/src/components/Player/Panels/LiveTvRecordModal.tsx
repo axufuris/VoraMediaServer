@@ -24,7 +24,7 @@ export default function LiveTvRecordModal({
 }: LiveTvRecordModalProps) {
     return (
         <div
-            className="pointer-events-auto fixed inset-0 z-[999999] flex items-center justify-center p-4 backdrop-blur-md"
+            className="pointer-events-auto fixed inset-0 z-[100000] flex items-center justify-center p-4 backdrop-blur-md"
             style={{ background: 'var(--vora-bg-overlay)' }}
         >
             <div

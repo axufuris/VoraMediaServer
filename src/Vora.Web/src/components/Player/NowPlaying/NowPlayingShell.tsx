@@ -116,7 +116,9 @@ export function NowPlayingShell({
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !modalAbovePlayer()) onMinimize();
+            if (e.key !== 'Escape' || e.defaultPrevented || modalAbovePlayer()) return;
+            e.preventDefault();
+            onMinimize();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);

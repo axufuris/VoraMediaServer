@@ -10,7 +10,9 @@ export default function PhoneNavDrawer({ open, onClose, children }: PhoneNavDraw
     useEffect(() => {
         if (!open) return;
         const closeOnEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            onClose();
         };
         window.addEventListener('keydown', closeOnEscape);
         return () => window.removeEventListener('keydown', closeOnEscape);

@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { usePlayer } from '../../contexts/usePlayer';
+import { playerCoversPage } from '../../utils/nowPlayingScreen';
 
 export function useCloseWhenPlayerExpands(close: () => void) {
-    const { currentMedia, isMinimized } = usePlayer();
-    const playerCoversPage = !!currentMedia && !isMinimized;
-    const coveredRef = useRef(playerCoversPage);
+    const { currentMedia, isMinimized, isFullscreen } = usePlayer();
+    const covered = playerCoversPage({ currentMedia, isMinimized, isFullscreen });
+    const coveredRef = useRef(covered);
 
     useEffect(() => {
         const wasCovered = coveredRef.current;
-        coveredRef.current = playerCoversPage;
-        if (playerCoversPage && !wasCovered) close();
-    }, [playerCoversPage, close]);
+        coveredRef.current = covered;
+        if (covered && !wasCovered) close();
+    }, [covered, close]);
 }

@@ -5,7 +5,8 @@ import { musicService, type AudioQualityVM, type MusicSource, type RadioSeed } f
 import { serverVault } from '../utils/serverVault';
 import { audioQualityStore, crossfadeStore, eqPresetStore, EQ_PRESETS } from '../utils/audioQuality';
 import { StorageKeys } from '../utils/storageKeys';
-import { usesNowPlayingScreen } from '../utils/nowPlayingScreen';
+import { playerCoversPage, usesNowPlayingScreen } from '../utils/nowPlayingScreen';
+import { PlayerCoversPageContext } from './playerCover';
 import { songCredits, songCreditsOf, trackSubtitle } from '../utils/trackSubtitle';
 import { safeMediaUrl } from '../utils/safeUrl';
 import { playQualifies } from '../utils/playQualification';
@@ -1171,6 +1172,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const transportHost = useMemo<PlaybackTransportHost>(() => ({ attachTransport }), [attachTransport]);
 
+    const coversPage = playerCoversPage({ currentMedia, isMinimized, isFullscreen });
+
     const timeValue = useMemo<PlayerTimeContextType>(() => ({
         currentTime,
         duration,
@@ -1181,7 +1184,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             <PlayerTimeContext.Provider value={timeValue}>
                 <PlaybackTransportContext.Provider value={transportHost}>
                     <SleepTimerContext.Provider value={sleepTimerValue}>
-                        {children}
+                        <PlayerCoversPageContext.Provider value={coversPage}>
+                            {children}
+                        </PlayerCoversPageContext.Provider>
                     </SleepTimerContext.Provider>
                 </PlaybackTransportContext.Provider>
                 <audio ref={preloadAudioRef} preload="auto" style={{ display: 'none' }} muted />

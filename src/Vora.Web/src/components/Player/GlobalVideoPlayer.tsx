@@ -151,7 +151,7 @@ export default function GlobalVideoPlayer() {
     useEffect(() => {
         if (isMinimized || !focusPlayOnExpandRef.current) return;
         focusPlayOnExpandRef.current = false;
-        fullPlayPauseRef.current?.focus({ preventScroll: true });
+        (fullPlayPauseRef.current ?? playerContainerRef.current)?.focus({ preventScroll: true });
     }, [isMinimized]);
 
     if (!currentMedia) return null;

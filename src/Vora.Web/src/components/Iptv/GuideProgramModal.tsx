@@ -1,7 +1,8 @@
 import { type IptvChannelVM } from '../../api/Iptv/iptvAdminService';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { type IptvProgramDto } from '../../api/Iptv/iptvClientService';
 import { parseServerDate } from '../../utils/serverTime';
+import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 
 interface GuideProgramModalProps {
     channel: IptvChannelVM;
@@ -30,9 +31,12 @@ export default function GuideProgramModal({
 }: GuideProgramModalProps) {
     const [openedAt] = useState(() => Date.now());
     const canRemind = !!onToggleReminder && (parseServerDate(program.startTime)?.getTime() ?? 0) > openedAt;
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useInertUnderFullPlayer(dialogRef, dialogRef);
 
     return (
         <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={program.title}

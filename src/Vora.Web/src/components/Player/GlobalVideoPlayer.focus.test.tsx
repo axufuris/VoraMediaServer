@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
 import { profileService } from '../../api/Users/profileService';
+import { mediaService } from '../../api/Media/mediaService';
 import GlobalVideoPlayer from './GlobalVideoPlayer';
 
 vi.mock('../../api/Media/mediaService', () => ({
@@ -84,7 +85,7 @@ function renderPlayer(context: PlayerContextType, currentTime: number) {
     return { ...view, at: (time: number) => view.rerender(tree(time)) };
 }
 
-function PageWithMiniPlayer({ onToggle }: { onToggle: () => void }) {
+function PageWithMiniPlayer({ onToggle, currentTime = 100 }: { onToggle: () => void; currentTime?: number }) {
     const [base] = useState(() => player(true));
     const [isMinimized, setMinimized] = useState(true);
     const [isPlaying, setPlaying] = useState(true);
@@ -92,7 +93,7 @@ function PageWithMiniPlayer({ onToggle }: { onToggle: () => void }) {
     return (
         <MemoryRouter>
             <PlayerContext.Provider value={{ ...base, isMinimized, isPlaying, setMinimized, togglePlayPause }}>
-                <PlayerTimeContext.Provider value={{ currentTime: 100, duration: 2700 }}>
+                <PlayerTimeContext.Provider value={{ currentTime, duration: 2700 }}>
                     <div data-vora-client="">
                         <input aria-label="Search" />
                         <span data-testid="start-from-page" onClick={() => setMinimized(false)} />
@@ -181,5 +182,22 @@ describe('focus in the web video player', () => {
         await user.keyboard(' ');
         expect(search).toHaveValue('pilot ');
         expect(onToggle).not.toHaveBeenCalled();
+    });
+
+    it('keeps focus in the player when the mini bar opens it on the Up Next screen, which has no full Play button', async () => {
+        vi.mocked(mediaService.getUpNext).mockReturnValue(new Promise(() => { }));
+        const user = userEvent.setup();
+        render(<PageWithMiniPlayer onToggle={vi.fn()} currentTime={2690} />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+        const search = screen.getByRole('textbox', { name: 'Search' });
+        await user.click(search);
+
+        await user.click(screen.getByRole('button', { name: 'Expand player' }));
+
+        const fullPlayer = document.querySelector<HTMLElement>('[data-vora-full-player]');
+        expect(fullPlayer).not.toBeNull();
+        expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+        expect(fullPlayer).toHaveFocus();
+        expect(search).not.toHaveFocus();
     });
 });

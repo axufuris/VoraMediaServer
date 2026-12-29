@@ -110,6 +110,7 @@ function GuideWithMiniPlayer({ onToggle }: { onToggle: () => void }) {
                     <div data-vora-client="">
                         <input aria-label="Search the guide" />
                         <span data-testid="start-from-page" onClick={() => setMinimized(false)} />
+                        <span data-testid="minimize-from-page" onClick={() => setMinimized(true)} />
                         <LiveTvPlayer />
                     </div>
                 </PlayerTimeContext.Provider>
@@ -250,6 +251,28 @@ describe('focus in the Live TV player', () => {
         await user.keyboard(' ');
         expect(search).toHaveValue('news ');
         expect(onToggle).not.toHaveBeenCalled();
+    });
+
+    it('keeps focus in the player when the mini bar opens it onto the guide, which hides the full Play button', async () => {
+        const user = userEvent.setup();
+        render(<GuideWithMiniPlayer onToggle={vi.fn()} />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close player' })).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('start-from-page'));
+        await user.click(screen.getByRole('button', { name: 'Guide' }));
+        expect(screen.getByTestId('guide')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('minimize-from-page'));
+        const search = screen.getByRole('textbox', { name: 'Search the guide' });
+        await user.click(search);
+
+        const chevron = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Expand player"]')].find(found => found.closest('.max-md\\:hidden') !== null);
+        if (!chevron) throw new Error('no chevron in the mini bar');
+        await user.click(chevron);
+
+        const fullPlayer = document.querySelector<HTMLElement>('[data-vora-full-player]');
+        expect(fullPlayer).not.toBeNull();
+        expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+        expect(fullPlayer).toHaveFocus();
+        expect(search).not.toHaveFocus();
     });
 
     it('starts the channel through playIfWanted once the stream is parsed, never by autoplay', async () => {

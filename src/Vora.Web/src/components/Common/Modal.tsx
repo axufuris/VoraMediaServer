@@ -1,5 +1,8 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { isUnderFullPlayer } from '../../utils/playerLayer';
+import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
+
+const openModals: string[] = [];
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 export type ModalZIndex = 'z-[200]' | 'z-[210]';
@@ -54,18 +57,36 @@ export function Modal({
     cardClassName = 'flex flex-col max-h-[90vh]',
     children
 }: ModalProps) {
+    const overlayRef = useRef<HTMLDivElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
+    const closeRef = useRef(onClose);
+    const modalId = useId();
+    useInertUnderFullPlayer(cardRef, overlayRef, isOpen);
+
+    useEffect(() => {
+        closeRef.current = onClose;
+    }, [onClose]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        openModals.push(modalId);
+        return () => {
+            openModals.splice(openModals.lastIndexOf(modalId), 1);
+        };
+    }, [isOpen, modalId]);
 
     useEffect(() => {
         if (!isOpen || !closeOnEscape) return;
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            if (openModals[openModals.length - 1] !== modalId) return;
             if (cardRef.current && isUnderFullPlayer(cardRef.current)) return;
-            onClose();
+            e.preventDefault();
+            closeRef.current();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isOpen, closeOnEscape, onClose]);
+    }, [isOpen, closeOnEscape, modalId]);
 
     if (!isOpen) return null;
 
@@ -76,6 +97,7 @@ export function Modal({
 
     return (
         <div
+            ref={overlayRef}
             className={overlayClass}
             onClick={closeOnBackdropClick ? onClose : undefined}
         >
