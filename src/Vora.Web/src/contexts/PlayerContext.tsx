@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { streamingService } from '../api/Streaming/streamingService';
+import { finishStreamSession } from '../api/Streaming/finishStreamSession';
 import { useSignalREvent } from '../hooks/useSignalREvent';
 import { musicService, type AudioQualityVM, type MusicSource, type RadioSeed } from '../api/Music/musicService';
 import { serverVault } from '../utils/serverVault';
@@ -589,8 +590,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         linearQueueRef.current = [];
         if (closingSessionId) {
             try {
-                await streamingService.pingSession(closingSessionId, finalPos, finalDur, finalPaused, media?.serverId);
-                await streamingService.stopSession(closingSessionId, media?.serverId);
+                await finishStreamSession(closingSessionId, finalPos, finalDur, finalPaused, media?.serverId);
             } catch (error) {
                 console.error("Failed to stop session remotely", error);
             }
@@ -852,8 +852,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (sessionId) {
             try {
                 const playback = readPlayback();
-                await streamingService.pingSession(sessionId, currentPos, playback.duration, pingsPaused(playback), sourceServerId);
-                await streamingService.stopSession(sessionId, sourceServerId);
+                await finishStreamSession(sessionId, currentPos, playback.duration, pingsPaused(playback), sourceServerId);
             } catch (e) { console.error(e); }
         }
 

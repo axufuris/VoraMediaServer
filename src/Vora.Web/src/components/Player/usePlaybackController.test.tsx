@@ -255,6 +255,27 @@ describe('the playback controller', () => {
         expect(state.player.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'episode-2', sessionId: 'session-2', startPosition: 0 }));
     });
 
+    it('stops the old session and plays the next episode when the last ping fails', async () => {
+        const { engine } = fakeEngine('desktop', true);
+        const state = playerState(episode);
+        vi.mocked(streamingService.pingSession).mockRejectedValueOnce(new Error('offline'));
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.mocked(streamingService.startSession).mockResolvedValue({
+            sessionId: 'session-2', streamUrl: '/api/streaming/play/session-2?t=signed', videoTrackId: 'video-2', audioTrackId: 'audio-2',
+            subtitleTrackId: null, strategy: 'DirectPlay', videoStrategy: 'DirectPlay', audioStrategy: 'DirectPlay', subtitleStrategy: null,
+            videoCodec: 'hevc', audioCodec: 'eac3', targetAudioChannels: 6, container: 'mkv', bandwidthKbps: 0,
+        });
+        const view = renderController(engine, state);
+        view.at(2690);
+        const next: UpNextItemVM = { id: 'episode-2', title: 'Second', type: 'Episode', seasonNumber: 1, episodeNumber: 2, tvShowTitle: 'The Show' };
+
+        await act(() => view.result.current.playNext(next));
+
+        expect(streamingService.stopSession).toHaveBeenCalledWith('session-1', undefined);
+        expect(state.player.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'episode-2', sessionId: 'session-2' }));
+        quiet.mockRestore();
+    });
+
     it.each([
         { kind: 'desktop' as const, paused: true, waiting: false },
         { kind: 'desktop' as const, paused: false, waiting: true },
