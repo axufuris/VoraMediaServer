@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -6,6 +5,7 @@ import NowPlayingFullscreen from './NowPlayingFullscreen';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
 import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
 import type { LyricsVM, TrackInfoVM } from '../../api/Music/musicService';
+import { declarationsOf, readTokensCss, ruleComesAfter } from '../../test/cssRules';
 
 const visibleText = (element: HTMLElement) => Array.from(element.childNodes)
     .filter(node => !(node instanceof HTMLElement && node.classList.contains('sr-only')))
@@ -18,7 +18,7 @@ const getTrackInfo = vi.fn<(trackId: string, serverId?: string) => Promise<Track
 const addToPlaylist = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
 const createPlaylistFromQueue = vi.fn<(name: string, ids: string[], serverId?: string) => Promise<{ id: string }>>(() => Promise.resolve({ id: 'new' }));
 const prompt = vi.fn<() => Promise<string | null>>(() => Promise.resolve(null));
-const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
+const tokensCss = readTokensCss();
 
 vi.mock('../../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => prompt() }),
@@ -221,9 +221,9 @@ describe('music now playing', () => {
         const close = within(document.getElementById('now-playing-audio-settings') as HTMLElement).getByRole('button', { name: /close/i });
         expect(close).toHaveClass('vora-focus-fill');
         expect(close.style.color).toBe('');
-        expect(tokensCss).toContain('[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {');
-        expect(tokensCss.indexOf('.vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBeGreaterThan(tokensCss.indexOf('.vora-pill:not(:disabled):hover'));
-        expect(tokensCss).toMatch(/\.vora-play-button:not\(:disabled\):focus-visible\s*\{\s*outline:\s*none;\s*background:\s*color-mix\(in srgb, var\(--vora-accent-500\) 65%, var\(--vora-text-primary\)\);\s*scale:\s*1\.1;/);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible', '[data-vora-client] .vora-pill:not(:disabled):hover')).toBe(true);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-play-button:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'scale: 1.1']);
     });
 
     it('closes the Audio panel on Escape or Close without minimizing, and gives focus back to the Audio pill', () => {
@@ -512,6 +512,9 @@ describe('music now playing', () => {
         expect(save).toHaveClass('whitespace-nowrap', 'max-md:px-0');
         expect(within(save).getByText('Save station')).toHaveClass('max-md:sr-only');
         expect(screen.getByRole('button', { name: 'Audio' })).not.toHaveClass('max-md:px-0');
+
+        fireEvent.click(save);
+        for (const name of ['Cancel', 'Save']) expect(screen.getByRole('button', { name })).toHaveClass('vora-focus-fill');
     });
 
     it('offers the current track to a playlist, the way the album menu does', async () => {
@@ -769,9 +772,9 @@ Line two`, syncedLyrics: null, isSynced: false, providerName: 'Genius', sourceUr
         expect(other).toHaveClass('vora-queue-row');
         expect(other).not.toHaveAttribute('aria-current');
         expect(playing).not.toHaveAttribute('style');
-        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible\s*\{\s*outline:\s*none;\s*background:\s*var\(--vora-accent-500\);\s*border-color:\s*var\(--vora-accent-500\);\s*color:\s*var\(--vora-accent-contrast\);/);
-        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible \.vora-playing-bars > span\s*\{\s*background:\s*var\(--vora-accent-contrast\);/);
-        expect(tokensCss.indexOf('.vora-queue-row:focus-visible {')).toBeGreaterThan(tokensCss.indexOf('.vora-queue-row[aria-current="true"] {'));
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible .vora-playing-bars > span')).toEqual(['background: var(--vora-accent-contrast)']);
+        expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible', '[data-vora-client] .vora-queue-row[aria-current="true"]')).toBe(true);
     });
 
     it('stills the queue equalizer while the song is paused', () => {

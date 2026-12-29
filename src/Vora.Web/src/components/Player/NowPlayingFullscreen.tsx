@@ -510,7 +510,7 @@ export default function NowPlayingFullscreen() {
                                     type="button"
                                     onClick={() => setStationDialogOpen(false)}
                                     disabled={savingStation}
-                                    className="vora-button-secondary cursor-pointer disabled:opacity-50"
+                                    className="vora-button-secondary vora-focus-fill cursor-pointer disabled:opacity-50"
                                 >
                                     Cancel
                                 </button>
@@ -518,7 +518,7 @@ export default function NowPlayingFullscreen() {
                                     type="button"
                                     onClick={handleSaveStation}
                                     disabled={savingStation}
-                                    className="vora-button-primary cursor-pointer disabled:opacity-50"
+                                    className="vora-button-primary vora-focus-fill cursor-pointer disabled:opacity-50"
                                 >
                                     {savingStation ? 'Saving…' : 'Save'}
                                 </button>

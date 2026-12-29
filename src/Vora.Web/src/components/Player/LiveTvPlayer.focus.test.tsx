@@ -158,7 +158,7 @@ describe('focus in the Live TV player', () => {
         expect(screen.getByRole('button', { name: 'Close player' }).closest('.max-md\\:hidden')).toBeNull();
     });
 
-    it('gives the mini bar one Expand player stop at each width: the picture on a phone, where the chevron is hidden, and the chevron from tablet width up', async () => {
+    it('gives the mini bar one Expand player stop at each width: the picture on a phone, where the chevron is hidden, and the chevron from tablet width up, where a click on the picture opens the player without focusing it', async () => {
         const inPhoneBar = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
         for (const isPhone of [true, false]) {
             mocks.isPhone = isPhone;
@@ -177,6 +177,7 @@ describe('focus in the Live TV player', () => {
             expect([isPhone, named]).toEqual([isPhone, [isPhone ? picture : chevron]]);
             for (const button of screen.getAllByRole('button').filter(button => button !== picture)) expect(fills(button)[1]).toBe(true);
 
+            expect([isPhone, fireEvent.mouseDown(picture)]).toEqual([isPhone, isPhone]);
             fireEvent.click(picture);
             expect(context.setMinimized).toHaveBeenCalledWith(false);
             unmount();

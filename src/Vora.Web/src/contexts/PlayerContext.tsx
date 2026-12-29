@@ -144,7 +144,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             release,
             giveUp: () => {
                 release();
-                if (element === videoRef.current) showPlaying(false);
+                if (element !== videoRef.current) return;
+                element.pause();
+                showPlaying(false);
             },
         };
     }, [showPlaying]);

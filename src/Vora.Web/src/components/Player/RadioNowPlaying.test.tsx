@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import RadioNowPlaying from './RadioNowPlaying';
 import type { IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
+import { declarationsOf, readTokensCss, ruleComesAfter } from '../../test/cssRules';
 
 const visibleText = (element: HTMLElement) => Array.from(element.childNodes)
     .filter(node => !(node instanceof HTMLElement && node.classList.contains('sr-only')))
@@ -142,7 +142,7 @@ describe('radio now playing', () => {
     it('fills a focused station row with the accent and never rings it, the current one included', () => {
         renderRadio();
         fireEvent.click(screen.getByRole('button', { name: 'Stations' }));
-        const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
+        const tokensCss = readTokensCss();
 
         for (const name of [/Classic Vinyl HD/, /WFMU/]) {
             const row = screen.getByRole('button', { name });
@@ -152,8 +152,8 @@ describe('radio now playing', () => {
             expect(row.style.borderColor).toBe('');
             for (const text of Array.from(row.querySelectorAll<HTMLElement>('div.truncate'))) expect(text.style.color).toBe('');
         }
-        expect(tokensCss).toMatch(/\.vora-queue-row:focus-visible\s*\{\s*outline:\s*none;\s*background:\s*var\(--vora-accent-500\);\s*border-color:\s*var\(--vora-accent-500\);\s*color:\s*var\(--vora-accent-contrast\);/);
-        expect(tokensCss.indexOf('.vora-queue-row:focus-visible {')).toBeGreaterThan(tokensCss.indexOf('.vora-queue-row[aria-current="true"] {'));
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-queue-row:focus-visible', '[data-vora-client] .vora-queue-row[aria-current="true"]')).toBe(true);
     });
 
     it('hides the station list toggle when there are no stations to list', () => {

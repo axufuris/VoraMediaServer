@@ -475,6 +475,7 @@ export default function LiveTvPlayer() {
                 <button
                     type="button"
                     onClick={() => setMinimized(false)}
+                    onMouseDown={isPhone ? undefined : event => event.preventDefault()}
                     tabIndex={isPhone ? undefined : -1}
                     aria-hidden={isPhone ? undefined : true}
                     title="Expand player"

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
+import { declarationsOf, readTokensCss } from '../../../test/cssRules';
 import { CloseButton, EpisodeNavButton, FullscreenButton, MaximizeButton, PlayPauseButton, SkipButton, SkipPromptButton, SubtitlesButton, VolumeControl } from './PlayerButtons';
 
-const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
+const tokensCss = readTokensCss();
 
 describe('SkipButton', () => {
     it.each(['sm', 'lg'] as const)('shows how far it skips at %s size and names it', size => {
@@ -43,8 +43,8 @@ describe('player buttons on focus', () => {
         }
         expect(pause).toHaveClass('vora-play-button');
         expect([pause.style.background, pause.style.color]).toEqual(['', '']);
-        expect(tokensCss).toContain('[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {');
-        expect(tokensCss).toContain('[data-vora-client] .vora-play-button:not(:disabled):focus-visible {');
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-play-button:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'scale: 1.1']);
     });
 
     it('marks subtitles on with a dot in the icon\'s colour as well as the colour, so the fill of focus leaves it showing', () => {
@@ -74,7 +74,7 @@ describe('player buttons on focus', () => {
         expect([accent.classList.contains('vora-focus-fill'), accent.dataset.filled]).toEqual([true, 'true']);
         expect([neutral.classList.contains('vora-focus-fill'), neutral.dataset.filled]).toEqual([true, undefined]);
         for (const button of [accent, neutral]) expect([...button.classList].filter(name => name.startsWith('focus-visible:'))).toEqual([]);
-        expect(tokensCss).toContain('[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible {');
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible')).toEqual(['background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))']);
     });
 
     it('turns Close red on hover through a class, so focus can still fill it', () => {

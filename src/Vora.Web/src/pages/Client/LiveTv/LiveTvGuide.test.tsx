@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LiveTvGuide from './LiveTvGuide';
@@ -9,6 +8,7 @@ import type { UseGuideDataResult } from './hooks/useGuideData';
 import type { TaggedLiveTvSearchResult } from '../../../api/Discovery/searchService';
 import { serverVault } from '../../../utils/serverVault';
 import { StorageKeys } from '../../../utils/storageKeys';
+import { declarationsOf, readTokensCss } from '../../../test/cssRules';
 
 const START = new Date('2026-09-24T20:00:00Z').getTime();
 
@@ -199,21 +199,6 @@ describe('LiveTvGuide recording on a second server', () => {
     });
 });
 
-const squeezeCss = (text: string) => text
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\s+/g, ' ')
-    .replace(/\(\s+/g, '(')
-    .replace(/\s+\)/g, ')')
-    .replace(/\s*([,>{};])\s*/g, '$1')
-    .trim();
-
-const declarationsOf = (css: string, selector: string): string[] => {
-    const wanted = squeezeCss(selector);
-    return [...squeezeCss(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-        .filter(([, selectors]) => selectors.split(/,(?![^(]*\))/).some(found => found.trim() === wanted))
-        .flatMap(([, , body]) => body.split(';').map(declaration => declaration.trim().replace(/\s*:\s*/, ': ')).filter(Boolean));
-};
-
 describe('LiveTvGuide filter menus', () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -227,7 +212,7 @@ describe('LiveTvGuide filter menus', () => {
     });
 
     it('fills a Regions or Resolutions row with the accent when its checkbox has the keyboard, instead of ringing the checkbox', () => {
-        const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
+        const tokensCss = readTokensCss();
         render(<MemoryRouter><LiveTvGuide /></MemoryRouter>);
 
         for (const [menu, rows] of [[/^Regions/, ['All regions', 'Unknown']], [/^Resolutions/, ['All resolutions', 'Unknown']]] as const) {

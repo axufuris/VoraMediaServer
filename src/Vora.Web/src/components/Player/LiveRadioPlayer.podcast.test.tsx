@@ -395,7 +395,7 @@ describe('LiveRadioPlayer mini bar', () => {
         }
     });
 
-    it('gives the keyboard one Expand player stop at each width: the artwork on a phone, the chevron from tablet width up, where the artwork still opens the player on a click', async () => {
+    it('gives the keyboard one Expand player stop at each width: the artwork on a phone, the chevron from tablet width up, where the artwork still opens the player on a click without taking focus', async () => {
         const user = userEvent.setup();
         const inPhoneBar = (element: HTMLElement) => element.closest('.max-md\\:hidden') === null;
         const station: PlayableMedia = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
@@ -420,6 +420,7 @@ describe('LiveRadioPlayer mini bar', () => {
                 expect([isPhone, media.id, named]).toEqual([isPhone, media.id, [isPhone ? artwork : chevron]]);
 
                 await user.click(artwork);
+                expect([isPhone, media.id, document.activeElement === artwork]).toEqual([isPhone, media.id, isPhone]);
                 if (media.playbackContextType === 'Music') expect(mocks.setFullscreen).toHaveBeenCalledWith(true);
                 else expect(mocks.setMinimized).toHaveBeenCalledWith(false);
                 unmount();
