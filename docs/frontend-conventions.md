@@ -175,7 +175,7 @@ Use this anywhere you'd otherwise reach for `window.alert/confirm/prompt`. **Nev
 
 `Modal`, `ModalHeader`, `ModalBody`, `ModalFooter` from `components/Common/Modal.tsx` provide the overlay/card scaffold for all in-page modals (Edit Collection, Edit Metadata, etc.). They handle Escape key, optional backdrop dismiss, surface color, size, z-index, and overlay padding. Use them instead of hand-rolling `fixed inset-0` overlays.
 
-**Z-index convention.** The MainLayout header is `z-[100]`. Modal overlays must sit above it. The `Modal` primitive defaults to `z-[200]` and supports `z-[210]` for nested modals. If you write a handwritten overlay anyway, use `z-[200]+`. Dialogs (`useDialog`) live at `z-[1000]`; full-screen players at `z-[99999]`.
+**Z-index convention.** The MainLayout header is `z-[100]`. Modal overlays must sit above it. The `Modal` primitive defaults to `z-[200]` and supports `z-[210]` for nested modals. If you write a handwritten overlay anyway, use `z-[200]+`. Full-screen players are at `z-[99999]` (`z-[100000]` for the audio screens) and dialogs (`useDialog`) at `z-[100001]`, over them; a dialog outside a player that has to sit over it carries `data-vora-over-player` (`utils/playerLayer.ts`).
 
 **Token-only colors.** Modal contents use `var(--vora-bg-raised)`, `var(--vora-text-primary)`, `var(--vora-accent-500)`, etc. — never raw Tailwind palette classes. The `Modal` primitive itself accepts `surface="light"` for the admin-aware variant; client modals use the default surface.
 

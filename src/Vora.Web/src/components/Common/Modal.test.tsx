@@ -100,6 +100,32 @@ describe('Modal', () => {
         expect(onClose).not.toHaveBeenCalled();
     });
 
+    it('leaves Escape to a full-size player it was left under, and keeps its own Escape inside one', () => {
+        const player = document.createElement('div');
+        player.setAttribute('data-vora-full-player', '');
+        document.body.appendChild(player);
+        const underneath = vi.fn();
+        const inside = vi.fn();
+        render(
+            <Modal isOpen={true} onClose={underneath}>
+                <p>Edit metadata</p>
+            </Modal>
+        );
+        render(
+            <Modal isOpen={true} onClose={inside}>
+                <p>Save station</p>
+            </Modal>,
+            { container: player }
+        );
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        player.remove();
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        expect(underneath).toHaveBeenCalledOnce();
+        expect(inside).toHaveBeenCalledTimes(2);
+    });
+
     it('does not fire onClose on non-Escape keys', () => {
         const onClose = vi.fn();
         render(

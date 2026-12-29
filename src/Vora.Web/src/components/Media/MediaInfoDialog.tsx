@@ -11,6 +11,7 @@ import {
     formatResolution,
     subtitleSource,
 } from '../../utils/mediaInfo';
+import { isUnderFullPlayer } from '../../utils/playerLayer';
 
 // The file-level facts for a movie or episode: where each file lives and what's
 // in it. One dialog for both the video player and the media details page, so
@@ -156,10 +157,12 @@ function Empty() {
 export default function MediaInfoDialog({ parts, placement, onClose, title = 'Media info', lead }: MediaInfoDialogProps) {
     const titleId = useId();
     const closeRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         closeRef.current?.focus();
         const onKey = (e: KeyboardEvent) => {
+            if (dialogRef.current && isUnderFullPlayer(dialogRef.current)) return;
             if (e.key === 'Escape') {
                 e.stopPropagation();
                 onClose();
@@ -176,6 +179,7 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
             style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 78%, transparent)' }}
         >
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}

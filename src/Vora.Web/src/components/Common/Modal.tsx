@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { isUnderFullPlayer } from '../../utils/playerLayer';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 export type ModalZIndex = 'z-[200]' | 'z-[210]';
@@ -53,10 +54,14 @@ export function Modal({
     cardClassName = 'flex flex-col max-h-[90vh]',
     children
 }: ModalProps) {
+    const cardRef = useRef<HTMLDivElement>(null);
+
     useEffect(() => {
         if (!isOpen || !closeOnEscape) return;
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key !== 'Escape') return;
+            if (cardRef.current && isUnderFullPlayer(cardRef.current)) return;
+            onClose();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -75,6 +80,7 @@ export function Modal({
             onClick={closeOnBackdropClick ? onClose : undefined}
         >
             <div
+                ref={cardRef}
                 className={cardClass}
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"

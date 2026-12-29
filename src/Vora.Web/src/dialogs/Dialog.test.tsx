@@ -138,6 +138,20 @@ describe('Dialog system', () => {
         expect(results).toEqual([false]);
     });
 
+    it('sits over a full-size player, so the player leaves its keys to it', async () => {
+        render(
+            <DialogProvider>
+                <AlertButton />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Alert'));
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toHaveAttribute('data-vora-over-player');
+        expect(dialog.className).toContain('z-[100001]');
+    });
+
     it('Enter key confirms non-prompt dialogs', async () => {
         const results: boolean[] = [];
 

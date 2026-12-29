@@ -174,6 +174,7 @@ describe('radio now playing', () => {
         const props = renderRadio();
         const modal = document.createElement('div');
         modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('data-vora-over-player', '');
         document.body.appendChild(modal);
 
         fireEvent.keyDown(window, { key: 'Escape' });

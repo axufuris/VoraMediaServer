@@ -106,7 +106,8 @@ function DialogShell({ dialog, onClose, isTop }: DialogShellProps) {
             role="dialog"
             aria-modal="true"
             aria-label={dialog.options.title ?? 'Dialog'}
-            className="fixed inset-0 z-[1000] flex items-center justify-center bg-[var(--vora-bg-overlay)] p-4"
+            data-vora-over-player=""
+            className="fixed inset-0 z-[100001] flex items-center justify-center bg-[var(--vora-bg-overlay)] p-4"
             onClick={(e) => { if (e.target === e.currentTarget) handleCancel(); }}
         >
             <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-lg shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">

@@ -471,12 +471,29 @@ describe('music now playing', () => {
         renderScreen(value);
         const modal = document.createElement('div');
         modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('data-vora-over-player', '');
         document.body.appendChild(modal);
 
         fireEvent.keyDown(window, { key: 'Escape' });
         modal.remove();
 
         expect(value.setFullscreen).not.toHaveBeenCalled();
+    });
+
+    it('minimizes on Escape and keeps Space over a page dialog left under the screen', () => {
+        getTrackLyrics.mockResolvedValue(null);
+        const value = player();
+        renderScreen(value);
+        const modal = document.createElement('div');
+        modal.setAttribute('aria-modal', 'true');
+        document.body.appendChild(modal);
+
+        fireEvent.keyDown(window, { key: ' ' });
+        fireEvent.keyDown(window, { key: 'Escape' });
+        modal.remove();
+
+        expect(value.togglePlayPause).toHaveBeenCalledTimes(1);
+        expect(value.setFullscreen).toHaveBeenCalledWith(false);
     });
 
     it('plays and pauses on Space', () => {

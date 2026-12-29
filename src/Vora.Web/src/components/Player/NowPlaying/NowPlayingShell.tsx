@@ -5,6 +5,7 @@ import PlayerKeyIndicator from '../Controls/PlayerKeyIndicator';
 import { useElementHeight } from '../useElementHeight';
 import { useSleepTimer } from '../../../contexts/useSleepTimer';
 import { SleepTimerChip } from './SleepTimerChip';
+import { modalAbovePlayer } from '../../../utils/playerLayer';
 
 // The player's keys on an audio screen. Space plays and pauses; Shift with
 // Left/Right seeks and Shift with Up/Down changes the volume, because the plain
@@ -115,14 +116,14 @@ export function NowPlayingShell({
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) onMinimize();
+            if (e.key === 'Escape' && !modalAbovePlayer()) onMinimize();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [onMinimize]);
 
     return (
-        <div ref={screenRef} className="fixed inset-0 z-[100000] flex flex-col overflow-hidden" style={{ background: 'var(--vora-bg-canvas)', color: 'var(--vora-text-primary)' }}>
+        <div ref={screenRef} data-vora-full-player="" className="fixed inset-0 z-[100000] flex flex-col overflow-hidden" style={{ background: 'var(--vora-bg-canvas)', color: 'var(--vora-text-primary)' }}>
             <div className="absolute inset-0 z-0">
                 {posterUrl ? (
                     <img

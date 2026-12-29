@@ -87,6 +87,20 @@ describe('NowPlayingAudioPanel', () => {
         expect(onMinimize).not.toHaveBeenCalled();
     });
 
+    it('closes on Escape over a page dialog left under the screen', () => {
+        const onMinimize = vi.fn();
+        const pageModal = document.createElement('div');
+        pageModal.setAttribute('aria-modal', 'true');
+        document.body.appendChild(pageModal);
+        render(<Screen onMinimize={onMinimize} />);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        pageModal.remove();
+
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(onMinimize).not.toHaveBeenCalled();
+    });
+
     it('leaves Escape to a text field that has focus', () => {
         render(<Screen onMinimize={vi.fn()} />);
         const field = screen.getByRole('textbox', { name: 'Search' });
