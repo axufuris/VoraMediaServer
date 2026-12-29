@@ -221,6 +221,17 @@ public static class ServiceRegistrationExtensions
                         AutoReplenishment = true
                     }));
 
+            options.AddPolicy(VoraRateLimitPolicies.PublicApi, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: PublicApiPartitionKey(httpContext),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 600,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
             options.AddPolicy(VoraRateLimitPolicies.UpdateActions, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: GetClientPartitionKey(httpContext),
@@ -245,6 +256,14 @@ public static class ServiceRegistrationExtensions
         });
 
         return services;
+    }
+
+    private static string PublicApiPartitionKey(HttpContext httpContext)
+    {
+        var key = httpContext.Request.Headers[Vora.Api.Authentication.ApiKeyAuthenticationHandler.HeaderName].ToString().Trim();
+        return Vora.Application.Integrations.ApiKeyFormat.LooksLikeKey(key)
+            ? "key:" + Vora.Application.Integrations.ApiKeyFormat.Hash(key)
+            : "address:" + GetClientPartitionKey(httpContext);
     }
 
     private static string GetClientPartitionKey(HttpContext httpContext)
@@ -321,7 +340,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.AuthProvidersBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.WebhookConnectionsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.PluginSettingsBackupSection>();
-        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.WebhooksBackupSection>();
+        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.OutgoingWebhooksBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection>(sp =>
             new Vora.Infrastructure.Backups.Sections.DataProtectionKeysBackupSection(
                 sp.GetRequiredService<Vora.Infrastructure.Backups.Sections.DataProtectionKeysBackupOptions>()));
@@ -461,6 +480,15 @@ public static class ServiceRegistrationExtensions
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>
         {
+            options.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo { Title = "Vora Media Server API", Version = "v1" });
+            options.SwaggerDoc(Vora.Api.Endpoints.PublicApiEndpoints.DocumentName, new Microsoft.OpenApi.OpenApiInfo
+            {
+                Title = Vora.Api.Endpoints.PublicApiDescription.Title,
+                Version = Vora.Application.Integrations.PublicApi.Version,
+                Description = "The stable API for dashboards, bots and other programs. Send an API key in the X-Api-Key header. Routes under /api/v1 keep working across Vora releases; other routes are the apps' own and can change."
+            });
+            options.DocInclusionPredicate(Vora.Api.Endpoints.PublicApiDescription.Includes);
+            options.DocumentFilter<Vora.Api.Endpoints.PublicApiDescription.SecurityFilter>();
             options.CustomOperationIds(SwaggerOperationIds.Build);
             options.SupportNonNullableReferenceTypes();
             options.UseAllOfToExtendReferenceSchemas();
@@ -655,8 +683,26 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Webhooks.MediaWebhookProcessor>();
         services.AddSingleton<Vora.Application.Webhooks.IMediaWebhookQueue>(sp => sp.GetRequiredService<Vora.Application.Webhooks.MediaWebhookProcessor>());
         services.AddHostedService(sp => sp.GetRequiredService<Vora.Application.Webhooks.MediaWebhookProcessor>());
+        services.AddScoped<Vora.Application.Integrations.IApiKeyManager, Vora.Application.Integrations.ApiKeyManager>();
+        services.AddScoped<Vora.Application.Integrations.IApiKeyRepository, Vora.Infrastructure.Persistence.Repositories.ApiKeyRepository>();
+        services.AddScoped<Vora.Application.Integrations.IPublicMediaQueries, Vora.Infrastructure.Persistence.Repositories.PublicMediaQueries>();
+        services.AddScoped<Vora.Application.Integrations.IPublicApiManager, Vora.Application.Integrations.PublicApiManager>();
+        services.AddScoped<Vora.Application.Integrations.IAddedTitleAnnouncer, Vora.Application.Integrations.AddedTitleAnnouncer>();
+        services.AddScoped<Vora.Application.Integrations.IPlaybackWebhooks, Vora.Application.Integrations.PlaybackWebhooks>();
+        services.AddSingleton<Vora.Application.Integrations.ISignInFailureWebhooks, Vora.Application.Integrations.SignInFailureWebhooks>();
+        services.AddScoped<Vora.Application.Integrations.IOutgoingWebhookManager, Vora.Application.Integrations.OutgoingWebhookManager>();
+        services.AddScoped<Vora.Application.Integrations.IOutgoingWebhookRepository, Vora.Infrastructure.Persistence.Repositories.OutgoingWebhookRepository>();
+        services.AddSingleton<Vora.Application.Integrations.IOutgoingWebhookSecretProtector, Vora.Infrastructure.Webhooks.DataProtectionOutgoingWebhookSecretProtector>();
+        services.AddSingleton<Vora.Application.Integrations.IOutgoingWebhookLog, Vora.Application.Integrations.OutgoingWebhookLog>();
+        services.AddSingleton(Vora.Application.Integrations.OutgoingWebhookTimings.Default);
+        services.AddSingleton<Vora.Application.Integrations.OutgoingWebhookDispatcher>();
+        services.AddSingleton<Vora.Application.Integrations.IOutgoingWebhookPublisher>(sp => sp.GetRequiredService<Vora.Application.Integrations.OutgoingWebhookDispatcher>());
+        services.AddHostedService(sp => sp.GetRequiredService<Vora.Application.Integrations.OutgoingWebhookDispatcher>());
+        services.AddHttpClient(Vora.Application.Integrations.OutgoingWebhookDispatcher.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddScoped<ISmartListSourceResolver, SmartListSourceResolver>();
         services.AddScoped<IStreamManager, StreamManager>();
+        services.AddScoped<IStreamCommandManager, StreamCommandManager>();
         services.AddScoped<IMediaAccessGuard, MediaAccessGuard>();
         services.AddScoped<IPlaybackStatsManager, PlaybackStatsManager>();
         services.AddSingleton<StreamFactsCache>();
@@ -777,6 +823,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService<LiveSessionWatchdogWorker>();
         services.AddHostedService<LanDiscoveryResponder>();
         services.AddHostedService<TranscodeJanitorWorker>();
+        services.AddHostedService<StoppedStreamWebhookWorker>();
         services.AddHostedService<TranscodeThrottleWorker>();
         return services;
     }
@@ -1073,9 +1120,28 @@ public static class ServiceRegistrationExtensions
                 };
             });
 
+        services.AddSingleton<Vora.Api.Authentication.ApiKeyAttempts>();
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, Vora.Api.Authentication.ApiKeyAuthenticationHandler>(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName, null);
+
         services.AddAuthorization(options =>
         {
             options.AddPolicy(AdminPolicyName, policy => policy.RequireClaim("isAdmin", "True"));
+            options.AddPolicy(Vora.Api.Endpoints.PublicApiPolicies.AnyKey, policy => policy
+                .AddAuthenticationSchemes(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName)
+                .RequireAuthenticatedUser()
+                .RequireClaim(Vora.Application.Integrations.ApiKeyManager.KeyIdClaim));
+            options.AddPolicy(Vora.Api.Endpoints.PublicApiPolicies.Description, policy => policy
+                .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.IsAdmin() || context.User.GetApiKeyId() != null));
+            foreach (var scope in Vora.Application.Integrations.ApiScopes.All)
+            {
+                options.AddPolicy(Vora.Api.Endpoints.PublicApiPolicies.For(scope.Id), policy => policy
+                    .AddAuthenticationSchemes(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName)
+                    .RequireAuthenticatedUser()
+                    .RequireClaim(Vora.Application.Integrations.ApiKeyManager.ScopeClaim, scope.Id));
+            }
         });
 
         return services;

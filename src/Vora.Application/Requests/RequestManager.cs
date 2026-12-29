@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
 using Vora.Application.Analysis;
+using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
@@ -64,6 +65,22 @@ public class RequestManager : IRequestManager
         _logger = logger;
         _serviceProvider = serviceProvider;
         _approval = approval;
+    }
+
+    private async Task PublishRequestEventAsync(string eventName, Guid requestId, Guid? mediaItemId)
+    {
+        var publisher = _serviceProvider.GetService<IOutgoingWebhookPublisher>();
+        if (publisher == null || !publisher.Wants(eventName)) return;
+        try
+        {
+            var request = await _requestRepo.GetRequestViewAsync(requestId);
+            if (request == null) return;
+            publisher.Publish(eventName, RequestFacts.EventData(request), mediaItemId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't tell webhooks about request {RequestId}.", requestId);
+        }
     }
 
     private async Task NotifyQueueChangedAsync()
@@ -140,6 +157,7 @@ public class RequestManager : IRequestManager
 
         await _requestRepo.AddRequestAsync(newRequest);
         await NotifyQueueChangedAsync();
+        await PublishRequestEventAsync(OutgoingWebhookEvents.RequestCreated, newRequest.Id, null);
 
         if (decision.Approve)
         {
@@ -216,6 +234,7 @@ public class RequestManager : IRequestManager
             request.UpdatedAt = DateTime.UtcNow;
             await _requestRepo.UpdateRequestAsync(request);
             await NotifyQueueChangedAsync();
+            await PublishRequestEventAsync(OutgoingWebhookEvents.RequestApproved, request.Id, null);
         }
 
         return success;
@@ -342,6 +361,7 @@ public class RequestManager : IRequestManager
         request.UpdatedAt = DateTime.UtcNow;
         await _requestRepo.UpdateRequestAsync(request);
         await NotifyQueueChangedAsync();
+        await PublishRequestEventAsync(OutgoingWebhookEvents.RequestAvailable, request.Id, mediaItemId);
 
         if (notifyRequesters)
         {

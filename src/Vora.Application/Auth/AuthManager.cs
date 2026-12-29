@@ -442,49 +442,11 @@ public class AuthManager(
             return ProfileTokenResult.NotFound();
         }
 
-        var isServerAdmin = userAccount.IsAdmin && profile.IsAdmin;
-        var effectiveHasAllAccess = userAccount.HasAllLibraryAccess && profile.HasAllLibraryAccess;
-        var effectiveAllowedLibs = ResolveEffectiveLibraries(userAccount, profile, effectiveHasAllAccess);
-        var hasAllRatings = profile.AllowedMovieRatings.Count == 0
-            && profile.AllowedTvRatings.Count == 0
-            && profile.AllowedMusicRatings.Count == 0;
-        var schedulesJson = JsonSerializer.Serialize(profile.AccessSchedules.Select(s => new
-        {
-            dayOfWeek = s.DayOfWeek,
-            startTime = s.StartTime,
-            endTime = s.EndTime
-        }));
-
-        var claims = new List<Claim>
-        {
-            new(JwtRegisteredClaimNames.Sub, profile.Id.ToString()),
-            new("accountId", accountId.ToString()),
-            new("isAdmin", isServerAdmin.ToString()),
-            new("stamp", userAccount.SecurityStamp),
-            new("profileStamp", profile.SecurityStamp),
-            new("hasAllLibraryAccess", effectiveHasAllAccess.ToString()),
-            new("accessSchedules", schedulesJson),
-            new("hasAllRatings", hasAllRatings.ToString()),
-            new("blockUnrated", profile.BlockUnratedContent.ToString()),
-            new("canTimeshiftIptv", userAccount.CanTimeshiftIptv.ToString()),
-            new("canRecordLiveTv", Vora.Application.Iptv.LiveTvPermissions.CanRecord(userAccount, profile).ToString()),
-            new("canAddCustomPodcastFeeds", ((userAccount.IsAdmin || userAccount.CanAddCustomPodcastFeeds) && (profile.IsAdmin || profile.CanAddCustomPodcastFeeds)).ToString()),
-            new("canUseDiscover", (userAccount.IsAdmin || userAccount.CanUseDiscover).ToString()),
-            new("canUseReleaseCalendar", (userAccount.IsAdmin || userAccount.CanUseReleaseCalendar).ToString()),
-            new("canSearchSubtitles", (userAccount.IsAdmin || userAccount.CanSearchSubtitles).ToString())
-        };
-
-        if (!effectiveHasAllAccess)
-        {
-            claims.AddRange(effectiveAllowedLibs.Select(libId => new Claim("allowedLibrary", libId.ToString())));
-        }
-
-        if (!hasAllRatings)
-        {
-            claims.AddRange(profile.AllowedMovieRatings.Select(r => new Claim("allowedMovieRating", r)));
-            claims.AddRange(profile.AllowedTvRatings.Select(r => new Claim("allowedTvRating", r)));
-            claims.AddRange(profile.AllowedMusicRatings.Select(r => new Claim("allowedMusicRating", r)));
-        }
+        var isServerAdmin = ProfileAccessClaims.IsServerAdmin(userAccount, profile);
+        var claims = ProfileAccessClaims.For(userAccount, profile);
+        claims.Add(new Claim("isAdmin", isServerAdmin.ToString()));
+        claims.Add(new Claim("stamp", userAccount.SecurityStamp));
+        claims.Add(new Claim("profileStamp", profile.SecurityStamp));
 
         return ProfileTokenResult.Issued(CreateToken(claims, TimeSpan.FromDays(ProfileTokenLifetimeDays)), isServerAdmin);
     }
@@ -701,26 +663,6 @@ public class AuthManager(
         DisplayName = user.DisplayName,
         IsAdmin = user.IsAdmin
     };
-
-    private static List<Guid> ResolveEffectiveLibraries(User user, UserProfile profile, bool hasAllAccess)
-    {
-        if (hasAllAccess)
-        {
-            return new List<Guid>();
-        }
-
-        if (user.HasAllLibraryAccess)
-        {
-            return profile.AllowedLibraryIds;
-        }
-
-        if (profile.HasAllLibraryAccess)
-        {
-            return user.AllowedLibraryIds;
-        }
-
-        return user.AllowedLibraryIds.Intersect(profile.AllowedLibraryIds).ToList();
-    }
 
     private async Task AddNewUserAsync(User user, Guid? accessTemplateId = null)
     {

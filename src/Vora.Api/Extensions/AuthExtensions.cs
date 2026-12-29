@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
 
@@ -142,6 +143,14 @@ public static class AuthExtensions
 
     private static bool DeniedBy(ClaimsPrincipal user, string claimType) =>
         user.FindFirst(claimType) is { } claim && bool.TryParse(claim.Value, out var value) && !value;
+
+    public static Guid? GetApiKeyId(this ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirst(ApiKeyManager.KeyIdClaim)?.Value, out var id) ? id : null;
+
+    public static string GetApiKeyName(this ClaimsPrincipal user) => user.FindFirst(ApiKeyManager.KeyNameClaim)?.Value ?? string.Empty;
+
+    public static List<string> GetApiScopes(this ClaimsPrincipal user) =>
+        user.FindAll(ApiKeyManager.ScopeClaim).Select(c => c.Value).ToList();
 
     public static bool IsAdmin(this ClaimsPrincipal user)
     {

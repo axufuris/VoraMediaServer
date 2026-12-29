@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Dtos;
@@ -144,10 +145,42 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             })
             .FirstOrDefaultAsync();
 
+    public Task<List<Guid>> EndDeadSessionsAsync() => StreamHistoryProjection.EndDeadSessionsAsync(context);
+
+    public Task<List<Guid>> GetActiveSessionIdsForDeviceAsync(Guid clientDeviceId) =>
+        context.StreamSessions
+            .Where(s => s.ClientDeviceId == clientDeviceId && s.EndedAt == null && s.ExtraId == null)
+            .Select(s => s.Id)
+            .ToListAsync();
+
+    public async Task<List<PlaybackFacts>> GetPlaybackFactsAsync(IReadOnlyCollection<Guid> sessionIds)
+    {
+        var ids = sessionIds.Distinct().ToList();
+        var rows = await context.StreamSessions
+            .AsNoTracking()
+            .Where(s => ids.Contains(s.Id) && s.ExtraId == null)
+            .Select(s => new
+            {
+                s.Id,
+                s.MediaItemId,
+                s.UserProfileId,
+                ProfileName = s.UserProfile != null ? s.UserProfile.Name : s.User.DisplayName,
+                AccountName = s.User.DisplayName,
+                Client = s.ClientDevice.ClientName,
+                Device = s.ClientDevice.Nickname != "" ? s.ClientDevice.Nickname : s.ClientDevice.DeviceName,
+                Address = s.IpAddress ?? s.ClientDevice.LastIpAddress,
+                s.Strategy,
+                s.CurrentPosition,
+                Duration = s.MediaItem.Analysis != null && s.MediaItem.Analysis.Duration.HasValue ? s.MediaItem.Analysis.Duration.Value.TotalSeconds : 0
+            })
+            .ToListAsync();
+
+        return rows.Select(r => new PlaybackFacts(r.MediaItemId, new PlaybackEventData(
+            r.Id, "video", r.UserProfileId, r.ProfileName, r.AccountName, r.Client, r.Device, r.Address, r.Strategy, r.CurrentPosition, r.Duration))).ToList();
+    }
+
     public async Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync(DateTime cutoffTime)
     {
-        await StreamHistoryProjection.EndDeadSessionsAsync(context);
-
         return await context.StreamSessions
             .AsNoTracking()
             .Where(s => s.EndedAt == null && s.LastPingAt >= cutoffTime)
@@ -162,6 +195,10 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                 EpisodeNumber = s.MediaItem is Episode ? (int?)((Episode)s.MediaItem).EpisodeNumber : null,
                 EndEpisodeNumber = s.MediaItem is Episode ? ((Episode)s.MediaItem).EndEpisodeNumber : null,
                 PosterUrl = s.MediaItem.PosterUrl,
+                Ids = new MediaExternalIds { TmdbId = s.MediaItem.TmdbId, TvdbId = s.MediaItem.TvdbId, ImdbId = s.MediaItem.ImdbId },
+                ShowIds = s.MediaItem is Episode
+                    ? new MediaExternalIds { TmdbId = ((Episode)s.MediaItem).Season.TvShow.TmdbId, TvdbId = ((Episode)s.MediaItem).Season.TvShow.TvdbId, ImdbId = ((Episode)s.MediaItem).Season.TvShow.ImdbId }
+                    : null,
                 DurationSeconds = s.MediaItem.Analysis != null && s.MediaItem.Analysis.Duration.HasValue
                     ? s.MediaItem.Analysis.Duration.Value.TotalSeconds
                     : 0,
@@ -193,6 +230,8 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                 IsPaused = s.IsPaused,
 
                 UserName = s.UserProfile != null ? s.UserProfile.Name : "Unknown User",
+                ProfileId = s.UserProfileId,
+                AccountName = s.User.DisplayName,
                 OriginalContainer = context.MediaParts.Where(p => p.Id == s.MediaPartId).Select(p => p.Container).FirstOrDefault(),
                 OriginalVideoCodec = context.MediaVideoTracks.Where(t => t.Id == s.VideoTrackId).Select(t => t.Codec).FirstOrDefault(),
                 OriginalAudioCodec = context.MediaAudioTracks.Where(t => t.Id == s.AudioTrackId).Select(t => t.Codec).FirstOrDefault(),
@@ -243,11 +282,13 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
         await context.SaveChangesAsync();
     }
 
-    public async Task UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration)
+    public async Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration)
     {
         var isComplete = WatchStateTransition.IsComplete(currentPosition, mediaDuration);
         var isRestarted = WatchStateTransition.IsRestarted(currentPosition, mediaDuration);
         var resumePosition = WatchStateTransition.ResolveResumePosition(currentPosition, mediaDuration);
+        var wasPlayed = isComplete && await context.UserMediaStates
+            .AnyAsync(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId && s.IsPlayed);
 
         var rowsAffected = await context.UserMediaStates
             .Where(s => s.ProfileId == profileId && s.MediaItemId == mediaItemId)
@@ -263,7 +304,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
 
         if (rowsAffected > 0)
         {
-            return;
+            return isComplete && !wasPlayed;
         }
 
         context.UserMediaStates.Add(new UserMediaState
@@ -276,6 +317,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
             IsHiddenFromContinueWatching = false
         });
         await context.SaveChangesAsync();
+        return isComplete;
     }
 
     public Task<MediaExtra?> GetMediaExtraAsync(Guid extraId) =>

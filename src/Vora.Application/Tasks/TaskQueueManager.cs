@@ -7,6 +7,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Artwork;
 using Vora.Application.Collections;
+using Vora.Application.Integrations;
 using Vora.Application.Iptv;
 using Vora.Application.Libraries;
 using Vora.Application.Maintenance;
@@ -303,7 +304,10 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue($"Scan File: {Path.GetFileName(filePath)}", async (ct, sp) =>
         {
             var libraryManager = sp.GetRequiredService<ILibraryManager>();
+            var logger = sp.GetService<ILogger<TaskQueueManager>>();
+            var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
             await libraryManager.TriggerMusicFileScanAsync(libraryId, filePath, ct);
+            await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
         }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanNewMusicFile), new { libraryId, filePath }));
     }
 
@@ -312,6 +316,8 @@ public class TaskQueueManager : ITaskQueueManager
         Enqueue($"Scan File: {Path.GetFileName(filePath)}", async (ct, sp) =>
         {
             var libraryManager = sp.GetRequiredService<ILibraryManager>();
+            var logger = sp.GetService<ILogger<TaskQueueManager>>();
+            var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
             var result = await libraryManager.TriggerFileScanAsync(libraryId, filePath, ct);
             if (result.MediaItemId == null)
             {
@@ -368,6 +374,7 @@ public class TaskQueueManager : ITaskQueueManager
                 await dedupeManager.MergeDuplicateTvShowsAsync(libraryId, ct);
             }
 
+            await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, itemId, logger);
             await QueueAdditionThumbnailsIfWantedAsync(sp, libraryId, null);
         }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanNewFile), new { libraryId, filePath }));
     }
@@ -1382,6 +1389,7 @@ public class TaskQueueManager : ITaskQueueManager
         // in per show/movie as the scan progresses, not after it finishes.
         ct.ThrowIfCancellationRequested();
         progress.Report("Scanning & loading…");
+        var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
         await libraryManager.ReportUnreachableFoldersAsync(libraryId, ct);
         await sp.GetRequiredService<IDeletedExtrasManager>().RemoveDeletedExtrasAsync(libraryId, cancellationToken: ct);
         await sp.GetRequiredService<IMediaRepository>().RestoreTrashedTitlesWithFilesAsync(libraryId);
@@ -1519,8 +1527,49 @@ public class TaskQueueManager : ITaskQueueManager
         sp.GetRequiredService<ITaskQueueManager>().QueueLibraryPostScan(libraryId, libraryVm?.Name ?? libraryName, forceOverride, since);
 
         workflowStopwatch.Stop();
+        await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
+        PublishScanFinished(sp, libraryId, libraryVm?.Name ?? libraryName, libraryVm?.Type, workflowStopwatch.Elapsed, forceOverride);
         logger?.LogInformation("Full library workflow for {LibraryId} completed in {Wall:n1}s.", libraryId, workflowStopwatch.Elapsed.TotalSeconds);
         progress.Report(null);
+    }
+
+    private static async Task<DateTime?> StartAddedTitlesAsync(IServiceProvider sp, Guid libraryId, ILogger? logger)
+    {
+        var announcer = sp.GetService<IAddedTitleAnnouncer>();
+        var publisher = sp.GetService<IOutgoingWebhookPublisher>();
+        if (announcer == null || publisher == null || !publisher.Wants(OutgoingWebhookEvents.ItemAdded)) return null;
+        try
+        {
+            return await announcer.StartAsync(libraryId);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Couldn't note the start of library {LibraryId}'s scan for webhooks.", libraryId);
+            return null;
+        }
+    }
+
+    private static async Task AnnounceAddedTitlesAsync(IServiceProvider sp, Guid libraryId, DateTime? since, Guid? onlyLineageOf, ILogger? logger)
+    {
+        if (since is not { } startedAt) return;
+        var announcer = sp.GetService<IAddedTitleAnnouncer>();
+        if (announcer == null) return;
+        try
+        {
+            await announcer.AnnounceAsync(libraryId, startedAt, onlyLineageOf);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Couldn't tell webhooks about the titles library {LibraryId} added.", libraryId);
+        }
+    }
+
+    private static void PublishScanFinished(IServiceProvider sp, Guid libraryId, string? libraryName, string? libraryType, TimeSpan took, bool forced)
+    {
+        var publisher = sp.GetService<IOutgoingWebhookPublisher>();
+        if (publisher == null || !publisher.Wants(OutgoingWebhookEvents.ScanFinished)) return;
+        publisher.Publish(OutgoingWebhookEvents.ScanFinished,
+            new ScanFinishedData(libraryId, libraryName ?? "", libraryType ?? "", Math.Round(took.TotalSeconds, 1), forced));
     }
 
     private static async Task RunLibraryAnalysisAsync(IServiceProvider sp, Guid libraryId, string? libraryName, LibraryAnalysisReason reasons, DateTime? since, CancellationToken ct = default)

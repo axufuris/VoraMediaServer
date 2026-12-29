@@ -1,6 +1,7 @@
 using Vora.Application.Iptv.ViewModels;
 using Vora.Application.LibraryMigration.ViewModels;
 using Vora.Application.Logging.ViewModels;
+using Vora.Application.Streaming;
 
 namespace Vora.Application.Analysis;
 
@@ -11,6 +12,7 @@ public interface IClientNotifier
     Task NotifyLibraryUpdatedAsync(Guid libraryId);
     Task NotifyMediaItemUpdatedAsync(Guid mediaItemId);
     Task NotifyUserMediaStateUpdatedAsync(Guid profileId);
+    Task NotifyStreamCommandAsync(Guid accountId, Guid? profileId, StreamCommandMessage command);
     Task NotifySmartListsUpdatedAsync();
     Task NotifyMediaAnalysisUpdatedAsync(Guid mediaItemId);
     Task NotifyVideoThumbnailsReadyAsync(Guid mediaItemId);
