@@ -21,6 +21,22 @@ describe('DeviceNicknameEditor', () => {
         expect(closeModal).not.toHaveBeenCalled();
     });
 
+    it('claims a held Escape and cancels nothing, so the modal around it stays open too', () => {
+        const onCancel = vi.fn();
+        const closeModal = vi.fn();
+        render(
+            <Modal isOpen onClose={closeModal}>
+                <DeviceNicknameEditor label="Living room TV" initial="" onSave={vi.fn(() => Promise.resolve())} onCancel={onCancel} />
+            </Modal>
+        );
+
+        const notClaimed = fireEvent.keyDown(screen.getByLabelText('Nickname for Living room TV'), { key: 'Escape', repeat: true });
+
+        expect(notClaimed).toBe(false);
+        expect(onCancel).not.toHaveBeenCalled();
+        expect(closeModal).not.toHaveBeenCalled();
+    });
+
     it('leaves other keys alone', () => {
         const onCancel = vi.fn();
         render(<DeviceNicknameEditor label="Phone" initial="" onSave={vi.fn(() => Promise.resolve())} onCancel={onCancel} />);

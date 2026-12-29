@@ -89,3 +89,21 @@ describe('the Cmd-K palette and the device defaults', () => {
         expect(screen.getByRole('button', { name: /Client Defaults/ })).toBeInTheDocument();
     });
 });
+
+describe('the Cmd-K palette and Escape', () => {
+    it('closes on Escape, and claims a held Escape without closing', () => {
+        const onClose = vi.fn();
+        render(
+            <MemoryRouter initialEntries={['/admin']}>
+                <SearchPalette isOpen onClose={onClose} />
+            </MemoryRouter>
+        );
+        const field = screen.getByPlaceholderText('Jump to an admin page…');
+
+        expect(fireEvent.keyDown(field, { key: 'Escape', repeat: true })).toBe(false);
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(field, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+});

@@ -45,7 +45,7 @@ export default function MusicSearchToggle({ isOpen, query, onOpenChange, onQuery
                         onKeyDown={e => {
                             if (e.key === 'Escape') {
                                 e.preventDefault();
-                                onOpenChange(false);
+                                if (!e.repeat) onOpenChange(false);
                             }
                         }}
                         placeholder="Search artists, albums, tracks…"

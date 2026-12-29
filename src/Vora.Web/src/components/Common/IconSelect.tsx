@@ -28,7 +28,7 @@ export default function IconSelect<T extends string | number>({ value, options, 
         const handleKey = (event: KeyboardEvent) => {
             if (event.key !== 'Escape' || event.defaultPrevented) return;
             event.preventDefault();
-            setIsOpen(false);
+            if (!event.repeat) setIsOpen(false);
         };
         document.addEventListener('mousedown', handleClickOutside);
         document.addEventListener('keydown', handleKey);

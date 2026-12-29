@@ -48,6 +48,8 @@ describe('MusicSearchToggle', () => {
         render(<Harness />);
         fireEvent.click(screen.getByRole('button', { name: 'Search music' }));
 
+        expect(fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape', repeat: true })).toBe(false);
+        expect(screen.getByRole('searchbox')).toBeInTheDocument();
         fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
         expect(screen.queryByRole('searchbox')).toBeNull();
 

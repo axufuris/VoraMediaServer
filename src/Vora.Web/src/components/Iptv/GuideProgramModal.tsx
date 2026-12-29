@@ -12,8 +12,8 @@ interface GuideProgramModalProps {
     canRecord: boolean;
     formatTimeRange: (program: IptvProgramDto) => string;
     onPlay: () => void;
-    onRecordEpisode: () => void;
-    onRecordSeries: (retention: number) => void;
+    onRecordEpisode: () => Promise<void> | void;
+    onRecordSeries: (retention: number) => Promise<void> | void;
     onCancel: () => void;
     reminderSet?: boolean;
     onToggleReminder?: () => void;
@@ -34,9 +34,23 @@ export default function GuideProgramModal({
     const [openedAt] = useState(() => Date.now());
     const canRemind = !!onToggleReminder && (parseServerDate(program.startTime)?.getTime() ?? 0) > openedAt;
     const dialogRef = useRef<HTMLDivElement>(null);
+    const schedulingRef = useRef(false);
+    const [scheduling, setScheduling] = useState(false);
     useInertUnderFullPlayer(dialogRef, dialogRef);
     useModalEscape(dialogRef, true, onCancel);
     useFocusTrap(dialogRef, true);
+
+    const schedule = async (record: () => Promise<void> | void) => {
+        if (schedulingRef.current) return;
+        schedulingRef.current = true;
+        setScheduling(true);
+        try {
+            await record();
+        } finally {
+            schedulingRef.current = false;
+            setScheduling(false);
+        }
+    };
 
     return (
         <div
@@ -86,10 +100,11 @@ export default function GuideProgramModal({
                         <>
                             <button
                                 type="button"
-                                onClick={onRecordEpisode}
+                                onClick={() => void schedule(onRecordEpisode)}
+                                aria-disabled={scheduling || undefined}
                                 data-filled="true"
                                 data-tone="danger"
-                                className="vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-500)] py-3 text-sm font-semibold text-[var(--vora-text-primary)] transition-colors"
+                                className="vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-500)] py-3 text-sm font-semibold text-[var(--vora-text-primary)] transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
                             >
                                 <span className="h-2.5 w-2.5 rounded-full bg-current" />
                                 Record this episode
@@ -120,10 +135,11 @@ export default function GuideProgramModal({
                                 type="button"
                                 onClick={() => {
                                     const retention = parseInt((document.getElementById('retention-select') as HTMLSelectElement).value, 10);
-                                    onRecordSeries(retention);
+                                    void schedule(() => onRecordSeries(retention));
                                 }}
+                                aria-disabled={scheduling || undefined}
                                 data-tone="accent"
-                                className="vora-button-secondary vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2"
+                                className="vora-button-secondary vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 aria-disabled:cursor-wait aria-disabled:opacity-60"
                             >
                                 Record series
                             </button>

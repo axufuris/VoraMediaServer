@@ -142,13 +142,16 @@ describe('the open-modal stack', () => {
             </Modal>
         );
 
-        pageButton.focus();
-        tab();
-        expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
-        tab();
-        expect(screen.getByRole('button', { name: 'Discard' })).toHaveFocus();
-        tab();
-        expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+        const save = screen.getByRole('button', { name: 'Save' });
+        const discard = screen.getByRole('button', { name: 'Discard' });
+        act(() => { pageButton.focus(); });
+        expect(save).toHaveFocus();
+        expect(tab().defaultPrevented).toBe(false);
+        act(() => { discard.focus(); });
+        expect(tab().defaultPrevented).toBe(true);
+        expect(save).toHaveFocus();
+        expect(tab(true).defaultPrevented).toBe(true);
+        expect(discard).toHaveFocus();
 
         const info = render(<MediaInfoDialog parts={[]} placement="fixed" onClose={vi.fn()} />);
         const infoDialog = screen.getByRole('dialog', { name: 'Media info' });

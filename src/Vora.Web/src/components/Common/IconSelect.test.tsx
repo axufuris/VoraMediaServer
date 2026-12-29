@@ -8,8 +8,8 @@ const options = [
     { value: 'music', label: 'Music' },
 ];
 
-const pressEscape = () => {
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+const pressEscape = (repeat = false) => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true, cancelable: true });
     act(() => { document.body.dispatchEvent(event); });
     return event;
 };
@@ -33,6 +33,21 @@ describe('IconSelect', () => {
 
         pressEscape();
         expect(closeModal).toHaveBeenCalledOnce();
+    });
+
+    it('claims a held Escape and closes nothing, neither its list nor the modal around it', () => {
+        const closeModal = vi.fn();
+        render(
+            <Modal isOpen onClose={closeModal}>
+                <IconSelect value="film" options={options} onChange={vi.fn()} />
+            </Modal>
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Film' }));
+
+        expect(pressEscape(true).defaultPrevented).toBe(true);
+
+        expect(screen.getByText('Music')).toBeInTheDocument();
+        expect(closeModal).not.toHaveBeenCalled();
     });
 
     it('leaves its list open for an Escape something else already claimed', () => {

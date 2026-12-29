@@ -472,6 +472,7 @@ describe('Dialog system', () => {
         await userEvent.click(screen.getByText('Open Confirm'));
         screen.getByRole('button', { name: 'Confirm' }).blur();
         fireEvent.keyDown(document.body, { key: 'Enter' });
+        fireEvent.keyUp(document.body, { key: 'Enter' });
         await act(async () => { });
         expect(results).toEqual([true]);
 
@@ -533,12 +534,10 @@ describe('Dialog system', () => {
         await userEvent.tab({ shift: true });
         expect(confirm).toHaveFocus();
 
-        screen.getByText('After').focus();
-        await userEvent.tab();
+        act(() => { screen.getByText('After').focus(); });
         expect(field).toHaveFocus();
-        screen.getByText('Before').focus();
-        await userEvent.tab({ shift: true });
-        expect(confirm).toHaveFocus();
+        act(() => { screen.getByText('Before').focus(); });
+        expect(field).toHaveFocus();
 
         await userEvent.click(screen.getByText('Enter:'));
         expect(screen.getByRole('dialog')).toHaveFocus();
@@ -600,7 +599,10 @@ describe('Dialog system', () => {
         const actEnvironment = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
         Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
         try {
-            const pressEnter = (target: Element) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            const pressEnter = (target: Element) => {
+                target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+                target.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true }));
+            };
             pressEnter(screen.getByRole('button', { name: 'Confirm' }));
             await waitFor(() => expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus());
             pressEnter(screen.getByRole('button', { name: 'OK' }));
@@ -771,6 +773,118 @@ describe('Dialog system', () => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
+    it('waits for an Enter already down when it opened to be let go, where the browser never flags a held key as repeat', async () => {
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <ConfirmButton onResult={v => results.push(v)} />
+            </DialogProvider>
+        );
+
+        fireEvent.keyDown(screen.getByText('Open Confirm'), { key: 'Enter' });
+        await userEvent.click(screen.getByText('Open Confirm'));
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+        expect(confirm).toHaveFocus();
+
+        expect(fireEvent.keyDown(confirm, { key: 'Enter' })).toBe(false);
+        expect(fireEvent.keyDown(confirm, { key: 'Enter' })).toBe(false);
+        await act(async () => { });
+        expect(results).toEqual([]);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+        fireEvent.keyUp(confirm, { key: 'Enter' });
+        fireEvent.keyDown(confirm, { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual([true]);
+    });
+
+    it('waits for an Escape already down when it opened to be let go before it cancels', async () => {
+        const closeModal = vi.fn();
+        const results: boolean[] = [];
+        render(
+            <DialogProvider>
+                <Modal isOpen onClose={closeModal}>
+                    <ConfirmButton onResult={v => results.push(v)} />
+                </Modal>
+            </DialogProvider>
+        );
+
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        expect(closeModal).toHaveBeenCalledOnce();
+        await userEvent.click(screen.getByText('Open Confirm'));
+
+        expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+        await act(async () => { });
+        expect(results).toEqual([]);
+        expect(closeModal).toHaveBeenCalledOnce();
+
+        fireEvent.keyUp(window, { key: 'Escape' });
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await act(async () => { });
+        expect(results).toEqual([false]);
+        expect(closeModal).toHaveBeenCalledOnce();
+    });
+
+    it('waits for a held Enter to be let go when it comes back to the top as the dialog over it closes', async () => {
+        const results: string[] = [];
+        function TwoStep() {
+            const dialog = useDialog();
+            return (
+                <button onClick={async () => {
+                    const first = dialog.confirm('First?');
+                    await dialog.confirm('Second?');
+                    results.push('second');
+                    if (await first) results.push('first');
+                }}>Open Both</button>
+            );
+        }
+        render(
+            <DialogProvider>
+                <TwoStep />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Both'));
+        expect(screen.getByText('Second?')).toBeInTheDocument();
+        const confirms = screen.getAllByRole('button', { name: 'Confirm' });
+        expect(confirms[confirms.length - 1]).toHaveFocus();
+        fireEvent.keyDown(confirms[confirms.length - 1], { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual(['second']);
+        expect(screen.getByText('First?')).toBeInTheDocument();
+
+        expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Confirm' }), { key: 'Enter' })).toBe(false);
+        await act(async () => { });
+        expect(results).toEqual(['second']);
+
+        fireEvent.keyUp(window, { key: 'Enter' });
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Confirm' }), { key: 'Enter' });
+        await act(async () => { });
+        expect(results).toEqual(['second', 'first']);
+    });
+
+    it('pulls focus that strays to the page behind back into the dialog, to the last control after a Shift+Tab', async () => {
+        render(
+            <DialogProvider>
+                <button>Page</button>
+                <PromptButton onResult={() => { }} />
+            </DialogProvider>
+        );
+
+        await userEvent.click(screen.getByText('Open Prompt'));
+        const field = screen.getByDisplayValue('preset');
+        const cancel = screen.getByRole('button', { name: 'Cancel' });
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+
+        act(() => { screen.getByText('Page').focus(); });
+        expect(field).toHaveFocus();
+
+        act(() => { cancel.focus(); });
+        expect(fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true })).toBe(true);
+        act(() => { screen.getByText('Page').focus(); });
+        expect(confirm).toHaveFocus();
+    });
+
     it('closes one layer per Escape, so a held Escape closes the dialog and leaves the page modal under it open', async () => {
         const closeModal = vi.fn();
         const results: boolean[] = [];
@@ -891,5 +1005,30 @@ describe('Dialog system', () => {
         expect(ruleComesAfter(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible', '[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBe(true);
         expect(declarationsOf(tokensCss, '[data-vora-portal] :is(input, textarea, select):focus-visible'))
             .toEqual(declarationsOf(tokensCss, '[data-vora-client] *:focus-visible'));
+    });
+
+    it('opens in a host that puts back the page\'s type and colour, so in a fullscreen player it does not take the client\'s', async () => {
+        const tokensCss = readTokensCss();
+        expect(declarationsOf(tokensCss, '[data-vora-dialog-host]')).toEqual([
+            'font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")',
+            'font-feature-settings: var(--default-font-feature-settings, normal)',
+            'font-variation-settings: var(--default-font-variation-settings, normal)',
+            '-webkit-font-smoothing: auto',
+            '-moz-osx-font-smoothing: auto',
+            'color: CanvasText',
+        ]);
+        const client = declarationsOf(tokensCss, '[data-vora-client]').map(declaration => declaration.split(':')[0]);
+        expect(client).toEqual(expect.arrayContaining(['font-family', 'font-feature-settings', '-webkit-font-smoothing', '-moz-osx-font-smoothing', 'color']));
+
+        render(
+            <DialogProvider>
+                <div data-vora-client="">
+                    <AlertButton />
+                </div>
+            </DialogProvider>
+        );
+        await userEvent.click(screen.getByText('Open Alert'));
+
+        expect(screen.getByRole('dialog').parentElement).toHaveAttribute('data-vora-dialog-host');
     });
 });

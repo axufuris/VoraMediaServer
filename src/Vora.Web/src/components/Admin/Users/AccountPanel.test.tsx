@@ -40,8 +40,8 @@ const renderPanel = (onClose: () => void, escapeCloses = true) => render(
     </MemoryRouter>
 );
 
-const pressEscape = () => {
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+const pressEscape = (repeat = false) => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true, cancelable: true });
     act(() => { document.body.dispatchEvent(event); });
     return event;
 };
@@ -57,6 +57,14 @@ describe('AccountPanel', () => {
 
         expect(onClose).toHaveBeenCalledOnce();
         expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('claims a held Escape without closing, so holding Esc closes one layer', () => {
+        const onClose = vi.fn();
+        renderPanel(onClose);
+
+        expect(pressEscape(true).defaultPrevented).toBe(true);
+        expect(onClose).not.toHaveBeenCalled();
     });
 
     it('leaves an Escape something inside it already answered', () => {

@@ -32,7 +32,7 @@ export default function DeviceNicknameEditor({ label, initial, onSave, onCancel 
             onKeyDown={event => {
                 if (event.key !== 'Escape') return;
                 event.preventDefault();
-                onCancel();
+                if (!event.repeat) onCancel();
             }}
             className="min-w-[16rem] space-y-1.5"
         >

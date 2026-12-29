@@ -90,7 +90,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Escape') {
             e.preventDefault();
-            onClose();
+            if (!e.repeat) onClose();
         } else if (e.key === 'ArrowDown') {
             e.preventDefault();
             setSelectedIndex(prev => Math.min(results.length - 1, prev + 1));

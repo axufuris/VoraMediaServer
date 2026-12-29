@@ -61,22 +61,21 @@ describe('TrailerOverlay', () => {
         expect(opener).toHaveFocus();
     });
 
-    it('keeps Tab between Close and the video, and brings focus back from the page behind', async () => {
+    it('leaves Tab from Close into the video to the browser, wraps Tab from the video to Close, and brings focus back from the page behind', async () => {
         render(<TrailerPage />);
 
         await userEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
         const close = screen.getByTitle('Close video');
         const video = screen.getByTitle('Trailer');
 
-        await userEvent.tab();
-        expect(video).toHaveFocus();
-        await userEvent.tab();
         expect(close).toHaveFocus();
-        await userEvent.tab({ shift: true });
-        expect(video).toHaveFocus();
+        expect(fireEvent.keyDown(close, { key: 'Tab' })).toBe(true);
 
-        screen.getByRole('button', { name: 'Before' }).focus();
-        await userEvent.tab();
+        act(() => { video.focus(); });
+        expect(fireEvent.keyDown(video, { key: 'Tab' })).toBe(false);
+        expect(close).toHaveFocus();
+
+        act(() => { screen.getByRole('button', { name: 'Before' }).focus(); });
         expect(close).toHaveFocus();
     });
 
@@ -86,15 +85,49 @@ describe('TrailerOverlay', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
         const close = screen.getByTitle('Close video');
         const video = screen.getByTitle('Trailer');
-        const [before, after] = Array.from(document.querySelectorAll<HTMLElement>('[data-focus-sentinel]'));
-        expect(before.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(after.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+        const sentinels = Array.from(document.querySelectorAll<HTMLElement>('[data-focus-sentinel]'));
+        expect(sentinels).toHaveLength(1);
+        const [after] = sentinels;
+        expect(close.nextElementSibling).toBe(video);
+        expect(video.nextElementSibling).toBe(after);
         expect(after.nextElementSibling).toBeNull();
 
         act(() => { after.focus(); });
         expect(close).toHaveFocus();
-        act(() => { before.focus(); });
+    });
+
+    it('answers Shift+Tab on Close by putting focus after the video and leaving the key to the browser, which steps into the video from its end', async () => {
+        render(<TrailerPage />);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+        const close = screen.getByTitle('Close video');
+        const after = document.querySelector<HTMLElement>('[data-focus-sentinel]');
         expect(close).toHaveFocus();
+
+        expect(fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })).toBe(true);
+        expect(after).toHaveFocus();
+    });
+
+    it('closes when a player comes up over the page, which takes the video out and stops the trailer', async () => {
+        function CoveredPage() {
+            const [covered, setCovered] = useState(false);
+            return (
+                <PlayerCoversPageContext.Provider value={covered}>
+                    <button type="button" onClick={() => setCovered(true)}>Play episode</button>
+                    <TrailerPage />
+                </PlayerCoversPageContext.Provider>
+            );
+        }
+        render(<CoveredPage />);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Play trailer' }));
+        expect(screen.getByTitle('Trailer')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Play episode' }));
+        await act(async () => { });
+
+        expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+        expect(screen.queryByTitle('Trailer')).toBeNull();
     });
 
     it('is inert and not modal under a full-size player, and leaves Escape to the player', () => {

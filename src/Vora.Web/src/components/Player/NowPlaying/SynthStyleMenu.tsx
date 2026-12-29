@@ -54,7 +54,7 @@ export default function SynthStyleMenu({ id, style, colors, onStyle, onColors, o
                 if (e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
-                    onClose();
+                    if (!e.repeat) onClose();
                 }
             }}
             className="absolute bottom-full right-4 z-20 mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl p-4 md:right-8"

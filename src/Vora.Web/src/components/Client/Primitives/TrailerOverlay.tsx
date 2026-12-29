@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type FocusEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useInertUnderFullPlayer } from '../../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../../hooks/useModalEscape';
 import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
+import { usePlayerCoversPage } from '../../../contexts/playerCover';
+import { passesFocusOn } from '../../../utils/focusTrap';
+import { useCloseWhenCovered } from '../../Iptv/useCloseWhenPlayerExpands';
 
 export interface TrailerSource {
     name: string;
@@ -49,8 +52,11 @@ function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onCl
     useInertUnderFullPlayer(rootRef, rootRef);
     useModalEscape(rootRef, true, onClose);
     useFocusTrap(rootRef, true);
+    useCloseWhenCovered(usePlayerCoversPage(), onClose);
 
-    const focusClose = () => closeRef.current?.focus({ preventScroll: true });
+    const focusClose = (e: FocusEvent<HTMLSpanElement>) => {
+        if (!passesFocusOn(e.currentTarget)) closeRef.current?.focus({ preventScroll: true });
+    };
 
     useEffect(() => {
         closeRef.current?.focus({ preventScroll: true });
@@ -77,7 +83,6 @@ function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onCl
                 </svg>
                 CLOSE
             </button>
-            <span tabIndex={0} data-focus-sentinel="" className="sr-only" onFocus={focusClose} />
             <iframe
                 className="h-full w-full border-none bg-[var(--vora-bg-sunken)]"
                 src={src}

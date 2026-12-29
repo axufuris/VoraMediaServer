@@ -347,7 +347,7 @@ export default function AccountPanel(props: AccountPanelProps) {
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key !== 'Escape' || e.defaultPrevented) return;
             e.preventDefault();
-            onClose();
+            if (!e.repeat) onClose();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
-import { focusOriginOf, returnFocusTo, useFocusReturn } from './useModalFocus';
+import { useRef, useState } from 'react';
+import { focusOriginOf, returnFocusTo, useFocusReturn, useFocusTrap } from './useModalFocus';
+import { useModalEscape } from './useModalEscape';
 
 function Panel({ open, onShut }: { open: boolean; onShut: () => void }) {
     useFocusReturn(open);
@@ -43,6 +44,61 @@ describe('useFocusReturn', () => {
     });
 });
 
+function TrappedCard({ id }: { id: string }) {
+    const cardRef = useRef<HTMLDivElement>(null);
+    useModalEscape(cardRef, true, () => { });
+    useFocusTrap(cardRef, true);
+    return (
+        <div ref={cardRef} role="dialog" aria-modal="true" aria-label={id}>
+            <button type="button">{`${id} first`}</button>
+            <button type="button">{`${id} last`}</button>
+        </div>
+    );
+}
+
+describe('useFocusTrap', () => {
+    it('pulls focus that strays to the page behind back into the top modal', () => {
+        render(
+            <>
+                <button type="button">Page</button>
+                <TrappedCard id="Card" />
+            </>
+        );
+
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(screen.getByRole('button', { name: 'Card first' })).toHaveFocus();
+
+        act(() => { screen.getByRole('button', { name: 'Card last' }).focus(); });
+        expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Card last' }), { key: 'Tab', shiftKey: true })).toBe(true);
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(screen.getByRole('button', { name: 'Card last' })).toHaveFocus();
+    });
+
+    it('leaves focus in another modal over it, and never pulls focus down into a modal under another', () => {
+        render(
+            <>
+                <TrappedCard id="Lower" />
+                <div role="dialog" aria-modal="true" aria-label="Dialog"><button type="button">Dialog button</button></div>
+            </>
+        );
+
+        act(() => { screen.getByRole('button', { name: 'Dialog button' }).focus(); });
+        expect(screen.getByRole('button', { name: 'Dialog button' })).toHaveFocus();
+    });
+
+    it('lets a modal under a full-size player give focus up to the player', () => {
+        render(
+            <>
+                <TrappedCard id="Card" />
+                <div data-vora-full-player=""><button type="button">Play</button></div>
+            </>
+        );
+
+        act(() => { screen.getByRole('button', { name: 'Play' }).focus(); });
+        expect(screen.getByRole('button', { name: 'Play' })).toHaveFocus();
+    });
+});
+
 describe('returnFocusTo', () => {
     it('falls back to the nearest focusable layer the opener sat in once the opener is gone, skipping inert ones', () => {
         document.body.innerHTML = `
@@ -60,6 +116,17 @@ describe('returnFocusTo', () => {
 
         document.getElementById('player')?.blur();
         document.getElementById('player')?.setAttribute('inert', '');
+        returnFocusTo(origin);
+        expect(document.getElementById('page')).toHaveFocus();
+    });
+
+    it('goes on to the nearest layer that takes focus when the opener is still there but disabled', () => {
+        document.body.innerHTML = `
+            <div id="page" tabindex="-1">
+                <div><button id="save" disabled>Save</button></div>
+            </div>`;
+        const origin = focusOriginOf(document.getElementById('save'));
+
         returnFocusTo(origin);
         expect(document.getElementById('page')).toHaveFocus();
     });

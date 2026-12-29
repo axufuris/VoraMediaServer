@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { focusIsInOtherModal, keepTabInside } from '../utils/focusTrap';
+import { focusIsInOtherModal, keepFocusInside, keepTabInside } from '../utils/focusTrap';
+import { isUnderFullPlayer } from '../utils/playerLayer';
 import { topModalCard } from './useModalEscape';
 
 export interface FocusOrigin {
@@ -14,16 +15,33 @@ function coveredByOtherModal(root: HTMLElement): boolean {
     return top !== null && !top.contains(root);
 }
 
+function holdsFocus(root: HTMLElement | null): root is HTMLElement {
+    return root !== null
+        && root.isConnected
+        && root.closest('[inert]') === null
+        && !isUnderFullPlayer(root)
+        && !focusIsInOtherModal(root)
+        && !coveredByOtherModal(root);
+}
+
 export function useFocusTrap(rootRef: RefObject<HTMLElement | null>, active: boolean) {
     useEffect(() => {
         if (!active) return;
         const onKeyDown = (e: KeyboardEvent) => {
             const root = rootRef.current;
-            if (e.key !== 'Tab' || e.defaultPrevented || !root || root.closest('[inert]') !== null || focusIsInOtherModal(root) || coveredByOtherModal(root)) return;
+            if (e.key !== 'Tab' || e.defaultPrevented || !holdsFocus(root)) return;
             keepTabInside(root, e);
         };
+        const onFocusIn = (e: FocusEvent) => {
+            const root = rootRef.current;
+            if (holdsFocus(root)) keepFocusInside(root, e);
+        };
         window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        document.addEventListener('focusin', onFocusIn);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('focusin', onFocusIn);
+        };
     }, [rootRef, active]);
 }
 
@@ -35,13 +53,17 @@ export function focusOriginOf(opener: Element | null): FocusOrigin {
     return { opener, fallbacks };
 }
 
-const canTakeFocus = (element: Element | null): element is HTMLElement =>
+const mayTakeFocus = (element: Element | null): element is HTMLElement =>
     element instanceof HTMLElement && element !== document.body && element.isConnected && element.closest('[inert]') === null;
 
 export function returnFocusTo(origin: FocusOrigin) {
     const focused = document.activeElement;
     if (focused !== null && focused !== document.body) return;
-    [origin.opener, ...origin.fallbacks].find(canTakeFocus)?.focus({ preventScroll: true });
+    for (const candidate of [origin.opener, ...origin.fallbacks]) {
+        if (!mayTakeFocus(candidate)) continue;
+        candidate.focus({ preventScroll: true });
+        if (document.activeElement === candidate) return;
+    }
 }
 
 export function useFocusReturn(open: boolean) {

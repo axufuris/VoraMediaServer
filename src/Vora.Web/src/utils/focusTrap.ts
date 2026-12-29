@@ -98,21 +98,88 @@ function stopIndexOf(tabbables: HTMLElement[], focused: Element | null): number 
     });
 }
 
+const segmentedInputTypes = new Set(['date', 'time', 'datetime-local', 'month', 'week']);
+
+const movesThroughItsOwnParts = (element: Element): boolean =>
+    element instanceof HTMLInputElement && segmentedInputTypes.has(element.type);
+
+let tabbingBackward = false;
+let passage: Element | null = null;
+
+export function passesFocusOn(element: Element): boolean {
+    return passage === element;
+}
+
+function entryOf(root: HTMLElement, stop: HTMLElement, backward: boolean): HTMLElement {
+    const radio = namedRadio(stop);
+    if (radio === null || !backward) return stop;
+    const group = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+        .filter(other => sameRadioGroup(other, radio) && !other.matches(':disabled'));
+    return group.some(other => other.checked) ? stop : group[group.length - 1] ?? stop;
+}
+
+function sentinelAfter(root: HTMLElement, element: HTMLElement): HTMLElement | undefined {
+    return Array.from(root.querySelectorAll<HTMLElement>(focusSentinel))
+        .find(sentinel => (element.compareDocumentPosition(sentinel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+}
+
+function enterFrameFromItsEnd(root: HTMLElement, frame: HTMLElement): boolean {
+    const after = sentinelAfter(root, frame);
+    if (after === undefined) return false;
+    passage = after;
+    try {
+        after.focus({ preventScroll: true });
+    } finally {
+        passage = null;
+    }
+    return document.activeElement === after;
+}
+
+function focusEdge(root: HTMLElement, tabbables: HTMLElement[], backward: boolean) {
+    const stop = backward ? tabbables[tabbables.length - 1] : tabbables[0];
+    entryOf(root, stop, backward).focus({ preventScroll: true });
+}
+
 export function keepTabInside(root: HTMLElement, event: KeyboardEvent): void {
     if (event.key !== 'Tab' || event.defaultPrevented) return;
+    const backward = event.shiftKey;
+    tabbingBackward = false;
     const tabbables = tabbablesIn(root);
-    event.preventDefault();
     if (tabbables.length === 0) {
+        event.preventDefault();
         root.focus({ preventScroll: true });
         return;
     }
-    const first = tabbables[0];
-    const last = tabbables[tabbables.length - 1];
-    const at = stopIndexOf(tabbables, document.activeElement);
-    const next = at === -1
-        ? (event.shiftKey ? last : first)
-        : tabbables[(at + (event.shiftKey ? tabbables.length - 1 : 1)) % tabbables.length];
-    next.focus({ preventScroll: true });
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused !== document.body && !root.contains(focused)) {
+        event.preventDefault();
+        focusEdge(root, tabbables, backward);
+        return;
+    }
+    if (!leavesFrom(root, tabbables, focused, backward)) {
+        tabbingBackward = backward;
+        return;
+    }
+    const wrapTo = backward ? tabbables[tabbables.length - 1] : tabbables[0];
+    if (backward && wrapTo instanceof HTMLIFrameElement && enterFrameFromItsEnd(root, wrapTo)) return;
+    event.preventDefault();
+    focusEdge(root, tabbables, backward);
+}
+
+function leavesFrom(root: HTMLElement, tabbables: HTMLElement[], focused: Element | null, backward: boolean): boolean {
+    if (!(focused instanceof HTMLElement) || focused === document.body || !root.contains(focused) || movesThroughItsOwnParts(focused)) return false;
+    const at = stopIndexOf(tabbables, focused);
+    return at !== -1 && at === (backward ? 0 : tabbables.length - 1);
+}
+
+export function keepFocusInside(root: HTMLElement, event: FocusEvent): void {
+    const backward = tabbingBackward;
+    tabbingBackward = false;
+    const target = event.target;
+    if (!(target instanceof Node) || root.contains(target)) return;
+    const tabbables = tabbablesIn(root);
+    if (tabbables.length === 0) root.focus({ preventScroll: true });
+    else focusEdge(root, tabbables, backward);
 }
 
 export function focusIsInOtherModal(root: HTMLElement): boolean {

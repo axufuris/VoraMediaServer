@@ -22,7 +22,7 @@ export default function PhoneNavDrawer({ open, onClose, children }: PhoneNavDraw
         const closeOnEscape = (e: KeyboardEvent) => {
             if (e.key !== 'Escape' || e.defaultPrevented) return;
             e.preventDefault();
-            onClose();
+            if (!e.repeat) onClose();
         };
         window.addEventListener('keydown', closeOnEscape);
         return () => window.removeEventListener('keydown', closeOnEscape);

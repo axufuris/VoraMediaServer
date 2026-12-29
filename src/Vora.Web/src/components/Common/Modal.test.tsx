@@ -213,6 +213,31 @@ describe('Modal', () => {
         expect(latest).toHaveBeenCalledOnce();
     });
 
+    it('leaves Tab inside a date field to the browser, so it moves between the day, month and year', () => {
+        render(
+            <>
+                <button type="button">Page</button>
+                <Modal isOpen onClose={() => { }}>
+                    <input type="date" aria-label="Release date" />
+                    <input type="text" aria-label="Title" />
+                    <input type="date" aria-label="Expires" />
+                </Modal>
+            </>
+        );
+        const released = screen.getByLabelText('Release date');
+        const expires = screen.getByLabelText('Expires');
+
+        act(() => { released.focus(); });
+        expect(fireEvent.keyDown(released, { key: 'Tab' })).toBe(true);
+        expect(fireEvent.keyDown(released, { key: 'Tab', shiftKey: true })).toBe(true);
+        act(() => { expires.focus(); });
+        expect(fireEvent.keyDown(expires, { key: 'Tab' })).toBe(true);
+        expect(expires).toHaveFocus();
+
+        act(() => { screen.getByRole('button', { name: 'Page' }).focus(); });
+        expect(released).toHaveFocus();
+    });
+
     it('does not fire onClose on non-Escape keys', () => {
         const onClose = vi.fn();
         render(

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { focusIsInOtherModal, keepTabInside, tabbablesIn } from './focusTrap';
+import { focusIsInOtherModal, keepFocusInside, keepTabInside, passesFocusOn, tabbablesIn } from './focusTrap';
 
 const build = (html: string): HTMLElement => {
     const root = document.createElement('div');
@@ -113,17 +113,153 @@ describe('focusTrap', () => {
 
     it('moves on from a radio of a group as from the group, and never stops on a focus sentinel', () => {
         const root = build(`
+            <button id="before">Before</button>
             <input type="radio" name="size" id="small" checked />
             <input type="radio" name="size" id="large" />
             <span tabindex="0" data-focus-sentinel=""></span>
-            <button id="after">After</button>
         `);
 
         document.getElementById('large')?.focus();
-        keepTabInside(root, tab());
-        expect(document.getElementById('after')).toHaveFocus();
-        keepTabInside(root, tab());
+        const event = tab();
+        keepTabInside(root, event);
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.getElementById('before')).toHaveFocus();
+        keepTabInside(root, tab(true));
         expect(document.getElementById('small')).toHaveFocus();
+    });
+
+    it('leaves Tab between controls to the browser and steps in only at the ends', () => {
+        const root = build('<button id="a">A</button><input id="b" /><button id="c">C</button>');
+        const b = document.getElementById('b') as HTMLElement;
+
+        b.focus();
+        const forward = tab();
+        keepTabInside(root, forward);
+        expect(forward.defaultPrevented).toBe(false);
+        expect(b).toHaveFocus();
+
+        const back = tab(true);
+        keepTabInside(root, back);
+        expect(back.defaultPrevented).toBe(false);
+        expect(b).toHaveFocus();
+
+        document.getElementById('a')?.focus();
+        const forwardFromFirst = tab();
+        keepTabInside(root, forwardFromFirst);
+        expect(forwardFromFirst.defaultPrevented).toBe(false);
+
+        const backFromFirst = tab(true);
+        keepTabInside(root, backFromFirst);
+        expect(backFromFirst.defaultPrevented).toBe(true);
+        expect(document.getElementById('c')).toHaveFocus();
+    });
+
+    it('leaves Tab on a date or time field to the browser, even at an end, so it moves through the field\'s parts', () => {
+        const root = build('<input type="date" id="released" /><input id="title" /><input type="time" id="at" />');
+
+        for (const [id, shiftKey] of [['released', false], ['released', true], ['at', false], ['at', true]] as const) {
+            document.getElementById(id)?.focus();
+            const event = tab(shiftKey);
+            keepTabInside(root, event);
+            expect(event.defaultPrevented).toBe(false);
+            expect(document.getElementById(id)).toHaveFocus();
+        }
+
+        const other = build('<input type="datetime-local" id="when" /><input type="month" id="month" /><input type="week" id="week" /><button id="last">Last</button>');
+        for (const id of ['when', 'month', 'week']) {
+            document.getElementById(id)?.focus();
+            const event = tab();
+            keepTabInside(other, event);
+            expect(event.defaultPrevented).toBe(false);
+        }
+    });
+
+    it('leaves Tab to the browser when a click put focus on the modal itself, so it goes on from where the click was', () => {
+        const root = build('<p>Some text</p><button id="a">A</button><button id="b">B</button>');
+        root.tabIndex = -1;
+
+        root.focus();
+        const event = tab();
+        keepTabInside(root, event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(root).toHaveFocus();
+
+        root.blur();
+        expect(document.body).toHaveFocus();
+        const fromBody = tab();
+        keepTabInside(root, fromBody);
+        expect(fromBody.defaultPrevented).toBe(false);
+    });
+
+    it('pulls focus that escapes the modal back in, to the first control, or to the last after a Shift+Tab', () => {
+        build('<button id="outside">Outside</button>');
+        const root = build('<button id="a">A</button><button id="b">B</button><button id="c">C</button>');
+        const guard = (e: FocusEvent) => keepFocusInside(root, e);
+        document.addEventListener('focusin', guard);
+
+        document.getElementById('outside')?.focus();
+        expect(document.getElementById('a')).toHaveFocus();
+
+        document.getElementById('b')?.focus();
+        keepTabInside(root, tab(true));
+        document.getElementById('outside')?.focus();
+        expect(document.getElementById('c')).toHaveFocus();
+
+        document.getElementById('outside')?.focus();
+        expect(document.getElementById('a')).toHaveFocus();
+
+        document.getElementById('b')?.focus();
+        expect(document.getElementById('b')).toHaveFocus();
+        document.removeEventListener('focusin', guard);
+    });
+
+    it('enters a radio group with nothing checked at its last radio on Shift+Tab, and at its checked radio when there is one', () => {
+        const root = build(`
+            <button id="first">First</button>
+            <input type="radio" name="size" id="small" />
+            <input type="radio" name="size" id="medium" />
+            <input type="radio" name="size" id="large" />
+        `);
+        const outside = build('<button>Outside</button>').firstElementChild as HTMLElement;
+
+        document.getElementById('first')?.focus();
+        keepTabInside(root, tab(true));
+        expect(document.getElementById('large')).toHaveFocus();
+
+        outside.focus();
+        keepTabInside(root, tab(true));
+        expect(document.getElementById('large')).toHaveFocus();
+
+        outside.focus();
+        keepTabInside(root, tab());
+        expect(document.getElementById('first')).toHaveFocus();
+
+        (document.getElementById('medium') as HTMLInputElement).checked = true;
+        document.getElementById('first')?.focus();
+        keepTabInside(root, tab(true));
+        expect(document.getElementById('medium')).toHaveFocus();
+    });
+
+    it('wraps Shift+Tab onto a frame through the sentinel after it, leaving the key to the browser so it enters the frame from its end', () => {
+        const root = build('<button id="close">Close</button><iframe id="frame" title="Video"></iframe><span tabindex="0" data-focus-sentinel="" id="after"></span>');
+        const after = document.getElementById('after') as HTMLElement;
+        const seen: boolean[] = [];
+        after.addEventListener('focus', () => seen.push(passesFocusOn(after)));
+
+        document.getElementById('close')?.focus();
+        const back = tab(true);
+        keepTabInside(root, back);
+
+        expect(back.defaultPrevented).toBe(false);
+        expect(after).toHaveFocus();
+        expect(seen).toEqual([true]);
+        expect(passesFocusOn(after)).toBe(false);
+
+        document.getElementById('frame')?.focus();
+        const forward = tab();
+        keepTabInside(root, forward);
+        expect(forward.defaultPrevented).toBe(true);
+        expect(document.getElementById('close')).toHaveFocus();
     });
 
     it('tells when focus sits in another modal that does not hold this one', () => {

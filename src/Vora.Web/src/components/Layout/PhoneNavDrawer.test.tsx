@@ -52,6 +52,14 @@ describe('PhoneNavDrawer', () => {
         expect(onClose).toHaveBeenCalledTimes(2);
     });
 
+    it('claims a held Escape without closing, so holding Esc closes one layer', () => {
+        const onClose = renderDrawer(true);
+
+        expect(fireEvent.keyDown(window, { key: 'Escape', repeat: true })).toBe(false);
+
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('ignores Escape and link clicks while closed', () => {
         const onClose = renderDrawer(false);
 

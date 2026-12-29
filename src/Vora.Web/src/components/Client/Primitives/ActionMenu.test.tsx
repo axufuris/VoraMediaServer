@@ -128,6 +128,8 @@ describe('ActionMenu', () => {
         fireEvent.keyDown(menu, { key: 'Home' });
         expect(screen.getByRole('menuitem', { name: 'Media info' })).toHaveFocus();
 
+        expect(fireEvent.keyDown(menu, { key: 'Escape', repeat: true })).toBe(false);
+        expect(onClose).not.toHaveBeenCalled();
         fireEvent.keyDown(menu, { key: 'Escape' });
         expect(onClose).toHaveBeenCalledTimes(1);
     });

@@ -181,7 +181,7 @@ export default function ActionMenu({ at, title, entries, note, onClose }: Action
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === 'Escape') {
             event.preventDefault();
-            onClose();
+            if (!event.repeat) onClose();
             return;
         }
 

@@ -93,8 +93,7 @@ describe('LiveTvRecordModal', () => {
         await userEvent.tab({ shift: true });
         expect(cancel).toHaveFocus();
 
-        screen.getByRole('button', { name: 'Guide' }).focus();
-        await userEvent.tab();
+        act(() => { screen.getByRole('button', { name: 'Guide' }).focus(); });
         expect(episode).toHaveFocus();
     });
 
