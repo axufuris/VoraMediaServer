@@ -15,6 +15,7 @@ import RadioNowPlaying from './RadioNowPlaying';
 import PodcastNowPlaying from './PodcastNowPlaying';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { useLivePermissions } from './useLivePermissions';
+import { SleepTimerBadge } from './NowPlaying/SleepTimerChip';
 
 const EPISODE_ERROR = 'This episode could not be played. Its podcast host may be offline or blocking playback.';
 
@@ -420,6 +421,7 @@ export default function LiveRadioPlayer() {
                     </div>
 
                     <div className="mx-8 flex items-center gap-4 max-md:mx-0 max-md:gap-3">
+                        <SleepTimerBadge unit={isPodcast ? 'episode' : 'track'} />
                         {!isAudioOnDemand && (
                             <button
                                 type="button"

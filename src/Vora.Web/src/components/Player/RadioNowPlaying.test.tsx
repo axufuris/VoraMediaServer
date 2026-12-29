@@ -1,8 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import RadioNowPlaying from './RadioNowPlaying';
 import type { IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import type { PlayableMedia } from '../../contexts/usePlayer';
+import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
+
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const channel = (id: string, name: string): IptvChannelVM => ({
     id,
@@ -25,7 +28,7 @@ const station: PlayableMedia = {
     playbackContextType: 'LiveRadio',
 };
 
-const renderRadio = (overrides: Partial<Parameters<typeof RadioNowPlaying>[0]> = {}) => {
+const renderRadio = (overrides: Partial<Parameters<typeof RadioNowPlaying>[0]> = {}, sleep: SleepTimerContextType = noSleepTimer) => {
     const props = {
         station,
         stations,
@@ -42,7 +45,7 @@ const renderRadio = (overrides: Partial<Parameters<typeof RadioNowPlaying>[0]> =
         onClose: vi.fn(),
         ...overrides,
     };
-    render(<div data-vora-client=""><RadioNowPlaying {...props} /></div>);
+    render(<SleepTimerContext.Provider value={sleep}><div data-vora-client=""><RadioNowPlaying {...props} /></div></SleepTimerContext.Provider>);
     return props;
 };
 
@@ -155,5 +158,27 @@ describe('radio now playing', () => {
         expect(props.onTogglePlay).toHaveBeenCalledTimes(1);
         expect(props.onVolumeChange).toHaveBeenCalledWith(0.85);
         expect(shiftRight.defaultPrevented).toBe(false);
+    });
+
+    it('opens an Audio panel with the sleep timer, without an end of track a live station never reaches', () => {
+        const startSleepTimer = vi.fn();
+        renderRadio({}, { ...noSleepTimer, startSleepTimer });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+        expect(document.getElementById('radio-audio-settings')).not.toBeNull();
+        const picker = screen.getByRole('group', { name: 'Sleep timer' });
+        const buttons = within(picker).getAllByRole('button');
+        expect(buttons.map(button => button.textContent)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m']);
+        expect(buttons.filter(button => button.dataset.active === 'true').map(button => button.textContent)).toEqual(['30m']);
+
+        fireEvent.click(within(picker).getByRole('button', { name: '90 minutes' }));
+        expect(startSleepTimer).toHaveBeenCalledWith(90);
+    });
+
+    it('shows a running timer in the header', () => {
+        renderRadio({}, { ...noSleepTimer, sleepTimer: { kind: 'duration', minutes: 5, endsAt: Date.now() + 5 * 60_000 } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Sleep in 5:00' }));
+        expect(screen.getByRole('button', { name: 'Cancel the sleep timer' })).toHaveFocus();
     });
 });

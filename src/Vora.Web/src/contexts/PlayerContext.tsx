@@ -21,7 +21,7 @@ import {
 import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlaybackTransport';
 import { useMusicResumeSaver } from './useMusicResumeSaver';
 import { useMediaSession } from './useMediaSession';
-import { SleepTimerContext, useSleepTimerState } from './useSleepTimer';
+import { SleepTimerContext, takesSleepTimer, useSleepTimerState } from './useSleepTimer';
 import type { EngineSnapshot, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 interface PendingPlay {
@@ -82,17 +82,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const isPlayingRef = useRef(false);
     useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
 
-    const stopForSleep = useCallback(() => {
-        const video = videoRef.current;
-        if (video && !video.paused) {
-            video.pause();
-            return true;
-        }
-        return !isPlayingRef.current;
+    const sleepLevelRef = useRef(1);
+    const setSleepLevel = useCallback((level: number) => {
+        sleepLevelRef.current = level;
+        if (videoRef.current) videoRef.current.volume = volumeRef.current * level;
     }, []);
-    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer } = useSleepTimerState({
-        isMusic: currentMedia?.playbackContextType === 'Music',
-        stopPlayback: stopForSleep,
+    const isAudioRunning = useCallback(() => {
+        const video = videoRef.current;
+        return !!video && !video.paused && !video.ended;
+    }, []);
+    const wantsToPlay = useCallback(() => isPlayingRef.current, []);
+    const pauseForSleep = useCallback(() => {
+        videoRef.current?.pause();
+    }, []);
+    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted } = useSleepTimerState({
+        active: takesSleepTimer(currentMedia?.playbackContextType),
+        isRunning: isAudioRunning,
+        wantsToPlay,
+        pause: pauseForSleep,
+        setLevel: setSleepLevel,
     });
 
     const [queue, setQueue] = useState<PlayableMedia[]>([]);
@@ -456,7 +464,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // while the slider still shows the level picked before. Each new element
     // is given that level as soon as it is there.
     useEffect(() => {
-        if (videoRef.current) videoRef.current.volume = volumeRef.current;
+        if (videoRef.current) videoRef.current.volume = volumeRef.current * sleepLevelRef.current;
     }, [currentMediaId, currentMedia?.sessionId]);
 
     useEffect(() => {
@@ -484,12 +492,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         };
 
         const onDurationChange = () => setDuration(video.duration);
-        const onPlay = () => setIsPlaying(true);
+        const onPlay = () => {
+            setIsPlaying(true);
+            notifyPlaybackStarted();
+        };
         const onPause = () => setIsPlaying(false);
         const onEnded = () => {
             setIsPlaying(false);
             const media = currentMediaRef.current;
-            if (media?.playbackContextType !== 'Music') return;
+            if (media?.playbackContextType !== 'Music') {
+                if (stopsAtTrackEndRef.current) cancelSleepTimer();
+                return;
+            }
 
             const pending = pendingPlayRef.current;
             if (pending?.trackId === media.id) {
@@ -545,7 +559,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // element re-mounts when it changes (e.g. a quality switch starts a new
         // session). Re-run so these listeners bind to the new element — otherwise
         // timeupdate/duration stop updating and the scrubber freezes at 0:00.
-    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay, cancelSleepTimer, stopsAtTrackEndRef]);
+    }, [currentMediaId, currentMedia?.sessionId, flushPendingPlay, cancelSleepTimer, stopsAtTrackEndRef, notifyPlaybackStarted]);
 
     useEffect(() => {
         if (!sessionId) return;
@@ -944,7 +958,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const setVolume = useCallback((vol: number) => {
         volumeRef.current = vol;
         setVolumeState(vol);
-        if (videoRef.current) videoRef.current.volume = vol;
+        if (videoRef.current) videoRef.current.volume = vol * sleepLevelRef.current;
     }, []);
 
     const toggleFullscreen = useCallback(() => {

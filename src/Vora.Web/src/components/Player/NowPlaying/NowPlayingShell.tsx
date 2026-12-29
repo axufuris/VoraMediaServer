@@ -3,6 +3,9 @@ import { useSpatialNavigation } from '../../../hooks/useSpatialNavigation';
 import { usePlayerKeyboard } from '../Controls/usePlayerKeyboard';
 import PlayerKeyIndicator from '../Controls/PlayerKeyIndicator';
 import { useElementHeight } from '../useElementHeight';
+import { useSleepTimer } from '../../../contexts/useSleepTimer';
+import { SleepTimerChip } from './SleepTimerChip';
+import type { SleepTimerUnit } from './sleepTimerLabels';
 
 // The player's keys on an audio screen. Space plays and pauses; Shift with
 // Left/Right seeks and Shift with Up/Down changes the volume, because the plain
@@ -21,6 +24,27 @@ export interface NowPlayingKeys {
 
 const doNothing = () => { };
 
+const titleClass = 'truncate text-center text-xs font-semibold uppercase tracking-widest';
+const titleStyle: CSSProperties = { color: 'var(--vora-text-muted)' };
+
+interface HeaderTitleWithSleepTimerProps {
+    label: string;
+    unit: SleepTimerUnit;
+    onOpen: () => void;
+}
+
+function HeaderTitleWithSleepTimer({ label, unit, onOpen }: HeaderTitleWithSleepTimerProps) {
+    const { sleepTimer } = useSleepTimer();
+    return (
+        <div className="flex min-w-0 items-center justify-center gap-3">
+            <div className={`min-w-0 ${titleClass}${sleepTimer ? ' max-md:hidden' : ''}`} style={titleStyle}>
+                {label}
+            </div>
+            <SleepTimerChip unit={unit} onOpen={onOpen} />
+        </div>
+    );
+}
+
 // The full-screen frame shared by every audio "now playing" screen: blurred
 // artwork backdrop, glass header, a main area and a control bar. Music and live
 // radio render through it so the two screens cannot drift into different
@@ -38,6 +62,8 @@ interface NowPlayingShellProps {
     overlays?: ReactNode;
     initialFocusRef?: RefObject<HTMLElement | null>;
     playerKeys?: NowPlayingKeys;
+    onOpenSleepTimer?: () => void;
+    sleepTimerUnit?: SleepTimerUnit;
 }
 
 export function NowPlayingShell({
@@ -52,6 +78,8 @@ export function NowPlayingShell({
     overlays,
     initialFocusRef,
     playerKeys,
+    onOpenSleepTimer,
+    sleepTimerUnit = 'track',
 }: NowPlayingShellProps) {
     const screenRef = useRef<HTMLDivElement>(null);
     const [controlsRef, controlsHeight] = useElementHeight<HTMLDivElement>();
@@ -119,9 +147,13 @@ export function NowPlayingShell({
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
                     </button>
                 </div>
-                <div className="truncate text-center text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>
-                    {label}
-                </div>
+                {onOpenSleepTimer ? (
+                    <HeaderTitleWithSleepTimer label={label} unit={sleepTimerUnit} onOpen={onOpenSleepTimer} />
+                ) : (
+                    <div className={titleClass} style={titleStyle}>
+                        {label}
+                    </div>
+                )}
                 <div className="flex items-center justify-end gap-1.5">
                     {headerActions}
                     <button

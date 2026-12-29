@@ -1,57 +1,86 @@
-import { useEffect, useState } from 'react';
-import { SLEEP_TIMER_MINUTES, useSleepTimer, type SleepTimer } from '../../../contexts/useSleepTimer';
+import { useEffect, useRef, type FocusEvent } from 'react';
+import { SLEEP_TIMER_MINUTES, useSleepTimer } from '../../../contexts/useSleepTimer';
+import { SleepTimeLeft } from './SleepTimerChip';
+import { afterTrackLabel, endOfCurrentTrackLabel, type SleepTimerUnit } from './sleepTimerLabels';
 
-const optionClass = 'vora-pill cursor-pointer rounded-md px-1 py-2 text-xs font-medium';
+const optionClass = 'vora-pill vora-focus-fill cursor-pointer rounded-md px-1 py-2 text-xs font-medium';
 
-function statusOf(timer: SleepTimer | null, now: number): string {
-    if (!timer) return 'Off';
-    if (timer.kind === 'endOfTrack') return 'End of track';
-    const minutesLeft = Math.min(timer.minutes, Math.ceil((timer.endsAt - now) / 60_000));
-    return minutesLeft <= 1 ? 'Under 1 min left' : `${minutesLeft} min left`;
+interface SleepTimerPickerProps {
+    unit?: SleepTimerUnit;
+    offerEndOfTrack?: boolean;
 }
 
-export default function SleepTimerPicker() {
-    const { sleepTimer, startSleepTimer, cancelSleepTimer } = useSleepTimer();
-    const [now, setNow] = useState(() => Date.now());
-    const counting = sleepTimer?.kind === 'duration';
+export default function SleepTimerPicker({ unit = 'track', offerEndOfTrack = true }: SleepTimerPickerProps) {
+    const { sleepTimer, lastMinutes, startSleepTimer, cancelSleepTimer } = useSleepTimer();
+    const groupRef = useRef<HTMLDivElement>(null);
+    const holdsFocusRef = useRef(false);
+    const running = sleepTimer !== null;
 
     useEffect(() => {
-        if (!counting) return;
-        const interval = window.setInterval(() => setNow(Date.now()), 1000);
-        return () => window.clearInterval(interval);
-    }, [counting]);
+        const group = groupRef.current;
+        if (!group || !holdsFocusRef.current) return;
+        const focused = document.activeElement;
+        if (focused && focused !== document.body) return;
+        const target = running
+            ? group.querySelector<HTMLElement>('[data-sleep-cancel]')
+            : group.querySelector<HTMLElement>('[data-sleep-last="true"]') ?? group.querySelector<HTMLElement>('button');
+        target?.focus();
+    }, [running]);
 
-    const pickedMinutes = sleepTimer?.kind === 'duration' ? sleepTimer.minutes : null;
-    const atTrackEnd = sleepTimer?.kind === 'endOfTrack';
+    const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+        if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) holdsFocusRef.current = false;
+    };
 
     return (
-        <div role="group" aria-label="Sleep timer">
-            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Sleep timer: {statusOf(sleepTimer, now)}</div>
-            <div className="grid grid-cols-6 gap-1.5">
-                {SLEEP_TIMER_MINUTES.map(minutes => (
+        <div ref={groupRef} role="group" aria-label="Sleep timer" onFocus={() => { holdsFocusRef.current = true; }} onBlur={onBlur}>
+            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Sleep timer</div>
+            {sleepTimer ? (
+                <div
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5"
+                    style={{ background: 'var(--vora-accent-soft)', border: '1px solid var(--vora-accent-soft-hover)' }}
+                >
+                    <span className="min-w-0 flex-1 text-sm font-semibold" style={{ color: 'var(--vora-accent-text)' }}>
+                        {sleepTimer.kind === 'endOfTrack' ? afterTrackLabel(unit) : <>Sleep in <SleepTimeLeft endsAt={sleepTimer.endsAt} /></>}
+                    </span>
                     <button
-                        key={minutes}
                         type="button"
-                        aria-label={`${minutes} minutes`}
-                        aria-pressed={pickedMinutes === minutes}
-                        data-active={pickedMinutes === minutes}
-                        onClick={() => pickedMinutes === minutes ? cancelSleepTimer() : startSleepTimer(minutes)}
-                        className={optionClass}
+                        data-sleep-cancel=""
+                        aria-label="Cancel the sleep timer"
+                        onClick={cancelSleepTimer}
+                        className="vora-pill vora-focus-fill shrink-0 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold"
                     >
-                        {minutes}m
+                        Cancel
                     </button>
-                ))}
-            </div>
-            <button
-                type="button"
-                aria-pressed={atTrackEnd}
-                data-active={atTrackEnd}
-                onClick={() => atTrackEnd ? cancelSleepTimer() : startSleepTimer('endOfTrack')}
-                className={`${optionClass} mt-1.5 w-full`}
-            >
-                End of current track
-            </button>
-            <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Pauses the music after the time you pick. Press it again to turn it off.</p>
+                </div>
+            ) : (
+                <>
+                    <div className="grid grid-cols-6 gap-1.5">
+                        {SLEEP_TIMER_MINUTES.map(minutes => (
+                            <button
+                                key={minutes}
+                                type="button"
+                                aria-label={`${minutes} minutes`}
+                                data-active={minutes === lastMinutes}
+                                data-sleep-last={minutes === lastMinutes}
+                                onClick={() => startSleepTimer(minutes)}
+                                className={optionClass}
+                            >
+                                {minutes}m
+                            </button>
+                        ))}
+                    </div>
+                    {offerEndOfTrack && (
+                        <button
+                            type="button"
+                            onClick={() => startSleepTimer('endOfTrack')}
+                            className={`${optionClass} mt-1.5 w-full`}
+                        >
+                            {endOfCurrentTrackLabel(unit)}
+                        </button>
+                    )}
+                    <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Stop playback after the picked duration.</p>
+                </>
+            )}
         </div>
     );
 }

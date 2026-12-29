@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NowPlayingFullscreen from './NowPlayingFullscreen';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
@@ -93,7 +93,7 @@ const player = (overrides: Partial<PlayerContextType> = {}): PlayerContextType =
     ...overrides,
 });
 
-const noSleepTimer: SleepTimerContextType = { sleepTimer: null, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const screenWith = (value: PlayerContextType, sleep: SleepTimerContextType = noSleepTimer) => (
     <MemoryRouter>
@@ -189,35 +189,73 @@ describe('music now playing', () => {
         expect(document.getElementById('now-playing-audio-settings')).not.toBeNull();
     });
 
-    it('starts a sleep timer from the audio settings', () => {
+    it('starts a sleep timer from the audio settings, with the last pick lit', () => {
         getTrackLyrics.mockResolvedValue(null);
         const startSleepTimer = vi.fn();
-        renderScreen(player(), { sleepTimer: null, startSleepTimer, cancelSleepTimer: vi.fn() });
+        renderScreen(player(), { sleepTimer: null, lastMinutes: 45, startSleepTimer, cancelSleepTimer: vi.fn() });
+        expect(screen.queryByRole('button', { name: /Sleep in/ })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
 
         const picker = screen.getByRole('group', { name: 'Sleep timer' });
-        expect(within(picker).getByText('Sleep timer: Off')).toBeInTheDocument();
-        expect(within(picker).getAllByRole('button').map(button => button.textContent)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current track']);
+        const buttons = within(picker).getAllByRole('button');
+        expect(buttons.map(button => button.textContent)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current track']);
+        expect(buttons.filter(button => button.dataset.active === 'true').map(button => button.textContent)).toEqual(['45m']);
+        expect(buttons.every(button => button.classList.contains('vora-focus-fill'))).toBe(true);
 
         fireEvent.click(within(picker).getByRole('button', { name: '30 minutes' }));
         fireEvent.click(within(picker).getByRole('button', { name: 'End of current track' }));
         expect(startSleepTimer.mock.calls).toEqual([[30], ['endOfTrack']]);
     });
 
-    it('shows the time left and turns the sleep timer off when its choice is pressed again', () => {
-        getTrackLyrics.mockResolvedValue(null);
-        const cancelSleepTimer = vi.fn();
-        const startSleepTimer = vi.fn();
-        renderScreen(player(), { sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 11.5 * 60_000 }, startSleepTimer, cancelSleepTimer });
-        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+    describe('a running sleep timer', () => {
+        beforeEach(() => { vi.useFakeTimers(); });
+        afterEach(() => { vi.useRealTimers(); });
 
-        expect(screen.getByText('Sleep timer: 12 min left')).toBeInTheDocument();
-        const picked = screen.getByRole('button', { name: '30 minutes' });
-        expect(picked).toHaveAttribute('aria-pressed', 'true');
+        const running = (cancelSleepTimer = vi.fn()): SleepTimerContextType => ({
+            sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 11.5 * 60_000 },
+            lastMinutes: 30,
+            startSleepTimer: vi.fn(),
+            cancelSleepTimer,
+        });
 
-        fireEvent.click(picked);
-        expect(cancelSleepTimer).toHaveBeenCalledTimes(1);
-        expect(startSleepTimer).not.toHaveBeenCalled();
+        it('shows a moon chip in the header that counts down every second', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), running());
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
+            expect(chip.closest('header')).not.toBeNull();
+            expect(chip).toHaveClass('vora-pill', 'vora-focus-fill');
+
+            act(() => { vi.advanceTimersByTime(1000); });
+            expect(chip).toHaveTextContent('Sleep in 11:29');
+            act(() => { vi.advanceTimersByTime(60_000); });
+            expect(chip).toHaveTextContent('Sleep in 10:29');
+        });
+
+        it('opens the audio settings from the chip with focus on Cancel, and Cancel turns it off', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            const cancelSleepTimer = vi.fn();
+            renderScreen(player(), running(cancelSleepTimer));
+
+            fireEvent.click(screen.getByRole('button', { name: 'Sleep in 11:30' }));
+
+            const picker = screen.getByRole('group', { name: 'Sleep timer' });
+            expect(within(picker).getByText('Sleep in 11:30')).toBeInTheDocument();
+            expect(within(picker).queryByRole('button', { name: '30 minutes' })).toBeNull();
+            const cancel = within(picker).getByRole('button', { name: 'Cancel the sleep timer' });
+            expect(cancel).toHaveFocus();
+
+            fireEvent.click(cancel);
+            expect(cancelSleepTimer).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads End of track on the chip and After current track in the panel', () => {
+            getTrackLyrics.mockResolvedValue(null);
+            renderScreen(player(), { ...running(), sleepTimer: { kind: 'endOfTrack' } });
+
+            fireEvent.click(screen.getByRole('button', { name: 'End of track' }));
+            expect(within(screen.getByRole('group', { name: 'Sleep timer' })).getByText('After current track')).toBeInTheDocument();
+        });
     });
 
     it('minimizes on Escape', () => {

@@ -3,6 +3,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import LiveRadioPlayer from './LiveRadioPlayer';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 import { serverVault, type VoraServer } from '../../utils/serverVault';
+import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
+import type { ReactNode } from 'react';
 
 const mocks = vi.hoisted(() => ({
     saveEpisodeState: vi.fn(),
@@ -36,6 +38,9 @@ vi.mock('../../contexts/usePlayer', () => ({
     }),
     usePlayerTime: () => ({ currentTime: 0, duration: 0 }),
 }));
+
+let sleep: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: () => { }, cancelSleepTimer: () => { } };
+const withSleepTimer = ({ children }: { children: ReactNode }) => <SleepTimerContext.Provider value={sleep}>{children}</SleepTimerContext.Provider>;
 
 const server = (id: string, name: string): VoraServer =>
     ({ id, name, url: `https://${id}.example.com`, token: `tok-${id}`, profileId: `prof-${id}`, isAdmin: false });
@@ -78,7 +83,7 @@ afterEach(() => {
 describe('LiveRadioPlayer podcast progress', () => {
     it('saves progress on the server the episode came from', () => {
         mocks.media = episodeFrom('cabin');
-        render(<LiveRadioPlayer />);
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         pauseAt(42);
 
@@ -87,7 +92,7 @@ describe('LiveRadioPlayer podcast progress', () => {
 
     it('saves on the active server when the episode names none', () => {
         mocks.media = episodeFrom(undefined);
-        render(<LiveRadioPlayer />);
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         pauseAt(42);
 
@@ -113,7 +118,7 @@ describe('LiveRadioPlayer podcast address fallback', () => {
     it('plays where the server says the redirects end when the feed address fails', async () => {
         mocks.resolveEpisodeAudio.mockResolvedValue(resolved);
         mocks.media = episodeFrom('cabin');
-        render(<LiveRadioPlayer />);
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         const video = failLoad();
 
@@ -125,7 +130,7 @@ describe('LiveRadioPlayer podcast address fallback', () => {
     it('says the episode could not be played when the resolved address fails too', async () => {
         mocks.resolveEpisodeAudio.mockResolvedValue(resolved);
         mocks.media = episodeFrom('home');
-        render(<LiveRadioPlayer />);
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         const video = failLoad();
         await waitFor(() => expect(video.src).toBe(resolved));
@@ -138,7 +143,7 @@ describe('LiveRadioPlayer podcast address fallback', () => {
     it('says so when the server cannot resolve the address either', async () => {
         mocks.resolveEpisodeAudio.mockRejectedValue(new Error('502'));
         mocks.media = episodeFrom('home');
-        render(<LiveRadioPlayer />);
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         failLoad();
 
@@ -148,7 +153,7 @@ describe('LiveRadioPlayer podcast address fallback', () => {
     it('does not retry an address the server resolves to itself', async () => {
         mocks.resolveEpisodeAudio.mockResolvedValue('https://cdn.example.com/garden-27.mp3');
         mocks.media = episodeFrom('home');
-        render(<LiveRadioPlayer />);
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         const video = failLoad();
 
@@ -158,7 +163,7 @@ describe('LiveRadioPlayer podcast address fallback', () => {
 
     it('leaves music to its own stream', () => {
         mocks.media = { ...episodeFrom('home'), playbackContextType: 'Music' };
-        render(<LiveRadioPlayer />);
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         failLoad();
 
@@ -171,11 +176,11 @@ describe('LiveRadioPlayer podcast address fallback', () => {
 describe('LiveRadioPlayer audio element', () => {
     it('gives an episode a new element after music', () => {
         mocks.media = { ...episodeFrom('home'), id: 'track-1', playbackContextType: 'Music' };
-        const { rerender } = render(<LiveRadioPlayer />);
+        const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
         const musicElement = mocks.video.current;
 
         mocks.media = episodeFrom('home');
-        rerender(<LiveRadioPlayer />);
+        rerender(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         expect(mocks.video.current).toBeInstanceOf(HTMLVideoElement);
         expect(mocks.video.current).not.toBe(musicElement);
@@ -183,13 +188,37 @@ describe('LiveRadioPlayer audio element', () => {
 
     it('keeps the element from one episode to the next', () => {
         mocks.media = episodeFrom('home');
-        const { rerender } = render(<LiveRadioPlayer />);
+        const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
         const first = mocks.video.current;
 
         mocks.media = { ...episodeFrom('home'), id: 'garden-28' };
-        rerender(<LiveRadioPlayer />);
+        rerender(<LiveRadioPlayer />, { wrapper: withSleepTimer });
 
         expect(mocks.video.current).toBe(first);
     });
 });
 
+describe('LiveRadioPlayer mini bar', () => {
+    afterEach(() => {
+        sleep = { ...sleep, sleepTimer: null };
+    });
+
+    it('shows no sleep badge without a timer', () => {
+        mocks.media = episodeFrom('home');
+        render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+
+        expect(screen.queryByRole('timer', { name: 'Sleep timer' })).toBeNull();
+    });
+
+    it('shows the time left as a moon badge, and End of episode for a podcast stopping after this one', () => {
+        mocks.media = episodeFrom('home');
+        sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() + 15 * 60_000 } };
+        const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+
+        expect(screen.getByRole('timer', { name: 'Sleep timer' })).toHaveTextContent('15:00');
+
+        sleep = { ...sleep, sleepTimer: { kind: 'endOfTrack' } };
+        rerender(<LiveRadioPlayer />);
+        expect(screen.getByRole('timer', { name: 'Sleep timer' })).toHaveTextContent('End of episode');
+    });
+});

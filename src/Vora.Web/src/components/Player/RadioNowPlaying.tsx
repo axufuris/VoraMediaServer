@@ -5,6 +5,8 @@ import { NowPlayingShell } from './NowPlaying/NowPlayingShell';
 import { NowPlayingArtwork } from './NowPlaying/NowPlayingArtwork';
 import { NowPlayingControlRow, NowPlayingIconButton, NowPlayingPill, NowPlayingPlayButton, NowPlayingVolume } from './NowPlaying/NowPlayingControls';
 import { secureImageUrl } from '../../utils/secureImageUrl';
+import { NowPlayingAudioPanel, NowPlayingAudioPill } from './NowPlaying/NowPlayingAudioPanel';
+import SleepTimerPicker from './NowPlaying/SleepTimerPicker';
 
 // Live radio's full screen, built from the same pieces as the music screen.
 // There is no seek bar and no skip back/forward: a live stream has no position
@@ -25,6 +27,8 @@ interface RadioNowPlayingProps {
     onClose: () => void;
 }
 
+const AUDIO_PANEL_ID = 'radio-audio-settings';
+
 const radioIcon = <svg width="96" height="96" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>;
 
 export default function RadioNowPlaying({
@@ -44,6 +48,12 @@ export default function RadioNowPlaying({
 }: RadioNowPlayingProps) {
     const playButtonRef = useRef<HTMLButtonElement>(null);
     const [stationsOpen, setStationsOpen] = useState(false);
+    const [audioOpen, setAudioOpen] = useState(false);
+    const [audioFocusRequest, setAudioFocusRequest] = useState(0);
+    const openAudioFromSleepTimer = () => {
+        setAudioOpen(true);
+        setAudioFocusRequest(n => n + 1);
+    };
     const canChangeStation = stations.length > 1;
 
     const status = streamError ? (
@@ -64,36 +74,45 @@ export default function RadioNowPlaying({
             label="Live Radio"
             onMinimize={onMinimize}
             onClose={onClose}
+            onOpenSleepTimer={openAudioFromSleepTimer}
             initialFocusRef={playButtonRef}
-            playerKeys={{ isPlaying, onPlayPause: onTogglePlay, volume, onVolume: onVolumeChange, serverId: station.serverId }}
+            playerKeys={{ isPlaying, onPlayPause: onTogglePlay, volume, onVolume: onVolumeChange, enabled: !audioOpen, serverId: station.serverId }}
             controls={
-                <NowPlayingControlRow
-                    transport={
-                        <>
-                            <NowPlayingIconButton label="Previous station" emphasis="primary" disabled={!canChangeStation} onClick={onPreviousStation}>
-                                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
-                            </NowPlayingIconButton>
-                            <NowPlayingPlayButton isPlaying={isPlaying} onClick={onTogglePlay} buttonRef={playButtonRef} />
-                            <NowPlayingIconButton label="Next station" emphasis="primary" disabled={!canChangeStation} onClick={onNextStation}>
-                                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z" /></svg>
-                            </NowPlayingIconButton>
-                        </>
-                    }
-                    actions={
-                        <>
-                            {stations.length > 0 && (
-                                <NowPlayingPill
-                                    label="Stations"
-                                    title={stationsOpen ? 'Hide stations' : 'Show stations'}
-                                    active={stationsOpen}
-                                    onClick={() => setStationsOpen(v => !v)}
-                                    icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>}
-                                />
-                            )}
-                            <NowPlayingVolume value={volume} onChange={onVolumeChange} />
-                        </>
-                    }
-                />
+                <>
+                    <NowPlayingControlRow
+                        transport={
+                            <>
+                                <NowPlayingIconButton label="Previous station" emphasis="primary" disabled={!canChangeStation} onClick={onPreviousStation}>
+                                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
+                                </NowPlayingIconButton>
+                                <NowPlayingPlayButton isPlaying={isPlaying} onClick={onTogglePlay} buttonRef={playButtonRef} />
+                                <NowPlayingIconButton label="Next station" emphasis="primary" disabled={!canChangeStation} onClick={onNextStation}>
+                                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z" /></svg>
+                                </NowPlayingIconButton>
+                            </>
+                        }
+                        actions={
+                            <>
+                                {stations.length > 0 && (
+                                    <NowPlayingPill
+                                        label="Stations"
+                                        title={stationsOpen ? 'Hide stations' : 'Show stations'}
+                                        active={stationsOpen}
+                                        onClick={() => setStationsOpen(v => !v)}
+                                        icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>}
+                                    />
+                                )}
+                                <NowPlayingAudioPill open={audioOpen} panelId={AUDIO_PANEL_ID} onClick={() => { setAudioOpen(v => !v); setAudioFocusRequest(0); }} />
+                                <NowPlayingVolume value={volume} onChange={onVolumeChange} />
+                            </>
+                        }
+                    />
+                    {audioOpen && (
+                        <NowPlayingAudioPanel id={AUDIO_PANEL_ID} onClose={() => setAudioOpen(false)} focusRequest={audioFocusRequest}>
+                            <SleepTimerPicker offerEndOfTrack={false} />
+                        </NowPlayingAudioPanel>
+                    )}
+                </>
             }
         >
             <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center px-8 pb-4 max-md:px-4">

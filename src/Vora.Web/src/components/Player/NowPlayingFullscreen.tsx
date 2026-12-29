@@ -18,6 +18,7 @@ import { nowPlayingViewStore, type SynthColors, type SynthStyle } from '../../ut
 import SynthVisualizer from './NowPlaying/SynthVisualizer';
 import SynthStyleMenu from './NowPlaying/SynthStyleMenu';
 import SleepTimerPicker from './NowPlaying/SleepTimerPicker';
+import { NowPlayingAudioPanel, NowPlayingAudioPill } from './NowPlaying/NowPlayingAudioPanel';
 import { NowPlayingSongBar } from './NowPlaying/NowPlayingSongBar';
 import { useCoverArt } from './NowPlaying/useCoverArt';
 import PlayingBars from '../Music/PlayingBars';
@@ -100,6 +101,12 @@ export default function NowPlayingFullscreen() {
         }
     };
     const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
+    const [audioFocusRequest, setAudioFocusRequest] = useState(0);
+    const openAudioFromSleepTimer = () => {
+        setSynthMenuOpen(false);
+        setAudioSettingsOpen(true);
+        setAudioFocusRequest(n => n + 1);
+    };
     const [audioQuality, setAudioQualityState] = useState<AudioQuality>(audioQualityStore.get());
     const [crossfadeSec, setCrossfadeSec] = useState<number>(crossfadeStore.get());
     const [eqPreset, setEqPresetState] = useState<EqPreset>(eqPresetStore.get());
@@ -289,6 +296,7 @@ export default function NowPlayingFullscreen() {
             label={radioSeed ? (radioLabel ?? 'Radio') : 'Now Playing'}
             onMinimize={minimize}
             onClose={() => { setFullscreen(false); closePlayer(); }}
+            onOpenSleepTimer={openAudioFromSleepTimer}
             initialFocusRef={playButtonRef}
             playerKeys={{
                 isPlaying,
@@ -383,13 +391,10 @@ export default function NowPlayingFullscreen() {
                                     onClick={() => setQueueOpen(v => !v)}
                                     icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="14" y2="18" /><polygon points="17 16 22 19 17 22 17 16" fill="currentColor" /></svg>}
                                 />
-                                <NowPlayingPill
-                                    label="Audio"
-                                    title="Audio settings"
-                                    active={audioSettingsOpen}
-                                    controls="now-playing-audio-settings"
-                                    onClick={() => { setAudioSettingsOpen(v => !v); setSynthMenuOpen(false); }}
-                                    icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>}
+                                <NowPlayingAudioPill
+                                    open={audioSettingsOpen}
+                                    panelId="now-playing-audio-settings"
+                                    onClick={() => { setAudioSettingsOpen(v => !v); setAudioFocusRequest(0); setSynthMenuOpen(false); }}
                                 />
                                 <NowPlayingVolume value={volume} onChange={setVolume} />
                             </>
@@ -406,80 +411,57 @@ export default function NowPlayingFullscreen() {
                         />
                     )}
                     {audioSettingsOpen && (
-                        <div
-                            id="now-playing-audio-settings"
-                            className="absolute bottom-full right-4 z-20 mb-2 w-80 max-h-[calc(100dvh-var(--now-playing-controls-h)-5.5rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-5 md:right-8"
-                            style={{
-                                background: 'var(--vora-bg-raised)',
-                                border: '1px solid var(--vora-border-strong)',
-                                boxShadow: 'var(--vora-shadow-overlay)',
-                            }}
-                        >
-                            <div className="mb-4 flex items-center justify-between">
-                                <h3 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Audio settings</h3>
-                                <button
-                                    type="button"
-                                    onClick={() => setAudioSettingsOpen(false)}
-                                    aria-label="Close"
-                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full vora-icon-button transition-colors"
-                                    style={{ color: 'var(--vora-text-muted)' }}
+                        <NowPlayingAudioPanel id="now-playing-audio-settings" onClose={() => setAudioSettingsOpen(false)} focusRequest={audioFocusRequest}>
+                            <SleepTimerPicker />
+
+                            <div>
+                                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Audio quality</label>
+                                <select
+                                    value={audioQuality}
+                                    onChange={e => updateAudioQuality(e.target.value as AudioQuality)}
+                                    className="w-full cursor-pointer rounded-md p-2 text-sm outline-none transition-colors"
+                                    style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
                                 >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                                </button>
+                                    <option value="Auto">Auto (Original)</option>
+                                    <option value="High">High (320 kbps)</option>
+                                    <option value="Medium">Medium (192 kbps)</option>
+                                    <option value="Low">Low (128 kbps)</option>
+                                    <option value="Original">Original (no transcoding)</option>
+                                </select>
+                                <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Lower for mobile / slow connections. Changes apply right away.</p>
                             </div>
 
-                            <div className="space-y-4">
-                                <SleepTimerPicker />
-
-                                <div>
-                                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Audio quality</label>
-                                    <select
-                                        value={audioQuality}
-                                        onChange={e => updateAudioQuality(e.target.value as AudioQuality)}
-                                        className="w-full cursor-pointer rounded-md p-2 text-sm outline-none transition-colors"
-                                        style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
-                                    >
-                                        <option value="Auto">Auto (Original)</option>
-                                        <option value="High">High (320 kbps)</option>
-                                        <option value="Medium">Medium (192 kbps)</option>
-                                        <option value="Low">Low (128 kbps)</option>
-                                        <option value="Original">Original (no transcoding)</option>
-                                    </select>
-                                    <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Lower for mobile / slow connections. Changes apply right away.</p>
-                                </div>
-
-                                <div>
-                                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Crossfade: {crossfadeSec === 0 ? 'Off' : `${crossfadeSec}s`}</label>
-                                    <input
-                                        type="range"
-                                        min={0}
-                                        max={12}
-                                        step={1}
-                                        value={crossfadeSec}
-                                        onChange={e => updateCrossfade(parseInt(e.target.value, 10))}
-                                        className="w-full cursor-pointer accent-[var(--vora-accent-500)]"
-                                    />
-                                    <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Smooth volume fade as each track approaches its end.</p>
-                                </div>
-
-                                <div>
-                                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>EQ preset</label>
-                                    <select
-                                        value={eqPreset}
-                                        onChange={e => updateEqPreset(e.target.value as EqPreset)}
-                                        className="w-full cursor-pointer rounded-md p-2 text-sm outline-none transition-colors"
-                                        style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
-                                    >
-                                        <option value="Off">Off (Flat)</option>
-                                        <option value="BassBoost">Bass Boost</option>
-                                        <option value="TrebleBoost">Treble Boost</option>
-                                        <option value="Vocal">Vocal Clarity</option>
-                                        <option value="Loudness">Loudness</option>
-                                    </select>
-                                    <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>EQ applies in real time. Bass Boost adds low end, Vocal boosts the mids, etc.</p>
-                                </div>
+                            <div>
+                                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Crossfade: {crossfadeSec === 0 ? 'Off' : `${crossfadeSec}s`}</label>
+                                <input
+                                    type="range"
+                                    min={0}
+                                    max={12}
+                                    step={1}
+                                    value={crossfadeSec}
+                                    onChange={e => updateCrossfade(parseInt(e.target.value, 10))}
+                                    className="w-full cursor-pointer accent-[var(--vora-accent-500)]"
+                                />
+                                <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Smooth volume fade as each track approaches its end.</p>
                             </div>
-                        </div>
+
+                            <div>
+                                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>EQ preset</label>
+                                <select
+                                    value={eqPreset}
+                                    onChange={e => updateEqPreset(e.target.value as EqPreset)}
+                                    className="w-full cursor-pointer rounded-md p-2 text-sm outline-none transition-colors"
+                                    style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
+                                >
+                                    <option value="Off">Off (Flat)</option>
+                                    <option value="BassBoost">Bass Boost</option>
+                                    <option value="TrebleBoost">Treble Boost</option>
+                                    <option value="Vocal">Vocal Clarity</option>
+                                    <option value="Loudness">Loudness</option>
+                                </select>
+                                <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>EQ applies in real time. Bass Boost adds low end, Vocal boosts the mids, etc.</p>
+                            </div>
+                        </NowPlayingAudioPanel>
                     )}
                 </>
             }

@@ -1,9 +1,12 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { StorageKeys } from '../../utils/storageKeys';
 import { announcePlaybackPrefsChanged } from '../../utils/playbackPrefsEvents';
 import PodcastNowPlaying from './PodcastNowPlaying';
 import type { PlayableMedia } from '../../contexts/usePlayer';
+import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
+
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const episode: PlayableMedia = {
     id: 'sodder',
@@ -13,7 +16,7 @@ const episode: PlayableMedia = {
     playbackContextType: 'Podcast',
 };
 
-const renderPodcast = (overrides: Partial<Parameters<typeof PodcastNowPlaying>[0]> = {}) => {
+const renderPodcast = (overrides: Partial<Parameters<typeof PodcastNowPlaying>[0]> = {}, sleep: SleepTimerContextType = noSleepTimer) => {
     const props = {
         episode,
         isPlaying: true,
@@ -29,7 +32,7 @@ const renderPodcast = (overrides: Partial<Parameters<typeof PodcastNowPlaying>[0
         onClose: vi.fn(),
         ...overrides,
     };
-    render(<div data-vora-client=""><PodcastNowPlaying {...props} /></div>);
+    render(<SleepTimerContext.Provider value={sleep}><div data-vora-client=""><PodcastNowPlaying {...props} /></div></SleepTimerContext.Provider>);
     return props;
 };
 
@@ -159,5 +162,76 @@ describe('podcast now playing', () => {
         expect(props.onSkipForward).toHaveBeenCalledTimes(1);
         expect(props.onSkipForward).toHaveBeenCalledWith(30);
         expect(props.onVolumeChange).toHaveBeenCalledWith(0.75);
+    });
+
+    it('opens an Audio panel with the sleep timer, lighting the last pick and offering the end of the episode', () => {
+        const startSleepTimer = vi.fn();
+        renderPodcast({}, { ...noSleepTimer, lastMinutes: 60, startSleepTimer });
+        expect(screen.queryByRole('group', { name: 'Sleep timer' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+        const panel = document.getElementById('podcast-audio-settings');
+        expect(panel).not.toBeNull();
+        const picker = screen.getByRole('group', { name: 'Sleep timer' });
+        const buttons = within(picker).getAllByRole('button');
+        expect(buttons.map(button => button.textContent)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current episode']);
+        expect(buttons.filter(button => button.dataset.active === 'true').map(button => button.textContent)).toEqual(['60m']);
+
+        fireEvent.click(within(picker).getByRole('button', { name: '15 minutes' }));
+        fireEvent.click(within(picker).getByRole('button', { name: 'End of current episode' }));
+        expect(startSleepTimer.mock.calls).toEqual([[15], ['endOfTrack']]);
+    });
+
+    it('shows a running timer in the header and opens the Audio panel from it with focus on Cancel', () => {
+        vi.useFakeTimers();
+        try {
+            const cancelSleepTimer = vi.fn();
+            renderPodcast({}, { ...noSleepTimer, sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 90_000 }, cancelSleepTimer });
+
+            const chip = screen.getByRole('button', { name: 'Sleep in 1:30' });
+            act(() => { vi.advanceTimersByTime(1000); });
+            expect(chip).toHaveTextContent('Sleep in 1:29');
+
+            fireEvent.click(chip);
+            const cancel = screen.getByRole('button', { name: 'Cancel the sleep timer' });
+            expect(cancel).toHaveFocus();
+            fireEvent.click(cancel);
+            expect(cancelSleepTimer).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('reads End of episode when it stops after this episode', () => {
+        renderPodcast({}, { ...noSleepTimer, sleepTimer: { kind: 'endOfTrack' } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'End of episode' }));
+        expect(screen.getByText('After current episode')).toBeInTheDocument();
+    });
+
+    it('lets a D-pad reach the sleep timer chip and the Cancel button', () => {
+        const place = (element: HTMLElement, left: number, top: number) => {
+            vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ left, right: left + 60, top, bottom: top + 40, width: 60, height: 40, x: left, y: top, toJSON: () => ({}) } as DOMRect);
+            Object.defineProperty(element, 'offsetWidth', { value: 60, configurable: true });
+        };
+        renderPodcast({}, { ...noSleepTimer, sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 30 * 60_000 } });
+        const play = screen.getByRole('button', { name: 'Pause' });
+        const chip = screen.getByRole('button', { name: /^Sleep in/ });
+        place(chip, 400, 10);
+        place(play, 400, 600);
+
+        play.focus();
+        fireEvent.keyDown(play, { key: 'ArrowUp' });
+        expect(chip).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+        const audio = screen.getByRole('button', { name: 'Audio' });
+        const cancel = screen.getByRole('button', { name: 'Cancel the sleep timer' });
+        place(audio, 800, 600);
+        place(cancel, 800, 400);
+        audio.focus();
+        fireEvent.keyDown(audio, { key: 'ArrowUp' });
+        expect(cancel).toHaveFocus();
+        vi.restoreAllMocks();
     });
 });
