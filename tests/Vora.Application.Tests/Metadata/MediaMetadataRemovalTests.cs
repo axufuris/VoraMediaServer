@@ -161,6 +161,38 @@ public class MediaMetadataRemovalTests
     }
 
     [Fact]
+    public async Task Removing_metadata_keeps_the_content_rating_of_the_title_and_its_episodes()
+    {
+        var show = new TvShow
+        {
+            Title = "The Sopranos",
+            LibraryId = LibraryId,
+            Library = new MediaLibrary { Name = "Shows" },
+            TvdbId = "75299",
+            ContentRating = "TV-MA",
+        };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, TvShow = show };
+        var episode = new Episode
+        {
+            Title = "Pilot",
+            EpisodeNumber = 1,
+            Season = season,
+            SeasonId = season.Id,
+            ContentRating = "TV-MA",
+            MediaParts = [new MediaPart { FilePath = "/tv/The Sopranos/Season 01/S01E01.mkv" }],
+        };
+        Holds(show);
+        _repository.GetShowChildrenForMetadataResetAsync(show.Id).Returns(new List<MediaItem> { season, episode });
+        _localMedia.ReadNamingAsync(show.Id).Returns(new LocalNaming("The Sopranos", null, ExternalIdSet.Empty));
+
+        await Manager().RemoveMetadataAsync(show.Id);
+
+        show.TvdbId.Should().BeNull();
+        show.ContentRating.Should().Be("TV-MA");
+        episode.ContentRating.Should().Be("TV-MA");
+    }
+
+    [Fact]
     public async Task Only_movies_and_shows_can_have_their_metadata_removed()
     {
         var episode = new Episode { Title = "Pilot", EpisodeNumber = 1 };

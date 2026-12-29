@@ -33,6 +33,7 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
             LibraryId = library.Id,
             TmdbId = "771",
             Overview = "An eight-year-old is left behind.",
+            ContentRating = "PG",
             PosterUrl = "https://image.tmdb.org/t/p/original/home-alone.jpg",
             LockedFields = [MediaMatchManager.MatchLock],
             Genres = [genre],
@@ -76,6 +77,7 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
         saved.Title.Should().Be("Christmas 2019");
         saved.TmdbId.Should().BeNull();
         saved.Overview.Should().BeNull();
+        saved.ContentRating.Should().Be("PG");
         saved.PosterUrl.Should().BeNull();
         saved.LockedFields.Should().Equal(MediaMatchManager.UnmatchedLock);
         saved.Genres.Should().BeEmpty();

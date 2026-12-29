@@ -188,7 +188,6 @@ public static class MetadataReset
         Unless(item, nameof(item.OriginalLanguage), () => item.OriginalLanguage = null);
         Unless(item, nameof(item.Status), () => item.Status = null);
         Unless(item, nameof(item.HomePage), () => item.HomePage = null);
-        Unless(item, nameof(item.ContentRating), () => item.ContentRating = null);
         Unless(item, nameof(item.IsAdult), () => item.IsAdult = false);
         Unless(item, nameof(item.TmdbId), () => item.TmdbId = null);
         Unless(item, nameof(item.ImdbId), () => item.ImdbId = null);
