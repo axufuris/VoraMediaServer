@@ -60,13 +60,13 @@ export default function SleepTimerPicker({ unit = 'track', offerEndOfTrack = tru
                             <button
                                 key={minutes}
                                 type="button"
-                                aria-label={`${minutes} minutes`}
                                 data-active={minutes === lastMinutes}
                                 data-sleep-last={minutes === lastMinutes}
                                 onClick={() => startSleepTimer(minutes)}
                                 className={optionClass}
                             >
-                                {minutes}m
+                                <span aria-hidden="true">{minutes}m</span>
+                                <span className="sr-only">{`${minutes} minutes${minutes === lastMinutes ? ', last used' : ''}`}</span>
                             </button>
                         ))}
                     </div>

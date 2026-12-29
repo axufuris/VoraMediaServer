@@ -285,13 +285,15 @@ describe('the sleep timer', () => {
             const { result, video } = await waiting();
             act(() => result.current.player.togglePlayPause());
             expect(result.current.sleep.sleepTimer).toBeNull();
+            expect(result.current.sleep.stopping).toBe(false);
             expect(result.current.player.isPlaying).toBe(false);
-            expect(video.volume).toBe(1);
+            expect(video.volume).toBe(0);
 
             startsAgain(video);
             expect(pauses).toBe(2);
             expect(result.current.player.isPlaying).toBe(false);
             expect(result.current.sleep.sleepTimer).toBeNull();
+            expect(video.volume).toBe(1);
 
             act(() => result.current.player.togglePlayPause());
             startsAgain(video);
@@ -317,11 +319,12 @@ describe('the sleep timer', () => {
             const { result, video } = await waiting();
             act(() => result.current.player.togglePlayPause());
             expect(result.current.sleep.sleepTimer).toBeNull();
-            expect(video.volume).toBe(1);
+            expect(video.volume).toBe(0);
             expect(pauses).toBe(1);
             expect(result.current.player.isPlaying).toBe(false);
 
             act(() => result.current.player.togglePlayPause());
+            expect(video.volume).toBe(1);
             startsAgain(video);
             expect(pauses).toBe(1);
             expect(result.current.player.isPlaying).toBe(true);
@@ -409,7 +412,7 @@ describe('the sleep timer', () => {
         expect(result.current.sleep.sleepTimer).toBeNull();
     });
 
-    it('gives up waiting for a next song that never starts and puts the volume back', async () => {
+    it('gives up waiting after a minute as a stop: shown paused, and a song that loads later stays paused', async () => {
         const { result, video } = await playTwoSongs();
         act(() => result.current.sleep.startSleepTimer(5));
         paused = true;
@@ -417,8 +420,31 @@ describe('the sleep timer', () => {
 
         advance(SLEEP_WAIT_FOR_NEXT_MS);
         expect(result.current.sleep.sleepTimer).toBeNull();
+        expect(result.current.sleep.stopping).toBe(false);
+        expect(result.current.player.isPlaying).toBe(false);
+        expect(video.volume).toBe(0);
+
+        paused = false;
+        act(() => { video.dispatchEvent(new Event('play')); });
+        expect(pauses).toBe(1);
+        expect(result.current.player.isPlaying).toBe(false);
         expect(video.volume).toBe(1);
 
+        act(() => result.current.player.togglePlayPause());
+        act(() => { video.dispatchEvent(new Event('play')); });
+        expect(pauses).toBe(1);
+        expect(result.current.player.isPlaying).toBe(true);
+    });
+
+    it('gives the volume back when Play is pressed after it gave up and nothing ever loaded', async () => {
+        const { result, video } = await playTwoSongs();
+        act(() => result.current.sleep.startSleepTimer(5));
+        paused = true;
+        advance(5 * MINUTE + SLEEP_WAIT_FOR_NEXT_MS);
+        expect(video.volume).toBe(0);
+
+        act(() => result.current.player.togglePlayPause());
+        expect(video.volume).toBe(1);
         paused = false;
         act(() => { video.dispatchEvent(new Event('play')); });
         expect(pauses).toBe(0);
@@ -555,6 +581,16 @@ describe('the sleep timer', () => {
 
         const second = mount();
         expect(second.result.current.sleep.lastMinutes).toBe(45);
+    });
+
+    it('starts from 30 minutes when the saved pick cannot be read', () => {
+        const read = Storage.prototype.getItem;
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+            if (key === 'audio_last_sleep_minutes') throw new Error('SecurityError');
+            return read.call(this, key);
+        });
+        const { result } = mount();
+        expect(result.current.sleep.lastMinutes).toBe(30);
     });
 
     it('lights the minutes picked even when they cannot be saved, kept within 1 to 240', () => {

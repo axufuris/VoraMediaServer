@@ -115,12 +115,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const pauseForSleep = useCallback(() => {
         videoRef.current?.pause();
     }, []);
+    const markStoppedForSleep = useCallback(() => {
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+    }, []);
     const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, releasePendingStop, takeBackPlayback, endForPause } = useSleepTimerState({
         active: takesSleepTimer(currentMedia?.playbackContextType),
         canEndAtTrackEnd: endsByItself(currentMedia?.playbackContextType),
         isRunning: isAudioRunning,
         wantsToPlay,
         pause: pauseForSleep,
+        markStopped: markStoppedForSleep,
         setLevel: setSleepLevel,
     });
     useEffect(() => onProfileLeft(cancelSleepTimer), [cancelSleepTimer]);
@@ -947,10 +952,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (!video) return;
         if (isPlayingRef.current) {
             video.pause();
-            if (endForPause()) {
-                isPlayingRef.current = false;
-                setIsPlaying(false);
-            }
+            endForPause();
             return;
         }
         takeBackPlayback();

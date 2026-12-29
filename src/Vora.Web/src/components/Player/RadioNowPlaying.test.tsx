@@ -5,6 +5,11 @@ import type { IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import type { PlayableMedia } from '../../contexts/usePlayer';
 import { SleepTimerContext, type SleepTimerContextType } from '../../contexts/useSleepTimer';
 
+const visibleText = (element: HTMLElement) => Array.from(element.childNodes)
+    .filter(node => !(node instanceof HTMLElement && node.classList.contains('sr-only')))
+    .map(node => node.textContent)
+    .join('');
+
 const noSleepTimer: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const channel = (id: string, name: string): IptvChannelVM => ({
@@ -148,6 +153,14 @@ describe('radio now playing', () => {
         fireEvent.click(within(screen.getByRole('dialog', { name: 'Audio settings' })).getByRole('button', { name: 'Close' }));
         expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
         expect(pill).toHaveFocus();
+
+        fireEvent.click(pill);
+        expect(screen.getByRole('dialog', { name: 'Audio settings' })).toContainElement(document.activeElement as HTMLElement);
+        pill.focus();
+        fireEvent.keyDown(pill, { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Audio settings' })).toBeNull();
+        expect(pill).toHaveFocus();
+        expect(props.onMinimize).not.toHaveBeenCalled();
     });
 
     it('focuses play on open so a remote has somewhere to start', () => {
@@ -188,8 +201,9 @@ describe('radio now playing', () => {
         expect(document.getElementById('radio-audio-settings')).not.toBeNull();
         const picker = screen.getByRole('group', { name: 'Sleep timer' });
         const buttons = within(picker).getAllByRole('button');
-        expect(buttons.map(button => button.textContent)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m']);
-        expect(buttons.filter(button => button.dataset.active === 'true').map(button => button.textContent)).toEqual(['30m']);
+        expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m']);
+        expect(buttons.filter(button => button.dataset.active === 'true').map(visibleText)).toEqual(['30m']);
+        expect(within(picker).getByRole('button', { name: '30 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
 
         fireEvent.click(within(picker).getByRole('button', { name: '90 minutes' }));
         expect(startSleepTimer).toHaveBeenCalledWith(90);

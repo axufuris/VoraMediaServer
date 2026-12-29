@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { act, render } from '@testing-library/react';
+import { useEffect } from 'react';
+import { PlayerProvider } from './PlayerContext';
+import { usePlayer, type PlayableMedia, type PlayerContextType } from './usePlayer';
+import { SLEEP_FADE_MS, SLEEP_WAIT_FOR_NEXT_MS, useSleepTimer, type SleepTimerContextType } from './useSleepTimer';
+import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
+
+const services = vi.hoisted(() => {
+    const resolved = () => Promise.resolve(undefined);
+    return { resolved, proxy: () => new Proxy({}, { get: () => resolved }) };
+});
+
+vi.mock('../api/Music/musicService', () => ({
+    musicService: new Proxy({}, {
+        get: (_target, prop) => prop === 'resolveTrackStream'
+            ? (id: string) => Promise.resolve({ url: `https://example.test/${id}.mp3`, quality: null })
+            : services.resolved,
+    }),
+}));
+vi.mock('../api/Streaming/streamingService', () => ({ streamingService: services.proxy() }));
+vi.mock('../api/Iptv/iptvClientService', () => ({ iptvClientService: services.proxy() }));
+vi.mock('../api/Iptv/timeshiftService', () => ({ timeshiftService: services.proxy() }));
+vi.mock('../api/Iptv/passthroughService', () => ({ passthroughService: services.proxy() }));
+vi.mock('../api/Podcasts/podcastService', () => ({ podcastService: services.proxy() }));
+vi.mock('../components/Player/useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshift: false, canRecord: false }) }));
+vi.mock('../hooks/useSignalREvent', () => ({ useSignalREvent: () => { } }));
+vi.mock('../dialogs', () => ({
+    useDialog: () => ({ alert: services.resolved, confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
+}));
+
+const MINUTE = 60_000;
+const track = (id: string): PlayableMedia => ({ id, title: `Track ${id}`, streamUrl: '', playbackContextType: 'Music' });
+
+let paused = true;
+let pauses = 0;
+let volumesAtPlay: number[] = [];
+
+const latest: { player: PlayerContextType | null; sleep: SleepTimerContextType | null } = { player: null, sleep: null };
+
+function Probe() {
+    const player = usePlayer();
+    const sleep = useSleepTimer();
+    useEffect(() => {
+        latest.player = player;
+        latest.sleep = sleep;
+    });
+    return null;
+}
+
+const player = () => {
+    if (!latest.player) throw new Error('no player');
+    return latest.player;
+};
+
+const sleep = () => {
+    if (!latest.sleep) throw new Error('no sleep timer');
+    return latest.sleep;
+};
+
+const element = () => {
+    const video = player().videoRef.current;
+    if (!video) throw new Error('no element');
+    return video;
+};
+
+const flush = () => act(async () => { await Promise.resolve(); });
+
+const loads = async () => {
+    await act(async () => { element().dispatchEvent(new Event('loadedmetadata')); });
+};
+
+const songEnds = async () => {
+    await act(async () => {
+        const video = element();
+        paused = true;
+        video.dispatchEvent(new Event('pause'));
+        video.dispatchEvent(new Event('ended'));
+    });
+    await flush();
+};
+
+const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+const timeRunsOutBetweenSongs = async () => {
+    render(<PlayerProvider><Probe /><LiveRadioPlayer /></PlayerProvider>);
+    await act(async () => player().playQueue([track('1'), track('2')], 0));
+    await flush();
+    await loads();
+    expect(player().isPlaying).toBe(true);
+    expect(paused).toBe(false);
+
+    act(() => sleep().startSleepTimer(5));
+    advance(5 * MINUTE - SLEEP_FADE_MS);
+    await songEnds();
+    expect(player().currentMedia?.id).toBe('2');
+    expect(element().getAttribute('src')).toBe('https://example.test/2.mp3');
+    expect(player().isPlaying).toBe(true);
+
+    advance(SLEEP_FADE_MS);
+    expect(element().volume).toBe(0);
+    expect(sleep().stopping).toBe(true);
+};
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    paused = true;
+    pauses = 0;
+    volumesAtPlay = [];
+    latest.player = null;
+    latest.sleep = null;
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => { });
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => paused);
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+        volumesAtPlay.push(this.volume);
+        if (paused) {
+            paused = false;
+            this.dispatchEvent(new Event('play'));
+        }
+        return Promise.resolve();
+    });
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+        pauses += 1;
+        if (paused) return;
+        paused = true;
+        this.dispatchEvent(new Event('pause'));
+    });
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
+
+describe('the sleep timer running out between two songs, through the real player', () => {
+    it('pauses the next song the moment it starts, without letting it be heard', async () => {
+        await timeRunsOutBetweenSongs();
+
+        await loads();
+        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(paused).toBe(true);
+        expect(pauses).toBe(1);
+        expect(player().isPlaying).toBe(false);
+        expect(sleep().sleepTimer).toBeNull();
+        expect(element().volume).toBe(1);
+    });
+
+    it('keeps a song that loads after the minute it waits paused, and silent until then', async () => {
+        await timeRunsOutBetweenSongs();
+        advance(SLEEP_WAIT_FOR_NEXT_MS);
+        expect(sleep().sleepTimer).toBeNull();
+        expect(player().isPlaying).toBe(false);
+        expect(element().volume).toBe(0);
+
+        advance(5_000);
+        await loads();
+        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(paused).toBe(true);
+        expect(player().isPlaying).toBe(false);
+        expect(element().volume).toBe(1);
+    });
+
+    it('keeps the next song paused and silent after Pause in the wait', async () => {
+        await timeRunsOutBetweenSongs();
+        act(() => player().togglePlayPause());
+        expect(sleep().sleepTimer).toBeNull();
+        expect(player().isPlaying).toBe(false);
+
+        await loads();
+        expect(volumesAtPlay.at(-1)).toBe(0);
+        expect(paused).toBe(true);
+        expect(player().isPlaying).toBe(false);
+        expect(element().volume).toBe(1);
+
+        act(() => player().togglePlayPause());
+        expect(paused).toBe(false);
+        expect(player().isPlaying).toBe(true);
+    });
+});

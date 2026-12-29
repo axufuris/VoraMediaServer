@@ -41,10 +41,11 @@ interface Args {
     isRunning: () => boolean;
     wantsToPlay: () => boolean;
     pause: () => void;
+    markStopped: () => void;
     setLevel: (level: number) => void;
 }
 
-export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsToPlay, pause, setLevel }: Args) {
+export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsToPlay, pause, markStopped, setLevel }: Args) {
     const [sleepTimer, setSleepTimer] = useState<SleepTimer | null>(null);
     const [stopping, setStopping] = useState(false);
     const [lastMinutes, setLastMinutes] = useState(() => sleepTimerStore.get());
@@ -82,6 +83,19 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
         setSleepTimer(null);
     }, [stopActivity]);
 
+    const holdStopped = useCallback(() => {
+        stopFade();
+        if (waitRef.current !== null) {
+            window.clearTimeout(waitRef.current);
+            waitRef.current = null;
+        }
+        pauseNextStartRef.current = true;
+        applyLevel(0);
+        setStopping(false);
+        setSleepTimer(null);
+        markStopped();
+    }, [stopFade, applyLevel, markStopped]);
+
     const stopPlayback = useCallback(() => {
         stopFade();
         if (isRunning()) {
@@ -94,8 +108,8 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
             return;
         }
         applyLevel(0);
-        if (waitRef.current === null) waitRef.current = window.setTimeout(finish, SLEEP_WAIT_FOR_NEXT_MS);
-    }, [stopFade, isRunning, pause, finish, wantsToPlay, applyLevel]);
+        if (waitRef.current === null) waitRef.current = window.setTimeout(holdStopped, SLEEP_WAIT_FOR_NEXT_MS);
+    }, [stopFade, isRunning, pause, finish, wantsToPlay, applyLevel, holdStopped]);
 
     const fadeOut = useCallback(() => {
         if (fadeRef.current !== null || waitRef.current !== null) return;
@@ -116,11 +130,16 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
     }, [isRunning, stopPlayback, applyLevel]);
 
     const notifyPlaybackStarted = useCallback(() => {
-        if (waitRef.current === null && !pauseNextStartRef.current) return;
+        if (waitRef.current !== null) {
+            pause();
+            finish();
+            return;
+        }
+        if (!pauseNextStartRef.current) return;
         pauseNextStartRef.current = false;
         pause();
-        finish();
-    }, [pause, finish]);
+        applyLevel(1);
+    }, [pause, finish, applyLevel]);
 
     const releasePendingStop = useCallback(() => {
         if (waitRef.current !== null) finish();
@@ -129,14 +148,13 @@ export function useSleepTimerState({ active, canEndAtTrackEnd, isRunning, wantsT
     const takeBackPlayback = useCallback(() => {
         pauseNextStartRef.current = false;
         if (fadeRef.current !== null || waitRef.current !== null) finish();
-    }, [finish]);
+        else if (levelRef.current !== 1) applyLevel(1);
+    }, [finish, applyLevel]);
 
-    const endForPause = useCallback((): boolean => {
-        const waiting = waitRef.current !== null;
-        if (waiting) pauseNextStartRef.current = true;
-        if (waiting || fadeRef.current !== null) finish();
-        return waiting;
-    }, [finish]);
+    const endForPause = useCallback(() => {
+        if (waitRef.current !== null) holdStopped();
+        else if (fadeRef.current !== null) finish();
+    }, [holdStopped, finish]);
 
     const startSleepTimer = useCallback((choice: SleepTimerChoice) => {
         stopActivity();
