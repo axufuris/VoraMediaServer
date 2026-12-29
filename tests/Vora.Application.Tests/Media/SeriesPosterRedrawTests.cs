@@ -5,7 +5,6 @@ using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
 using Vora.Application.Media.ViewModels;
-using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Application.Subtitles;
 using Vora.Application.Tasks;
@@ -19,14 +18,14 @@ public sealed class SeriesPosterRedrawTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("vora-series-redraw-").FullName;
     private readonly IMediaRepository _media = Substitute.For<IMediaRepository>();
-    private readonly IPosterOverlayManager _overlays = Substitute.For<IPosterOverlayManager>();
+    private readonly ITaskQueueManager _queue = Substitute.For<ITaskQueueManager>();
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private MediaManager Manager() => new(
         _media,
         Substitute.For<IClientNotifier>(),
-        Substitute.For<ITaskQueueManager>(),
+        _queue,
         Substitute.For<IOnlineMarkerManager>(),
         Substitute.For<ISystemSettingsRepository>(),
         Array.Empty<ILocalMediaScannerProvider>(),
@@ -34,7 +33,6 @@ public sealed class SeriesPosterRedrawTests : IDisposable
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
-        _overlays,
         NullLogger<MediaManager>.Instance);
 
     private T Stored<T>(T item) where T : MediaItem
@@ -44,7 +42,7 @@ public sealed class SeriesPosterRedrawTests : IDisposable
     }
 
     [Fact]
-    public async Task Deleting_an_episode_redraws_its_season_and_show_posters_after_it_is_gone()
+    public async Task Deleting_an_episode_queues_the_redraw_of_its_season_and_show_posters_after_it_is_gone()
     {
         var episode = Stored(new Episode { Title = "Pilot", SeasonId = Guid.NewGuid() });
 
@@ -53,18 +51,18 @@ public sealed class SeriesPosterRedrawTests : IDisposable
         Received.InOrder(() =>
         {
             _media.DeleteMediaItemAsync(episode.Id);
-            _overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episode.SeasonId);
+            _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(episode.SeasonId);
         });
     }
 
     [Fact]
-    public async Task Deleting_a_season_redraws_its_show_poster()
+    public async Task Deleting_a_season_queues_the_redraw_of_its_show_poster()
     {
         var season = Stored(new Season { Title = "Season 1", TvShowId = Guid.NewGuid() });
 
         await Manager().DeleteMediaAsync(season.Id);
 
-        await _overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(season.TvShowId, Arg.Any<CancellationToken>());
+        _queue.Received(1).QueueGenerateSeriesOverlaysAwaitingMultiAudio(season.TvShowId);
     }
 
     [Fact]
@@ -74,7 +72,7 @@ public sealed class SeriesPosterRedrawTests : IDisposable
 
         await Manager().DeleteMediaAsync(episode.Id);
 
-        await _overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
     }
 
     [Fact]
@@ -84,11 +82,11 @@ public sealed class SeriesPosterRedrawTests : IDisposable
 
         await Manager().DeleteMediaAsync(movie.Id);
 
-        await _overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
     }
 
     [Fact]
-    public async Task Restoring_an_episode_from_the_trash_redraws_its_season_and_show_posters()
+    public async Task Restoring_an_episode_from_the_trash_queues_the_redraw_of_its_season_and_show_posters()
     {
         var episode = Stored(new Episode { Title = "Pilot", SeasonId = Guid.NewGuid(), MissingSince = DateTime.UtcNow });
 
@@ -97,24 +95,51 @@ public sealed class SeriesPosterRedrawTests : IDisposable
         Received.InOrder(() =>
         {
             _media.RestoreMissingMediaAsync(episode.Id);
-            _overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episode.SeasonId);
+            _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(episode.SeasonId);
         });
     }
 
     [Fact]
-    public async Task Merging_duplicate_shows_redraws_the_posters_of_the_show_that_is_kept()
+    public async Task Merging_duplicate_shows_queues_the_redraw_of_the_show_that_is_kept()
     {
         var keeper = Guid.NewGuid();
         var dedupe = Substitute.For<IMediaDedupeRepository>();
         dedupe.MergeDuplicateTvShowsAsync(null).Returns(new TvShowMergeResultVM { KeeperShowIds = [keeper] });
-        var manager = new MediaDedupeManager(dedupe, _media, _overlays, NullLogger<MediaDedupeManager>.Instance);
 
-        await manager.MergeDuplicateTvShowsAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await new MediaDedupeManager(dedupe, _media, _queue, NullLogger<MediaDedupeManager>.Instance)
+            .MergeDuplicateTvShowsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Received.InOrder(() =>
         {
             _media.RefreshShowStateAsync(keeper);
-            _overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(keeper, Arg.Any<CancellationToken>());
+            _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(keeper);
         });
+    }
+
+    [Fact]
+    public async Task Deleting_a_duplicate_copy_that_changes_its_season_queues_the_redraw()
+    {
+        var seasonId = Guid.NewGuid();
+        var part = new MediaPart { Id = Guid.NewGuid(), FilePath = "/media/tv/Show/S01E01.1080p.mkv", MediaItemId = Guid.NewGuid() };
+        var dedupe = Substitute.For<IMediaDedupeRepository>();
+        dedupe.GetMediaPartByIdAsync(part.Id).Returns(part);
+        dedupe.DeleteMediaPartAsync(part).Returns(seasonId);
+
+        await new MediaDedupeManager(dedupe, _media, _queue, NullLogger<MediaDedupeManager>.Instance).DeleteDuplicatePartAsync(part.Id, deletePhysicalFile: false);
+
+        _queue.Received(1).QueueGenerateSeriesOverlaysAwaitingMultiAudio(seasonId);
+    }
+
+    [Fact]
+    public async Task Deleting_a_duplicate_copy_that_changes_no_series_poster_queues_nothing()
+    {
+        var part = new MediaPart { Id = Guid.NewGuid(), FilePath = "/media/movies/Heat.mkv", MediaItemId = Guid.NewGuid() };
+        var dedupe = Substitute.For<IMediaDedupeRepository>();
+        dedupe.GetMediaPartByIdAsync(part.Id).Returns(part);
+        dedupe.DeleteMediaPartAsync(part).Returns((Guid?)null);
+
+        await new MediaDedupeManager(dedupe, _media, _queue, NullLogger<MediaDedupeManager>.Instance).DeleteDuplicatePartAsync(part.Id, deletePhysicalFile: false);
+
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
     }
 }

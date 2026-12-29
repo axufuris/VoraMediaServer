@@ -36,6 +36,7 @@ public sealed class MultiAudioOverlayTests : IDisposable
     public MultiAudioOverlayTests()
     {
         Directory.CreateDirectory(_root);
+        _media.GetSeriesAudioTracksAsync(Arg.Any<Guid>()).Returns([]);
         _provider.GenerateOverlayAsync(Arg.Do<OverlayMediaDto>(d => _drawn = d), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => $"/api/artwork/custom/{call.Arg<OverlayMediaDto>().Id}_overlay_x.jpg");
 
@@ -194,43 +195,110 @@ public sealed class MultiAudioOverlayTests : IDisposable
         dto.HasMultipleAudio.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task A_movie_whose_second_language_is_a_commentary_is_not_flagged()
+    {
+        var dto = await DrawnAsync(new Movie { Title = "Film" }, "Movie", [Track("eng"), new MediaAudioTrack { Language = "fre", Title = "Commentary", Codec = "aac", Channels = 2 }]);
+
+        dto.HasMultipleAudio.Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task A_show_and_a_season_draw_the_tag_when_their_episodes_qualify(bool seriesIsMultiAudio)
     {
         var show = new TvShow { Title = "Show" };
-        var season = new Season { Title = "Season 1", SeasonNumber = 1 };
-        _media.SeriesHasMultipleAudioAsync(show.Id).Returns(seriesIsMultiAudio);
-        _media.SeriesHasMultipleAudioAsync(season.Id).Returns(seriesIsMultiAudio);
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id };
+        var episode = Guid.NewGuid();
+        List<SeriesAudioTrack> tracks = seriesIsMultiAudio
+            ? [new(season.Id, 1, episode, "eng", null), new(season.Id, 1, episode, "jpn", null)]
+            : [new(season.Id, 1, episode, "eng", null)];
+        _media.GetSeriesAudioTracksAsync(show.Id).Returns(tracks);
+        _media.GetSeriesAudioTracksAsync(season.Id).Returns(tracks);
 
         (await DrawnAsync(show, "TvShow")).HasMultipleAudio.Should().Be(seriesIsMultiAudio);
         (await DrawnAsync(season, "Season")).HasMultipleAudio.Should().Be(seriesIsMultiAudio);
     }
 
     [Fact]
+    public async Task A_dual_language_specials_season_draws_the_tag_on_itself_but_not_on_the_show()
+    {
+        var show = new TvShow { Title = "Show" };
+        var specials = new Season { Title = "Specials", SeasonNumber = 0, TvShowId = show.Id };
+        var special = Guid.NewGuid();
+        List<SeriesAudioTrack> tracks = [new(specials.Id, 0, special, "eng", null), new(specials.Id, 0, special, "jpn", null), new(Guid.NewGuid(), 1, Guid.NewGuid(), "eng", null)];
+        _media.GetSeriesAudioTracksAsync(show.Id).Returns(tracks);
+        _media.GetSeriesAudioTracksAsync(specials.Id).Returns(tracks.Take(2).ToList());
+
+        (await DrawnAsync(show, "TvShow")).HasMultipleAudio.Should().BeFalse();
+        (await DrawnAsync(specials, "Season")).HasMultipleAudio.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task A_show_whose_template_has_no_tag_does_not_read_its_episodes()
     {
         var show = new TvShow { Title = "Show" };
-        _media.SeriesHasMultipleAudioAsync(show.Id).Returns(true);
 
         var dto = await DrawnWithAsync(show, "TvShow", """[{"type":"resolution","previewImage":"/Overlays/MultiAudio/multi_audio.png"}]""");
 
         dto.HasMultipleAudio.Should().BeFalse();
-        await _media.DidNotReceive().SeriesHasMultipleAudioAsync(Arg.Any<Guid>());
+        await _media.DidNotReceive().GetSeriesAudioTracksAsync(Arg.Any<Guid>());
     }
 
     [Fact]
-    public async Task The_posters_waiting_for_an_episodes_audio_are_drawn()
+    public async Task The_series_posters_awaiting_a_redraw_are_drawn_and_returned()
     {
         var episodeId = Guid.NewGuid();
         var show = new TvShow { Title = "Show" };
         await DrawnAsync(show, "TvShow");
-        _media.GetSeriesPostersAwaitingMultiAudioAsync(episodeId).Returns([show.Id]);
+        _media.GetSeriesPostersAwaitingOverlayAsync(episodeId).Returns([new SeriesPoster(show.Id, show.LibraryId, IsShow: true)]);
         _drawn = null;
 
-        await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
 
+        drawn.Should().BeEquivalentTo([show.Id]);
         _drawn.Should().NotBeNull().And.Subject.As<OverlayMediaDto>().Id.Should().Be(show.Id);
+    }
+
+    [Fact]
+    public async Task Awaiting_posters_on_a_canvas_without_the_tag_are_left_for_the_library_pass()
+    {
+        var episodeId = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate>
+        {
+            new() { TargetMediaType = "TvShow", ConfigurationJson = Layout },
+            new() { TargetMediaType = "Season", ConfigurationJson = """[{"type":"resolution"}]""" },
+        });
+        _media.GetSeriesPostersAwaitingOverlayAsync(episodeId).Returns([new SeriesPoster(Guid.NewGuid(), library, IsShow: false)]);
+
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
+
+        drawn.Should().BeEmpty();
+        await _media.DidNotReceive().GetForPosterOverlayAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task A_template_kept_for_every_library_as_an_empty_target_draws_the_tag_on_awaiting_posters()
+    {
+        var episodeId = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, LibraryId = library };
+        var poster = Path.Combine(_root, $"{season.Id:N}.jpg");
+        File.WriteAllBytes(poster, [1]);
+        season.PosterUrl = poster;
+        season.OriginalPosterUrl = poster;
+        _media.GetForPosterOverlayAsync(season.Id).Returns(season);
+        _templates.GetAllTemplatesAsync().Returns(new List<OverlayTemplate>
+        {
+            new() { TargetMediaType = "Season", TargetLibraryId = Guid.Empty, ConfigurationJson = Layout },
+            new() { TargetMediaType = "Season", TargetLibraryId = Guid.NewGuid(), ConfigurationJson = """[{"type":"resolution"}]""" },
+        });
+        _media.GetSeriesPostersAwaitingOverlayAsync(episodeId).Returns([new SeriesPoster(season.Id, library, IsShow: false)]);
+
+        var drawn = await _manager.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, TestContext.Current.CancellationToken);
+
+        drawn.Should().BeEquivalentTo([season.Id]);
     }
 }

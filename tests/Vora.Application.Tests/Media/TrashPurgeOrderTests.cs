@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
-using Vora.Application.Posters;
 using Vora.Application.Analysis;
 using Vora.Application.Settings;
 using Vora.Application.Subtitles;
@@ -29,7 +28,6 @@ public class TrashPurgeOrderTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
-        Substitute.For<IPosterOverlayManager>(),
         NullLogger<MediaManager>.Instance);
 
     private void Exists(Guid id) =>

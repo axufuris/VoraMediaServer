@@ -358,17 +358,35 @@ public class TaskQueueManagerTests
     }
 
     [Fact]
-    public async Task A_deleted_episode_redraws_its_season_and_show_posters_straight_away()
+    public async Task A_deleted_episode_redraws_its_season_and_show_posters_straight_away_and_tells_clients()
     {
         var seasonId = Guid.NewGuid();
+        var showId = Guid.NewGuid();
         const string path = "/tv/Dark/Season 1/Dark - S01E01.mkv";
         var services = NewFileServices();
         services.Media.MarkMediaMissingByFilePathAsync(path).Returns(new MissingFile(null, seasonId));
+        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(seasonId, Arg.Any<CancellationToken>()).Returns([seasonId, showId]);
 
         _queue.QueueRemoveOrphanedMedia(path, Guid.NewGuid());
         await RunFirstQueuedTaskAsync(services);
 
         await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(seasonId, Arg.Any<CancellationToken>());
+        await _notifier.Received(1).NotifyMediaItemUpdatedAsync(seasonId);
+        await _notifier.Received(1).NotifyMediaItemUpdatedAsync(showId);
+    }
+
+    [Fact]
+    public async Task The_queued_series_redraw_draws_the_awaiting_posters_and_tells_clients()
+    {
+        var episodeId = Guid.NewGuid();
+        var seasonId = Guid.NewGuid();
+        var services = NewFileServices();
+        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(episodeId, Arg.Any<CancellationToken>()).Returns([seasonId]);
+
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(episodeId);
+        await RunFirstQueuedTaskAsync(services);
+
+        await _notifier.Received(1).NotifyMediaItemUpdatedAsync(seasonId);
     }
 
     [Fact]

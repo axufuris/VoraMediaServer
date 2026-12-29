@@ -73,8 +73,10 @@ public sealed class PlaybackWish
             ?? automatic();
     }
 
-    public static bool IsCommentary(TrackStreamInfoDto track) =>
-        track.Title?.Contains("commentary", StringComparison.OrdinalIgnoreCase) == true;
+    public static bool IsCommentary(TrackStreamInfoDto track) => IsCommentary(track.Title);
+
+    public static bool IsCommentary(string? trackTitle) =>
+        trackTitle?.Contains("commentary", StringComparison.OrdinalIgnoreCase) == true;
 
     public static int Channels(TrackStreamInfoDto track) => track.Channels is > 0 ? track.Channels.Value : UnknownChannels;
 

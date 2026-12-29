@@ -2,6 +2,7 @@
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
@@ -174,8 +175,8 @@ public interface IMediaRepository
     // the show's ratings they may be drawing changed.
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
 
-    Task<bool> SeriesHasMultipleAudioAsync(Guid showOrSeasonId);
-    Task<List<Guid>> GetSeriesPostersAwaitingMultiAudioAsync(Guid mediaItemId);
+    Task<List<SeriesAudioTrack>> GetSeriesAudioTracksAsync(Guid showOrSeasonId);
+    Task<List<SeriesPoster>> GetSeriesPostersAwaitingOverlayAsync(Guid mediaItemId);
 
     Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
     Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);

@@ -31,8 +31,11 @@ public static class OverlayLayouts
         var forLibrary = all.Where(t => t.TargetLibraryId == null || t.TargetLibraryId == libraryId).ToList();
         return forLibrary.Count > 0
             ? forLibrary
-            : all.Where(t => t.TargetLibraryId == null || t.TargetLibraryId == Guid.Empty).ToList();
+            : all.Where(t => t.TargetLibraryId == Guid.Empty).ToList();
     }
+
+    public static bool DrawnOn(IEnumerable<OverlayTemplate> inEffect, string mediaType, string elementType) =>
+        Draws(For(inEffect, mediaType), elementType);
 
     public static OverlayTemplate? For(IEnumerable<OverlayTemplate> templates, string mediaType) =>
         templates

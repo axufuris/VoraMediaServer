@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Media.ViewModels;
-using Vora.Application.Posters;
+using Vora.Application.Tasks;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins;
 using Vora.Plugins.Providers.Local;
@@ -30,14 +30,14 @@ public class MediaDedupeManager : IMediaDedupeManager
 {
     private readonly IMediaDedupeRepository _repository;
     private readonly IMediaRepository _mediaRepository;
-    private readonly IPosterOverlayManager _overlays;
+    private readonly ITaskQueueManager _taskQueueManager;
     private readonly ILogger<MediaDedupeManager> _logger;
 
-    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, IPosterOverlayManager overlays, ILogger<MediaDedupeManager> logger)
+    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, ITaskQueueManager taskQueueManager, ILogger<MediaDedupeManager> logger)
     {
         _repository = repository;
         _mediaRepository = mediaRepository;
-        _overlays = overlays;
+        _taskQueueManager = taskQueueManager;
         _logger = logger;
     }
 
@@ -55,7 +55,7 @@ public class MediaDedupeManager : IMediaDedupeManager
         {
             cancellationToken.ThrowIfCancellationRequested();
             await _mediaRepository.RefreshShowStateAsync(showId);
-            await _overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, cancellationToken);
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
         }
 
         if (result.ShowsRemoved > 0)
@@ -216,7 +216,10 @@ public class MediaDedupeManager : IMediaDedupeManager
             }
         }
 
-        await _repository.DeleteMediaPartAsync(part);
+        if (await _repository.DeleteMediaPartAsync(part) is Guid seasonId)
+        {
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(seasonId);
+        }
     }
 
     public async Task<DedupeSettingsVM> GetGlobalSettingsAsync()

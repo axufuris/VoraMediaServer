@@ -55,6 +55,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueCollectionChronologySync), q => q.QueueCollectionChronologySync(Other, "Marvel", true)),
         new(nameof(ITaskQueueManager.QueueCollectionContentSync), q => q.QueueCollectionContentSync(Other, "Marvel")),
         new(nameof(ITaskQueueManager.QueueGeneratePosterOverlays), q => q.QueueGeneratePosterOverlays(Item)),
+        new(nameof(ITaskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio), q => q.QueueGenerateSeriesOverlaysAwaitingMultiAudio(Item)),
         new(nameof(ITaskQueueManager.QueueFullCollectionSync), q => q.QueueFullCollectionSync(Other, "Marvel", true, false)),
         new(nameof(ITaskQueueManager.QueueReevaluateCollectionOrder), q => q.QueueReevaluateCollectionOrder(Other)),
         new(nameof(ITaskQueueManager.QueueGenerateAiEmbeddings), q => q.QueueGenerateAiEmbeddings()),

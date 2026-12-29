@@ -8,7 +8,7 @@ public interface IMediaDedupeRepository
     Task<TvShowMergeResultVM> MergeDuplicateTvShowsAsync(Guid? libraryId);
     Task<List<MediaItem>> GetMediaItemsWithMultiplePartsAsync();
     Task<MediaPart?> GetMediaPartByIdAsync(Guid partId);
-    Task DeleteMediaPartAsync(MediaPart part);
+    Task<Guid?> DeleteMediaPartAsync(MediaPart part);
 
     Task<MediaDedupeSettings?> GetGlobalSettingsAsync();
     Task<MediaDedupeSettings?> GetLibraryOverrideAsync(Guid libraryId);

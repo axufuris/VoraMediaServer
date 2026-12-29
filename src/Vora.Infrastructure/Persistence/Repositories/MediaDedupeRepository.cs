@@ -265,10 +265,19 @@ public class MediaDedupeRepository : IMediaDedupeRepository
         return await _context.MediaParts.FirstOrDefaultAsync(p => p.Id == partId);
     }
 
-    public async Task DeleteMediaPartAsync(MediaPart part)
+    public async Task<Guid?> DeleteMediaPartAsync(MediaPart part)
     {
+        var seasonId = await _context.Set<Episode>()
+            .AsNoTracking()
+            .Where(e => e.Id == part.MediaItemId && e.MissingSince == null)
+            .Select(e => (Guid?)e.SeasonId)
+            .FirstOrDefaultAsync();
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, seasonId is Guid season ? [season] : []);
+
         _context.MediaParts.Remove(part);
         await _context.SaveChangesAsync();
+
+        return await watch.MarkChangedPostersAsync() ? seasonId : null;
     }
 
     public async Task<MediaDedupeSettings?> GetGlobalSettingsAsync()

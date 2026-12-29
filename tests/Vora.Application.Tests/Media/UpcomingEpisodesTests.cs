@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
-using Vora.Application.Posters;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Settings;
@@ -98,7 +97,6 @@ public class UpcomingEpisodesTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
-        Substitute.For<IPosterOverlayManager>(),
         NullLogger<MediaManager>.Instance);
 
     [Fact]

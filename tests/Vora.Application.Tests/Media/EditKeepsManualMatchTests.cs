@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
-using Vora.Application.Posters;
 using Vora.Application.Media.Requests;
 using Vora.Application.Metadata;
 using Vora.Application.Settings;
@@ -30,7 +29,6 @@ public class EditKeepsManualMatchTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
-        Substitute.For<IPosterOverlayManager>(),
         NullLogger<MediaManager>.Instance);
 
     private Movie Held(params string[] locked)

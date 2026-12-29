@@ -16,7 +16,7 @@ public interface IPosterOverlayManager
     Task<bool> RunLibraryOverlaySyncAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task<List<Guid>> GenerateOverlaysForShowSeasonsAsync(Guid showId, CancellationToken cancellationToken = default);
-    Task GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
     Task<bool> HasPendingOverlayWorkAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<bool> HasOverlaysFromAnOlderLayoutAsync();
     Task<int> SweepOrphanedOverlayFilesAsync(CancellationToken cancellationToken = default);
@@ -38,6 +38,8 @@ public class PosterOverlayManager : IPosterOverlayManager
     private readonly IServiceScopeFactory _scopeFactory;
     private static readonly TimeSpan OrphanGracePeriod = TimeSpan.FromMinutes(10);
     private const int OriginalArtworkCacheNameMaxBytes = 255;
+    private static readonly TimeSpan FailedDownloadRetryDelay = TimeSpan.FromHours(1);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> FailedDownloads = new(StringComparer.Ordinal);
 
     public PosterOverlayManager(
         IMediaRepository mediaRepo,
@@ -195,21 +197,38 @@ public class PosterOverlayManager : IPosterOverlayManager
         return seasonIds;
     }
 
-    public async Task GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> GenerateSeriesOverlaysAwaitingMultiAudioAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
     {
-        foreach (var posterId in await _mediaRepo.GetSeriesPostersAwaitingMultiAudioAsync(mediaItemId))
+        var awaiting = await _mediaRepo.GetSeriesPostersAwaitingOverlayAsync(mediaItemId);
+        if (awaiting.Count == 0) return [];
+
+        var allTemplates = await _templateRepo.GetAllTemplatesAsync();
+        var drawn = new List<Guid>();
+        foreach (var library in awaiting.GroupBy(poster => poster.LibraryId))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await GenerateOverlaysForMediaAsync(posterId, cancellationToken);
+            var inEffect = OverlayLayouts.InEffect(allTemplates, library.Key);
+            var onShows = OverlayLayouts.DrawnOn(inEffect, "TvShow", OverlayAudioLanguages.ElementType);
+            var onSeasons = OverlayLayouts.DrawnOn(inEffect, "Season", OverlayAudioLanguages.ElementType);
+
+            foreach (var poster in library.Where(poster => poster.IsShow ? onShows : onSeasons))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await GenerateOverlaysForMediaAsync(poster.Id, allTemplates, cancellationToken)) drawn.Add(poster.Id);
+            }
         }
+
+        return drawn;
     }
 
-    public async Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default)
+    public Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, CancellationToken cancellationToken = default) =>
+        GenerateOverlaysForMediaAsync(mediaItemId, null, cancellationToken);
+
+    private async Task<bool> GenerateOverlaysForMediaAsync(Guid mediaItemId, List<Vora.Domain.Entities.Posters.OverlayTemplate>? allTemplates, CancellationToken cancellationToken)
     {
         var item = await _mediaRepo.GetForPosterOverlayAsync(mediaItemId);
         if (item == null) return false;
 
-        var templates = OverlayLayouts.InEffect(await _templateRepo.GetAllTemplatesAsync(), item.LibraryId);
+        var templates = OverlayLayouts.InEffect(allTemplates ?? await _templateRepo.GetAllTemplatesAsync(), item.LibraryId);
 
         if (!templates.Any()) return true;
 
@@ -288,7 +307,7 @@ public class PosterOverlayManager : IPosterOverlayManager
         }
 
         var hasMultipleAudio = item is TvShow or Season
-            ? OverlayLayouts.Draws(template, OverlayAudioLanguages.ElementType) && await _mediaRepo.SeriesHasMultipleAudioAsync(item.Id)
+            ? OverlayLayouts.Draws(template, OverlayAudioLanguages.ElementType) && await SeriesHasMultipleAudioAsync(item)
             : OverlayAudioLanguages.HasMultiple(item.MediaParts.SelectMany(p => p.AudioTracks));
 
         var dto = new OverlayMediaDto
@@ -326,6 +345,12 @@ public class PosterOverlayManager : IPosterOverlayManager
         await _mediaRepo.UpdateMediaItemAsync(item);
     }
 
+    private async Task<bool> SeriesHasMultipleAudioAsync(MediaItem item)
+    {
+        var series = OverlayAudioLanguages.Series(await _mediaRepo.GetSeriesAudioTracksAsync(item.Id));
+        return item is Season ? series.Seasons.Contains(item.Id) : series.Show;
+    }
+
     private async Task<string> EnsureLocalArtworkAsync(string urlOrPath, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(urlOrPath)) return string.Empty;
@@ -356,17 +381,25 @@ public class PosterOverlayManager : IPosterOverlayManager
 
         if (File.Exists(localPath)) return localPath;
 
+        if (FailedDownloads.TryGetValue(fetchUrl, out var retryAfter) && retryAfter > DateTime.UtcNow)
+        {
+            _logger.LogDebug("Skipping artwork from {Url}: its last download failed; trying again after {RetryAfter:u}.", fetchUrl, retryAfter);
+            return string.Empty;
+        }
+
         try
         {
             var httpClient = _httpClientFactory.CreateClient();
             var imageBytes = await httpClient.GetByteArrayAsync(fetchUrl, cancellationToken);
             await File.WriteAllBytesAsync(localPath, imageBytes, cancellationToken);
 
+            FailedDownloads.TryRemove(fetchUrl, out _);
             return localPath;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to download artwork from {Url}.", fetchUrl);
+            FailedDownloads[fetchUrl] = DateTime.UtcNow + FailedDownloadRetryDelay;
+            _logger.LogError(ex, "Failed to download artwork from {Url}; trying it again in {Delay}.", fetchUrl, FailedDownloadRetryDelay);
             return string.Empty;
         }
     }
