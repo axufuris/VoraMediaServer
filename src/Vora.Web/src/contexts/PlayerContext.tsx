@@ -33,6 +33,15 @@ interface PendingPlay {
     source?: MusicSource;
 }
 
+const radioStreamsComeFromThisPage = (): boolean => {
+    const apiUrl = import.meta.env.VITE_API_URL;
+    if (!apiUrl) return true;
+    try { return new URL(apiUrl, window.location.href).origin === window.location.origin; } catch { return false; }
+};
+
+const playsThroughAudioGraph = (playbackContextType: string | undefined): boolean =>
+    playbackContextType === 'Music' || (playbackContextType === 'LiveRadio' && radioStreamsComeFromThisPage());
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
     const dialog = useDialog();
     const [currentMedia, setCurrentMedia] = useState<PlayableMedia | null>(null);
@@ -91,20 +100,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const fadingOutRef = useRef(false);
 
     const sleepLevelRef = useRef(1);
-    const applyOutputVolume = useCallback(() => {
+    const applyOutputVolume = useCallback((rampMs = 0) => {
         const video = videoRef.current;
         const level = sleepLevelRef.current;
         const sleepGain = audioSleepGainRef.current;
+        const ctx = audioContextRef.current;
         const inGraph = !!video && !!sleepGain && audioSourceRef.current?.mediaElement === video;
-        if (sleepGain) {
-            sleepGain.gain.cancelScheduledValues(0);
-            sleepGain.gain.value = inGraph ? level : 1;
+        if (sleepGain && ctx) {
+            const target = inGraph ? level : 1;
+            const now = ctx.currentTime;
+            sleepGain.gain.cancelScheduledValues(now);
+            if (rampMs > 0 && inGraph) {
+                sleepGain.gain.setValueAtTime(sleepGain.gain.value, now);
+                sleepGain.gain.linearRampToValueAtTime(target, now + rampMs / 1000);
+            } else {
+                sleepGain.gain.value = target;
+            }
         }
-        if (video) video.volume = volumeRef.current * (inGraph ? 1 : level);
+        if (video) {
+            video.volume = volumeRef.current * (inGraph ? 1 : level);
+            video.muted = level === 0;
+        }
     }, []);
-    const setSleepLevel = useCallback((level: number) => {
+    const setSleepLevel = useCallback((level: number, rampMs: number) => {
         sleepLevelRef.current = level;
-        applyOutputVolume();
+        applyOutputVolume(rampMs);
     }, [applyOutputVolume]);
     const isAudioRunning = useCallback(() => {
         const video = videoRef.current;
@@ -118,7 +138,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         isPlayingRef.current = false;
         setIsPlaying(false);
     }, []);
-    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, releasePendingStop, takeBackPlayback, endForPause } = useSleepTimerState({
+    const { context: sleepTimerValue, stopsAtTrackEnd, stopsAtTrackEndRef, cancelSleepTimer, notifyPlaybackStarted, takeBackPlayback, endForPause } = useSleepTimerState({
         active: takesSleepTimer(currentMedia?.playbackContextType),
         canEndAtTrackEnd: endsByItself(currentMedia?.playbackContextType),
         isRunning: isAudioRunning,
@@ -270,6 +290,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         audioEqNodesRef.current = filters;
     }, []);
 
+    const currentEqPreset = useCallback(() => currentMediaRef.current?.playbackContextType === 'Music' ? eqPresetStore.get() : 'Off', []);
+
     const ensureAudioGraph = useCallback(() => {
         const video = videoRef.current;
         if (!video) return;
@@ -297,15 +319,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             }
             try { audioSourceRef.current?.disconnect(); } catch { /* ignore */ }
             audioSourceRef.current = ctx.createMediaElementSource(video);
-            applyEqPreset(eqPresetStore.get());
+            applyEqPreset(currentEqPreset());
             applyOutputVolume();
         } catch (err) {
             console.warn('AudioContext setup failed', err);
         }
-    }, [applyEqPreset, applyOutputVolume]);
+    }, [applyEqPreset, applyOutputVolume, currentEqPreset]);
 
     useEffect(() => {
-        if (currentMedia?.playbackContextType !== 'Music') return;
+        if (!playsThroughAudioGraph(currentMedia?.playbackContextType)) return;
         let cancelled = false;
         const attempt = (retry: number) => {
             if (cancelled) return;
@@ -371,10 +393,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, [currentMedia?.id, currentMedia?.playbackContextType]);
 
     useEffect(() => {
-        const onEqChange = () => applyEqPreset(eqPresetStore.get());
+        const onEqChange = () => applyEqPreset(currentEqPreset());
         window.addEventListener('audio-eq-changed', onEqChange);
         return () => window.removeEventListener('audio-eq-changed', onEqChange);
-    }, [applyEqPreset]);
+    }, [applyEqPreset, currentEqPreset]);
 
     useEffect(() => {
         const onQualityChange = () => {
@@ -999,11 +1021,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const setVolume = useCallback((vol: number) => {
-        releasePendingStop();
         volumeRef.current = vol;
         setVolumeState(vol);
         applyOutputVolume();
-    }, [releasePendingStop, applyOutputVolume]);
+    }, [applyOutputVolume]);
 
     const toggleFullscreen = useCallback(() => {
         setIsFullscreen(v => !v);
@@ -1023,7 +1044,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         skipBackward,
         nextTrack,
         previousTrack,
-        takeBackPlayback,
     });
 
     const contextValue = useMemo<PlayerContextType>(() => ({

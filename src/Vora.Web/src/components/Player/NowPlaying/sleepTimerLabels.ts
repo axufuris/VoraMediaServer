@@ -1,9 +1,5 @@
-export type SleepTimerUnit = 'track' | 'episode';
+export const END_OF_TRACK_LABEL = 'End of track';
 
-export const STOPPING_LABEL = 'Stopping…';
+export const AFTER_TRACK_LABEL = 'After current track';
 
-export const endOfTrackLabel = (unit: SleepTimerUnit): string => unit === 'episode' ? 'End of episode' : 'End of track';
-
-export const afterTrackLabel = (unit: SleepTimerUnit): string => unit === 'episode' ? 'After current episode' : 'After current track';
-
-export const endOfCurrentTrackLabel = (unit: SleepTimerUnit): string => unit === 'episode' ? 'End of current episode' : 'End of current track';
+export const END_OF_CURRENT_TRACK_LABEL = 'End of current track';

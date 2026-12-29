@@ -11,7 +11,7 @@ const visibleText = (element: HTMLElement) => Array.from(element.childNodes)
     .map(node => node.textContent)
     .join('');
 
-const noSleepTimer: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const channel = (id: string, name: string): IptvChannelVM => ({
     id,
@@ -246,6 +246,7 @@ describe('radio now playing', () => {
         expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m']);
         expect(buttons.filter(button => button.dataset.active === 'true').map(visibleText)).toEqual(['30m']);
         expect(within(picker).getByRole('button', { name: '30 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
+        expect(within(picker).getByRole('button', { name: '30 minutes, last used' })).toHaveFocus();
 
         fireEvent.click(within(picker).getByRole('button', { name: '90 minutes' }));
         expect(startSleepTimer).toHaveBeenCalledWith(90);

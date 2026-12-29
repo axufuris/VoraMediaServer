@@ -65,7 +65,6 @@ export default function PodcastNowPlaying({
             onMinimize={onMinimize}
             onClose={onClose}
             onOpenSleepTimer={openAudioFromSleepTimer}
-            sleepTimerUnit="episode"
             initialFocusRef={playButtonRef}
             playerKeys={{ isPlaying, onPlayPause: onTogglePlay, volume, onVolume: onVolumeChange, onSkipForward, onSkipBackward: onSkipBack, enabled: !audioOpen, serverId: episode.serverId }}
             controls={
@@ -88,7 +87,7 @@ export default function PodcastNowPlaying({
                     />
                     {audioOpen && (
                         <NowPlayingAudioPanel id={AUDIO_PANEL_ID} onClose={() => setAudioOpen(false)} focusRequest={audioFocusRequest}>
-                            <SleepTimerPicker unit="episode" />
+                            <SleepTimerPicker />
                         </NowPlayingAudioPanel>
                     )}
                 </>

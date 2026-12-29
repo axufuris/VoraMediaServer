@@ -391,7 +391,7 @@ export default function LiveRadioPlayer() {
                 Through it, an episode from another site plays in silence
                 (no CORS, so the browser hands the graph zeros), so going
                 between music and anything else gets a new element. */}
-            <video key={isMusic ? 'music' : 'audio'} ref={videoRef} autoPlay playsInline className="hidden" />
+            <video key={isMusic ? 'music' : isLiveRadio ? 'radio' : 'audio'} ref={videoRef} autoPlay playsInline className="hidden" />
 
             {!hiddenForFullscreen && (showBar ? (
                 <div className="flex h-full w-full items-center justify-between px-6 max-md:gap-2 max-md:px-3">
@@ -421,7 +421,7 @@ export default function LiveRadioPlayer() {
                     </div>
 
                     <div className="mx-8 flex items-center gap-4 max-md:mx-0 max-md:gap-3">
-                        <SleepTimerBadge unit={isPodcast ? 'episode' : 'track'} />
+                        <SleepTimerBadge />
                         {!isAudioOnDemand && (
                             <button
                                 type="button"

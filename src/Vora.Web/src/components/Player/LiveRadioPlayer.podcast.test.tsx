@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../api/Podcasts/podcastService', () => ({ podcastService: { saveEpisodeState: mocks.saveEpisodeState, resolveEpisodeAudio: mocks.resolveEpisodeAudio } }));
+vi.mock('../../api/Iptv/iptvClientService', () => ({ iptvClientService: { getPlaylists: () => Promise.resolve([]) } }));
+vi.mock('../../api/Iptv/passthroughService', () => ({ passthroughService: { startPassthrough: () => new Promise(() => { }) } }));
+vi.mock('./useLivePermissions', () => ({ useLivePermissions: () => ({ canTimeshift: false, canRecord: false }) }));
 vi.mock('../../contexts/usePlayer', () => ({
     usePlayer: () => ({
         currentMedia: mocks.media,
@@ -39,7 +42,7 @@ vi.mock('../../contexts/usePlayer', () => ({
     usePlayerTime: () => ({ currentTime: 0, duration: 0 }),
 }));
 
-let sleep: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: () => { }, cancelSleepTimer: () => { } };
+let sleep: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: () => { }, cancelSleepTimer: () => { } };
 const withSleepTimer = ({ children }: { children: ReactNode }) => <SleepTimerContext.Provider value={sleep}>{children}</SleepTimerContext.Provider>;
 
 const server = (id: string, name: string): VoraServer =>
@@ -180,7 +183,7 @@ describe('LiveRadioPlayer audio element', () => {
         const musicElement = mocks.video.current;
 
         mocks.media = episodeFrom('home');
-        rerender(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+        rerender(<LiveRadioPlayer />);
 
         expect(mocks.video.current).toBeInstanceOf(HTMLVideoElement);
         expect(mocks.video.current).not.toBe(musicElement);
@@ -192,7 +195,7 @@ describe('LiveRadioPlayer audio element', () => {
         const first = mocks.video.current;
 
         mocks.media = { ...episodeFrom('home'), id: 'garden-28' };
-        rerender(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+        rerender(<LiveRadioPlayer />);
 
         expect(mocks.video.current).toBe(first);
     });
@@ -200,7 +203,7 @@ describe('LiveRadioPlayer audio element', () => {
 
 describe('LiveRadioPlayer mini bar', () => {
     afterEach(() => {
-        sleep = { ...sleep, sleepTimer: null, stopping: false };
+        sleep = { ...sleep, sleepTimer: null };
     });
 
     it('shows no sleep badge without a timer', () => {
@@ -210,7 +213,7 @@ describe('LiveRadioPlayer mini bar', () => {
         expect(screen.queryByRole('timer')).toBeNull();
     });
 
-    it('shows the time left as a moon badge, and End of episode for a podcast stopping after this one', () => {
+    it('shows the time left as a moon badge, End of track for a podcast stopping after this one, and 0:00 through the fade', () => {
         mocks.media = episodeFrom('home');
         sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() + 15 * 60_000 } };
         const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
@@ -223,13 +226,30 @@ describe('LiveRadioPlayer mini bar', () => {
 
         sleep = { ...sleep, sleepTimer: { kind: 'endOfTrack' } };
         rerender(<LiveRadioPlayer />);
-        expect(screen.getByRole('timer')).toHaveTextContent('End of episode');
-        expect(within(screen.getByRole('timer')).getByText('End of episode')).toHaveClass('max-md:sr-only');
+        expect(screen.getByRole('timer')).toHaveTextContent('End of track');
+        expect(screen.getByRole('timer')).not.toHaveTextContent('episode');
+        expect(screen.getByRole('timer').querySelector('.max-md\\:sr-only')).toBeNull();
 
-        sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() }, stopping: true };
+        sleep = { ...sleep, sleepTimer: { kind: 'duration', minutes: 15, endsAt: Date.now() - 4000 } };
         rerender(<LiveRadioPlayer />);
-        expect(screen.getByRole('timer')).toHaveTextContent('Stopping…');
-        expect(within(screen.getByRole('timer')).getByText('Stopping…')).toHaveClass('max-md:sr-only');
-        expect(screen.getByRole('timer')).not.toHaveTextContent('0:00');
+        expect(screen.getByRole('timer')).toHaveTextContent('Sleep timer 0:00');
+        expect(screen.getByRole('timer')).not.toHaveTextContent('Stopping');
+    });
+
+    it('plays a station on an element of its own, so a podcast episode from another site never lands on one the Web Audio graph holds', () => {
+        mocks.media = episodeFrom('home');
+        const { rerender } = render(<LiveRadioPlayer />, { wrapper: withSleepTimer });
+        const episodeElement = mocks.video.current;
+        expect(episodeElement).not.toBeNull();
+
+        mocks.media = { id: 'kexp', title: 'KEXP', streamUrl: 'https://example.test/kexp', playbackContextType: 'LiveRadio' };
+        rerender(<LiveRadioPlayer />);
+        const stationElement = mocks.video.current;
+        expect(stationElement).not.toBeNull();
+        expect(stationElement).not.toBe(episodeElement);
+
+        mocks.media = episodeFrom('home');
+        rerender(<LiveRadioPlayer />);
+        expect(mocks.video.current).not.toBe(stationElement);
     });
 });

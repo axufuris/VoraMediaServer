@@ -25,7 +25,12 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
     const bodyRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        bodyRef.current?.querySelector<HTMLElement>('button, select, input')?.focus();
+        const body = bodyRef.current;
+        if (!body) return;
+        const target = body.querySelector<HTMLElement>('[data-sleep-cancel]')
+            ?? body.querySelector<HTMLElement>('[data-sleep-last="true"]')
+            ?? body.querySelector<HTMLElement>('button, select, input');
+        target?.focus();
     }, [focusRequest]);
 
     const closeRef = useRef(onClose);

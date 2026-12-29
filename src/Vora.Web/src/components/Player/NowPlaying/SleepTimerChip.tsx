@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSleepTimer, type SleepTimer } from '../../../contexts/useSleepTimer';
-import { STOPPING_LABEL, endOfTrackLabel, type SleepTimerUnit } from './sleepTimerLabels';
+import { END_OF_TRACK_LABEL } from './sleepTimerLabels';
 
 const formatTimeLeft = (ms: number): string => {
     const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -36,12 +36,11 @@ const moonIcon = (size: number) => (
 );
 
 interface SleepTimerChipProps {
-    unit: SleepTimerUnit;
     onOpen: () => void;
 }
 
-export function SleepTimerChip({ unit, onOpen }: SleepTimerChipProps) {
-    const { sleepTimer, stopping } = useSleepTimer();
+export function SleepTimerChip({ onOpen }: SleepTimerChipProps) {
+    const { sleepTimer } = useSleepTimer();
     if (!sleepTimer) return null;
     return (
         <button
@@ -52,19 +51,18 @@ export function SleepTimerChip({ unit, onOpen }: SleepTimerChipProps) {
             className="vora-pill vora-focus-fill inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-xs font-semibold normal-case tracking-normal max-md:px-2"
         >
             {moonIcon(12)}
-            <SleepTimerText timer={sleepTimer} stopping={stopping} unit={unit} />
+            <SleepTimerText timer={sleepTimer} />
         </button>
     );
 }
 
-function SleepTimerText({ timer, stopping, unit }: { timer: SleepTimer; stopping: boolean; unit: SleepTimerUnit }) {
-    if (stopping) return <span className="max-md:sr-only">{STOPPING_LABEL}</span>;
-    if (timer.kind === 'endOfTrack') return <span className="max-md:sr-only">{endOfTrackLabel(unit)}</span>;
-    return <span><span className="max-md:sr-only">Sleep in</span> <SleepTimeLeft endsAt={timer.endsAt} /></span>;
+function SleepTimerText({ timer }: { timer: SleepTimer }) {
+    if (timer.kind === 'endOfTrack') return <span>{END_OF_TRACK_LABEL}</span>;
+    return <span>Sleep in <SleepTimeLeft endsAt={timer.endsAt} /></span>;
 }
 
-export function SleepTimerBadge({ unit }: { unit: SleepTimerUnit }) {
-    const { sleepTimer, stopping } = useSleepTimer();
+export function SleepTimerBadge() {
+    const { sleepTimer } = useSleepTimer();
     if (!sleepTimer) return null;
     return (
         <span
@@ -74,11 +72,7 @@ export function SleepTimerBadge({ unit }: { unit: SleepTimerUnit }) {
         >
             {moonIcon(10)}
             <span className="sr-only">Sleep timer </span>
-            {stopping
-                ? <span className="max-md:sr-only">{STOPPING_LABEL}</span>
-                : sleepTimer.kind === 'endOfTrack'
-                    ? <span className="max-md:sr-only">{endOfTrackLabel(unit)}</span>
-                    : <SleepTimeLeft endsAt={sleepTimer.endsAt} />}
+            {sleepTimer.kind === 'endOfTrack' ? END_OF_TRACK_LABEL : <SleepTimeLeft endsAt={sleepTimer.endsAt} />}
         </span>
     );
 }

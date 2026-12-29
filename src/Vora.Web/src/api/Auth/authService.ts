@@ -1,7 +1,6 @@
 import { apiClient, createDirectClient, clearApiClientCache } from '../client';
 import { StorageKeys } from '../../utils/storageKeys';
 import { disconnectSignalR } from '../../hooks/useSignalREvent';
-import { announceProfileLeft } from '../../utils/profileSessionEvents';
 
 export interface AuthResponse {
     accessToken: string;
@@ -117,7 +116,6 @@ export const authService = {
         sessionStorage.clear();
         clearApiClientCache();
         disconnectSignalR();
-        announceProfileLeft();
 
         window.location.href = '/login';
     }

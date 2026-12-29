@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { PlayerProvider } from './PlayerContext';
 import { usePlayer, type PlayableMedia, type PlayerContextType } from './usePlayer';
 import { SLEEP_FADE_MS, SLEEP_WAIT_FOR_NEXT_MS, useSleepTimer, type SleepTimerContextType } from './useSleepTimer';
-import { announceProfileLeft } from '../utils/profileSessionEvents';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 
 interface StreamCommand { sessionId: string; command: string; message?: string }
@@ -107,7 +106,8 @@ const timeRunsOutBetweenSongs = async () => {
 
     advance(SLEEP_FADE_MS);
     expect(element().volume).toBe(0);
-    expect(sleep().stopping).toBe(true);
+    expect(element().muted).toBe(true);
+    expect(sleep().sleepTimer).not.toBeNull();
 };
 
 beforeEach(() => {
@@ -205,7 +205,7 @@ describe('the sleep timer running out between two songs, through the real player
         await loads();
         act(() => sleep().startSleepTimer(5));
         advance(5 * MINUTE + SLEEP_FADE_MS / 2);
-        expect(sleep().stopping).toBe(true);
+        expect(element().volume).toBeCloseTo(0.5);
         await songEnds();
         expect(player().currentMedia?.id).toBe('2');
         expect(player().isPlaying).toBe(true);
@@ -284,7 +284,6 @@ describe('the sleep timer running out between two songs, through the real player
         expect(paused).toBe(true);
         expect(player().isPlaying).toBe(false);
         expect(sleep().sleepTimer).toMatchObject({ kind: 'duration', minutes: 15 });
-        expect(sleep().stopping).toBe(false);
 
         act(() => player().togglePlayPause());
         expect(volumesAtPlay.at(-1)).toBe(1);
@@ -312,13 +311,19 @@ describe('the sleep timer running out between two songs, through the real player
         expect(player().isPlaying).toBe(true);
     });
 
-    it('lets go of the stop when the profile is left', async () => {
+    it('keeps the stop through a profile switch, since the player plays on, until Play', async () => {
         await timeRunsOutBetweenSongs();
         await loads();
         expect(paused).toBe(true);
 
-        act(() => announceProfileLeft());
+        act(() => { window.dispatchEvent(new StorageEvent('storage', { key: null })); });
+        await loads();
+        expect(paused).toBe(true);
+        expect(element().muted).toBe(true);
+
+        act(() => player().togglePlayPause());
         expect(element().volume).toBe(1);
+        expect(element().muted).toBe(false);
         await loads();
         expect(paused).toBe(false);
     });

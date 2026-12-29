@@ -1,19 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MainLayout, { type NavItem } from './MainLayout';
 import { serverVault } from '../utils/serverVault';
 import { StorageKeys } from '../utils/storageKeys';
 import { clearApiClientCache } from '../api/client';
-import { onProfileLeft } from '../utils/profileSessionEvents';
 
 const mocks = vi.hoisted(() => ({
     getNavPrefs: vi.fn(),
     saveNavPrefs: vi.fn(),
     getPlaybackSettings: vi.fn(),
     playbackCapabilities: vi.fn(),
-    signalR: new Map<string, (id: string) => Promise<void>>(),
 }));
 
 vi.mock('../api/Users/profileDeviceSettingsService', () => ({
@@ -24,10 +22,7 @@ vi.mock('../api/Auth/authService', () => ({ authService: { logout: vi.fn() } }))
 vi.mock('../api/Streaming/streamingService', () => ({ streamingService: { measureConnection: () => Promise.resolve() } }));
 vi.mock('../api/Users/deviceService', () => ({ deviceService: { updateCapabilities: () => Promise.resolve() } }));
 vi.mock('../utils/desktopCapabilities', () => ({ playbackCapabilities: mocks.playbackCapabilities }));
-vi.mock('../hooks/useSignalREvent', () => ({
-    useSignalREvent: (name: string, handler: (id: string) => Promise<void>) => { mocks.signalR.set(name, handler); },
-    disconnectSignalR: () => { },
-}));
+vi.mock('../hooks/useSignalREvent', () => ({ useSignalREvent: () => { }, disconnectSignalR: () => { } }));
 vi.mock('../hooks/useScrollRestoration', () => ({ useScrollRestoration: () => () => { } }));
 vi.mock('../hooks/useFeatureFlags', () => ({
     useFeatureFlags: () => ({ discover: true, forYou: true, releaseCalendar: true, liveTv: true, dvr: true, internetRadio: true, podcasts: true }),
@@ -47,9 +42,7 @@ vi.mock('../components/Desktop/MpvMissingBanner', () => ({ default: () => null }
 vi.mock('../components/Layout/ServerManagerModal', () => ({ default: () => null }));
 vi.mock('../components/Layout/PhoneNavDrawer', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('../components/Media/ItemMenu/MediaItemMenuProvider', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
-vi.mock('./parts/MainLayoutUserMenu', () => ({
-    default: ({ onSwitchProfile }: { onSwitchProfile: () => void }) => <button type="button" onClick={onSwitchProfile}>Switch profile</button>,
-}));
+vi.mock('./parts/MainLayoutUserMenu', () => ({ default: () => null }));
 vi.mock('./parts/MainLayoutSidebar', () => ({
     default: ({ navItems, onTogglePin, collapsed, pin }: { navItems: NavItem[]; onTogglePin: (id: string, serverId?: string) => void; collapsed: boolean; pin?: { pinned: boolean; onToggle: () => void } }) => (
         <nav data-collapsed={String(collapsed)}>
@@ -232,51 +225,5 @@ describe('MainLayout sidebar folding', () => {
 
         expect(sidebar()).toHaveAttribute('data-collapsed', 'true');
         expect(localStorage.getItem(StorageKeys.sidebarPinned)).toBe('false');
-    });
-});
-
-describe('MainLayout leaving the profile', () => {
-    let stop = () => { };
-    afterEach(() => stop());
-
-    const listen = () => {
-        const left = vi.fn();
-        stop = onProfileLeft(left);
-        return left;
-    };
-
-    it('tells the player when the profile is switched', async () => {
-        const left = listen();
-        renderAt('/');
-
-        fireEvent.click(await screen.findByRole('button', { name: 'Switch profile' }));
-
-        expect(left).toHaveBeenCalledTimes(1);
-        expect(localStorage.getItem(StorageKeys.profileToken)).toBeNull();
-    });
-
-    it("tells the player when an admin changes this profile's access", async () => {
-        const left = listen();
-        renderAt('/');
-        await screen.findByRole('button', { name: 'Switch profile' });
-
-        const handler = mocks.signalR.get('ProfileAccessUpdated');
-        if (!handler) throw new Error('no ProfileAccessUpdated handler');
-        await act(() => handler('PROFILE-1'));
-
-        expect(left).toHaveBeenCalledTimes(1);
-    });
-
-    it("tells the player when an admin changes this account's access", async () => {
-        localStorage.setItem(StorageKeys.userId, 'user-1');
-        const left = listen();
-        renderAt('/');
-        await screen.findByRole('button', { name: 'Switch profile' });
-
-        const handler = mocks.signalR.get('UserAccessUpdated');
-        if (!handler) throw new Error('no UserAccessUpdated handler');
-        await act(() => handler('USER-1'));
-
-        expect(left).toHaveBeenCalledTimes(1);
     });
 });

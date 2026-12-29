@@ -5,7 +5,6 @@ import PlayerKeyIndicator from '../Controls/PlayerKeyIndicator';
 import { useElementHeight } from '../useElementHeight';
 import { useSleepTimer } from '../../../contexts/useSleepTimer';
 import { SleepTimerChip } from './SleepTimerChip';
-import type { SleepTimerUnit } from './sleepTimerLabels';
 
 // The player's keys on an audio screen. Space plays and pauses; Shift with
 // Left/Right seeks and Shift with Up/Down changes the volume, because the plain
@@ -29,18 +28,17 @@ const titleStyle: CSSProperties = { color: 'var(--vora-text-muted)' };
 
 interface HeaderTitleWithSleepTimerProps {
     label: string;
-    unit: SleepTimerUnit;
     onOpen: () => void;
 }
 
-function HeaderTitleWithSleepTimer({ label, unit, onOpen }: HeaderTitleWithSleepTimerProps) {
+function HeaderTitleWithSleepTimer({ label, onOpen }: HeaderTitleWithSleepTimerProps) {
     const { sleepTimer } = useSleepTimer();
     return (
         <div className="flex min-w-0 items-center justify-center gap-3">
             <div className={`min-w-0 ${titleClass}${sleepTimer ? ' max-md:hidden' : ''}`} style={titleStyle}>
                 {label}
             </div>
-            <SleepTimerChip unit={unit} onOpen={onOpen} />
+            <SleepTimerChip onOpen={onOpen} />
         </div>
     );
 }
@@ -63,7 +61,6 @@ interface NowPlayingShellProps {
     initialFocusRef?: RefObject<HTMLElement | null>;
     playerKeys?: NowPlayingKeys;
     onOpenSleepTimer?: () => void;
-    sleepTimerUnit?: SleepTimerUnit;
 }
 
 export function NowPlayingShell({
@@ -79,7 +76,6 @@ export function NowPlayingShell({
     initialFocusRef,
     playerKeys,
     onOpenSleepTimer,
-    sleepTimerUnit = 'track',
 }: NowPlayingShellProps) {
     const screenRef = useRef<HTMLDivElement>(null);
     const [controlsRef, controlsHeight] = useElementHeight<HTMLDivElement>();
@@ -132,7 +128,7 @@ export function NowPlayingShell({
             </div>
 
             <header
-                className="relative z-20 grid shrink-0 grid-cols-3 items-center px-6 py-4 vora-glass max-md:px-3 max-md:py-3"
+                className="relative z-20 grid shrink-0 grid-cols-3 items-center px-6 py-4 vora-glass max-md:grid-cols-[1fr_auto_1fr] max-md:px-3 max-md:py-3"
                 style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
             >
                 <div className="flex justify-start">
@@ -147,7 +143,7 @@ export function NowPlayingShell({
                     </button>
                 </div>
                 {onOpenSleepTimer ? (
-                    <HeaderTitleWithSleepTimer label={label} unit={sleepTimerUnit} onOpen={onOpenSleepTimer} />
+                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} />
                 ) : (
                     <div className={titleClass} style={titleStyle}>
                         {label}

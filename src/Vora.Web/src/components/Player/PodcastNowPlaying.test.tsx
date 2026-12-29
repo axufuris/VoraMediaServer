@@ -11,7 +11,7 @@ const visibleText = (element: HTMLElement) => Array.from(element.childNodes)
     .map(node => node.textContent)
     .join('');
 
-const noSleepTimer: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const episode: PlayableMedia = {
     id: 'sodder',
@@ -221,7 +221,7 @@ describe('podcast now playing', () => {
         expect(props.onVolumeChange).toHaveBeenCalledWith(0.75);
     });
 
-    it('opens an Audio panel with the sleep timer, lighting the last pick and offering the end of the episode', () => {
+    it('opens an Audio panel with the sleep timer, lighting the last pick and offering End of current track as the other apps do', () => {
         const startSleepTimer = vi.fn();
         renderPodcast({}, { ...noSleepTimer, lastMinutes: 60, startSleepTimer });
         expect(screen.queryByRole('group', { name: 'Sleep timer' })).toBeNull();
@@ -232,12 +232,13 @@ describe('podcast now playing', () => {
         expect(panel).not.toBeNull();
         const picker = screen.getByRole('group', { name: 'Sleep timer' });
         const buttons = within(picker).getAllByRole('button');
-        expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current episode']);
+        expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current track']);
         expect(buttons.filter(button => button.dataset.active === 'true').map(visibleText)).toEqual(['60m']);
+        expect(within(picker).getByRole('button', { name: '60 minutes, last used' })).toHaveFocus();
         expect(within(picker).getByRole('button', { name: '60 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
 
         fireEvent.click(within(picker).getByRole('button', { name: '15 minutes' }));
-        fireEvent.click(within(picker).getByRole('button', { name: 'End of current episode' }));
+        fireEvent.click(within(picker).getByRole('button', { name: 'End of current track' }));
         expect(startSleepTimer.mock.calls).toEqual([[15], ['endOfTrack']]);
     });
 
@@ -261,11 +262,12 @@ describe('podcast now playing', () => {
         }
     });
 
-    it('reads End of episode when it stops after this episode', () => {
+    it('reads End of track and After current track, the words the other apps use on a podcast too', () => {
         renderPodcast({}, { ...noSleepTimer, sleepTimer: { kind: 'endOfTrack' } });
 
-        fireEvent.click(screen.getByRole('button', { name: 'End of episode' }));
-        expect(screen.getByText('After current episode')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'End of track' }));
+        expect(screen.getByText('After current track')).toBeInTheDocument();
+        expect(screen.queryByText(/episode/)).toBeNull();
     });
 
     it('lets a D-pad reach the sleep timer chip and the Cancel button', () => {

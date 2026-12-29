@@ -145,16 +145,6 @@ describe('useMediaSession', () => {
         expect(c.previousTrack).toHaveBeenCalledTimes(1);
     });
 
-    it('lets a Play from the lock screen take back a song the sleep timer is waiting to stop', () => {
-        const c = controls({ takeBackPlayback: vi.fn() });
-        renderHook(() => useMediaSession(c));
-
-        press('play');
-
-        expect(c.takeBackPlayback).toHaveBeenCalledTimes(1);
-        expect(c.togglePlayPause).not.toHaveBeenCalled();
-    });
-
     it('offers no Next on the last song of a queue that does not repeat', () => {
         renderHook(() => useMediaSession(controls({ canGoNext: false })));
 

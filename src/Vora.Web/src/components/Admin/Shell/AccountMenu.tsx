@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { serverVault } from '../../../utils/serverVault';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { disconnectSignalR } from '../../../hooks/useSignalREvent';
-import { announceProfileLeft } from '../../../utils/profileSessionEvents';
 
 export default function AccountMenu() {
     const navigate = useNavigate();
@@ -28,7 +27,6 @@ export default function AccountMenu() {
         serverVault.clearVault();
         localStorage.removeItem(StorageKeys.profileToken);
         disconnectSignalR();
-        announceProfileLeft();
         navigate('/');
         window.location.reload();
     };

@@ -37,7 +37,6 @@ import type { FeatureFlagsVM } from '../api/System/featureFlagsService';
 import { moveShownNavItem } from '../utils/navOrder';
 import MediaItemMenuProvider from '../components/Media/ItemMenu/MediaItemMenuProvider';
 import { SidebarItemsContext } from './sidebarItems';
-import { announceProfileLeft } from '../utils/profileSessionEvents';
 
 const isNavItemEnabled = (item: NavItem, flags: FeatureFlagsVM): boolean => {
     if (item.type !== 'system') return true;
@@ -158,7 +157,6 @@ export default function MainLayout() {
         if (currentUserId && updatedUserId.toLowerCase() === currentUserId.toLowerCase()) {
             await dialog.alert("Your account permissions have been updated by an administrator. Please re-select your profile to apply the changes.");
             localStorage.removeItem('profile_token');
-            announceProfileLeft();
             navigate('/profiles', { state: { manualSwitch: true } });
         }
     }, [currentUserId, navigate, dialog]));
@@ -167,7 +165,6 @@ export default function MainLayout() {
         if (activeProfileId && updatedProfileId.toLowerCase() === activeProfileId.toLowerCase()) {
             await dialog.alert("Your profile permissions have been updated by an administrator. Please re-select your profile to apply the changes.");
             localStorage.removeItem('profile_token');
-            announceProfileLeft();
             navigate('/profiles', { state: { manualSwitch: true } });
         }
     }, [activeProfileId, navigate, dialog]));
@@ -340,7 +337,6 @@ export default function MainLayout() {
     const handleSwitchProfile = () => {
         localStorage.removeItem('profile_token');
         localStorage.removeItem('auto_login_profile_id');
-        announceProfileLeft();
         // Tear down the shared SignalR connection — otherwise it keeps the
         // outgoing profile's token and fires events for the wrong identity
         // until the next full page reload.

@@ -98,7 +98,7 @@ const player = (overrides: Partial<PlayerContextType> = {}): PlayerContextType =
     ...overrides,
 });
 
-const noSleepTimer: SleepTimerContextType = { sleepTimer: null, stopping: false, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
+const noSleepTimer: SleepTimerContextType = { sleepTimer: null, lastMinutes: 30, startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn() };
 
 const screenWith = (value: PlayerContextType, sleep: SleepTimerContextType = noSleepTimer) => (
     <MemoryRouter>
@@ -270,10 +270,10 @@ describe('music now playing', () => {
         expect(pill).toHaveFocus();
     });
 
-    it('starts a sleep timer from the audio settings, with the last pick lit', () => {
+    it('starts a sleep timer from the audio settings, with the last pick lit and focused', () => {
         getTrackLyrics.mockResolvedValue(null);
         const startSleepTimer = vi.fn();
-        renderScreen(player(), { sleepTimer: null, stopping: false, lastMinutes: 45, startSleepTimer, cancelSleepTimer: vi.fn() });
+        renderScreen(player(), { sleepTimer: null, lastMinutes: 45, startSleepTimer, cancelSleepTimer: vi.fn() });
         expect(screen.queryByRole('button', { name: /Sleep in/ })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
 
@@ -284,6 +284,7 @@ describe('music now playing', () => {
         expect(buttons.map(visibleText)).toEqual(['5m', '15m', '30m', '45m', '60m', '90m', 'End of current track']);
         expect(buttons.filter(button => button.dataset.active === 'true').map(visibleText)).toEqual(['45m']);
         expect(within(picker).getByRole('button', { name: '45 minutes, last used' })).toBe(buttons.find(button => button.dataset.active === 'true'));
+        expect(within(picker).getByRole('button', { name: '45 minutes, last used' })).toHaveFocus();
         expect(buttons.every(button => button.classList.contains('vora-focus-fill'))).toBe(true);
 
         fireEvent.click(within(picker).getByRole('button', { name: '30 minutes' }));
@@ -297,7 +298,6 @@ describe('music now playing', () => {
 
         const running = (cancelSleepTimer = vi.fn()): SleepTimerContextType => ({
             sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() + 11.5 * 60_000 },
-            stopping: false,
             lastMinutes: 30,
             startSleepTimer: vi.fn(),
             cancelSleepTimer,
@@ -342,27 +342,30 @@ describe('music now playing', () => {
             expect(within(screen.getByRole('group', { name: 'Sleep timer' })).getByText('After current track')).toBeInTheDocument();
         });
 
-        it('keeps only the moon and the time on a phone, the words left for screen readers', () => {
+        it('keeps its words on a phone, as the other apps do', () => {
             getTrackLyrics.mockResolvedValue(null);
             const { rerender } = renderScreen(player(), running());
 
             const chip = screen.getByRole('button', { name: 'Sleep in 11:30' });
-            expect(within(chip).getByText('Sleep in')).toHaveClass('max-md:sr-only');
-            expect(within(chip).getByText('11:30')).not.toHaveClass('max-md:sr-only');
+            expect(visibleText(chip)).toBe('Sleep in 11:30');
+            expect(chip.querySelector('.max-md\\:sr-only')).toBeNull();
             expect(chip).toHaveClass('min-w-0', 'max-w-full', 'overflow-hidden');
+            expect(chip.closest('header')).toHaveClass('grid-cols-3', 'max-md:grid-cols-[1fr_auto_1fr]');
 
             rerender(screenWith(player(), { ...running(), sleepTimer: { kind: 'endOfTrack' } }));
-            expect(within(screen.getByRole('button', { name: 'End of track' })).getByText('End of track')).toHaveClass('max-md:sr-only');
+            const endOfTrack = screen.getByRole('button', { name: 'End of track' });
+            expect(visibleText(endOfTrack)).toBe('End of track');
+            expect(endOfTrack.querySelector('.max-md\\:sr-only')).toBeNull();
         });
 
-        it('reads Stopping… once the time is up, never Sleep in 0:00', () => {
+        it('reads Sleep in 0:00 through the fade, as the other apps do', () => {
             getTrackLyrics.mockResolvedValue(null);
-            renderScreen(player(), { ...running(), sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() }, stopping: true });
+            renderScreen(player(), { ...running(), sleepTimer: { kind: 'duration', minutes: 30, endsAt: Date.now() - 4000 } });
 
-            const chip = screen.getByRole('button', { name: 'Stopping…' });
-            expect(chip).not.toHaveTextContent('0:00');
+            const chip = screen.getByRole('button', { name: 'Sleep in 0:00' });
+            expect(chip).not.toHaveTextContent('Stopping');
             fireEvent.click(chip);
-            expect(within(screen.getByRole('group', { name: 'Sleep timer' })).getByText('Stopping…')).toBeInTheDocument();
+            expect(within(screen.getByRole('group', { name: 'Sleep timer' })).getByText('Sleep in 0:00')).toBeInTheDocument();
         });
     });
 

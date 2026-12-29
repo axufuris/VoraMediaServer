@@ -21,7 +21,6 @@ export interface MediaSessionControls {
     skipBackward: (seconds: number) => void;
     nextTrack: () => void;
     previousTrack: () => void;
-    takeBackPlayback?: () => void;
 }
 
 const HANDLED_ACTIONS: readonly MediaSessionAction[] = [
@@ -92,10 +91,7 @@ export function useMediaSession(controls: MediaSessionControls) {
         const session = mediaSession();
         if (!session || !contextType) return;
 
-        setHandler(session, 'play', () => {
-            latest.current.takeBackPlayback?.();
-            if (!latest.current.isPlaying) latest.current.togglePlayPause();
-        });
+        setHandler(session, 'play', () => { if (!latest.current.isPlaying) latest.current.togglePlayPause(); });
         setHandler(session, 'pause', () => { if (latest.current.isPlaying) latest.current.togglePlayPause(); });
         setHandler(session, 'stop', () => { if (latest.current.isPlaying) latest.current.togglePlayPause(); });
 
