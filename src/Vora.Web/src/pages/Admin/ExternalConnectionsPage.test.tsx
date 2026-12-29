@@ -68,14 +68,16 @@ describe('ExternalConnectionsPage', () => {
 
     afterEach(cleanup);
 
-    it('is one page with a Request Servers tab and a Webhooks tab', async () => {
+    it('is one page with Request Servers, Incoming Webhooks, Outgoing Webhooks and API Keys tabs', async () => {
         renderHub('/admin/external-connections/request-servers');
 
         expect(screen.getByRole('heading', { level: 1, name: 'External Connections' })).toBeInTheDocument();
         expect(screen.getByText(/The services Vora talks to/)).toBeInTheDocument();
         expect(tabButton('Request Servers')).toBeInTheDocument();
-        expect(tabButton('Webhooks')).toBeInTheDocument();
-        expect(screen.getAllByRole('button', { name: /^(Request Servers|Webhooks)$/ })).toHaveLength(2);
+        expect(tabButton('Incoming Webhooks')).toBeInTheDocument();
+        expect(tabButton('Outgoing Webhooks')).toBeInTheDocument();
+        expect(tabButton('API Keys')).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: /^(Request Servers|Incoming Webhooks|Outgoing Webhooks|API Keys)$/ })).toHaveLength(4);
         expect(await screen.findByText('Movies Radarr')).toBeInTheDocument();
     });
 
@@ -85,7 +87,7 @@ describe('ExternalConnectionsPage', () => {
         await waitFor(() => expect(location()).toBe('/admin/external-connections/request-servers'));
         expect(router.state.historyAction).toBe('REPLACE');
         expect(isActive('Request Servers')).toBe(true);
-        expect(isActive('Webhooks')).toBe(false);
+        expect(isActive('Incoming Webhooks')).toBe(false);
         expect(await screen.findByText('Movies Radarr')).toBeInTheDocument();
         expect(screen.queryByText(/These are incoming webhooks/)).not.toBeInTheDocument();
     });
@@ -103,7 +105,7 @@ describe('ExternalConnectionsPage', () => {
         renderHub('/admin/external-connections/webhooks');
 
         expect(await screen.findByText(/These are incoming webhooks/)).toBeInTheDocument();
-        expect(isActive('Webhooks')).toBe(true);
+        expect(isActive('Incoming Webhooks')).toBe(true);
         expect(isActive('Request Servers')).toBe(false);
         expect(screen.queryByText('Movies Radarr')).not.toBeInTheDocument();
         expect(await screen.findByRole('button', { name: /^Movies 4K/ })).toBeInTheDocument();
@@ -114,11 +116,11 @@ describe('ExternalConnectionsPage', () => {
         const router = renderHub('/admin/external-connections/request-servers');
         await screen.findByText('Movies Radarr');
 
-        fireEvent.click(tabButton('Webhooks'));
+        fireEvent.click(tabButton('Incoming Webhooks'));
 
         expect(location()).toBe('/admin/external-connections/webhooks');
         expect(await screen.findByText(/These are incoming webhooks/)).toBeInTheDocument();
-        expect(isActive('Webhooks')).toBe(true);
+        expect(isActive('Incoming Webhooks')).toBe(true);
         expect(router.state.historyAction).toBe('PUSH');
 
         fireEvent.click(tabButton('Request Servers'));
@@ -132,7 +134,7 @@ describe('ExternalConnectionsPage', () => {
     it('lets the Back button return to the tab that was open', async () => {
         const router = renderHub('/admin/external-connections/request-servers');
         await screen.findByText('Movies Radarr');
-        fireEvent.click(tabButton('Webhooks'));
+        fireEvent.click(tabButton('Incoming Webhooks'));
         await screen.findByText(/These are incoming webhooks/);
 
         await router.navigate(-1);
@@ -161,7 +163,7 @@ describe('ExternalConnectionsPage', () => {
             await screen.findByText('Movies Radarr');
             expect(mocks.getServers).toHaveBeenCalledWith('s1');
 
-            fireEvent.click(tabButton('Webhooks'));
+            fireEvent.click(tabButton('Incoming Webhooks'));
 
             expect(location()).toBe('/admin/server/s1/external-connections/webhooks');
             await screen.findByText(/These are incoming webhooks/);

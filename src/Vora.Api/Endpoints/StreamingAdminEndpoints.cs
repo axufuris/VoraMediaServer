@@ -1,6 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
-using Vora.Api.Hubs;
 using Vora.Application.Admin;
 using Vora.Application.Analysis;
 using Vora.Application.Maintenance;
@@ -63,28 +61,10 @@ public static class StreamingAdminEndpoints
 
     private static async Task<IResult> SendSessionCommandAsync(
         Guid sessionId,
-        IHubContext<VoraHub> hub,
-        IStreamRepository streamRepository,
+        IStreamCommandManager commands,
         [FromBody] StreamCommandRequest req)
     {
-        var session = await streamRepository.GetSessionAsync(sessionId);
-        if (session == null)
-        {
-            return Results.NotFound(new { Message = "Stream session not found." });
-        }
-
-        var payload = new
-        {
-            SessionId = sessionId.ToString(),
-            req.Command,
-            req.Message
-        };
-
-        var target = session.UserProfileId.HasValue
-            ? hub.Clients.Group(VoraHub.ProfileGroupName(session.UserProfileId.Value))
-            : hub.Clients.Group(VoraHub.UserGroupName(session.UserId));
-
-        await target.SendAsync("StreamCommandReceived", payload);
-        return Results.Ok();
+        var sent = await commands.SendAsync(sessionId, req.Command, req.Message);
+        return sent ? Results.Ok() : Results.NotFound(new { Message = "Stream session not found." });
     }
 }

@@ -69,6 +69,11 @@ public static class WebApplicationExtensions
             return app;
         }
 
+        app.Use((context, next) =>
+        {
+            context.RememberDirectAddress();
+            return next(context);
+        });
         app.UseForwardedHeaders(BuildForwardedHeadersOptions(config));
         return app;
     }
@@ -164,6 +169,8 @@ public static class WebApplicationExtensions
         app.MapStreamingEndpoints();
         app.MapSubtitleSearchEndpoints();
         app.MapStreamingAdminEndpoints();
+        app.MapPublicApiEndpoints();
+        app.MapIntegrationEndpoints();
         app.MapSyncEndpoints();
         app.MapTaskEndpoints();
         app.MapTemplateEndpoints();

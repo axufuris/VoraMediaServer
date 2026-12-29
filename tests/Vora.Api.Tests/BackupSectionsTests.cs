@@ -40,7 +40,7 @@ public class BackupSectionsTests : IClassFixture<VoraApiTestFactory>
         keys.Should().OnlyHaveUniqueItems();
         keys.Should().Contain(new[]
         {
-            "settings.webhooks", "library.collections", "users.playlists", "users.watchlists",
+            "settings.outgoing-webhooks", "library.collections", "users.playlists", "users.watchlists",
             "users.stations", "users.requests", "podcasts.shows", "podcasts.listening"
         });
     }

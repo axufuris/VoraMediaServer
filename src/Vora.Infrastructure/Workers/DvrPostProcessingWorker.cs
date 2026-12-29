@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Vora.Application.Integrations;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,9 +29,11 @@ public class DvrPostProcessingWorker : BackgroundService
     private readonly DvrEncodes _encodes;
     private readonly DvrConversions _conversions;
     private readonly ILogger<DvrPostProcessingWorker> _logger;
+    private readonly IOutgoingWebhookPublisher? _webhooks;
 
-    public DvrPostProcessingWorker(IServiceScopeFactory scopeFactory, IHardwareCapabilityService hardware, IEncodeSlots slots, DvrEncodes encodes, DvrConversions conversions, ILogger<DvrPostProcessingWorker> logger)
+    public DvrPostProcessingWorker(IServiceScopeFactory scopeFactory, IHardwareCapabilityService hardware, IEncodeSlots slots, DvrEncodes encodes, DvrConversions conversions, ILogger<DvrPostProcessingWorker> logger, IOutgoingWebhookPublisher? webhooks = null)
     {
+        _webhooks = webhooks;
         _scopeFactory = scopeFactory;
         _hardware = hardware;
         _slots = slots;
@@ -239,8 +242,9 @@ public class DvrPostProcessingWorker : BackgroundService
         string markersJson = await RunComskipAndGetMarkersAsync(session, newPath, repo, notifier, stop);
         stop.ThrowIfCancellationRequested();
 
-        await FinalizeSessionInDatabaseAsync(session.Id, newPath, markersJson, repo);
+        var finished = await FinalizeSessionInDatabaseAsync(session.Id, newPath, markersJson, repo);
         _logger.LogInformation($"[DVR Post-Processor] Successfully finished '{session.Title}'.");
+        if (finished != null) PublishRecordingFinished(finished);
     }
 
     private async Task<bool> TranscodeRecordingAsync(string inputPath, string outputPath, ServerSetting settings, HardwareAccelerator? encoder, DvrEncodes.Encode? encoding, CancellationToken stop)
@@ -411,7 +415,21 @@ public class DvrPostProcessingWorker : BackgroundService
         return JsonSerializer.Serialize(markers);
     }
 
-    private async Task FinalizeSessionInDatabaseAsync(Guid sessionId, string newPath, string markersJson, IIptvRepository repo)
+    private void PublishRecordingFinished(IptvRecordingSession session)
+    {
+        if (_webhooks == null || !_webhooks.Wants(OutgoingWebhookEvents.RecordingFinished)) return;
+        _webhooks.Publish(OutgoingWebhookEvents.RecordingFinished, new RecordingEventData(
+            session.Id,
+            session.Title,
+            session.EpisodeTitle,
+            session.SeasonNumber,
+            session.EpisodeNumber,
+            session.Schedule?.Channel?.Name,
+            session.StartTime,
+            session.EndTime));
+    }
+
+    private async Task<IptvRecordingSession?> FinalizeSessionInDatabaseAsync(Guid sessionId, string newPath, string markersJson, IIptvRepository repo)
     {
         var dbSession = await repo.GetSessionByIdAsync(sessionId);
         if (dbSession != null)
@@ -423,5 +441,6 @@ public class DvrPostProcessingWorker : BackgroundService
             dbSession.FileSizeBytes = fileInfo.Exists ? fileInfo.Length : 0;
             await repo.UpdateSessionAsync(dbSession);
         }
+        return dbSession;
     }
 }

@@ -29,6 +29,10 @@ Permissions are therefore fixed when a token is issued, and an admin edit makes 
 
 `accessSchedules` is data only: the server never checks it. The web client reads it in `MainLayout` and shows a locked screen outside the profile's windows. Android, Roku and tvOS edit schedules but do not enforce them.
 
+## API keys
+
+An API key (`docs/public-api.md`) is not a token: it is sent in `X-Api-Key`, only its SHA-256 is stored, and it is read only on `/api/v1` routes, through the `ApiKey` scheme (`ApiKeyAuthenticationHandler`). It carries the claims of the profile it acts as, built by the same `ProfileAccessClaims.For` as the profile token (so it can never see more than that profile), with `isAdmin` always `False`, plus `apiKeyId`, `apiKeyName` and one `apiScope` per scope. It has no `stamp`: it stops working when it is deleted, paused, replaced, expires, its profile is deleted or its account is turned off, each checked on every request. A password change, or anything else that moves the account's stamp, does not stop a key; pause, replace or delete it for that.
+
 ## Refresh and sign-out
 
 `POST /auth/refresh { refreshToken, profileId? }` is anonymous and reads `X-Vora-Device-Id`. It returns a new account token and a **new** refresh token in the same family with another 90 days. With a `profileId` it also returns `profileToken`, left empty for a PIN-protected profile (the client asks for the PIN and exchanges). It answers 401 for an unknown or expired token, and for every refusal below. Each refusal is logged at Information (Warning for a replay) with the account and device id, never a token.

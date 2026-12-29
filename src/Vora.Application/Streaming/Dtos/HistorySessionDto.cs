@@ -1,4 +1,6 @@
-﻿namespace Vora.Application.Streaming.Dtos;
+﻿using Vora.Application.Media;
+
+namespace Vora.Application.Streaming.Dtos;
 
 public class HistorySessionDto
 {
@@ -6,6 +8,7 @@ public class HistorySessionDto
     public string Date { get; set; } = string.Empty;
     public string UserName { get; set; } = string.Empty;
     public string? AccountName { get; set; }
+    public Guid? ProfileId { get; set; }
     public string IpAddress { get; set; } = string.Empty;
     public string? Location { get; set; }
     public string Platform { get; set; } = string.Empty;
@@ -17,6 +20,9 @@ public class HistorySessionDto
     public int? EpisodeNumber { get; set; }
     public int? EndEpisodeNumber { get; set; }
     public string MediaType { get; set; } = string.Empty;
+    public Guid MediaId { get; set; }
+    public MediaExternalIds Ids { get; set; } = new();
+    public MediaExternalIds? ShowIds { get; set; }
 
     public Guid LibraryId { get; set; }
     public string LibraryName { get; set; } = string.Empty;

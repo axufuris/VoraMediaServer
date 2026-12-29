@@ -98,7 +98,10 @@ public class PostgresExtraSessionTests(PostgresDatabase database) : IClassFixtur
 
         await using var db = database.NewContext();
         var repository = new StreamRepository(db);
+        var ended = await repository.EndDeadSessionsAsync();
         var nowPlaying = await repository.GetNowPlayingSessionsAsync(DateTime.UtcNow.AddMinutes(-1));
+
+        ended.Should().NotContain([silent.Id, playing.Id, movie.Id]);
 
         nowPlaying.Where(s => s.SessionId == playing.Id).Should().ContainSingle().Which.IsExtra.Should().BeTrue();
         nowPlaying.Where(s => s.SessionId == movie.Id).Should().ContainSingle().Which.IsExtra.Should().BeFalse();
@@ -129,5 +132,57 @@ public class PostgresExtraSessionTests(PostgresDatabase database) : IClassFixtur
 
         (await db.StreamSessions.AnyAsync(s => s.Id == trailer.Id, cancellationToken)).Should().BeFalse();
         (await db.StreamSessions.AsNoTracking().SingleAsync(s => s.Id == movie.Id, cancellationToken)).EndedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Ending_dead_sessions_returns_each_silent_title_once_and_never_a_trailer()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var world = new World();
+        var silentMovie = world.Play(world.Watched, null, null, DateTime.UtcNow.AddMinutes(-10));
+        var silentTrailer = world.Play(world.TrailerOnly, Guid.NewGuid(), null, DateTime.UtcNow.AddMinutes(-10));
+        var playing = world.Play(world.TrailerOnly, null, null);
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(world.Library, world.Account, world.Profile, world.Device, world.Watched, world.TrailerOnly, silentMovie, silentTrailer, playing);
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using var db = database.NewContext();
+        var repository = new StreamRepository(db);
+        var first = await repository.EndDeadSessionsAsync();
+        var second = await repository.EndDeadSessionsAsync();
+
+        first.Should().Contain(silentMovie.Id).And.NotContain([silentTrailer.Id, playing.Id]);
+        second.Should().NotContain(silentMovie.Id);
+        var ended = await db.StreamSessions.AsNoTracking().SingleAsync(s => s.Id == silentMovie.Id, cancellationToken);
+        ended.EndedAt.Should().BeCloseTo(silentMovie.LastPingAt, TimeSpan.FromMilliseconds(1));
+        (await db.StreamSessions.AsNoTracking().SingleAsync(s => s.Id == playing.Id, cancellationToken)).EndedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task History_keeps_plays_since_a_time_and_pages_by_offset()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var world = new World();
+        var old = world.Play(world.Watched, null, DateTime.UtcNow.AddDays(-3), DateTime.UtcNow.AddDays(-3));
+        var recent = world.Play(world.TrailerOnly, null, DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddHours(-1));
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(world.Library, world.Account, world.Profile, world.Device, world.Watched, world.TrailerOnly, old, recent);
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using var db = database.NewContext();
+        var repository = new StreamRepository(db);
+        var (since, sinceTotal) = await repository.GetGroupedHistoryAsync(new StreamHistoryQuery(1, 25, world.Tag, world.Profile.Id, TimeZoneInfo.Utc, [], [], Since: DateTime.UtcNow.AddDays(-1)));
+        var (secondPage, total) = await repository.GetGroupedHistoryAsync(new StreamHistoryQuery(1, 1, world.Tag, world.Profile.Id, TimeZoneInfo.Utc, [], [], Offset: 1));
+
+        since.Select(row => row.Title).Should().Equal(world.TrailerOnly.Title);
+        sinceTotal.Should().Be(1);
+        secondPage.Select(row => row.Title).Should().Equal(world.Watched.Title);
+        total.Should().Be(2);
     }
 }

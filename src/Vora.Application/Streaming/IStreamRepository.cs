@@ -10,6 +10,9 @@ namespace Vora.Application.Streaming;
 public interface IStreamRepository
 {
     Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync(DateTime cutoffTime);
+    Task<List<Guid>> EndDeadSessionsAsync();
+    Task<List<Guid>> GetActiveSessionIdsForDeviceAsync(Guid clientDeviceId);
+    Task<List<Vora.Application.Integrations.PlaybackFacts>> GetPlaybackFactsAsync(IReadOnlyCollection<Guid> sessionIds);
     Task<MediaStreamInfoDto?> GetMediaStreamInfoAsync(Guid mediaId);
     Task SaveVideoTrackGeometryAsync(IReadOnlyCollection<VideoTrackGeometry> tracks);
     Task<Guid> ResolvePlayableMediaIdAsync(Guid mediaId, Guid? profileId);
@@ -27,7 +30,7 @@ public interface IStreamRepository
     Task EndActiveExtraSessionsForDeviceAsync(Guid clientDeviceId);
     Task DeleteSessionAsync(Guid sessionId);
     Task UpdateSessionAsync(StreamSession session);
-    Task UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration);
+    Task<bool> UpdateUserMediaStateAsync(Guid profileId, Guid mediaItemId, double currentPosition, double mediaDuration);
     Task<MediaPart?> GetMediaPartForSessionAsync(Guid sessionId);
     Task<MediaExtra?> GetMediaExtraAsync(Guid extraId);
     Task<ExtraThumbnailSourceDto?> GetExtraThumbnailSourceAsync(Guid extraId);

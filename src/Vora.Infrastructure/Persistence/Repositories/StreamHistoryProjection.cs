@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Dtos;
 using Vora.Domain.Entities.Media;
@@ -10,12 +11,14 @@ internal static class StreamHistoryProjection
 {
     private static readonly TimeSpan DeadSessionThreshold = TimeSpan.FromMinutes(5);
 
-    public static async Task EndDeadSessionsAsync(VoraDbContext context)
+    public static async Task<List<Guid>> EndDeadSessionsAsync(VoraDbContext context)
     {
         var deadCutoff = DateTime.UtcNow.Subtract(DeadSessionThreshold);
         var dead = context.StreamSessions.Where(s => s.EndedAt == null && s.LastPingAt < deadCutoff);
         await dead.Where(s => s.ExtraId != null).ExecuteDeleteAsync();
-        await dead.ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, x => x.LastPingAt));
+        return await context.Database
+            .SqlQuery<Guid>($@"UPDATE ""StreamSessions"" SET ""EndedAt"" = ""LastPingAt"" WHERE ""EndedAt"" IS NULL AND ""ExtraId"" IS NULL AND ""LastPingAt"" < {deadCutoff} RETURNING ""Id"" AS ""Value""")
+            .ToListAsync();
     }
 
     public static async Task<(List<HistorySessionDto> Data, int Total)> LoadAsync(VoraDbContext context, StreamHistoryQuery query)
@@ -47,7 +50,7 @@ internal static class StreamHistoryProjection
             .ThenBy(g => g.MediaItemId)
             .ThenBy(g => g.ProfileId)
             .ThenBy(g => g.DeviceId)
-            .Skip((query.Page - 1) * query.PageSize)
+            .Skip(query.Skip)
             .Take(query.PageSize)
             .ToListAsync();
 
@@ -82,7 +85,8 @@ internal static class StreamHistoryProjection
                     ShowTitle = e.Season.TvShow.Title,
                     SeasonNumber = e.Season.SeasonNumber,
                     EpisodeNumber = e.EpisodeNumber,
-                    EndEpisodeNumber = e.EndEpisodeNumber
+                    EndEpisodeNumber = e.EndEpisodeNumber,
+                    ShowIds = new MediaExternalIds { TmdbId = e.Season.TvShow.TmdbId, TvdbId = e.Season.TvShow.TvdbId, ImdbId = e.Season.TvShow.ImdbId }
                 })
                 .ToDictionaryAsync(x => x.EpisodeId);
 
@@ -112,6 +116,12 @@ internal static class StreamHistoryProjection
         if (filter.ProfileId is { } profileId)
         {
             query = query.Where(s => s.UserProfileId == profileId);
+        }
+
+        if (filter.Since is { } since)
+        {
+            var from = since.ToUniversalTime();
+            query = query.Where(s => (s.EndedAt ?? s.LastPingAt) >= from);
         }
 
         if (filter.LibraryIds.Count > 0)
@@ -191,6 +201,7 @@ internal static class StreamHistoryProjection
         public int SeasonNumber { get; set; }
         public int EpisodeNumber { get; set; }
         public int? EndEpisodeNumber { get; set; }
+        public MediaExternalIds ShowIds { get; set; } = new();
     }
 
     private static HistorySessionDto BuildHistoryDto(List<StreamSession> sessions, IReadOnlyDictionary<Guid, EpisodeShowInfo> showInfo)
@@ -253,6 +264,7 @@ internal static class StreamHistoryProjection
             Date = session.StartedAt.ToString("o"),
             UserName = userName,
             AccountName = accountName,
+            ProfileId = session.UserProfileId,
             IpAddress = session.IpAddress ?? session.ClientDevice?.LastIpAddress ?? "Unknown",
             Location = NullIfBlank(session.IpAddress != null ? session.Location : session.ClientDevice?.Location),
             Platform = session.ClientDevice?.ClientName ?? "Unknown",
@@ -264,6 +276,9 @@ internal static class StreamHistoryProjection
             EpisodeNumber = episodeInfo?.EpisodeNumber,
             EndEpisodeNumber = episodeInfo?.EndEpisodeNumber,
             MediaType = session.MediaItem?.BelongsToATvShow() == true ? "TvShow" : "Movie",
+            MediaId = session.MediaItemId,
+            Ids = new MediaExternalIds { TmdbId = session.MediaItem?.TmdbId, TvdbId = session.MediaItem?.TvdbId, ImdbId = session.MediaItem?.ImdbId },
+            ShowIds = episodeInfo?.ShowIds,
             LibraryId = session.MediaItem?.LibraryId ?? Guid.Empty,
             LibraryName = libName,
 

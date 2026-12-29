@@ -17,7 +17,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
     {
         ["ServerSettings"] = "settings.server",
         ["PluginSettings"] = "settings.plugins",
-        ["WebhookConfigs"] = "settings.webhooks",
+        ["OutgoingWebhooks"] = "settings.outgoing-webhooks",
         ["ClientTemplateSchedules"] = "templates.client-schedules",
         ["EmailTemplates"] = "templates.email",
         ["OverlayTemplates"] = "templates.overlay",
@@ -106,6 +106,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["SystemMetrics"] = ServerLog,
         ["AdminNotifications"] = ServerLog,
         ["AuthRefreshTokens"] = Secret,
+        ["ApiKeys"] = Secret,
         ["RegistrationTickets"] = Secret,
         ["InvitationTickets"] = Secret,
         ["PasswordResetTickets"] = Secret,

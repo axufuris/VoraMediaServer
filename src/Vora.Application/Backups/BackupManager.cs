@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Backups.ViewModels;
 using Vora.Application.FileSystem;
+using Vora.Application.Integrations;
 using Vora.Application.Libraries;
 using Vora.Application.Watchers;
 
@@ -19,6 +20,7 @@ public sealed class BackupManagerOptions
 public sealed class BackupManager : IBackupManager
 {
     public const string LibraryDefinitionsKey = "library.definitions";
+    public const string OutgoingWebhooksKey = "settings.outgoing-webhooks";
 
     private const string FilePrefix = "vora-backup-";
     private const string Extension = ".zip";
@@ -445,6 +447,10 @@ public sealed class BackupManager : IBackupManager
             {
                 var watchers = scope.ServiceProvider.GetService<IFolderWatcherService>();
                 if (watchers != null) await watchers.RestartAllWatchersAsync();
+            }
+            if (selected.Any(s => s.Key == OutgoingWebhooksKey))
+            {
+                scope.ServiceProvider.GetService<IOutgoingWebhookPublisher>()?.WebhooksChanged();
             }
             var notifier = scope.ServiceProvider.GetService<IClientNotifier>();
             if (notifier != null)
