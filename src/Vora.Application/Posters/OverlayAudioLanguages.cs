@@ -1,3 +1,4 @@
+using Vora.Application.Streaming;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins;
 
@@ -16,27 +17,65 @@ public static class OverlayAudioLanguages
         "und", "undetermined", "unknown", "zxx", "mis", "mul",
     };
 
-    public static bool HasMultiple(IEnumerable<MediaAudioTrack> tracks)
-    {
-        string? first = null;
-        foreach (var track in tracks)
-        {
-            var language = MetadataLanguageCodes.Normalize(track.Language);
-            if (language is null || Unknown.Contains(language))
-            {
-                continue;
-            }
+    public const int SpecialsSeasonNumber = 0;
 
-            if (first is null)
-            {
-                first = language;
-            }
-            else if (!string.Equals(first, language, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+    public const string ElementType = "multi_audio";
+    public const string ShowCanvas = "TvShow";
+    public const string SeasonCanvas = "Season";
+
+    public static bool IsRegularSeason(int seasonNumber) => seasonNumber != SpecialsSeasonNumber;
+
+    public static bool HasMultiple(IEnumerable<MediaAudioTrack> tracks) =>
+        Spoken(tracks.Select(t => (t.Language, t.Title))).Count >= 2;
+
+    public static HashSet<string> Spoken(IEnumerable<(string? Language, string? Title)> tracks)
+    {
+        var spoken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (trackLanguage, title) in tracks)
+        {
+            if (PlaybackWish.IsCommentary(title)) continue;
+
+            var language = MetadataLanguageCodes.Normalize(trackLanguage);
+            if (language is not null && !Unknown.Contains(language)) spoken.Add(language);
         }
 
-        return false;
+        return spoken;
+    }
+
+    public static bool SeasonHasMultiple(IEnumerable<HashSet<string>> episodeLanguages)
+    {
+        var checkedEpisodes = episodeLanguages.Where(languages => languages.Count > 0).ToList();
+        return checkedEpisodes.Count > 0 && checkedEpisodes.All(languages => languages.Count >= 2);
+    }
+
+    public static SeriesMultiAudio Series(IEnumerable<SeriesAudioTrack> tracks)
+    {
+        var qualifying = tracks
+            .GroupBy(t => (t.SeasonId, t.SeasonNumber))
+            .Where(season => SeasonHasMultiple(season
+                .GroupBy(t => t.EpisodeId)
+                .Select(episode => Spoken(episode.Select(t => (t.Language, t.Title))))))
+            .Select(season => season.Key)
+            .ToList();
+
+        return new SeriesMultiAudio(
+            qualifying.Select(season => season.SeasonId).ToHashSet(),
+            qualifying.Any(season => IsRegularSeason(season.SeasonNumber)));
     }
 }
+
+public sealed record SeriesAudioTrack(Guid SeasonId, int SeasonNumber, Guid EpisodeId, string? Language, string? Title);
+
+public sealed record SeriesMultiAudio(IReadOnlySet<Guid> Seasons, bool Show)
+{
+    public List<Guid> PostersThatDiffer(SeriesMultiAudio other, Guid showId)
+    {
+        var posters = Seasons.Where(id => !other.Seasons.Contains(id))
+            .Concat(other.Seasons.Where(id => !Seasons.Contains(id)))
+            .ToList();
+        if (Show != other.Show) posters.Add(showId);
+        return posters;
+    }
+}
+
+public sealed record SeriesPoster(Guid Id, Guid LibraryId, bool IsShow);

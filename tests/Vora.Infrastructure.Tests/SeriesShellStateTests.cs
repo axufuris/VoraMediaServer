@@ -81,7 +81,7 @@ public class SeriesShellStateTests
         lib.Episode(season, 8, path);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).MarkMediaMissingByFilePathAsync(path);
+        await Repo(db).MarkMediaMissingByFilePathAsync(path, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().NotBeNull();
@@ -100,7 +100,7 @@ public class SeriesShellStateTests
         lib.Episode(season, 8, MissingPath("S03E08.mkv"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).MarkMediaMissingByFilePathAsync(path);
+        await Repo(db).MarkMediaMissingByFilePathAsync(path, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().BeNull();
@@ -120,7 +120,7 @@ public class SeriesShellStateTests
         lib.Episode(seasonThree, 8, path);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).MarkMediaMissingByFilePathAsync(path);
+        await Repo(db).MarkMediaMissingByFilePathAsync(path, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, seasonThree, show);
         seasonMissing.Should().NotBeNull();
@@ -139,7 +139,7 @@ public class SeriesShellStateTests
         var episode = lib.Episode(season, 8, MissingPath("S03E08.mkv"), missingSince: Today);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).RestoreMissingMediaAsync(episode.Id);
+        await Repo(db).RestoreMissingMediaAsync(episode.Id, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().BeNull();
@@ -155,7 +155,7 @@ public class SeriesShellStateTests
         show.MissingSince = Today;
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).RestoreMissingMediaAsync(show.Id);
+        await Repo(db).RestoreMissingMediaAsync(show.Id, NoSeriesCanvases.Instance);
 
         db.ChangeTracker.Clear();
         (await db.Set<TvShow>().AsNoTracking().SingleAsync(t => t.Id == show.Id, TestContext.Current.CancellationToken)).MissingSince.Should().Be(Today);
@@ -171,7 +171,7 @@ public class SeriesShellStateTests
         var episode = lib.Episode(season, 8, MissingPath("S03E08.mkv"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo(db).DeleteMediaItemAsync(episode.Id);
+        await Repo(db).DeleteMediaItemAsync(episode.Id, NoSeriesCanvases.Instance);
 
         var (seasonMissing, showMissing) = await MissingSinceAsync(db, season, show);
         seasonMissing.Should().NotBeNull();
@@ -234,28 +234,6 @@ public class SeriesShellStateTests
     }
 
     [Fact]
-    public async Task After_a_merge_a_trashed_keeper_episode_that_now_has_a_file_is_revived()
-    {
-        using var db = NewContext();
-        var lib = NewLibrary(db);
-        var show = lib.Show("The Walking Dead: Dead City");
-        var season = lib.Season(show, 3);
-        season.MissingSince = Today;
-        show.MissingSince = Today;
-        var keeperEpisode = lib.Episode(season, 8, MissingPath("unused.mkv"), missingSince: Today, addedAt: Today);
-        keeperEpisode.MediaParts.Add(new MediaPart { Id = Guid.NewGuid(), FilePath = MissingPath("moved-in.mkv"), MediaItemId = keeperEpisode.Id });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        await Repo(db).RefreshShowStateAsync(show.Id);
-
-        db.ChangeTracker.Clear();
-        (await db.Set<Episode>().AsNoTracking().SingleAsync(e => e.Id == keeperEpisode.Id, TestContext.Current.CancellationToken)).MissingSince.Should().BeNull();
-        var refreshedSeason = await db.Set<Season>().AsNoTracking().SingleAsync(s => s.Id == season.Id, TestContext.Current.CancellationToken);
-        refreshedSeason.MissingSince.Should().BeNull();
-        refreshedSeason.LastContentAddedAt.Should().Be(Today);
-    }
-
-    [Fact]
     public async Task Trash_lists_the_episodes_but_not_the_shells_around_them()
     {
         using var db = NewContext();
@@ -306,7 +284,7 @@ public class SeriesShellStateTests
 
         (await repo.GetEmptyTrashedSeasonIdsAsync()).Should().Equal(season.Id);
 
-        await repo.DeleteMediaItemAsync(season.Id);
+        await repo.DeleteMediaItemAsync(season.Id, NoSeriesCanvases.Instance);
 
         (await repo.GetEmptyTrashedShowIdsAsync()).Should().Equal(show.Id);
     }

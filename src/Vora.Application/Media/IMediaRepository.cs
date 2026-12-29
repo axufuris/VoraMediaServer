@@ -2,6 +2,7 @@
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
@@ -77,6 +78,9 @@ public interface IMediaRepository
     Task<MediaItem?> GetForVideosSyncAsync(Guid id);
     Task<IReadOnlyList<Guid>> GetLinkedVideoOwnerIdsAsync(Guid libraryId);
     Task<List<MediaItem>> GetShowChildrenForMetadataResetAsync(Guid tvShowId);
+    Task<List<Episode>> GetEpisodesForMatchResetAsync(Guid tvShowId);
+    Task RemoveLookedUpLinksAsync(IReadOnlyCollection<MediaItem> items);
+    Task RemoveOnlineMarkersAsync(IReadOnlyCollection<Guid> mediaItemIds);
     Task<IEnumerable<Guid>> GetMediaIdsMissingMetadataAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetMediaIdsMissingArtworkAsync(Guid libraryId);
     Task<IEnumerable<Guid>> GetEnrichableMediaIdsAsync(Guid libraryId, DateTime? fullyRefreshedBefore = null, DateTime? ratingsCheckedBefore = null);
@@ -86,7 +90,7 @@ public interface IMediaRepository
     Task<MediaItem?> GetForRatingsRefreshAsync(Guid id);
     Task<List<Guid>> GetMediaIdsMissingTvdbIdAsync();
     Task<MediaItem?> GetForBasicUpdateAsync(Guid id);
-    Task SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles);
+    Task<IReadOnlyList<Guid>> SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles, SeriesCanvases canvases);
     Task SyncExternalSubtitleTracksAsync(Guid mediaPartId, List<MediaSubtitleTrack> incomingExternal);
     Task ReplaceMarkersAsync(Guid mediaItemId, IEnumerable<MediaItemMarker> markers, bool markAnalyzed = true);
     Task<OnlineMarkerTargetDto?> GetOnlineMarkerTargetAsync(Guid mediaItemId);
@@ -129,17 +133,17 @@ public interface IMediaRepository
     Task AddMediaExtraAsync(MediaExtra extra);
     Task<List<string>> GetTvShowExtraFilePathsAsync(Guid libraryId);
     Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile);
-    Task DeleteMediaByFilePathAsync(string filePath);
-    Task<Guid?> MarkMediaMissingByFilePathAsync(string filePath);
-    Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId);
+    Task<RemovedPart> DeleteMediaByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
+    Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
+    Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId, ISeriesMultiAudioCanvases canvases);
     Task<bool> AnyMediaUnderPathAsync(string folderPath);
-    Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath);
+    Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath, ISeriesMultiAudioCanvases canvases);
     Task<List<LocalExtraFile>> GetLocalExtraFilesAsync(Guid libraryId, Guid? titleId = null);
     Task<List<Guid>> RemoveExtraPartsAsync(IReadOnlyCollection<Guid> partIds);
     Task<List<TrashMediaItemVM>> GetMissingMediaAsync();
     Task<List<Guid>> GetExpiredMissingMediaIdsAsync(DateTime cutoffUtc);
-    Task RestoreMissingMediaAsync(Guid id);
-    Task DeleteMediaItemAsync(Guid id);
+    Task<Guid?> RestoreMissingMediaAsync(Guid id, ISeriesMultiAudioCanvases canvases);
+    Task<Guid?> DeleteMediaItemAsync(Guid id, ISeriesMultiAudioCanvases canvases);
     Task AddMediaPartAsync(MediaPart part);
     Task SyncItemEditionFromPartsAsync(Guid mediaItemId);
     Task AddMediaCastMembersAsync(IEnumerable<MediaCastMember> castMembers);
@@ -156,10 +160,15 @@ public interface IMediaRepository
     Task<string?> GetTmdbIdAsync(Guid mediaItemId);
     Task<Dictionary<string, Guid>> GetLibraryIdsByTmdbIdsAsync(IEnumerable<string> tmdbIds);
     Task<Dictionary<string, Vora.Application.Calendar.LibraryMatch>> GetLibraryMatchesByTmdbIdsAsync(IEnumerable<string> tmdbIds, MediaAccessFilter? access = null);
-    Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, DateTime maxTemplateUpdatedDate, int currentLayoutVersion);
+    Task<List<Vora.Application.Posters.PendingOverlay>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion);
+    Task ClearPlainOverlayStampsAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypesWithTemplates);
+    Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes);
+    Task<List<Guid>> GetVideoLibraryIdsAsync();
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);
     Task<HashSet<string>> GetReferencedOverlayFileNamesAsync();
+    Task<string[]> GetArtworkAddressesAsync(IReadOnlyCollection<Guid> mediaItemIds);
+    Task<int> ForgetOverlaysOfOtherTitlesAsync();
     Task<string?> GetParentContentRatingAsync(Guid mediaItemId);
 
     // The ratings an item's poster overlay draws; null for an unknown item. A
@@ -173,6 +182,13 @@ public interface IMediaRepository
     // Sends a show's already-overlaid seasons back to the overlay step, because
     // the show's ratings they may be drawing changed.
     Task MarkSeasonOverlaysStaleAsync(Guid showId);
+
+    Task<List<SeriesAudioTrack>> GetSeriesAudioTracksAsync(Guid showOrSeasonId);
+    Task<List<SeriesPoster>> GetSeriesPostersAwaitingOverlayAsync(Guid showId);
+    Task<Guid?> GetShowWithPostersAwaitingOverlayAsync(Guid mediaItemId, ISeriesMultiAudioCanvases canvases);
+    Task<bool> SetPosterOverlayAsync(PosterOverlayWrite write);
+    Task<bool> RevertPosterOverlayAsync(PosterOverlayRevert revert);
+    Task MarkOverlaysStaleAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypes);
 
     Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId);
     Task SetSeasonRatingsAsync(IReadOnlyCollection<StoredSeasonRatings> ratings);

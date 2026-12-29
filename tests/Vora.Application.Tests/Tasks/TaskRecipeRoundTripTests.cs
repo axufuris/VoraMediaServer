@@ -1,6 +1,7 @@
 using FluentAssertions.Execution;
 using Vora.Application.Analysis;
 using Vora.Application.Tasks;
+using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Tests.Tasks;
 
@@ -38,7 +39,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueScanNewMusicFile), q => q.QueueScanNewMusicFile(Library, "/media/music/song.flac")),
         new(nameof(ITaskQueueManager.QueueRereadChangedFiles), q => q.QueueRereadChangedFiles(Library, ["/media/movies/Heat (1995)/Heat.mkv", "/media/movies/Ronin (1998)/Ronin.mkv"])),
         new(nameof(ITaskQueueManager.QueueRefreshMediaItemMetadata), q => q.QueueRefreshMediaItemMetadata(Item, null, true, null)),
-        new(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem), q => q.QueueRefreshMatchedMediaItem(Item, Library, true)),
+        new(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem), q => q.QueueRefreshMatchedMediaItem(Item, Library, true, ExternalIdSet.From("1399", "tt0944947", "121361"), Other)),
         new(nameof(ITaskQueueManager.QueueLocalMetadataSync), q => q.QueueLocalMetadataSync(Library, "Movies", Since)),
         new(nameof(ITaskQueueManager.QueueRefreshLibraryVideos), q => q.QueueRefreshLibraryVideos(Library, "Movies")),
         new(nameof(ITaskQueueManager.QueueAnalyzeMediaItemContent), q => q.QueueAnalyzeMediaItemContent(Item, "Heat", true)),
@@ -55,6 +56,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueCollectionChronologySync), q => q.QueueCollectionChronologySync(Other, "Marvel", true)),
         new(nameof(ITaskQueueManager.QueueCollectionContentSync), q => q.QueueCollectionContentSync(Other, "Marvel")),
         new(nameof(ITaskQueueManager.QueueGeneratePosterOverlays), q => q.QueueGeneratePosterOverlays(Item)),
+        new(nameof(ITaskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio), q => q.QueueGenerateSeriesOverlaysAwaitingMultiAudio(Item)),
         new(nameof(ITaskQueueManager.QueueFullCollectionSync), q => q.QueueFullCollectionSync(Other, "Marvel", true, false)),
         new(nameof(ITaskQueueManager.QueueReevaluateCollectionOrder), q => q.QueueReevaluateCollectionOrder(Other)),
         new(nameof(ITaskQueueManager.QueueGenerateAiEmbeddings), q => q.QueueGenerateAiEmbeddings()),
@@ -117,6 +119,17 @@ public class TaskRecipeRoundTripTests
             actual.GetMethodInfo().Name.Should().Be(wanted.GetMethodInfo().Name, testCase.Method);
             actual.GetArguments().Should().BeEquivalentTo(wanted.GetArguments(), options => options.WithStrictOrdering(), testCase.Method);
         }
+    }
+
+    [Fact]
+    public void A_fix_match_saved_by_an_older_server_restores_as_a_plain_refresh()
+    {
+        var queue = Substitute.For<ITaskQueueManager>();
+
+        TaskRecipes.Restore(queue, TaskRecipe.FromJson(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem),
+            $$"""{"mediaItemId":"{{Item}}","libraryId":"{{Library}}","isTvShow":true}""")).Should().BeTrue();
+
+        queue.Received(1).QueueRefreshMatchedMediaItem(Item, Library, true, null, null);
     }
 
     [Fact]

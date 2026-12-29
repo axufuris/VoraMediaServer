@@ -85,6 +85,7 @@ public sealed class RecapDetectionEndToEndTests : IDisposable
 
         return new MediaAnalyzerManager(
             _media,
+            Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
             new FFmpegAnalyzerService(NullLogger<FFmpegAnalyzerService>.Instance),
             new MarkerAssembler(),
             new AudioIntroDetector(new AudioFingerprintComparer()),

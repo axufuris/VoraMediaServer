@@ -177,6 +177,11 @@ public class MetadataFetchService : IMetadataFetchService
 
     private static ExternalIdSet IdsOf(MediaItem item) => ExternalIdSet.From(item.TmdbId, item.ImdbId, item.TvdbId);
 
+    private static MetadataResult? FoundByTitleFor(MediaItem title, MetadataResult? found) =>
+        found == null || !HasFixedIdentity(title) || IdsOf(title).IsEmpty || LocalIdentity.SharesAnId(LocalIdentity.Ids(found), IdsOf(title))
+            ? found
+            : null;
+
     private static void AdoptIdentity(MediaItem item, LocalDocument local)
     {
         if (!item.CanBeMatchedToAProvider() || HasFixedIdentity(item)) return;
@@ -278,7 +283,7 @@ public class MetadataFetchService : IMetadataFetchService
             }
 
             var (movieQuery, movieYear) = MediaMatchIds.SearchTerms(searchTitle ?? movie.Title, searchYear ?? movie.ReleaseDate?.Year);
-            return await provider.FetchMovieMetadataAsync(movieQuery, movieYear);
+            return FoundByTitleFor(movie, await provider.FetchMovieMetadataAsync(movieQuery, movieYear));
         }
 
         if (item is TvShow tvShow)
@@ -308,7 +313,7 @@ public class MetadataFetchService : IMetadataFetchService
             }
 
             var (showQuery, showYear) = MediaMatchIds.SearchTerms(searchTitle ?? tvShow.Title, searchYear ?? tvShow.ReleaseDate?.Year);
-            return await provider.FetchTvShowMetadataAsync(showQuery, showYear);
+            return FoundByTitleFor(tvShow, await provider.FetchTvShowMetadataAsync(showQuery, showYear));
         }
 
         if (item is Season season)

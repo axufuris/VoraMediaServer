@@ -159,9 +159,9 @@ public sealed class PostgresDeletedExtrasTests(PostgresDatabase database) : ICla
         var (_, movie) = await SeedAsync("Thief (1981)", gone);
 
         await using var db = database.NewContext();
-        var changed = await new MediaRepository(NullLogger<MediaRepository>.Instance, db).MarkMediaMissingByFilePathAsync(gone.Parts.Single().FilePath);
+        var changed = await new MediaRepository(NullLogger<MediaRepository>.Instance, db).MarkMediaMissingByFilePathAsync(gone.Parts.Single().FilePath, NoSeriesCanvases.Instance);
 
-        changed.Should().Be(movie.Id);
+        changed.TitleWithRemovedExtras.Should().Be(movie.Id);
         (await ExtraFilesOfAsync(movie.Id)).Should().BeEmpty();
     }
 }

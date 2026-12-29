@@ -32,9 +32,7 @@ public class MediaDedupeRepository : IMediaDedupeRepository
                 s.Id,
                 s.LibraryId,
                 s.AddedAt,
-                Key = !string.IsNullOrEmpty(s.TmdbId) ? "tmdb:" + s.TmdbId
-                    : !string.IsNullOrEmpty(s.ImdbId) ? "imdb:" + s.ImdbId
-                    : null
+                Key = TvShowMergeKey.Of(s.TmdbId, s.ImdbId)
             })
             .Where(s => s.Key != null)
             .GroupBy(s => new { s.LibraryId, s.Key })
@@ -43,26 +41,18 @@ public class MediaDedupeRepository : IMediaDedupeRepository
 
         if (groups.Count == 0) return result;
 
-        var groupShowIds = groups.SelectMany(g => g.Select(x => x.Id)).ToList();
-        var episodeCounts = (await _context.Set<Episode>()
-                .Where(e => groupShowIds.Contains(e.Season.TvShowId))
-                .GroupBy(e => e.Season.TvShowId)
-                .Select(g => new { ShowId = g.Key, Count = g.Count() })
-                .ToListAsync())
-            .ToDictionary(x => x.ShowId, x => x.Count);
+        var episodeCounts = await EpisodeCountsAsync(groups.SelectMany(g => g.Select(x => x.Id)).ToList());
 
         foreach (var group in groups)
         {
-            var ordered = group
-                .OrderByDescending(s => episodeCounts.TryGetValue(s.Id, out var c) ? c : 0)
-                .ThenBy(s => s.AddedAt)
-                .ToList();
+            var ordered = InMergeOrder(group.Select(s => (s.Id, s.AddedAt)), episodeCounts);
 
-            var keeperId = ordered[0].Id;
+            var keeperId = ordered[0];
             result.KeeperShowIds.Add(keeperId);
-            foreach (var drop in ordered.Skip(1))
+            foreach (var dropId in ordered.Skip(1))
             {
-                result.PartsMoved += await MergeShowIntoAsync(keeperId, drop.Id, result.AffectedEpisodeIds);
+                result.PartsMoved += await MergeShowIntoAsync(keeperId, dropId, result.AffectedEpisodeIds);
+                result.MergedInto[dropId] = keeperId;
                 result.ShowsRemoved++;
             }
             result.GroupsMerged++;
@@ -70,6 +60,35 @@ public class MediaDedupeRepository : IMediaDedupeRepository
 
         return result;
     }
+
+    public async Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid libraryId, TvShowMergeKey key)
+    {
+        var candidates = await _context.Set<TvShow>()
+            .AsNoTracking()
+            .Where(t => t.LibraryId == libraryId && (t.Id == showId || t.TmdbId == key.Id || t.ImdbId == key.Id))
+            .Select(t => new { t.Id, t.TmdbId, t.ImdbId, t.AddedAt })
+            .ToListAsync();
+        var group = candidates.Where(s => s.Id == showId || TvShowMergeKey.Of(s.TmdbId, s.ImdbId) == key).ToList();
+        if (group.Count == 0) return showId;
+
+        var ids = group.Select(s => s.Id).ToList();
+        return InMergeOrder(group.Select(s => (s.Id, s.AddedAt)), await EpisodeCountsAsync(ids))[0];
+    }
+
+    private async Task<Dictionary<Guid, int>> EpisodeCountsAsync(List<Guid> showIds) =>
+        (await _context.Set<Episode>()
+            .Where(e => showIds.Contains(e.Season.TvShowId))
+            .GroupBy(e => e.Season.TvShowId)
+            .Select(g => new { ShowId = g.Key, Count = g.Count() })
+            .ToListAsync())
+        .ToDictionary(x => x.ShowId, x => x.Count);
+
+    private static List<Guid> InMergeOrder(IEnumerable<(Guid Id, DateTime AddedAt)> shows, Dictionary<Guid, int> episodeCounts) =>
+        shows
+            .OrderByDescending(s => episodeCounts.GetValueOrDefault(s.Id))
+            .ThenBy(s => s.AddedAt)
+            .Select(s => s.Id)
+            .ToList();
 
     private async Task<int> MergeShowIntoAsync(Guid keeperId, Guid dropId, List<Guid> affectedEpisodeIds)
     {
@@ -266,10 +285,22 @@ public class MediaDedupeRepository : IMediaDedupeRepository
         return await _context.MediaParts.FirstOrDefaultAsync(p => p.Id == partId);
     }
 
-    public async Task DeleteMediaPartAsync(MediaPart part)
+    public async Task<RemovedPart> DeleteMediaPartAsync(MediaPart part, Vora.Application.Posters.ISeriesMultiAudioCanvases canvases)
     {
+        var seasonId = await _context.Set<Episode>()
+            .AsNoTracking()
+            .Where(e => e.Id == part.MediaItemId && e.MissingSince == null)
+            .Select(e => (Guid?)e.SeasonId)
+            .FirstOrDefaultAsync();
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, seasonId is Guid season ? [season] : [], canvases);
+        var ownPosterChanges = part.MediaItemId is Guid owner && await OwnPosterWatch.ChangesWithoutAsync(_context, owner, part.Id);
+
         _context.MediaParts.Remove(part);
         await _context.SaveChangesAsync();
+
+        if (ownPosterChanges && part.MediaItemId is Guid redrawn) await SeriesMultiAudioWatch.ClearOverlayStampsAsync(_context, [redrawn]);
+        var marked = await watch.MarkChangedPostersAsync();
+        return new RemovedPart(marked.Count > 0 ? marked[0] : null, ownPosterChanges ? part.MediaItemId : null);
     }
 
     public async Task<MediaDedupeSettings?> GetGlobalSettingsAsync()

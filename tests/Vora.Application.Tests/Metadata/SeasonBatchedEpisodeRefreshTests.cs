@@ -67,12 +67,12 @@ public class SeasonBatchedEpisodeRefreshTests
         var fetch = new MetadataFetchService([_tmdb, .. extraProviders], [_omdb, _tmdbRatings], [_artwork], _localMedia, _frames, _settings);
         var mapping = new MetadataMappingService(
             _media, Substitute.For<IMediaArtworkRepository>(), _actors, Substitute.For<ICollectionRepository>(),
-            Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), Options.Create(new StoragePathsOptions()),
+            Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(),
             Substitute.For<IPluginSettingsProvider>(), fetch);
         return new MetadataManager(
             _media, _actors, _scopes, _notifier, fetch, mapping,
             Substitute.For<ISystemSettingsRepository>(), [],
-            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), NullLogger<MetadataManager>.Instance);
+            new NullTaskProgressReporter(), Substitute.For<ILocalMetadataChangeFinder>(), Substitute.For<ISeasonRatingsRefresher>(), Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(), NullLogger<MetadataManager>.Instance);
     }
 
     private IServiceScope Scope()

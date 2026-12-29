@@ -176,7 +176,7 @@ public class MultiEpisodeFileTests
         var pluginSettings = Substitute.For<IPluginSettingsProvider>();
         pluginSettings.GetMetadataLanguageAsync().Returns("eng");
         return new MetadataMappingService(Substitute.For<IMediaRepository>(), Substitute.For<IMediaArtworkRepository>(), Substitute.For<IActorRepository>(),
-            Substitute.For<ICollectionRepository>(), Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), Options.Create(new StoragePathsOptions()), pluginSettings, Substitute.For<IMetadataFetchService>());
+            Substitute.For<ICollectionRepository>(), Substitute.For<IReferenceRepository>(), new ReferenceWriteGate(), pluginSettings, Substitute.For<IMetadataFetchService>());
     }
 
     private static Episode Measured(TimeSpan? partLength)

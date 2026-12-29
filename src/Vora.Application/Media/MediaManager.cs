@@ -36,9 +36,6 @@ public interface IMediaManager
 
 public class MediaManager : IMediaManager
 {
-    private const string OverlayMarker = "_overlay_";
-    private const string CustomArtworkUrlPrefix = "/api/artwork/custom/";
-
     private readonly IMediaRepository _repository;
     private readonly IClientNotifier _notifier;
     private readonly ITaskQueueManager _taskQueueManager;
@@ -50,6 +47,7 @@ public class MediaManager : IMediaManager
     private readonly ILogger<MediaManager> _logger;
 
     private readonly Vora.Application.Subtitles.ISubtitlePreExtractionManager _subtitlePreExtraction;
+    private readonly Vora.Application.Posters.ISeriesMultiAudioCanvases _seriesCanvases;
 
     private readonly Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager _onlineMarkers;
 
@@ -64,6 +62,7 @@ public class MediaManager : IMediaManager
         Vora.Application.Thumbnails.IVideoThumbnailStorageService thumbnailStorage,
         Vora.Application.Artwork.IArtworkThumbnailService artworkThumbnails,
         Vora.Application.Subtitles.ISubtitlePreExtractionManager subtitlePreExtraction,
+        Vora.Application.Posters.ISeriesMultiAudioCanvases seriesCanvases,
         ILogger<MediaManager> logger)
     {
         _repository = repository;
@@ -76,6 +75,7 @@ public class MediaManager : IMediaManager
         _thumbnailStorage = thumbnailStorage;
         _artworkThumbnails = artworkThumbnails;
         _subtitlePreExtraction = subtitlePreExtraction;
+        _seriesCanvases = seriesCanvases;
         _logger = logger;
     }
 
@@ -223,9 +223,9 @@ public class MediaManager : IMediaManager
         var item = await _repository.GetForBasicUpdateAsync(id);
         if (item == null) throw new InvalidOperationException("Media item not found.");
 
-        ApplyPosterChange(item, request.PosterUrl);
-        ApplyBackgroundChange(item, request.BackgroundUrl);
-        ApplyLogoChange(item, request.LogoUrl);
+        if (request.PosterUrl != await ShownPosterAsync(item)) ApplyPosterChange(item, request.PosterUrl);
+        if (request.BackgroundUrl != await ShownBackgroundAsync(item)) ApplyBackgroundChange(item, request.BackgroundUrl);
+        if (request.LogoUrl != await ShownLogoAsync(item)) ApplyLogoChange(item, request.LogoUrl);
 
         item.Title = request.Title;
         item.SortTitle = request.SortTitle;
@@ -256,7 +256,7 @@ public class MediaManager : IMediaManager
         var season = await _repository.GetForBasicUpdateAsync(id);
         if (season == null) throw new InvalidOperationException("Season not found.");
 
-        ApplyPosterChange(season, request.PosterUrl);
+        if (request.PosterUrl != await ShownPosterAsync(season)) ApplyPosterChange(season, request.PosterUrl);
 
         season.Title = request.Title ?? season.Title;
         season.Overview = request.Overview;
@@ -283,7 +283,10 @@ public class MediaManager : IMediaManager
         _thumbnailStorage.DeleteItemDirectory(id);
         await _subtitlePreExtraction.PurgeItemAsync(id);
 
-        await _repository.DeleteMediaItemAsync(id);
+        if (await _repository.DeleteMediaItemAsync(id, _seriesCanvases) is Guid show)
+        {
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
+        }
         await _notifier.NotifyLibraryUpdatedAsync(libraryId);
     }
 
@@ -295,7 +298,10 @@ public class MediaManager : IMediaManager
         var item = await _repository.GetForBasicUpdateAsync(id);
         if (item == null || item.MissingSince == null) return;
 
-        await _repository.RestoreMissingMediaAsync(id);
+        if (await _repository.RestoreMissingMediaAsync(id, _seriesCanvases) is Guid show)
+        {
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
+        }
         await _notifier.NotifyLibraryUpdatedAsync(item.LibraryId);
     }
 
@@ -353,31 +359,55 @@ public class MediaManager : IMediaManager
 
     private void ApplyPosterChange(MediaItem item, string? newPosterUrl)
     {
-        if (string.IsNullOrEmpty(newPosterUrl) || newPosterUrl == item.PosterUrl) return;
+        if (string.IsNullOrEmpty(newPosterUrl) || newPosterUrl == item.PosterUrl || OverlayAddress.Is(newPosterUrl)) return;
 
         CleanupOrphanedOverlay(item);
         _artworkThumbnails.RemoveThumbnailsForSource(item.PosterUrl);
         item.OriginalPosterUrl = newPosterUrl;
         item.PosterUrl = newPosterUrl;
+        item.LastOverlayGeneratedAt = null;
     }
 
     private void ApplyLogoChange(MediaItem item, string? newLogoUrl)
     {
-        if (string.IsNullOrEmpty(newLogoUrl) || newLogoUrl == item.LogoUrl) return;
+        if (string.IsNullOrEmpty(newLogoUrl) || newLogoUrl == item.LogoUrl || OverlayAddress.Is(newLogoUrl)) return;
 
         _artworkThumbnails.RemoveThumbnailsForSource(item.LogoUrl);
         item.LogoUrl = newLogoUrl;
     }
 
+    private async Task<string?> ShownPosterAsync(MediaItem item) =>
+        item.PosterUrl ?? (item is Season
+            ? await _repository.GetProjectedAsync(item.Id, m => ((Season)m).TvShow.PosterUrl)
+            : null);
+
+    private async Task<string?> ShownLogoAsync(MediaItem item) =>
+        item.LogoUrl ?? item switch
+        {
+            Episode => await _repository.GetProjectedAsync(item.Id, m => ((Episode)m).Season.TvShow.LogoUrl),
+            Season => await _repository.GetProjectedAsync(item.Id, m => ((Season)m).TvShow.LogoUrl),
+            _ => null
+        };
+
+    private async Task<string?> ShownBackgroundAsync(MediaItem item) =>
+        item.BackgroundUrl ?? item switch
+        {
+            Episode => await _repository.GetProjectedAsync(item.Id, m => ((Episode)m).Season.TvShow.BackgroundUrl),
+            Season => await _repository.GetProjectedAsync(item.Id, m => ((Season)m).TvShow.BackgroundUrl),
+            _ => null
+        };
+
     private void ApplyBackgroundChange(MediaItem item, string? newBackgroundUrl)
     {
-        if (string.IsNullOrEmpty(newBackgroundUrl) || newBackgroundUrl == item.BackgroundUrl) return;
+        if (string.IsNullOrEmpty(newBackgroundUrl) || newBackgroundUrl == item.BackgroundUrl || OverlayAddress.Is(newBackgroundUrl)) return;
 
         if (item is Episode)
         {
             CleanupOrphanedOverlay(item);
             _artworkThumbnails.RemoveThumbnailsForSource(item.PosterUrl);
             item.OriginalPosterUrl = newBackgroundUrl;
+            item.PosterUrl = newBackgroundUrl;
+            item.LastOverlayGeneratedAt = null;
         }
         _artworkThumbnails.RemoveThumbnailsForSource(item.BackgroundUrl);
         item.BackgroundUrl = newBackgroundUrl;
@@ -391,7 +421,7 @@ public class MediaManager : IMediaManager
 
         foreach (var url in urlsToCheck)
         {
-            if (string.IsNullOrEmpty(url) || !url.Contains(OverlayMarker) || !url.StartsWith(CustomArtworkUrlPrefix)) continue;
+            if (!OverlayAddress.Is(url)) continue;
 
             var fileName = url.Split('/').Last();
             var physicalPath = SafePathResolver.ResolveContainedFilePath(overlayDir, fileName);

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Vora.Application.Posters;
 using Vora.Application.Posters.Providers;
 
 namespace Vora.Application.Tests.Posters;
@@ -39,7 +40,7 @@ public class BadgeResolverRatingTests
     [Fact]
     public void The_overlay_layout_version_moves_on_so_every_poster_redraws_with_the_new_mark()
     {
-        new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance)
-            .LayoutVersion.Should().BeGreaterThanOrEqualTo(10);
+        OverlayLayoutVersions.DrawingOf(new LocalImageSharpOverlayProvider(NullLogger<LocalImageSharpOverlayProvider>.Instance).LayoutVersion)
+            .Should().BeGreaterThanOrEqualTo(10);
     }
 }

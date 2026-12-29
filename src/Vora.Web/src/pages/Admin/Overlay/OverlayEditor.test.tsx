@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import OverlayEditor from './OverlayEditor';
 
-const mocks = vi.hoisted(() => ({ getTemplateByMediaType: vi.fn(), saveTemplate: vi.fn(), triggerGlobalSync: vi.fn(), alert: vi.fn(), confirm: vi.fn(), getLibraries: vi.fn(), getLibraryById: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getTemplateByMediaType: vi.fn(), saveTemplate: vi.fn(), deleteTemplate: vi.fn(), triggerGlobalSync: vi.fn(), alert: vi.fn(), confirm: vi.fn(), getLibraries: vi.fn(), getLibraryById: vi.fn() }));
 
 vi.mock('../../../api/Streaming/overlayService', () => ({
-    overlayService: { getTemplateByMediaType: mocks.getTemplateByMediaType, saveTemplate: mocks.saveTemplate, deleteTemplate: vi.fn(), triggerGlobalSync: mocks.triggerGlobalSync },
+    overlayService: { getTemplateByMediaType: mocks.getTemplateByMediaType, saveTemplate: mocks.saveTemplate, deleteTemplate: mocks.deleteTemplate, triggerGlobalSync: mocks.triggerGlobalSync },
 }));
 vi.mock('../../../api/Media/libraryService', () => ({
     libraryService: { getLibraries: mocks.getLibraries, getLibraryById: mocks.getLibraryById },
@@ -55,6 +55,7 @@ describe('the overlay editor', () => {
         mocks.getTemplateByMediaType.mockReset();
         mocks.getTemplateByMediaType.mockResolvedValue(null);
         mocks.saveTemplate.mockReset().mockResolvedValue(undefined);
+        mocks.deleteTemplate.mockReset().mockResolvedValue(undefined);
         mocks.triggerGlobalSync.mockReset().mockResolvedValue(undefined);
         mocks.alert.mockReset().mockResolvedValue(undefined);
         mocks.confirm.mockReset().mockResolvedValue(false);
@@ -131,23 +132,15 @@ describe('the overlay editor', () => {
             types: (JSON.parse(payload.configurationJson) as { type: string }[]).map(element => element.type),
         }));
 
-        it.each([['Movie Poster (2:3)', 'Movie'], ['Episode Thumbnail (16:9)', 'Episode']])('is offered on the %s canvas', async (_name, value) => {
+        it.each([['Movie Poster (2:3)', 'Movie'], ['TV Show Poster (2:3)', 'TvShow'], ['Season Poster (2:3)', 'Season'], ['Episode Thumbnail (16:9)', 'Episode']])('is offered on the %s canvas', async (_name, value) => {
             renderEditor();
             await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
 
-            fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
+            await act(async () => {
+                fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
+            });
 
             expect(screen.getByRole('button', { name: 'Multi-Audio' })).toBeEnabled();
-        });
-
-        it.each([['TV Show Poster (2:3)', 'TvShow'], ['Season Poster (2:3)', 'Season']])('is left off the %s canvas, which has no audio files', async (_name, value) => {
-            renderEditor();
-            await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
-
-            fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
-
-            expect(screen.queryByRole('button', { name: 'Multi-Audio' })).toBeNull();
-            expect(screen.getByRole('button', { name: 'Resolution' })).toBeInTheDocument();
         });
 
         it('adds the tag to the canvas once, with its badge picture, and saves it as a multi_audio element', async () => {
@@ -165,6 +158,25 @@ describe('the overlay editor', () => {
             expect(savedLayouts()).toEqual([{ target: 'Movie', types: ['multi_audio'] }]);
         });
 
+        it.each([
+            ['Movie', 'Shown when the movie has audio in two or more languages. Commentary tracks don\'t count.'],
+            ['Episode', 'Shown when the episode has audio in two or more languages. Commentary tracks don\'t count.'],
+            ['Season', 'Shown when every episode of the season whose audio languages are known has two or more. Episodes not analyzed yet, with untagged audio, or missing are left out. Commentary tracks don\'t count.'],
+            ['TvShow', 'Shown when at least one season (Specials don\'t count) has audio in two or more languages in every episode whose languages are known. Commentary tracks don\'t count.'],
+        ])('says when the %s canvas draws it', async (value, hint) => {
+            renderEditor();
+            await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
+            await act(async () => {
+                fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value } });
+            });
+
+            expect(screen.queryByText(hint)).toBeNull();
+            fireEvent.click(screen.getByRole('button', { name: 'Multi-Audio' }));
+
+            expect(screen.getByText(hint)).toBeInTheDocument();
+            expect(screen.getByRole('combobox', { description: hint })).toBeInTheDocument();
+        });
+
         it('loads a saved tag back onto the canvas', async () => {
             mocks.getTemplateByMediaType.mockResolvedValue({
                 id: 'movie-template',
@@ -177,7 +189,7 @@ describe('the overlay editor', () => {
             expect(screen.getByRole('button', { name: 'Multi-Audio' })).toBeDisabled();
         });
 
-        it('stays out of the layout copied to show and season posters, which never draw it', async () => {
+        it('is copied to show and season posters with the rest of the layout', async () => {
             mocks.getTemplateByMediaType.mockImplementation((type: string) => Promise.resolve(type === 'Movie'
                 ? {
                     id: 'movie-template',
@@ -196,8 +208,8 @@ describe('the overlay editor', () => {
             await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith('Layout copied to TV show posters and season posters.'));
             expect(savedLayouts()).toEqual([
                 { target: 'Movie', types: ['resolution', 'multi_audio'] },
-                { target: 'TvShow', types: ['resolution'] },
-                { target: 'Season', types: ['resolution'] },
+                { target: 'TvShow', types: ['resolution', 'multi_audio'] },
+                { target: 'Season', types: ['resolution', 'multi_audio'] },
             ]);
         });
     });
@@ -306,6 +318,16 @@ describe('the overlay editor', () => {
 
             await waitFor(() => expect(mocks.triggerGlobalSync).toHaveBeenCalled());
             expect(copiedTo().map(payload => payload.targetMediaType)).toEqual(['Movie', 'TvShow']);
+        });
+
+        it('deletes a template and leaves reverting its posters to the server', async () => {
+            mocks.confirm.mockResolvedValue(true);
+            renderEditor();
+            fireEvent.click(await screen.findByRole('button', { name: /Delete & Revert/ }));
+
+            await waitFor(() => expect(mocks.alert).toHaveBeenCalledWith('Template deleted. Posters are reverting in the background.'));
+            expect(mocks.deleteTemplate).toHaveBeenCalledWith('movie-template', undefined);
+            expect(mocks.triggerGlobalSync).not.toHaveBeenCalled();
         });
 
         it('cannot copy with nothing picked', async () => {

@@ -24,11 +24,12 @@ const PORTRAIT_CANVASES: { value: MediaType; label: string; inSentence: string }
 
 const LARGEST_CARD_WIDTH = 192;
 
-// The Multi-Audio tag reads a title's audio files, and only a movie and an
-// episode have them: a show or season poster would never draw it, so the
-// editor leaves it off those canvases.
-const DRAWN_ON: Partial<Record<BadgeType, MediaType[]>> = { multi_audio: ['Movie', 'Episode'] };
-const drawnOn = (type: BadgeType, mediaType: MediaType) => DRAWN_ON[type]?.includes(mediaType) ?? true;
+const MULTI_AUDIO_HINT: Record<MediaType, string> = {
+    Movie: 'Shown when the movie has audio in two or more languages. Commentary tracks don\'t count.',
+    Episode: 'Shown when the episode has audio in two or more languages. Commentary tracks don\'t count.',
+    Season: 'Shown when every episode of the season whose audio languages are known has two or more. Episodes not analyzed yet, with untagged audio, or missing are left out. Commentary tracks don\'t count.',
+    TvShow: 'Shown when at least one season (Specials don\'t count) has audio in two or more languages in every episode whose languages are known. Commentary tracks don\'t count.',
+};
 
 // The corner box a viewer sees on most of these posters, shown from the start
 // so badges are never placed under it: a show or season has episodes left, a
@@ -416,9 +417,7 @@ export default function OverlayEditor() {
         setElements(elements.filter(el => el.id !== id));
     };
 
-    // The layout as it is saved for one canvas: a badge that canvas never draws
-    // (the Multi-Audio tag on a show or season poster) is left out of it.
-    const layoutJson = (forMediaType: MediaType = mediaType) => JSON.stringify(elements.filter(e => drawnOn(e.type, forMediaType)).map(e => ({
+    const layoutJson = () => JSON.stringify(elements.map(e => ({
         type: e.type,
         xPct: e.xPct,
         yPct: e.yPct,
@@ -428,9 +427,9 @@ export default function OverlayEditor() {
 
     const askToUpdateLibraryNow = () => dialog.confirm({
         title: 'Save Template',
-        message: 'Your template has been saved. Would you like to process the entire library now, or wait for the nightly schedule?',
+        message: 'Your template has been saved. Would you like to process the entire library now, or leave it to the next library scan, ratings refresh or scheduled overlay pass?',
         confirmText: 'Update Library Now',
-        cancelText: 'Wait for Schedule'
+        cancelText: 'Later'
     });
 
     const isPortrait = PORTRAIT_CANVASES.some(canvas => canvas.value === mediaType);
@@ -448,7 +447,7 @@ export default function OverlayEditor() {
         setCopying(true);
         try {
             for (const targetMediaType of [mediaType, ...targets]) {
-                await overlayService.saveTemplate({ targetMediaType, configurationJson: layoutJson(targetMediaType) }, serverId);
+                await overlayService.saveTemplate({ targetMediaType, configurationJson: layoutJson() }, serverId);
             }
         } catch (error) {
             console.error('Error copying the overlay layout:', error);
@@ -506,7 +505,6 @@ export default function OverlayEditor() {
 
         try {
             await overlayService.deleteTemplate(activeTemplateId, serverId);
-            await overlayService.triggerGlobalSync(serverId);
 
             setActiveTemplateId(null);
             setElements([]);
@@ -548,7 +546,7 @@ export default function OverlayEditor() {
                     <div className="mb-6">
                         <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Add Badges</label>
                         <div className="grid grid-cols-2 gap-2">
-                            {(['resolution', 'content_rating', 'audio_codec', 'edition', 'stinger', 'multi_audio'] as BadgeType[]).filter(type => drawnOn(type, mediaType)).map(type => {
+                            {(['resolution', 'content_rating', 'audio_codec', 'edition', 'stinger', 'multi_audio'] as BadgeType[]).map(type => {
                                 const label = type === 'resolution' ? 'Resolution' :
                                               type === 'content_rating' ? 'Content Rating' :
                                               type === 'audio_codec' ? 'Audio' :
@@ -621,9 +619,14 @@ export default function OverlayEditor() {
                                                 ))}
                                             </div>
                                         ) : (
-                                            <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} className="vora-input !py-1 text-xs">
-                                                {PREVIEW_OPTIONS[el.type].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
-                                            </select>
+                                            <>
+                                                {el.type === 'multi_audio' && (
+                                                    <p id={`multi-audio-hint-${el.id}`} className="m-0 text-xs leading-snug text-[var(--vora-text-muted)]">{MULTI_AUDIO_HINT[mediaType]}</p>
+                                                )}
+                                                <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} aria-describedby={el.type === 'multi_audio' ? `multi-audio-hint-${el.id}` : undefined} className="vora-input !py-1 text-xs">
+                                                    {PREVIEW_OPTIONS[el.type].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
+                                                </select>
+                                            </>
                                         )}
                                     </div>
                                 ))}

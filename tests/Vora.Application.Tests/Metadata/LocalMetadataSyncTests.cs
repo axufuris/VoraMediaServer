@@ -38,7 +38,7 @@ public class LocalMetadataSyncTests
         _manager = new MetadataManager(
             _media, Substitute.For<IActorRepository>(), _scopes, _notifier, _fetch, _mapping,
             Substitute.For<Vora.Application.Settings.ISystemSettingsRepository>(), Array.Empty<Vora.Plugins.Interfaces.IMetadataProvider>(),
-            new Vora.Plugins.Interfaces.NullTaskProgressReporter(), _changes, Substitute.For<ISeasonRatingsRefresher>(), NullLogger<MetadataManager>.Instance);
+            new Vora.Plugins.Interfaces.NullTaskProgressReporter(), _changes, Substitute.For<ISeasonRatingsRefresher>(), Substitute.For<Vora.Application.Posters.IOverlaySweepService>(), Substitute.For<Vora.Application.Artwork.IMediaArtworkRepository>(), NullLogger<MetadataManager>.Instance);
     }
 
     private void Found(IReadOnlyList<LocalMediaSourceDto> documents, params Guid[] artwork) =>

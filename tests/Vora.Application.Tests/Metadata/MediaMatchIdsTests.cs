@@ -6,6 +6,18 @@ namespace Vora.Application.Tests.Metadata;
 public class MediaMatchIdsTests
 {
     [Theory]
+    [InlineData("tvdb_metadata", "1399", "tt0944947", "121361", "tvdb")]
+    [InlineData("tvdb_metadata", "1399", "tt0944947", null, "tmdb")]
+    [InlineData("tmdb_metadata", "1399", "tt0944947", "121361", "tmdb")]
+    [InlineData("tmdb_metadata", null, "tt0944947", "121361", "tvdb")]
+    [InlineData(null, null, "tt0944947", null, "imdb")]
+    [InlineData("tmdb_metadata", null, null, null, null)]
+    public void A_hand_matched_title_pins_the_libraries_id_else_the_first_one_it_holds(string? providerId, string? tmdbId, string? imdbId, string? tvdbId, string? pinned)
+    {
+        MediaMatchIds.PinnedSource(Vora.Plugins.Dtos.ExternalIdSet.From(tmdbId, imdbId, tvdbId), providerId).Should().Be(pinned);
+    }
+
+    [Theory]
     [InlineData("tmdb", "tmdb")]
     [InlineData("TVDB", "tvdb")]
     [InlineData(" Imdb ", "imdb")]
@@ -149,5 +161,33 @@ public class MediaMatchIdsTests
         var act = () => MediaMatchIds.Assign(new Movie { Title = "Arrival" }, "trakt", "1");
 
         act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void A_show_whose_tvdb_id_changed_is_a_new_title_in_a_tvdb_library_even_when_a_stale_imdb_id_matches()
+    {
+        var before = Vora.Plugins.Dtos.ExternalIdSet.From(null, "tt0000001", "111");
+        var found = new Vora.Plugins.Dtos.MetadataResult { Title = "Dead City", TvdbId = "417549", ImdbId = "tt0000001" };
+
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tvdbId: "417549"), found, "tvdb_metadata").Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_show_matched_again_by_another_provider_is_the_same_title_when_the_first_shared_source_agrees()
+    {
+        var before = Vora.Plugins.Dtos.ExternalIdSet.From("70523", null, null);
+        var found = new Vora.Plugins.Dtos.MetadataResult { Title = "Dark", TvdbId = "222", TmdbId = "70523" };
+
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tvdbId: "222"), found, "tvdb_metadata").Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_tmdb_library_compares_tmdb_ids_before_tvdb_ids()
+    {
+        var before = Vora.Plugins.Dtos.ExternalIdSet.From("1", null, "222");
+        var found = new Vora.Plugins.Dtos.MetadataResult { Title = "Dark", TvdbId = "222", TmdbId = "2" };
+
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tmdbId: "2"), found, "tmdb_metadata").Should().BeFalse();
+        MediaMatchIds.SameTitle(before, Vora.Plugins.Dtos.ExternalIdSet.From(tmdbId: "2"), found, "tvdb_metadata").Should().BeTrue();
     }
 }

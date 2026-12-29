@@ -1,10 +1,10 @@
-using Microsoft.Extensions.Options;
 using System.Text.Json;
 using Vora.Application.Actors;
 using Vora.Application.Artwork;
 using Vora.Application.Collections;
 using Vora.Application.FileSystem;
 using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Library;
@@ -35,7 +35,6 @@ public class MetadataMappingService : IMetadataMappingService
     private readonly ICollectionRepository _collectionRepository;
     private readonly IReferenceRepository _referenceRepository;
     private readonly ReferenceWriteGate _referenceGate;
-    private readonly StoragePathsOptions _storagePaths;
     private readonly IPluginSettingsProvider _pluginSettings;
     private readonly IMetadataFetchService _fetchService;
 
@@ -46,7 +45,6 @@ public class MetadataMappingService : IMetadataMappingService
         ICollectionRepository collectionRepository,
         IReferenceRepository referenceRepository,
         ReferenceWriteGate referenceGate,
-        IOptions<StoragePathsOptions> storagePaths,
         IPluginSettingsProvider pluginSettings,
         IMetadataFetchService fetchService)
     {
@@ -56,7 +54,6 @@ public class MetadataMappingService : IMetadataMappingService
         _collectionRepository = collectionRepository;
         _referenceRepository = referenceRepository;
         _referenceGate = referenceGate;
-        _storagePaths = storagePaths.Value;
         _pluginSettings = pluginSettings;
         _fetchService = fetchService;
     }
@@ -143,26 +140,14 @@ public class MetadataMappingService : IMetadataMappingService
 
             if (topPoster != null && (!item.IsLocked(nameof(item.PosterUrl)) || forceOverride))
             {
-                if (item.OriginalPosterUrl != topPoster.Url)
-                {
-                    CleanupOrphanedOverlay(item);
-                    item.OriginalPosterUrl = topPoster.Url;
-                    item.PosterUrl = topPoster.Url;
-                    updated = true;
-                }
+                updated |= ApplyProviderPoster(item, topPoster.Url);
             }
 
             if (topBackdrop != null && (!item.IsLocked(nameof(item.BackgroundUrl)) || forceOverride))
             {
                 if (item is Episode)
                 {
-                    if (item.OriginalPosterUrl != topBackdrop.Url)
-                    {
-                        CleanupOrphanedOverlay(item);
-                        item.OriginalPosterUrl = topBackdrop.Url;
-                        item.PosterUrl = topBackdrop.Url;
-                        updated = true;
-                    }
+                    updated |= ApplyProviderPoster(item, topBackdrop.Url);
                 }
                 else if (item.BackgroundUrl != topBackdrop.Url)
                 {
@@ -242,6 +227,9 @@ public class MetadataMappingService : IMetadataMappingService
         return updated;
     }
 
+    private static string? IdAfter(bool pinned, string? current, string? found) =>
+        pinned && !string.IsNullOrWhiteSpace(current) ? current : found ?? current;
+
     private void ApplyCoreMetadata(MediaItem item, MetadataResult metadata, bool forceOverride, string providerName)
     {
         item.LastMetadataRefresh = DateTime.UtcNow;
@@ -255,9 +243,12 @@ public class MetadataMappingService : IMetadataMappingService
         if (!item.IsLocked(nameof(item.Overview)) || forceOverride) item.Overview = metadata.Overview ?? item.Overview;
         if (!item.IsLocked(nameof(item.ReleaseDate)) || forceOverride) item.ReleaseDate = metadata.ReleaseDate ?? item.ReleaseDate;
         if (!item.IsLocked(nameof(item.HomePage)) || forceOverride) item.HomePage = metadata.HomePage ?? item.HomePage;
-        if (!item.IsLocked(nameof(item.TmdbId)) || forceOverride) item.TmdbId = metadata.TmdbId ?? item.TmdbId;
-        if (!item.IsLocked(nameof(item.ImdbId)) || forceOverride) item.ImdbId = metadata.ImdbId ?? item.ImdbId;
-        if (!item.IsLocked(nameof(item.TvdbId)) || forceOverride) item.TvdbId = metadata.TvdbId ?? item.TvdbId;
+        var pinned = MediaMatchManager.IdentityChosenByHand(item.LockedFields)
+            ? MediaMatchIds.PinnedSource(MediaMatchIds.IdsOf(item), item.Library?.MetadataProviderId)
+            : null;
+        if (!item.IsLocked(nameof(item.TmdbId)) || forceOverride) item.TmdbId = IdAfter(pinned == MediaMatchIds.Tmdb, item.TmdbId, metadata.TmdbId);
+        if (!item.IsLocked(nameof(item.ImdbId)) || forceOverride) item.ImdbId = IdAfter(pinned == MediaMatchIds.Imdb, item.ImdbId, metadata.ImdbId);
+        if (!item.IsLocked(nameof(item.TvdbId)) || forceOverride) item.TvdbId = IdAfter(pinned == MediaMatchIds.Tvdb, item.TvdbId, metadata.TvdbId);
         if (!item.IsLocked(nameof(item.IsAdult)) || forceOverride) item.IsAdult = metadata.IsAdult;
 
         if (metadata.Keywords != null) item.Keywords = metadata.Keywords;
@@ -278,12 +269,7 @@ public class MetadataMappingService : IMetadataMappingService
 
         if (!keepsLocalPoster && (!item.IsLocked(nameof(item.PosterUrl)) || forceOverride))
         {
-            if (metadata.PosterUrl != null && metadata.PosterUrl != item.OriginalPosterUrl)
-            {
-                CleanupOrphanedOverlay(item);
-                item.OriginalPosterUrl = metadata.PosterUrl;
-                item.PosterUrl = metadata.PosterUrl;
-            }
+            ApplyProviderPoster(item, metadata.PosterUrl);
         }
 
         if (!keepsLocalBackground && (!item.IsLocked(nameof(item.BackgroundUrl)) || forceOverride))
@@ -292,12 +278,7 @@ public class MetadataMappingService : IMetadataMappingService
             {
                 if (item is Episode)
                 {
-                    if (metadata.BackgroundUrl != item.OriginalPosterUrl)
-                    {
-                        CleanupOrphanedOverlay(item);
-                        item.OriginalPosterUrl = metadata.BackgroundUrl;
-                        item.PosterUrl = metadata.BackgroundUrl;
-                    }
+                    ApplyProviderPoster(item, metadata.BackgroundUrl);
                 }
                 else
                 {
@@ -626,6 +607,7 @@ public class MetadataMappingService : IMetadataMappingService
         if (!metadata.Seasons.Any()) return;
 
         var existingSeasonDict = tvItem.Seasons.ToDictionary(s => s.SeasonNumber);
+        var artworkPicks = forceOverride ? new HashSet<(Guid, string)>() : await SeasonArtworkPicksAsync(tvItem);
 
         foreach (var parsedSeason in metadata.Seasons)
         {
@@ -642,7 +624,11 @@ public class MetadataMappingService : IMetadataMappingService
                 if (!season.IsLocked(nameof(season.SortTitle)) || forceOverride) season.SortTitle = seasonName;
                 if (!season.IsLocked(nameof(season.Overview)) || forceOverride) season.Overview = parsedSeason.Overview;
                 var keepsLocalPoster = tvItem.Library?.PreferLocalArtwork == true && LocalArtworkAddress.Is(season.OriginalPosterUrl);
-                if (!keepsLocalPoster && (!season.IsLocked(nameof(season.PosterUrl)) || forceOverride)) season.PosterUrl = parsedSeason.PosterUrl;
+                if (!keepsLocalPoster && (!season.IsLocked(nameof(season.PosterUrl)) || forceOverride))
+                {
+                    if (season.OriginalPosterUrl is { } original && artworkPicks.Contains((season.Id, original))) KeepSeasonArtworkPick(season);
+                    else ApplySeasonProviderPoster(season, parsedSeason.PosterUrl);
+                }
                 if (!season.IsLocked(nameof(season.ReleaseDate)) || forceOverride) season.ReleaseDate = parsedSeason.AirDate;
                 if (!season.IsLocked(nameof(season.EpisodeCount)) || forceOverride) season.EpisodeCount = parsedSeason.EpisodeCount;
                 if (!season.IsLocked(nameof(season.VoteAverage)) || forceOverride) season.VoteAverage = parsedSeason.VoteAverage;
@@ -658,23 +644,54 @@ public class MetadataMappingService : IMetadataMappingService
         }
     }
 
-    private void CleanupOrphanedOverlay(MediaItem item)
+    private async Task<HashSet<(Guid, string)>> SeasonArtworkPicksAsync(TvShow show)
     {
-        var overlayDir = StorageRoots.CustomArtwork(_storagePaths);
+        var seasonIds = show.Seasons.Where(s => !string.IsNullOrEmpty(s.OriginalPosterUrl)).Select(s => s.Id).ToList();
+        return seasonIds.Count == 0 ? [] : (await _artworkRepository.GetProviderPosterUrlsAsync(seasonIds)).ToHashSet();
+    }
 
-        var urlsToCheck = new[] { item.PosterUrl, item.BackgroundUrl };
+    private static void KeepSeasonArtworkPick(Season season)
+    {
+        if (OverlayAddress.Is(season.PosterUrl) || season.PosterUrl == season.OriginalPosterUrl) return;
 
-        foreach (var url in urlsToCheck)
+        season.PosterUrl = season.OriginalPosterUrl;
+        season.LastOverlayGeneratedAt = null;
+    }
+
+    private static void ApplySeasonProviderPoster(Season season, string? posterUrl)
+    {
+        if (!HasPlainPosterBesideItsOriginal(season))
         {
-            if (!string.IsNullOrEmpty(url) && url.Contains("_overlay_") && url.StartsWith("/api/artwork/custom/"))
-            {
-                var fileName = url.Split('/').Last();
-                var physicalPath = SafePathResolver.ResolveContainedFilePath(overlayDir, fileName);
-                if (physicalPath != null && File.Exists(physicalPath))
-                {
-                    try { File.Delete(physicalPath); } catch { }
-                }
-            }
+            ApplyProviderPoster(season, posterUrl);
+            return;
         }
+
+        var current = posterUrl ?? season.PosterUrl;
+        season.OriginalPosterUrl = current;
+        season.PosterUrl = current;
+        season.LastOverlayGeneratedAt = null;
+    }
+
+    private static bool HasPlainPosterBesideItsOriginal(Season season) =>
+        !string.IsNullOrEmpty(season.OriginalPosterUrl) && !string.IsNullOrEmpty(season.PosterUrl)
+        && !OverlayAddress.Is(season.PosterUrl) && season.PosterUrl != season.OriginalPosterUrl;
+
+    private static bool ApplyProviderPoster(MediaItem item, string? posterUrl)
+    {
+        if (posterUrl == null || posterUrl == item.OriginalPosterUrl) return false;
+
+        if (item.OriginalPosterUrl is { } original && ProviderImageAddress.SameImage(posterUrl, original))
+        {
+            if (!ProviderImageAddress.Larger(posterUrl, original)) return false;
+
+            if (item.PosterUrl == original) item.PosterUrl = posterUrl;
+            item.OriginalPosterUrl = posterUrl;
+            return true;
+        }
+
+        item.OriginalPosterUrl = posterUrl;
+        item.PosterUrl = posterUrl;
+        item.LastOverlayGeneratedAt = null;
+        return true;
     }
 }

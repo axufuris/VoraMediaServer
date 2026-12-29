@@ -1,3 +1,5 @@
+using Vora.Plugins.Dtos;
+
 namespace Vora.Application.Tasks;
 
 public static class TaskRecipes
@@ -43,7 +45,9 @@ public static class TaskRecipes
                 queue.QueueRefreshMediaItemMetadata(r.Guid("mediaItemId"), r.Text("mediaItemName"), r.Flag("forceOverride"), r.OptionalGuid("libraryId"));
                 return true;
             case nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem):
-                queue.QueueRefreshMatchedMediaItem(r.Guid("mediaItemId"), r.Guid("libraryId"), r.Flag("isTvShow"));
+                queue.QueueRefreshMatchedMediaItem(r.Guid("mediaItemId"), r.Guid("libraryId"), r.Flag("isTvShow"),
+                    r.Flag("appliesIds") ? ExternalIdSet.From(r.Text("chosenTmdbId"), r.Text("chosenImdbId"), r.Text("chosenTvdbId")) : null,
+                    r.OptionalGuid("mergeWith"));
                 return true;
             case nameof(ITaskQueueManager.QueueLocalMetadataSync):
                 queue.QueueLocalMetadataSync(r.Guid("libraryId"), r.Text("libraryName"), r.Time("since") ?? queuedAt);
@@ -92,6 +96,9 @@ public static class TaskRecipes
                 return true;
             case nameof(ITaskQueueManager.QueueGeneratePosterOverlays):
                 queue.QueueGeneratePosterOverlays(r.Guid("mediaItemId"));
+                return true;
+            case nameof(ITaskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio):
+                queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(r.Guid("showId"));
                 return true;
             case nameof(ITaskQueueManager.QueueFullCollectionSync):
                 queue.QueueFullCollectionSync(r.Guid("collectionId"), r.Text("title") ?? string.Empty, r.Flag("hasContentSync"), r.Flag("hasChronologySort"));

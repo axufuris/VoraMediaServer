@@ -46,7 +46,7 @@ public sealed class TrashedTitlesWithFilesTests : IDisposable
         var otherLibrary = Movie("Elsewhere", Guid.NewGuid(), Trashed, "/media/movies/1080p/Elsewhere (2010)/Elsewhere.mkv");
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var restored = await Repo().RestoreTrashedTitlesWithFilesAsync(_movies.Id);
+        var restored = await Repo().RestoreTrashedTitlesWithFilesAsync(_movies.Id, NoSeriesCanvases.Instance);
 
         restored.Should().Be(1);
         (await MissingSinceAsync(renamed.Id)).Should().BeNull();
@@ -66,7 +66,7 @@ public sealed class TrashedTitlesWithFilesTests : IDisposable
         _db.AddRange(library, show, season, episode);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var restored = await Repo().RestoreTrashedTitlesWithFilesAsync(library.Id);
+        var restored = await Repo().RestoreTrashedTitlesWithFilesAsync(library.Id, NoSeriesCanvases.Instance);
 
         restored.Should().Be(1);
         (await MissingSinceAsync(episode.Id)).Should().BeNull();
@@ -83,7 +83,7 @@ public sealed class TrashedTitlesWithFilesTests : IDisposable
         movie.MediaParts.Add(new MediaPart { Id = Guid.NewGuid(), FilePath = newName, MediaItemId = movie.Id });
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Repo().MarkMediaMissingByFilePathAsync("/media/movies/Test/1080p/Accepted (2006)/Accepted-GROUP.mkv");
+        await Repo().MarkMediaMissingByFilePathAsync("/media/movies/Test/1080p/Accepted (2006)/Accepted-GROUP.mkv", NoSeriesCanvases.Instance);
 
         (await MissingSinceAsync(movie.Id)).Should().BeNull();
         _db.MediaParts.AsNoTracking().Where(p => p.MediaItemId == movie.Id).Select(p => p.FilePath).Should().Equal(newName);

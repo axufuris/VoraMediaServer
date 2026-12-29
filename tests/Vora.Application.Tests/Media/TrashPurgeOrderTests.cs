@@ -28,6 +28,7 @@ public class TrashPurgeOrderTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
+        Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
         NullLogger<MediaManager>.Instance);
 
     private void Exists(Guid id) =>
@@ -51,11 +52,11 @@ public class TrashPurgeOrderTests
         purged.Should().Be(3);
         Received.InOrder(() =>
         {
-            _repository.DeleteMediaItemAsync(episode);
+            _repository.DeleteMediaItemAsync(episode, Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
             _repository.GetEmptyTrashedSeasonIdsAsync();
-            _repository.DeleteMediaItemAsync(season);
+            _repository.DeleteMediaItemAsync(season, Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
             _repository.GetEmptyTrashedShowIdsAsync();
-            _repository.DeleteMediaItemAsync(show);
+            _repository.DeleteMediaItemAsync(show, Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
         });
     }
 
@@ -69,6 +70,6 @@ public class TrashPurgeOrderTests
         var purged = await Manager().PurgeExpiredTrashAsync(30);
 
         purged.Should().Be(0);
-        await _repository.DidNotReceive().DeleteMediaItemAsync(Arg.Any<Guid>());
+        await _repository.DidNotReceive().DeleteMediaItemAsync(Arg.Any<Guid>(), Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
     }
 }

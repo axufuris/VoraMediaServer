@@ -16,7 +16,22 @@ export interface AdminAlertEvent {
     severity: AdminNotificationSeverity;
     title: string;
     message: string;
+    contextJson?: string | null;
     timestamp: string;
+}
+
+interface FixMatchFailedContext {
+    fixMatchFailed?: string;
+}
+
+export function fixMatchFailedFor(event: AdminAlertEvent): string | null {
+    if (!event.contextJson) return null;
+    try {
+        const context = JSON.parse(event.contextJson) as FixMatchFailedContext | null;
+        return typeof context?.fixMatchFailed === 'string' ? context.fixMatchFailed.toLowerCase() : null;
+    } catch {
+        return null;
+    }
 }
 
 export const adminNotificationService = {

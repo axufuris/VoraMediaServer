@@ -2,13 +2,17 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Actors;
 using Vora.Application.Analysis;
+using Vora.Application.Artwork;
 using Vora.Application.Media;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Metadata.Local;
+using Vora.Application.Posters;
 using Vora.Application.Requests;
 using Vora.Application.Settings;
+using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
+using Vora.Plugins.Providers.Local;
 
 namespace Vora.Application.Metadata;
 
@@ -22,6 +26,7 @@ public interface IMetadataManager
     Task TriggerMediaItemArtworkRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task TriggerMediaItemMetadataRefreshAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshTitleAsync(Guid mediaItemId, bool forceOverride = false, CancellationToken cancellationToken = default);
+    Task<MatchApplied> ApplyMatchAsync(Guid mediaItemId, ExternalIdSet chosen, CancellationToken cancellationToken = default);
     Task TriggerLibraryArtworkRefreshAsync(Guid libraryId, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task<bool> RefreshShowEpisodeRatingsAsync(Guid showId, IReadOnlyList<Guid> episodeIds, bool forceOverride = false, CancellationToken cancellationToken = default);
     Task RefreshMetadataAsync(Guid mediaItemId, bool forceOverride = false, bool notify = true);
@@ -45,6 +50,8 @@ public class MetadataManager : IMetadataManager
     private readonly Vora.Plugins.Interfaces.ITaskProgressReporter _progress;
     private readonly ILocalMetadataChangeFinder _localChanges;
     private readonly ISeasonRatingsRefresher _seasonRatings;
+    private readonly IOverlaySweepService _overlaySweep;
+    private readonly IMediaArtworkRepository _artworkRepository;
     private readonly ILogger<MetadataManager> _logger;
 
     private const string TvdbMetadataProviderId = "tvdb_metadata";
@@ -62,6 +69,8 @@ public class MetadataManager : IMetadataManager
         Vora.Plugins.Interfaces.ITaskProgressReporter progress,
         ILocalMetadataChangeFinder localChanges,
         ISeasonRatingsRefresher seasonRatings,
+        IOverlaySweepService overlaySweep,
+        IMediaArtworkRepository artworkRepository,
         ILogger<MetadataManager> logger)
     {
         _repository = repository;
@@ -75,6 +84,8 @@ public class MetadataManager : IMetadataManager
         _progress = progress;
         _localChanges = localChanges;
         _seasonRatings = seasonRatings;
+        _overlaySweep = overlaySweep;
+        _artworkRepository = artworkRepository;
         _logger = logger;
     }
 
@@ -385,6 +396,114 @@ public class MetadataManager : IMetadataManager
         await RefreshRatingsAsync(mediaItemId, forceOverride);
     }
 
+    public async Task<MatchApplied> ApplyMatchAsync(Guid mediaItemId, ExternalIdSet chosen, CancellationToken cancellationToken = default)
+    {
+        var title = await _repository.GetForMetadataSyncAsync(mediaItemId);
+        if (title == null || !title.CanBeMatchedToAProvider())
+        {
+            _logger.LogWarning("The title {MediaItemId} a Fix match was queued for is no longer in the library; nothing was matched.", mediaItemId);
+            return new MatchApplied(MatchOutcome.TitleGone, string.Empty);
+        }
+
+        var before = MatchIdentity.Of(title);
+        var ids = chosen;
+        MatchIdentity.Choose(title, ids);
+        if (!LooksUpOnline(title))
+        {
+            await _repository.UpdateMediaItemAsync(title);
+            return new MatchApplied(MatchOutcome.Kept, title.Title);
+        }
+
+        (MetadataResult? Metadata, string ProviderId, string ProviderName) textFetch;
+        try
+        {
+            textFetch = await _fetchService.GetTextMetadataAsync(title);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex,
+                "The Fix match of \"{Title}\" ({MediaItemId}) to {Ids} changed nothing: the provider failed while looking the chosen title up. It keeps its match and everything it had; try the Fix match again later.",
+                title.Title, title.Id, MediaMatchIds.Describe(ids));
+            return new MatchApplied(MatchOutcome.LookupFailed, title.Title);
+        }
+        finally
+        {
+            before.RestoreTo(title);
+        }
+
+        if (textFetch.Metadata is not { } found || !LocalIdentity.SharesAnId(LocalIdentity.Ids(found), ids))
+        {
+            _logger.LogWarning(
+                "The Fix match of \"{Title}\" ({MediaItemId}) to {Ids} changed nothing: the chosen title could not be looked up by its id. It keeps its match and everything it had; try the Fix match again later.",
+                title.Title, title.Id, MediaMatchIds.Describe(ids));
+            return new MatchApplied(MatchOutcome.LookupFailed, title.Title);
+        }
+
+        var matchedBefore = ExternalIdSet.From(before.TmdbId, before.ImdbId, before.TvdbId);
+        if (MediaMatchIds.SameTitle(matchedBefore, ids, found, title.Library?.MetadataProviderId))
+        {
+            MatchIdentity.Choose(title, ids);
+            await _repository.UpdateMediaItemAsync(title);
+            return new MatchApplied(MatchOutcome.Kept, title.Title);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await ForgetOldMatchAsync(title, before, ids, found, textFetch.ProviderId, textFetch.ProviderName);
+        return new MatchApplied(MatchOutcome.Forgotten, title.Title);
+    }
+
+    private static bool LooksUpOnline(MediaItem title) =>
+        (title.Library?.Type.LooksUpMetadataOnline() ?? true)
+        && title.Library?.MetadataProviderId != LocalMetadataProvider.ProviderId;
+
+    private async Task ForgetOldMatchAsync(MediaItem title, MatchIdentity before, ExternalIdSet ids, MetadataResult found, string providerId, string providerName)
+    {
+        var show = title as TvShow;
+        var episodes = show == null ? [] : await _repository.GetEpisodesForMatchResetAsync(show.Id);
+        List<MediaItem> children = show == null ? [] : [.. show.Seasons, .. episodes];
+        List<MediaItem> reset = [title, .. children];
+        var itemIds = reset.Select(item => item.Id).ToList();
+        var uploaded = await _artworkRepository.GetUploadedArtworkUrlsAsync(itemIds);
+        IEnumerable<MediaItem> withOnlineMarkers = show == null ? [title] : episodes;
+
+        await _repository.ClearMetadataRefreshAsync(itemIds);
+        await _artworkRepository.ClearProviderArtworkAsync(itemIds);
+        if (children.Count > 0) await _repository.RemoveLookedUpLinksAsync(children);
+        await _repository.RemoveOnlineMarkersAsync(withOnlineMarkers.Where(item => !item.IsLocked(MarkerLock.Field)).Select(item => item.Id).ToList());
+        if (!found.Cast.Any()) await _repository.RemoveMediaCastMembersAsync(title.Cast.ToList());
+
+        try
+        {
+            await SaveDroppingReplacedOverlaysAsync(() => reset, async () =>
+            {
+                if (title is Movie movie)
+                {
+                    MetadataReset.ForgetMovieMatch(movie, uploaded);
+                }
+                else if (show != null)
+                {
+                    var episodeNames = new EpisodeFileNames(show.Library?.ScannerRegex);
+                    MetadataReset.ForgetShowMatch(show, uploaded);
+                    foreach (var season in show.Seasons) MetadataReset.ForgetSeasonMatch(season, uploaded);
+                    foreach (var episode in episodes)
+                    {
+                        var placement = MetadataReset.PlacementOf(episode, episodeNames);
+                        MetadataReset.ForgetEpisodeMatch(episode, MetadataReset.UnmatchedEpisodeTitle(placement, show.Title, episode), placement?.AirDate, uploaded);
+                    }
+                }
+                MatchIdentity.Choose(title, ids);
+                await _mappingService.ApplyTextMetadataAsync(title, found, true, providerId, providerName);
+                foreach (var child in children) MetadataReset.TakeShowRating(child, title.ContentRating);
+                await _repository.SaveChangesAsync();
+            });
+        }
+        catch (Exception)
+        {
+            before.RestoreTo(title);
+            throw;
+        }
+    }
+
     private async Task<Guid?> ShowOfSeasonAsync(Guid seasonId) =>
         (await _repository.GetForBasicUpdateAsync(seasonId) as Season)?.TvShowId;
 
@@ -457,12 +576,15 @@ public class MetadataManager : IMetadataManager
 
         var textFetch = await _fetchService.GetTextMetadataAsync(item);
 
-        if (textFetch.Metadata != null)
+        if (textFetch.Metadata is { } metadata)
         {
             var seasonsWithoutVideos = item is TvShow fetchedShow ? SeasonsToAskForVideos(fetchedShow, forceOverride) : [];
-            await _mappingService.ApplyTextMetadataAsync(item, textFetch.Metadata, forceOverride, textFetch.ProviderId, textFetch.ProviderName);
-            await TryResolveMovieTvdbIdAsync(item, forceOverride);
-            await _repository.UpdateMediaItemAsync(item);
+            await SaveDroppingReplacedOverlaysAsync(item, async () =>
+            {
+                await _mappingService.ApplyTextMetadataAsync(item, metadata, forceOverride, textFetch.ProviderId, textFetch.ProviderName);
+                await TryResolveMovieTvdbIdAsync(item, forceOverride);
+                return true;
+            });
             await RefreshSeasonVideosAsync(seasonsWithoutVideos);
             await ResolveRequestForAsync(item);
         }
@@ -472,25 +594,69 @@ public class MetadataManager : IMetadataManager
             await _repository.UpdateMediaItemAsync(season);
         }
 
-        var updatedSecondary = false;
         if (item is Episode)
         {
-            var ratingsInMetadata = _fetchService.GetRatingsInMetadata(item, textFetch.Metadata, textFetch.ProviderId);
-            var artwork = await _fetchService.GetArtworkAsync(item);
-            updatedSecondary = await _mappingService.ApplySecondaryDataAsync(item, ratingsInMetadata, artwork, forceOverride);
+            await SaveDroppingReplacedOverlaysAsync(item, async () =>
+            {
+                var ratingsInMetadata = _fetchService.GetRatingsInMetadata(item, textFetch.Metadata, textFetch.ProviderId);
+                var artwork = await _fetchService.GetArtworkAsync(item);
+                return await _mappingService.ApplySecondaryDataAsync(item, ratingsInMetadata, artwork, forceOverride);
+            });
         }
         else if (withRatingsAndArtwork)
         {
-            var secondaryFetch = await _fetchService.GetSecondaryDataAsync(item, forceOverride);
-            updatedSecondary = await _mappingService.ApplySecondaryDataAsync(item, secondaryFetch.Ratings, secondaryFetch.Artwork, forceOverride);
-        }
-
-        if (updatedSecondary)
-        {
-            await _repository.UpdateMediaItemAsync(item);
+            await SaveDroppingReplacedOverlaysAsync(item, async () =>
+            {
+                var secondaryFetch = await _fetchService.GetSecondaryDataAsync(item, forceOverride);
+                return await _mappingService.ApplySecondaryDataAsync(item, secondaryFetch.Ratings, secondaryFetch.Artwork, forceOverride);
+            });
         }
 
         if (notify) await NotifyItemAndParentsAsync(item);
+    }
+
+    private Task SaveDroppingReplacedOverlaysAsync(MediaItem item, Func<Task<bool>> changeAsync) =>
+        SaveDroppingReplacedOverlaysAsync(() => OverlayAddress.DrawnWith(item), async () =>
+        {
+            if (await changeAsync()) await _repository.UpdateMediaItemAsync(item);
+        });
+
+    private async Task SaveDroppingReplacedOverlaysAsync(Func<IReadOnlyList<MediaItem>> drawnWith, Func<Task> saveAsync)
+    {
+        var saving = drawnWith();
+        var drawnBefore = OverlayAddress.OwnedBy(OverlayAddress.On(saving), saving);
+        var saved = false;
+        try
+        {
+            await saveAsync();
+            saved = true;
+        }
+        finally
+        {
+            await DropReplacedOverlaysAsync(saved ? drawnWith() : saving, drawnBefore, saved);
+        }
+    }
+
+    private async Task DropReplacedOverlaysAsync(IReadOnlyList<MediaItem> saving, IReadOnlySet<string> drawnBefore, bool saved)
+    {
+        if (drawnBefore.Count == 0) return;
+
+        var stillShown = saved ? OverlayAddress.On(saving) : await StoredArtworkAddressesAsync(saving, drawnBefore);
+        var replaced = drawnBefore.Where(url => !stillShown.Contains(url)).ToList();
+        if (replaced.Count > 0) _overlaySweep.SweepPhysicalOverlays(replaced);
+    }
+
+    private async Task<IReadOnlySet<string>> StoredArtworkAddressesAsync(IReadOnlyList<MediaItem> saving, IReadOnlySet<string> drawnBefore)
+    {
+        try
+        {
+            return (await _repository.GetArtworkAddressesAsync(saving.Select(item => item.Id).ToList())).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't read back the saved posters of {MediaItemId}; the overlays they replaced are left to the orphan sweep.", saving[0].Id);
+            return drawnBefore;
+        }
     }
 
     private static List<Guid> SeasonsToAskForVideos(TvShow show, bool forceOverride) =>
@@ -543,11 +709,7 @@ public class MetadataManager : IMetadataManager
 
         var artworkEntities = await _fetchService.GetArtworkAsync(item);
 
-        var updated = await _mappingService.ApplyArtworkAsync(item, artworkEntities, forceOverride);
-        if (updated)
-        {
-            await _repository.UpdateMediaItemAsync(item);
-        }
+        await SaveDroppingReplacedOverlaysAsync(item, () => _mappingService.ApplyArtworkAsync(item, artworkEntities, forceOverride));
 
         await NotifyItemAndParentsAsync(item);
     }

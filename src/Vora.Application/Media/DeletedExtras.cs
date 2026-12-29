@@ -6,7 +6,17 @@ namespace Vora.Application.Media;
 
 public sealed record LocalExtraFile(Guid PartId, string FilePath);
 
-public sealed record MissingUnderPath(int Missing, IReadOnlyList<Guid> TitlesWithRemovedExtras);
+public sealed record MissingUnderPath(int Missing, IReadOnlyList<Guid> TitlesWithRemovedExtras, IReadOnlyList<Guid> Shows, IReadOnlyList<Guid> PostersToRedraw);
+
+public sealed record MissingFile(Guid? TitleWithRemovedExtras, Guid? ShowId, Guid? PosterToRedraw = null)
+{
+    public static readonly MissingFile None = new(null, null);
+}
+
+public sealed record RemovedPart(Guid? ShowId, Guid? PosterToRedraw)
+{
+    public static readonly RemovedPart None = new(null, null);
+}
 
 public interface IDeletedExtrasManager
 {

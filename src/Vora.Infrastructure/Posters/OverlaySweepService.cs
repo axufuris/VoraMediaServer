@@ -8,9 +8,6 @@ namespace Vora.Infrastructure.Posters;
 
 public class OverlaySweepService : IOverlaySweepService
 {
-    private const string OverlayMarker = "_overlay_";
-    private const string CustomArtworkUrlPrefix = "/api/artwork/custom/";
-
     private readonly StoragePathsOptions _storagePaths;
     private readonly IArtworkThumbnailService _artworkThumbnails;
     private readonly ILogger<OverlaySweepService> _logger;
@@ -37,9 +34,9 @@ public class OverlaySweepService : IOverlaySweepService
         _artworkThumbnails.RemoveThumbnailsForSources(present, cancellationToken);
 
         var overlayFiles = present
-            .Where(u => u!.Contains(OverlayMarker, StringComparison.Ordinal))
-            .Where(u => u!.StartsWith(CustomArtworkUrlPrefix, StringComparison.Ordinal))
-            .Select(u => u!.Split('/').Last())
+            .OfType<string>()
+            .Where(OverlayAddress.Is)
+            .Select(u => u.Split('/').Last())
             .Distinct(StringComparer.Ordinal)
             .ToList();
 

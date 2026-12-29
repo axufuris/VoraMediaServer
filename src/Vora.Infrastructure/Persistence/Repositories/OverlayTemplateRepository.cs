@@ -21,6 +21,9 @@ public class OverlayTemplateRepository : IOverlayTemplateRepository
             .ToListAsync();
     }
 
+    public Task<List<OverlayTemplate>> GetAllTemplatesAsync() =>
+        _context.OverlayTemplates.AsNoTracking().ToListAsync();
+
     public async Task<bool> AnyTemplateExistsForLibraryAsync(Guid libraryId)
     {
         return await _context.OverlayTemplates
@@ -54,5 +57,11 @@ public class OverlayTemplateRepository : IOverlayTemplateRepository
             _context.OverlayTemplates.Remove(template);
             await _context.SaveChangesAsync();
         }
+    }
+
+    public async Task MarkAllTemplatesChangedAsync()
+    {
+        var now = DateTime.UtcNow;
+        await _context.OverlayTemplates.ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, now));
     }
 }

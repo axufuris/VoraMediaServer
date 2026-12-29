@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Media;
+using Vora.Application.Tasks;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Application.Tests.Media;
@@ -28,7 +29,7 @@ public class MediaDedupeResolutionGroupTests
         repository.GetAllLibraryOverridesAsync().Returns([]);
         repository.GetMediaItemsWithMultiplePartsAsync().Returns([movie]);
         repository.GetIgnoredGroupsAsync().Returns(ignored.Select(r => new MediaDedupeIgnoredGroup { MediaItemId = movie.Id, Resolution = r }).ToList());
-        return new MediaDedupeManager(repository, Substitute.For<IMediaRepository>(), NullLogger<MediaDedupeManager>.Instance);
+        return new MediaDedupeManager(repository, Substitute.For<IMediaRepository>(), Substitute.For<ITaskQueueManager>(), Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(), NullLogger<MediaDedupeManager>.Instance);
     }
 
     [Theory]

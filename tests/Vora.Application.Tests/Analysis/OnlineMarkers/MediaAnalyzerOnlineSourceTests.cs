@@ -32,6 +32,7 @@ public class MediaAnalyzerOnlineSourceTests
 
         _manager = new MediaAnalyzerManager(
             _media,
+            Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
             _analyzer,
             _assembler,
             new AudioIntroDetector(new AudioFingerprintComparer()),
@@ -187,6 +188,36 @@ public class MediaAnalyzerOnlineSourceTests
             && ms.Single(m => m.Type == MarkerType.Intro).Origin == MarkerOrigin.Manual
             && ms.Single(m => m.Type == MarkerType.Intro).End == TimeSpan.FromSeconds(62)
             && ms.Single(m => m.Type == MarkerType.Credits).Origin == MarkerOrigin.Detected));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_episode_whose_online_intro_a_fix_match_dropped_is_detected_again_on_the_nightly_run(bool fixMatchDroppedOnlineMarkers)
+    {
+        _media.GetProjectedAsync(_id, Arg.Any<Expression<Func<MediaItem, string>>>()).Returns(nameof(Episode));
+        _media.GetMarkerDetectionGateAsync(_id).Returns(new MarkerDetectionGateDto
+        {
+            EnableIntroDetection = true,
+            EnableCreditsDetection = true,
+            LibraryType = LibraryType.TvShow,
+            MarkerSource = MarkerSource.OnlinePreferred,
+            MarkersAnalyzedAt = fixMatchDroppedOnlineMarkers ? null : new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc),
+        });
+        Stored(new MediaItemMarker { Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(108), End = TimeSpan.FromMinutes(116), Origin = MarkerOrigin.Detected });
+
+        await _manager.TriggerMediaItemSilenceDetectionAsync(_id, forceOverride: false, isScheduleTrigger: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        if (fixMatchDroppedOnlineMarkers)
+        {
+            _assembler.Received(1).Assemble(Arg.Is<MarkerAssemblerInput>(i => i.DetectIntro));
+            await _media.Received(1).ReplaceMarkersAsync(_id, Arg.Is<IEnumerable<MediaItemMarker>>(ms =>
+                ms.Single(m => m.Type == MarkerType.Intro).Origin == MarkerOrigin.Detected));
+        }
+        else
+        {
+            await _media.DidNotReceiveWithAnyArgs().ReplaceMarkersAsync(default, default!);
+        }
     }
 
     [Fact]

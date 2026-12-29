@@ -28,7 +28,6 @@ public class LogoArtworkSelectionTests
             Substitute.For<ICollectionRepository>(),
             Substitute.For<IReferenceRepository>(),
             new ReferenceWriteGate(),
-            Options.Create(new StoragePathsOptions()),
             _pluginSettings, Substitute.For<IMetadataFetchService>());
     }
 

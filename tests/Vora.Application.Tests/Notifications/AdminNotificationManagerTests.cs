@@ -28,7 +28,7 @@ public class AdminNotificationManagerTests
             n.Title == "title" &&
             n.Message == "message" &&
             n.ContextJson == """{"foo":1}"""));
-        await _notifier.Received(1).NotifyAdminAlertAsync("Warning", "title", "message");
+        await _notifier.Received(1).NotifyAdminAlertAsync("Warning", "title", "message", """{"foo":1}""");
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class AdminNotificationManagerTests
     {
         await _manager.RaiseAsync(sev, "t", "m");
 
-        await _notifier.Received(1).NotifyAdminAlertAsync(expectedString, "t", "m");
+        await _notifier.Received(1).NotifyAdminAlertAsync(expectedString, "t", "m", null);
     }
 
     [Fact]

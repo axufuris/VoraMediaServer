@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.Results;
 using Vora.Application.Media;
+using Vora.Application.Posters;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
 using Vora.Domain.Entities.Media;
@@ -15,6 +16,8 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
 
     private readonly IMediaRepository _media = Substitute.For<IMediaRepository>();
     private readonly IMediaAnalyzerService _analyzer = Substitute.For<IMediaAnalyzerService>();
+    private readonly ISeriesMultiAudioCanvases _canvases = Substitute.For<ISeriesMultiAudioCanvases>();
+    private readonly ITaskQueueManager _queue = Substitute.For<ITaskQueueManager>();
     private readonly MediaAnalyzerManager _manager;
     private readonly List<string> _files = new();
 
@@ -25,6 +28,7 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
 
         _manager = new MediaAnalyzerManager(
             _media,
+            _canvases,
             _analyzer,
             Substitute.For<IMarkerAssembler>(),
             new AudioIntroDetector(new AudioFingerprintComparer()),
@@ -32,7 +36,7 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
             Substitute.For<Vora.Application.Settings.IHardwareCapabilityService>(),
             Substitute.For<Vora.Application.Streaming.ISubtitleExtractionService>(),
             Substitute.For<Vora.Application.Subtitles.IExternalSubtitleScanner>(),
-            Substitute.For<ITaskQueueManager>(),
+            _queue,
             Substitute.For<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>(),
             Substitute.For<IClientNotifier>(),
             new Vora.Plugins.Interfaces.NullTaskProgressReporter(),
@@ -125,7 +129,7 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
         part.VideoThumbnailSpriteVersion.Should().Be(CurrentSprites);
         part.FileSizeBytes.Should().Be(12);
         part.LastAnalyzedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
-        await _media.Received(1).SyncMediaTracksAsync(part.Id, Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>());
+        await _media.Received(1).SyncMediaTracksAsync(part.Id, Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>(), Arg.Any<SeriesCanvases>());
     }
 
     [Fact]
@@ -251,7 +255,7 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
         part.Duration.Should().Be(TimeSpan.FromMinutes(91));
         movie.VideoThumbnailSpriteVersion.Should().Be(CurrentSprites);
         movie.MarkersAnalyzedAt.Should().NotBeNull();
-        await _media.DidNotReceive().SyncMediaTracksAsync(Arg.Any<Guid>(), Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>());
+        await _media.DidNotReceive().SyncMediaTracksAsync(Arg.Any<Guid>(), Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>(), Arg.Any<SeriesCanvases>());
     }
 
     [Fact]
@@ -282,6 +286,28 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_that_now_carries_a_second_language_is_redrawn()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: DateTime.UtcNow);
+        part.Resolution = "2160p";
+        part.AudioTracks = [new MediaAudioTrack { StreamIndex = 1, Codec = "eac3", Language = "eng" }];
+        var movie = ItemWithThumbnails(part);
+        movie.LastOverlayGeneratedAt = DateTime.UtcNow.AddDays(-1);
+        _analyzer.AnalyzeFileAsync(part.FilePath, Arg.Any<CancellationToken>())
+            .Returns(new MediaAnalysisResult
+            {
+                Duration = Runtime,
+                FileSizeBytes = new FileInfo(part.FilePath).Length,
+                VideoTracks = [new VideoTrackInfo { StreamIndex = 0, Codec = "hevc", Width = 3840, Height = 2160, IsDefault = true }],
+                AudioTracks = [new AudioTrackInfo { StreamIndex = 1, Codec = "eac3", Language = "eng" }, new AudioTrackInfo { StreamIndex = 2, Codec = "eac3", Language = "ger" }]
+            });
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        movie.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_file_whose_resolution_is_unchanged_keeps_its_poster()
     {
         var drawnAt = DateTime.UtcNow.AddDays(-1);
@@ -294,5 +320,38 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
         await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
 
         movie.LastOverlayGeneratedAt.Should().Be(drawnAt);
+    }
+
+    [Fact]
+    public async Task An_episodes_new_tracks_that_change_its_show_queue_the_shows_poster_redraw()
+    {
+        var showId = Guid.NewGuid();
+        var canvases = new SeriesCanvases(Shows: true, Seasons: true);
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: null);
+        var episode = new Episode { Id = Guid.NewGuid(), Title = "Pilot", LibraryId = Guid.NewGuid(), MediaParts = [part] };
+        part.MediaItemId = episode.Id;
+        _media.GetForAnalysisAsync(episode.Id).Returns(episode);
+        _canvases.InLibraryAsync(episode.LibraryId).Returns(canvases);
+        _media.SyncMediaTracksAsync(part.Id, Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>(), canvases)
+            .Returns([showId]);
+        ProbesAs(part, Runtime);
+
+        await _manager.AnalyzeMediaFileAsync(episode.Id, TestContext.Current.CancellationToken);
+
+        _queue.Received(1).QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+    }
+
+    [Fact]
+    public async Task A_movies_tracks_never_ask_which_series_canvases_draw_the_tag()
+    {
+        var part = AnalyzedPart(storedSize: 10, fileSize: 12, analyzedAt: null);
+        var movie = ItemWithThumbnails(part);
+        ProbesAs(part, Runtime);
+
+        await _manager.AnalyzeMediaFileAsync(movie.Id, TestContext.Current.CancellationToken);
+
+        await _canvases.DidNotReceiveWithAnyArgs().InLibraryAsync(default);
+        await _media.Received(1).SyncMediaTracksAsync(part.Id, Arg.Any<List<MediaVideoTrack>>(), Arg.Any<List<MediaAudioTrack>>(), Arg.Any<List<MediaSubtitleTrack>>(), SeriesCanvases.None);
+        _queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
     }
 }

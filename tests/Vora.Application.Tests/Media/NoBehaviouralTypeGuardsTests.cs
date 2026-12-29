@@ -24,7 +24,8 @@ public class NoBehaviouralTypeGuardsTests
     // `x is Movie || x is TvShow` — the shape that names a set instead of asking
     // a question. Whitespace-tolerant, identifier-agnostic.
     private static readonly Regex MembershipGuard = new(
-        @"is\s+(Movie|TvShow|Season|Episode|Track)\s*\|\|\s*\w+(\.\w+)*\s+is\s+(Movie|TvShow|Season|Episode|Track)",
+        @"is\s+(Movie|TvShow|Season|Episode|Track)\s*\|\|\s*\w+(\.\w+)*\s+is\s+(Movie|TvShow|Season|Episode|Track)"
+        + @"|is\s+(not\s+)?\(?\s*(not\s+)?(Movie|TvShow|Season|Episode|Track)\s+or\s+(not\s+)?(Movie|TvShow|Season|Episode|Track)\b",
         RegexOptions.Compiled);
 
     // Exact source lines where this shape is the right answer, each with the
@@ -96,8 +97,13 @@ public class NoBehaviouralTypeGuardsTests
         MembershipGuard.IsMatch(".Where(e => e.MediaItem is Movie || e.MediaItem is TvShow);").Should().BeTrue();
         MembershipGuard.IsMatch("x => x.Media is TvShow || x.Media is Season || x.Media is Episode").Should().BeTrue();
         MembershipGuard.IsMatch("((m is Movie || m is TvShow) &&").Should().BeTrue();
+        MembershipGuard.IsMatch("var series = item is TvShow or Season ? a : b;").Should().BeTrue();
+        MembershipGuard.IsMatch("if (item is not (Movie or Episode)) return;").Should().BeTrue();
+        MembershipGuard.IsMatch("x => x.Media is Season or not Track").Should().BeTrue();
 
         MembershipGuard.IsMatch("item is Episode ? \"Episode\" : \"Unknown\",").Should().BeFalse();
+        MembershipGuard.IsMatch("item is Season season or { IsLocked: true }").Should().BeFalse();
+        MembershipGuard.IsMatch("if (item is Movie || other) return;").Should().BeFalse();
         MembershipGuard.IsMatch(".Where(MediaCapabilities.IsBrowsableTitle);").Should().BeFalse();
         MembershipGuard.IsMatch(".Where(MediaCapabilities.IsPartOfATvShow.On((SessionMediaPair x) => x.Media));")
             .Should().BeFalse();

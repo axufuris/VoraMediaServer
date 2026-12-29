@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SixLabors.Fonts;
 using SixLabors.ImageSharp;
@@ -18,7 +17,6 @@ namespace Vora.Application.Posters.Providers;
 
 public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvider> logger) : IOverlayProvider
 {
-    private const string CustomArtworkUrlPrefix = "/api/artwork/custom/";
     private const string CompositeRatingsType = "composite_ratings";
     private const float BackgroundOpacity = 0.65f;
     private const float BezierCircleKappa = 0.5522847498f;
@@ -35,14 +33,14 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
     private const double PosterAspect = 2.0 / 3.0;
     private const double StillAspect = 16.0 / 9.0;
 
-    private static readonly JsonSerializerOptions ConfigurationParseOptions = new() { PropertyNameCaseInsensitive = true };
-
     public string Id => "local_imagesharp_overlays";
     public string Name => "Vora Native Overlays";
     public string Version => "1.0.0";
     public string Description => "Natively generates poster overlays using SixLabors.ImageSharp.";
     public bool IsSystemPlugin => true;
     public string Type => "OverlayEngine";
+
+    internal Action<string, DateTime> TouchFile { get; init; } = File.SetLastWriteTimeUtc;
 
     public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => new List<PluginSettingDefinitionDto>
     {
@@ -57,19 +55,19 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
             return originalArtworkPath;
         }
 
-        var layoutElements = JsonSerializer.Deserialize<List<OverlayElementDto>>(templateJson, ConfigurationParseOptions);
+        var layoutElements = OverlayLayouts.Elements(templateJson);
         if (layoutElements == null || layoutElements.Count == 0)
         {
             return originalArtworkPath;
         }
 
         var cacheKey = ComputeOverlayCacheKey(item, originalArtworkPath, templateJson);
-        var outputFileName = $"{item.Id}_overlay_{cacheKey}.jpg";
+        var outputFileName = $"{item.Id}{OverlayAddress.Marker}{cacheKey}.jpg";
         var outputPath = System.IO.Path.Combine(outputDirectory, outputFileName);
 
-        if (File.Exists(outputPath))
+        if (File.Exists(outputPath) && KeptFromTheSweep(outputPath))
         {
-            return $"{CustomArtworkUrlPrefix}{outputFileName}";
+            return $"{OverlayAddress.Prefix}{outputFileName}";
         }
 
         using var baseImage = await Image.LoadAsync<Rgba32>(originalArtworkPath, cancellationToken);
@@ -109,8 +107,31 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
 
         var encoder = new JpegEncoder { Quality = OverlayJpegQuality };
 
-        await baseImage.SaveAsJpegAsync(outputPath, encoder, cancellationToken);
-        return $"{CustomArtworkUrlPrefix}{outputFileName}";
+        var partial = $"{outputPath}.{Guid.NewGuid():N}.part";
+        try
+        {
+            await baseImage.SaveAsJpegAsync(partial, encoder, cancellationToken);
+            File.Move(partial, outputPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(partial)) File.Delete(partial);
+        }
+        return $"{OverlayAddress.Prefix}{outputFileName}";
+    }
+
+    private bool KeptFromTheSweep(string path)
+    {
+        try
+        {
+            TouchFile(path, DateTime.UtcNow);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogDebug(ex, "The drawn poster at {Path} could not be kept from the orphan sweep; drawing it again.", path);
+            return false;
+        }
     }
 
     // Clients render posters at 2:3 and episode stills at 16:9, both with badges
@@ -144,11 +165,14 @@ public class LocalImageSharpOverlayProvider(ILogger<LocalImageSharpOverlayProvid
     }
 
     private const string CacheKeyVersion = "v12-seasons-borrow-show-ratings";
+    private const int TagRulesVersion = 1;
+
+    public int LayoutVersion => OverlayLayoutVersions.Of(DrawingVersion, TagRulesVersion);
 
     // Derived from CacheKeyVersion's leading "vN" so a single bump (which authors
     // already do when the compositing output changes) both busts the cached files
     // and forces every already-overlaid item to re-generate once via the regen gate.
-    public int LayoutVersion => int.TryParse(
+    private static int DrawingVersion => int.TryParse(
         new string(CacheKeyVersion.SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).ToArray()),
         out var v) ? v : 1;
 

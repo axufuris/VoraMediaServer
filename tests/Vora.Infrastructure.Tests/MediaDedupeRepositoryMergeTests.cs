@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Media;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -186,5 +187,78 @@ public class MediaDedupeRepositoryMergeTests
 
         Assert.Equal(0, result.GroupsMerged);
         Assert.Equal(2, await db.Set<TvShow>().CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task The_merge_says_which_show_each_dropped_show_went_into()
+    {
+        using var db = NewContext();
+        var libraryId = Guid.NewGuid();
+        db.Add(new MediaLibrary { Id = libraryId, Name = "Shows", Type = LibraryType.TvShow, FolderPaths = new List<string> { "/tv" } });
+
+        var fewer = AddShow(db, libraryId, "1399", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, libraryId, fewer, 1, 1, "/tv/a/S01E01.mkv", "1080p");
+        var more = AddShow(db, libraryId, "1399", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, libraryId, more, 1, 1, "/tv/b/S01E01.mkv", "2160p");
+        AddEpisode(db, libraryId, more, 1, 2, "/tv/b/S01E02.mkv", "2160p");
+        db.SaveChanges();
+
+        var result = await new MediaDedupeRepository(db).MergeDuplicateTvShowsAsync(libraryId);
+
+        Assert.Equal(more.Id, Assert.Single(result.MergedInto, pair => pair.Key == fewer.Id).Value);
+        Assert.DoesNotContain(more.Id, result.MergedInto.Keys);
+    }
+
+    [Fact]
+    public async Task Shows_that_share_only_a_tvdb_id_are_not_merged()
+    {
+        using var db = NewContext();
+        var libraryId = Guid.NewGuid();
+        db.Add(new MediaLibrary { Id = libraryId, Name = "Shows", Type = LibraryType.TvShow, FolderPaths = new List<string> { "/tv" } });
+
+        var a = AddShow(db, libraryId, "", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        a.TvdbId = "121361";
+        AddEpisode(db, libraryId, a, 1, 1, "/tv/a/S01E01.mkv", "1080p");
+        var b = AddShow(db, libraryId, "", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        b.TvdbId = "121361";
+        AddEpisode(db, libraryId, b, 1, 1, "/tv/b/S01E01.mkv", "1080p");
+        db.SaveChanges();
+
+        var result = await new MediaDedupeRepository(db).MergeDuplicateTvShowsAsync(libraryId);
+
+        Assert.Equal(0, result.GroupsMerged);
+        Assert.Empty(result.MergedInto);
+        Assert.Equal(2, await db.Set<TvShow>().CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task The_show_a_fix_match_is_told_it_will_land_on_is_the_one_the_merge_of_every_copy_keeps()
+    {
+        using var db = NewContext();
+        var libraryId = Guid.NewGuid();
+        db.Add(new MediaLibrary { Id = libraryId, Name = "Shows", Type = LibraryType.TvShow, FolderPaths = new List<string> { "/tv" } });
+
+        var matched = AddShow(db, libraryId, "", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, libraryId, matched, 1, 1, "/tv/matched/S01E01.mkv", "1080p");
+        var first = AddShow(db, libraryId, "1399", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, libraryId, first, 1, 1, "/tv/first/S01E01.mkv", "1080p");
+        var third = AddShow(db, libraryId, "1399", new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, libraryId, third, 1, 1, "/tv/third/S01E01.mkv", "2160p");
+        AddEpisode(db, libraryId, third, 1, 2, "/tv/third/S01E02.mkv", "2160p");
+        var elsewhere = AddShow(db, Guid.NewGuid(), "1399", new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddEpisode(db, elsewhere.LibraryId, elsewhere, 1, 1, "/tv2/S01E01.mkv", "1080p");
+        AddEpisode(db, elsewhere.LibraryId, elsewhere, 1, 2, "/tv2/S01E02.mkv", "1080p");
+        AddEpisode(db, elsewhere.LibraryId, elsewhere, 1, 3, "/tv2/S01E03.mkv", "1080p");
+        db.SaveChanges();
+        var repository = new MediaDedupeRepository(db);
+
+        var predicted = await repository.ShowKeptByMergeAsync(matched.Id, libraryId, new TvShowMergeKey("tmdb", "1399"));
+
+        Assert.Equal(third.Id, predicted);
+        matched.TmdbId = "1399";
+        db.SaveChanges();
+        var merged = await repository.MergeDuplicateTvShowsAsync(libraryId);
+        Assert.Equal(predicted, merged.MergedInto[matched.Id]);
+        Assert.Equal(predicted, merged.MergedInto[first.Id]);
     }
 }

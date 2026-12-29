@@ -7,4 +7,5 @@ public class TvShowMergeResultVM
     public int PartsMoved { get; set; }
     public List<Guid> AffectedEpisodeIds { get; set; } = new();
     public List<Guid> KeeperShowIds { get; set; } = new();
+    public Dictionary<Guid, Guid> MergedInto { get; set; } = new();
 }

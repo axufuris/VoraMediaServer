@@ -40,6 +40,7 @@ public static class StartupTaskExtensions
         await RefreshSeasonRatingsAsync(services);
         await RemoveUnwantedLinkedVideosAsync(services);
         await RestoreMeasuredLengthsAsync(services);
+        await ForgetOverlaysOfOtherTitlesAsync(services);
         await FillInMissingResolutionsAsync(services);
         await MergeEpisodeRangeTitlesAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
@@ -141,6 +142,24 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not set titles back to the length measured from their files; this is tried again at the next start.");
+        }
+    }
+
+    private static async Task ForgetOverlaysOfOtherTitlesAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var forgotten = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IMediaRepository>().ForgetOverlaysOfOtherTitlesAsync();
+            if (forgotten > 0)
+            {
+                logger.LogInformation("Took the show's poster off {Count} seasons and episodes that an edit had given it to; the overlay check after startup queues the pass that draws their own.", forgotten);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not take other titles' posters off seasons and episodes; this is tried again at the next start.");
         }
     }
 

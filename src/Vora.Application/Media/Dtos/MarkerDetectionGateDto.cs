@@ -16,5 +16,5 @@ public class MarkerDetectionGateDto
     public bool DetectsCredits => EnableCreditsDetection && LibraryType.DetectsMarkers();
 
     public bool AreMarkersLocked =>
-        LockedFields != null && LockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+        LockedFields != null && LockedFields.Contains(Vora.Application.Analysis.MarkerLock.Field, StringComparer.OrdinalIgnoreCase);
 }

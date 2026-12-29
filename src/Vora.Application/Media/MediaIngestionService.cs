@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Analysis;
 using Vora.Application.Libraries;
 using Vora.Application.Notifications;
+using Vora.Application.Posters;
 using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
@@ -30,6 +31,7 @@ public class MediaIngestionService : IMediaIngestionService
     private readonly IMediaAnalyzerService _analyzerService;
     private readonly Vora.Application.Metadata.ReferenceWriteGate _writeGate;
     private readonly ISystemSettingsRepository _settingsRepo;
+    private readonly ISeriesMultiAudioCanvases _seriesCanvases;
     private readonly IAdminNotificationManager _adminNotifications;
     private readonly ILogger<MediaIngestionService> _logger;
     private readonly string _artworkBasePath;
@@ -45,6 +47,7 @@ public class MediaIngestionService : IMediaIngestionService
         ISystemSettingsRepository settingsRepo,
         IAdminNotificationManager adminNotifications,
         IOptions<StoragePathsOptions> storagePaths,
+        ISeriesMultiAudioCanvases seriesCanvases,
         ILogger<MediaIngestionService> logger)
     {
         _adminNotifications = adminNotifications;
@@ -56,6 +59,7 @@ public class MediaIngestionService : IMediaIngestionService
         _analyzerService = analyzerService;
         _writeGate = writeGate;
         _settingsRepo = settingsRepo;
+        _seriesCanvases = seriesCanvases;
         _logger = logger;
 
         _artworkBasePath = StorageRoots.CustomArtwork(storagePaths.Value);
@@ -150,8 +154,12 @@ public class MediaIngestionService : IMediaIngestionService
     public Task<List<string>> GetLibraryItemFilePathsAsync(LibraryHandle library) =>
         _repository.GetLibraryItemFilePathsAsync(library.Value);
 
-    public Task RemoveMediaItemByPathAsync(string filePath) =>
-        _repository.DeleteMediaByFilePathAsync(filePath);
+    public async Task RemoveMediaItemByPathAsync(string filePath)
+    {
+        var removed = await _repository.DeleteMediaByFilePathAsync(filePath, _seriesCanvases);
+        if (removed.ShowId is Guid show) _taskQueue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
+        if (removed.PosterToRedraw is Guid poster) _taskQueue.QueueGeneratePosterOverlays(poster);
+    }
 
     public Task<List<string>> GetMediaFilePathsAsync(MediaItemHandle item) =>
         _repository.GetMediaFilePathsAsync(item.Value);
@@ -736,7 +744,7 @@ public class MediaIngestionService : IMediaIngestionService
         var incomingSubtitles = analysis.SubtitleTracks.Select(s => new MediaSubtitleTrack
         { StreamIndex = s.StreamIndex, Codec = s.Codec, Language = s.Language, Title = s.Title, IsDefault = s.IsDefault, IsForced = s.IsForced, IsHearingImpaired = s.IsHearingImpaired }).ToList();
 
-        await _repository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles);
+        await _repository.SyncMediaTracksAsync(part.Id, incomingVideo, incomingAudio, incomingSubtitles, SeriesCanvases.None);
     }
 
     private string? SaveArtworkBytes(string kind, string identityKey, byte[] bytes, string? mimeType)

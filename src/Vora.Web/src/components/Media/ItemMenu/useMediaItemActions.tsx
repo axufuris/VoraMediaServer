@@ -153,10 +153,10 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
             return;
         }
         await dialog.alert({
-            title: 'Match applied',
+            title: 'Fix match queued',
             message: result.mergedDuplicate || result.mediaItemId !== media.id
-                ? 'This was a second copy of a show already in your library, so the two have been merged. Its metadata is refreshing now.'
-                : 'Metadata is refreshing now.',
+                ? 'This is a second copy of a show already in your library. Once the title you picked is looked up, the two are merged and its metadata refreshes. If it can\'t be looked up, nothing changes and a notification says so.'
+                : 'Vora looks up the title you picked in the background, then refreshes its metadata. If it can\'t be looked up, nothing changes and a notification says so.',
         });
         onChanged();
     };

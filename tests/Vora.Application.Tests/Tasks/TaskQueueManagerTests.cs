@@ -310,9 +310,12 @@ public class TaskQueueManagerTests
         Substitute.For<IVideoThumbnailManager>(),
         Substitute.For<ILibraryRepository>());
 
-    private async Task RunFirstQueuedTaskAsync(FileServices services)
+    private Task RunFirstQueuedTaskAsync(FileServices services) => RunQueuedTasksAsync(services, 1);
+
+    private async Task RunQueuedTasksAsync(FileServices services, int count)
     {
         using var provider = new ServiceCollection()
+            .AddSingleton(Substitute.For<ISeriesMultiAudioCanvases>())
             .AddSingleton(services.Libraries).AddSingleton(services.Media).AddSingleton(services.Analyzer)
             .AddSingleton(services.Overlays).AddSingleton(services.Thumbnails).AddSingleton(services.LibraryRepository)
             .AddSingleton<ITaskQueueManager>(_queue)
@@ -320,10 +323,12 @@ public class TaskQueueManagerTests
             .AddSingleton<Vora.Plugins.Interfaces.ITaskProgressReporter>(new Vora.Plugins.Interfaces.NullTaskProgressReporter())
             .BuildServiceProvider();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var ran = 0;
         await foreach (var task in _queue.DequeueAsync(cts.Token))
         {
             await task.WorkItem(cts.Token, provider);
-            break;
+            _queue.RemoveTask(task.Id);
+            if (++ran == count) break;
         }
     }
 
@@ -334,7 +339,7 @@ public class TaskQueueManagerTests
         var movieId = Guid.NewGuid();
         const string path = "/movies/Heat (1995)/Heat (1995)-trailer.mp4";
         var services = NewFileServices();
-        services.Media.MarkMediaMissingByFilePathAsync(path).Returns((Guid?)movieId);
+        services.Media.MarkMediaMissingByFilePathAsync(path, Arg.Any<ISeriesMultiAudioCanvases>()).Returns(new MissingFile(movieId, null));
 
         _queue.QueueRemoveOrphanedMedia(path, libraryId);
         await RunFirstQueuedTaskAsync(services);
@@ -347,13 +352,210 @@ public class TaskQueueManagerTests
     {
         const string path = "/movies/Heat (1995)/Heat (1995).mkv";
         var services = NewFileServices();
-        services.Media.MarkMediaMissingByFilePathAsync(path).Returns((Guid?)null);
+        services.Media.MarkMediaMissingByFilePathAsync(path, Arg.Any<ISeriesMultiAudioCanvases>()).Returns(MissingFile.None);
 
         _queue.QueueRemoveOrphanedMedia(path, Guid.NewGuid());
         await RunFirstQueuedTaskAsync(services);
 
-        await services.Media.Received(1).MarkMediaMissingByFilePathAsync(path);
+        await services.Media.Received(1).MarkMediaMissingByFilePathAsync(path, Arg.Any<ISeriesMultiAudioCanvases>());
         await _notifier.DidNotReceive().NotifyMediaItemUpdatedAsync(Arg.Any<Guid>());
+        await services.Overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_deleted_episode_that_changes_its_show_queues_the_shows_redraw_which_tells_clients()
+    {
+        var seasonId = Guid.NewGuid();
+        var showId = Guid.NewGuid();
+        const string path = "/tv/Dark/Season 1/Dark - S01E01.mkv";
+        var services = NewFileServices();
+        services.Media.MarkMediaMissingByFilePathAsync(path, Arg.Any<ISeriesMultiAudioCanvases>()).Returns(new MissingFile(null, showId));
+        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, Arg.Any<CancellationToken>()).Returns([seasonId, showId]);
+
+        _queue.QueueRemoveOrphanedMedia(path, Guid.NewGuid());
+        await RunFirstQueuedTaskAsync(services);
+
+        await services.Overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+        _queue.GetAllTasks().Should().ContainSingle(t => t.Name == $"Redraw Show and Season Posters: {showId}");
+
+        await RunFirstQueuedTaskAsync(services);
+
+        await services.Overlays.Received(1).GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, Arg.Any<CancellationToken>());
+        await _notifier.Received(1).NotifyMediaItemUpdatedAsync(seasonId);
+        await _notifier.Received(1).NotifyMediaItemUpdatedAsync(showId);
+    }
+
+    [Fact]
+    public async Task A_series_redraw_that_drew_nothing_tells_no_client()
+    {
+        var showId = Guid.NewGuid();
+        var services = NewFileServices();
+        services.Overlays.GenerateSeriesOverlaysAwaitingMultiAudioAsync(showId, Arg.Any<CancellationToken>()).Returns([]);
+
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+        await RunFirstQueuedTaskAsync(services);
+
+        await _notifier.DidNotReceive().NotifyMediaItemUpdatedAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task A_deleted_season_folder_queues_one_redraw_per_show_it_changed()
+    {
+        var one = Guid.NewGuid();
+        var two = Guid.NewGuid();
+        var services = NewFileServices();
+        services.Media.MarkMediaMissingUnderPathAsync("/tv/Dark", Arg.Any<ISeriesMultiAudioCanvases>()).Returns(new MissingUnderPath(4, [], [one, two], []));
+
+        _queue.QueueRemoveMissingMediaUnder("/tv/Dark", Guid.NewGuid());
+        await RunFirstQueuedTaskAsync(services);
+
+        _queue.GetAllTasks().Select(t => t.Name).Should().BeEquivalentTo(
+            $"Redraw Show and Season Posters: {one}", $"Redraw Show and Season Posters: {two}");
+    }
+
+    [Fact]
+    public async Task A_deleted_copy_that_changes_its_titles_own_poster_queues_its_redraw()
+    {
+        var movieId = Guid.NewGuid();
+        const string path = "/movies/Heat (1995)/Heat (1995) - German.mkv";
+        var services = NewFileServices();
+        services.Media.MarkMediaMissingByFilePathAsync(path, Arg.Any<ISeriesMultiAudioCanvases>()).Returns(new MissingFile(null, null, movieId));
+
+        _queue.QueueRemoveOrphanedMedia(path, Guid.NewGuid());
+        await RunFirstQueuedTaskAsync(services);
+
+        _queue.GetAllTasks().Should().ContainSingle(t => t.Name == $"Generate Poster Overlays: {movieId}");
+    }
+
+    [Fact]
+    public async Task A_deleted_folder_queues_a_redraw_for_each_title_whose_own_poster_changed()
+    {
+        var heat = Guid.NewGuid();
+        var ronin = Guid.NewGuid();
+        var services = NewFileServices();
+        services.Media.MarkMediaMissingUnderPathAsync("/movies/German", Arg.Any<ISeriesMultiAudioCanvases>()).Returns(new MissingUnderPath(2, [], [], [heat, ronin]));
+
+        _queue.QueueRemoveMissingMediaUnder("/movies/German", Guid.NewGuid());
+        await RunFirstQueuedTaskAsync(services);
+
+        _queue.GetAllTasks().Select(t => t.Name).Should().BeEquivalentTo(
+            $"Generate Poster Overlays: {heat}", $"Generate Poster Overlays: {ronin}");
+    }
+
+    [Fact]
+    public void Redraws_asked_for_the_same_show_are_one_task()
+    {
+        var showId = Guid.NewGuid();
+
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+
+        _queue.GetAllTasks().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_series_redraw_does_not_wait_behind_a_library_overlay_pass_but_redraws_take_turns()
+    {
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.NewGuid(), "TV");
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid.NewGuid());
+        _queue.QueueGenerateSeriesOverlaysAwaitingMultiAudio(Guid.NewGuid());
+        _queue.QueueOverlayOrphanSweep();
+
+        var keys = new Dictionary<string, List<string>>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var count = 0;
+        await foreach (var task in _queue.DequeueAsync(cts.Token))
+        {
+            var kind = task.Name.Split(':')[0];
+            if (!keys.TryGetValue(kind, out var list)) keys[kind] = list = [];
+            list.Add(task.ResourceKey);
+            if (++count == 4) break;
+        }
+
+        keys["Redraw Show and Season Posters"].Distinct().Should().ContainSingle();
+        keys["Redraw Show and Season Posters"][0].Should().NotBe(keys["Generate Poster Overlays"][0]);
+        keys["Sweep Orphaned Poster Overlays"][0].Should().Be(keys["Generate Poster Overlays"][0]);
+    }
+
+    [Fact]
+    public void Overlay_passes_asked_for_the_same_library_are_one_task()
+    {
+        var library = Guid.NewGuid();
+
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        _queue.QueueGenerateLibraryPosterOverlays(library);
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.Empty);
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.Empty);
+        _queue.QueueGenerateLibraryPosterOverlays(Guid.NewGuid(), "Movies");
+
+        _queue.GetAllTasks().Select(t => t.Name).Should().BeEquivalentTo(
+            "Generate Poster Overlays: TV", "Generate Poster Overlays: All Libraries", "Generate Poster Overlays: Movies");
+    }
+
+    [Fact]
+    public void An_overlay_pass_asked_for_while_its_library_is_drawn_runs_once_more_after_it()
+    {
+        var library = Guid.NewGuid();
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        var running = _queue.GetAllTasks().Single().Id;
+        _queue.MarkTaskAsRunning(running);
+
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        _queue.QueueGenerateLibraryPosterOverlays(library, "TV");
+        _queue.GetAllTasks().Should().ContainSingle();
+
+        _queue.RemoveTask(running);
+
+        var again = _queue.GetAllTasks().Should().ContainSingle().Subject;
+        again.Id.Should().NotBe(running);
+        again.Name.Should().Be("Generate Poster Overlays: TV");
+    }
+
+    private static IServiceProvider RereadServices(FileServices services, ISeriesMultiAudioCanvases canvases, ITaskQueueManager queue) =>
+        new ServiceCollection()
+            .AddSingleton(services.Media).AddSingleton(services.Analyzer).AddSingleton(services.Overlays)
+            .AddSingleton(canvases)
+            .AddSingleton(queue)
+            .BuildServiceProvider();
+
+    [Fact]
+    public async Task A_reread_episode_queues_its_shows_redraw_when_one_of_its_posters_awaits_one()
+    {
+        var libraryId = Guid.NewGuid();
+        var episodeId = Guid.NewGuid();
+        var showId = Guid.NewGuid();
+        const string path = "/tv/Dark/Season 1/Dark - S01E01.mkv";
+        var services = NewFileServices();
+        var canvases = Substitute.For<ISeriesMultiAudioCanvases>();
+        var queue = Substitute.For<ITaskQueueManager>();
+        canvases.AnyAsync().Returns(true);
+        services.Media.GetItemOwningFileAsync(libraryId, path).Returns(episodeId);
+        services.Media.GetShowWithPostersAwaitingOverlayAsync(episodeId, canvases).Returns(showId);
+        services.Analyzer.AnalyzeChangedFileAsync(episodeId, Arg.Any<CancellationToken>()).Returns(true);
+
+        await TaskQueueManager.RereadKnownFileAsync(RereadServices(services, canvases, queue), libraryId, path, TestContext.Current.CancellationToken);
+
+        queue.Received(1).QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
+        await services.Overlays.DidNotReceiveWithAnyArgs().GenerateSeriesOverlaysAwaitingMultiAudioAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_reread_title_looks_for_no_series_poster_when_no_show_or_season_canvas_draws_the_tag()
+    {
+        var libraryId = Guid.NewGuid();
+        var movieId = Guid.NewGuid();
+        const string path = "/movies/Heat (1995)/Heat (1995).mkv";
+        var services = NewFileServices();
+        var canvases = Substitute.For<ISeriesMultiAudioCanvases>();
+        var queue = Substitute.For<ITaskQueueManager>();
+        canvases.AnyAsync().Returns(false);
+        services.Media.GetItemOwningFileAsync(libraryId, path).Returns(movieId);
+        services.Analyzer.AnalyzeChangedFileAsync(movieId, Arg.Any<CancellationToken>()).Returns(true);
+
+        await TaskQueueManager.RereadKnownFileAsync(RereadServices(services, canvases, queue), libraryId, path, TestContext.Current.CancellationToken);
+
+        await services.Media.DidNotReceive().GetShowWithPostersAwaitingOverlayAsync(Arg.Any<Guid>(), Arg.Any<ISeriesMultiAudioCanvases>());
+        queue.DidNotReceiveWithAnyArgs().QueueGenerateSeriesOverlaysAwaitingMultiAudio(default);
     }
 
     [Fact]
@@ -362,7 +564,7 @@ public class TaskQueueManagerTests
         var heat = Guid.NewGuid();
         var ronin = Guid.NewGuid();
         var services = NewFileServices();
-        services.Media.MarkMediaMissingUnderPathAsync("/movies/Extras").Returns(new MissingUnderPath(3, [heat, ronin]));
+        services.Media.MarkMediaMissingUnderPathAsync("/movies/Extras", Arg.Any<ISeriesMultiAudioCanvases>()).Returns(new MissingUnderPath(3, [heat, ronin], [], []));
 
         _queue.QueueRemoveMissingMediaUnder("/movies/Extras", Guid.NewGuid());
         await RunFirstQueuedTaskAsync(services);
@@ -379,6 +581,7 @@ public class TaskQueueManagerTests
         var extras = Substitute.For<IDeletedExtrasManager>();
         var media = Substitute.For<IMediaRepository>();
         using var provider = new ServiceCollection()
+            .AddSingleton(Substitute.For<ISeriesMultiAudioCanvases>())
             .AddSingleton(libraries).AddSingleton(extras).AddSingleton(media)
             .AddSingleton(Substitute.For<Vora.Application.Metadata.IMetadataManager>())
             .AddSingleton(Substitute.For<IMediaDedupeManager>())
@@ -408,6 +611,7 @@ public class TaskQueueManagerTests
         var mediaManager = Substitute.For<IMediaManager>();
         var services = NewFileServices();
         using var provider = new ServiceCollection()
+            .AddSingleton(Substitute.For<ISeriesMultiAudioCanvases>())
             .AddSingleton(extras).AddSingleton(mediaManager).AddSingleton(services.Media).AddSingleton(services.Analyzer)
             .AddSingleton(services.Overlays).AddSingleton(services.Thumbnails).AddSingleton(services.LibraryRepository)
             .AddSingleton(Substitute.For<Vora.Application.Metadata.IMetadataManager>())

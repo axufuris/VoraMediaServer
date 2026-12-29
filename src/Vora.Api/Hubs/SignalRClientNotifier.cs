@@ -93,8 +93,8 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
     public Task NotifyServerPlaybackUpdatedAsync() =>
         hubContext.Clients.All.SendAsync("ServerPlaybackUpdated");
 
-    public Task NotifyAdminAlertAsync(string severity, string title, string message) =>
-        hubContext.Clients.Group(VoraHub.AdminGroupName).SendAsync("AdminAlert", new { severity, title, message, timestamp = DateTime.UtcNow });
+    public Task NotifyAdminAlertAsync(string severity, string title, string message, string? contextJson) =>
+        hubContext.Clients.Group(VoraHub.AdminGroupName).SendAsync("AdminAlert", new { severity, title, message, contextJson, timestamp = DateTime.UtcNow });
 
     public Task NotifyAdminAlertUnreadChangedAsync() =>
         hubContext.Clients.Group(VoraHub.AdminGroupName).SendAsync("AdminAlertUnreadChanged");

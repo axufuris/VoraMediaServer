@@ -105,43 +105,21 @@ public class MediaMatchManager(
         var isTvShow = item is TvShow;
 
         var existing = await repository.FindOtherItemByExternalIdAsync(item.LibraryId, item.Id, isTvShow, source, externalId);
+        var chosen = MediaMatchIds.Chosen(source, externalId, existing == null ? null : ExternalIdSet.From(existing.TmdbId, existing.ImdbId, existing.TvdbId));
 
-        item.TmdbId = null;
-        item.ImdbId = null;
-        item.TvdbId = null;
-        MediaMatchIds.Assign(item, source, externalId);
-        item.UnlockField(UnmatchedLock);
-        item.LockField(MatchLock);
+        var mergeKey = TvShowMergeKey.Of(chosen.TmdbId, chosen.ImdbId);
+        var mergeWith = isTvShow && existing != null && mergeKey != null && mergeKey == TvShowMergeKey.Of(existing.TmdbId, existing.ImdbId)
+            ? existing.Id
+            : (Guid?)null;
+        var targetId = mergeWith != null && mergeKey != null ? await dedupeManager.ShowKeptByMergeAsync(item.Id, item.LibraryId, mergeKey) : item.Id;
 
-        if (existing != null)
-        {
-            item.TmdbId ??= existing.TmdbId;
-            item.ImdbId ??= existing.ImdbId;
-            item.TvdbId ??= existing.TvdbId;
-        }
-
-        await repository.UpdateMediaItemAsync(item);
-
-        var targetId = item.Id;
-        var mergedDuplicate = false;
-
-        if (isTvShow && existing != null)
-        {
-            var merge = await dedupeManager.MergeDuplicateTvShowsAsync(item.LibraryId, cancellationToken);
-            mergedDuplicate = merge.ShowsRemoved > 0;
-            if (!await repository.MediaItemExistsAsync(item.Id))
-            {
-                targetId = existing.Id;
-            }
-        }
-
-        taskQueue.QueueRefreshMatchedMediaItem(targetId, item.LibraryId, isTvShow);
+        taskQueue.QueueRefreshMatchedMediaItem(item.Id, item.LibraryId, isTvShow, chosen, mergeWith);
 
         logger.LogInformation(
-            "Matched {MediaType} {MediaItemId} to {Source} {ExternalId}; refreshing {TargetId} (merged duplicate: {Merged}).",
-            isTvShow ? "show" : "movie", item.Id, MediaMatchIds.Label(source), externalId, targetId, mergedDuplicate);
+            "Queued the Fix match of {MediaType} {MediaItemId} to {Source} {ExternalId}; it is saved once the task looks the title up, then {TargetId} is refreshed (merging a duplicate: {Merged}).",
+            isTvShow ? "show" : "movie", item.Id, MediaMatchIds.Label(source), externalId, targetId, mergeWith != null);
 
-        return new MediaMatchResultVM { MediaItemId = targetId, MergedDuplicate = mergedDuplicate };
+        return new MediaMatchResultVM { MediaItemId = targetId, MergedDuplicate = mergeWith != null };
     }
 
     public async Task ClearAsync(Guid mediaItemId)
@@ -196,9 +174,8 @@ public class MediaMatchManager(
         }
         foreach (var episode in children.OfType<Episode>())
         {
-            var placement = PlacementOf(episode, episodeNames);
-            var fileTitle = placement?.Title ?? MetadataReset.EpisodeTitleFallback(title.Title, episode.Season.SeasonNumber, episode.EpisodeNumber);
-            MetadataReset.ClearEpisode(episode, fileTitle, placement?.AirDate, uploaded);
+            var placement = MetadataReset.PlacementOf(episode, episodeNames);
+            MetadataReset.ClearEpisode(episode, MetadataReset.UnmatchedEpisodeTitle(placement, title.Title, episode), placement?.AirDate, uploaded);
         }
 
         var reset = children.Prepend(title).ToList();
@@ -210,14 +187,6 @@ public class MediaMatchManager(
 
         logger.LogInformation("Removed the metadata of {MediaType} {MediaItemId} and {Children} seasons and episodes; it stays unmatched until it is matched again.",
             title is TvShow ? "show" : "movie", title.Id, children.Count);
-    }
-
-    private static EpisodePlacement? PlacementOf(Episode episode, EpisodeFileNames names)
-    {
-        var path = episode.MediaParts.Select(part => part.FilePath).FirstOrDefault(file => !string.IsNullOrWhiteSpace(file));
-        return path == null
-            ? null
-            : names.Place(Path.GetFileNameWithoutExtension(path), Path.GetFileName(Path.GetDirectoryName(path)), () => null);
     }
 
     private async Task<MediaItem> LoadMatchableAsync(Guid mediaItemId)

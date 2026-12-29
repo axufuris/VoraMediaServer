@@ -33,6 +33,7 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
             LibraryId = library.Id,
             TmdbId = "771",
             Overview = "An eight-year-old is left behind.",
+            ContentRating = "PG",
             PosterUrl = "https://image.tmdb.org/t/p/original/home-alone.jpg",
             LockedFields = [MediaMatchManager.MatchLock],
             Genres = [genre],
@@ -76,6 +77,7 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
         saved.Title.Should().Be("Christmas 2019");
         saved.TmdbId.Should().BeNull();
         saved.Overview.Should().BeNull();
+        saved.ContentRating.Should().Be("PG");
         saved.PosterUrl.Should().BeNull();
         saved.LockedFields.Should().Equal(MediaMatchManager.UnmatchedLock);
         saved.Genres.Should().BeEmpty();
@@ -137,5 +139,60 @@ public class PostgresMetadataRemovalTests(PostgresDatabase database) : IClassFix
         savedEpisode.TvdbId.Should().BeNull();
         (await after.MediaCastMembers.CountAsync(c => c.MediaItemId == episode.Id, cancellationToken)).Should().Be(0);
         (await after.Set<MediaArtwork>().CountAsync(a => a.MediaItemId == episode.Id, cancellationToken)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Forgetting_a_shows_old_match_removes_only_the_links_and_online_markers_of_the_titles_it_is_given()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var analyzed = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+        var library = new MediaLibrary { Name = "Shows", Type = LibraryType.TvShow, FolderPaths = ["/tv"] };
+        var actor = new Actor { Name = "Old Show Star" };
+        var genre = new Genre { Name = "Old Show Drama" };
+        var company = new Company { Id = 7_100_002, Name = "Old Show Studio" };
+        var country = new Country { Iso3166_1 = "ZY", Name = "Old Show Land" };
+        var show = new TvShow { Title = "Dark", LibraryId = library.Id };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, LibraryId = library.Id };
+        var reset = new Episode { Title = "Secrets", EpisodeNumber = 1, SeasonId = season.Id, LibraryId = library.Id, MarkersAnalyzedAt = analyzed };
+        var locked = new Episode { Title = "Lies", EpisodeNumber = 2, SeasonId = season.Id, LibraryId = library.Id, MarkersAnalyzedAt = analyzed };
+        var genresLocked = new Episode { Title = "Past and Present", EpisodeNumber = 3, SeasonId = season.Id, LibraryId = library.Id, MarkersAnalyzedAt = analyzed };
+        genresLocked.LockField(nameof(MediaItem.Genres));
+        var online = new MediaItemMarker { MediaItemId = reset.Id, Type = MarkerType.Intro, End = TimeSpan.FromSeconds(60), Origin = MarkerOrigin.Online };
+        var detected = new MediaItemMarker { MediaItemId = reset.Id, Type = MarkerType.Credits, Start = TimeSpan.FromMinutes(40), End = TimeSpan.FromMinutes(42), Origin = MarkerOrigin.Detected };
+        var manual = new MediaItemMarker { MediaItemId = reset.Id, Type = MarkerType.Recap, End = TimeSpan.FromSeconds(30), Origin = MarkerOrigin.Manual };
+        var lockedOnline = new MediaItemMarker { MediaItemId = locked.Id, Type = MarkerType.Intro, End = TimeSpan.FromSeconds(60), Origin = MarkerOrigin.Online };
+        await using (var seed = database.NewContext())
+        {
+            seed.AddRange(library, actor, genre, company, country, show, season, reset, locked, genresLocked, online, detected, manual, lockedOnline);
+            foreach (var item in new MediaItem[] { show, season, reset, locked, genresLocked })
+            {
+                seed.Add(new MediaCastMember { ActorId = actor.Id, MediaItemId = item.Id, CharacterName = "Jonas" });
+                seed.Add(new MediaVideo { MediaItemId = item.Id, VideoKey = $"trailer-{item.Id:N}", Name = "Trailer", Site = "YouTube", Type = "Trailer" });
+                item.Genres.Add(genre);
+                item.ProductionCompanies.Add(company);
+                item.OriginCountries.Add(country);
+            }
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var db = database.NewContext())
+        {
+            var repository = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+            await repository.RemoveLookedUpLinksAsync([season, reset, genresLocked]);
+            await repository.RemoveOnlineMarkersAsync([reset.Id, genresLocked.Id]);
+        }
+
+        var ours = new[] { show.Id, season.Id, reset.Id, locked.Id, genresLocked.Id };
+        await using var after = database.NewContext();
+        (await after.MediaCastMembers.Where(c => ours.Contains(c.MediaItemId)).Select(c => c.MediaItemId).ToListAsync(cancellationToken)).Should().BeEquivalentTo([show.Id, locked.Id]);
+        (await after.Set<MediaVideo>().Where(v => ours.Contains(v.MediaItemId)).Select(v => v.MediaItemId).ToListAsync(cancellationToken)).Should().BeEquivalentTo([show.Id, locked.Id]);
+        (await after.Set<MediaItemMarker>().Where(m => ours.Contains(m.MediaItemId)).Select(m => m.Id).ToListAsync(cancellationToken)).Should().BeEquivalentTo([detected.Id, manual.Id, lockedOnline.Id]);
+        (await after.MediaItems.Where(m => ours.Contains(m.Id) && m.Genres.Any()).Select(m => m.Id).ToListAsync(cancellationToken)).Should().BeEquivalentTo([show.Id, locked.Id, genresLocked.Id]);
+        (await after.MediaItems.Where(m => ours.Contains(m.Id) && m.ProductionCompanies.Any()).Select(m => m.Id).ToListAsync(cancellationToken)).Should().BeEquivalentTo([show.Id, locked.Id]);
+        (await after.MediaItems.Where(m => ours.Contains(m.Id) && m.OriginCountries.Any()).Select(m => m.Id).ToListAsync(cancellationToken)).Should().BeEquivalentTo([show.Id, locked.Id]);
+        (await after.MediaItems.Where(m => ours.Contains(m.Id) && m.MarkersAnalyzedAt == null).Select(m => m.Id).ToListAsync(cancellationToken)).Should().Contain(reset.Id).And.NotContain([locked.Id, genresLocked.Id]);
+        var repositoryAfter = new MediaRepository(NullLogger<MediaRepository>.Instance, after);
+        (await repositoryAfter.GetMarkerDetectionTargetIdsAsync(library.Id)).Should().Equal(show.Id);
     }
 }

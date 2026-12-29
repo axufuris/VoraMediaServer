@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Tasks;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins;
 using Vora.Plugins.Providers.Local;
@@ -11,6 +12,7 @@ public interface IMediaDedupeManager
     Task<List<DedupeGroupVM>> GetDuplicateMediaAsync();
     Task DeleteDuplicatePartAsync(Guid partId, bool deletePhysicalFile);
     Task<TvShowMergeResultVM> MergeDuplicateTvShowsAsync(Guid? libraryId = null, CancellationToken cancellationToken = default);
+    Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid libraryId, TvShowMergeKey key);
 
     Task<DedupeSettingsVM> GetGlobalSettingsAsync();
     Task<DedupeSettingsVM> GetEffectiveLibrarySettingsAsync(Guid libraryId);
@@ -29,12 +31,16 @@ public class MediaDedupeManager : IMediaDedupeManager
 {
     private readonly IMediaDedupeRepository _repository;
     private readonly IMediaRepository _mediaRepository;
+    private readonly ITaskQueueManager _taskQueueManager;
+    private readonly Vora.Application.Posters.ISeriesMultiAudioCanvases _seriesCanvases;
     private readonly ILogger<MediaDedupeManager> _logger;
 
-    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, ILogger<MediaDedupeManager> logger)
+    public MediaDedupeManager(IMediaDedupeRepository repository, IMediaRepository mediaRepository, ITaskQueueManager taskQueueManager, Vora.Application.Posters.ISeriesMultiAudioCanvases seriesCanvases, ILogger<MediaDedupeManager> logger)
     {
         _repository = repository;
         _mediaRepository = mediaRepository;
+        _taskQueueManager = taskQueueManager;
+        _seriesCanvases = seriesCanvases;
         _logger = logger;
     }
 
@@ -52,6 +58,7 @@ public class MediaDedupeManager : IMediaDedupeManager
         {
             cancellationToken.ThrowIfCancellationRequested();
             await _mediaRepository.RefreshShowStateAsync(showId);
+            _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(showId);
         }
 
         if (result.ShowsRemoved > 0)
@@ -63,6 +70,9 @@ public class MediaDedupeManager : IMediaDedupeManager
 
         return result;
     }
+
+    public Task<Guid> ShowKeptByMergeAsync(Guid showId, Guid libraryId, TvShowMergeKey key) =>
+        _repository.ShowKeptByMergeAsync(showId, libraryId, key);
 
     public async Task<List<DedupeGroupVM>> GetDuplicateMediaAsync()
     {
@@ -212,7 +222,9 @@ public class MediaDedupeManager : IMediaDedupeManager
             }
         }
 
-        await _repository.DeleteMediaPartAsync(part);
+        var removed = await _repository.DeleteMediaPartAsync(part, _seriesCanvases);
+        if (removed.ShowId is Guid show) _taskQueueManager.QueueGenerateSeriesOverlaysAwaitingMultiAudio(show);
+        if (removed.PosterToRedraw is Guid poster) _taskQueueManager.QueueGeneratePosterOverlays(poster);
     }
 
     public async Task<DedupeSettingsVM> GetGlobalSettingsAsync()

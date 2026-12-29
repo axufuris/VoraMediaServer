@@ -6,6 +6,7 @@ using Vora.Application.Media;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Metadata;
+using Vora.Application.Posters;
 using Vora.Application.Subtitles;
 using Vora.Application.Subtitles.ViewModels;
 using Vora.Domain.Entities.Actors;
@@ -1026,7 +1027,7 @@ public partial class MediaRepository : IMediaRepository
     }
 
     private static bool AreMarkersLocked(List<string>? lockedFields) =>
-        lockedFields != null && lockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+        lockedFields != null && lockedFields.Contains(Vora.Application.Analysis.MarkerLock.Field, StringComparer.OrdinalIgnoreCase);
 
     public async Task<List<Guid>> GetMarkerDetectionTargetIdsAsync(Guid libraryId, DateTime? analyzedBefore = null)
     {
@@ -1324,6 +1325,45 @@ public partial class MediaRepository : IMediaRepository
         return [.. seasons, .. episodes];
     }
 
+    public Task<List<Episode>> GetEpisodesForMatchResetAsync(Guid tvShowId) =>
+        _context.Set<Episode>()
+            .Include(e => e.Season)
+            .Include(e => e.MediaParts)
+            .Where(e => e.Season.TvShowId == tvShowId)
+            .ToListAsync();
+
+    public async Task RemoveLookedUpLinksAsync(IReadOnlyCollection<MediaItem> items)
+    {
+        foreach (var chunk in items.Chunk(500))
+        {
+            var ids = chunk.Select(item => item.Id).ToArray();
+            var genresOf = chunk.Where(item => !item.IsLocked(nameof(MediaItem.Genres))).Select(item => item.Id).ToArray();
+            await _context.MediaCastMembers.Where(c => ids.Contains(c.MediaItemId)).ExecuteDeleteAsync();
+            await _context.MediaVideos.Where(v => ids.Contains(v.MediaItemId)).ExecuteDeleteAsync();
+            await JoinRows("CompanyMediaItem", ids).ExecuteDeleteAsync();
+            await JoinRows("CountryMediaItem", ids).ExecuteDeleteAsync();
+            await JoinRows("GenreMediaItem", genresOf).ExecuteDeleteAsync();
+        }
+    }
+
+    private IQueryable<Dictionary<string, object>> JoinRows(string joinEntity, Guid[] mediaItemIds) =>
+        _context.Set<Dictionary<string, object>>(joinEntity).Where(row => mediaItemIds.Contains(EF.Property<Guid>(row, "MediaItemsId")));
+
+    public async Task RemoveOnlineMarkersAsync(IReadOnlyCollection<Guid> mediaItemIds)
+    {
+        foreach (var chunk in mediaItemIds.Chunk(500))
+        {
+            await _context.MediaItems
+                .Where(m => chunk.Contains(m.Id) && _context.Set<MediaItemMarker>().Any(k => k.MediaItemId == m.Id && k.Origin == MarkerOrigin.Online))
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(m => m.MarkersAnalyzedAt, (DateTime?)null)
+                    .SetProperty(m => m.OnlineMarkersCheckedAt, (DateTime?)null));
+            await _context.Set<MediaItemMarker>()
+                .Where(k => chunk.Contains(k.MediaItemId) && k.Origin == MarkerOrigin.Online)
+                .ExecuteDeleteAsync();
+        }
+    }
+
     // Tracks are deliberately out of scope here, as they already are for ratings.
     // Nothing in the generic metadata pipeline can enrich one: the providers
     // answer for movies, shows and seasons, so a track's LastMetadataRefresh is
@@ -1532,7 +1572,7 @@ public partial class MediaRepository : IMediaRepository
             .ToListAsync(cancellationToken);
 
         var unlocked = items
-            .Where(i => !i.LockedFields.Contains("Markers", StringComparer.OrdinalIgnoreCase))
+            .Where(i => !AreMarkersLocked(i.LockedFields))
             .Select(i => i.Id)
             .ToList();
 
@@ -1822,15 +1862,15 @@ public partial class MediaRepository : IMediaRepository
             .Select(m => m.LockedFields)
             .FirstOrDefaultAsync();
         if (locked == null) return false;
-        return locked.Contains("Markers", StringComparer.OrdinalIgnoreCase);
+        return AreMarkersLocked(locked);
     }
 
     public async Task SetMarkersLockedAsync(Guid mediaItemId, bool locked)
     {
         var item = await _context.MediaItems.FirstOrDefaultAsync(m => m.Id == mediaItemId);
         if (item == null) return;
-        if (locked) item.LockField("Markers");
-        else item.UnlockField("Markers");
+        if (locked) item.LockField(Vora.Application.Analysis.MarkerLock.Field);
+        else item.UnlockField(Vora.Application.Analysis.MarkerLock.Field);
         await _context.SaveChangesAsync();
     }
 
@@ -1956,31 +1996,31 @@ public partial class MediaRepository : IMediaRepository
             .SelectMany(e => e.MediaParts.Select(p => p.FilePath))
             .ToListAsync();
 
-    public async Task DeleteMediaByFilePathAsync(string filePath)
+    public async Task<RemovedPart> DeleteMediaByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases)
     {
         var item = await _context.MediaItems
             .Include(m => m.MediaParts)
             .FirstOrDefaultAsync(m => m.MediaParts.Any(p => p.FilePath == filePath));
+        if (item == null) return RemovedPart.None;
 
-        if (item != null)
+        var partToRemove = item.MediaParts.FirstOrDefault(p => p.FilePath == filePath);
+        if (partToRemove == null) return RemovedPart.None;
+
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, LiveSeasonOf(item), canvases);
+        var ownPosterChanges = item.MediaParts.Count > 1 && await OwnPosterWatch.ChangesWithoutAsync(_context, item.Id, partToRemove.Id);
+        if (item.MediaParts.Count <= 1)
         {
-            var partToRemove = item.MediaParts.FirstOrDefault(p => p.FilePath == filePath);
-
-            if (partToRemove != null)
-            {
-                if (item.MediaParts.Count <= 1)
-                {
-                    _context.MediaItems.Remove(item);
-                }
-                else
-                {
-                    item.MediaParts.Remove(partToRemove);
-                    _context.Entry(partToRemove).State = EntityState.Deleted;
-                }
-
-                await _context.SaveChangesAsync();
-            }
+            _context.MediaItems.Remove(item);
         }
+        else
+        {
+            item.MediaParts.Remove(partToRemove);
+            _context.Entry(partToRemove).State = EntityState.Deleted;
+        }
+
+        await _context.SaveChangesAsync();
+        if (ownPosterChanges) await SeriesMultiAudioWatch.ClearOverlayStampsAsync(_context, [item.Id]);
+        return new RemovedPart(FirstOf(await watch.MarkChangedPostersAsync()), ownPosterChanges ? item.Id : null);
     }
 
     public async Task<bool> AnyMediaUnderPathAsync(string folderPath)
@@ -1989,7 +2029,7 @@ public partial class MediaRepository : IMediaRepository
         return await _context.MediaParts.AsNoTracking().AnyAsync(p => p.FilePath.StartsWith(prefix));
     }
 
-    public async Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath)
+    public async Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath, ISeriesMultiAudioCanvases canvases)
     {
         var prefix = FolderPrefix(folderPath);
         var paths = await _context.MediaParts
@@ -1998,21 +2038,45 @@ public partial class MediaRepository : IMediaRepository
             .Select(p => p.FilePath)
             .ToListAsync();
 
+        var gonePaths = paths.Where(path => !System.IO.File.Exists(path)).ToList();
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, await _context.Set<Episode>()
+            .AsNoTracking()
+            .Where(e => e.MissingSince == null && e.MediaParts.Any(p => gonePaths.Contains(p.FilePath)))
+            .Select(e => e.SeasonId)
+            .Distinct()
+            .ToListAsync(), canvases);
+
         var missing = 0;
         var titlesWithRemovedExtras = new List<Guid>();
-        foreach (var path in paths)
+        var postersToRedraw = new List<Guid>();
+        foreach (var path in gonePaths)
         {
-            if (System.IO.File.Exists(path)) continue;
-
-            if (await MarkMediaMissingByFilePathAsync(path) is Guid title && !titlesWithRemovedExtras.Contains(title))
+            var gone = await MarkFileMissingAsync(path, null);
+            if (gone.TitleWithRemovedExtras is Guid title && !titlesWithRemovedExtras.Contains(title))
             {
                 titlesWithRemovedExtras.Add(title);
+            }
+            if (gone.PosterToRedraw is Guid poster && !postersToRedraw.Contains(poster))
+            {
+                postersToRedraw.Add(poster);
             }
             _context.ChangeTracker.Clear();
             missing++;
         }
 
-        return new MissingUnderPath(missing, titlesWithRemovedExtras);
+        return new MissingUnderPath(missing, titlesWithRemovedExtras, await watch.MarkChangedPostersAsync(), await StillLiveAsync(postersToRedraw));
+    }
+
+    private async Task<List<Guid>> StillLiveAsync(List<Guid> mediaItemIds)
+    {
+        if (mediaItemIds.Count == 0) return mediaItemIds;
+
+        var live = await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => mediaItemIds.Contains(m.Id) && m.MissingSince == null)
+            .Select(m => m.Id)
+            .ToListAsync();
+        return mediaItemIds.Where(live.Contains).ToList();
     }
 
     public Task<List<LocalExtraFile>> GetLocalExtraFilesAsync(Guid libraryId, Guid? titleId = null)
@@ -2072,24 +2136,29 @@ public partial class MediaRepository : IMediaRepository
     private static string FolderPrefix(string folderPath) =>
         folderPath.TrimEnd('/', '\\') + System.IO.Path.DirectorySeparatorChar;
 
-    public async Task<Guid?> MarkMediaMissingByFilePathAsync(string filePath)
+    public Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases) =>
+        MarkFileMissingAsync(filePath, canvases);
+
+    private async Task<MissingFile> MarkFileMissingAsync(string filePath, ISeriesMultiAudioCanvases? seriesCanvases)
     {
         // The folder watcher fires this from a "file deleted" event, but on a
         // network share a transient enumeration blip (or an atomic move/rename
         // during an import) can report a deletion for a file that is still there.
         // Re-verify the file is actually gone before dropping the part and
         // trashing the item, so a present file is never soft-deleted.
-        if (System.IO.File.Exists(filePath)) return null;
+        if (System.IO.File.Exists(filePath)) return MissingFile.None;
 
         var item = await _context.MediaItems
             .Include(m => m.MediaParts)
             .FirstOrDefaultAsync(m => m.MediaParts.Any(p => p.FilePath == filePath));
 
-        if (item == null) return await RemoveExtraFileAsync(filePath);
+        if (item == null) return new MissingFile(await RemoveExtraFileAsync(filePath), null);
 
         var partToRemove = item.MediaParts.FirstOrDefault(p => p.FilePath == filePath);
-        if (partToRemove == null) return null;
+        if (partToRemove == null) return MissingFile.None;
 
+        var watch = seriesCanvases is null ? null : await SeriesMultiAudioWatch.StartAsync(_context, LiveSeasonOf(item), seriesCanvases);
+        var ownPosterChanges = item.MediaParts.Count > 1 && await OwnPosterWatch.ChangesWithoutAsync(_context, item.Id, partToRemove.Id);
         item.MediaParts.Remove(partToRemove);
         _context.Entry(partToRemove).State = EntityState.Deleted;
 
@@ -2107,12 +2176,16 @@ public partial class MediaRepository : IMediaRepository
             await _context.SaveChangesAsync();
         }
 
+        if (ownPosterChanges) await SeriesMultiAudioWatch.ClearOverlayStampsAsync(_context, [item.Id]);
+        var posterToRedraw = ownPosterChanges ? item.Id : (Guid?)null;
+
         if (item is Episode episode)
         {
             await RefreshSeriesStateAsync(episode.SeasonId, contentAddedAt: null);
+            return new MissingFile(null, watch is null ? null : FirstOf(await watch.MarkChangedPostersAsync()), posterToRedraw);
         }
 
-        return null;
+        return new MissingFile(null, null, posterToRedraw);
     }
 
     private async Task<Guid?> RemoveExtraFileAsync(string filePath)
@@ -2157,35 +2230,39 @@ public partial class MediaRepository : IMediaRepository
             .Select(t => t.Id)
             .ToListAsync();
 
-    public async Task RestoreMissingMediaAsync(Guid id)
+    public async Task<Guid?> RestoreMissingMediaAsync(Guid id, ISeriesMultiAudioCanvases canvases)
     {
         var item = await _context.MediaItems
             .FirstOrDefaultAsync(m => m.Id == id && m.MissingSince != null && !(m is TvShow) && !(m is Season));
-        if (item == null) return;
+        if (item == null) return null;
 
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, item is Episode trashed ? [trashed.SeasonId] : [], canvases);
         item.MissingSince = null;
         await _context.SaveChangesAsync();
 
-        if (item is Episode episode)
-        {
-            await RefreshSeriesStateAsync(episode.SeasonId, contentAddedAt: null);
-        }
+        if (item is not Episode episode) return null;
+
+        await RefreshSeriesStateAsync(episode.SeasonId, contentAddedAt: null);
+        return FirstOf(await watch.MarkChangedPostersAsync());
     }
 
-    public async Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId)
+    public async Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId, ISeriesMultiAudioCanvases canvases)
     {
         var restored = await _context.MediaItems
             .Where(m => m.LibraryId == libraryId && m.MissingSince != null && !(m is TvShow) && !(m is Season) && m.MediaParts.Any())
             .ToListAsync();
         if (restored.Count == 0) return 0;
 
+        var restoredSeasons = restored.OfType<Episode>().Select(e => e.SeasonId).Distinct().ToList();
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, restoredSeasons, canvases);
         foreach (var item in restored) item.MissingSince = null;
         await _context.SaveChangesAsync();
 
-        foreach (var seasonId in restored.OfType<Episode>().Select(e => e.SeasonId).Distinct())
+        foreach (var seasonId in restoredSeasons)
         {
             await RefreshSeriesStateAsync(seasonId, contentAddedAt: null);
         }
+        await watch.MarkChangedPostersAsync();
 
         _logger.LogInformation(
             "Took {Count} titles out of Media Trash that still hold a file in the library: {Titles}.",
@@ -2238,27 +2315,31 @@ public partial class MediaRepository : IMediaRepository
         {
             await RefreshSeriesStateAsync(season.Id, season.Latest);
         }
+
+        await SeriesMultiAudioWatch.ClearOverlayStampsAsync(_context, [showId, .. seasons.Select(s => s.Id)]);
     }
 
     private static DateTime Latest(DateTime? current, DateTime candidate) =>
         current.HasValue && current.Value > candidate ? current.Value : candidate;
 
-    public async Task DeleteMediaItemAsync(Guid id)
+    public async Task<Guid?> DeleteMediaItemAsync(Guid id, ISeriesMultiAudioCanvases canvases)
     {
         var item = await _context.MediaItems.FindAsync(id);
-        if (item != null)
+        if (item == null) return null;
+
+        var seasonId = item is Episode episode ? episode.SeasonId : (Guid?)null;
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, item is Season { MissingSince: null } ? [item.Id] : LiveSeasonOf(item), canvases);
+
+        await ArchiveUserDataForItemAsync(id);
+        _context.MediaItems.Remove(item);
+        await _context.SaveChangesAsync();
+
+        if (seasonId.HasValue)
         {
-            var seasonId = item is Episode episode ? episode.SeasonId : (Guid?)null;
-
-            await ArchiveUserDataForItemAsync(id);
-            _context.MediaItems.Remove(item);
-            await _context.SaveChangesAsync();
-
-            if (seasonId.HasValue)
-            {
-                await RefreshSeriesStateAsync(seasonId.Value, contentAddedAt: null);
-            }
+            await RefreshSeriesStateAsync(seasonId.Value, contentAddedAt: null);
         }
+
+        return FirstOf(await watch.MarkChangedPostersAsync());
     }
 
     private async Task<string?> GetContentKeyAsync(Guid id)
@@ -2601,15 +2682,16 @@ public partial class MediaRepository : IMediaRepository
         return dict;
     }
 
-    public async Task<List<MediaItem>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, DateTime maxTemplateUpdatedDate, int currentLayoutVersion)
+    public async Task<List<Guid>> GetVideoLibraryIdsAsync()
+    {
+        var libraries = await _context.MediaLibraries.AsNoTracking().OrderBy(l => l.Id).Select(l => new { l.Id, l.Type }).ToListAsync();
+        return libraries.Where(l => l.Type.HasVideoContent()).Select(l => l.Id).ToList();
+    }
+
+    public async Task<List<PendingOverlay>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion)
     {
         var query = _context.MediaItems
             .AsNoTracking()
-            .Include(m => m.MediaParts)
-                .ThenInclude(p => p.AudioTracks)
-            .Include(m => m.MediaParts)
-                .ThenInclude(p => p.VideoTracks)
-            .AsSplitQuery()
             .AsQueryable();
 
         if (libraryId != Guid.Empty)
@@ -2617,20 +2699,20 @@ public partial class MediaRepository : IMediaRepository
             query = query.Where(m => m.LibraryId == libraryId);
         }
 
-        var validMediaTypes = await _context.OverlayTemplates
-            .Where(t => t.TargetLibraryId == null || t.TargetLibraryId == Guid.Empty || t.TargetLibraryId == libraryId)
-            .Select(t => t.TargetMediaType)
-            .ToListAsync();
-
-        var hasMovieTemplate = validMediaTypes.Contains("Movie");
-        var hasTvShowTemplate = validMediaTypes.Contains("TvShow");
-        var hasSeasonTemplate = validMediaTypes.Contains("Season");
-        var hasEpisodeTemplate = validMediaTypes.Contains("Episode");
+        var hasMovieTemplate = templateUpdatedAt.TryGetValue("Movie", out var movieTemplateAt);
+        var hasTvShowTemplate = templateUpdatedAt.TryGetValue("TvShow", out var tvShowTemplateAt);
+        var hasSeasonTemplate = templateUpdatedAt.TryGetValue("Season", out var seasonTemplateAt);
+        var hasEpisodeTemplate = templateUpdatedAt.TryGetValue("Episode", out var episodeTemplateAt);
+        movieTemplateAt = AsUtc(movieTemplateAt);
+        tvShowTemplateAt = AsUtc(tvShowTemplateAt);
+        seasonTemplateAt = AsUtc(seasonTemplateAt);
+        episodeTemplateAt = AsUtc(episodeTemplateAt);
 
         return await query
             .Where(m =>
                 // Revert: previously overlaid, but its type no longer has a template.
-                (m.LastOverlayGeneratedAt != null && (
+                (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                    && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker) && (
                     (m is Movie && !hasMovieTemplate) ||
                     (m is TvShow && !hasTvShowTemplate) ||
                     (m is Season && !hasSeasonTemplate) ||
@@ -2642,34 +2724,77 @@ public partial class MediaRepository : IMediaRepository
                 // returned (then no-ops), so a movie-only template would walk
                 // the entire Shows library.
                 (
+                    m.MissingSince == null &&
+                    (
+                        m.LastOverlayGeneratedAt == null ||
+                        m.LastMetadataRefresh > m.LastOverlayGeneratedAt ||
+                        m.OverlayLayoutVersion == null ||
+                        m.OverlayLayoutVersion != currentLayoutVersion ||
+                        (m is Movie && m.LastOverlayGeneratedAt < movieTemplateAt) ||
+                        (m is TvShow && m.LastOverlayGeneratedAt < tvShowTemplateAt) ||
+                        (m is Season && m.LastOverlayGeneratedAt < seasonTemplateAt) ||
+                        (m is Episode && m.LastOverlayGeneratedAt < episodeTemplateAt)
+                    ) &&
                     (
                         (m is Movie && hasMovieTemplate) ||
                         (m is TvShow && hasTvShowTemplate) ||
                         (m is Season && hasSeasonTemplate) ||
                         (m is Episode && hasEpisodeTemplate)
-                    ) &&
-                    (
-                        m.LastOverlayGeneratedAt == null ||
-                        m.LastMetadataRefresh > m.LastOverlayGeneratedAt ||
-                        m.LastOverlayGeneratedAt < maxTemplateUpdatedDate ||
-                        m.OverlayLayoutVersion == null ||
-                        m.OverlayLayoutVersion != currentLayoutVersion
                     )
                 )
             )
+            .Select(m => new PendingOverlay(m.Id, m.Title, new PosterOverlayState(m.PosterUrl, m.OriginalPosterUrl, m.LastOverlayGeneratedAt, m.OverlayLayoutVersion)))
             .ToListAsync();
     }
+
+    public async Task ClearPlainOverlayStampsAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypesWithTemplates)
+    {
+        var movies = mediaTypesWithTemplates.Contains("Movie");
+        var shows = mediaTypesWithTemplates.Contains("TvShow");
+        var seasons = mediaTypesWithTemplates.Contains("Season");
+        var episodes = mediaTypesWithTemplates.Contains("Episode");
+        if (movies && shows && seasons && episodes) return;
+
+        await _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.LastOverlayGeneratedAt != null
+                && !(m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                    && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker))
+                && ((!movies && m is Movie) || (!shows && m is TvShow) || (!seasons && m is Season) || (!episodes && m is Episode)))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
+    }
+
+    public async Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes)
+    {
+        if (mediaTypes.Count == 0) return;
+
+        var movies = mediaTypes.Contains("Movie");
+        var shows = mediaTypes.Contains("TvShow");
+        var seasons = mediaTypes.Contains("Season");
+        var episodes = mediaTypes.Contains("Episode");
+        var drawing = OverlayLayoutVersions.DrawingOf(currentLayoutVersion);
+
+        await _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.OverlayLayoutVersion != null && m.OverlayLayoutVersion != currentLayoutVersion
+                && (m.OverlayLayoutVersion < OverlayLayoutVersions.TagRulesPerDrawing ? m.OverlayLayoutVersion : m.OverlayLayoutVersion / OverlayLayoutVersions.TagRulesPerDrawing) == drawing
+                && ((movies && m is Movie) || (shows && m is TvShow) || (seasons && m is Season) || (episodes && m is Episode)))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, (int?)currentLayoutVersion));
+    }
+
+    private static DateTime AsUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
     public Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion) =>
         _context.MediaItems
             .AsNoTracking()
-            .AnyAsync(m => m.LastOverlayGeneratedAt != null && (m.OverlayLayoutVersion == null || m.OverlayLayoutVersion != currentLayoutVersion));
+            .AnyAsync(m => m.LastOverlayGeneratedAt != null && m.MissingSince == null
+                && (m.OverlayLayoutVersion == null || (m.OverlayLayoutVersion != currentLayoutVersion && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion)));
 
     public async Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId)
     {
         var query = _context.MediaItems
             .AsNoTracking()
-            .Where(m => m.LastOverlayGeneratedAt != null);
+            .Where(m => m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker));
 
         if (libraryId != Guid.Empty)
         {
@@ -2679,9 +2804,43 @@ public partial class MediaRepository : IMediaRepository
         return await query.AnyAsync();
     }
 
+    public async Task<string[]> GetArtworkAddressesAsync(IReadOnlyCollection<Guid> mediaItemIds) =>
+        (await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => mediaItemIds.Contains(m.Id))
+            .Select(m => new { m.PosterUrl, m.BackgroundUrl })
+            .ToListAsync())
+        .SelectMany(m => new[] { m.PosterUrl, m.BackgroundUrl })
+        .OfType<string>()
+        .ToArray();
+
+    public Task<int> ForgetOverlaysOfOtherTitlesAsync()
+    {
+        const string prefix = OverlayAddress.Prefix;
+        const string marker = OverlayAddress.Marker;
+        var stampedAt = PosterOverlayState.StampNow();
+
+        return _context.MediaItems
+            .Where(MediaCapabilities.IsPartOfATvShow)
+            .Where(m =>
+                (m.PosterUrl != null && m.PosterUrl.StartsWith(prefix) && m.PosterUrl.Contains(marker) && !m.PosterUrl.StartsWith(prefix + m.Id.ToString() + marker))
+                || (m.OriginalPosterUrl != null && m.OriginalPosterUrl.StartsWith(prefix) && m.OriginalPosterUrl.Contains(marker) && !m.OriginalPosterUrl.StartsWith(prefix + m.Id.ToString() + marker)))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.PosterUrl, m =>
+                    m.OriginalPosterUrl != null && m.OriginalPosterUrl.StartsWith(prefix) && m.OriginalPosterUrl.Contains(marker) && !m.OriginalPosterUrl.StartsWith(prefix + m.Id.ToString() + marker)
+                        ? (m.PosterUrl != null && m.PosterUrl.StartsWith(prefix) && m.PosterUrl.Contains(marker) ? null : m.PosterUrl)
+                        : (m.PosterUrl != null && m.PosterUrl.StartsWith(prefix) && m.PosterUrl.Contains(marker) && !m.PosterUrl.StartsWith(prefix + m.Id.ToString() + marker) ? m.OriginalPosterUrl : m.PosterUrl))
+                .SetProperty(m => m.OriginalPosterUrl, m =>
+                    m.OriginalPosterUrl != null && m.OriginalPosterUrl.StartsWith(prefix) && m.OriginalPosterUrl.Contains(marker) && !m.OriginalPosterUrl.StartsWith(prefix + m.Id.ToString() + marker)
+                        ? null
+                        : m.OriginalPosterUrl)
+                .SetProperty(m => m.LastOverlayGeneratedAt, m => m.LastOverlayGeneratedAt ?? stampedAt)
+                .SetProperty(m => m.OverlayLayoutVersion, (int?)null));
+    }
+
     public async Task<HashSet<string>> GetReferencedOverlayFileNamesAsync()
     {
-        const string overlayMarker = "_overlay_";
+        const string overlayMarker = OverlayAddress.Marker;
 
         var urls = await _context.MediaItems
             .AsNoTracking()
@@ -2702,7 +2861,7 @@ public partial class MediaRepository : IMediaRepository
 
     private static void AddOverlayFileName(HashSet<string> names, string? url)
     {
-        if (string.IsNullOrEmpty(url) || !url.Contains("_overlay_", StringComparison.Ordinal)) return;
+        if (string.IsNullOrEmpty(url) || !url.Contains(OverlayAddress.Marker, StringComparison.Ordinal)) return;
         names.Add(url.Split('/').Last());
     }
 
@@ -2758,6 +2917,88 @@ public partial class MediaRepository : IMediaRepository
             .Where(s => s.TvShowId == showId && s.LastOverlayGeneratedAt != null)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null));
     }
+
+    public Task<List<SeriesAudioTrack>> GetSeriesAudioTracksAsync(Guid showOrSeasonId) =>
+        SeriesMultiAudioWatch.TracksAsync(_context, showOrSeasonId);
+
+    public Task<List<SeriesPoster>> GetSeriesPostersAwaitingOverlayAsync(Guid showId) =>
+        SeriesPostersAwaitingOverlay(showId)
+            .OrderBy(m => m.Id)
+            .Select(m => new SeriesPoster(m.Id, m.LibraryId, m is TvShow))
+            .ToListAsync();
+
+    public async Task<Guid?> GetShowWithPostersAwaitingOverlayAsync(Guid mediaItemId, ISeriesMultiAudioCanvases canvases)
+    {
+        var showOfItem = await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => m.Id == mediaItemId)
+            .Select(m => new
+            {
+                ShowId = m is TvShow ? (Guid?)m.Id
+                    : m is Season ? (Guid?)((Season)m).TvShowId
+                    : m is Episode ? (Guid?)((Episode)m).Season.TvShowId
+                    : null,
+                m.LibraryId,
+            })
+            .FirstOrDefaultAsync();
+        if (showOfItem?.ShowId is not Guid showId) return null;
+
+        var drawn = await canvases.InLibraryAsync(showOfItem.LibraryId);
+        if (!drawn.Any) return null;
+
+        var shows = drawn.Shows;
+        var seasons = drawn.Seasons;
+        return await SeriesPostersAwaitingOverlay(showId).AnyAsync(m => (shows && m is TvShow) || (seasons && m is Season)) ? showId : null;
+    }
+
+    private IQueryable<MediaItem> SeriesPostersAwaitingOverlay(Guid showId) =>
+        _context.MediaItems
+            .AsNoTracking()
+            .Where(m => ((m is TvShow && m.Id == showId) || (m is Season && ((Season)m).TvShowId == showId))
+                && m.LastOverlayGeneratedAt == null && m.MissingSince == null
+                && ((m.PosterUrl != null && m.PosterUrl != "") || (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "")));
+
+    public async Task<bool> SetPosterOverlayAsync(PosterOverlayWrite write) =>
+        await OverlayAsLoaded(write.MediaItemId, write.Loaded)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.PosterUrl, write.Drawn.PosterUrl)
+                .SetProperty(m => m.OriginalPosterUrl, write.Drawn.OriginalPosterUrl)
+                .SetProperty(m => m.LastOverlayGeneratedAt, write.Drawn.LastOverlayGeneratedAt)
+                .SetProperty(m => m.OverlayLayoutVersion, write.Drawn.OverlayLayoutVersion)) == 1;
+
+    public async Task<bool> RevertPosterOverlayAsync(PosterOverlayRevert revert) =>
+        await OverlayAsLoaded(revert.MediaItemId, revert.Loaded)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.BackgroundUrl, m => m.BackgroundUrl == m.PosterUrl ? null : m.BackgroundUrl)
+                .SetProperty(m => m.PosterUrl, revert.Loaded.OriginalPosterUrl)
+                .SetProperty(m => m.LastOverlayGeneratedAt, (DateTime?)null)) == 1;
+
+    private IQueryable<MediaItem> OverlayAsLoaded(Guid mediaItemId, PosterOverlayState loaded) =>
+        _context.MediaItems.Where(m => m.Id == mediaItemId
+            && m.PosterUrl == loaded.PosterUrl
+            && m.OriginalPosterUrl == loaded.OriginalPosterUrl
+            && m.LastOverlayGeneratedAt == loaded.LastOverlayGeneratedAt
+            && m.OverlayLayoutVersion == loaded.OverlayLayoutVersion);
+
+    public async Task MarkOverlaysStaleAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypes)
+    {
+        var movies = mediaTypes.Contains("Movie");
+        var shows = mediaTypes.Contains("TvShow");
+        var seasons = mediaTypes.Contains("Season");
+        var episodes = mediaTypes.Contains("Episode");
+
+        await _context.MediaItems
+            .Where(m => m.LibraryId == libraryId && m.OverlayLayoutVersion != null && m.OverlayLayoutVersion != PosterOverlayState.MarkedStaleLayoutVersion
+                && (m.LastOverlayGeneratedAt != null || (m.OriginalPosterUrl != null && m.OriginalPosterUrl != "" && m.PosterUrl != m.OriginalPosterUrl
+                    && m.PosterUrl != null && m.PosterUrl.StartsWith(OverlayAddress.Prefix) && m.PosterUrl.Contains(OverlayAddress.Marker)))
+                && ((movies && m is Movie) || (shows && m is TvShow) || (seasons && m is Season) || (episodes && m is Episode)))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OverlayLayoutVersion, (int?)PosterOverlayState.MarkedStaleLayoutVersion));
+    }
+
+    private static Guid? FirstOf(IReadOnlyList<Guid> shows) => shows.Count > 0 ? shows[0] : null;
+
+    private static Guid[] LiveSeasonOf(MediaItem item) =>
+        item is Episode { MissingSince: null } episode ? [episode.SeasonId] : [];
 
     public async Task<List<StoredSeasonRatings>> GetStoredSeasonRatingsAsync(Guid libraryId)
     {

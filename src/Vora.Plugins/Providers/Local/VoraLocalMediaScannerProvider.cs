@@ -95,7 +95,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var library = LibraryHandle.FromGuid(libraryId);
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
         var existing = await _ingestionService.GetExistingLibraryPathsAsync(library);
-        var (episodeNames, _, _) = BuildTvRegexes(details.ScannerRegex);
+        var (episodeNames, _) = BuildTvRegexes(details.ScannerRegex);
         var folders = new LocalMediaFolders(_logger);
         await SeparateFilesStackedOnTheFirstEpisodeAsync(library, details.FolderPaths, existing, episodeNames, folders);
         await RepairEpisodeRangesAsync(library, details.FolderPaths, existing, episodeNames);
@@ -143,7 +143,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
     {
         var library = LibraryHandle.FromGuid(libraryId);
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        var (episodeNames, showFolderRegex, editionRegex) = BuildTvRegexes(details.ScannerRegex);
+        var (episodeNames, editionRegex) = BuildTvRegexes(details.ScannerRegex);
         var existing = await _ingestionService.GetExistingLibraryPathsAsync(library);
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
 
@@ -157,7 +157,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
                 // abort the rest of the show (which left the show created but with
                 // no episodes — an orphan) and must be logged with its path so the
                 // failure is diagnosable instead of silently swallowed upstream.
-                var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, editionRegex, local);
+                var result = await IngestTvFileAsync(library, filePath, episodeNames, editionRegex, local);
                 if (result.ParentShowId.HasValue) showId ??= result.ParentShowId;
             }
             catch (Exception ex)
@@ -170,7 +170,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         {
             try
             {
-                await IngestTvExtraAsync(library, extraPath, showFolderRegex, local);
+                await IngestTvExtraAsync(library, extraPath, local);
             }
             catch (Exception ex)
             {
@@ -561,21 +561,20 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             provider == "imdb" ? providerId : null,
             provider == "tvdb" ? providerId : null);
 
-    private (EpisodeFileNames episodeNames, Regex showFolderRegex, Regex editionRegex) BuildTvRegexes(string? customRegex)
+    private (EpisodeFileNames episodeNames, Regex editionRegex) BuildTvRegexes(string? customRegex)
     {
         var episodeNames = new EpisodeFileNames(customRegex);
         if (episodeNames.PatternProblem is { } problem)
         {
             _logger.LogWarning("The library's episode pattern can't be used, so file names are read the automatic way: {Problem}", problem);
         }
-        var showFolderRegex = new Regex(@"^(?<SeriesTitle>.+?)(?:\s*\((?<Year>\d{4})\))?(?:\s*\[(?<Provider>imdb|tmdb|tvdb)-(?<ProviderId>[^\]]+)\])?$", RegexOptions.IgnoreCase);
         var editionRegex = new Regex(@"(?i)\b(Extended|Director'?s\s*Cut|Unrated|Theatrical|Remastered|Ultimate|Final\s*Cut|Special\s*Edition|Collector'?s\s*Edition|Uncut|IMAX\s*Enhanced|IMAX|Alternate|Criterion|Anniversary|Black\s*Chrome|Coda|Definitive|Diamond|Platinum|Producer'?s\s*Cut|Richard\s*Donner|Ulysses|Open\s*Matte)\b", RegexOptions.IgnoreCase);
-        return (episodeNames, showFolderRegex, editionRegex);
+        return (episodeNames, editionRegex);
     }
 
     private async Task ProcessTvDirectoriesAsync(LibraryHandle library, IEnumerable<string> directories, string? customRegex, IReadOnlyList<string> excludeFilters, IReadOnlyList<string> libraryRoots)
     {
-        var (episodeNames, showFolderRegex, editionRegex) = BuildTvRegexes(customRegex);
+        var (episodeNames, editionRegex) = BuildTvRegexes(customRegex);
 
         await CleanupLegacyExtrasAsync(library);
 
@@ -597,14 +596,14 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         {
             var filePath = episodeFiles[i];
             _progress.Report($"Scanning {Path.GetFileNameWithoutExtension(filePath)} ({i + 1}/{episodeFiles.Count})");
-            var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, editionRegex, local);
+            var result = await IngestTvFileAsync(library, filePath, episodeNames, editionRegex, local);
             if (result.MediaItemId == null) unreadable.Add(filePath);
         }
         await ReportUnreadableEpisodeFilesAsync(library, unreadable);
 
         foreach (var extraPath in extraFiles)
         {
-            await IngestTvExtraAsync(library, extraPath, showFolderRegex, local);
+            await IngestTvExtraAsync(library, extraPath, local);
         }
     }
 
@@ -671,13 +670,13 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
             && file[trimmed.Length] is '/' or '\\';
     }
 
-    private async Task IngestTvExtraAsync(LibraryHandle library, string extraPath, Regex showFolderRegex, LocalScan local)
+    private async Task IngestTvExtraAsync(LibraryHandle library, string extraPath, LocalScan local)
     {
         var showFolderPath = GetTvShowFolder(extraPath);
         var showFolder = Path.GetFileName(showFolderPath);
         if (string.IsNullOrEmpty(showFolder)) return;
 
-        var identity = ResolveShowIdentity(showFolder, showFolderPath, showFolderRegex, local);
+        var identity = ResolveShowIdentity(showFolder, showFolderPath, local);
 
         var extraType = DetectExtraType(extraPath);
         var title = BuildExtraTitle(extraPath, extraType);
@@ -728,18 +727,9 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         return string.Empty;
     }
 
-    private static TitleIdentity ResolveShowIdentity(string seriesFolderName, string? showDirectory, Regex showFolderRegex, LocalScan local)
+    private static TitleIdentity ResolveShowIdentity(string seriesFolderName, string? showDirectory, LocalScan local)
     {
-        var showMatch = showFolderRegex.Match(seriesFolderName);
-        string showTitle = showMatch.Success && showMatch.Groups["SeriesTitle"].Success ? showMatch.Groups["SeriesTitle"].Value.Trim() : seriesFolderName;
-        int? showYear = showMatch.Groups["Year"].Success && int.TryParse(showMatch.Groups["Year"].Value, out int y) ? y : null;
-        string? provider = showMatch.Groups["Provider"].Success ? showMatch.Groups["Provider"].Value.ToLower() : null;
-        string? providerId = showMatch.Groups["ProviderId"].Success ? showMatch.Groups["ProviderId"].Value : null;
-        if (showYear == null && ReleaseNames.Read(showTitle) is { } release)
-        {
-            showTitle = release.Title;
-            showYear = release.Year;
-        }
+        var (showTitle, showYear, provider, providerId) = ShowFolderTitle.Read(seriesFolderName);
 
         var tagged = TaggedIds(provider, providerId);
         var document = local.ReadsDocuments && !string.IsNullOrEmpty(showDirectory)
@@ -771,10 +761,9 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
     private static bool SameFolder(string left, string right) =>
         left.TrimEnd('/', '\\').Equals(right.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase);
 
-    private async Task<ScanFileResult> IngestTvFileAsync(LibraryHandle library, string filePath, EpisodeFileNames episodeNames, Regex showFolderRegex, Regex editionRegex, LocalScan local)
+    private async Task<ScanFileResult> IngestTvFileAsync(LibraryHandle library, string filePath, EpisodeFileNames episodeNames, Regex editionRegex, LocalScan local)
     {
         var fileName = Path.GetFileNameWithoutExtension(filePath);
-        var directoryInfo = new DirectoryInfo(Path.GetDirectoryName(filePath)!);
 
         var placement = PlaceEpisodeFile(filePath, episodeNames, local.Folders);
         if (placement == null)
@@ -786,16 +775,13 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         // A "Specials" (Season 0) subfolder is a season, not the show — walk up to
         // the show folder just like a "Season NN" folder. Missing this made every
         // show's Specials episodes group under a phantom show called "Specials".
-        var seriesFolderName = directoryInfo.Name.StartsWith("Season", StringComparison.OrdinalIgnoreCase)
-            || directoryInfo.Name.StartsWith("Specials", StringComparison.OrdinalIgnoreCase)
-            ? directoryInfo.Parent?.Name ?? directoryInfo.Name
-            : directoryInfo.Name;
+        var seriesFolderName = ShowFolderTitle.SeriesFolderName(filePath);
 
         var showDirectory = local.ReadsDocuments || local.KnownPaths.Count > 0
             ? LocalMediaAssets.ShowDirectory(filePath, local.Folders)
             : null;
         var showMatchedByHand = await FindShowMatchedByHandAsync(library, filePath, showDirectory, local);
-        var show = ResolveShowIdentity(seriesFolderName, showMatchedByHand == null ? showDirectory : null, showFolderRegex, local);
+        var show = ResolveShowIdentity(seriesFolderName, showMatchedByHand == null ? showDirectory : null, local);
         var showTitle = show.Title;
 
         int seasonNumber = placement.Season, episodeNumber = placement.Episode;
@@ -821,9 +807,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var newSeason = !await _ingestionService.SeasonExistsAsync(showId, seasonNumber);
         var seasonId = await _ingestionService.EnsureSeasonAsync(library, showId, seasonNumber);
 
-        string finalTitle = string.IsNullOrWhiteSpace(episodeTitle)
-            ? $"{showTitle} - S{seasonNumber:D2}E{episodeNumber:D2}"
-            : episodeTitle;
+        var finalTitle = EpisodeTitleFallback.Or(episodeTitle, showTitle, seasonNumber, episodeNumber, endEpisodeNumber);
 
         var episodeId = await _ingestionService.EnsureEpisodeAsync(library, seasonId, episodeNumber, finalTitle, airDate, edition, endEpisodeNumber);
 
@@ -867,17 +851,17 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
         if (IsExcluded(filePath, details.ExcludeFilters)) return ScanFileResult.None;
 
-        var (episodeNames, showFolderRegex, editionRegex) = BuildTvRegexes(details.ScannerRegex);
+        var (episodeNames, editionRegex) = BuildTvRegexes(details.ScannerRegex);
 
         var local = await BeginLocalScanAsync(library, existing, details.FolderPaths);
 
         if (IsExtraFile(filePath))
         {
-            await IngestTvExtraAsync(library, filePath, showFolderRegex, local);
+            await IngestTvExtraAsync(library, filePath, local);
             return ScanFileResult.None;
         }
 
-        var result = await IngestTvFileAsync(library, filePath, episodeNames, showFolderRegex, editionRegex, local);
+        var result = await IngestTvFileAsync(library, filePath, episodeNames, editionRegex, local);
         if (result.MediaItemId == null) await ReportUnreadableEpisodeFilesAsync(library, [filePath]);
         return result;
     }

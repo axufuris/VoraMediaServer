@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Vora.Application.Posters;
 
 namespace Vora.Application.Maintenance;
 
@@ -9,8 +10,6 @@ public interface IAppStorageMeasurer
 
 public sealed class AppStorageMeasurer : IAppStorageMeasurer
 {
-    public const string OverlayMarker = "_overlay_";
-
     private static readonly EnumerationOptions OneLevel = new()
     {
         RecurseSubdirectories = false,
@@ -129,7 +128,7 @@ public sealed class AppStorageMeasurer : IAppStorageMeasurer
 
                 if (entry is not FileInfo file || !TryLength(file, out var length)) continue;
 
-                var into = overlays is not null && topLevel && file.Name.Contains(OverlayMarker, StringComparison.Ordinal) ? overlays : tally;
+                var into = overlays is not null && topLevel && file.Name.Contains(OverlayAddress.Marker, StringComparison.Ordinal) ? overlays : tally;
                 into.Files++;
                 into.Bytes += length;
             }

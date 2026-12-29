@@ -41,7 +41,7 @@ public class AdminNotificationManager : IAdminNotificationManager
             ContextJson = contextJson
         };
         await _repository.AddAsync(notification);
-        await _notifier.NotifyAdminAlertAsync(severity.ToString(), title, message);
+        await _notifier.NotifyAdminAlertAsync(severity.ToString(), title, message, contextJson);
     }
 
     public async Task<List<AdminNotificationVM>> GetRecentAsync(int limit, bool unreadOnly)

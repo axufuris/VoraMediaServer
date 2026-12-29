@@ -1,17 +1,28 @@
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Posters;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
 public partial class MediaRepository
 {
-    public async Task SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles)
+    public async Task<IReadOnlyList<Guid>> SyncMediaTracksAsync(Guid mediaPartId, List<MediaVideoTrack> incomingVideo, List<MediaAudioTrack> incomingAudio, List<MediaSubtitleTrack> incomingSubtitles, SeriesCanvases canvases)
     {
         var existingVideo = await _context.MediaVideoTracks.Where(t => t.MediaPartId == mediaPartId).ToListAsync();
         var existingAudio = await _context.MediaAudioTracks.Where(t => t.MediaPartId == mediaPartId).ToListAsync();
         var existingSubs = await _context.MediaSubtitleTracks
             .Where(t => t.MediaPartId == mediaPartId && t.ExternalFilePath == null)
             .ToListAsync();
+
+        var spokenChanged = canvases.Any && !OverlayAudioLanguages.Spoken(existingAudio.Select(a => (a.Language, a.Title)))
+            .SetEquals(OverlayAudioLanguages.Spoken(incomingAudio.Select(a => (a.Language, a.Title))));
+        var watch = await SeriesMultiAudioWatch.StartAsync(_context, spokenChanged
+            ? await _context.Set<Episode>()
+                .AsNoTracking()
+                .Where(e => e.MissingSince == null && e.MediaParts.Any(p => p.Id == mediaPartId))
+                .Select(e => e.SeasonId)
+                .ToListAsync()
+            : [], canvases);
 
         var inVideoIdx = incomingVideo.Select(v => v.StreamIndex).ToHashSet();
         var inAudioIdx = incomingAudio.Select(a => a.StreamIndex).ToHashSet();
@@ -68,6 +79,7 @@ public partial class MediaRepository
         }
 
         await _context.SaveChangesAsync();
+        return await watch.MarkChangedPostersAsync();
     }
 
     // Sidecars reconcile by path, not by stream index, and are kept entirely

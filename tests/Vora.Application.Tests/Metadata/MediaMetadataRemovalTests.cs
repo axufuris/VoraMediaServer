@@ -134,8 +134,17 @@ public class MediaMetadataRemovalTests
             SeasonId = season.Id,
             MediaParts = [new MediaPart { FilePath = "/tv/The Office/Season 01/S01E02.mkv" }],
         };
+        var twoInOne = new Episode
+        {
+            Title = "Niagara",
+            EpisodeNumber = 3,
+            EndEpisodeNumber = 4,
+            Season = season,
+            SeasonId = season.Id,
+            MediaParts = [new MediaPart { FilePath = "/tv/The Office/Season 01/S01E03E04.mkv" }],
+        };
         Holds(show);
-        _repository.GetShowChildrenForMetadataResetAsync(show.Id).Returns(new List<MediaItem> { season, named, bare });
+        _repository.GetShowChildrenForMetadataResetAsync(show.Id).Returns(new List<MediaItem> { season, named, bare, twoInOne });
         _localMedia.ReadNamingAsync(show.Id).Returns(new LocalNaming("The Office", null, ExternalIdSet.Empty));
 
         await Manager().RemoveMetadataAsync(show.Id);
@@ -147,7 +156,40 @@ public class MediaMetadataRemovalTests
         named.Title.Should().Be("Welcome");
         named.Overview.Should().BeNull();
         bare.Title.Should().Be("The Office - S01E02");
-        await _artwork.Received(1).ClearProviderArtworkAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 4));
+        twoInOne.Title.Should().Be("The Office - S01E03-E04");
+        await _artwork.Received(1).ClearProviderArtworkAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 5));
+    }
+
+    [Fact]
+    public async Task Removing_metadata_keeps_the_content_rating_of_the_title_and_its_episodes()
+    {
+        var show = new TvShow
+        {
+            Title = "The Sopranos",
+            LibraryId = LibraryId,
+            Library = new MediaLibrary { Name = "Shows" },
+            TvdbId = "75299",
+            ContentRating = "TV-MA",
+        };
+        var season = new Season { Title = "Season 1", SeasonNumber = 1, TvShowId = show.Id, TvShow = show };
+        var episode = new Episode
+        {
+            Title = "Pilot",
+            EpisodeNumber = 1,
+            Season = season,
+            SeasonId = season.Id,
+            ContentRating = "TV-MA",
+            MediaParts = [new MediaPart { FilePath = "/tv/The Sopranos/Season 01/S01E01.mkv" }],
+        };
+        Holds(show);
+        _repository.GetShowChildrenForMetadataResetAsync(show.Id).Returns(new List<MediaItem> { season, episode });
+        _localMedia.ReadNamingAsync(show.Id).Returns(new LocalNaming("The Sopranos", null, ExternalIdSet.Empty));
+
+        await Manager().RemoveMetadataAsync(show.Id);
+
+        show.TvdbId.Should().BeNull();
+        show.ContentRating.Should().Be("TV-MA");
+        episode.ContentRating.Should().Be("TV-MA");
     }
 
     [Fact]
@@ -181,6 +223,11 @@ public class MediaMetadataRemovalTests
         Holds(movie);
 
         await Manager().ApplyAsync(movie.Id, new ApplyMediaMatchRequest { Source = "tmdb", ExternalId = "771" }, TestContext.Current.CancellationToken);
+
+        movie.IsLocked(MediaMatchManager.UnmatchedLock).Should().BeTrue();
+        _taskQueue.Received(1).QueueRefreshMatchedMediaItem(movie.Id, LibraryId, false, Arg.Is<ExternalIdSet?>(ids => ids != null && ids.TmdbId == "771"), null);
+
+        MatchIdentity.Choose(movie, ExternalIdSet.From(tmdbId: "771"));
 
         movie.IsLocked(MediaMatchManager.UnmatchedLock).Should().BeFalse();
         movie.IsLocked(MediaMatchManager.MatchLock).Should().BeTrue();

@@ -665,7 +665,9 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPluginManager, PluginManager>();
         services.AddScoped<IPluginSettingsEnvSeeder, PluginSettingsEnvSeeder>();
         services.AddScoped<IOverlayTemplateManager, OverlayTemplateManager>();
+        services.AddScoped<ISeriesMultiAudioCanvases, SeriesMultiAudioCanvases>();
         services.AddSingleton<IOverlaySweepService, Vora.Infrastructure.Posters.OverlaySweepService>();
+        services.AddSingleton<PosterOverlayGate>();
         services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
         services.AddScoped<IProviderConnectionManager, ProviderConnectionManager>();
         services.AddScoped<IRecommendationManager, RecommendationManager>();

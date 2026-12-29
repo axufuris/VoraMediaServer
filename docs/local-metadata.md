@@ -49,12 +49,12 @@ When two copies of a show are merged, the kept one inherits the mark (`MediaDedu
 
 **Remove metadata…** (`DELETE /api/media/{id}/metadata`, admin, movies and shows, `MediaMatchManager.RemoveMetadataAsync`) is for a title that should not be matched at all, such as a home video taken for a film.
 
-- **What goes** (`MetadataReset`): the ids, description, tagline, content rating, ratings, poster, backdrop, logo, genres, studios, countries, networks, cast, trailers and the provider artwork list. For a show, the same goes for every season and episode.
+- **What goes** (`MetadataReset`): the ids, description, tagline, ratings, poster, backdrop, logo, genres, studios, countries, networks, cast, trailers and the provider artwork list. For a show, the same goes for every season and episode.
 - **Names come back from the files:**
   - the title and year from the file or folder name (`ReadNamingAsync`);
   - seasons as `Season N`;
   - episodes from their file names, through the library's episode pattern (`EpisodeFileNames`), or as `Show - S01E02` when the name has no title.
-- **What stays:** fields the admin locked, uploaded images (`IsUserUploaded`), watch history, collections, markers and the files.
+- **What stays:** fields the admin locked, the content rating (so a kids profile still cannot see the title), uploaded images (`IsUserUploaded`), watch history, collections, markers and the files.
 - **It stays unmatched:** `"Unmatched"` (`MediaMatchManager.UnmatchedLock`) replaces `"Match"` in `LockedFields`.
   - `MetadataFetchService.StaysLocal` then treats the title, its seasons and its episodes like a home video: no provider is asked, NFO ids are ignored, and artwork comes from the folder or a frame of the video.
   - The scan and saving edited details treat the mark like `"Match"` (`IdentityChosenByHand`), so new files join the title and an edit cannot drop the mark.

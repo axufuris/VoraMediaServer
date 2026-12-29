@@ -97,6 +97,7 @@ public class UpcomingEpisodesTests
         Substitute.For<IVideoThumbnailStorageService>(),
         Substitute.For<IArtworkThumbnailService>(),
         Substitute.For<ISubtitlePreExtractionManager>(),
+        Substitute.For<Vora.Application.Posters.ISeriesMultiAudioCanvases>(),
         NullLogger<MediaManager>.Instance);
 
     [Fact]
