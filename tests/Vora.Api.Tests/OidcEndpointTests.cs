@@ -27,8 +27,20 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
 
     private readonly MockOidcProvider _idp = new();
 
-    private WebApplicationFactory<Program> Host() => factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        services.AddHttpClient(OidcProviderClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _idp)));
+    private WebApplicationFactory<Program> Host() => factory.SharedServer(
+        stubs => stubs.Replace(_idp),
+        (builder, stubs) => builder.ConfigureTestServices(services =>
+            services.AddHttpClient(OidcProviderClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new CurrentProvider(stubs))));
+
+    // HttpClientFactory keeps a handler for minutes, so this one looks up the running test's provider on each call.
+    private sealed class CurrentProvider(SharedServerStubs stubs) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var provider = new HttpMessageInvoker(stubs.Current<MockOidcProvider>(), disposeHandler: false);
+            return await provider.SendAsync(request, cancellationToken);
+        }
+    }
 
     private static HttpClient Browser(WebApplicationFactory<Program> host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -148,7 +160,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Starting_sends_the_browser_to_the_provider_with_PKCE_and_the_exact_redirect_address()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
 
         var (state, nonce, challenge, redirectUri) = await StartAsync(Browser(host), "?returnTo=/movies");
@@ -162,7 +174,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_linked_account_signs_in_and_the_one_time_code_gives_the_same_tokens_as_a_login()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         var user = await AddUserAsync(host);
         await LinkAsync(host, user.Id, provider.Id);
@@ -182,7 +194,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task The_token_exchange_with_the_provider_carries_the_PKCE_verifier_that_hashes_to_the_challenge()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         var user = await AddUserAsync(host);
         await LinkAsync(host, user.Id, provider.Id);
@@ -202,7 +214,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_new_person_chooses_to_create_an_account_and_it_is_an_ordinary_one_that_does_not_claim_the_server()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
         await SetRegistrationAsync(host, RegistrationMode.Disabled);
         using var browser = Browser(host);
@@ -240,7 +252,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Following_the_registration_mode_a_closed_server_offers_no_account_to_create()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.NewUserPolicy = AuthNewUserPolicy.FollowRegistrationMode);
         await SetRegistrationAsync(host, RegistrationMode.Disabled);
         using var browser = Browser(host);
@@ -257,7 +269,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task In_invite_PIN_mode_the_PIN_is_asked_for_and_used_up_by_the_account()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.NewUserPolicy = AuthNewUserPolicy.FollowRegistrationMode);
         await SetRegistrationAsync(host, RegistrationMode.SecretWord);
         await InScopeAsync(host, async (_, db) =>
@@ -282,7 +294,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task In_invitation_mode_an_invitation_for_the_verified_email_makes_the_account_without_a_choice()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.NewUserPolicy = AuthNewUserPolicy.FollowRegistrationMode);
         await SetRegistrationAsync(host, RegistrationMode.Invitation);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("invite-token"))).ToLowerInvariant();
@@ -305,7 +317,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task An_invitation_for_another_address_does_not_let_this_person_in()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.NewUserPolicy = AuthNewUserPolicy.FollowRegistrationMode);
         await SetRegistrationAsync(host, RegistrationMode.Invitation);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("invite-token"))).ToLowerInvariant();
@@ -332,7 +344,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [InlineData(null, "vora-admins", false)]
     public async Task Only_the_admin_group_the_administrator_set_can_make_an_administrator(string? adminGroup, string tokenGroup, bool expectedAdmin)
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.AdminGroup = adminGroup);
         using var browser = Browser(host);
         var handle = (await SignInAsync(browser, payload => payload["groups"] = new JsonArray(tokenGroup))).Query["pending"]!;
@@ -346,7 +358,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_person_without_the_required_group_is_refused_and_nothing_is_created()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.RequiredGroup = "vora-users");
         using var browser = Browser(host);
 
@@ -361,7 +373,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_local_account_with_the_same_verified_email_links_only_after_its_password_is_given_once()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         var user = await AddUserAsync(host);
         using var browser = Browser(host);
@@ -385,7 +397,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task An_unverified_email_never_links_to_the_account_that_uses_it_even_with_automatic_linking()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.LinkByEmail = AuthLinkByEmailPolicy.Automatic);
         var user = await AddUserAsync(host);
         using var browser = Browser(host);
@@ -402,7 +414,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task An_account_an_admin_added_without_a_password_links_on_the_first_verified_sign_in()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
         var user = await AddUserAsync(host, password: null);
         using var browser = Browser(host);
@@ -416,7 +428,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_state_works_once_so_a_replayed_callback_leads_nowhere()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         var user = await AddUserAsync(host);
         await LinkAsync(host, user.Id, provider.Id);
@@ -433,7 +445,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task One_time_codes_from_a_sign_in_work_once()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         var user = await AddUserAsync(host);
         await LinkAsync(host, user.Id, provider.Id);
@@ -451,7 +463,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [InlineData("server_error", "provider_error")]
     public async Task An_error_from_the_provider_comes_back_as_a_short_code_on_the_login_page(string error, string expected)
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
         using var browser = Browser(host);
         var (state, _, _, _) = await StartAsync(browser);
@@ -468,7 +480,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [MemberData(nameof(BadTokens))]
     public async Task A_token_that_fails_validation_signs_nobody_in_and_creates_nothing(string fault)
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
         using var browser = Browser(host);
         var (state, nonce, challenge, _) = await StartAsync(browser);
@@ -491,7 +503,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_provider_that_is_off_or_unknown_sends_the_browser_back_with_a_reason()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host, p => p.Enabled = false);
         using var browser = Browser(host);
 
@@ -506,7 +518,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_provider_that_answers_with_a_redirect_is_not_followed()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
         _idp.DiscoveryStatus = HttpStatusCode.Found;
         using var browser = Browser(host);
@@ -523,7 +535,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [InlineData("?returnTo=javascript:alert(1)")]
     public async Task A_return_address_outside_this_server_is_dropped(string query)
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         var user = await AddUserAsync(host);
         await LinkAsync(host, user.Id, provider.Id);
@@ -538,7 +550,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_signed_in_person_links_a_provider_from_account_settings_and_cannot_take_one_that_is_someone_elses()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         var owner = await AddUserAsync(host, "owner@example.com");
         var other = await AddUserAsync(host, "other@example.com");
@@ -574,7 +586,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Linking_needs_a_signed_in_account()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
         using var browser = Browser(host);
 
@@ -586,7 +598,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task The_connection_test_is_for_admins_and_reports_what_it_found()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddProviderAsync(host);
         using var ordinary = host.CreateClient();
         ordinary.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: false));
@@ -611,7 +623,7 @@ public class OidcEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task The_start_and_callback_endpoints_are_rate_limited_per_address()
     {
-        using var host = Host();
+        var host = Host();
         await AddProviderAsync(host);
         using var browser = Browser(host);
 

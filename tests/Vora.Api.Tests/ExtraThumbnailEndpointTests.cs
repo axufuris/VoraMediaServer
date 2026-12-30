@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Vora.Api.Tests.Infra;
@@ -42,14 +41,10 @@ public class ExtraThumbnailEndpointTests : IClassFixture<VoraApiTestFactory>, ID
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private WebApplicationFactory<Program> Host() => _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-    {
-        services.RemoveAll<IVideoThumbnailGeneratorService>();
-        services.AddSingleton(_generator);
-        services.RemoveAll<IArtworkThumbnailService>();
-        services.AddSingleton(_backdrops);
-        services.Configure<StoragePathsOptions>(options => options.CustomArtwork = Path.Combine(_root, "artwork"));
-    }));
+    private WebApplicationFactory<Program> Host() => _factory.SharedServer(
+        stubs => stubs.Replace(_generator).Replace(_backdrops),
+        (builder, _) => builder.ConfigureTestServices(services =>
+            services.Configure<StoragePathsOptions>(options => options.CustomArtwork = Path.Combine(_factory.Folder, "artwork"))));
 
     private string VideoFile(string name)
     {
@@ -86,7 +81,7 @@ public class ExtraThumbnailEndpointTests : IClassFixture<VoraApiTestFactory>, ID
     [Fact]
     public async Task A_frame_from_the_extras_own_file_is_served_to_anyone_and_kept_for_good()
     {
-        using var host = Host();
+        var host = Host();
         var extraId = await SeedExtraAsync(host, VideoFile("Teaser.mkv"), BackdropUrl);
         _frames.Enqueue(new Rgb24(220, 180, 120));
         using var client = host.CreateClient();
@@ -104,7 +99,7 @@ public class ExtraThumbnailEndpointTests : IClassFixture<VoraApiTestFactory>, ID
     [Fact]
     public async Task Two_extras_of_one_title_get_two_different_thumbnails()
     {
-        using var host = Host();
+        var host = Host();
         var teaser = await SeedExtraAsync(host, VideoFile("Teaser.mkv"), BackdropUrl);
         var featurette = await SeedExtraAsync(host, VideoFile("Making.of.mkv"), BackdropUrl);
         _frames.Enqueue(new Rgb24(220, 180, 120));
@@ -120,7 +115,7 @@ public class ExtraThumbnailEndpointTests : IClassFixture<VoraApiTestFactory>, ID
     [Fact]
     public async Task With_no_frame_to_take_the_titles_backdrop_is_served_for_a_short_while()
     {
-        using var host = Host();
+        var host = Host();
         var extraId = await SeedExtraAsync(host, Path.Combine(_root, "Movie", "Gone.mkv"), BackdropUrl);
         var cached = Path.Combine(_root, "backdrop-780.jpg");
         using (var image = new Image<Rgb24>(780, 439, new Rgb24(10, 90, 60))) image.SaveAsJpeg(cached);
@@ -138,7 +133,7 @@ public class ExtraThumbnailEndpointTests : IClassFixture<VoraApiTestFactory>, ID
     [Fact]
     public async Task With_neither_a_frame_nor_a_backdrop_there_is_no_thumbnail()
     {
-        using var host = Host();
+        var host = Host();
         var extraId = await SeedExtraAsync(host, Path.Combine(_root, "Movie", "Gone.mkv"), null);
         using var client = host.CreateClient();
 

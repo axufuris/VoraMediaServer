@@ -3,9 +3,7 @@ using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Streaming;
@@ -27,7 +25,8 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
     public PlayEndpointTests(VoraApiTestFactory factory)
     {
         _factory = factory;
-        _webRoot = Path.Combine(_root, "wwwroot");
+        _webRoot = Path.Combine(factory.Folder, "wwwroot");
+        Directory.CreateDirectory(_root);
         Directory.CreateDirectory(_webRoot);
         File.WriteAllText(Path.Combine(_webRoot, "index.html"), "<!doctype html><title>Vora</title>");
         _movie = Path.Combine(_root, "Arrival.mkv");
@@ -41,19 +40,9 @@ public sealed class PlayEndpointTests : IClassFixture<VoraApiTestFactory>, IDisp
 
     private (HttpClient Client, IStreamingTokenSigner Signer) Host(bool followRedirects = true)
     {
-        var factory = _factory.WithWebHostBuilder(builder =>
-        {
-            builder.UseWebRoot(_webRoot);
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<IStreamRepository>();
-                services.AddSingleton(_sessions);
-                services.RemoveAll<IStreamManager>();
-                services.AddSingleton(_streams);
-                services.RemoveAll<ITranscodeService>();
-                services.AddSingleton(_transcoder);
-            });
-        });
+        var factory = _factory.SharedServer(
+            stubs => stubs.Replace(_sessions).Replace(_streams).Replace(_transcoder),
+            (builder, _) => builder.UseWebRoot(_webRoot));
         return (factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = followRedirects }), factory.Services.GetRequiredService<IStreamingTokenSigner>());
     }
 

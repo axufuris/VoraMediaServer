@@ -1,9 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Integrations;
 
@@ -13,11 +11,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
 {
     private readonly IApiKeyManager _keys = Substitute.For<IApiKeyManager>();
 
-    private WebApplicationFactory<Program> Host() => factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-    {
-        services.RemoveAll<IApiKeyManager>();
-        services.AddSingleton(_keys);
-    }));
+    private WebApplicationFactory<Program> Host() => factory.SharedServer(stubs => stubs.Replace(_keys));
 
     private static HttpClient AdminClient(WebApplicationFactory<Program> host)
     {
@@ -33,7 +27,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
         var expiry = new DateTime(2027, 2, 1, 23, 59, 59, DateTimeKind.Utc);
         _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>())
             .Returns(IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = new ApiKeyVM { Id = id }, Secret = ApiKeyFormat.NewKey() }));
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var bare = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", null, TestContext.Current.CancellationToken);
@@ -56,7 +50,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
     {
         var id = Guid.NewGuid();
         _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>()).Returns(IntegrationResult<CreatedApiKeyVM>.Invalid(ApiKeyManager.ExpiredReplaceError));
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", null, TestContext.Current.CancellationToken);
@@ -71,7 +65,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
     public async Task A_body_that_is_not_json_is_refused_and_replaces_nothing(string body, string contentType)
     {
         var id = Guid.NewGuid();
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new StringContent(body, System.Text.Encoding.UTF8, contentType), TestContext.Current.CancellationToken);
@@ -86,7 +80,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
     public async Task A_chunked_body_that_is_not_json_is_refused_and_replaces_nothing(string body, string? contentType)
     {
         var id = Guid.NewGuid();
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new ChunkedContent(body, contentType), TestContext.Current.CancellationToken);
@@ -102,7 +96,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
         var expiry = new DateTime(2027, 2, 1, 23, 59, 59, DateTimeKind.Utc);
         _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>())
             .Returns(IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = new ApiKeyVM { Id = id }, Secret = ApiKeyFormat.NewKey() }));
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new ChunkedContent("{\"expiresAt\":\"2027-02-01T23:59:59Z\"}", "application/json"), TestContext.Current.CancellationToken);
@@ -120,7 +114,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
         var id = Guid.NewGuid();
         _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>())
             .Returns(IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = new ApiKeyVM { Id = id }, Secret = ApiKeyFormat.NewKey() }));
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new ChunkedContent("", contentType), TestContext.Current.CancellationToken);
@@ -135,7 +129,7 @@ public class ApiKeyReplaceEndpointTests(VoraApiTestFactory factory) : IClassFixt
         var id = Guid.NewGuid();
         _keys.ReplaceSecretAsync(id, Arg.Any<ReplaceApiKeyRequest?>())
             .Returns(IntegrationResult<CreatedApiKeyVM>.Ok(new CreatedApiKeyVM { Key = new ApiKeyVM { Id = id }, Secret = ApiKeyFormat.NewKey() }));
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var response = await client.PostAsync($"/api/integrations/api-keys/{id}/replace", new StringContent("", System.Text.Encoding.UTF8, "text/plain"), TestContext.Current.CancellationToken);

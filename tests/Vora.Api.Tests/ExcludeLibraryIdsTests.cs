@@ -1,8 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Recommendations;
@@ -67,13 +65,7 @@ public sealed class ExcludeLibraryIdsEndpointTests : IClassFixture<VoraApiTestFa
 
     private HttpClient Client()
     {
-        var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<ISmartListManager>();
-            services.AddSingleton(_smartLists);
-            services.RemoveAll<IRecommendationManager>();
-            services.AddSingleton(_recommendations);
-        }));
+        var factory = _factory.SharedServer(stubs => stubs.Replace(_smartLists).Replace(_recommendations));
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), _profileId, isAdmin: true));

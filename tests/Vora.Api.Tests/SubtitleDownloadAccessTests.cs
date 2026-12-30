@@ -4,9 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Settings.ViewModels;
 using Vora.Application.Subtitles;
@@ -32,11 +30,7 @@ public sealed class SubtitleDownloadAccessTests : IClassFixture<VoraApiTestFacto
             .Returns(new DownloadedSubtitleVM { Id = Guid.NewGuid(), Language = "en" });
     }
 
-    private WebApplicationFactory<Program> Host() => _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-    {
-        services.RemoveAll<ISubtitleSearchManager>();
-        services.AddSingleton(_subtitles);
-    }));
+    private WebApplicationFactory<Program> Host() => _factory.SharedServer(stubs => stubs.Replace(_subtitles));
 
     private static HttpClient ClientFor(WebApplicationFactory<Program> host, bool isAdmin = false, bool? subtitles = null)
     {
@@ -65,7 +59,7 @@ public sealed class SubtitleDownloadAccessTests : IClassFixture<VoraApiTestFacto
     [Fact]
     public async Task An_account_without_subtitle_downloads_is_refused_search_and_download()
     {
-        using var host = Host();
+        var host = Host();
         using var client = ClientFor(host, subtitles: false);
 
         (await SearchAsync(client)).Should().Be(HttpStatusCode.Forbidden);
@@ -77,7 +71,7 @@ public sealed class SubtitleDownloadAccessTests : IClassFixture<VoraApiTestFacto
     [Fact]
     public async Task An_account_with_the_switch_and_a_token_from_before_it_may_search_and_download()
     {
-        using var host = Host();
+        var host = Host();
         using var allowed = ClientFor(host, subtitles: true);
         using var older = ClientFor(host);
 
@@ -90,7 +84,7 @@ public sealed class SubtitleDownloadAccessTests : IClassFixture<VoraApiTestFacto
     [Fact]
     public async Task The_features_flag_is_off_only_for_an_account_that_lost_subtitle_downloads()
     {
-        using var host = Host();
+        var host = Host();
 
         (await FlagsAsync(ClientFor(host, subtitles: false))).SubtitleSearch.Should().BeFalse();
         (await FlagsAsync(ClientFor(host, subtitles: true))).SubtitleSearch.Should().BeTrue();

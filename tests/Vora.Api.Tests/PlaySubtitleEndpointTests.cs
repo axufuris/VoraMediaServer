@@ -1,7 +1,5 @@
 using System.Net;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Streaming;
@@ -36,13 +34,7 @@ public sealed class PlaySubtitleEndpointTests : IClassFixture<VoraApiTestFactory
 
     private (HttpClient Client, IStreamingTokenSigner Signer) Host()
     {
-        var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IStreamRepository>();
-            services.AddSingleton(_sessions);
-            services.RemoveAll<ISubtitleExtractionService>();
-            services.AddSingleton(_extractor);
-        }));
+        var factory = _factory.SharedServer(stubs => stubs.Replace(_sessions).Replace(_extractor));
         return (factory.CreateClient(), factory.Services.GetRequiredService<IStreamingTokenSigner>());
     }
 

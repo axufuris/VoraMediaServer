@@ -1,9 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Iptv;
 using Vora.Application.Iptv.Dtos;
@@ -27,11 +25,7 @@ public sealed class LiveTvSearchEndpointTests : IClassFixture<VoraApiTestFactory
 
     private HttpClient Client(bool signedIn = true)
     {
-        var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<ILiveTvSearch>();
-            services.AddSingleton(_liveTvSearch);
-        }));
+        var factory = _factory.SharedServer(stubs => stubs.Replace(_liveTvSearch));
         var client = factory.CreateClient();
         if (signedIn)
         {

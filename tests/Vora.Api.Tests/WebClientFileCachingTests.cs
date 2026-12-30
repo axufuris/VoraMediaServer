@@ -6,18 +6,18 @@ namespace Vora.Api.Tests;
 
 public sealed class WebClientFileCachingTests : IClassFixture<VoraApiTestFactory>, IDisposable
 {
-    private readonly string _webRoot = Path.Combine(Path.GetTempPath(), "vora-test-webroot-" + Guid.NewGuid().ToString("N"));
     private readonly HttpClient _client;
 
     public WebClientFileCachingTests(VoraApiTestFactory factory)
     {
-        Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
-        File.WriteAllText(Path.Combine(_webRoot, "index.html"), "<!doctype html><title>Vora</title>");
-        File.WriteAllText(Path.Combine(_webRoot, "assets", "HomePage-3f9a1c.js"), "export default 1;");
-        File.WriteAllText(Path.Combine(_webRoot, "favicon.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
-        File.WriteAllText(Path.Combine(_webRoot, "sw.js"), "self.addEventListener('install', () => self.skipWaiting());");
-        File.WriteAllText(Path.Combine(_webRoot, "manifest.webmanifest"), "{\"name\":\"Vora\"}");
-        _client = factory.WithWebHostBuilder(builder => builder.UseWebRoot(_webRoot)).CreateClient();
+        var webRoot = Path.Combine(factory.Folder, "wwwroot");
+        Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
+        File.WriteAllText(Path.Combine(webRoot, "index.html"), "<!doctype html><title>Vora</title>");
+        File.WriteAllText(Path.Combine(webRoot, "assets", "HomePage-3f9a1c.js"), "export default 1;");
+        File.WriteAllText(Path.Combine(webRoot, "favicon.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+        File.WriteAllText(Path.Combine(webRoot, "sw.js"), "self.addEventListener('install', () => self.skipWaiting());");
+        File.WriteAllText(Path.Combine(webRoot, "manifest.webmanifest"), "{\"name\":\"Vora\"}");
+        _client = factory.SharedServer(_ => { }, (builder, _) => builder.UseWebRoot(webRoot)).CreateClient();
     }
 
     [Theory]
@@ -77,9 +77,5 @@ public sealed class WebClientFileCachingTests : IClassFixture<VoraApiTestFactory
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    public void Dispose()
-    {
-        _client.Dispose();
-        if (Directory.Exists(_webRoot)) Directory.Delete(_webRoot, recursive: true);
-    }
+    public void Dispose() => _client.Dispose();
 }

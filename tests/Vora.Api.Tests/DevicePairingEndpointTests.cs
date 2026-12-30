@@ -3,9 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Auth.Pairing;
 using Vora.Application.Settings;
@@ -27,11 +25,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
 
     private readonly ManualClock _clock = new();
 
-    private WebApplicationFactory<Program> Host() => factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-    {
-        services.RemoveAll<IDevicePairingStore>();
-        services.AddSingleton<IDevicePairingStore>(new DevicePairingStore(_clock));
-    }));
+    private WebApplicationFactory<Program> Host() => factory.SharedServer(stubs => stubs.Replace<IDevicePairingStore>(new DevicePairingStore(_clock)));
 
     private static async Task<T> InScopeAsync<T>(WebApplicationFactory<Program> host, Func<IServiceProvider, VoraDbContext, Task<T>> action)
     {
@@ -110,7 +104,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task Starting_hands_the_device_a_code_to_show_and_an_address_to_open()
     {
-        using var host = Host();
+        var host = Host();
 
         var pairing = await StartAsync(Tv(host));
 
@@ -125,7 +119,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task Approving_signs_the_device_in_as_the_account_that_approved_and_only_once()
     {
-        using var host = Host();
+        var host = Host();
         var tv = Tv(host, deviceId: null);
         var approver = await AddUserAsync(host);
         var pairing = await StartAsync(tv);
@@ -150,7 +144,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task The_page_is_shown_the_device_that_is_asking()
     {
-        using var host = Host();
+        var host = Host();
         var user = await AddUserAsync(host);
         var pairing = await StartAsync(Tv(host));
 
@@ -169,7 +163,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task Denying_gives_the_device_no_session()
     {
-        using var host = Host();
+        var host = Host();
         var tv = Tv(host);
         var user = await AddUserAsync(host);
         var pairing = await StartAsync(tv);
@@ -186,7 +180,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task Looking_up_or_answering_needs_a_signed_in_account()
     {
-        using var host = Host();
+        var host = Host();
         var anonymous = host.CreateClient();
 
         using var lookup = await anonymous.GetAsync("/api/auth/device/lookup?userCode=BCDFGHJK", TestContext.Current.CancellationToken);
@@ -199,7 +193,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task A_code_that_matches_nothing_is_not_found_and_five_of_them_lock_the_account_out()
     {
-        using var host = Host();
+        var host = Host();
         var user = await AddUserAsync(host);
         var pairing = await StartAsync(Tv(host));
         var browser = Browser(host, user);
@@ -218,7 +212,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task A_pairing_can_be_answered_only_once()
     {
-        using var host = Host();
+        var host = Host();
         var user = await AddUserAsync(host);
         var pairing = await StartAsync(Tv(host));
         var browser = Browser(host, user);
@@ -234,7 +228,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task With_password_sign_in_off_a_password_account_cannot_approve_but_an_administrator_can()
     {
-        using var host = Host();
+        var host = Host();
         await TurnPasswordSignInOffAsync(host);
         var member = await AddUserAsync(host, "member@example.com");
         var admin = await AddUserAsync(host, "admin@example.com", isAdmin: true);
@@ -252,7 +246,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task A_blocked_device_cannot_start_a_pairing()
     {
-        using var host = Host();
+        var host = Host();
         await BlockDeviceAsync(host, "tv-blocked");
 
         using var response = await Tv(host, "tv-blocked").PostAsync("/api/auth/device/start", null, TestContext.Current.CancellationToken);
@@ -263,7 +257,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task A_device_blocked_after_it_asked_cannot_be_approved()
     {
-        using var host = Host();
+        var host = Host();
         var user = await AddUserAsync(host);
         var pairing = await StartAsync(Tv(host, "tv-late"));
         await BlockDeviceAsync(host, "tv-late");
@@ -277,7 +271,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task A_device_that_polls_too_fast_is_told_to_slow_down()
     {
-        using var host = Host();
+        var host = Host();
         var tv = Tv(host);
         var pairing = await StartAsync(tv);
         var deviceCode = pairing["deviceCode"]!.GetValue<string>();
@@ -292,7 +286,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task The_device_hears_when_its_code_is_opened_on_a_phone()
     {
-        using var host = Host();
+        var host = Host();
         var tv = Tv(host);
         var user = await AddUserAsync(host);
         var pairing = await StartAsync(tv);
@@ -311,7 +305,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task A_device_can_cancel_its_pairing_and_the_code_stops_working()
     {
-        using var host = Host();
+        var host = Host();
         var tv = Tv(host);
         var user = await AddUserAsync(host);
         var pairing = await StartAsync(tv);
@@ -329,7 +323,7 @@ public class DevicePairingEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [Fact]
     public async Task An_unknown_device_code_has_expired()
     {
-        using var host = Host();
+        var host = Host();
 
         var polled = await PollAsync(Tv(host), "not-a-real-code");
 

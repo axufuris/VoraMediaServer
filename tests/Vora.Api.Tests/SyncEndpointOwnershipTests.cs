@@ -1,9 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Media;
 using Vora.Application.Sync;
@@ -13,23 +11,17 @@ using Vora.Infrastructure.Persistence;
 
 namespace Vora.Api.Tests;
 
-public sealed class SyncEndpointOwnershipTests : IClassFixture<VoraApiTestFactory>, IDisposable
+public sealed class SyncEndpointOwnershipTests : IClassFixture<VoraApiTestFactory>
 {
     private readonly ISyncAndStateManager _manager = Substitute.For<ISyncAndStateManager>();
     private readonly WebApplicationFactory<Program> _host;
 
     public SyncEndpointOwnershipTests(VoraApiTestFactory factory)
     {
-        _host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<ISyncAndStateManager>();
-            services.AddSingleton(_manager);
-        }));
+        _host = factory.SharedServer(stubs => stubs.Replace(_manager));
         _manager.GetContinueWatchingFeedAsync(Arg.Any<Guid>(), Arg.Any<MediaAccessFilter>(), Arg.Any<int>())
             .Returns(Enumerable.Empty<ContinueWatchingVM>());
     }
-
-    public void Dispose() => _host.Dispose();
 
     private async Task<(Guid AccountId, Guid ProfileId)> SeedAccountAsync()
     {
