@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { PartialThemeManifest, BackgroundSlot, ThemeManifest } from '../../../theme/types';
 import { formatColor, parseColor } from '../../../theme/templateColors';
+import InfoTip from '../Primitives/InfoTip';
 import { ColorInput } from './TemplateFieldControl';
 import { PICTURE_SLOTS, type PictureSlot } from './templateFields';
 import { CROP_SCREENS, POSITION_LABELS, positionsThatMatter, visiblePart } from './pictureCrop';
@@ -85,16 +86,19 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
     const offered = aspect ? positionsThatMatter(aspect, isWhole) : Object.keys(POSITION_LABELS);
     const positions = (offered.includes(position) ? offered : [...offered, position]).map(value => ({ value, label: POSITION_LABELS[value] ?? value }));
 
-    const select = (label: string, hint: string, value: string, options: typeof SIZES, pick: (value: string) => void) => (
-        <label className="flex items-center justify-between gap-3 text-sm" style={{ color: 'var(--vora-text-primary)' }}>
-            <span className="min-w-0">
-                {label}
+    const select = (name: string, label: string, hint: string, info: ReactNode, value: string, options: typeof SIZES, pick: (value: string) => void) => (
+        <div className="flex items-center justify-between gap-3 text-sm" style={{ color: 'var(--vora-text-primary)' }}>
+            <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                    <label htmlFor={`${id}-${name}`}>{label}</label>
+                    <InfoTip label={label}>{info}</InfoTip>
+                </div>
                 <span className="block text-xs" style={{ color: 'var(--vora-text-muted)' }}>{hint}</span>
-            </span>
-            <select aria-label={label} value={value} onChange={e => pick(e.target.value)} className="vora-input shrink-0 cursor-pointer" style={{ width: '14rem' }}>
+            </div>
+            <select id={`${id}-${name}`} value={value} onChange={e => pick(e.target.value)} className="vora-input shrink-0 cursor-pointer" style={{ width: '14rem' }}>
                 {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
-        </label>
+        </div>
     );
 
     return (
@@ -145,10 +149,22 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                             />
                         </div>
                     </div>
-                    {select('Size', 'How it fits a screen of another shape.', picture.size ?? 'cover', SIZES, size => onChange({ ...picture, size }))}
                     {select(
+                        'size',
+                        'Size',
+                        'How it fits a screen of another shape.',
+                        'Fill the screen makes the picture cover everything and cuts off what does not fit. Show the whole picture cuts nothing off, and leaves the background color showing at the edges.',
+                        picture.size ?? 'cover',
+                        SIZES,
+                        size => onChange({ ...picture, size }),
+                    )}
+                    {select(
+                        'position',
                         isWhole ? 'Where it sits' : 'Part to keep in view',
                         isWhole ? 'On a screen with room left over.' : 'On a screen that cuts some of it off.',
+                        isWhole
+                            ? 'Which side of the screen the picture is placed against. You only see a difference on a screen of another shape than the picture.'
+                            : 'A screen of another shape than the picture shows only part of it. This picks which part. On a wide picture you see it mostly on a phone held upright, and a TV or computer may look the same whatever you choose.',
                         position,
                         positions,
                         value => onChange({ ...picture, position: value }),

@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { formatColor, parseColor, toHex } from '../../../theme/templateColors';
 import { readSetting } from '../../../theme/templateDraft';
 import type { PartialThemeManifest, ThemeManifest } from '../../../theme/types';
+import WithInfo from '../Primitives/WithInfo';
 import type { ChoiceField, ColorField, NumberField, TemplateField } from './templateFields';
 
 interface ControlProps<TField> {
@@ -12,11 +13,13 @@ interface ControlProps<TField> {
     onChange: (value: unknown) => void;
 }
 
-function FieldRow({ id, label, hint, isSet, onReset, children }: { id: string; label: string; hint?: string; isSet: boolean; onReset: () => void; children: ReactNode }) {
+function FieldRow({ id, label, hint, info, isSet, onReset, children }: { id: string; label: string; hint?: string; info?: string; isSet: boolean; onReset: () => void; children: ReactNode }) {
     return (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
             <div className="min-w-0 flex-1 basis-28">
-                <label htmlFor={id} className="text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>{label}</label>
+                <WithInfo label={label} info={info}>
+                    <label htmlFor={id} className="text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>{label}</label>
+                </WithInfo>
                 {hint && <p className="m-0 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{hint}</p>}
             </div>
             <div className="flex items-center gap-2">
@@ -87,7 +90,7 @@ function ColorControl({ field, draft, complete, onChange }: ControlProps<ColorFi
     const own = readSetting(draft, field.path) as string | undefined;
     const value = readSetting(complete, field.path) as string | undefined;
     return (
-        <FieldRow id={id} label={field.label} hint={field.hint} isSet={own !== undefined} onReset={() => onChange(undefined)}>
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} isSet={own !== undefined} onReset={() => onChange(undefined)}>
             {value !== undefined
                 ? <ColorInput id={id} label={field.label} value={value} onChange={onChange} />
                 : (
@@ -124,7 +127,7 @@ function NumberControl({ field, draft, complete, onChange }: ControlProps<Number
     };
 
     return (
-        <FieldRow id={id} label={field.label} hint={field.hint} isSet={own !== undefined} onReset={() => onChange(undefined)}>
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} isSet={own !== undefined} onReset={() => onChange(undefined)}>
             <span className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>{field.min} to {field.max}</span>
             <input
                 id={id}
@@ -156,7 +159,7 @@ function ChoiceControl({ field, draft, complete, onChange }: ControlProps<Choice
     const own = readSetting(draft, field.path);
     const index = field.options.findIndex(option => option.value === readSetting(complete, field.path));
     return (
-        <FieldRow id={id} label={field.label} hint={field.hint} isSet={own !== undefined} onReset={() => onChange(undefined)}>
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} isSet={own !== undefined} onReset={() => onChange(undefined)}>
             <select
                 id={id}
                 value={index < 0 ? '' : String(index)}
