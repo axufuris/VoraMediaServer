@@ -14,6 +14,9 @@ export function withSetting<T extends object>(draft: T, path: string, value: unk
     return copy as T;
 }
 
+/** A color, size or other value every template has, unlike an optional `style` setting. */
+export const isToken = (path: string) => path.startsWith('tokens.');
+
 export function readSetting(draft: object, path: string): unknown {
     return path.split('.').reduce<unknown>((at, name) => (at && typeof at === 'object' ? (at as Json)[name] : undefined), draft);
 }

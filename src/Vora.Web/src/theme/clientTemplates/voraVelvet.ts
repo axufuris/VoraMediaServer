@@ -95,7 +95,7 @@ export const voraVelvet: ThemeManifest = {
         canvas: {
             image: velvetCanvasSvg,
             opacity: 1,
-            position: 'center top',
+            position: 'top',
             size: 'cover',
             tint: 'rgba(26, 10, 14, 0.55)',
         },

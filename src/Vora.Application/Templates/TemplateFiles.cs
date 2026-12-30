@@ -55,6 +55,16 @@ public static partial class TemplateFiles
         }
     }
 
+    /// <summary>A template file that is part of this build.</summary>
+    public static byte[] ReadResource(string name)
+    {
+        using var file = typeof(TemplateFiles).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"The template file {name} is missing from this build.");
+        using var buffer = new MemoryStream();
+        file.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+
     public static void WriteWhole(string path, byte[] content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

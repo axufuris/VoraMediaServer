@@ -95,7 +95,7 @@ export const voraAurora: ThemeManifest = {
         canvas: {
             image: auroraCanvasSvg,
             opacity: 1,
-            position: 'center top',
+            position: 'top',
             size: 'cover',
             tint: 'rgba(2, 6, 23, 0.4)',
         },

@@ -87,9 +87,69 @@ public sealed class ClientTemplateEditorTests : IDisposable
         second.Template.Id.Should().Be("snow-day-2");
         first.CanEdit.Should().BeTrue();
         first.Sharing.Should().BeEquivalentTo(TemplateSharing.WithNobody);
-        first.Manifest!["extends"]!.GetValue<string>().Should().Be("vora-noir");
         await _notifier.Received(2).NotifyClientTemplateConfigurationChangedAsync();
     }
+
+    [Fact]
+    public async Task A_new_template_holds_its_own_copy_of_everything_in_the_built_in_one()
+    {
+        var manifest = Manifest();
+        manifest["extends"] = "vora-velvet";
+        var made = await _editor.CreateAsync(manifest);
+
+        made.Manifest!.ContainsKey("extends").Should().BeFalse();
+        Value(made, "tokens.colors.accent500").Should().Be("#ff0000");
+        Value(made, "tokens.colors.bgCanvas").Should().Be("#1a0a0e");
+        Value(made, "tokens.radii.xl").Should().Be("22px");
+        Value(made, "backgrounds.loginCanvas.image").Should().Be("picture-vora-velvet.jpg");
+        File.Exists(Path.Combine(DataFolder, made.Template.Id, "assets", "picture-vora-velvet.jpg")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_template_saved_with_a_link_keeps_it_until_it_is_saved_again_and_leaves_complete()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(DataFolder, "old")).FullName;
+        var linked = """{"id":"old","name":"Old","version":"1.0.0","extends":"vora-aurora","tokens":{"colors":{}},"backgrounds":{"canvas":null}}""";
+        File.WriteAllText(Path.Combine(folder, "manifest.json"), linked);
+        var opened = (await _editor.GetAllAsync()).Single(t => t.Template.Id == "old");
+
+        var imported = await _editor.ImportAsync(new MemoryStream(_editor.Export("old")!));
+        File.ReadAllText(Path.Combine(folder, "manifest.json")).Should().Be(linked);
+        var saved = await _editor.UpdateAsync("old", opened.Manifest!, opened.Template.Revision);
+
+        foreach (var template in new[] { imported, saved! })
+        {
+            template.Manifest!.ContainsKey("extends").Should().BeFalse();
+            template.Manifest!["backgrounds"]!["canvas"].Should().BeNull();
+            Value(template, "tokens.colors.bgCanvas").Should().Be("#020617");
+            File.Exists(Path.Combine(DataFolder, template.Template.Id, "assets", "picture-vora-aurora.jpg")).Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task A_template_without_a_link_gets_the_fallback_tokens_and_no_pictures()
+    {
+        var made = await _editor.CreateAsync(JsonNode.Parse("""{"name":"Plain","tokens":{"colors":{}}}""")!.AsObject());
+
+        Value(made, "tokens.colors.accent500").Should().NotBeEmpty();
+        made.Manifest!.ContainsKey("backgrounds").Should().BeFalse();
+    }
+
+    [Theory]
+    [MemberData(nameof(BuiltIns))]
+    public async Task A_copy_of_a_built_in_passes_the_checks_without_warnings(string id)
+    {
+        var manifest = JsonNode.Parse("""{"name":"Copy","tokens":{"colors":{}}}""")!.AsObject();
+        manifest["extends"] = id;
+        var made = await _editor.CreateAsync(manifest);
+
+        made.Warnings.Should().BeEmpty();
+    }
+
+    public static TheoryData<string> BuiltIns => [.. BuiltInTemplates.Ids];
+
+    private static string Value(AdminTemplateVM template, string path) =>
+        path.Split('.').Aggregate((JsonNode)template.Manifest!, (at, name) => at[name]!).GetValue<string>();
 
     [Theory]
     [InlineData("Vora Noir", "vora-noir-2")]

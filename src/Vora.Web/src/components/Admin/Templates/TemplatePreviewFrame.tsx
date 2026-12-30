@@ -4,12 +4,13 @@ import { applyTheme } from '../../../theme/applyTheme';
 import type { ThemeManifest } from '../../../theme/types';
 
 const EMPTY_PAGE = '<!doctype html><html><head></head><body style="margin:0"></body></html>';
+const BORDER = 1;
 
 /**
  * Draws its children in a page of their own that wears `manifest`, `width` pixels wide and shrunk to fit,
- * so the template's variables never reach the admin page around it.
+ * so the template's variables never reach the admin page around it. With `fills` it grows into a wider space.
  */
-export default function TemplatePreviewFrame({ manifest, width, height, children }: { manifest: ThemeManifest; width: number; height: number; children: ReactNode }) {
+export default function TemplatePreviewFrame({ manifest, width, height, fills = false, children }: { manifest: ThemeManifest; width: number; height: number; fills?: boolean; children: ReactNode }) {
     const [page, setPage] = useState<Document | null>(null);
     const [room, setRoom] = useState(width);
     const box = useRef<HTMLDivElement>(null);
@@ -33,15 +34,17 @@ export default function TemplatePreviewFrame({ manifest, width, height, children
         setPage(loaded);
     };
 
-    const scale = Math.min(1, room / width);
+    const inside = room - 2 * BORDER;
+    const scale = Math.min(1, inside / width);
+    const drawnWidth = fills ? Math.max(width, inside) : width;
     return (
-        <div ref={box} className="flex justify-center overflow-hidden" style={{ height: height * scale }}>
-            <div style={{ width: width * scale, height: height * scale }}>
+        <div ref={box}>
+            <div className="vora-card overflow-hidden" style={{ boxSizing: 'content-box', width: drawnWidth * scale, height: height * scale }}>
                 <iframe
                     title="Template preview"
                     srcDoc={EMPTY_PAGE}
                     onLoad={e => handleLoad(e.currentTarget)}
-                    style={{ width, height, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0' }}
+                    style={{ width: drawnWidth, height, maxWidth: 'none', border: 0, transform: `scale(${scale})`, transformOrigin: '0 0' }}
                 />
             </div>
             {page && createPortal(children, page.body)}
