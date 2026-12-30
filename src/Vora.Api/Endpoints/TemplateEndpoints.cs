@@ -58,10 +58,6 @@ public static class TemplateEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-        adminGroup.MapPost("/rescan", RescanAsync)
-            .RequireAuthorization("AdminOnly")
-            .Produces<TemplateRescanResponse>();
-
         adminGroup.MapGet("/schedules", GetSchedulesAsync)
             .RequireAuthorization("AdminOnly")
             .Produces<List<TemplateScheduleVM>>();
@@ -167,14 +163,16 @@ public static class TemplateEndpoints
         {
             return Results.BadRequest(new { message = "templateId is required." });
         }
-        var ok = await manager.SetDefaultAsync(request.TemplateId);
-        return ok ? Results.NoContent() : Results.NotFound(new { message = $"Unknown templateId: {request.TemplateId}" });
-    }
 
-    private static async Task<IResult> RescanAsync(IClientTemplateManager manager)
-    {
-        var count = await manager.RescanBundlesAsync();
-        return Results.Ok(new TemplateRescanResponse(count));
+        try
+        {
+            var ok = await manager.SetDefaultAsync(request.TemplateId);
+            return ok ? Results.NoContent() : Results.NotFound(new { message = $"Unknown templateId: {request.TemplateId}" });
+        }
+        catch (TemplateEditException ex)
+        {
+            return Results.BadRequest(new { message = ex.Message });
+        }
     }
 
     private static async Task<IResult> GetSchedulesAsync(IClientTemplateScheduleManager manager)

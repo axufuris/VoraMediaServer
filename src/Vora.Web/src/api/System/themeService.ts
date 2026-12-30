@@ -35,9 +35,4 @@ export const themeService = {
         const response = await apiClient.get<ThemeManifest>(`/admin/themes/${encodeURIComponent(themeId)}/manifest`, { serverId });
         return response.data;
     },
-
-    rescan: async (serverId?: string): Promise<number> => {
-        const response = await apiClient.post<{ bundleCount: number }>('/admin/themes/rescan', undefined, { serverId });
-        return response.data.bundleCount;
-    },
 };

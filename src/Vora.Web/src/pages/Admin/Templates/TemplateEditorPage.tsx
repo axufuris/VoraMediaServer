@@ -24,7 +24,14 @@ const DEVICE_WIDTHS: Record<TemplateDevice, { label: string; width: number }> = 
     tablet: { label: 'Tablet', width: 834 },
     phone: { label: 'Phone', width: 390 },
 };
-const PREVIEW_PAGES: Record<PreviewPage, string> = { home: 'Home', title: 'A title', signIn: 'Sign-in' };
+const PREVIEW_PAGES: Record<PreviewPage, string> = {
+    home: 'Home',
+    library: 'Library',
+    title: 'A title',
+    season: 'A season',
+    menus: 'Menus and messages',
+    signIn: 'Sign-in',
+};
 const SECTION_TABS = [
     { key: 'details', label: 'Details' },
     ...FIELD_SECTIONS.map(({ key, label }) => ({ key, label })),

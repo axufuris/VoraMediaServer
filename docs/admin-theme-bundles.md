@@ -181,9 +181,8 @@ the alpha until the image reads at the strength you want.
 
 ## Activating
 
-Drop the folder, restart the Vora API (the bundle loader runs once at
-startup), then go to **Admin → Server → Appearance** and your theme appears
-in the picker alongside the built-ins, tagged with a "Plugin" badge. Click
+Drop the folder, then go to **Admin → Server → Appearance**. Opening that page
+reads the themes folder again, so your theme appears in the picker alongside the built-ins, tagged with a "Plugin" badge. Click
 "Set active" to apply it server-wide.
 
 ## Troubleshooting

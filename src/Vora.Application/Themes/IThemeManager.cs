@@ -5,10 +5,10 @@ namespace Vora.Application.Themes;
 
 public interface IThemeManager
 {
+    /// <summary>Reads the themes folder again first, so a theme copied into it is found.</summary>
     Task<IReadOnlyList<ThemeMetaVM>> GetAllAsync();
     Task<string> GetActiveIdAsync();
     Task<bool> SetActiveIdAsync(string themeId);
-    int RescanBundles();
 }
 
 public class ThemeManager : IThemeManager
@@ -33,7 +33,10 @@ public class ThemeManager : IThemeManager
     }
 
     public Task<IReadOnlyList<ThemeMetaVM>> GetAllAsync()
-        => Task.FromResult(_registry.GetAll());
+    {
+        _bundleLoader.Refresh();
+        return Task.FromResult(_registry.GetAll());
+    }
 
     public async Task<string> GetActiveIdAsync()
     {
@@ -57,6 +60,4 @@ public class ThemeManager : IThemeManager
         await _notifier.NotifyAdminThemeChangedAsync(themeId);
         return true;
     }
-
-    public int RescanBundles() => _bundleLoader.Refresh();
 }

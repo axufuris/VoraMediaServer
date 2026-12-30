@@ -30,13 +30,6 @@ public static class ThemeEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-        // Hot-reload theme bundles from disk. Use case: an admin drops a new
-        // bundle into <install>/Themes/<id>/ and wants it picked up without
-        // restarting the API. Returns the new total bundle count.
-        group.MapPost("/rescan", RescanAsync)
-            .RequireAuthorization("AdminOnly")
-            .Produces<RescanResponse>();
-
         // Full manifest for a plugin theme. Built-in themes 404 here because
         // the frontend bundles their manifests at build time. Auth required
         // (same reasoning as /active — the ThemeProvider needs this on boot
@@ -113,13 +106,6 @@ public static class ThemeEndpoints
         return Results.File(absolutePath, contentType: contentType, enableRangeProcessing: true);
     }
 
-    private static IResult RescanAsync(IThemeManager manager)
-    {
-        var count = manager.RescanBundles();
-        return Results.Ok(new RescanResponse(count));
-    }
-
     public record ActiveThemeResponse(string ThemeId);
     public record SetActiveThemeRequest(string ThemeId);
-    public record RescanResponse(int BundleCount);
 }

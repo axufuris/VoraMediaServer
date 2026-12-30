@@ -13,7 +13,7 @@ public static class AdminTemplateEndpoints
     {
         var group = routes.MapGroup("/api/admin/templates").WithTags("Admin Templates").RequireAuthorization("AdminOnly");
 
-        group.MapGet("/", GetAll).Produces<List<AdminTemplateVM>>();
+        group.MapGet("/", GetAllAsync).Produces<List<AdminTemplateVM>>();
         group.MapGet("/{id}", Get).Produces<AdminTemplateVM>().Produces(StatusCodes.Status404NotFound);
         group.MapPost("/check", Check).Produces<TemplateCheckVM>();
         group.MapPost("/", CreateAsync).Produces<AdminTemplateVM>().Produces(StatusCodes.Status400BadRequest);
@@ -46,7 +46,7 @@ public static class AdminTemplateEndpoints
             .Produces(StatusCodes.Status404NotFound);
     }
 
-    private static IResult GetAll(IClientTemplateEditor editor) => Results.Ok(editor.GetAll());
+    private static async Task<IResult> GetAllAsync(IClientTemplateEditor editor) => Results.Ok(await editor.GetAllAsync());
 
     private static IResult Get(string id, IClientTemplateEditor editor) => Found(editor.Get(id));
 

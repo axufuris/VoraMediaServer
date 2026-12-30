@@ -9,7 +9,8 @@ namespace Vora.Application.Templates;
 
 public interface IClientTemplateEditor
 {
-    IReadOnlyList<AdminTemplateVM> GetAll();
+    /// <summary>Reads the folders again first, so a template copied into one is found and sent to the clients.</summary>
+    Task<IReadOnlyList<AdminTemplateVM>> GetAllAsync();
     AdminTemplateVM? Get(string id);
     TemplateCheckVM Check(JsonObject manifest);
     Task<AdminTemplateVM> CreateAsync(JsonObject manifest);
@@ -48,7 +49,20 @@ public sealed partial class ClientTemplateEditor(
 
     private readonly string _folder = Path.GetFullPath(templatesFolder);
 
-    public IReadOnlyList<AdminTemplateVM> GetAll() => registry.GetAll().Select(Describe).ToList();
+    public async Task<IReadOnlyList<AdminTemplateVM>> GetAllAsync()
+    {
+        var changed = await ChangeAsync(() =>
+        {
+            var before = Revisions();
+            bundles.Refresh();
+            return !before.SetEquals(Revisions());
+        }, notify: false);
+
+        if (changed) await notifier.NotifyClientTemplateConfigurationChangedAsync();
+        return registry.GetAll().Select(Describe).ToList();
+    }
+
+    private HashSet<(string Id, string Revision)> Revisions() => bundles.GetBundles().Select(bundle => (bundle.Id, bundle.Revision)).ToHashSet();
 
     public AdminTemplateVM? Get(string id) => bundles.Get(id) != null && registry.Get(id) is { } meta ? Describe(meta) : null;
 
@@ -126,7 +140,17 @@ public sealed partial class ClientTemplateEditor(
         return true;
     }
 
-    public Task<AdminTemplateVM?> SetSharingAsync(string id, TemplateSharing sharing) => ChangeAsync(() =>
+    public async Task<AdminTemplateVM?> SetSharingAsync(string id, TemplateSharing sharing)
+    {
+        if (!sharing.Everyone && bundles.Get(id) != null && (await settingsRepository.GetSettingsAsync()).DefaultClientTemplateId == id)
+        {
+            throw new TemplateEditException("This is the server default, so it stays shared with everyone. Set another template as the default first.");
+        }
+
+        return await ChangeAsync(() => SaveSharing(id, sharing));
+    }
+
+    private AdminTemplateVM? SaveSharing(string id, TemplateSharing sharing)
     {
         if (bundles.Get(id) == null) return null;
         sharingStore.Set(id, new TemplateSharing
@@ -136,7 +160,7 @@ public sealed partial class ClientTemplateEditor(
             ProfileIds = (sharing.ProfileIds ?? []).Distinct().ToList(),
         });
         return Get(id);
-    });
+    }
 
     public Task<string?> AddPictureAsync(string id, byte[] upload)
     {

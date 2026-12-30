@@ -77,7 +77,6 @@ export default function AdminTemplateSchedulesPage() {
     const [sharingItem, setSharingItem] = useState<AdminTemplateVM | null>(null);
     const [addingHolidays, setAddingHolidays] = useState(false);
     const importInput = useRef<HTMLInputElement>(null);
-    const [rescanning, setRescanning] = useState(false);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [form, setForm] = useState<ScheduleFormState>(() => emptyForm('vora-cinema'));
@@ -118,10 +117,22 @@ export default function AdminTemplateSchedulesPage() {
 
     const openEditor = (id: string) => navigate(resolveAdminPath(`/admin/client-templates/${encodeURIComponent(id)}`, serverId));
 
-    const handleSetDefault = (id: string) => run(id, 'Could not set the default', async () => {
-        await clientTemplateService.setDefault(id, serverId);
-        setDefaultId(id);
-    });
+    const showSharing = ({ template, sharing }: AdminTemplateVM) =>
+        setTemplates(prev => prev.map(item => item.template.id === template.id ? { ...item, sharing } : item));
+
+    const handleSetDefault = async ({ template, sharing }: AdminTemplateVM) => {
+        const isForEveryone = template.isBuiltIn || sharing.everyone;
+        const ok = isForEveryone || await dialog.confirm({
+            title: `Share ${template.name} with everyone?`,
+            message: 'It is limited to certain people now. The default is what everybody sees until they pick a template, so it has to be shared with everyone.',
+            confirmText: 'Share and set as default',
+        });
+        if (ok) await run(template.id, 'Could not set the default', async () => {
+            if (!isForEveryone) showSharing(await clientTemplateService.setSharing(template.id, { ...sharing, everyone: true }, serverId));
+            await clientTemplateService.setDefault(template.id, serverId);
+            setDefaultId(template.id);
+        });
+    };
 
     const handleCopy = async (item?: AdminTemplateVM) => {
         const name = await dialog.prompt({
@@ -168,20 +179,6 @@ export default function AdminTemplateSchedulesPage() {
             await clientTemplateService.remove(template.id, serverId);
             await loadAll();
         });
-    };
-
-    const handleRescan = async () => {
-        setRescanning(true);
-        try {
-            const count = await clientTemplateService.rescan(serverId);
-            await loadAll();
-            await dialog.alert({ title: 'Rescan complete', message: `${count} custom template${count === 1 ? '' : 's'} loaded.`, tone: 'success' });
-        } catch (err) {
-            console.error('Failed to rescan templates', err);
-            await dialog.alert({ title: 'Rescan failed', message: 'Check the server log for details.', tone: 'danger' });
-        } finally {
-            setRescanning(false);
-        }
     };
 
     const openCreate = () => {
@@ -266,7 +263,8 @@ export default function AdminTemplateSchedulesPage() {
     const renderScheduleCard = (s: TemplateScheduleVM, status: 'active' | 'upcoming' | 'past' | 'disabled') => {
         const tone = status === 'active' ? 'ok' : status === 'upcoming' ? 'info' : status === 'disabled' ? 'neutral' : 'neutral';
         const label = status === 'active' ? 'Active now' : status === 'upcoming' ? 'Upcoming' : status === 'past' ? 'Ended' : 'Disabled';
-        const templateName = templates.find(t => t.template.id === s.templateId)?.template.name ?? s.templateId;
+        const scheduled = templates.find(t => t.template.id === s.templateId);
+        const templateName = scheduled?.template.name ?? s.templateId;
         return (
             <div key={s.id} className="vora-card p-5">
                 <div className="mb-2 flex items-start justify-between gap-3">
@@ -281,6 +279,9 @@ export default function AdminTemplateSchedulesPage() {
                 </div>
                 <p className="m-0 text-xs" style={{ color: 'var(--vora-text-secondary)' }}>{formatRange(s.startsAtUtc, s.endsAtUtc)}</p>
                 <p className="m-0 mt-1 text-xs" style={{ color: 'var(--vora-text-muted)' }}>Priority {s.priority}</p>
+                {scheduled && !scheduled.sharing.everyone && (
+                    <p className="m-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{sharingSummary(scheduled.sharing)} Everyone else keeps their usual template.</p>
+                )}
                 <div className="mt-4 flex justify-end gap-2 border-t pt-3" style={{ borderColor: 'var(--vora-border-subtle)' }}>
                     <button type="button" onClick={() => openEdit(s)} className="vora-button-secondary cursor-pointer text-xs">Edit</button>
                     <button type="button" onClick={() => handleDelete(s)} className="vora-button-secondary cursor-pointer text-xs" style={{ color: 'var(--vora-danger-text)' }}>Delete</button>
@@ -293,9 +294,6 @@ export default function AdminTemplateSchedulesPage() {
 
     const headerActions = (
         <>
-            <button type="button" onClick={handleRescan} disabled={rescanning} className="vora-button-secondary cursor-pointer disabled:opacity-50">
-                {rescanning ? 'Rescanning…' : 'Look for new files'}
-            </button>
             <button type="button" onClick={() => importInput.current?.click()} disabled={busyId !== null} className="vora-button-secondary cursor-pointer disabled:opacity-50">Import</button>
             <input
                 ref={importInput}
@@ -339,7 +337,7 @@ export default function AdminTemplateSchedulesPage() {
                                     item={item}
                                     isDefault={item.template.id === defaultId}
                                     isBusy={busyId !== null}
-                                    onSetDefault={() => void handleSetDefault(item.template.id)}
+                                    onSetDefault={() => void handleSetDefault(item)}
                                     onEdit={() => openEditor(item.template.id)}
                                     onCopy={() => void handleCopy(item)}
                                     onShare={() => setSharingItem(item)}
@@ -416,10 +414,11 @@ export default function AdminTemplateSchedulesPage() {
             {sharingItem && (
                 <TemplateSharingDialog
                     item={sharingItem}
+                    isDefault={sharingItem.template.id === defaultId}
                     serverId={serverId}
                     onClose={() => setSharingItem(null)}
                     onSaved={saved => {
-                        setTemplates(prev => prev.map(item => item.template.id === saved.template.id ? { ...item, sharing: saved.sharing } : item));
+                        showSharing(saved);
                         setSharingItem(null);
                     }}
                 />

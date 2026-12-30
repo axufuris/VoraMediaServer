@@ -17,4 +17,3 @@ public record UpdateTemplateScheduleRequest(
     int Priority,
     bool Enabled);
 public record SetActiveTemplateResponse(string TemplateId, ActiveTemplateSource Source);
-public record TemplateRescanResponse(int BundleCount);

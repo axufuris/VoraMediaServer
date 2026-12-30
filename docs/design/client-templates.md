@@ -15,7 +15,7 @@ Plugins can ship both — a single plugin can drop manifests into `Themes/<id>/`
 1. `StorageRoots.Templates`: `StoragePaths__Templates` when set, else `templates/` beside the other data folders (`/app/data/templates` in Docker). Put custom templates here. It is inside the data volume, so a container update keeps them.
 2. `Templates/` in the app folder, for templates placed there before the data folder was read. In Docker an update wipes it.
 
-`POST /api/admin/templates/rescan` ("Look for new files" on the page) reads both again and tells every client.
+Both are read when the server starts and when an admin opens **Admin → Client Templates** (`GET /api/admin/templates`), which tells the clients when something changed. Nothing watches or polls the folders, on purpose.
 
 Most templates never need a file placed by hand: admins make them under **Admin → Client Templates**, see [The editor](#the-editor).
 
@@ -30,7 +30,7 @@ Most templates never need a file placed by hand: admins make them under **Admin 
 - `TemplatePicture` turns an upload into a JPEG (or a PNG when it is see-through) of at most 2560 pixels without its camera data, and names it `picture-<guid>`. A save removes uploads the template no longer uses. Assets are anonymous, so the name must not be guessable.
 - An import is a zip as `Export` writes it. It always becomes a new template. File names, count and sizes are limited in `TemplateFiles`.
 
-The pages are `pages/Admin/Templates/SchedulesPage.tsx` (the list) and `TemplateEditorPage.tsx`. Every setting is one entry in `components/Admin/Templates/templateFields.ts`, so **a new `style` field needs a line there**. The preview draws the web client's own components in an iframe that `applyTheme(manifest, root)` themes on its own. Picking one of the four main colours fills in the shades that belong with it (`theme/templateColors.ts`).
+The pages are `pages/Admin/Templates/SchedulesPage.tsx` (the list) and `TemplateEditorPage.tsx`. Every setting is one entry in `components/Admin/Templates/templateFields.ts`, so **a new `style` field needs a line there**. The preview draws the web client's own components in an iframe that `applyTheme(manifest, root)` themes on its own. Its pages are in `previewPages.tsx`, and between them they should show every setting the editor has. Picking one of the four main colours fills in the shades that belong with it (`theme/templateColors.ts`).
 
 ## Sharing
 
@@ -40,6 +40,7 @@ The pages are `pages/Admin/Templates/SchedulesPage.tsx` (the list) and `Template
 - An unreadable `sharing.json` hides every custom template from everyone but admins.
 - Admin profiles can use every template, so an admin can try one first.
 - `ClientTemplateManager` enforces it everywhere: the list, the manifest, choosing one, schedules and the default. A schedule whose template is not shared with a profile is skipped for that profile, and a default that is not shared falls back to Vora Cinema.
+- The default has to be shared with everyone. `SetDefaultAsync` refuses a limited template, and `SetSharingAsync` refuses to limit the default. The page offers to share and set in one step. The fallback above still covers a server set up before this rule, and a restored backup.
 
 Templates, their pictures and `sharing.json` are part of a backup (`templates.client-templates`).
 
@@ -154,8 +155,7 @@ The override fields are nullable; null means "use whatever the schedule says". W
 | `POST` | `/api/admin/templates/schedules` | admin | create — see `template-scheduling.md` |
 | `PUT` | `/api/admin/templates/schedules/{id}` | admin | update |
 | `DELETE` | `/api/admin/templates/schedules/{id}` | admin | delete |
-| `PUT` | `/api/admin/templates/default` | admin | sets `ServerSetting.DefaultClientTemplateId` |
-| `POST` | `/api/admin/templates/rescan` | admin | read the folders again |
+| `PUT` | `/api/admin/templates/default` | admin | sets `ServerSetting.DefaultClientTemplateId`, 400 when the template is not shared with everyone |
 | `GET` | `/api/admin/templates`, `/api/admin/templates/{id}` | admin | `AdminTemplateVM`: the template, its manifest, sharing and warnings |
 | `POST` | `/api/admin/templates/check` | admin | `{ problem, warnings }` for an unsaved manifest |
 | `POST` | `/api/admin/templates` | admin | create from `{ manifest }` |

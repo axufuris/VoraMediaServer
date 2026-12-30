@@ -31,6 +31,7 @@ public sealed class ClientTemplateEditorTests : IDisposable
         _bundles = new ClientTemplateBundleLoader([DataFolder, AppFolder], NullLogger<ClientTemplateBundleLoader>.Instance);
         _sharing = NewSharingStore();
         _settings.GetSettingsForUpdateAsync().Returns(new ServerSetting());
+        _settings.GetSettingsAsync().Returns(new ServerSetting());
         _editor = new ClientTemplateEditor(DataFolder, _bundles, new ClientTemplateRegistry(_bundles), _sharing, _settings, _notifier);
     }
 
@@ -105,7 +106,7 @@ public sealed class ClientTemplateEditorTests : IDisposable
         await _editor.Awaiting(e => e.CreateAsync(Manifest(extra: ",\"style\":{\"buttons\":{\"fill\":\"tomato\"}}"))).Should().ThrowAsync<TemplateEditException>();
         await _editor.Awaiting(e => e.CreateAsync(Manifest(name: " "))).Should().ThrowAsync<TemplateEditException>();
 
-        _editor.GetAll().Should().OnlyContain(t => t.Template.IsBuiltIn || t.Template.Id == "shipped");
+        (await _editor.GetAllAsync()).Should().OnlyContain(t => t.Template.IsBuiltIn || t.Template.Id == "shipped");
     }
 
     [Fact]
@@ -278,6 +279,36 @@ public sealed class ClientTemplateEditorTests : IDisposable
         File.WriteAllText(Path.Combine(DataFolder, "sharing.json"), "{");
 
         NewSharingStore().Get("snow").Should().BeEquivalentTo(TemplateSharing.WithNobody);
+    }
+
+    [Fact]
+    public async Task The_default_template_stays_shared_with_everyone()
+    {
+        var id = (await _editor.CreateAsync(Manifest())).Template.Id;
+        await _editor.SetSharingAsync(id, TemplateSharing.WithEveryone);
+        _settings.GetSettingsAsync().Returns(new ServerSetting { DefaultClientTemplateId = id });
+
+        await _editor.Awaiting(e => e.SetSharingAsync(id, new TemplateSharing { AccountIds = [Guid.NewGuid()] })).Should().ThrowAsync<TemplateEditException>();
+        _sharing.Get(id).Everyone.Should().BeTrue();
+
+        _settings.GetSettingsAsync().Returns(new ServerSetting { DefaultClientTemplateId = "vora-noir" });
+        (await _editor.SetSharingAsync(id, TemplateSharing.WithNobody))!.Sharing.Everyone.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Opening_the_list_finds_a_template_copied_into_the_folder_and_tells_the_clients_once()
+    {
+        var folder = Path.Combine(DataFolder, "by-hand");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "manifest.json"), """{"id":"by-hand","name":"By hand","version":"1.0.0","tokens":{"colors":{}}}""");
+
+        (await _editor.GetAllAsync()).Select(item => item.Template.Id).Should().Contain("by-hand");
+        await _editor.GetAllAsync();
+        await _notifier.Received(1).NotifyClientTemplateConfigurationChangedAsync();
+
+        Directory.Delete(folder, recursive: true);
+        (await _editor.GetAllAsync()).Select(item => item.Template.Id).Should().NotContain("by-hand");
+        await _notifier.Received(2).NotifyClientTemplateConfigurationChangedAsync();
     }
 
     [Fact]

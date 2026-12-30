@@ -155,7 +155,7 @@ export default function TemplateCard({ item, isDefault, isBusy, ...actions }: { 
                 {!template.isBuiltIn && (
                     <p className="m-0 mt-2 text-xs" style={{ color: 'var(--vora-text-secondary)' }}>
                         {sharingSummary(sharing)}
-                        {isDefault && !sharing.everyone && ' Everyone else gets Vora Cinema.'}
+                        {isDefault && !sharing.everyone && ' Everyone else gets Vora Cinema. Share it with everyone, or set another default.'}
                     </p>
                 )}
                 {warnings.length > 0 && (
