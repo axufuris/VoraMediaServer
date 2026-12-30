@@ -23,14 +23,14 @@ Most templates never need a file placed by hand: admins make them under **Admin 
 
 `IClientTemplateEditor` (`Vora.Application/Templates/ClientTemplateEditor.cs`) creates, copies, edits, deletes, shares, imports and exports templates in the data folder. A template in the app folder can be copied, exported and shared, not changed (`AdminTemplateVM.CanEdit`).
 
-- Built-in manifests exist only in the clients, so copying a built-in creates a template with `extends` set to it and no values of its own.
+- Built-in manifests exist only in the clients, so copying a built-in creates a template with `extends` set to it and no values of its own. The link stays for the template's life: it fills in what the admin has not set, and **Reset** goes back to it. The edit page does not offer it, so it is chosen by which template is copied.
 - Every save runs the checks below first and names the setting that is wrong. A number out of range is stored as the nearest allowed value.
 - A save carries the revision the admin opened. When the template changed since, the server answers 409 and the page offers to load the newer one.
 - A new version is built in a `*.tmp` folder beside the template and swapped in, so a client never reads half of one.
 - `TemplatePicture` turns an upload into a JPEG (or a PNG when it is see-through) of at most 2560 pixels without its camera data, and names it `picture-<guid>`. A save removes uploads the template no longer uses. Assets are anonymous, so the name must not be guessable.
 - An import is a zip as `Export` writes it. It always becomes a new template. File names, count and sizes are limited in `TemplateFiles`.
 
-The pages are `pages/Admin/Templates/SchedulesPage.tsx` (the list) and `TemplateEditorPage.tsx`. Every setting is one entry in `components/Admin/Templates/templateFields.ts`, so **a new `style` field needs a line there**. A setting whose name isn't enough gets an `info` text there, shown in the box behind the **i** beside it. The preview draws the web client's own components in an iframe that `applyTheme(manifest, root)` themes on its own. Its pages are in `previewPages.tsx`, and between them they should show every setting the editor has. Picking one of the four main colours fills in the shades that belong with it (`theme/templateColors.ts`).
+The pages are `pages/Admin/Templates/SchedulesPage.tsx` (the list) and `TemplateEditorPage.tsx`. Every setting is one entry in `components/Admin/Templates/templateFields.ts`, so **a new `style` field needs a line there**. A setting whose name isn't enough gets an `info` text there, shown in the box behind the **i** beside it. The preview draws the web client's own components in an iframe that `applyTheme(manifest, root)` themes on its own. Its pages are in `previewPages.tsx`, and between them they should show every setting the editor has. `previewMenu.tsx` draws the menu open and folded as each device does it: the web menu folds and the page takes the space, a TV's strip opens over the page, and an Android phone or tablet hides it behind a button. Picking one of the four main colours fills in the shades that belong with it (`theme/templateColors.ts`).
 
 ## Sharing
 

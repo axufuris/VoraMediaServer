@@ -1,12 +1,19 @@
 import type { TemplateDevice, TemplateStyle, ThemeManifest } from '../../../theme/types';
 
-/** The preview is the web page, so a TV's or tablet's own sizes stand in for the web ones. */
+/** The preview is the web page, so another device's own sizes stand in for the web ones. Only a TV follows the menu settings. */
 export function asSeenOn(manifest: ThemeManifest, device: TemplateDevice): ThemeManifest {
-    const { rows, grids } = manifest.style ?? {};
+    if (device === 'web') return manifest;
+    const { rows, grids, navigation } = manifest.style ?? {};
     const style: TemplateStyle = {
         ...manifest.style,
+        navigation: device === 'tv' ? navigation : undefined,
         rows: { ...rows, devices: { ...rows?.devices, web: rows?.devices?.[device] } },
         grids: { ...grids, devices: { ...grids?.devices, web: grids?.devices?.[device] } },
     };
-    return device === 'phone' || device === 'web' ? manifest : { ...manifest, style };
+    return { ...manifest, style };
+}
+
+/** Whether the menu is open before anyone touches it. */
+export function menuStartsOpen(manifest: ThemeManifest, device: TemplateDevice): boolean {
+    return device === 'web' && manifest.style?.navigation?.size !== 'icons';
 }

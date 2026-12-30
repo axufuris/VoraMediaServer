@@ -77,6 +77,34 @@ describe('AdminTemplateEditorPage', () => {
         expect(screen.getByTestId('crop-Phone').style.left).not.toBe('0%');
     });
 
+    it('keeps the opacity when a new color is typed', async () => {
+        const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
+        open();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Colors' }));
+        fireEvent.change(screen.getByLabelText('Behind a dialog: opacity, in percent'), { target: { value: '40' } });
+        fireEvent.change(screen.getByLabelText('Behind a dialog'), { target: { value: '#102030' } });
+        fireEvent.blur(screen.getByLabelText('Behind a dialog'));
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(update).toHaveBeenCalled());
+        expect(update.mock.calls[0][1].tokens.colors).toMatchObject({ bgOverlay: 'rgba(16, 32, 48, 0.4)' });
+    });
+
+    it('opens and folds the menu in the preview, starting from what the device does', async () => {
+        open();
+        const state = () => screen.getByRole('tab', { name: 'Menu open' }).getAttribute('aria-selected');
+        await screen.findByRole('tab', { name: 'Menu open' });
+        expect(state()).toBe('true');
+        fireEvent.click(screen.getByRole('tab', { name: 'Menu folded' }));
+        expect(state()).toBe('false');
+        fireEvent.click(screen.getByRole('tab', { name: 'TV' }));
+        expect(state()).toBe('false');
+        fireEvent.click(screen.getByRole('tab', { name: 'Menu open' }));
+        expect(state()).toBe('true');
+        fireEvent.click(screen.getByRole('tab', { name: 'Phone' }));
+        expect(screen.getByRole('tab', { name: 'Menu hidden' }).getAttribute('aria-selected')).toBe('true');
+    });
+
     it('shows what the server warns about', async () => {
         open();
         expect(await screen.findByText('Hard to read')).toBeTruthy();

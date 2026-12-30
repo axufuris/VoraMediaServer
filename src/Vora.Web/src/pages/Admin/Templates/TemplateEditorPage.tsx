@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { clientTemplateService, templateErrorMessage, type AdminTemplateVM, type TemplateCheckVM } from '../../../api/System/clientTemplateService';
 import { useDialog } from '../../../dialogs';
-import { BUILT_IN_CLIENT_TEMPLATES, completeCustomTemplate } from '../../../theme/builtInClientTemplates';
+import { completeCustomTemplate } from '../../../theme/builtInClientTemplates';
 import { colorFamily } from '../../../theme/templateColors';
 import { withSetting } from '../../../theme/templateDraft';
 import type { BackgroundSlot, PartialThemeManifest, TemplateDevice } from '../../../theme/types';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
-import InfoTip from '../../../components/Admin/Primitives/InfoTip';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
@@ -16,7 +15,7 @@ import TemplateFieldControl from '../../../components/Admin/Templates/TemplateFi
 import TemplatePictures from '../../../components/Admin/Templates/TemplatePictures';
 import TemplatePreviewFrame from '../../../components/Admin/Templates/TemplatePreviewFrame';
 import TemplatePreviewScreen, { type PreviewPage } from '../../../components/Admin/Templates/TemplatePreviewScreen';
-import { asSeenOn } from '../../../components/Admin/Templates/previewDevice';
+import { asSeenOn, menuStartsOpen } from '../../../components/Admin/Templates/previewDevice';
 import { FIELD_SECTIONS, type PictureSlot, type TemplateField } from '../../../components/Admin/Templates/templateFields';
 
 const CHECK_DELAY_MS = 500;
@@ -97,6 +96,8 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
     const [section, setSection] = useState(SECTION_TABS[0].key);
     const [device, setDevice] = useState<TemplateDevice>('web');
     const [previewPage, setPreviewPage] = useState<PreviewPage>('home');
+
+    const [menuChoice, setMenuChoice] = useState<{ view: string; isOpen: boolean } | null>(null);
 
     const isChanged = draft !== manifest;
     const complete = useMemo(() => completeCustomTemplate(draft, clientTemplateService.assetsBaseUrl(draft.id, serverId)), [draft, serverId]);
@@ -185,6 +186,11 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
         if (ok) onBack();
     };
 
+    // Another device or menu size starts again from what that one normally does.
+    const menuView = `${device}:${shown.style?.navigation?.size ?? ''}`;
+    const isMenuOpen = menuChoice?.view === menuView ? menuChoice.isOpen : menuStartsOpen(shown, device);
+    const setMenuOpen = (isOpen: boolean) => setMenuChoice({ view: menuView, isOpen });
+
     const openSection = FIELD_SECTIONS.find(({ key }) => key === section);
     const { width, height } = DEVICES[device];
 
@@ -235,17 +241,6 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                     Description
                                     <textarea value={draft.description ?? ''} maxLength={300} rows={3} onChange={e => change('description', e.target.value || undefined)} className="vora-input mt-1" />
                                 </label>
-                                <div className="text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>
-                                    <div className="flex items-center gap-1.5">
-                                        <label htmlFor="template-extends">Based on</label>
-                                        <InfoTip label="Based on">The built-in template this one starts from. Its colors, shapes and pictures are used for everything you haven&apos;t changed, so picking another one can change a lot at once.</InfoTip>
-                                    </div>
-                                    <select id="template-extends" value={draft.extends ?? ''} onChange={e => change('extends', e.target.value || undefined)} className="vora-input mt-1 cursor-pointer">
-                                        {!draft.extends && <option value="">Vora Cinema, for what is missing</option>}
-                                        {BUILT_IN_CLIENT_TEMPLATES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                                    </select>
-                                    <span className="mt-1 block text-xs font-normal" style={{ color: 'var(--vora-text-muted)' }}>Everything you do not change here looks like this one.</span>
-                                </div>
                             </div>
                         )}
 
@@ -288,12 +283,18 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                 onChange={setPreviewPage}
                                 tabs={(Object.keys(PREVIEW_PAGES) as PreviewPage[]).map(key => ({ key, label: PREVIEW_PAGES[key] }))}
                             />
+                            {previewPage !== 'signIn' && (
+                                <TabStrip
+                                    size="sm"
+                                    active={isMenuOpen ? 'open' : 'folded'}
+                                    onChange={key => setMenuOpen(key === 'open')}
+                                    tabs={[{ key: 'folded', label: device === 'phone' || device === 'tablet' ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}
+                                />
+                            )}
                         </div>
-                        <div className="vora-card overflow-hidden">
-                            <TemplatePreviewFrame manifest={shown} width={width} height={height}>
-                                <TemplatePreviewScreen manifest={shown} page={previewPage} device={device} />
-                            </TemplatePreviewFrame>
-                        </div>
+                        <TemplatePreviewFrame manifest={shown} width={width} height={height} fills={device === 'web'}>
+                            <TemplatePreviewScreen manifest={shown} page={previewPage} device={device} isMenuOpen={isMenuOpen} onToggleMenu={() => setMenuOpen(!isMenuOpen)} />
+                        </TemplatePreviewFrame>
                         <p className="m-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>
                             Drawn with the web app&apos;s own parts. TV, tablet and phone apps use the same settings, and their pages are laid out a little differently.
                         </p>

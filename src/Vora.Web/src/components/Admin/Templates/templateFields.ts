@@ -221,7 +221,7 @@ export const FIELD_SECTIONS: FieldSection[] = [
                 },
                 {
                     kind: 'choice', path: 'style.navigation.size', label: 'Size', automatic: 'What each app normally does',
-                    info: 'With names shows an icon and a name for each page. Icons only is narrower. On the web it only sets how the menu starts, and each person can still open or fold it.',
+                    info: 'With names shows an icon and a name for each page. Icons only is narrower. On the web it only sets how the menu starts, and each person can still open or fold it. On a TV it is the menu at rest, which opens over the page when the remote is on it. Phones and tablets hide the menu until its button is tapped.',
                     options: [{ value: 'full', label: 'With names' }, { value: 'icons', label: 'Icons only' }],
                 },
                 {

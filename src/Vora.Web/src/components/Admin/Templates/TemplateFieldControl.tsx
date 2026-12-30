@@ -43,7 +43,9 @@ export function ColorInput({ id, label, value, onChange }: { id: string; label: 
     const [typed, setTyped] = useState<string | null>(null);
     const parsed = parseColor(value) ?? { r: 0, g: 0, b: 0, a: 1 };
     const commitTyped = () => {
-        if (typed !== null && parseColor(typed)) onChange(typed.trim());
+        const next = parseColor(typed ?? undefined);
+        // A plain #rrggbb keeps the opacity beside it.
+        if (next) onChange(formatColor(next.a < 1 ? next : { ...next, a: parsed.a }));
         setTyped(null);
     };
 
@@ -61,25 +63,25 @@ export function ColorInput({ id, label, value, onChange }: { id: string; label: 
                 id={id}
                 type="text"
                 spellCheck={false}
-                value={typed ?? value}
+                value={typed ?? toHex(parsed)}
                 onChange={e => setTyped(e.target.value)}
                 onBlur={commitTyped}
                 onKeyDown={e => { if (e.key === 'Enter') commitTyped(); }}
                 className="vora-input font-mono text-xs"
-                style={{ width: '9rem' }}
+                style={{ width: '6rem' }}
             />
-            <label className="flex items-center gap-1 text-xs" style={{ color: 'var(--vora-text-muted)' }} title="How solid the color is">
+            <label className="flex items-center gap-1 text-xs" style={{ color: 'var(--vora-text-muted)' }} title="Opacity: 100 is solid, 0 is invisible">
                 <input
                     type="number"
                     min={0}
                     max={100}
-                    aria-label={`${label}: how solid, in percent`}
+                    aria-label={`${label}: opacity, in percent`}
                     value={Math.round(parsed.a * 100)}
                     onChange={e => onChange(formatColor({ ...parsed, a: Math.min(100, Math.max(0, Number(e.target.value))) / 100 }))}
                     className="vora-input"
                     style={{ width: '4rem' }}
                 />
-                %
+                % opacity
             </label>
         </>
     );
