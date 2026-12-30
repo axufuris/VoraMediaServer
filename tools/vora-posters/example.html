@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Vora example artwork</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter+Tight:wght@400..900&family=Limelight&display=block">
+    <style>body { margin: 0; background: #000; } svg { display: block; }</style>
+</head>
+<body>
+    <script type="module">
+        import { EXAMPLES } from './art/examples.mjs';
+
+        const example = EXAMPLES.find(candidate => candidate.id === new URLSearchParams(location.search).get('id'));
+        try {
+            await Promise.all(example.fonts.map(font => document.fonts.load(font)));
+            document.body.innerHTML = example.draw();
+            await document.fonts.ready;
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+            window.__posterState = 'ready';
+        } catch (error) {
+            window.__posterState = `error: ${error.message}`;
+        }
+    </script>
+</body>
+</html>

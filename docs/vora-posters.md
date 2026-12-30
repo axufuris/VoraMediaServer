@@ -92,3 +92,7 @@ A Vora poster is an ordinary relative poster address, so a TV app shows it like 
 - `VoraPosterEndpointTests`: both routes, caching and the 404s.
 - `CollectionArtworkLookupTests` / `TmdbCollectionSearchTests`: a collection's provider artwork found by its TMDB id, else by its title. `CollectionManagerArtworkTests`: setting only the poster or backdrop, and the locks a new collection keeps. `CollectionArtworkEndpointTests`: the search and selected routes.
 - Web: `smartCollectionTemplates.test.ts` (a template for every poster, in the poster's group; every rule valid for the editor) and `SmartCollectionRules.test.tsx` (the Template list), `voraPosters.test.ts`, `thumbnails.test.ts`, `CreateCollectionModal.test.tsx` (preselect, clicking it off, both pills, a staged upload or link saved after create, a fetched poster, a failed upload keeping the collection) and `EditCollectionModal.test.tsx` (the same panel going straight to the collection).
+
+## The overlay editor's example artwork
+
+The Poster Overlays page draws its badges over four made-up titles in `src/Vora.Web/public/Overlays/Examples/`: a movie (Harbor Lights), a show and its season (Night Ferry), and an episode still. **Never ship a real poster as an example.** `node tools/vora-posters/examples.mjs` draws them from `art/examples.mjs`, with the browser code it shares with `render.mjs` in `browser.mjs`. Only the web app uses them, so the server's `Assets/Overlays` has no copy. Limelight and Bebas Neue are under the Open Font License.
