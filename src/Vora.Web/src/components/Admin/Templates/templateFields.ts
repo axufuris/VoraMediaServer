@@ -5,6 +5,7 @@ interface FieldBase {
     path: string;
     label: string;
     hint?: string;
+    info?: string;
     shownWhen?: (manifest: ThemeManifest) => boolean;
 }
 
@@ -34,6 +35,7 @@ export type TemplateField = ColorField | NumberField | ChoiceField;
 
 export interface FieldGroup {
     title?: string;
+    info?: string;
     fields: TemplateField[];
 }
 
@@ -44,9 +46,11 @@ export interface FieldSection {
     groups: FieldGroup[];
 }
 
-const color = (path: string, label: string, automatic?: keyof TokenColors, hint?: string): ColorField => ({ kind: 'color', path, label, automatic, hint });
-const token = (name: keyof TokenColors, label: string): ColorField => color(`tokens.colors.${name}`, label);
+const color = (path: string, label: string, automatic?: keyof TokenColors, info?: string): ColorField => ({ kind: 'color', path, label, automatic, info });
+const token = (name: keyof TokenColors, label: string, info?: string): ColorField => color(`tokens.colors.${name}`, label, undefined, info);
 const main = (name: MainColor, label: string, hint: string): ColorField => ({ ...token(name, label), main: name, hint });
+
+const CORNER_INFO = 'How round the corners are, in pixels. 0 is square, and a higher number is rounder.';
 
 const POSTER_SIZES = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
 
@@ -57,7 +61,7 @@ const DEVICES: { key: TemplateDevice; label: string; columns: [number, number] }
     { key: 'web', label: 'Web and desktop', columns: [3, 12] },
 ];
 
-const posterSize = (path: string, automatic: string): ChoiceField => ({ kind: 'choice', path, label: 'Poster size', options: POSTER_SIZES, automatic });
+const posterSize = (path: string, automatic: string): ChoiceField => ({ kind: 'choice', path, label: 'Poster size', options: POSTER_SIZES, automatic, info: 'Medium is the normal size. Small is a fifth smaller, so more fit on the screen, and Large is a quarter bigger. A size set for one device below is used there instead.' });
 
 export const FIELD_SECTIONS: FieldSection[] = [
     {
@@ -77,41 +81,41 @@ export const FIELD_SECTIONS: FieldSection[] = [
             {
                 title: 'Backgrounds and lines',
                 fields: [
-                    token('bgRaised', 'Raised panels'),
-                    token('bgSunken', 'Menu and sunken areas'),
-                    token('bgOverlay', 'Behind a dialog'),
-                    token('borderSubtle', 'Thin lines'),
-                    token('borderStrong', 'Strong lines'),
-                    token('borderFocus', 'Line around a chosen field'),
+                    token('bgRaised', 'Raised panels', 'Buttons, open menus and anything that sits on top of a panel.'),
+                    token('bgSunken', 'Menu and sunken areas', 'The menu, and the empty space where a picture is still loading or missing.'),
+                    token('bgOverlay', 'Behind a dialog', 'Covers the page while a dialog is open. Keep it partly see-through so the page still shows behind it.'),
+                    token('borderSubtle', 'Thin lines', 'Lines between rows and around panels, buttons and posters.'),
+                    token('borderStrong', 'Strong lines', 'Lines that have to stand out more, such as the edge of an open menu.'),
+                    token('borderFocus', 'Line around a chosen field', 'The edge of a box or list while someone is using it.'),
                 ],
             },
             {
                 title: 'Text',
                 fields: [
-                    token('textSecondary', 'Second line of text'),
-                    token('textMuted', 'Quiet text'),
-                    token('textDisabled', 'Turned-off text'),
-                    token('textInverse', 'Text on a light fill'),
+                    token('textSecondary', 'Second line of text', 'Descriptions and other text that is read after the title.'),
+                    token('textMuted', 'Quiet text', 'Small details such as years, lengths and captions.'),
+                    token('textDisabled', 'Turned-off text', "Things that can't be used right now, and the faintest details."),
+                    token('textInverse', 'Text on a light fill', 'Text on top of a bright color, where the normal text color would be hard to read.'),
                 ],
             },
             {
                 title: 'Accent shades',
                 fields: [
-                    token('accentContrast', 'Text on the accent'),
-                    token('accentText', 'Accent-colored text'),
-                    token('accentHover', 'Accent under the pointer'),
-                    token('accentActive', 'Accent while pressed'),
-                    token('accentSoft', 'Soft accent fill'),
-                    token('accentSoftHover', 'Soft accent under the pointer'),
+                    token('accentContrast', 'Text on the accent', 'Text on main buttons and on whatever has focus. Pick a color that is easy to read on the accent.'),
+                    token('accentText', 'Accent-colored text', 'Links, highlighted words and the open page in the menu.'),
+                    token('accentHover', 'Accent under the pointer', 'The main button while the mouse is over it.'),
+                    token('accentActive', 'Accent while pressed', 'The main button while it is being pressed.'),
+                    token('accentSoft', 'Soft accent fill', 'A light wash of the accent behind something that is chosen, such as the open tab.'),
+                    token('accentSoftHover', 'Soft accent under the pointer', 'The edge of something chosen, and its fill while the mouse is over it.'),
                 ],
             },
             {
                 title: 'Status',
                 fields: [
-                    token('success500', 'Success'), token('successSoft', 'Success fill'), token('successText', 'Success text'),
-                    token('warning500', 'Warning'), token('warningSoft', 'Warning fill'), token('warningText', 'Warning text'),
-                    token('danger500', 'Danger'), token('dangerSoft', 'Danger fill'), token('dangerText', 'Danger text'),
-                    token('info500', 'Information'), token('infoSoft', 'Information fill'), token('infoText', 'Information text'),
+                    token('success500', 'Success', 'Marks that something worked or is ready.'), token('successSoft', 'Success fill'), token('successText', 'Success text'),
+                    token('warning500', 'Warning', 'Marks that something needs a look.'), token('warningSoft', 'Warning fill'), token('warningText', 'Warning text'),
+                    token('danger500', 'Danger', "Marks an error, or an action that can't be undone, such as Delete."), token('dangerSoft', 'Danger fill'), token('dangerText', 'Danger text'),
+                    token('info500', 'Information', 'Marks a neutral note.'), token('infoSoft', 'Information fill'), token('infoText', 'Information text'),
                 ],
             },
         ],
@@ -126,17 +130,18 @@ export const FIELD_SECTIONS: FieldSection[] = [
                 fields: [
                     {
                         kind: 'choice', path: 'style.buttons.shape', label: 'Shape', automatic: 'Rounded',
+                        info: 'Square has sharp corners, Rounded uses the corner size below, and Pill is round at both ends.',
                         options: [{ value: 'square', label: 'Square' }, { value: 'rounded', label: 'Rounded' }, { value: 'pill', label: 'Pill' }],
                     },
                     {
-                        kind: 'number', path: 'style.buttons.radius', label: 'Corner size', min: 0, max: 40,
+                        kind: 'number', path: 'style.buttons.radius', label: 'Corner size', min: 0, max: 40, info: CORNER_INFO,
                         shownWhen: m => (m.style?.buttons?.shape ?? 'rounded') === 'rounded',
                     },
-                    color('style.buttons.fill', 'Fill', 'bgRaised'),
+                    color('style.buttons.fill', 'Fill', 'bgRaised', 'The color of an ordinary button. The main button of a page keeps the accent color.'),
                     color('style.buttons.text', 'Text', 'textPrimary'),
                     color('style.buttons.border', 'Border', 'borderSubtle'),
-                    color('style.buttons.highlight', 'Fill with focus', 'accent500'),
-                    color('style.buttons.highlightText', 'Text with focus', 'accentContrast'),
+                    color('style.buttons.highlight', 'Fill with focus', 'accent500', 'The color of the button someone is on with a remote or keyboard.'),
+                    color('style.buttons.highlightText', 'Text with focus', 'accentContrast', 'The text of the button someone is on with a remote or keyboard.'),
                 ],
             },
             {
@@ -144,21 +149,23 @@ export const FIELD_SECTIONS: FieldSection[] = [
                 fields: [
                     {
                         kind: 'choice', path: 'style.tabs.style', label: 'Style', automatic: 'Pill',
+                        info: 'How the open tab stands out. Pill and Filled put a color behind it, Underline draws a line under it.',
                         options: [{ value: 'pill', label: 'Pill' }, { value: 'filled', label: 'Filled' }, { value: 'underline', label: 'Underline' }],
                     },
                     {
-                        kind: 'number', path: 'style.tabs.radius', label: 'Corner size', min: 0, max: 40,
+                        kind: 'number', path: 'style.tabs.radius', label: 'Corner size', min: 0, max: 40, info: CORNER_INFO,
                         shownWhen: m => m.style?.tabs?.style !== 'underline',
                     },
                     color('style.tabs.fill', 'Fill of the open tab', 'accentSoft'),
                     color('style.tabs.text', 'Text of the open tab', 'accentText'),
                     color('style.tabs.border', 'Border or line of the open tab', 'accentSoftHover'),
-                    color('style.tabs.highlight', 'Fill with focus', 'accent500'),
-                    color('style.tabs.highlightText', 'Text with focus', 'accentContrast'),
+                    color('style.tabs.highlight', 'Fill with focus', 'accent500', 'The color of the tab someone is on with a remote or keyboard. The open tab has its own colors above.'),
+                    color('style.tabs.highlightText', 'Text with focus', 'accentContrast', 'The text of the tab someone is on with a remote or keyboard.'),
                 ],
             },
             {
                 title: 'Corners of everything else',
+                info: CORNER_INFO,
                 fields: [
                     { kind: 'number', path: 'tokens.radii.sm', label: 'Badges', min: 0, max: 40, asText: true },
                     { kind: 'number', path: 'tokens.radii.md', label: 'Fields and small controls', min: 0, max: 40, asText: true },
@@ -176,9 +183,9 @@ export const FIELD_SECTIONS: FieldSection[] = [
             {
                 title: 'Poster cards',
                 fields: [
-                    { kind: 'number', path: 'style.cards.radius', label: 'Corner size', min: 0, max: 32 },
-                    color('style.cards.border', 'Border', 'borderSubtle'),
-                    color('style.cards.highlight', 'Ring with focus', 'accent500'),
+                    { kind: 'number', path: 'style.cards.radius', label: 'Corner size', min: 0, max: 32, info: CORNER_INFO },
+                    color('style.cards.border', 'Border', 'borderSubtle', 'The thin line around every poster.'),
+                    color('style.cards.highlight', 'Ring with focus', 'accent500', 'The line around the poster someone is on with a remote or keyboard.'),
                     {
                         kind: 'choice', path: 'style.cards.showTitles', label: 'Titles under posters', automatic: 'Shown',
                         options: [{ value: true, label: 'Shown' }, { value: false, label: 'Hidden' }],
@@ -194,8 +201,8 @@ export const FIELD_SECTIONS: FieldSection[] = [
             ...DEVICES.map<FieldGroup>(({ key, label, columns: [min, max] }) => ({
                 title: label,
                 fields: [
-                    { ...posterSize(`style.rows.devices.${key}.posterSize`, 'Same as every device'), label: 'Poster size in rows' },
-                    { ...posterSize(`style.grids.devices.${key}.posterSize`, 'Same as every device'), label: 'Poster size in grids' },
+                    { ...posterSize(`style.rows.devices.${key}.posterSize`, 'Same as every device'), label: 'Poster size in rows', info: 'Rows are the lines of posters that scroll sideways, such as those on Home. This is used on this kind of device instead of the size for every device.' },
+                    { ...posterSize(`style.grids.devices.${key}.posterSize`, 'Same as every device'), label: 'Poster size in grids', info: 'Grids are the full pages of posters, such as a library. This is used on this kind of device instead of the size for every device.' },
                     { kind: 'number', path: `style.grids.devices.${key}.columns`, label: 'Posters across a grid', min, max, hint: 'Sets the size of the posters too.' },
                 ],
             })),
@@ -209,14 +216,16 @@ export const FIELD_SECTIONS: FieldSection[] = [
             fields: [
                 {
                     kind: 'choice', path: 'style.navigation.placement', label: 'Placement', automatic: 'Attached to the edge',
+                    info: 'Attached fills the side of the screen from top to bottom. Floating leaves a gap around the menu, like a card. On phones and tablets it is always attached.',
                     options: [{ value: 'attached', label: 'Attached' }, { value: 'floating', label: 'Floating' }],
                 },
                 {
                     kind: 'choice', path: 'style.navigation.size', label: 'Size', automatic: 'What each app normally does',
+                    info: 'With names shows an icon and a name for each page. Icons only is narrower. On the web it only sets how the menu starts, and each person can still open or fold it.',
                     options: [{ value: 'full', label: 'With names' }, { value: 'icons', label: 'Icons only' }],
                 },
                 {
-                    kind: 'number', path: 'style.navigation.radius', label: 'Corner size', min: 0, max: 40,
+                    kind: 'number', path: 'style.navigation.radius', label: 'Corner size', min: 0, max: 40, info: CORNER_INFO,
                     shownWhen: m => m.style?.navigation?.placement === 'floating',
                 },
             ],
