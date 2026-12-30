@@ -108,11 +108,4 @@ export const voraAurora: ThemeManifest = {
             tint: 'rgba(2, 6, 23, 0.3)',
         },
     },
-
-    layout: {
-        sidebar: 'rail',
-        header: 'minimal',
-        density: 'comfortable',
-        card: 'elevated',
-    },
 };

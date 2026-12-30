@@ -8,6 +8,7 @@ import { yearOf } from '../../utils/serverTime';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/useTouchReorder';
 import Button from '../Client/Primitives/Button';
 import Chip from '../Client/Primitives/Chip';
+import { TextField } from '../Client/Primitives/Field';
 
 interface ReorderCollectionModalProps {
     isOpen: boolean;
@@ -155,7 +156,7 @@ export default function ReorderCollectionModal({
                                     onMouseDown={(e) => e.stopPropagation()}
                                 >
                                     <label className="text-[10px] uppercase tracking-widest text-[var(--vora-text-muted)]">Set year</label>
-                                    <input
+                                    <TextField fieldSize="sm"
                                         type="number"
                                         step="0.1"
                                         value={chrono[item.id]?.year ?? ''}
@@ -163,7 +164,7 @@ export default function ReorderCollectionModal({
                                         onChange={(e) => setYear(item.id, e.target.value)}
                                         onBlur={() => commitYear(item.id)}
                                         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                                        className="w-28 px-3 py-1.5 text-sm rounded-[var(--vora-shape-field)] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
+                                        className="w-28"
                                         title="In-universe (story) year used to order this item"
                                     />
                                     <Chip size="sm" selected={chrono[item.id]?.locked ?? false}

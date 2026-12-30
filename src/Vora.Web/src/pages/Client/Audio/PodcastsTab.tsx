@@ -13,6 +13,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import MenuItem from '../../../components/Client/Primitives/MenuItem';
 import { TabStrip } from '../../../components/Client/Primitives/Tabs';
+import { TextField } from '../../../components/Client/Primitives/Field';
 
 const SELECTED_SUB_STORAGE_KEY = 'podcast_selected_sub';
 const VIEW_MODE_STORAGE_KEY = 'podcast_view_mode';
@@ -433,13 +434,13 @@ export default function PodcastsTab() {
             <div className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-lg p-4 mb-8">
                 <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-accent-text)] mb-2">Discover podcasts</label>
                 <div className="flex gap-3">
-                    <input
+                    <TextField
                         type="text"
                         placeholder="Search by name or paste an RSS feed URL..."
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         onKeyDown={e => { if (e.key === 'Enter' && queryIsUrl) subscribeToFeed(trimmedQuery); }}
-                        className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                        className="flex-1"
                     />
                     {queryIsUrl && (
                         <Button variant="primary" size="sm"

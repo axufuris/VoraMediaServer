@@ -11,6 +11,7 @@ import { type UserVM, userService } from '../../api/Users/userService';
 import Button from '../Client/Primitives/Button';
 import IconButton from '../Client/Primitives/IconButton';
 import CloseButton from '../Client/Primitives/CloseButton';
+import { SelectField, TextField } from '../Client/Primitives/Field';
 
 const resolveUserIdFromPayload = (payload: ReturnType<typeof decodeJwtPayload>): string | null => {
     if (!payload) return null;
@@ -318,31 +319,31 @@ export default function ServerManagerModal({
                             <div>
                                 <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Server URL</label>
                                 <div className="flex">
-                                    <select
+                                    <SelectField
                                         value={protocol}
                                         onChange={e => setProtocol(e.target.value)}
-                                        className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] border-r-0 rounded-l-md p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] font-mono text-sm cursor-pointer"
+                                        className="border-r-0 rounded-l-md font-mono"
                                     >
                                         <option value="http://">http://</option>
                                         <option value="https://">https://</option>
-                                    </select>
-                                    <input
+                                    </SelectField>
+                                    <TextField
                                         type="text"
                                         required
                                         value={url}
                                         onChange={e => setUrl(e.target.value)}
                                         placeholder="192.168.1.50:5000"
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-r-md p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] font-mono text-sm"
+                                        className="w-full rounded-r-md font-mono"
                                     />
                                 </div>
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Email</label>
-                                <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                                <TextField type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full" />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Password</label>
-                                <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                                <TextField type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full" />
                             </div>
 
                             {error && <div className="text-[var(--vora-danger-text)] text-xs font-medium bg-[var(--vora-danger-soft)] border border-[var(--vora-danger-500)] p-3 rounded">{error}</div>}
@@ -389,11 +390,11 @@ export default function ServerManagerModal({
                         <div className="text-center">
                             <p className="text-[var(--vora-text-muted)] text-sm mb-6">Enter the PIN for {selectedProfile.name}</p>
                             <form onSubmit={handlePinSubmit}>
-                                <input
+                                <TextField
                                     autoFocus type="password" pattern="[0-9]*" inputMode="numeric" maxLength={4}
                                     value={pin} onChange={e => setPin(e.target.value)}
                                     disabled={isLoading}
-                                    className={`w-full bg-[var(--vora-bg-canvas)] border ${pinError ? 'border-[var(--vora-danger-500)]' : 'border-[var(--vora-border-subtle)]'} rounded-[var(--vora-shape-field)] p-4 text-center text-2xl tracking-widest text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]`}
+                                    invalid={!!pinError} className="w-full text-center text-2xl tracking-widest"
                                     placeholder="••••"
                                 />
                                 {pinError && <p className="text-[var(--vora-danger-text)] text-xs mt-2 font-medium">Incorrect PIN.</p>}

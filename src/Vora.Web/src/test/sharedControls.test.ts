@@ -49,6 +49,29 @@ const RAW_BUTTONS_ALLOWED: Record<string, number> = {
     'pages/Client/Playlists/PlaylistsPage.tsx': 3,
 };
 
+const RAW_FIELDS_ALLOWED: Record<string, number> = {
+    'components/Audio/MusicSearchToggle.tsx': 1,
+    'components/Client/Primitives/Field.tsx': 3,
+    'components/Layout/SearchBar.tsx': 1,
+    'components/Player/LiveTvPlayer.tsx': 1,
+    'components/Player/NowPlaying/NowPlayingControls.tsx': 1,
+    'pages/Client/LiveTv/LiveTvGuide.tsx': 1,
+};
+
+const FIELD_TAG = /<(?:select|textarea|input)\b/g;
+const NOT_A_FIELD = /type="(?:checkbox|radio|file|range|color|hidden)"/;
+
+/** The opening tag at `start`, which ends at the first `>` outside braces. */
+function openingTag(source: string, start: number): string {
+    let depth = 0;
+    for (let index = start; index < source.length; index++) {
+        if (source[index] === '{') depth++;
+        else if (source[index] === '}') depth--;
+        else if (source[index] === '>' && depth === 0) return source.slice(start, index);
+    }
+    return source.slice(start);
+}
+
 function clientSources(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
         const path = join(dir, entry.name);
@@ -67,6 +90,15 @@ describe('client screens use the shared controls', () => {
             const count = file.source.match(/<button\b/g)?.length ?? 0;
             const allowed = RAW_BUTTONS_ALLOWED[file.name] ?? 0;
             return count > allowed ? [`${file.name}: ${count} raw buttons, ${allowed} allowed`] : [];
+        });
+        expect(over).toEqual([]);
+    });
+
+    it('adds no raw text box or dropdown outside the pill search boxes and seek bars', () => {
+        const over = files.flatMap(file => {
+            const count = [...file.source.matchAll(FIELD_TAG)].filter(match => !NOT_A_FIELD.test(openingTag(file.source, match.index))).length;
+            const allowed = RAW_FIELDS_ALLOWED[file.name] ?? 0;
+            return count > allowed ? [`${file.name}: ${count} raw fields, ${allowed} allowed`] : [];
         });
         expect(over).toEqual([]);
     });

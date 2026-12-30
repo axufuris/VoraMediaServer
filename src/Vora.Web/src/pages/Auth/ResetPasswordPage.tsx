@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 import { authService } from '../../api/Auth/authService';
 import AuthLayout from '../../layouts/AuthLayout';
 import Button from '../../components/Client/Primitives/Button';
+import { TextField } from '../../components/Client/Primitives/Field';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -92,26 +93,26 @@ export default function ResetPasswordPage() {
                     <h2 className="text-xl font-bold" style={{ color: 'var(--vora-text-primary)' }}>Choose a new password</h2>
                     <div>
                         <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>New password</label>
-                        <input
+                        <TextField
                             autoFocus
                             type="password"
                             required
                             minLength={6}
                             value={password}
                             onChange={e => setPassword(e.target.value)}
-                            className="vora-input w-full"
+                            className="w-full"
                             autoComplete="new-password"
                         />
                     </div>
                     <div>
                         <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Confirm new password</label>
-                        <input
+                        <TextField
                             type="password"
                             required
                             minLength={6}
                             value={confirmPassword}
                             onChange={e => setConfirmPassword(e.target.value)}
-                            className="vora-input w-full"
+                            className="w-full"
                             autoComplete="new-password"
                         />
                     </div>

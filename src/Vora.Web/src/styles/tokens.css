@@ -424,19 +424,9 @@
     border-color: var(--vora-accent-soft-hover);
 }
 
-[data-vora-client] .vora-input {
-    background: var(--vora-bg-surface);
-    border: 1px solid var(--vora-border-subtle);
-    border-radius: var(--vora-shape-field);
-    color: var(--vora-text-primary);
-    padding: 10px 12px;
-    font-size: 14px;
-}
-
-[data-vora-client] .vora-input:focus {
+[data-vora-client] .vora-field.vora-field:focus-visible,
+[data-vora-admin] .vora-field.vora-field:focus-visible {
     outline: none;
-    border-color: var(--vora-accent-500);
-    box-shadow: 0 0 0 3px var(--vora-accent-focus-ring);
 }
 
 [data-vora-client] .vora-skeleton {
@@ -618,6 +608,27 @@
     .vora-chip { gap: 6px; border-radius: var(--vora-shape-chip); white-space: nowrap; }
     .vora-icon-button-round { border-radius: var(--vora-shape-icon-button); }
     .vora-icon-button-square { border-radius: var(--vora-shape-button); }
+
+    .vora-field {
+        padding: 10px 12px;
+        border: 1px solid var(--vora-border-subtle);
+        border-radius: var(--vora-shape-field);
+        background: var(--vora-bg-sunken);
+        color: var(--vora-text-primary);
+        font-size: 14px;
+        transition: border-color var(--vora-duration-fast) var(--vora-ease-out);
+    }
+
+    .vora-field-sm { padding: 5px 8px; font-size: 13px; }
+    select.vora-field { cursor: pointer; }
+    .vora-field::placeholder { color: var(--vora-text-muted); }
+    .vora-field[aria-invalid="true"] { border-color: var(--vora-danger-500); }
+    .vora-field:disabled { cursor: not-allowed; opacity: 0.6; }
+
+    .vora-field:focus {
+        border-color: var(--vora-accent-500);
+        box-shadow: 0 0 0 3px var(--vora-accent-focus-ring);
+    }
 
     :is(.vora-button, .vora-chip, .vora-icon-button-round, .vora-icon-button-square):is(:disabled, [aria-disabled="true"]) {
         cursor: not-allowed;

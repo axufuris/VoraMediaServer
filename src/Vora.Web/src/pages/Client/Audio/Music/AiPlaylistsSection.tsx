@@ -7,6 +7,7 @@ import { resolveReason } from '../../../../utils/apiError';
 import type { MusicNavState } from './musicNavState';
 import Chip from '../../../../components/Client/Primitives/Chip';
 import Button from '../../../../components/Client/Primitives/Button';
+import { TextArea } from '../../../../components/Client/Primitives/Field';
 
 // AI playlists on the Music page: the "Make me a playlist" and Blend buttons
 // in the header, and the rows on For You, which appear only once there is
@@ -156,14 +157,14 @@ export function MakePlaylistDialog({ serverId, onClose, onMade, regenerate }: Ma
         <Modal isOpen onClose={onClose} size="sm" zIndex="z-[200]" cardClassName="p-6">
             <ModalHeader title={regenerate ? 'Regenerate playlist' : 'Make me a playlist for…'} onClose={onClose} bordered={false} />
             <form onSubmit={submit} className="space-y-3">
-                <textarea
+                <TextArea
                     autoFocus
                     aria-label="What the playlist is for"
                     value={prompt}
                     maxLength={300}
                     onChange={e => setPrompt(e.target.value)}
                     placeholder="A mood, an activity, an era — anything"
-                    className="vora-input min-h-[90px] w-full resize-none"
+                    className="min-h-[90px] w-full resize-none"
                 />
                 <div className="flex flex-wrap gap-2">
                     {REQUEST_EXAMPLES.map(example => (

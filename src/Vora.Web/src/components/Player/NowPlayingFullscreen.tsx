@@ -25,6 +25,7 @@ import PlayingBars from '../Music/PlayingBars';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
 import Button from '../Client/Primitives/Button';
 import Chip from '../Client/Primitives/Chip';
+import { SelectField, TextField } from '../Client/Primitives/Field';
 
 const SYNTH_MENU_ID = 'now-playing-synth-style';
 const QUEUE_PANEL_ID = 'now-playing-queue';
@@ -424,18 +425,17 @@ export default function NowPlayingFullscreen() {
 
                             <div>
                                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Audio quality</label>
-                                <select
+                                <SelectField
                                     value={audioQuality}
                                     onChange={e => updateAudioQuality(e.target.value as AudioQuality)}
-                                    className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2 text-sm outline-none transition-colors"
-                                    style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
+                                    className="w-full"
                                 >
                                     <option value="Auto">Auto (Original)</option>
                                     <option value="High">High (320 kbps)</option>
                                     <option value="Medium">Medium (192 kbps)</option>
                                     <option value="Low">Low (128 kbps)</option>
                                     <option value="Original">Original (no transcoding)</option>
-                                </select>
+                                </SelectField>
                                 <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Lower for mobile / slow connections. Changes apply right away.</p>
                             </div>
 
@@ -455,18 +455,17 @@ export default function NowPlayingFullscreen() {
 
                             <div>
                                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>EQ preset</label>
-                                <select
+                                <SelectField
                                     value={eqPreset}
                                     onChange={e => updateEqPreset(e.target.value as EqPreset)}
-                                    className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2 text-sm outline-none transition-colors"
-                                    style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
+                                    className="w-full"
                                 >
                                     <option value="Off">Off (Flat)</option>
                                     <option value="BassBoost">Bass Boost</option>
                                     <option value="TrebleBoost">Treble Boost</option>
                                     <option value="Vocal">Vocal Clarity</option>
                                     <option value="Loudness">Loudness</option>
-                                </select>
+                                </SelectField>
                                 <p className="mt-1.5 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>EQ applies in real time. Bass Boost adds low end, Vocal boosts the mids, etc.</p>
                             </div>
                         </NowPlayingAudioPanel>
@@ -498,14 +497,13 @@ export default function NowPlayingFullscreen() {
                                 Save the current radio so you can replay it from your library later. It will generate a fresh queue each time.
                             </p>
                             <label className="mb-2 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Name</label>
-                            <input
+                            <TextField
                                 autoFocus
                                 type="text"
                                 value={stationName}
                                 onChange={e => setStationName(e.target.value)}
                                 placeholder={radioLabel ?? 'Radio station'}
-                                className="mb-5 w-full rounded-[var(--vora-shape-field)] p-3 text-sm outline-none transition-colors"
-                                style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
+                                className="mb-5 w-full"
                             />
                             <div className="flex justify-end gap-2">
                                 <Button variant="secondary"

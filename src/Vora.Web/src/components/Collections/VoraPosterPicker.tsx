@@ -3,6 +3,7 @@ import type { VoraPosterCatalog } from '../../api/Media/voraPosterService';
 import { thumbUrl } from '../../utils/thumbnails';
 import { matchesVoraPosterSearch } from '../../utils/voraPosters';
 import Chip from '../Client/Primitives/Chip';
+import { TextField } from '../Client/Primitives/Field';
 
 interface VoraPosterPickerProps {
     idPrefix: string;
@@ -45,13 +46,13 @@ export default function VoraPosterPicker({ idPrefix, catalog, failed, selectedUr
                     </Chip>
                 ))}
                 <label htmlFor={`${idPrefix}-search`} className="sr-only">Search Vora posters</label>
-                <input
+                <TextField fieldSize="sm"
                     id={`${idPrefix}-search`}
                     type="search"
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                     placeholder="Search, e.g. Halloween"
-                    className="ml-auto w-52 max-md:ml-0 max-md:w-full rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] px-2 py-1.5 text-sm text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                    className="ml-auto w-52 max-md:ml-0 max-md:w-full"
                 />
             </div>
 

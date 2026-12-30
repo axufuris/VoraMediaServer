@@ -61,7 +61,7 @@ The server holds the master. A client keeps the last custom template it used wit
 
 `TemplateManifestValidator` rejects a manifest, with the reason in the log, when: the id has anything but letters, numbers, dots, dashes and underscores; `extends` is not a built-in client template; `tokens.colors` is missing; a `colors` or `misc` value is not `#hex`, `rgb(r, g, b)` or `rgba(r, g, b, a)` (the forms every client can read); a `radii` value is not `0`, `px` or `rem`; any token is not text; or `backgrounds` or `style` holds something a client cannot use (below).
 
-A template may leave tokens out. The missing ones come from the built-in template named in `extends`, or from Vora Cinema when there is none, never from the template that was showing before. Only a template with `extends` also takes its parent's backgrounds and layout flags. The web does this in `theme/completeManifest.ts`; each native client does the same for the tokens it reads.
+A template may leave tokens out. The missing ones come from the built-in template named in `extends`, or from Vora Cinema when there is none, never from the template that was showing before. Only a template with `extends` also takes its parent's backgrounds and style. The web does this in `theme/completeManifest.ts`; each native client does the same for the tokens it reads.
 
 ## Revision
 

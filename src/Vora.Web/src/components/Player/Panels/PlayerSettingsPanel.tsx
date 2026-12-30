@@ -5,6 +5,7 @@ import { pickBestAudioTrack } from '../../../utils/audioTrackSelection';
 import { audioLayout, languageName } from '../../../utils/trackLabels';
 import IconButton from '../../Client/Primitives/IconButton';
 import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
 type VideoTrackType = NonNullable<MediaPart['videoTracks']>[number];
 type AudioTrackType = NonNullable<MediaPart['audioTracks']>[number];
@@ -42,11 +43,6 @@ export default function PlayerSettingsPanel({
         ? [...activeSettingsPart.audioTracks].sort((a: AudioTrackType, b: AudioTrackType) => (b.channels || 0) - (a.channels || 0))
         : [];
 
-    const selectStyle: React.CSSProperties = {
-        background: 'var(--vora-bg-sunken)',
-        border: '1px solid var(--vora-border-subtle)',
-        color: 'var(--vora-text-primary)',
-    };
     const labelStyle: React.CSSProperties = { color: 'var(--vora-text-muted)' };
 
     return (
@@ -80,7 +76,7 @@ export default function PlayerSettingsPanel({
                     <div className="space-y-5">
                         <div>
                             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={labelStyle}>Video track</label>
-                            <select
+                            <SelectField
                                 value={selVideo}
                                 onChange={e => {
                                     const newVid = e.target.value;
@@ -95,8 +91,7 @@ export default function PlayerSettingsPanel({
                                         onVideoPartChanged();
                                     }
                                 }}
-                                className="w-full cursor-pointer rounded-md p-2.5 text-sm outline-none"
-                                style={selectStyle}
+                                className="w-full"
                             >
                                 {mediaDetails.mediaParts.flatMap((part: MediaPart) =>
                                     part.videoTracks?.map((vt: VideoTrackType) => {
@@ -110,15 +105,14 @@ export default function PlayerSettingsPanel({
                                         );
                                     })
                                 )}
-                            </select>
+                            </SelectField>
                         </div>
                         <div>
                             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={labelStyle}>Audio track</label>
-                            <select
+                            <SelectField
                                 value={selAudio}
                                 onChange={e => setSelAudio(e.target.value)}
-                                className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none"
-                                style={selectStyle}
+                                className="w-full"
                             >
                                 {sortedAudioTracks.map((at: AudioTrackType) => {
                                     const willTranscode = !isAudioDirectPlayable(at, caps);
@@ -130,7 +124,7 @@ export default function PlayerSettingsPanel({
                                         </option>
                                     );
                                 })}
-                            </select>
+                            </SelectField>
                         </div>
                         <div className="mt-7 flex justify-end gap-2 border-t pt-5" style={{ borderColor: 'var(--vora-border-subtle)' }}>
                             <Button variant="secondary" type="button" onClick={onCancel}>Cancel</Button>

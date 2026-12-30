@@ -27,7 +27,6 @@ export function completeManifest(manifest: PartialThemeManifest, parent: ThemeMa
         },
         backgrounds: manifest.extends ? { ...parent.backgrounds, ...manifest.backgrounds } : manifest.backgrounds,
         style: manifest.extends ? completeStyle(manifest.style, parent.style) : manifest.style,
-        layout: manifest.extends ? { ...parent.layout, ...manifest.layout } : manifest.layout,
         assetsBaseUrl,
     };
 }

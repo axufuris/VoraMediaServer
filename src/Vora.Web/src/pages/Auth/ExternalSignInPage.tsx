@@ -13,6 +13,7 @@ import { externalErrorMessage, refusalMessage } from '../../utils/externalSignIn
 import { pathAfterAccountSignIn, storeAccountSession } from '../../utils/signInSession';
 import Button from '../../components/Client/Primitives/Button';
 import { buttonClass } from '../../components/Client/Primitives/controlClasses';
+import { TextField } from '../../components/Client/Primitives/Field';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -144,11 +145,11 @@ export default function ExternalSignInPage() {
         >
             <div>
                 <label htmlFor="link-email" className={labelClass} style={mutedText}>Email of your account here</label>
-                <input id="link-email" type="email" required autoFocus value={linkEmail} onChange={e => setLinkEmail(e.target.value)} className="vora-input w-full" />
+                <TextField id="link-email" type="email" required autoFocus value={linkEmail} onChange={e => setLinkEmail(e.target.value)} className="w-full" />
             </div>
             <div>
                 <label htmlFor="link-password" className={labelClass} style={mutedText}>Password</label>
-                <input id="link-password" type="password" required value={linkPassword} onChange={e => setLinkPassword(e.target.value)} className="vora-input w-full" />
+                <TextField id="link-password" type="password" required value={linkPassword} onChange={e => setLinkPassword(e.target.value)} className="w-full" />
             </div>
             <Button variant="primary" type="submit" disabled={busy} className="w-full">
                 {busy ? 'Linking…' : `Link ${provider}`}
@@ -197,7 +198,7 @@ export default function ExternalSignInPage() {
                     <div className="p-4 rounded-lg" style={{ background: 'var(--vora-accent-soft)', border: '1px solid var(--vora-accent-500)' }}>
                         <label htmlFor="invite-pin" className="block text-sm font-bold mb-1" style={{ color: 'var(--vora-accent-text)' }}>Invite PIN</label>
                         <p className="text-xs mb-2" style={mutedText}>This server asks new people for the 4-digit PIN from the server admin.</p>
-                        <input
+                        <TextField
                             id="invite-pin"
                             required
                             autoFocus
@@ -206,7 +207,7 @@ export default function ExternalSignInPage() {
                             maxLength={4}
                             value={invitePin}
                             onChange={e => setInvitePin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                            className="vora-input w-full text-center text-2xl font-mono tracking-[0.5em]"
+                            className="w-full text-center text-2xl font-mono tracking-[0.5em]"
                             placeholder="0000"
                         />
                     </div>

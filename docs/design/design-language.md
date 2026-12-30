@@ -64,13 +64,6 @@ Scale (vs admin which is denser):
 
 Heading weight `600` (not 700 — the 700 grade looks heavy against artwork). Body `400`. No all-caps. Letter-spacing `-0.01em` on headings ≥24px.
 
-## Density and layout flags
-
-The existing `ThemeLayoutFlags` apply unchanged. Two flags matter most:
-
-- `density: 'comfortable' | 'compact'` — comfortable is the cinematic default; compact reduces card sizes for users with 5K+ item libraries.
-- `card: 'elevated' | 'flat' | 'outlined'` — elevated is default; flat suits high-contrast templates.
-
 ## Motion
 
 All motion is **opt-in to a single duration scale** so it stays consistent across pages.
@@ -127,6 +120,7 @@ New folder, mirrors `components/Admin/Primitives/`. Authored once, used everywhe
 | `VideoCard` | 16:9 trailer/extra tile with a play affordance and a type label. |
 | `SectionHeader` | Shared heading for `MediaRow` and `MediaGrid`. |
 | `DetailHero` | The detail-page top block: edge-faded backdrop beside poster + title + chips + ratings + actions + overview. Shared by the media details and discovery details pages; `HeroChip` renders each fact. |
+| `TextField`, `TextArea`, `SelectField` | Every text box and dropdown on the client (`Field.tsx`, class `vora-field`): sunken fill, the template's corner, accent border when focused, `invalid` for a red border and `fieldSize="sm"` for tight rows. `test/sharedControls.test.ts` fails on a raw one. |
 | `Chip` | Filter pill. Selected state uses `accent-soft`. |
 | `Tabs` | Underlined tab bar. Replaces hand-rolled `border-b-2` patterns. An optional `actions` slot puts page-level controls (e.g. Home's Customize button) flush right on the tab line rather than in the page header. |
 | `EmptyState` | Centered glyph + title + body + optional CTA. |

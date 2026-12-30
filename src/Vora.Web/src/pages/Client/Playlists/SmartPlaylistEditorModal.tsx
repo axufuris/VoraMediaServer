@@ -18,6 +18,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import CloseButton from '../../../components/Client/Primitives/CloseButton';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import { Modal } from '../../../components/Common/Modal';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 
 interface Props {
     serverId?: string;
@@ -271,22 +272,22 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-bold text-[var(--vora-text-muted)] mb-2">Name</label>
-                                    <input
+                                    <TextField
                                         autoFocus
                                         type="text"
                                         value={name}
                                         onChange={e => setName(e.target.value)}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                        className="w-full"
                                         placeholder={mediaType === 'Music' ? 'e.g. Heavy rotation rock' : mediaType === 'Movies' ? 'e.g. Unwatched sci-fi' : 'e.g. Unwatched comedy episodes'}
                                     />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-bold text-[var(--vora-text-muted)] mb-2">Description (optional)</label>
-                                    <input
+                                    <TextField
                                         type="text"
                                         value={description}
                                         onChange={e => setDescription(e.target.value)}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                        className="w-full"
                                     />
                                 </div>
                             </div>
@@ -306,35 +307,35 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[var(--vora-border-subtle)]">
                                 <div>
                                     <label className="block text-xs font-bold text-[var(--vora-text-muted)] uppercase tracking-wide mb-2">Sort by</label>
-                                    <select
+                                    <SelectField
                                         value={definition.sortBy}
                                         onChange={e => setDefinition(d => ({ ...d, sortBy: e.target.value as SmartPlaylistSortBy }))}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                                        className="w-full"
                                     >
                                         {sortOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                    </select>
+                                    </SelectField>
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-[var(--vora-text-muted)] uppercase tracking-wide mb-2">Direction</label>
-                                    <select
+                                    <SelectField
                                         value={definition.sortDirection}
                                         onChange={e => setDefinition(d => ({ ...d, sortDirection: e.target.value as SmartPlaylistSortDirection }))}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                                        className="w-full"
                                         disabled={definition.sortBy === 'Random'}
                                     >
                                         <option value="Asc">Ascending</option>
                                         <option value="Desc">Descending</option>
-                                    </select>
+                                    </SelectField>
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-[var(--vora-text-muted)] uppercase tracking-wide mb-2">Limit</label>
-                                    <input
+                                    <TextField
                                         type="number"
                                         min={0}
                                         max={5000}
                                         value={definition.limit ?? ''}
                                         onChange={e => setDefinition(d => ({ ...d, limit: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) }))}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
+                                        className="w-full"
                                         placeholder="(no limit)"
                                     />
                                 </div>
@@ -377,14 +378,13 @@ function RuleGroupEditor({ group, path, fields, onAddRule, onAddGroup, onUpdate 
         <div className={`${indent} space-y-2`}>
             <div className="flex items-center gap-3 text-sm">
                 <span className="text-[var(--vora-text-muted)]">Match</span>
-                <select
+                <SelectField fieldSize="sm"
                     value={group.match}
                     onChange={e => onUpdate(path, g => ({ ...g, match: e.target.value as SmartPlaylistMatch }))}
-                    className="bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] outline-none cursor-pointer"
                 >
                     <option value="All">All</option>
                     <option value="Any">Any</option>
-                </select>
+                </SelectField>
                 <span className="text-[var(--vora-text-muted)]">of the following:</span>
             </div>
 
@@ -439,77 +439,73 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
 
     return (
         <div className="flex flex-wrap items-center gap-2 bg-[var(--vora-bg-canvas)]/60 border border-[var(--vora-border-subtle)] rounded px-2 py-2">
-            <select
+            <SelectField fieldSize="sm"
                 value={rule.field}
                 onChange={e => {
                     const newField = e.target.value as SmartPlaylistField;
                     const newOps = getOpsForField(newField, fields);
                     onChange(r => ({ ...r, field: newField, operator: newOps[0].value, value: '', secondValue: undefined }));
                 }}
-                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
             >
                 {fields.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
-            <select
+            </SelectField>
+            <SelectField fieldSize="sm"
                 value={rule.operator}
                 onChange={e => onChange(r => ({ ...r, operator: e.target.value as SmartPlaylistOperator }))}
-                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
             >
                 {ops.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            </SelectField>
 
             {!noValue && (
                 kind === 'bool' ? (
-                    <select
+                    <SelectField fieldSize="sm"
                         value={rule.value ?? 'true'}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
                     >
                         <option value="true">true</option>
                         <option value="false">false</option>
-                    </select>
+                    </SelectField>
                 ) : kind === 'date' && (rule.operator === 'InLastDays' || rule.operator === 'NotInLastDays') ? (
-                    <input
+                    <TextField fieldSize="sm"
                         type="number"
                         min={1}
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                        className="w-24"
                         placeholder="days"
                     />
                 ) : kind === 'date' ? (
-                    <input
+                    <TextField fieldSize="sm"
                         type="date"
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none"
                     />
                 ) : kind === 'int' ? (
                     <>
-                        <input
+                        <TextField fieldSize="sm"
                             type="number"
                             value={rule.value ?? ''}
                             onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                            className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                            className="w-24"
                         />
                         {isBetween && (
                             <>
                                 <span className="text-[var(--vora-text-muted)] text-sm">and</span>
-                                <input
+                                <TextField fieldSize="sm"
                                     type="number"
                                     value={rule.secondValue ?? ''}
                                     onChange={e => onChange(r => ({ ...r, secondValue: e.target.value }))}
-                                    className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                                    className="w-24"
                                 />
                             </>
                         )}
                     </>
                 ) : (
-                    <input
+                    <TextField fieldSize="sm"
                         type="text"
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none flex-1 min-w-[120px]"
+                        className="flex-1 min-w-[120px]"
                     />
                 )
             )}
