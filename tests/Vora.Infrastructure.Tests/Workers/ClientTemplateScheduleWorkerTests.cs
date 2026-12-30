@@ -21,8 +21,8 @@ public class ClientTemplateScheduleWorkerTests
         var starts = new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc);
         var ends = starts.AddDays(2);
         var schedule = new ClientTemplateSchedule { Id = Guid.NewGuid(), TemplateId = "vora-velvet", Name = "Christmas", StartsAtUtc = starts, EndsAtUtc = ends };
-        schedules.GetActiveScheduleAsync(Arg.Any<DateTime>())
-            .Returns(call => call.Arg<DateTime>() >= starts && call.Arg<DateTime>() < ends ? schedule : null);
+        schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>())
+            .Returns(call => call.Arg<DateTime>() >= starts && call.Arg<DateTime>() < ends ? [schedule] : []);
 
         await worker.CheckAsync(starts.AddMinutes(-1));
         await notifier.DidNotReceive().NotifyClientTemplateConfigurationChangedAsync();

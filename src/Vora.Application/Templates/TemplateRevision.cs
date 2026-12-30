@@ -13,7 +13,9 @@ public static class TemplateRevision
         var assets = new DirectoryInfo(Path.Combine(bundlePath, "assets"));
         if (assets.Exists)
         {
-            foreach (var file in assets.EnumerateFiles("*", SearchOption.AllDirectories).OrderBy(f => f.FullName, StringComparer.Ordinal))
+            foreach (var file in assets.EnumerateFiles("*", SearchOption.AllDirectories)
+                .Where(f => !TemplatePicture.IsUnused(f.Name, manifestJson))
+                .OrderBy(f => f.FullName, StringComparer.Ordinal))
             {
                 content.Append('\n').Append(Path.GetRelativePath(assets.FullName, file.FullName).Replace('\\', '/'))
                     .Append('|').Append(file.Length)

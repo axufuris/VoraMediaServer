@@ -83,35 +83,14 @@ public class ClientTemplateScheduleManagerTests
     }
 
     [Fact]
-    public async Task GetActiveScheduleAsync_returns_null_when_repo_returns_null()
+    public async Task The_active_schedules_leave_out_one_whose_template_is_missing()
     {
-        _repo.GetActiveAsync(Arg.Any<DateTime>()).Returns((ClientTemplateSchedule?)null);
-
-        (await _manager.GetActiveScheduleAsync(DateTime.UtcNow)).Should().BeNull();
-    }
-
-    [Fact]
-    public async Task GetActiveScheduleAsync_filters_out_schedule_whose_template_is_missing()
-    {
-        var s = MakeSchedule(Guid.NewGuid(), "deleted-bundle");
-        _repo.GetActiveAsync(Arg.Any<DateTime>()).Returns(s);
-        _registry.Exists("deleted-bundle").Returns(false);
-
-        var result = await _manager.GetActiveScheduleAsync(DateTime.UtcNow);
-
-        result.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task GetActiveScheduleAsync_returns_schedule_when_template_present()
-    {
-        var s = MakeSchedule(Guid.NewGuid(), "vora-velvet");
-        _repo.GetActiveAsync(Arg.Any<DateTime>()).Returns(s);
+        var gone = MakeSchedule(Guid.NewGuid(), "deleted-bundle");
+        var running = MakeSchedule(Guid.NewGuid(), "vora-velvet");
+        _repo.GetActiveAsync(Arg.Any<DateTime>()).Returns([gone, running]);
         _registry.Exists("vora-velvet").Returns(true);
 
-        var result = await _manager.GetActiveScheduleAsync(DateTime.UtcNow);
-
-        result.Should().BeSameAs(s);
+        (await _manager.GetActiveSchedulesAsync(DateTime.UtcNow)).Should().Equal(running);
     }
 
     // ---------- CreateAsync ----------

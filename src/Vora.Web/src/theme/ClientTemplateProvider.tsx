@@ -2,17 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLocation } from 'react-router-dom';
 import type { ThemeManifest } from './types';
 import { applyTheme } from './applyTheme';
-import { completeManifest } from './completeManifest';
-import { voraCinema } from './clientTemplates/voraCinema';
-import { voraNoir } from './clientTemplates/voraNoir';
-import { voraVelvet } from './clientTemplates/voraVelvet';
-import { voraAurora } from './clientTemplates/voraAurora';
+import { BUILT_IN_CLIENT_TEMPLATES, completeCustomTemplate, DEFAULT_CLIENT_TEMPLATE, findBuiltInTemplate } from './builtInClientTemplates';
+import { readSavedTemplate, saveTemplate } from './savedTemplate';
 import { clientTemplateService, type ActiveTemplateVM } from '../api/System/clientTemplateService';
+import { apiBaseUrlForServer } from '../api/client';
 import { useSignalREvent } from '../hooks/useSignalREvent';
 import { StorageKeys } from '../utils/storageKeys';
 import { ClientTemplateContext, type ClientTemplateContextValue } from './useClientTemplate';
-
-const BUILT_IN_CLIENT_TEMPLATES: ThemeManifest[] = [voraCinema, voraNoir, voraVelvet, voraAurora];
 
 const STORAGE_KEY = 'vora_client_template_id';
 const URL_PARAM = 'template';
@@ -31,16 +27,21 @@ function readUrlOverrideTemplateId(): string | null {
 }
 
 function resolveInitialTemplateId(): string {
-    if (typeof window === 'undefined') return voraCinema.id;
+    if (typeof window === 'undefined') return DEFAULT_CLIENT_TEMPLATE.id;
     const fromUrl = readUrlOverrideTemplateId();
     if (fromUrl) return fromUrl;
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) return stored;
-    return voraCinema.id;
+    return DEFAULT_CLIENT_TEMPLATE.id;
 }
 
-function findBuiltIn(id: string): ThemeManifest | undefined {
-    return BUILT_IN_CLIENT_TEMPLATES.find(t => t.id === id);
+const serverKeyOf = (serverId: string | undefined) => apiBaseUrlForServer(serverId);
+
+function resolveInitialManifest(id: string, serverId: string | undefined): ThemeManifest {
+    const saved = findBuiltInTemplate(id) ? null : readSavedTemplate(serverKeyOf(serverId), id);
+    return saved
+        ? completeCustomTemplate(saved.manifest, clientTemplateService.assetsBaseUrl(id, serverId))
+        : findBuiltInTemplate(id) ?? DEFAULT_CLIENT_TEMPLATE;
 }
 
 function extractServerIdFromPath(pathname: string): string | undefined {
@@ -62,9 +63,7 @@ export function ClientTemplateProvider({ children }: ClientTemplateProviderProps
     const onAdminSurface = isAdminSurface(location.pathname);
 
     const [activeId, setActiveId] = useState<string>(resolveInitialTemplateId);
-    const [activeManifest, setActiveManifest] = useState<ThemeManifest>(() => {
-        return findBuiltIn(resolveInitialTemplateId()) ?? voraCinema;
-    });
+    const [activeManifest, setActiveManifest] = useState<ThemeManifest>(() => resolveInitialManifest(resolveInitialTemplateId(), serverId));
     const [activeInfo, setActiveInfo] = useState<ActiveTemplateVM | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [isSwitching, setIsSwitching] = useState<boolean>(false);
@@ -77,15 +76,18 @@ export function ClientTemplateProvider({ children }: ClientTemplateProviderProps
     }, [activeManifest, onAdminSurface]);
 
     const resolveManifest = useCallback(async (id: string, revision?: string | null): Promise<ThemeManifest | null> => {
-        const builtIn = findBuiltIn(id);
+        const builtIn = findBuiltInTemplate(id);
         if (builtIn) return builtIn;
         const cacheKey = `${serverId ?? ''}|${id}|${revision ?? ''}`;
         const cached = revision ? pluginManifestCache.current.get(cacheKey) : undefined;
         if (cached) return cached;
         try {
-            const fetched = await clientTemplateService.getManifest(id, serverId);
-            const parent = (fetched.extends && findBuiltIn(fetched.extends)) || voraCinema;
-            const completed = completeManifest(fetched, parent, clientTemplateService.assetsBaseUrl(id, serverId));
+            const serverKey = serverKeyOf(serverId);
+            const saved = readSavedTemplate(serverKey, id);
+            const isCurrent = saved !== null && saved.revision === revision;
+            const manifest = isCurrent ? saved.manifest : await clientTemplateService.getManifest(id, serverId);
+            if (revision && !isCurrent) saveTemplate(serverKey, { id, revision, manifest });
+            const completed = completeCustomTemplate(manifest, clientTemplateService.assetsBaseUrl(id, serverId));
             if (revision) pluginManifestCache.current.set(cacheKey, completed);
             return completed;
         } catch (err) {

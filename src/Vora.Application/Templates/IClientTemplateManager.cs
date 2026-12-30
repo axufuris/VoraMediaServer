@@ -2,12 +2,14 @@ using Vora.Application.Analysis;
 using Vora.Application.Settings;
 using Vora.Application.Users;
 using Vora.Domain.Entities.Templates;
+using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Templates;
 
 public interface IClientTemplateManager
 {
-    Task<IReadOnlyList<TemplateMetaVM>> GetAllAsync();
+    Task<IReadOnlyList<TemplateMetaVM>> GetAllAsync(Guid? profileId);
+    Task<string?> GetManifestJsonAsync(Guid? profileId, string templateId);
     Task<ActiveTemplateVM> GetActiveAsync(Guid profileId);
     Task<SetActiveTemplateResponse> SetActiveAsync(Guid profileId, string templateId);
     Task<bool> ClearActiveAsync(Guid profileId);
@@ -22,6 +24,7 @@ public class ClientTemplateManager : IClientTemplateManager
 
     private readonly IClientTemplateRegistry _registry;
     private readonly IClientTemplateBundleLoader _bundleLoader;
+    private readonly ITemplateSharingStore _sharing;
     private readonly IClientTemplateScheduleManager _scheduleManager;
     private readonly ISystemSettingsRepository _settingsRepository;
     private readonly IUserRepository _userRepository;
@@ -30,6 +33,7 @@ public class ClientTemplateManager : IClientTemplateManager
     public ClientTemplateManager(
         IClientTemplateRegistry registry,
         IClientTemplateBundleLoader bundleLoader,
+        ITemplateSharingStore sharing,
         IClientTemplateScheduleManager scheduleManager,
         ISystemSettingsRepository settingsRepository,
         IUserRepository userRepository,
@@ -37,21 +41,30 @@ public class ClientTemplateManager : IClientTemplateManager
     {
         _registry = registry;
         _bundleLoader = bundleLoader;
+        _sharing = sharing;
         _scheduleManager = scheduleManager;
         _settingsRepository = settingsRepository;
         _userRepository = userRepository;
         _notifier = notifier;
     }
 
-    public Task<IReadOnlyList<TemplateMetaVM>> GetAllAsync()
-        => Task.FromResult(_registry.GetAll());
+    public async Task<IReadOnlyList<TemplateMetaVM>> GetAllAsync(Guid? profileId)
+    {
+        var canUse = await SharedWithAsync(profileId);
+        return _registry.GetAll().Where(template => canUse(template.Id)).ToList();
+    }
+
+    public async Task<string?> GetManifestJsonAsync(Guid? profileId, string templateId) =>
+        (await SharedWithAsync(profileId))(templateId) ? _registry.GetManifestJson(templateId) : null;
 
     public async Task<ActiveTemplateVM> GetActiveAsync(Guid profileId)
     {
         var profile = await _userRepository.GetProfileByIdAsync(profileId);
+        var canUse = await SharedWithAsync(profile);
         var defaultId = await ResolveDefaultIdAsync();
+        if (!canUse(defaultId)) defaultId = FallbackTemplateId;
 
-        var schedule = await _scheduleManager.GetActiveScheduleAsync(DateTime.UtcNow);
+        var schedule = (await _scheduleManager.GetActiveSchedulesAsync(DateTime.UtcNow)).FirstOrDefault(s => canUse(s.TemplateId));
         if (schedule != null)
         {
             var scheduleVM = ToScheduleVM(schedule);
@@ -59,7 +72,7 @@ public class ClientTemplateManager : IClientTemplateManager
             if (profile != null
                 && profile.ScheduleOverrideScheduleId == schedule.Id
                 && !string.IsNullOrWhiteSpace(profile.ScheduleOverrideTemplateId)
-                && _registry.Exists(profile.ScheduleOverrideTemplateId!))
+                && canUse(profile.ScheduleOverrideTemplateId!))
             {
                 return new ActiveTemplateVM
                 {
@@ -81,7 +94,7 @@ public class ClientTemplateManager : IClientTemplateManager
 
         if (profile != null
             && !string.IsNullOrWhiteSpace(profile.ClientTemplateId)
-            && _registry.Exists(profile.ClientTemplateId!))
+            && canUse(profile.ClientTemplateId!))
         {
             return new ActiveTemplateVM
             {
@@ -106,8 +119,10 @@ public class ClientTemplateManager : IClientTemplateManager
 
         var profile = await _userRepository.GetProfileByIdAsync(profileId)
             ?? throw new InvalidOperationException("Profile not found.");
+        var canUse = await SharedWithAsync(profile);
+        if (!canUse(templateId)) throw new ArgumentException($"Unknown templateId: {templateId}");
 
-        var schedule = await _scheduleManager.GetActiveScheduleAsync(DateTime.UtcNow);
+        var schedule = (await _scheduleManager.GetActiveSchedulesAsync(DateTime.UtcNow)).FirstOrDefault(s => canUse(s.TemplateId));
 
         ActiveTemplateSource source;
         if (schedule != null)
@@ -174,6 +189,17 @@ public class ClientTemplateManager : IClientTemplateManager
         var count = _bundleLoader.Refresh();
         await _notifier.NotifyClientTemplateConfigurationChangedAsync();
         return count;
+    }
+
+    private async Task<Func<string, bool>> SharedWithAsync(Guid? profileId) =>
+        await SharedWithAsync(profileId is { } id ? await _userRepository.GetProfileByIdAsync(id) : null);
+
+    /// <summary>A server admin can use every template, so they can try one before sharing it.</summary>
+    private async Task<Func<string, bool>> SharedWithAsync(UserProfile? profile)
+    {
+        var isAdmin = profile is { IsAdmin: true } && await _userRepository.IsServerAdminProfileAsync(profile.Id);
+        return id => _registry.Exists(id)
+            && (isAdmin || _registry.Get(id) is { IsBuiltIn: true } || _sharing.Get(id).Covers(profile?.UserId ?? Guid.Empty, profile?.Id ?? Guid.Empty));
     }
 
     private string? RevisionOf(string templateId) => _registry.Get(templateId)?.Revision;

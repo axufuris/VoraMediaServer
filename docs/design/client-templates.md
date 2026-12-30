@@ -15,7 +15,37 @@ Plugins can ship both — a single plugin can drop manifests into `Themes/<id>/`
 1. `StorageRoots.Templates`: `StoragePaths__Templates` when set, else `templates/` beside the other data folders (`/app/data/templates` in Docker). Put custom templates here. It is inside the data volume, so a container update keeps them.
 2. `Templates/` in the app folder, for templates placed there before the data folder was read. In Docker an update wipes it.
 
-`POST /api/admin/templates/rescan` reads both again and tells every client.
+`POST /api/admin/templates/rescan` ("Look for new files" on the page) reads both again and tells every client.
+
+Most templates never need a file placed by hand: admins make them under **Admin → Client Templates**, see [The editor](#the-editor).
+
+## The editor
+
+`IClientTemplateEditor` (`Vora.Application/Templates/ClientTemplateEditor.cs`) creates, copies, edits, deletes, shares, imports and exports templates in the data folder. A template in the app folder can be copied, exported and shared, not changed (`AdminTemplateVM.CanEdit`).
+
+- Built-in manifests exist only in the clients, so copying a built-in creates a template with `extends` set to it and no values of its own.
+- Every save runs the checks below first and names the setting that is wrong. A number out of range is stored as the nearest allowed value.
+- A save carries the revision the admin opened. When the template changed since, the server answers 409 and the page offers to load the newer one.
+- A new version is built in a `*.tmp` folder beside the template and swapped in, so a client never reads half of one.
+- `TemplatePicture` turns an upload into a JPEG (or a PNG when it is see-through) of at most 2560 pixels without its camera data, and names it `picture-<guid>`. A save removes uploads the template no longer uses. Assets are anonymous, so the name must not be guessable.
+- An import is a zip as `Export` writes it. It always becomes a new template. File names, count and sizes are limited in `TemplateFiles`.
+
+The pages are `pages/Admin/Templates/SchedulesPage.tsx` (the list) and `TemplateEditorPage.tsx`. Every setting is one entry in `components/Admin/Templates/templateFields.ts`, so **a new `style` field needs a line there**. The preview draws the web client's own components in an iframe that `applyTheme(manifest, root)` themes on its own. Picking one of the four main colours fills in the shades that belong with it (`theme/templateColors.ts`).
+
+## Sharing
+
+`TemplateSharingStore` keeps `sharing.json` in the templates data folder: for each id `{ everyone, accountIds, profileIds }`. An account covers all its profiles.
+
+- A template with no entry was placed by hand and is for everyone. One made, copied or imported on the page starts shared with nobody.
+- An unreadable `sharing.json` hides every custom template from everyone but admins.
+- Admin profiles can use every template, so an admin can try one first.
+- `ClientTemplateManager` enforces it everywhere: the list, the manifest, choosing one, schedules and the default. A schedule whose template is not shared with a profile is skipped for that profile, and a default that is not shared falls back to Vora Cinema.
+
+Templates, their pictures and `sharing.json` are part of a backup (`templates.client-templates`).
+
+## Copies on the clients
+
+The server holds the master. A client keeps the last custom template it used with its revision, separately for each server, shows it at once on the next start and downloads it again only when `ActiveTemplateVM.Revision` is a different one. On the web this is `theme/savedTemplate.ts`.
 
 ## What the server checks
 
@@ -88,7 +118,7 @@ A number outside its range is moved to the nearest allowed value. A wrong type, 
 
 ### Readability warnings
 
-`TemplateReadability` logs a warning when text and its background have a contrast below 3 to 1: main and secondary text, text on the accent, and the button and tab colours above. A warning never rejects a template.
+`TemplateReadability` gives a warning (in the log, and on the admin pages) when text and its background have a contrast below 3 to 1: main and secondary text, text on the accent, and the button and tab colours above. A warning never rejects a template.
 
 ## Backend
 
@@ -125,14 +155,25 @@ The override fields are nullable; null means "use whatever the schedule says". W
 | `PUT` | `/api/admin/templates/schedules/{id}` | admin | update |
 | `DELETE` | `/api/admin/templates/schedules/{id}` | admin | delete |
 | `PUT` | `/api/admin/templates/default` | admin | sets `ServerSetting.DefaultClientTemplateId` |
-| `POST` | `/api/admin/templates/rescan` | admin | rescan plugin templates |
+| `POST` | `/api/admin/templates/rescan` | admin | read the folders again |
+| `GET` | `/api/admin/templates`, `/api/admin/templates/{id}` | admin | `AdminTemplateVM`: the template, its manifest, sharing and warnings |
+| `POST` | `/api/admin/templates/check` | admin | `{ problem, warnings }` for an unsaved manifest |
+| `POST` | `/api/admin/templates` | admin | create from `{ manifest }` |
+| `PUT` | `/api/admin/templates/{id}` | admin | save `{ manifest, revision }`, 409 when the revision is old |
+| `DELETE` | `/api/admin/templates/{id}` | admin | delete with its pictures |
+| `POST` | `/api/admin/templates/{id}/copy` | admin | copy as `{ name }` |
+| `PUT` | `/api/admin/templates/{id}/sharing` | admin | who may use it |
+| `POST` | `/api/admin/templates/{id}/pictures` | admin | upload a picture (form `file`), returns `{ name }` |
+| `GET` | `/api/admin/templates/{id}/export` | admin | zip |
+| `POST` | `/api/admin/templates/import` | admin | zip (form `file`) |
 
 Endpoints stay thin per `docs/backend-conventions.md`. All logic lives in `Vora.Application/Templates/`:
 
 - `IClientTemplateRegistry` — aggregates built-in + plugin templates.
 - `IClientTemplateBundleLoader` — same `manifest.json` validation as `ThemeBundleLoader`.
 - `IClientTemplateManager` — `GetActiveAsync(profileId)`, `SetActiveAsync(profileId, templateId)`, `ClearActiveAsync(profileId)`.
-- `IClientTemplateScheduleManager` — schedule CRUD + `GetActiveScheduleAsync(now)`.
+- `IClientTemplateScheduleManager` — schedule CRUD + `GetActiveSchedulesAsync(now)`, strongest first.
+- `IClientTemplateEditor` and `ITemplateSharingStore` — see [The editor](#the-editor) and [Sharing](#sharing).
 
 ### Resolution algorithm
 
@@ -140,17 +181,17 @@ Single function: `IClientTemplateManager.GetActiveAsync(profileId)`.
 
 ```
 now = UtcNow
-schedule = scheduleManager.GetActiveScheduleAsync(now)
+schedule = first of scheduleManager.GetActiveSchedulesAsync(now) whose template the profile may use
 
 if schedule != null:
     if userProfile.ScheduleOverrideScheduleId == schedule.Id and userProfile.ScheduleOverrideTemplateId != null:
         return (templateId: userProfile.ScheduleOverrideTemplateId, source: 'override', schedule)
     return (templateId: schedule.TemplateId, source: 'schedule', schedule)
 
-if userProfile.ClientTemplateId != null:
+if userProfile.ClientTemplateId != null and the profile may use it:
     return (templateId: userProfile.ClientTemplateId, source: 'profile')
 
-return (templateId: serverSettings.DefaultClientTemplateId, source: 'default')
+return (templateId: serverSettings.DefaultClientTemplateId if the profile may use it, else 'vora-cinema', source: 'default')
 ```
 
 Notes:
@@ -163,7 +204,7 @@ Notes:
 When a profile chooses a template via `PUT /api/templates/active`:
 
 ```
-schedule = scheduleManager.GetActiveScheduleAsync(now)
+schedule = first of scheduleManager.GetActiveSchedulesAsync(now) whose template the profile may use
 
 if schedule != null and chosenTemplateId != schedule.TemplateId:
     // user is overriding the scheduled template
@@ -196,7 +237,7 @@ DialogProvider → PlayerProvider → BrowserRouter → ThemeProvider → Client
 
 Lifecycle:
 
-1. First-paint: read `vora_client_template_id` from localStorage. Apply if a built-in manifest matches. Otherwise apply the cinema default.
+1. First-paint: read `vora_client_template_id` from localStorage. Apply the built-in one, or the saved copy of a custom one. Otherwise apply the cinema default.
 2. After mount: `GET /api/templates/active`. If different from first-paint, fetch the manifest (built-ins inline, plugins via `/api/templates/{id}/manifest`), apply, write localStorage.
 3. Render an active-schedule banner ribbon at the top of every client page when `source === 'schedule'` (component: `Client/Primitives/ScheduledTemplateBanner`).
 4. `setActive(id)` is async, optimistic, with revert on backend failure — exactly the admin pattern.

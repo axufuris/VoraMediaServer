@@ -7,7 +7,8 @@ public interface IClientTemplateScheduleManager
 {
     Task<List<TemplateScheduleVM>> GetAllAsync();
     Task<TemplateScheduleVM?> GetByIdAsync(Guid id);
-    Task<ClientTemplateSchedule?> GetActiveScheduleAsync(DateTime nowUtc);
+    /// <summary>The schedules running now, the one that wins first. A profile gets the first whose template is shared with it.</summary>
+    Task<IReadOnlyList<ClientTemplateSchedule>> GetActiveSchedulesAsync(DateTime nowUtc);
     Task<TemplateScheduleVM> CreateAsync(CreateTemplateScheduleRequest request);
     Task<TemplateScheduleVM?> UpdateAsync(Guid id, UpdateTemplateScheduleRequest request);
     Task<bool> DeleteAsync(Guid id);
@@ -41,13 +42,8 @@ public class ClientTemplateScheduleManager : IClientTemplateScheduleManager
         return entity == null ? null : ToVM(entity);
     }
 
-    public async Task<ClientTemplateSchedule?> GetActiveScheduleAsync(DateTime nowUtc)
-    {
-        var candidate = await _repository.GetActiveAsync(nowUtc);
-        if (candidate == null) return null;
-        if (!_registry.Exists(candidate.TemplateId)) return null;
-        return candidate;
-    }
+    public async Task<IReadOnlyList<ClientTemplateSchedule>> GetActiveSchedulesAsync(DateTime nowUtc) =>
+        (await _repository.GetActiveAsync(nowUtc)).Where(schedule => _registry.Exists(schedule.TemplateId)).ToList();
 
     public async Task<TemplateScheduleVM> CreateAsync(CreateTemplateScheduleRequest request)
     {

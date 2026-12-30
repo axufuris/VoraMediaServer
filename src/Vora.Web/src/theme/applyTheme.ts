@@ -138,8 +138,7 @@ function persistPrePaintCache(manifest: ThemeManifest): void {
     }
 }
 
-export function applyTheme(manifest: ThemeManifest): void {
-    const root = document.documentElement;
+export function applyTheme(manifest: ThemeManifest, root: HTMLElement = document.documentElement): void {
 
     // ===== Colors =====
     const c = manifest.tokens.colors;
@@ -159,7 +158,7 @@ export function applyTheme(manifest: ThemeManifest): void {
     setVar(root, 'text-disabled', c.textDisabled);
     setVar(root, 'text-inverse', c.textInverse);
 
-    persistPrePaintCache(manifest);
+    if (root === document.documentElement) persistPrePaintCache(manifest);
 
     setVar(root, 'accent-500', c.accent500);
     setVar(root, 'accent-hover', c.accentHover);

@@ -174,6 +174,7 @@ public static class WebApplicationExtensions
         app.MapSyncEndpoints();
         app.MapTaskEndpoints();
         app.MapTemplateEndpoints();
+        app.MapAdminTemplateEndpoints();
         app.MapThemeEndpoints();
         app.MapSystemEndpoints();
         app.MapTimeshiftEndpoints();

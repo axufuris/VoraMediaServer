@@ -7,10 +7,12 @@ public static partial class TemplateManifestValidator
 {
     private static readonly string[] OptionalTokenGroups = ["typography", "radii", "shadows", "motion", "layout", "misc"];
 
+    public static bool IsValidId(string id) => IdPattern().IsMatch(id);
+
     public static string? FindProblem(JsonElement manifest, IReadOnlySet<string> builtInIds)
     {
         var id = manifest.GetProperty("id").GetString()!;
-        if (!IdPattern().IsMatch(id)) return $"id '{id}' may only use letters, numbers, dots, dashes and underscores, at most 64 of them";
+        if (!IsValidId(id)) return $"id '{id}' may only use letters, numbers, dots, dashes and underscores, at most 64 of them";
 
         if (manifest.TryGetProperty("extends", out var parent) && parent.ValueKind != JsonValueKind.Null
             && (parent.ValueKind != JsonValueKind.String || !builtInIds.Contains(parent.GetString()!)))

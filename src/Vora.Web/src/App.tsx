@@ -46,6 +46,7 @@ const AdminProfileClientSettingsPage = lazyPage(() => import('./pages/Admin/Prof
 const AdminDashboardPage = lazyPage(() => import('./pages/Admin/DashboardPage'));
 const AdminAppearancePage = lazyPage(() => import('./pages/Admin/AppearancePage'));
 const AdminTemplateSchedulesPage = lazyPage(() => import('./pages/Admin/Templates/SchedulesPage'));
+const AdminTemplateEditorPage = lazyPage(() => import('./pages/Admin/Templates/TemplateEditorPage'));
 const AdminHistoryPage = lazyPage(() => import('./pages/Admin/HistoryPage'));
 const ProfileHistoryPage = lazyPage(() => import('./pages/Client/ProfileHistoryPage'));
 const ClientPlaylistsPage = lazyPage(() => import('./pages/Client/Playlists/PlaylistsPage'));
@@ -280,6 +281,7 @@ export default function App() {
                         <Route path="music-history" element={<AdminMusicHistoryPage />} />
                         <Route path="appearance" element={<AdminAppearancePage />} />
                         <Route path="client-templates" element={<AdminTemplateSchedulesPage />} />
+                        <Route path="client-templates/:templateId" element={<AdminTemplateEditorPage />} />
                         <Route path="logs" element={<AdminLogsPage />} />
                         <Route path="backups" element={<AdminBackupsPage />} />
                         <Route path="setup" element={<AdminSetupGuidePage />} />
@@ -319,6 +321,7 @@ export default function App() {
                         <Route path="music-history" element={<AdminMusicHistoryPage />} />
                             <Route path="appearance" element={<AdminAppearancePage />} />
                             <Route path="client-templates" element={<AdminTemplateSchedulesPage />} />
+                            <Route path="client-templates/:templateId" element={<AdminTemplateEditorPage />} />
                             <Route path="logs" element={<AdminLogsPage />} />
                             <Route path="backups" element={<AdminBackupsPage />} />
                             <Route path="setup" element={<AdminSetupGuidePage />} />
