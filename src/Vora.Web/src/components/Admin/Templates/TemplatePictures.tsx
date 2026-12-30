@@ -5,6 +5,7 @@ import { ColorInput } from './TemplateFieldControl';
 import { PICTURE_SLOTS, type PictureSlot } from './templateFields';
 import { CROP_SCREENS, POSITION_LABELS, positionsThatMatter, visiblePart } from './pictureCrop';
 import { sanitizeImageUrl } from '../../../theme/applyTheme';
+import { safeImageUrl } from '../../../utils/safeUrl';
 
 interface TemplatePicturesProps {
     draft: PartialThemeManifest;
@@ -68,7 +69,7 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
     const id = useId();
     const [isUploading, setIsUploading] = useState(false);
     const [shape, setShape] = useState<{ src: string; aspect: number } | null>(null);
-    const src = picture?.image ? sanitizeImageUrl(picture.image, complete.assetsBaseUrl) : null;
+    const src = picture?.image ? safeImageUrl(sanitizeImageUrl(picture.image, complete.assetsBaseUrl)) : undefined;
     const aspect = shape?.src === src ? shape?.aspect ?? null : null;
     const position = picture?.position ?? 'center';
     const isWhole = picture?.size === 'contain';
