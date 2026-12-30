@@ -21,7 +21,7 @@ public class ClientTemplateAssetService : IClientTemplateAssetService
         var bundle = _bundles.Get(templateId);
         if (bundle == null) return null;
 
-        var trimmed = assetPath.TrimStart('/', '\\');
+        var trimmed = TemplatePictureAddress.WithoutVersion(assetPath.TrimStart('/', '\\'));
 
         var assetsRoot = Path.GetFullPath(Path.Combine(bundle.BundlePath, "assets"));
         var combined = Path.GetFullPath(Path.Combine(assetsRoot, trimmed));

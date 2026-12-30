@@ -19,7 +19,8 @@ public static class TemplatePicture
         fileName.StartsWith(NamePrefix, StringComparison.Ordinal) && !manifestJson.Contains(fileName, StringComparison.Ordinal);
 
     private const long MaxPixels = 80_000_000;
-    private static readonly Size Largest = new(2560, 2560);
+    public const int LongestSide = 2560;
+    private static readonly Size Largest = new(LongestSide, LongestSide);
 
     public static (byte[] Content, string Extension) Prepare(byte[] upload)
     {

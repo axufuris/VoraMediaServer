@@ -745,6 +745,13 @@ public static class ServiceRegistrationExtensions
             ActivatorUtilities.CreateInstance<ClientTemplateEditor>(sp,
                 StorageRoots.Templates(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value)));
         services.AddSingleton<IClientTemplateAssetService, ClientTemplateAssetService>();
+        services.AddSingleton<ITemplatePictureCopies>(sp =>
+            new TemplatePictureCopies(
+                Path.Combine(
+                    StorageRoots.CustomArtwork(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
+                    Vora.Application.Maintenance.AppStorageFolders.ImageCacheFolderName, "templates"),
+                sp.GetRequiredService<IClientTemplateBundleLoader>(),
+                sp.GetRequiredService<ILogger<TemplatePictureCopies>>()));
         services.AddSingleton<IClientTemplateRegistry, ClientTemplateRegistry>();
         services.AddScoped<IClientTemplateScheduleManager, ClientTemplateScheduleManager>();
         services.AddScoped<IClientTemplateManager, ClientTemplateManager>();

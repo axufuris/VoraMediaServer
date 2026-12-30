@@ -138,10 +138,15 @@ public static class TemplateEndpoints
         return Results.Content(json, contentType: "application/json");
     }
 
-    private static IResult GetAssetAsync(string templateId, string assetPath, IClientTemplateAssetService assetService)
+    private static async Task<IResult> GetAssetAsync(
+        HttpContext httpContext, string templateId, string assetPath, IClientTemplateAssetService assetService, ITemplatePictureCopies copies)
     {
         var absolutePath = assetService.ResolveAssetPath(templateId, assetPath);
         if (absolutePath == null) return Results.NotFound();
+
+        absolutePath = await copies.GetAsync(templateId, absolutePath);
+        httpContext.Response.Headers.CacheControl =
+            TemplatePictureAddress.HasVersion(assetPath) ? WebClientFileCaching.HashedAsset : WebClientFileCaching.AppShell;
 
         if (!ContentTypeProvider.TryGetContentType(absolutePath, out var contentType))
         {

@@ -48,6 +48,13 @@ Templates, their pictures and `sharing.json` are part of a backup (`templates.cl
 
 The server holds the master. A client keeps the last custom template it used with its revision, separately for each server, shows it at once on the next start and downloads it again only when `ActiveTemplateVM.Revision` is a different one. On the web this is `theme/savedTemplate.ts`.
 
+### Pictures
+
+- An upload in the editor is saved at most 2560 on its longest side (`TemplatePicture`).
+- A picture from an imported template, or one put in the folder by hand, keeps its file as it is. When it is larger than 2560 or 3 MB, `TemplatePictureCopies` makes a smaller copy the first time an app asks for it, in `imagecache/templates`, and sends that one from then on.
+- The manifest an app downloads names a picture as `v-<version>/snow.jpg`. The version comes from the file's size and date, so a replaced picture has a new address, and the server lets the apps keep a versioned one for a year. Without a version the server asks them to check first. The editor and an export use the plain name.
+- A picture replaced in the folder counts once the server has read the folder again: at the start, or when an admin opens Client Templates.
+
 ## What the server checks
 
 `TemplateManifestValidator` rejects a manifest, with the reason in the log, when: the id has anything but letters, numbers, dots, dashes and underscores; `extends` is not a built-in client template; `tokens.colors` is missing; a `colors` or `misc` value is not `#hex`, `rgb(r, g, b)` or `rgba(r, g, b, a)` (the forms every client can read); a `radii` value is not `0`, `px` or `rem`; any token is not text; or `backgrounds` or `style` holds something a client cannot use (below).
