@@ -3,13 +3,13 @@ namespace Vora.Application.Templates;
 public class ClientTemplateScheduleWatch
 {
     private bool _started;
-    private Guid? _activeScheduleId;
+    private IReadOnlyList<Guid> _active = [];
 
-    public bool Changed(Guid? activeScheduleId)
+    public bool Changed(IReadOnlyList<Guid> active)
     {
-        var changed = _started && _activeScheduleId != activeScheduleId;
+        var changed = _started && !_active.SequenceEqual(active);
         _started = true;
-        _activeScheduleId = activeScheduleId;
+        _active = active;
         return changed;
     }
 }

@@ -91,9 +91,9 @@ public static class TemplateEndpoints
         return Results.Ok(active);
     }
 
-    private static async Task<IResult> GetAllAsync(IClientTemplateManager manager)
+    private static async Task<IResult> GetAllAsync(HttpContext httpContext, IClientTemplateManager manager)
     {
-        var list = await manager.GetAllAsync();
+        var list = await manager.GetAllAsync(httpContext.User.GetProfileId());
         return Results.Ok(list);
     }
 
@@ -132,9 +132,9 @@ public static class TemplateEndpoints
         return Results.NoContent();
     }
 
-    private static IResult GetManifestAsync(string templateId, IClientTemplateRegistry registry)
+    private static async Task<IResult> GetManifestAsync(HttpContext httpContext, string templateId, IClientTemplateManager manager)
     {
-        var json = registry.GetManifestJson(templateId);
+        var json = await manager.GetManifestJsonAsync(httpContext.User.GetProfileId(), templateId);
         if (json == null)
         {
             return Results.NotFound(new { message = $"No server-side manifest for template: {templateId}" });

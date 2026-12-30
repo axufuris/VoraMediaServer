@@ -1,0 +1,79 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DialogProvider } from '../../../dialogs';
+import { clientTemplateService, type AdminTemplateVM } from '../../../api/System/clientTemplateService';
+import AdminTemplateEditorPage from './TemplateEditorPage';
+
+const beach = (revision: string): AdminTemplateVM => ({
+    template: { id: 'beach', name: 'Beach', version: '1.0.0', isBuiltIn: false, revision },
+    canEdit: true,
+    sharing: { everyone: false, accountIds: [], profileIds: [] },
+    warnings: [],
+    manifest: { id: 'beach', name: 'Beach', version: '1.0.0', extends: 'vora-noir', tokens: { colors: {} } },
+});
+
+function open() {
+    render(
+        <DialogProvider>
+            <MemoryRouter initialEntries={['/admin/client-templates/beach']}>
+                <Routes>
+                    <Route path="/admin/client-templates/:templateId" element={<AdminTemplateEditorPage />} />
+                    <Route path="/admin/client-templates" element={<p>The list</p>} />
+                </Routes>
+            </MemoryRouter>
+        </DialogProvider>,
+    );
+}
+
+describe('AdminTemplateEditorPage', () => {
+    beforeEach(() => {
+        vi.restoreAllMocks();
+        vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+        vi.spyOn(clientTemplateService, 'getAdminTemplate').mockResolvedValue(beach('1'));
+        vi.spyOn(clientTemplateService, 'check').mockResolvedValue({ problem: null, warnings: ['Hard to read'] });
+    });
+
+    it('saves only what was changed, with the revision it was opened at', async () => {
+        const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
+        open();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Buttons and tabs' }));
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+
+        fireEvent.change(screen.getByLabelText('Shape'), { target: { value: '2' } });
+        expect(screen.queryAllByLabelText('Corner size')).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(update).toHaveBeenCalledWith('beach', { ...beach('1').manifest, style: { buttons: { shape: 'pill' } } }, '1', undefined));
+    });
+
+    it('fills in the shades that go with a main color', async () => {
+        const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
+        open();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Colors' }));
+        fireEvent.change(screen.getByLabelText('Accent: pick a color'), { target: { value: '#ffe08a' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(update).toHaveBeenCalled());
+        expect(update.mock.calls[0][1].tokens.colors).toMatchObject({ accent500: '#ffe08a', accentContrast: '#111111' });
+    });
+
+    it('shows what the server warns about', async () => {
+        open();
+        expect(await screen.findByText('Hard to read')).toBeTruthy();
+    });
+
+    it('asks before leaving with changes, and before loading a newer save over them', async () => {
+        vi.spyOn(clientTemplateService, 'update').mockRejectedValue({ response: { status: 409, data: { message: 'changed' } } });
+        open();
+        fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Shore' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Keep mine open' }));
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep mine open' })).toBeNull());
+        expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Shore');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
+        expect(await screen.findByText('The list')).toBeTruthy();
+    });
+});

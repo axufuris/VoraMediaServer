@@ -345,6 +345,7 @@ public static class ServiceRegistrationExtensions
             new Vora.Infrastructure.Backups.Sections.DataProtectionKeysBackupSection(
                 sp.GetRequiredService<Vora.Infrastructure.Backups.Sections.DataProtectionKeysBackupOptions>()));
 
+        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ClientTemplatesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ClientTemplateSchedulesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.EmailTemplatesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.OverlayTemplatesBackupSection>();
@@ -736,6 +737,13 @@ public static class ServiceRegistrationExtensions
                     Path.Combine(AppContext.BaseDirectory, "Templates")
                 ],
                 sp.GetRequiredService<ILogger<ClientTemplateBundleLoader>>()));
+        services.AddSingleton<ITemplateSharingStore>(sp =>
+            new TemplateSharingStore(
+                StorageRoots.Templates(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
+                sp.GetRequiredService<ILogger<TemplateSharingStore>>()));
+        services.AddScoped<IClientTemplateEditor>(sp =>
+            ActivatorUtilities.CreateInstance<ClientTemplateEditor>(sp,
+                StorageRoots.Templates(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value)));
         services.AddSingleton<IClientTemplateAssetService, ClientTemplateAssetService>();
         services.AddSingleton<IClientTemplateRegistry, ClientTemplateRegistry>();
         services.AddScoped<IClientTemplateScheduleManager, ClientTemplateScheduleManager>();

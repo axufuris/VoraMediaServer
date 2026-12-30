@@ -12,6 +12,7 @@ public class ClientTemplateManagerTests
 {
     private readonly IClientTemplateRegistry _registry;
     private readonly IClientTemplateBundleLoader _bundles;
+    private readonly ITemplateSharingStore _sharing = Substitute.For<ITemplateSharingStore>();
     private readonly IClientTemplateScheduleManager _schedules;
     private readonly ISystemSettingsRepository _settings;
     private readonly IUserRepository _users;
@@ -31,7 +32,9 @@ public class ClientTemplateManagerTests
         _registry.Exists("vora-cinema").Returns(true);
         _settings.GetSettingsAsync().Returns(new ServerSetting { DefaultClientTemplateId = "vora-cinema" });
 
-        _manager = new ClientTemplateManager(_registry, _bundles, _schedules, _settings, _users, _notifier);
+        _sharing.Get(Arg.Any<string>()).Returns(TemplateSharing.WithEveryone);
+
+        _manager = new ClientTemplateManager(_registry, _bundles, _sharing, _schedules, _settings, _users, _notifier);
     }
 
     private static UserProfile MakeProfile(
@@ -69,7 +72,7 @@ public class ClientTemplateManagerTests
     {
         var profileId = Guid.NewGuid();
         _users.GetProfileByIdAsync(profileId).Returns(MakeProfile(profileId));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns((ClientTemplateSchedule?)null);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -83,7 +86,7 @@ public class ClientTemplateManagerTests
     {
         var profileId = Guid.NewGuid();
         _users.GetProfileByIdAsync(profileId).Returns(MakeProfile(profileId));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns((ClientTemplateSchedule?)null);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
         _settings.GetSettingsAsync().Returns(new ServerSetting { DefaultClientTemplateId = "unknown-template" });
         _registry.Exists("unknown-template").Returns(false);
 
@@ -99,7 +102,7 @@ public class ClientTemplateManagerTests
         var profileId = Guid.NewGuid();
         _registry.Exists("vora-noir").Returns(true);
         _users.GetProfileByIdAsync(profileId).Returns(MakeProfile(profileId, clientTemplateId: "vora-noir"));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns((ClientTemplateSchedule?)null);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -113,7 +116,7 @@ public class ClientTemplateManagerTests
         var profileId = Guid.NewGuid();
         _registry.Exists("missing-id").Returns(false);
         _users.GetProfileByIdAsync(profileId).Returns(MakeProfile(profileId, clientTemplateId: "missing-id"));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns((ClientTemplateSchedule?)null);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -128,7 +131,7 @@ public class ClientTemplateManagerTests
         var schedule = MakeSchedule("vora-velvet");
         _registry.Exists("vora-velvet").Returns(true);
         _users.GetProfileByIdAsync(profileId).Returns(MakeProfile(profileId, clientTemplateId: "vora-noir"));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns(schedule);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([schedule]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -150,7 +153,7 @@ public class ClientTemplateManagerTests
             profileId,
             scheduleOverrideTemplateId: "vora-aurora",
             scheduleOverrideScheduleId: schedule.Id));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns(schedule);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([schedule]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -173,7 +176,7 @@ public class ClientTemplateManagerTests
             profileId,
             scheduleOverrideTemplateId: "vora-aurora",
             scheduleOverrideScheduleId: oldScheduleId));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns(currentSchedule);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([currentSchedule]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -193,7 +196,7 @@ public class ClientTemplateManagerTests
             profileId,
             scheduleOverrideTemplateId: "missing-template",
             scheduleOverrideScheduleId: schedule.Id));
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns(schedule);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([schedule]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -206,7 +209,7 @@ public class ClientTemplateManagerTests
     {
         var profileId = Guid.NewGuid();
         _users.GetProfileByIdAsync(profileId).Returns((UserProfile?)null);
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns((ClientTemplateSchedule?)null);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -221,7 +224,7 @@ public class ClientTemplateManagerTests
         var schedule = MakeSchedule("vora-velvet");
         _registry.Exists("vora-velvet").Returns(true);
         _users.GetProfileByIdAsync(profileId).Returns((UserProfile?)null);
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns(schedule);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([schedule]);
 
         var result = await _manager.GetActiveAsync(profileId);
 
@@ -266,7 +269,7 @@ public class ClientTemplateManagerTests
         var profile = MakeProfile(profileId);
         _registry.Exists("vora-noir").Returns(true);
         _users.GetProfileByIdAsync(profileId).Returns(profile);
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns((ClientTemplateSchedule?)null);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
 
         var response = await _manager.SetActiveAsync(profileId, "vora-noir");
 
@@ -282,10 +285,11 @@ public class ClientTemplateManagerTests
     {
         var profileId = Guid.NewGuid();
         var profile = MakeProfile(profileId);
+        _registry.Exists("vora-velvet").Returns(true);
         var schedule = MakeSchedule("vora-velvet");
         _registry.Exists("vora-aurora").Returns(true);
         _users.GetProfileByIdAsync(profileId).Returns(profile);
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns(schedule);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([schedule]);
 
         var response = await _manager.SetActiveAsync(profileId, "vora-aurora");
 
@@ -305,7 +309,7 @@ public class ClientTemplateManagerTests
             scheduleOverrideScheduleId: schedule.Id);
         _registry.Exists("vora-velvet").Returns(true);
         _users.GetProfileByIdAsync(profileId).Returns(profile);
-        _schedules.GetActiveScheduleAsync(Arg.Any<DateTime>()).Returns(schedule);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([schedule]);
 
         var response = await _manager.SetActiveAsync(profileId, "vora-velvet");
 
@@ -396,5 +400,71 @@ public class ClientTemplateManagerTests
         (await _manager.RescanBundlesAsync()).Should().Be(2);
 
         await _notifier.Received(1).NotifyClientTemplateConfigurationChangedAsync();
+    }
+
+    // ---------- Sharing ----------
+
+    private void OnlyShare(string templateId, TemplateSharing sharing)
+    {
+        _registry.Exists(templateId).Returns(true);
+        _registry.GetManifestJson(templateId).Returns("{}");
+        _sharing.Get(templateId).Returns(sharing);
+    }
+
+    [Fact]
+    public async Task A_template_is_offered_only_to_the_accounts_and_profiles_it_is_shared_with()
+    {
+        var (chosen, sibling, stranger) = (MakeProfile(Guid.NewGuid()), MakeProfile(Guid.NewGuid()), MakeProfile(Guid.NewGuid()));
+        foreach (var profile in new[] { chosen, sibling, stranger }) _users.GetProfileByIdAsync(profile.Id).Returns(profile);
+        OnlyShare("snow", new TemplateSharing { ProfileIds = [chosen.Id], AccountIds = [sibling.UserId] });
+        _registry.GetAll().Returns([new TemplateMetaVM { Id = "snow" }]);
+
+        (await _manager.GetAllAsync(chosen.Id)).Should().ContainSingle();
+        (await _manager.GetAllAsync(sibling.Id)).Should().ContainSingle();
+        (await _manager.GetAllAsync(stranger.Id)).Should().BeEmpty();
+        (await _manager.GetAllAsync(null)).Should().BeEmpty();
+        (await _manager.GetManifestJsonAsync(chosen.Id, "snow")).Should().NotBeNull();
+        (await _manager.GetManifestJsonAsync(stranger.Id, "snow")).Should().BeNull();
+        await _manager.Awaiting(m => m.SetActiveAsync(stranger.Id, "snow")).Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Fact]
+    public async Task A_server_admin_can_use_a_template_before_sharing_it()
+    {
+        var admin = MakeProfile(Guid.NewGuid(), clientTemplateId: "snow");
+        admin.IsAdmin = true;
+        _users.GetProfileByIdAsync(admin.Id).Returns(admin);
+        _users.IsServerAdminProfileAsync(admin.Id).Returns(true);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
+        OnlyShare("snow", TemplateSharing.WithNobody);
+
+        (await _manager.GetActiveAsync(admin.Id)).TemplateId.Should().Be("snow");
+    }
+
+    [Fact]
+    public async Task A_profile_keeps_its_choice_only_while_the_template_is_shared_with_it()
+    {
+        var profile = MakeProfile(Guid.NewGuid(), clientTemplateId: "snow");
+        _users.GetProfileByIdAsync(profile.Id).Returns(profile);
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([]);
+        _settings.GetSettingsAsync().Returns(new ServerSetting { DefaultClientTemplateId = "autumn" });
+        OnlyShare("snow", TemplateSharing.WithNobody);
+        OnlyShare("autumn", TemplateSharing.WithNobody);
+
+        (await _manager.GetActiveAsync(profile.Id)).TemplateId.Should().Be("vora-cinema");
+    }
+
+    [Fact]
+    public async Task A_schedule_reaches_the_profiles_its_template_is_shared_with_and_the_next_one_the_rest()
+    {
+        var (family, guest) = (MakeProfile(Guid.NewGuid()), MakeProfile(Guid.NewGuid()));
+        _users.GetProfileByIdAsync(family.Id).Returns(family);
+        _users.GetProfileByIdAsync(guest.Id).Returns(guest);
+        _registry.Exists("vora-velvet").Returns(true);
+        OnlyShare("birthday", new TemplateSharing { ProfileIds = [family.Id] });
+        _schedules.GetActiveSchedulesAsync(Arg.Any<DateTime>()).Returns([MakeSchedule("birthday"), MakeSchedule("vora-velvet")]);
+
+        (await _manager.GetActiveAsync(family.Id)).TemplateId.Should().Be("birthday");
+        (await _manager.GetActiveAsync(guest.Id)).TemplateId.Should().Be("vora-velvet");
     }
 }

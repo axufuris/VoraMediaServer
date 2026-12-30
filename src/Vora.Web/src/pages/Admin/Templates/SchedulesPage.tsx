@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
     clientTemplateService,
-    type TemplateMetaVM,
+    templateErrorMessage,
+    type AdminTemplateVM,
     type TemplateScheduleVM,
     type CreateTemplateScheduleRequest,
 } from '../../../api/System/clientTemplateService';
 import { useDialog } from '../../../dialogs';
-import { useClientTemplate } from '../../../theme/useClientTemplate';
-import type { ThemeManifest } from '../../../theme/types';
+import { BUILT_IN_CLIENT_TEMPLATES } from '../../../theme/builtInClientTemplates';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
+import TemplateCard from '../../../components/Admin/Templates/TemplateCard';
+import TemplateSharingDialog from '../../../components/Admin/Templates/TemplateSharingDialog';
+import { sharingSummary } from '../../../components/Admin/Templates/templateSharing';
+import { saveFile } from '../../../components/Admin/Integrations/integrations';
+import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { Modal } from '../../../components/Common/Modal';
 
 interface ScheduleFormState {
@@ -22,120 +27,6 @@ interface ScheduleFormState {
     endsAtLocal: string;
     priority: number;
     enabled: boolean;
-}
-
-interface TemplateSwatch {
-    canvas: string;
-    surface: string;
-    raised: string;
-    accent: string;
-    accentText: string;
-    text: string;
-    textMuted: string;
-    border: string;
-}
-
-const swatchOf = ({ tokens: { colors } }: ThemeManifest): TemplateSwatch => ({
-    canvas: colors.bgCanvas,
-    surface: colors.bgSurface,
-    raised: colors.bgRaised,
-    accent: colors.accent500,
-    accentText: colors.accentText,
-    text: colors.textPrimary,
-    textMuted: colors.textMuted,
-    border: colors.borderSubtle,
-});
-
-const PLACEHOLDER_SWATCH: TemplateSwatch = {
-    canvas: 'var(--vora-bg-sunken)',
-    surface: 'var(--vora-bg-surface)',
-    raised: 'var(--vora-bg-raised)',
-    accent: 'var(--vora-border-strong)',
-    accentText: 'var(--vora-text-disabled)',
-    text: 'var(--vora-text-muted)',
-    textMuted: 'var(--vora-text-disabled)',
-    border: 'var(--vora-border-subtle)',
-};
-
-function TemplatePreview({ template }: { template: TemplateMetaVM }) {
-    const { builtInTemplates } = useClientTemplate();
-
-    if (template.preview) {
-        return (
-            <div className="h-32 overflow-hidden" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>
-                <img src={template.preview} alt={`${template.name} preview`} className="h-full w-full object-cover" />
-            </div>
-        );
-    }
-
-    const builtIn = builtInTemplates.find(t => t.id === template.id);
-    const s = builtIn ? swatchOf(builtIn) : PLACEHOLDER_SWATCH;
-    return (
-        <div
-            className="relative h-32 overflow-hidden"
-            style={{ background: s.canvas, borderBottom: '1px solid var(--vora-border-subtle)' }}
-            aria-label={`${template.name} preview`}
-        >
-            <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 26, background: s.surface, borderRight: `1px solid ${s.border}` }} />
-            <div style={{ position: 'absolute', left: 5, top: 8, height: 5, width: 16, borderRadius: 1.5, background: s.accent }} />
-            <div style={{ position: 'absolute', left: 5, top: 18, height: 3, width: 12, borderRadius: 1, background: s.textMuted, opacity: 0.55 }} />
-            <div style={{ position: 'absolute', left: 5, top: 26, height: 3, width: 14, borderRadius: 1, background: s.textMuted, opacity: 0.55 }} />
-            <div style={{ position: 'absolute', left: 5, top: 34, height: 3, width: 10, borderRadius: 1, background: s.textMuted, opacity: 0.4 }} />
-
-            <div style={{ position: 'absolute', left: 36, top: 10, height: 5, width: 70, borderRadius: 1.5, background: s.text, opacity: 0.95 }} />
-            <div style={{ position: 'absolute', left: 36, top: 20, height: 3, width: 110, borderRadius: 1, background: s.textMuted, opacity: 0.6 }} />
-
-            <div
-                style={{
-                    position: 'absolute',
-                    left: 36,
-                    right: 12,
-                    top: 32,
-                    height: 76,
-                    borderRadius: 6,
-                    background: s.surface,
-                    border: `1px solid ${s.border}`,
-                    overflow: 'hidden',
-                }}
-            >
-                <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(120deg, ${s.raised} 0%, ${s.surface} 100%)` }} />
-                <div style={{ position: 'absolute', left: 8, top: 10, height: 4, width: 50, borderRadius: 1, background: s.text, opacity: 0.9 }} />
-                <div style={{ position: 'absolute', left: 8, top: 18, height: 3, width: 36, borderRadius: 1, background: s.textMuted, opacity: 0.6 }} />
-
-                <div
-                    style={{
-                        position: 'absolute',
-                        left: 8,
-                        bottom: 8,
-                        height: 18,
-                        width: 44,
-                        borderRadius: 4,
-                        background: s.accent,
-                        display: 'flex',
-                        alignItems: 'center',
-                        paddingLeft: 8,
-                    }}
-                >
-                    <div style={{ width: 0, height: 0, borderLeft: `6px solid ${s.text}`, borderTop: '4px solid transparent', borderBottom: '4px solid transparent' }} />
-                    <div style={{ marginLeft: 6, height: 3, width: 20, borderRadius: 1, background: s.text, opacity: 0.9 }} />
-                </div>
-                <div
-                    style={{
-                        position: 'absolute',
-                        left: 58,
-                        bottom: 8,
-                        height: 18,
-                        width: 44,
-                        borderRadius: 4,
-                        border: `1px solid ${s.border}`,
-                        background: 'transparent',
-                    }}
-                />
-
-                <div style={{ position: 'absolute', right: 10, top: 10, height: 26, width: 22, borderRadius: 3, background: s.raised, border: `1px solid ${s.border}` }} />
-            </div>
-        </div>
-    );
 }
 
 function emptyForm(defaultTemplateId: string): ScheduleFormState {
@@ -174,13 +65,16 @@ function bucket(s: TemplateScheduleVM, now: Date): 'active' | 'upcoming' | 'past
 
 export default function AdminTemplateSchedulesPage() {
     const dialog = useDialog();
+    const navigate = useNavigate();
     const { serverId } = useParams<{ serverId?: string }>();
 
-    const [templates, setTemplates] = useState<TemplateMetaVM[]>([]);
+    const [templates, setTemplates] = useState<AdminTemplateVM[]>([]);
     const [schedules, setSchedules] = useState<TemplateScheduleVM[]>([]);
     const [defaultId, setDefaultId] = useState<string>('vora-cinema');
     const [isLoading, setIsLoading] = useState(true);
-    const [savingDefault, setSavingDefault] = useState<string | null>(null);
+    const [busyId, setBusyId] = useState<string | null>(null);
+    const [sharingItem, setSharingItem] = useState<AdminTemplateVM | null>(null);
+    const importInput = useRef<HTMLInputElement>(null);
     const [rescanning, setRescanning] = useState(false);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -190,7 +84,7 @@ export default function AdminTemplateSchedulesPage() {
     const loadAll = useCallback(async () => {
         try {
             const [tpls, schs, def] = await Promise.all([
-                clientTemplateService.getAll(serverId),
+                clientTemplateService.getAdminTemplates(serverId),
                 clientTemplateService.getSchedules(serverId),
                 clientTemplateService.getDefault(serverId),
             ]);
@@ -208,18 +102,70 @@ export default function AdminTemplateSchedulesPage() {
         void loadAll();
     }, [loadAll]);
 
-    const handleSetDefault = async (templateId: string) => {
-        if (templateId === defaultId) return;
-        setSavingDefault(templateId);
+    const run = async (id: string, failure: string, work: () => Promise<void>) => {
+        setBusyId(id);
         try {
-            await clientTemplateService.setDefault(templateId, serverId);
-            setDefaultId(templateId);
+            await work();
         } catch (err) {
-            console.error('Failed to set default template', err);
-            await dialog.alert({ title: 'Could not set default', message: 'Please try again.', tone: 'danger' });
+            console.error(failure, err);
+            await dialog.alert({ title: failure, message: templateErrorMessage(err), tone: 'danger' });
         } finally {
-            setSavingDefault(null);
+            setBusyId(null);
         }
+    };
+
+    const openEditor = (id: string) => navigate(resolveAdminPath(`/admin/client-templates/${encodeURIComponent(id)}`, serverId));
+
+    const handleSetDefault = (id: string) => run(id, 'Could not set the default', async () => {
+        await clientTemplateService.setDefault(id, serverId);
+        setDefaultId(id);
+    });
+
+    const handleCopy = async (item?: AdminTemplateVM) => {
+        const name = await dialog.prompt({
+            title: item ? `Copy ${item.template.name}` : 'New template',
+            message: item
+                ? 'Name the copy. Only admins see it until you share it.'
+                : 'Name the template. It starts out looking like Vora Cinema, and only admins see it until you share it.',
+            defaultValue: item ? `${item.template.name} copy` : '',
+            placeholder: 'Summer',
+            confirmText: 'Create',
+        });
+        if (!name?.trim()) return;
+        await run(item?.template.id ?? '', 'Could not create the template', async () => {
+            const created = item && !item.template.isBuiltIn
+                ? await clientTemplateService.copy(item.template.id, name.trim(), serverId)
+                : await clientTemplateService.create({
+                    name: name.trim(),
+                    version: '1.0.0',
+                    extends: item?.template.id ?? BUILT_IN_CLIENT_TEMPLATES[0].id,
+                    tokens: { colors: {} },
+                }, serverId);
+            openEditor(created.template.id);
+        });
+    };
+
+    const handleExport = ({ template }: AdminTemplateVM) => run(template.id, 'Could not export the template', async () => {
+        saveFile(await clientTemplateService.exportTemplate(template.id, serverId), `${template.id}.zip`);
+    });
+
+    const handleImport = (file: File) => run('', 'Could not import the template', async () => {
+        const imported = await clientTemplateService.importTemplate(file, serverId);
+        await loadAll();
+        await dialog.alert({ title: `${imported.template.name} imported`, message: 'Only admins see it until you share it.', tone: 'success' });
+    });
+
+    const handleDeleteTemplate = async ({ template }: AdminTemplateVM) => {
+        const ok = await dialog.confirm({
+            title: `Delete ${template.name}?`,
+            message: 'Its pictures are deleted too. Anyone who uses it goes back to the server default.',
+            confirmText: 'Delete',
+            tone: 'danger',
+        });
+        if (ok) await run(template.id, 'Could not delete the template', async () => {
+            await clientTemplateService.remove(template.id, serverId);
+            await loadAll();
+        });
     };
 
     const handleRescan = async () => {
@@ -227,7 +173,7 @@ export default function AdminTemplateSchedulesPage() {
         try {
             const count = await clientTemplateService.rescan(serverId);
             await loadAll();
-            await dialog.alert({ title: 'Rescan complete', message: `${count} plugin template${count === 1 ? '' : 's'} loaded.`, tone: 'success' });
+            await dialog.alert({ title: 'Rescan complete', message: `${count} custom template${count === 1 ? '' : 's'} loaded.`, tone: 'success' });
         } catch (err) {
             console.error('Failed to rescan templates', err);
             await dialog.alert({ title: 'Rescan failed', message: 'Check the server log for details.', tone: 'danger' });
@@ -318,7 +264,7 @@ export default function AdminTemplateSchedulesPage() {
     const renderScheduleCard = (s: TemplateScheduleVM, status: 'active' | 'upcoming' | 'past' | 'disabled') => {
         const tone = status === 'active' ? 'ok' : status === 'upcoming' ? 'info' : status === 'disabled' ? 'neutral' : 'neutral';
         const label = status === 'active' ? 'Active now' : status === 'upcoming' ? 'Upcoming' : status === 'past' ? 'Ended' : 'Disabled';
-        const templateName = templates.find(t => t.id === s.templateId)?.name ?? s.templateId;
+        const templateName = templates.find(t => t.template.id === s.templateId)?.template.name ?? s.templateId;
         return (
             <div key={s.id} className="vora-card p-5">
                 <div className="mb-2 flex items-start justify-between gap-3">
@@ -341,12 +287,27 @@ export default function AdminTemplateSchedulesPage() {
         );
     };
 
+    const scheduledTemplate = templates.find(({ template }) => template.id === form.templateId);
+
     const headerActions = (
         <>
             <button type="button" onClick={handleRescan} disabled={rescanning} className="vora-button-secondary cursor-pointer disabled:opacity-50">
-                {rescanning ? 'Rescanning…' : 'Rescan plugins'}
+                {rescanning ? 'Rescanning…' : 'Look for new files'}
             </button>
-            <button type="button" onClick={openCreate} className="vora-button-primary cursor-pointer">New schedule</button>
+            <button type="button" onClick={() => importInput.current?.click()} disabled={busyId !== null} className="vora-button-secondary cursor-pointer disabled:opacity-50">Import</button>
+            <input
+                ref={importInput}
+                type="file"
+                accept=".zip,application/zip"
+                aria-label="Template file to import"
+                hidden
+                onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) void handleImport(file);
+                }}
+            />
+            <button type="button" onClick={() => void handleCopy()} disabled={busyId !== null} className="vora-button-primary cursor-pointer disabled:opacity-50">New template</button>
         </>
     );
 
@@ -354,15 +315,15 @@ export default function AdminTemplateSchedulesPage() {
         <div data-vora-page="" className="min-h-full pb-16">
             <PageHeader
                 title="Client templates"
-                description="Manage the default look of the client and schedule seasonal overrides."
+                description="Make templates, pick who can use them, and schedule them for a season."
                 actions={headerActions}
             />
 
             <div className="px-8 max-md:px-4 pt-6">
                 <section className="mb-8">
-                    <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Default template</h2>
+                    <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Templates</h2>
                     <p className="m-0 mb-4 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
-                        The template applied to any profile that hasn't picked one of their own. Profiles can still override during an active schedule.
+                        The default is what a profile sees until it picks a template of its own. A template you make is only seen by admins until you share it.
                     </p>
                     {isLoading ? (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -370,48 +331,29 @@ export default function AdminTemplateSchedulesPage() {
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {templates.map(t => {
-                                const isDefault = t.id === defaultId;
-                                return (
-                                    <div
-                                        key={t.id}
-                                        className="vora-card overflow-hidden"
-                                        style={isDefault ? { boxShadow: '0 0 0 2px var(--vora-accent-500)' } : undefined}
-                                    >
-                                        <TemplatePreview template={t} />
-                                        <div className="p-5">
-                                            <div className="mb-1 flex items-start justify-between gap-2">
-                                                <h3 className="m-0 text-sm font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{t.name}</h3>
-                                                <div className="flex gap-1.5">
-                                                    {t.isBuiltIn ? <HealthBadge tone="neutral" showDot={false}>Built-in</HealthBadge> : <HealthBadge tone="info" showDot={false}>Plugin</HealthBadge>}
-                                                    {isDefault && <HealthBadge tone="ok">Default</HealthBadge>}
-                                                </div>
-                                            </div>
-                                            {t.description && <p className="m-0 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{t.description}</p>}
-                                            <div className="mt-4 flex justify-end border-t pt-3" style={{ borderColor: 'var(--vora-border-subtle)' }}>
-                                                {isDefault ? (
-                                                    <span className="text-xs font-semibold" style={{ color: 'var(--vora-text-muted)' }}>Server default</span>
-                                                ) : (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleSetDefault(t.id)}
-                                                        disabled={savingDefault === t.id}
-                                                        className="vora-button-primary cursor-pointer text-xs disabled:opacity-50"
-                                                    >
-                                                        {savingDefault === t.id ? 'Applying…' : 'Set as default'}
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                            {templates.map(item => (
+                                <TemplateCard
+                                    key={item.template.id}
+                                    item={item}
+                                    isDefault={item.template.id === defaultId}
+                                    isBusy={busyId !== null}
+                                    onSetDefault={() => void handleSetDefault(item.template.id)}
+                                    onEdit={() => openEditor(item.template.id)}
+                                    onCopy={() => void handleCopy(item)}
+                                    onShare={() => setSharingItem(item)}
+                                    onExport={() => void handleExport(item)}
+                                    onDelete={() => void handleDeleteTemplate(item)}
+                                />
+                            ))}
                         </div>
                     )}
                 </section>
 
                 <section>
-                    <h2 className="m-0 mb-4 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Schedules</h2>
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                        <h2 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Schedules</h2>
+                        <button type="button" onClick={openCreate} className="vora-button-secondary cursor-pointer">New schedule</button>
+                    </div>
                     {isLoading ? (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                             {[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-32" />)}
@@ -462,6 +404,18 @@ export default function AdminTemplateSchedulesPage() {
                 </section>
             </div>
 
+            {sharingItem && (
+                <TemplateSharingDialog
+                    item={sharingItem}
+                    serverId={serverId}
+                    onClose={() => setSharingItem(null)}
+                    onSaved={saved => {
+                        setTemplates(prev => prev.map(item => item.template.id === saved.template.id ? { ...item, sharing: saved.sharing } : item));
+                        setSharingItem(null);
+                    }}
+                />
+            )}
+
             <Modal
                 isOpen={isFormOpen}
                 onClose={() => { if (!submittingForm) setIsFormOpen(false); }}
@@ -495,8 +449,13 @@ export default function AdminTemplateSchedulesPage() {
                                 onChange={e => setForm({ ...form, templateId: e.target.value })}
                                 className="vora-input w-full cursor-pointer"
                             >
-                                {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                                {templates.map(({ template }) => <option key={template.id} value={template.id}>{template.name}</option>)}
                             </select>
+                            {scheduledTemplate && !scheduledTemplate.sharing.everyone && (
+                                <p className="m-0 mt-1 text-[11px]" style={{ color: 'var(--vora-text-muted)' }}>
+                                    {sharingSummary(scheduledTemplate.sharing)} Everyone else keeps their usual template.
+                                </p>
+                            )}
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Priority</label>

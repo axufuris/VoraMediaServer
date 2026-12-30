@@ -37,10 +37,10 @@ public class ClientTemplateScheduleWorker(IServiceScopeFactory scopeFactory, ILo
     internal async Task CheckAsync(DateTime nowUtc)
     {
         using var scope = scopeFactory.CreateScope();
-        var schedule = await scope.ServiceProvider.GetRequiredService<IClientTemplateScheduleManager>().GetActiveScheduleAsync(nowUtc);
-        if (!_watch.Changed(schedule?.Id)) return;
+        var active = await scope.ServiceProvider.GetRequiredService<IClientTemplateScheduleManager>().GetActiveSchedulesAsync(nowUtc);
+        if (!_watch.Changed(active.Select(schedule => schedule.Id).ToList())) return;
 
-        logger.LogInformation("The active template schedule is now {Schedule}; telling the clients.", schedule?.Name ?? "none");
+        logger.LogInformation("The active template schedule is now {Schedule}; telling the clients.", active.Count > 0 ? active[0].Name : "none");
         await scope.ServiceProvider.GetRequiredService<IClientNotifier>().NotifyClientTemplateConfigurationChangedAsync();
     }
 }

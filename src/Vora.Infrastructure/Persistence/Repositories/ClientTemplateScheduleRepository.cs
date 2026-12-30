@@ -21,12 +21,12 @@ public class ClientTemplateScheduleRepository : IClientTemplateScheduleRepositor
     public Task<ClientTemplateSchedule?> GetByIdAsync(Guid id) =>
         _db.ClientTemplateSchedules.FirstOrDefaultAsync(s => s.Id == id);
 
-    public Task<ClientTemplateSchedule?> GetActiveAsync(DateTime nowUtc) =>
+    public Task<List<ClientTemplateSchedule>> GetActiveAsync(DateTime nowUtc) =>
         _db.ClientTemplateSchedules
             .Where(s => s.Enabled && s.StartsAtUtc <= nowUtc && s.EndsAtUtc > nowUtc)
             .OrderByDescending(s => s.Priority)
             .ThenByDescending(s => s.StartsAtUtc)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
 
     public async Task AddAsync(ClientTemplateSchedule schedule)
     {

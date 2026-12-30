@@ -55,6 +55,7 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
         foreach (var dir in BundleFolders())
         {
             var folderName = Path.GetFileName(dir);
+            if (folderName.EndsWith(".tmp", StringComparison.Ordinal)) continue;
             var manifestPath = Path.Combine(dir, "manifest.json");
             if (!File.Exists(manifestPath))
             {
@@ -114,39 +115,40 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
         }
     }
 
+    public static string? FindProblem(JsonElement manifest)
+    {
+        if (manifest.ValueKind != JsonValueKind.Object) return "root is not an object";
+
+        foreach (var required in (string[])["id", "name", "version"])
+        {
+            if (string.IsNullOrWhiteSpace(TryGetString(manifest, required))) return $"missing '{required}'";
+        }
+
+        var id = TryGetString(manifest, "id")!;
+        return ReservedIds.Contains(id)
+            ? $"id '{id}' is reserved for built-in templates"
+            : TemplateManifestValidator.FindProblem(manifest, ReservedIds);
+    }
+
     private static TemplateBundle? ParseAndValidate(string rawJson, string bundlePath, string folderName, ILogger logger)
     {
         using var doc = JsonDocument.Parse(rawJson);
         var root = doc.RootElement;
 
-        if (root.ValueKind != JsonValueKind.Object) return Reject(folderName, "root is not an object", logger);
+        var problem = FindProblem(root);
+        if (problem != null) return Reject(folderName, problem, logger);
 
-        var id = TryGetString(root, "id");
-        var name = TryGetString(root, "name");
-        var version = TryGetString(root, "version");
-
-        if (string.IsNullOrWhiteSpace(id)) return Reject(folderName, "missing 'id'", logger);
-        if (string.IsNullOrWhiteSpace(name)) return Reject(folderName, "missing 'name'", logger);
-        if (string.IsNullOrWhiteSpace(version)) return Reject(folderName, "missing 'version'", logger);
-
+        var id = TryGetString(root, "id")!;
         if (!string.Equals(folderName, id, StringComparison.Ordinal))
         {
             return Reject(folderName, $"folder name '{folderName}' must match manifest id '{id}'", logger);
         }
 
-        if (ReservedIds.Contains(id!))
-        {
-            return Reject(folderName, $"id '{id}' is reserved for built-in templates", logger);
-        }
-
-        var problem = TemplateManifestValidator.FindProblem(root, ReservedIds);
-        if (problem != null) return Reject(folderName, problem, logger);
-
         return new TemplateBundle
         {
-            Id = id!,
-            Name = name!,
-            Version = version!,
+            Id = id,
+            Name = TryGetString(root, "name")!,
+            Version = TryGetString(root, "version")!,
             Author = TryGetString(root, "author"),
             Description = TryGetString(root, "description"),
             PreviewRelativePath = TryGetString(root, "preview"),

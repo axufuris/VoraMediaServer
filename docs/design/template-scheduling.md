@@ -36,9 +36,9 @@ WHERE Enabled = 1
 ORDER BY Priority DESC, StartsAt DESC;
 ```
 
-EF Core equivalent in `ClientTemplateScheduleManager.GetActiveScheduleAsync(now)`. Returns `null` if none match. Result is cached for 30 seconds (in-memory) to avoid hitting the DB on every page load — that interval is short enough that a schedule activating "now" appears within half a minute even without SignalR.
+EF Core equivalent in `ClientTemplateScheduleManager.GetActiveSchedulesAsync(now)`, which returns every active schedule, strongest first, so a profile the first one is not shared with gets the next. Result is cached for 30 seconds (in-memory) to avoid hitting the DB on every page load — that interval is short enough that a schedule activating "now" appears within half a minute even without SignalR.
 
-When a schedule's `TemplateId` no longer resolves to a registered template (plugin uninstalled), `GetActiveScheduleAsync` filters it out and continues to the next candidate. The schedule row stays in place — the admin can fix the template id later.
+When a schedule's `TemplateId` no longer resolves to a registered template (plugin uninstalled), `GetActiveSchedulesAsync` filters it out and continues to the next candidate. The schedule row stays in place — the admin can fix the template id later.
 
 ## Admin scheduling UI
 
