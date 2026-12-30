@@ -157,6 +157,12 @@
     --vora-row-title-size: 1.125rem;
     --vora-row-gutter: 2rem;
 
+    /* A template's poster sizes: applyStyle() writes the -wide and -phone
+     * values, and the phone block below picks between them. */
+    --vora-row-scale: var(--vora-row-scale-wide, 1);
+    --vora-grid-scale: var(--vora-grid-scale-wide, 1);
+    --vora-grid-columns: var(--vora-grid-columns-wide);
+
     /* === Misc === */
     --vora-skeleton-shimmer: #ebeae8;
     --vora-accent-focus-ring: rgba(217, 119, 6, 0.15);
@@ -213,6 +219,9 @@
         --vora-person-w-sm: 4.75rem;
         --vora-video-w: 13rem;
         --vora-row-gutter: 1rem;
+        --vora-row-scale: var(--vora-row-scale-phone, 1);
+        --vora-grid-scale: var(--vora-grid-scale-phone, 1);
+        --vora-grid-columns: var(--vora-grid-columns-phone);
     }
 }
 
@@ -314,8 +323,30 @@
 }
 
 [data-vora-client] .vora-media-card:focus-visible > .vora-media-card-art {
-    outline: 2px solid var(--vora-accent-500);
+    outline: 2px solid var(--vora-card-highlight, var(--vora-accent-500));
     outline-offset: 2px;
+}
+
+/* Only a poster with a picture, whose alt text still names the card. */
+[data-vora-poster-titles="hidden"] [data-vora-client] .vora-media-card-caption[data-poster-title] {
+    display: none;
+}
+
+.vora-nav-frame {
+    background: var(--vora-bg-sunken);
+    border-right: 1px solid var(--vora-border-subtle);
+}
+
+@media (width >= 48rem) {
+    [data-vora-nav="floating"] .vora-nav-frame {
+        margin: 12px 0 12px 12px;
+        overflow: hidden;
+        border: 1px solid var(--vora-border-subtle);
+        border-radius: var(--vora-nav-radius, var(--vora-radius-xl));
+        box-shadow: var(--vora-shadow-md);
+    }
+
+    [data-vora-nav="floating"] .vora-nav-slot { margin-right: 12px; }
 }
 
 .vora-glass {
@@ -361,9 +392,9 @@
 [data-vora-client] .vora-button-primary:not(:disabled):active { background: var(--vora-accent-active); }
 
 [data-vora-client] .vora-button-secondary {
-    background: color-mix(in srgb, var(--vora-text-primary) 6%, transparent);
-    color: var(--vora-text-primary);
-    border: 1px solid var(--vora-border-subtle);
+    background: var(--vora-button-fill, color-mix(in srgb, var(--vora-text-primary) 6%, transparent));
+    color: var(--vora-button-text, var(--vora-text-primary));
+    border: 1px solid var(--vora-button-border, var(--vora-border-subtle));
     padding: 12px 22px;
     border-radius: var(--vora-shape-button);
     font-weight: 500;
@@ -745,9 +776,19 @@
 }
 
 .vora-tab-list .vora-tab[aria-selected="true"] {
-    background: var(--vora-accent-soft);
-    border-color: var(--vora-accent-soft-hover);
-    color: var(--vora-accent-text);
+    background: var(--vora-tab-fill, var(--vora-accent-soft));
+    border-color: var(--vora-tab-border, var(--vora-accent-soft-hover));
+    color: var(--vora-tab-text, var(--vora-accent-text));
+}
+
+[data-vora-tabs="filled"] [data-vora-client] .vora-tab-list .vora-tab:not([aria-selected="true"]):not(:hover):not(:focus-visible) {
+    background: var(--vora-bg-raised);
+}
+
+[data-vora-tabs="underline"] [data-vora-client] .vora-tab-list .vora-tab[aria-selected="true"]:not(:focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    border-bottom: 2px solid var(--vora-tab-border, var(--vora-accent-500));
 }
 
 /* The field carries its own clear button, so the browser's native one would be
@@ -859,16 +900,26 @@
 [data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible,
 [data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible {
     outline: none;
-    background: var(--vora-accent-500);
-    border-color: var(--vora-accent-500);
-    color: var(--vora-accent-contrast);
+    background: var(--vora-focus-fill, var(--vora-accent-500));
+    border-color: var(--vora-focus-fill, var(--vora-accent-500));
+    color: var(--vora-focus-text, var(--vora-accent-contrast));
+}
+
+:is([data-vora-client], [data-vora-portal]) .vora-button.vora-focus-fill {
+    --vora-focus-fill: var(--vora-button-highlight);
+    --vora-focus-text: var(--vora-button-highlight-text);
+}
+
+:is([data-vora-client], [data-vora-portal]) .vora-tab.vora-focus-fill {
+    --vora-focus-fill: var(--vora-tab-highlight);
+    --vora-focus-text: var(--vora-tab-highlight-text);
 }
 
 [data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible,
 [data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible,
 [data-vora-portal] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible {
-    background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
-    border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary));
+    background: var(--vora-focus-fill, color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary)));
+    border-color: var(--vora-focus-fill, color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary)));
 }
 
 [data-vora-client] .vora-focus-fill[data-filled="true"][data-tone="danger"]:not(:disabled):focus-visible,

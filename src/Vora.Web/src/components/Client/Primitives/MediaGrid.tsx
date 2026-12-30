@@ -3,20 +3,20 @@ import type { MediaCardSize } from './MediaCard';
 import SectionHeader from './SectionHeader';
 
 const WIDTH_VAR: Record<MediaCardSize, string> = {
-    xs: 'var(--vora-card-w-xs)',
-    sm: 'var(--vora-card-w-sm)',
-    md: 'var(--vora-card-w-md)',
-    lg: 'var(--vora-card-w-lg)',
+    xs: 'calc(var(--vora-card-w-xs) * var(--vora-grid-scale))',
+    sm: 'calc(var(--vora-card-w-sm) * var(--vora-grid-scale))',
+    md: 'calc(var(--vora-card-w-md) * var(--vora-grid-scale))',
+    lg: 'calc(var(--vora-card-w-lg) * var(--vora-grid-scale))',
     video: 'var(--vora-video-w)',
 };
 
 // A grid track can't be narrower than its minimum, so the dense size needs its
 // own floor or every xs column would be held at the regular card minimum.
 const MIN_WIDTH_VAR: Record<MediaCardSize, string> = {
-    xs: 'var(--vora-card-min-w-xs)',
-    sm: 'var(--vora-card-min-w)',
-    md: 'var(--vora-card-min-w)',
-    lg: 'var(--vora-card-min-w)',
+    xs: 'calc(var(--vora-card-min-w-xs) * var(--vora-grid-scale))',
+    sm: 'calc(var(--vora-card-min-w) * var(--vora-grid-scale))',
+    md: 'calc(var(--vora-card-min-w) * var(--vora-grid-scale))',
+    lg: 'calc(var(--vora-card-min-w) * var(--vora-grid-scale))',
     video: 'var(--vora-video-w)',
 };
 
@@ -32,6 +32,7 @@ export default function MediaGrid({ title, subtitle, actions, size = 'md', child
     children: ReactNode;
     className?: string;
 }) {
+    const fitted = `repeat(auto-fill, minmax(${MIN_WIDTH_VAR[size]}, ${WIDTH_VAR[size]}))`;
     return (
         <section className={className}>
             <SectionHeader title={title} subtitle={subtitle} actions={actions} underline />
@@ -39,7 +40,7 @@ export default function MediaGrid({ title, subtitle, actions, size = 'md', child
                 style={{
                     display: 'grid',
                     gap: 'var(--vora-card-gap)',
-                    gridTemplateColumns: `repeat(auto-fill, minmax(${MIN_WIDTH_VAR[size]}, ${WIDTH_VAR[size]}))`,
+                    gridTemplateColumns: size === 'video' ? fitted : `var(--vora-grid-columns, ${fitted})`,
                 }}
             >
                 {children}

@@ -43,7 +43,7 @@ describe('player buttons on focus', () => {
         }
         expect(pause).toHaveClass('vora-play-button');
         expect([pause.style.background, pause.style.color]).toEqual(['', '']);
-        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: var(--vora-focus-fill, var(--vora-accent-500))', 'border-color: var(--vora-focus-fill, var(--vora-accent-500))', 'color: var(--vora-focus-text, var(--vora-accent-contrast))']);
         expect(declarationsOf(tokensCss, '[data-vora-client] .vora-play-button:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'scale: 1.1']);
     });
 
@@ -74,7 +74,7 @@ describe('player buttons on focus', () => {
         expect([accent.classList.contains('vora-focus-fill'), accent.dataset.filled]).toEqual([true, 'true']);
         expect([neutral.classList.contains('vora-focus-fill'), neutral.dataset.filled]).toEqual([true, undefined]);
         for (const button of [accent, neutral]) expect([...button.classList].filter(name => name.startsWith('focus-visible:'))).toEqual([]);
-        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible')).toEqual(['background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))']);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible')).toEqual(['background: var(--vora-focus-fill, color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary)))', 'border-color: var(--vora-focus-fill, color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary)))']);
     });
 
     it('turns Close red on hover through a class, so focus can still fill it', () => {

@@ -140,6 +140,33 @@ export interface ThemeLayoutFlags {
     card?: 'elevated' | 'flat' | 'outlined';
 }
 
+export type PosterSize = 'small' | 'medium' | 'large';
+export type TemplateDevice = 'phone' | 'tablet' | 'tv' | 'web';
+
+export interface ControlColors {
+    /** The normal button, or the open tab. A primary button keeps the accent colors. */
+    fill?: string;
+    text?: string;
+    border?: string;
+    /** The fill while the control has focus. */
+    highlight?: string;
+    highlightText?: string;
+}
+
+/**
+ * Shapes, sizes and navigation, as plain choices and numbers every client can
+ * read. Sizes are in pixels. The server rejects a wrong choice and brings a
+ * number back into its range, so a client can use what it gets.
+ */
+export interface TemplateStyle {
+    buttons?: ControlColors & { shape?: 'square' | 'rounded' | 'pill'; radius?: number };
+    tabs?: ControlColors & { style?: 'pill' | 'filled' | 'underline'; radius?: number };
+    cards?: { radius?: number; border?: string; highlight?: string; showTitles?: boolean };
+    rows?: { posterSize?: PosterSize; spacing?: number; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize }>> };
+    grids?: { posterSize?: PosterSize; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize; columns?: number }>> };
+    navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number };
+}
+
 export type PartialTokenSet = { [Group in keyof TokenSet]?: Partial<TokenSet[Group]> };
 
 export type PartialThemeManifest = Omit<ThemeManifest, 'tokens'> & { tokens: PartialTokenSet };
@@ -167,6 +194,8 @@ export interface ThemeManifest {
     tokens: TokenSet;
     backgrounds?: ThemeBackgrounds;
     layout?: ThemeLayoutFlags;
+    /** Client templates only. */
+    style?: TemplateStyle;
 
     /**
      * Optional base URL used to resolve relative `image` paths inside backgrounds.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { libraryService } from '../api/Media/libraryService';
 import { authService } from '../api/Auth/authService';
@@ -38,6 +38,7 @@ import { moveShownNavItem } from '../utils/navOrder';
 import MediaItemMenuProvider from '../components/Media/ItemMenu/MediaItemMenuProvider';
 import { SidebarItemsContext } from './sidebarItems';
 import Button from '../components/Client/Primitives/Button';
+import { ClientTemplateContext } from '../theme/useClientTemplate';
 
 const isNavItemEnabled = (item: NavItem, flags: FeatureFlagsVM): boolean => {
     if (item.type !== 'system') return true;
@@ -138,7 +139,8 @@ export default function MainLayout() {
 
     const [isServerManagerOpen, setIsServerManagerOpen] = useState(false);
     const [isPhoneNavOpen, setIsPhoneNavOpen] = useState(false);
-    const [isSidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+    const template = useContext(ClientTemplateContext);
+    const [isSidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed(template?.active.style?.navigation?.size === 'icons');
     const [isSidebarPinned, toggleSidebarPinned] = useSidebarPinned();
     const installedApp = useIsInstalledApp();
     const { pathname } = useLocation();

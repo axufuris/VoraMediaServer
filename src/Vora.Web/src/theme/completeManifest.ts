@@ -1,4 +1,15 @@
-import type { PartialThemeManifest, ThemeManifest } from './types';
+import type { PartialThemeManifest, TemplateStyle, ThemeManifest } from './types';
+
+function completeStyle(own: TemplateStyle | undefined, parent: TemplateStyle | undefined): TemplateStyle {
+    return {
+        buttons: { ...parent?.buttons, ...own?.buttons },
+        tabs: { ...parent?.tabs, ...own?.tabs },
+        cards: { ...parent?.cards, ...own?.cards },
+        rows: { ...parent?.rows, ...own?.rows },
+        grids: { ...parent?.grids, ...own?.grids },
+        navigation: { ...parent?.navigation, ...own?.navigation },
+    };
+}
 
 export function completeManifest(manifest: PartialThemeManifest, parent: ThemeManifest, assetsBaseUrl: string): ThemeManifest {
     const own = manifest.tokens;
@@ -15,6 +26,7 @@ export function completeManifest(manifest: PartialThemeManifest, parent: ThemeMa
             misc: { ...base.misc, ...own.misc },
         },
         backgrounds: manifest.extends ? { ...parent.backgrounds, ...manifest.backgrounds } : manifest.backgrounds,
+        style: manifest.extends ? completeStyle(manifest.style, parent.style) : manifest.style,
         layout: manifest.extends ? { ...parent.layout, ...manifest.layout } : manifest.layout,
         assetsBaseUrl,
     };

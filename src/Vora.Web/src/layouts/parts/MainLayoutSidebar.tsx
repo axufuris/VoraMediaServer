@@ -86,8 +86,7 @@ export default function MainLayoutSidebar({
     const panel = (
         <div
             data-testid="sidebar-panel"
-            className={`z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}`}
-            style={{ background: 'var(--vora-bg-sunken)', borderRight: '1px solid var(--vora-border-subtle)' }}
+            className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}`}
         >
             <div className={`flex items-center justify-between p-6 ${folded ? 'md:flex-col md:gap-4 md:px-0 md:py-5' : ''}`}>
                 <div className="flex items-center">
@@ -338,7 +337,7 @@ export default function MainLayoutSidebar({
     return (
         <div
             className={autoCollapse
-                ? `shrink-0 transition-all duration-300 max-md:contents md:relative ${peeking ? 'md:z-[101]' : 'md:z-20'} ${rail ? 'md:w-[4.5rem]' : 'md:w-64'}`
+                ? `vora-nav-slot shrink-0 transition-all duration-300 max-md:contents md:relative ${peeking ? 'md:z-[101]' : 'md:z-20'} ${rail ? 'md:w-[4.5rem]' : 'md:w-64'}`
                 : 'contents'}
             {...peekHandlers}
         >
