@@ -7,6 +7,8 @@ import { colorFamily } from '../../../theme/templateColors';
 import { withSetting } from '../../../theme/templateDraft';
 import type { BackgroundSlot, PartialThemeManifest, TemplateDevice } from '../../../theme/types';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
+import InfoTip from '../../../components/Admin/Primitives/InfoTip';
+import WithInfo from '../../../components/Admin/Primitives/WithInfo';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { TabStrip } from '../../../components/Client/Primitives/Tabs';
@@ -233,14 +235,17 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                     Description
                                     <textarea value={draft.description ?? ''} maxLength={300} rows={3} onChange={e => change('description', e.target.value || undefined)} className="vora-input mt-1" />
                                 </label>
-                                <label className="block text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>
-                                    Based on
-                                    <select value={draft.extends ?? ''} onChange={e => change('extends', e.target.value || undefined)} className="vora-input mt-1 cursor-pointer">
+                                <div className="text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>
+                                    <div className="flex items-center gap-1.5">
+                                        <label htmlFor="template-extends">Based on</label>
+                                        <InfoTip label="Based on">The built-in template this one starts from. Its colors, shapes and pictures are used for everything you haven&apos;t changed, so picking another one can change a lot at once.</InfoTip>
+                                    </div>
+                                    <select id="template-extends" value={draft.extends ?? ''} onChange={e => change('extends', e.target.value || undefined)} className="vora-input mt-1 cursor-pointer">
                                         {!draft.extends && <option value="">Vora Cinema, for what is missing</option>}
                                         {BUILT_IN_CLIENT_TEMPLATES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                                     </select>
                                     <span className="mt-1 block text-xs font-normal" style={{ color: 'var(--vora-text-muted)' }}>Everything you do not change here looks like this one.</span>
-                                </label>
+                                </div>
                             </div>
                         )}
 
@@ -249,7 +254,11 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                 <p className="m-0 text-sm" style={{ color: 'var(--vora-text-muted)' }}>{openSection.intro}</p>
                                 {openSection.groups.map((group, index) => (
                                     <section key={group.title ?? index} className="mt-5">
-                                        {group.title && <h3 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>{group.title}</h3>}
+                                        {group.title && (
+                                            <WithInfo label={group.title} info={group.info}>
+                                                <h3 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>{group.title}</h3>
+                                            </WithInfo>
+                                        )}
                                         {group.fields.map(field => (
                                             <TemplateFieldControl key={field.path} field={field} draft={draft} complete={complete} onChange={value => changeField(field, value)} />
                                         ))}

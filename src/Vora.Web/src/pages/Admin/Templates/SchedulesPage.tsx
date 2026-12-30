@@ -11,6 +11,7 @@ import { useDialog } from '../../../dialogs';
 import { BUILT_IN_CLIENT_TEMPLATES } from '../../../theme/builtInClientTemplates';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
+import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import TemplateCard from '../../../components/Admin/Templates/TemplateCard';
 import HolidayDialog from '../../../components/Admin/Templates/HolidayDialog';
@@ -441,8 +442,9 @@ export default function AdminTemplateSchedulesPage() {
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="md:col-span-2">
-                            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Name</label>
+                            <FieldLabel htmlFor="schedule-name" info="People see this name in their template settings while the schedule is running.">Name</FieldLabel>
                             <input
+                                id="schedule-name"
                                 type="text"
                                 value={form.name}
                                 onChange={e => setForm({ ...form, name: e.target.value })}
@@ -451,8 +453,9 @@ export default function AdminTemplateSchedulesPage() {
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Template</label>
+                            <FieldLabel htmlFor="schedule-template" info="The template everyone sees while the schedule runs. Someone who picks another one keeps it until the schedule ends.">Template</FieldLabel>
                             <select
+                                id="schedule-template"
                                 value={form.templateId}
                                 onChange={e => setForm({ ...form, templateId: e.target.value })}
                                 className="vora-input w-full cursor-pointer"
@@ -466,8 +469,9 @@ export default function AdminTemplateSchedulesPage() {
                             )}
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Priority</label>
+                            <FieldLabel htmlFor="schedule-priority" info="Only matters when two schedules run at the same time. If both have the same number, the one that starts later is used.">Priority</FieldLabel>
                             <input
+                                id="schedule-priority"
                                 type="number"
                                 value={form.priority}
                                 onChange={e => setForm({ ...form, priority: parseInt(e.target.value, 10) || 0 })}
@@ -476,8 +480,9 @@ export default function AdminTemplateSchedulesPage() {
                             <p className="m-0 mt-1 text-[11px]" style={{ color: 'var(--vora-text-muted)' }}>Higher priority wins when ranges overlap.</p>
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Starts</label>
+                            <FieldLabel htmlFor="schedule-starts" info="When the template appears, in your own time zone. Open apps change by themselves.">Starts</FieldLabel>
                             <input
+                                id="schedule-starts"
                                 type="datetime-local"
                                 value={form.startsAtLocal}
                                 onChange={e => setForm({ ...form, startsAtLocal: e.target.value })}
@@ -485,8 +490,9 @@ export default function AdminTemplateSchedulesPage() {
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Ends</label>
+                            <FieldLabel htmlFor="schedule-ends" info="When everyone goes back to the template they had before. The schedule runs once, so add a new one for next year.">Ends</FieldLabel>
                             <input
+                                id="schedule-ends"
                                 type="datetime-local"
                                 value={form.endsAtLocal}
                                 onChange={e => setForm({ ...form, endsAtLocal: e.target.value })}
