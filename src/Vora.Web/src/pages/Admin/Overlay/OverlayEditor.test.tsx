@@ -13,6 +13,8 @@ vi.mock('../../../api/Media/libraryService', () => ({
 }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: mocks.alert }) }));
 
+const SHIPPED_EXAMPLES = Object.keys(import.meta.glob('/public/Overlays/Examples/*'));
+
 class NoopResizeObserver {
     observe() {}
     unobserve() {}
@@ -63,6 +65,20 @@ describe('the overlay editor', () => {
         mocks.getLibraryById.mockReset();
         serveLibraries([]);
         vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+    });
+
+    it.each([
+        ['Movie', 'harbor-lights'],
+        ['TvShow', 'night-ferry'],
+        ['Season', 'night-ferry-season-1'],
+        ['Episode', 'night-ferry-last-boat-out'],
+    ])('draws the %s canvas over made-up artwork that ships with the app', async (canvas, artwork) => {
+        renderEditor();
+        fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value: canvas } });
+
+        await waitFor(() => expect(screen.getByAltText('Canvas Mockup')).toHaveAttribute('src', `/Overlays/Examples/${artwork}.jpg`));
+        expect(SHIPPED_EXAMPLES).toContain(`/public/Overlays/Examples/${artwork}.jpg`);
+        expect(SHIPPED_EXAMPLES).toHaveLength(4);
     });
 
     it('previews the poster at the sizes the clients draw it', async () => {

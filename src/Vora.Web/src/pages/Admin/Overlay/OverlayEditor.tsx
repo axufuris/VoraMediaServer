@@ -257,10 +257,10 @@ function compositeDefaults(libraries: MediaLibrary[]) {
 }
 
 const BACKGROUNDS: Record<MediaType, string> = {
-    Movie: '/Overlays/Examples/JohnWick.png',
-    Season: '/Overlays/Examples/TheMandalorianSeason.png',
-    TvShow: '/Overlays/Examples/TheMandalorianSeason.png',
-    Episode: '/Overlays/Examples/TheMandalorian.png'
+    Movie: '/Overlays/Examples/harbor-lights.jpg',
+    Season: '/Overlays/Examples/night-ferry-season-1.jpg',
+    TvShow: '/Overlays/Examples/night-ferry.jpg',
+    Episode: '/Overlays/Examples/night-ferry-last-boat-out.jpg'
 };
 
 export default function OverlayEditor() {
