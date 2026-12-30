@@ -57,6 +57,16 @@ Layout:
    - Enabled (toggle, default true)
 4. Validation: end must be after start; warn if the range overlaps an existing higher-priority schedule.
 
+## Holidays
+
+Vora comes with templates for New Year, Valentine's Day, St. Patrick's Day, Easter, Independence Day, Halloween, Thanksgiving and Christmas. They are files built into the server (`Vora.Application/Templates/Holidays/<id>`: `manifest.json`, `picture-holiday.jpg`, `thumbnail.jpg`) and nothing uses them until an admin presses **Add holidays**.
+
+- `GET /api/admin/templates/holidays` lists them. `POST /api/admin/templates/holidays/{id}` copies one into the templates folder under its own id, shared with everyone. From then on it is a custom template like any other: it can be edited, shared, exported and deleted. Adding it again keeps the admin's version.
+- The page then makes an ordinary schedule for the next time the holiday comes. The dates are worked out in the browser (`components/Admin/Templates/holidayDates.ts`), in the admin's time zone, and can be changed afterward.
+- A schedule runs once. Easter and Thanksgiving move, so next year's is added with the same button, and it uses the template that is already there.
+
+To add a holiday: put its three files in a new folder, add the id to `HolidayTemplates.Ids`, and give it dates in `holidayDates.ts`.
+
 ## Live propagation
 
 When a schedule is created, updated, or deleted, the manager broadcasts `ClientTemplateSchedulesChanged` via `IClientNotifier`. Connected clients' `ClientTemplateProvider`:

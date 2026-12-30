@@ -35,15 +35,15 @@
   "backgrounds": {
     "canvas": {
       "image": "picture-holiday.jpg",
-      "tint": "rgba(34, 6, 15, 0.5)"
+      "tint": "rgba(34, 6, 15, 0.64)"
     },
     "titlePage": {
       "image": "picture-holiday.jpg",
-      "tint": "rgba(34, 6, 15, 0.68)"
+      "tint": "rgba(34, 6, 15, 0.76)"
     },
     "loginCanvas": {
       "image": "picture-holiday.jpg",
-      "tint": "rgba(34, 6, 15, 0.35)"
+      "tint": "rgba(34, 6, 15, 0.45)"
     }
   }
 }
