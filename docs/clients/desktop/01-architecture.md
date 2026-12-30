@@ -103,6 +103,7 @@ interface VoraDesktopBridge {
   onMpvChanged(handler: (status: MpvStatus) => void): () => void;
   capabilities(): Promise<DesktopCapabilities>;
   openExternal?(url: string): Promise<boolean>;  // bridge v3: open a page of the connected server, or an https address, in the user's browser
+  setLook?(look: DesktopLook): void;        // bridge v6: colors and corners for the connect and error pages, kept for the next start
   player: {
     open(req: OpenRequest): Promise<void>;  // spawns/reuses mpv, loads url at start
     command(cmd: PlayerCommand): void;      // play | pause | seek | tracks | load-next

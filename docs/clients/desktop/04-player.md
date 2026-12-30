@@ -123,7 +123,9 @@ areas, focus rows), `draw.lua` (ASS drawing), `icons.lua`. Lua is **render + inp
   `mp.commandv('script-message', 'vora-intent', json)`.
 - Theming: `PlayerChromeState.theme` carries hex colours the renderer reads from the
   active template's CSS tokens (`--vora-accent-500`, `--vora-bg-raised`, text tokens), so
-  seasonal templates reach the player too. Font: Inter 4.1 (the web client's
+  seasonal templates reach the player too. Since bridge version 6 it also carries the
+  template's button colors and its corner radii, already worked out in pixels by
+  `readLook`. The chrome keeps its own values for anything that is missing. Font: Inter 4.1 (the web client's
   `--vora-font-sans`, SIL OFL), copied into the runtime config's `fonts/` before each start.
 - HDR: the chrome is drawn inside mpv's HDR output, so its text colours are capped at
   80% while `video-out-params` says `pq` or `hlg`. It runs on mpv 0.37, which CI checks;
@@ -132,7 +134,7 @@ areas, focus rows), `draw.lua` (ASS drawing), `icons.lua`. Lua is **render + inp
 ```ts
 interface PlayerChromeState {
   title: string; subtitle: string | null;          // "S2 · E5 — Episode name"
-  theme: { accent: string; surface: string; text: string; textMuted: string };
+  theme: PlayerChromeTheme;                 // colors, plus the template's button colors and corner radii since version 6
   status: 'loading' | 'playing' | 'error';
   statusText: string | null;
   markers: { kind: 'Intro' | 'Recap' | 'Preview' | 'Credits' | 'CreditsScene'; start: number; end: number }[];
