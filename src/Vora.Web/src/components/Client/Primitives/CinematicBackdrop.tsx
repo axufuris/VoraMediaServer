@@ -9,6 +9,10 @@ export type BackdropIntensity = 'hero' | 'detail' | 'ambient';
 // edges, so it can sit beside content rather than behind it and melt into the
 // page. Edge fading uses nested masks — one axis each — rather than
 // mask-composite, which is still uneven across engines.
+//
+// A template's picture never shows through the artwork: the canvas colour lies
+// under it (GROUND_*), and gives way to the picture only at the outermost part
+// of each fade.
 export type BackdropMask = 'scrim' | 'edge';
 
 interface CinematicBackdropProps {
@@ -27,6 +31,9 @@ interface CinematicBackdropProps {
 
 const HORIZONTAL_FADE = 'linear-gradient(to right, transparent 0%, color-mix(in srgb, var(--vora-bg-canvas) 15%, transparent) 14%, color-mix(in srgb, var(--vora-bg-canvas) 60%, transparent) 32%, var(--vora-bg-canvas) 58%)';
 const VERTICAL_FADE = 'linear-gradient(to bottom, var(--vora-bg-canvas) 0%, var(--vora-bg-canvas) 42%, color-mix(in srgb, var(--vora-bg-canvas) 55%, transparent) 74%, transparent 100%)';
+
+const GROUND_HORIZONTAL = 'linear-gradient(to right, transparent 0%, var(--vora-bg-canvas) 18%)';
+const GROUND_VERTICAL = 'linear-gradient(to bottom, var(--vora-bg-canvas) 86%, transparent 100%)';
 
 const HEIGHT_BY_INTENSITY: Record<BackdropIntensity, string> = {
     hero: '50vh',
@@ -67,6 +74,8 @@ export default function CinematicBackdrop({ src, intensity = 'detail', mask = 's
     const height = fill ? '100%' : HEIGHT_BY_INTENSITY[intensity];
     const minHeight = fill ? undefined : intensity === 'detail' ? 540 : intensity === 'hero' ? 420 : 240;
 
+    const hasArt = !!currentSrc || !!children;
+
     const art = (
         <div ref={containerRef} className="absolute inset-0 will-change-transform">
             <div
@@ -89,28 +98,38 @@ export default function CinematicBackdrop({ src, intensity = 'detail', mask = 's
         return (
             <div
                 className={`relative w-full overflow-hidden ${className ?? ''}`}
-                style={{
-                    height,
-                    minHeight,
-                    WebkitMaskImage: HORIZONTAL_FADE,
-                    maskImage: HORIZONTAL_FADE,
-                }}
+                style={{ height, minHeight }}
                 aria-hidden="true"
             >
-                <div
-                    className="absolute inset-0"
-                    style={{ WebkitMaskImage: VERTICAL_FADE, maskImage: VERTICAL_FADE }}
-                >
-                    {art}
+                {hasArt && (
+                    <div className="absolute inset-0" style={{ WebkitMaskImage: GROUND_HORIZONTAL, maskImage: GROUND_HORIZONTAL }}>
+                        <div
+                            data-testid="backdrop-ground"
+                            className="absolute inset-0 bg-[var(--vora-bg-canvas)]"
+                            style={{ WebkitMaskImage: GROUND_VERTICAL, maskImage: GROUND_VERTICAL }}
+                        />
+                    </div>
+                )}
+                <div className="absolute inset-0" style={{ WebkitMaskImage: HORIZONTAL_FADE, maskImage: HORIZONTAL_FADE }}>
+                    <div
+                        className="absolute inset-0"
+                        style={{ WebkitMaskImage: VERTICAL_FADE, maskImage: VERTICAL_FADE }}
+                    >
+                        {art}
+                    </div>
                 </div>
             </div>
         );
     }
 
+    if (!hasArt) {
+        return <div className={`relative w-full ${className ?? ''}`} style={{ height, minHeight }} aria-hidden="true" />;
+    }
+
     return (
         <div
             className={`relative w-full overflow-hidden ${className ?? ''}`}
-            style={{ height, minHeight }}
+            style={{ height, minHeight, WebkitMaskImage: GROUND_VERTICAL, maskImage: GROUND_VERTICAL }}
             aria-hidden="true"
         >
             {art}

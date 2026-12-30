@@ -5,7 +5,7 @@ import { useDialog } from '../../../dialogs';
 import { BUILT_IN_CLIENT_TEMPLATES, completeCustomTemplate } from '../../../theme/builtInClientTemplates';
 import { colorFamily } from '../../../theme/templateColors';
 import { withSetting } from '../../../theme/templateDraft';
-import type { PartialThemeManifest, TemplateDevice } from '../../../theme/types';
+import type { BackgroundSlot, PartialThemeManifest, TemplateDevice } from '../../../theme/types';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
@@ -15,14 +15,14 @@ import TemplatePictures from '../../../components/Admin/Templates/TemplatePictur
 import TemplatePreviewFrame from '../../../components/Admin/Templates/TemplatePreviewFrame';
 import TemplatePreviewScreen, { type PreviewPage } from '../../../components/Admin/Templates/TemplatePreviewScreen';
 import { asSeenOn } from '../../../components/Admin/Templates/previewDevice';
-import { FIELD_SECTIONS, type TemplateField } from '../../../components/Admin/Templates/templateFields';
+import { FIELD_SECTIONS, type PictureSlot, type TemplateField } from '../../../components/Admin/Templates/templateFields';
 
 const CHECK_DELAY_MS = 500;
-const DEVICE_WIDTHS: Record<TemplateDevice, { label: string; width: number }> = {
-    web: { label: 'Web', width: 1280 },
-    tv: { label: 'TV', width: 1280 },
-    tablet: { label: 'Tablet', width: 834 },
-    phone: { label: 'Phone', width: 390 },
+const DEVICES: Record<TemplateDevice, { label: string; width: number; height: number }> = {
+    web: { label: 'Web', width: 1280, height: 860 },
+    tv: { label: 'TV', width: 1280, height: 720 },
+    tablet: { label: 'Tablet', width: 834, height: 860 },
+    phone: { label: 'Phone', width: 390, height: 844 },
 };
 const PREVIEW_PAGES: Record<PreviewPage, string> = {
     home: 'Home',
@@ -31,6 +31,12 @@ const PREVIEW_PAGES: Record<PreviewPage, string> = {
     season: 'A season',
     menus: 'Menus and messages',
     signIn: 'Sign-in',
+};
+/** The preview pages that show each picture. */
+const PICTURE_PAGES: Record<PictureSlot, PreviewPage[]> = {
+    canvas: ['home', 'library', 'menus'],
+    titlePage: ['title', 'season'],
+    loginCanvas: ['signIn'],
 };
 const SECTION_TABS = [
     { key: 'details', label: 'Details' },
@@ -127,6 +133,11 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
         });
     };
 
+    const changePicture = (slot: PictureSlot, value: BackgroundSlot | undefined) => {
+        change(`backgrounds.${slot}`, value);
+        if (!PICTURE_PAGES[slot].includes(previewPage)) setPreviewPage(PICTURE_PAGES[slot][0]);
+    };
+
     const upload = async (file: File): Promise<string | null> => {
         try {
             return await clientTemplateService.addPicture(draft.id, file, serverId);
@@ -173,7 +184,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
     };
 
     const openSection = FIELD_SECTIONS.find(({ key }) => key === section);
-    const { width } = DEVICE_WIDTHS[device];
+    const { width, height } = DEVICES[device];
 
     return (
         <div data-vora-page="" className="min-h-full pb-16">
@@ -248,7 +259,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                         )}
 
                         {section === 'pictures' && (
-                            <TemplatePictures draft={draft} complete={complete} onUpload={upload} onChange={(slot, value) => change(`backgrounds.${slot}`, value)} />
+                            <TemplatePictures draft={draft} complete={complete} onUpload={upload} onChange={changePicture} />
                         )}
                     </div>
                 </div>
@@ -260,7 +271,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                 size="sm"
                                 active={device}
                                 onChange={setDevice}
-                                tabs={(Object.keys(DEVICE_WIDTHS) as TemplateDevice[]).map(key => ({ key, label: DEVICE_WIDTHS[key].label }))}
+                                tabs={(Object.keys(DEVICES) as TemplateDevice[]).map(key => ({ key, label: DEVICES[key].label }))}
                             />
                             <TabStrip
                                 size="sm"
@@ -270,7 +281,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                             />
                         </div>
                         <div className="vora-card overflow-hidden">
-                            <TemplatePreviewFrame manifest={shown} width={width} height={device === 'phone' ? 720 : 860}>
+                            <TemplatePreviewFrame manifest={shown} width={width} height={height}>
                                 <TemplatePreviewScreen manifest={shown} page={previewPage} device={device} />
                             </TemplatePreviewFrame>
                         </div>

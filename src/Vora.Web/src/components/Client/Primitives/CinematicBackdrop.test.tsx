@@ -35,4 +35,15 @@ describe('CinematicBackdrop', () => {
         expect(screen.getByTestId('backdrop-art').style.opacity).toBe('1');
         expect(screen.getByTestId('backdrop-art').style.backgroundImage).toContain('season.jpg');
     });
+
+    it("lays the canvas colour under its artwork, and leaves a template's picture alone without artwork", () => {
+        const { rerender } = render(<CinematicBackdrop src="/show.jpg" mask="edge" fill />);
+        expect(screen.getByTestId('backdrop-ground')).toBeTruthy();
+
+        rerender(<CinematicBackdrop key="none" src={null} mask="edge" fill />);
+        expect(screen.queryByTestId('backdrop-ground')).toBeNull();
+
+        rerender(<CinematicBackdrop key="scrim" src={null} fill />);
+        expect(screen.queryByTestId('backdrop-art')).toBeNull();
+    });
 });

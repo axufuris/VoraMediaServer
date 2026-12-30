@@ -3,6 +3,8 @@ import type { PartialThemeManifest, BackgroundSlot, ThemeManifest } from '../../
 import { formatColor, parseColor } from '../../../theme/templateColors';
 import { ColorInput } from './TemplateFieldControl';
 import { PICTURE_SLOTS, type PictureSlot } from './templateFields';
+import { CROP_SCREENS, POSITION_LABELS, positionsThatMatter, visiblePart } from './pictureCrop';
+import { sanitizeImageUrl } from '../../../theme/applyTheme';
 
 interface TemplatePicturesProps {
     draft: PartialThemeManifest;
@@ -12,18 +14,49 @@ interface TemplatePicturesProps {
     onChange: (slot: PictureSlot, value: BackgroundSlot | undefined) => void;
 }
 
-const POSITIONS = [
-    { value: 'center', label: 'Middle' },
-    { value: 'top', label: 'Top' },
-    { value: 'bottom', label: 'Bottom' },
-    { value: 'left', label: 'Left' },
-    { value: 'right', label: 'Right' },
-];
-
 const SIZES = [
     { value: 'cover', label: 'Fill the screen' },
     { value: 'contain', label: 'Show the whole picture' },
 ];
+
+function CropPreview({ src, aspect, position, onLoad }: { src: string; aspect: number | null; position: string; onLoad: (aspect: number) => void }) {
+    return (
+        <figure className="m-0 flex flex-wrap items-center gap-4">
+            <div className="relative shrink-0 overflow-hidden rounded">
+                <img
+                    src={src}
+                    alt=""
+                    className="block max-h-40 max-w-56"
+                    onLoad={e => {
+                        const { naturalWidth, naturalHeight } = e.currentTarget;
+                        if (naturalWidth && naturalHeight) onLoad(naturalWidth / naturalHeight);
+                    }}
+                />
+                {aspect && CROP_SCREENS.map((screen, index) => {
+                    const part = visiblePart(aspect, screen.aspect, position);
+                    return (
+                        <span
+                            key={screen.label}
+                            data-testid={`crop-${screen.label}`}
+                            className="absolute border-2"
+                            style={{
+                                left: `${part.left}%`,
+                                top: `${part.top}%`,
+                                width: `${part.width}%`,
+                                height: `${part.height}%`,
+                                borderStyle: index === 0 ? 'solid' : 'dashed',
+                                borderColor: 'var(--vora-accent-500)',
+                            }}
+                        />
+                    );
+                })}
+            </div>
+            <figcaption className="min-w-0 flex-1 basis-40 text-xs" style={{ color: 'var(--vora-text-muted)' }}>
+                The solid frame is what a TV shows. The dashed frame is what a phone held upright shows.
+            </figcaption>
+        </figure>
+    );
+}
 
 function Picture({ slot, picture, complete, onUpload, onChange }: {
     slot: typeof PICTURE_SLOTS[number];
@@ -34,6 +67,11 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
 }) {
     const id = useId();
     const [isUploading, setIsUploading] = useState(false);
+    const [shape, setShape] = useState<{ src: string; aspect: number } | null>(null);
+    const src = picture?.image ? sanitizeImageUrl(picture.image, complete.assetsBaseUrl) : null;
+    const aspect = shape?.src === src ? shape?.aspect ?? null : null;
+    const position = picture?.position ?? 'center';
+    const isWhole = picture?.size === 'contain';
     const canvas = parseColor(complete.tokens.colors.bgCanvas) ?? { r: 0, g: 0, b: 0, a: 1 };
 
     const upload = async (file: File) => {
@@ -43,12 +81,17 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
         if (image) onChange({ size: 'cover', position: 'center', tint: formatColor({ ...canvas, a: 0.6 }), ...picture, image });
     };
 
-    const select = (label: string, value: string, options: typeof SIZES, pick: (value: string) => void) => (
+    const offered = aspect ? positionsThatMatter(aspect, isWhole) : Object.keys(POSITION_LABELS);
+    const positions = (offered.includes(position) ? offered : [...offered, position]).map(value => ({ value, label: POSITION_LABELS[value] ?? value }));
+
+    const select = (label: string, hint: string, value: string, options: typeof SIZES, pick: (value: string) => void) => (
         <label className="flex items-center justify-between gap-3 text-sm" style={{ color: 'var(--vora-text-primary)' }}>
-            {label}
-            <select value={value} onChange={e => pick(e.target.value)} className="vora-input cursor-pointer" style={{ width: '14rem' }}>
+            <span className="min-w-0">
+                {label}
+                <span className="block text-xs" style={{ color: 'var(--vora-text-muted)' }}>{hint}</span>
+            </span>
+            <select aria-label={label} value={value} onChange={e => pick(e.target.value)} className="vora-input shrink-0 cursor-pointer" style={{ width: '14rem' }}>
                 {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                {!options.some(option => option.value === value) && <option value={value}>{value}</option>}
             </select>
         </label>
     );
@@ -101,8 +144,15 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                             />
                         </div>
                     </div>
-                    {select('Size', picture.size ?? 'cover', SIZES, size => onChange({ ...picture, size }))}
-                    {select('Part to keep in view', picture.position ?? 'center', POSITIONS, position => onChange({ ...picture, position }))}
+                    {select('Size', 'How it fits a screen of another shape.', picture.size ?? 'cover', SIZES, size => onChange({ ...picture, size }))}
+                    {select(
+                        isWhole ? 'Where it sits' : 'Part to keep in view',
+                        isWhole ? 'On a screen with room left over.' : 'On a screen that cuts some of it off.',
+                        position,
+                        positions,
+                        value => onChange({ ...picture, position: value }),
+                    )}
+                    {src && !isWhole && <CropPreview src={src} aspect={aspect} position={position} onLoad={value => setShape({ src, aspect: value })} />}
                 </div>
             )}
         </section>
@@ -114,6 +164,10 @@ export default function TemplatePictures({ draft, complete, onUpload, onChange }
         <div>
             <p className="m-0 mb-3 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
                 Each one is shown behind the page on every device, never while something plays. JPEG, PNG or WebP, up to 10 MB.
+            </p>
+            <p className="m-0 mb-3 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
+                <strong style={{ color: 'var(--vora-text-primary)' }}>Best size: 2560 × 1440</strong> (width × height), a wide 16:9 picture. Anything larger is scaled down.
+                A picture that fills the screen shows about a quarter of its width on a phone held upright, so keep what matters in the part you keep in view.
             </p>
             {PICTURE_SLOTS.map(slot => (
                 <Picture

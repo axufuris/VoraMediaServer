@@ -46,6 +46,9 @@ import MenuItem from '../../../components/Client/Primitives/MenuItem';
 const NAV_STORAGE_KEY = SessionKeys.musicNavState;
 const NAV_PROFILE_KEY = SessionKeys.musicNavProfile;
 
+const ALBUM_ART_EDGE = 'linear-gradient(to bottom, var(--vora-bg-canvas) 35%, transparent 100%)';
+const ALBUM_GROUND_EDGE = 'linear-gradient(to bottom, var(--vora-bg-canvas) 78%, transparent 100%)';
+
 const readActiveProfileId = (): string => {
     try {
         const token = localStorage.getItem(StorageKeys.profileToken);
@@ -820,15 +823,17 @@ export default function MusicTab() {
         <div className="relative">
             {activeBackgroundUrl && (
                 <div className="absolute inset-x-0 top-0 z-0 pointer-events-none">
-                    <img
-                        src={activeBackgroundUrl}
-                        className="w-full h-[75vh] object-cover object-top opacity-25"
-                        style={{
-                            maskImage: 'linear-gradient(to bottom, var(--vora-bg-canvas) 0%, var(--vora-bg-canvas) 35%, transparent 100%)',
-                            WebkitMaskImage: 'linear-gradient(to bottom, var(--vora-bg-canvas) 0%, var(--vora-bg-canvas) 35%, transparent 100%)',
-                        }}
-                        alt=""
-                    />
+                    <div
+                        className="h-[75vh] bg-[var(--vora-bg-canvas)]"
+                        style={{ WebkitMaskImage: ALBUM_GROUND_EDGE, maskImage: ALBUM_GROUND_EDGE }}
+                    >
+                        <img
+                            src={activeBackgroundUrl}
+                            className="w-full h-full object-cover object-top opacity-25"
+                            style={{ WebkitMaskImage: ALBUM_ART_EDGE, maskImage: ALBUM_ART_EDGE }}
+                            alt=""
+                        />
+                    </div>
                 </div>
             )}
             <div className="relative z-10">

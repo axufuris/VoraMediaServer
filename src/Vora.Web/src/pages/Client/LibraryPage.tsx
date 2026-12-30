@@ -325,12 +325,18 @@ function RecommendationsPanel({ providers, libraryId, serverId }: { providers: s
     );
 }
 
+// The header hides a template's picture, and gives way to it at its bottom edge.
+const HERO_EDGE = 'linear-gradient(to bottom, var(--vora-bg-canvas) 80%, transparent 100%)';
+
 function LibraryHero({ library, totalItems, totalCollections, samplePosters, actions }: { library: MediaLibrary, totalItems: number, totalCollections: number, samplePosters: string[], actions?: React.ReactNode }) {
     return (
         <header className="relative" style={{ minHeight: 280 }}>
             {/* Backdrop and gradient layers are wrapped in their own overflow-hidden box so
                 the actions dropdown can escape the header bounds without being clipped. */}
-            <div className="absolute inset-0 overflow-hidden">
+            <div
+                className="absolute inset-0 overflow-hidden bg-[var(--vora-bg-canvas)]"
+                style={{ WebkitMaskImage: HERO_EDGE, maskImage: HERO_EDGE }}
+            >
                 <div className="absolute inset-0 flex">
                     {samplePosters.length === 0 && <div className="flex-1" style={{ background: 'var(--vora-bg-sunken)' }} />}
                     {samplePosters.slice(0, 6).map((url, i) => (

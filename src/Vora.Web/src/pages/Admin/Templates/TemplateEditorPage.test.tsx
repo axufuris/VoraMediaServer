@@ -58,6 +58,25 @@ describe('AdminTemplateEditorPage', () => {
         expect(update.mock.calls[0][1].tokens.colors).toMatchObject({ accent500: '#ffe08a', accentContrast: '#111111' });
     });
 
+    it('offers only the sides that matter for a picture, and previews the page it is on', async () => {
+        const item = beach('1');
+        item.manifest!.backgrounds = { titlePage: { image: 'https://example.test/a.jpg' } };
+        vi.spyOn(clientTemplateService, 'getAdminTemplate').mockResolvedValue(item);
+        open();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Pictures' }));
+
+        const picture = document.querySelector<HTMLImageElement>('img[src="https://example.test/a.jpg"]')!;
+        Object.defineProperties(picture, { naturalWidth: { value: 2560 }, naturalHeight: { value: 1440 } });
+        fireEvent.load(picture);
+        const keep = screen.getByLabelText<HTMLSelectElement>('Part to keep in view');
+        expect([...keep.options].map(option => option.text)).toEqual(['Middle', 'Left', 'Right']);
+
+        expect(screen.getByRole('tab', { name: 'Home' }).getAttribute('aria-selected')).toBe('true');
+        fireEvent.change(keep, { target: { value: 'right' } });
+        expect(screen.getByRole('tab', { name: 'A title' }).getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByTestId('crop-Phone').style.left).not.toBe('0%');
+    });
+
     it('shows what the server warns about', async () => {
         open();
         expect(await screen.findByText('Hard to read')).toBeTruthy();
