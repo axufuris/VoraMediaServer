@@ -5,6 +5,8 @@ import FeatureToggle from '../../../components/Admin/Features/FeatureToggle';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import { useDialog } from '../../../dialogs';
 import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathInput';
+import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
+import WithInfo from '../../../components/Admin/Primitives/WithInfo';
 
 function SettingsCard({ title, description, children }: { title: string, description?: string, children: React.ReactNode }) {
     return (
@@ -15,10 +17,6 @@ function SettingsCard({ title, description, children }: { title: string, descrip
             {children}
         </section>
     );
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
 }
 
 function FieldHint({ children }: { children: React.ReactNode }) {
@@ -213,24 +211,28 @@ export default function DvrPage() {
                             description="Alerts appear in the bell at the top of the admin shell and as toasts in real time."
                         >
                             <div className="space-y-3">
-                                <label className="flex items-center gap-3 cursor-pointer select-none">
-                                    <input
-                                        type="checkbox"
-                                        checked={serverSettings.dvrNotifyOnFailure}
-                                        onChange={e => set('dvrNotifyOnFailure', e.target.checked)}
-                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-                                    />
-                                    <span className="text-sm text-[var(--vora-text-primary)]">Notify admins when a recording fails</span>
-                                </label>
-                                <label className="flex items-center gap-3 cursor-pointer select-none">
-                                    <input
-                                        type="checkbox"
-                                        checked={serverSettings.dvrNotifyOnStorageThreshold}
-                                        onChange={e => set('dvrNotifyOnStorageThreshold', e.target.checked)}
-                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-                                    />
-                                    <span className="text-sm text-[var(--vora-text-primary)]">Notify admins when storage reaches the warning threshold</span>
-                                </label>
+                                <WithInfo label="Notify admins when a recording fails" info="Tells every admin when a recording could not be made, for example because the channel stopped or the disk was full.">
+                                    <label className="flex items-center gap-3 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={serverSettings.dvrNotifyOnFailure}
+                                            onChange={e => set('dvrNotifyOnFailure', e.target.checked)}
+                                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
+                                        />
+                                        <span className="text-sm text-[var(--vora-text-primary)]">Notify admins when a recording fails</span>
+                                    </label>
+                                </WithInfo>
+                                <WithInfo label="Notify admins when storage reaches the warning threshold" info="Warns admins when recordings fill the share of the storage limit set above. It only works with a storage limit above 0, and recording carries on.">
+                                    <label className="flex items-center gap-3 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={serverSettings.dvrNotifyOnStorageThreshold}
+                                            onChange={e => set('dvrNotifyOnStorageThreshold', e.target.checked)}
+                                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
+                                        />
+                                        <span className="text-sm text-[var(--vora-text-primary)]">Notify admins when storage reaches the warning threshold</span>
+                                    </label>
+                                </WithInfo>
                             </div>
                         </SettingsCard>
 

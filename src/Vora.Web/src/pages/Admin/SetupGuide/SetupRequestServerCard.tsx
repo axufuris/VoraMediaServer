@@ -6,7 +6,7 @@ import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { useStepSaver } from './setupSaver';
 import { CardHeading, CheckRow, FieldLabel, Hint, SetupCard, StatusMessage } from './SetupParts';
-import { MINIMUM_AVAILABILITY_HINT, SEARCH_ON_ADD_HINT, RELEASE_CALENDAR_HINT } from '../../../components/Admin/Settings/requestServerText';
+import { MINIMUM_AVAILABILITY_HINT, REQUEST_SERVER_INFO, SEARCH_ON_ADD_HINT, RELEASE_CALENDAR_HINT } from '../../../components/Admin/Settings/requestServerText';
 
 type Kind = 'radarr' | 'sonarr';
 
@@ -132,21 +132,21 @@ export default function SetupRequestServerCard({ kind, existing, serverId, onSav
             />
             <div className="flex flex-wrap gap-3">
                 <div className="min-w-[200px] flex-1">
-                    <FieldLabel htmlFor={id('host')}>Address</FieldLabel>
+                    <FieldLabel htmlFor={id('host')} info={REQUEST_SERVER_INFO.hostname}>Address</FieldLabel>
                     <input id={id('host')} className="vora-input font-mono text-sm" value={server.hostname} onChange={e => update({ hostname: e.target.value })} placeholder="192.168.1.20" autoComplete="off" />
                 </div>
                 <div className="w-28">
-                    <FieldLabel htmlFor={id('port')}>Port</FieldLabel>
+                    <FieldLabel htmlFor={id('port')} info={REQUEST_SERVER_INFO.port}>Port</FieldLabel>
                     <input id={id('port')} type="number" className="vora-input font-mono text-sm" value={server.port} onChange={e => update({ port: parseInt(e.target.value, 10) || 0 })} />
                 </div>
             </div>
             <div className="flex flex-wrap gap-3">
                 <div className="min-w-[200px] flex-1">
-                    <FieldLabel htmlFor={id('key')}>API key</FieldLabel>
+                    <FieldLabel htmlFor={id('key')} info={REQUEST_SERVER_INFO.apiKey}>API key</FieldLabel>
                     <input id={id('key')} type="password" className="vora-input font-mono text-sm" value={server.apiKey} onChange={e => update({ apiKey: e.target.value })} placeholder={`Settings → General in ${meta.name}`} autoComplete="off" />
                 </div>
                 <div className="w-40">
-                    <FieldLabel htmlFor={id('base')}>URL base</FieldLabel>
+                    <FieldLabel htmlFor={id('base')} info={REQUEST_SERVER_INFO.urlBase}>URL base</FieldLabel>
                     <input id={id('base')} className="vora-input font-mono text-sm" value={server.urlBase} onChange={e => update({ urlBase: e.target.value })} placeholder={`/${kind}`} autoComplete="off" />
                 </div>
             </div>
@@ -163,14 +163,14 @@ export default function SetupRequestServerCard({ kind, existing, serverId, onSav
                 <div className="flex flex-col gap-4 border-t border-dashed border-[var(--vora-border-strong)] pt-4">
                     <div className="flex flex-wrap gap-3">
                         <div className="min-w-[200px] flex-1">
-                            <FieldLabel htmlFor={id('profile')}>Quality profile</FieldLabel>
+                            <FieldLabel htmlFor={id('profile')} info={REQUEST_SERVER_INFO.qualityProfile}>Quality profile</FieldLabel>
                             <select id={id('profile')} className="vora-input cursor-pointer" value={settings.qualityProfileId ?? ''} onChange={e => setSettings(s => ({ ...s, qualityProfileId: parseInt(e.target.value, 10) }))}>
                                 {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                             </select>
                             <Hint>The quality {meta.name} looks for, from the profiles set up in {meta.name}.</Hint>
                         </div>
                         <div className="min-w-[200px] flex-1">
-                            <FieldLabel htmlFor={id('folder')}>Root folder</FieldLabel>
+                            <FieldLabel htmlFor={id('folder')} info={REQUEST_SERVER_INFO.rootFolder}>Root folder</FieldLabel>
                             <select id={id('folder')} className="vora-input cursor-pointer" value={settings.rootFolderPath ?? ''} onChange={e => setSettings(s => ({ ...s, rootFolderPath: e.target.value }))}>
                                 {folders.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
                             </select>

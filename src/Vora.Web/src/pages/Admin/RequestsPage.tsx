@@ -9,6 +9,7 @@ import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
 import Tabs from '../../components/Client/Primitives/Tabs';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { reasonLabel, sizeSummary } from '../../components/Admin/Requests/approvalText';
+import InfoTip from '../../components/Admin/Primitives/InfoTip';
 
 type RequestType = 'Movie' | 'TvShow';
 
@@ -242,7 +243,10 @@ export default function RequestsPage() {
                                                         <>
                                                             {defaultServer && availableProfiles && availableProfiles.length > 0 && (
                                                                 <div className="mb-3">
-                                                                    <label className="block text-[10px] font-bold text-[var(--vora-text-muted)] uppercase tracking-widest mb-1">Quality Profile Override</label>
+                                                                    <div className="mb-1 flex items-center gap-1.5">
+                                                                        <label className="block text-[10px] font-bold text-[var(--vora-text-muted)] uppercase tracking-widest">Quality Profile Override</label>
+                                                                        <InfoTip label="Quality Profile Override">The quality to ask Radarr or Sonarr for, for this request only. It starts on the request server's own profile.</InfoTip>
+                                                                    </div>
                                                                     <select
                                                                         value={selectedProfiles[req.id] || ''}
                                                                         onChange={e => setSelectedProfiles(prev => ({ ...prev, [req.id]: parseInt(e.target.value) }))}

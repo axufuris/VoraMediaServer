@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+export { default as FieldLabel } from '../../../components/Admin/Primitives/FieldLabel';
 
 export function StepHeading({ eyebrow, title, lead }: { eyebrow: string; title: string; lead?: ReactNode }) {
     return (
@@ -45,10 +46,6 @@ export function RecommendedBadge({ children = 'Recommended' }: { children?: Reac
             {children}
         </span>
     );
-}
-
-export function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
-    return <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{children}</label>;
 }
 
 export function Hint({ children }: { children: ReactNode }) {

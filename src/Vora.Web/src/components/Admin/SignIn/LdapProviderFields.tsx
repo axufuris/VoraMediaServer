@@ -183,7 +183,7 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                 <p className="text-xs text-[var(--vora-text-muted)]">Groups are only read when you limit sign-in to a group or make a group administrators, further down. Vora reads the group attribute on the person and, when you fill them in, also searches for groups that list the person.</p>
                 <div className="grid gap-4 md:grid-cols-2">
                     <div>
-                        <FieldLabel htmlFor="provider-ldap-group-base">Group search base</FieldLabel>
+                        <FieldLabel htmlFor="provider-ldap-group-base" info="The branch of the directory that holds the groups. Leave it empty if the directory lists a person's groups on the person, as Active Directory does with memberOf.">Group search base</FieldLabel>
                         <input
                             id="provider-ldap-group-base"
                             value={draft.ldapGroupBaseDn}
@@ -217,19 +217,19 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                 {showAdvanced && (
                     <div className="grid gap-4 md:grid-cols-4">
                         <div>
-                            <FieldLabel htmlFor="provider-ldap-mail">Email</FieldLabel>
+                            <FieldLabel htmlFor="provider-ldap-mail" info="The name of the directory field that holds a person's email address. It is mail in nearly every directory.">Email</FieldLabel>
                             <input id="provider-ldap-mail" value={draft.ldapMailAttribute} onChange={e => set('ldapMailAttribute', e.target.value)} className="vora-input w-full font-mono" />
                         </div>
                         <div>
-                            <FieldLabel htmlFor="provider-ldap-display-name">Display name</FieldLabel>
+                            <FieldLabel htmlFor="provider-ldap-display-name" info="The directory field that holds the name shown in Vora, such as cn or displayName.">Display name</FieldLabel>
                             <input id="provider-ldap-display-name" value={draft.ldapDisplayNameAttribute} onChange={e => set('ldapDisplayNameAttribute', e.target.value)} className="vora-input w-full font-mono" />
                         </div>
                         <div>
-                            <FieldLabel htmlFor="provider-ldap-unique-id">Unique id</FieldLabel>
+                            <FieldLabel htmlFor="provider-ldap-unique-id" info="The directory field that never changes for a person, even when they are renamed. The note below lists the right one for each directory.">Unique id</FieldLabel>
                             <input id="provider-ldap-unique-id" value={draft.ldapUniqueIdAttribute} onChange={e => set('ldapUniqueIdAttribute', e.target.value)} className="vora-input w-full font-mono" />
                         </div>
                         <div>
-                            <FieldLabel htmlFor="provider-ldap-groups">Groups</FieldLabel>
+                            <FieldLabel htmlFor="provider-ldap-groups" info="The directory field on a person that lists their groups, usually memberOf.">Groups</FieldLabel>
                             <input id="provider-ldap-groups" value={draft.ldapGroupAttribute} onChange={e => set('ldapGroupAttribute', e.target.value)} className="vora-input w-full font-mono" />
                         </div>
                         <p className="text-xs text-[var(--vora-text-muted)] md:col-span-4">

@@ -6,6 +6,9 @@ import { errorDetail } from '../../utils/apiError';
 import IptvSourceFields from './Iptv/IptvSourceFields';
 import { AccountBadges } from './Iptv/PlaylistSourceCell';
 import { draftFromPlaylist, missingSourceField, sourceRequestFields, type IptvSourceDraft } from './Iptv/iptvSourceDraft';
+import FieldLabel from './Primitives/FieldLabel';
+import { IPTV_INFO } from './Iptv/iptvFieldInfo';
+import InfoTip from './Primitives/InfoTip';
 
 interface Props {
     isOpen: boolean;
@@ -13,10 +16,6 @@ interface Props {
     playlist: IptvPlaylistVM;
     serverId?: string;
     onSaved: () => void;
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
 }
 
 function CheckboxCard({ checked, onChange, label, hint }: { checked: boolean, onChange: (v: boolean) => void, label: string, hint: string }) {
@@ -110,7 +109,7 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
 
             <div className="space-y-4">
                 <div>
-                    <FieldLabel>Playlist name</FieldLabel>
+                    <FieldLabel info={IPTV_INFO.playlistName}>Playlist name</FieldLabel>
                     <input
                         type="text"
                         value={name}
@@ -143,7 +142,10 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
 
                     <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
                         <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Max concurrent streams</span>
+                            <span className="flex items-center gap-1.5">
+                                <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Max concurrent streams</span>
+                                <InfoTip label="Max concurrent streams">{IPTV_INFO.maxStreams}</InfoTip>
+                            </span>
                             <span className="text-xs text-[var(--vora-text-muted)]">0 = unlimited, or the account's own limit.</span>
                         </div>
                         <input

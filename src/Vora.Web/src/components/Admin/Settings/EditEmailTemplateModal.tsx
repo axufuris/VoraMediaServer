@@ -6,6 +6,7 @@ import {
     type EmailTemplateDetail,
     type EmailTemplateKey,
 } from '../../../api/System/emailAdminService';
+import FieldLabel from '../Primitives/FieldLabel';
 
 interface EditEmailTemplateModalProps {
     isOpen: boolean;
@@ -111,7 +112,7 @@ export default function EditEmailTemplateModal({ isOpen, templateKey, serverId, 
                     <div className="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-0 min-h-full">
                         <div className="p-6 space-y-5">
                             <div>
-                                <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Subject</label>
+                                <FieldLabel info="The subject line of this email. You can use the variables listed on this page, and Vora fills them in for each person.">Subject</FieldLabel>
                                 <input
                                     type="text"
                                     value={subject}

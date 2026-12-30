@@ -6,10 +6,7 @@ import FeatureToggle from '../../../components/Admin/Features/FeatureToggle';
 import AiPlaylistsSettings from '../../../components/Admin/Features/AiPlaylistsSettings';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import { useDialog } from '../../../dialogs';
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
-}
+import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{children}</p>;
@@ -117,7 +114,7 @@ export default function ForYouPage() {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4 max-w-md">
                                             <div>
-                                                <FieldLabel>Mixes per profile</FieldLabel>
+                                                <FieldLabel info="The most daily mixes each profile gets. Someone who listens to only a few kinds of music may get fewer.">Mixes per profile</FieldLabel>
                                                 <input
                                                     type="number"
                                                     min={1}
@@ -129,7 +126,7 @@ export default function ForYouPage() {
                                                 />
                                             </div>
                                             <div>
-                                                <FieldLabel>Tracks per mix</FieldLabel>
+                                                <FieldLabel info="How many songs Vora puts in each mix. A small library may not fill a large number.">Tracks per mix</FieldLabel>
                                                 <input
                                                     type="number"
                                                     min={10}

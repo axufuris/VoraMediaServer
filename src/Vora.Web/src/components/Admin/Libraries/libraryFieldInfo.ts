@@ -1,0 +1,16 @@
+export const LIBRARY_INFO = {
+    name: 'What this library is called in the sidebar and on Home. You can change it at any time.',
+    mediaType: 'What kind of files the folders hold. It decides how file names are read and where details are looked up, so pick the one that matches the folders. It can’t be changed after the library is created.',
+    metadataProvider: 'Where titles, descriptions, cast and genres are looked up. Changing it affects titles from their next metadata refresh.',
+    rating1: 'The first score shown beside a title, on its page and in the ratings badge on posters. It needs the matching plugin turned on, and some need a key.',
+    rating2: 'A second score shown next to the first. Pick a different source, or None to show only one.',
+    artworkProvider: 'Where posters, backdrops and logos are looked up. It can be a different source from the one used for titles and descriptions.',
+    folderPaths: 'The folders Vora scans for this library, as the server sees them. In Docker that is the path inside the container, not the one on the host.',
+    watching: 'Vora notices new, changed and removed files in these folders by itself, usually within a minute or so. Turned off, they are picked up by the nightly scan, a manual scan or a webhook from Radarr or Sonarr.',
+    findExtras: 'Adds links to trailers, clips and featurettes that the metadata provider lists for each title. They play from YouTube and are never downloaded. Extras stored beside your files are found either way.',
+    onlyTrailers: 'Keeps only the trailers from Find extras and leaves out clips, featurettes and behind-the-scenes videos.',
+    previewThumbnails: 'Makes the small pictures shown while you drag along the seek bar. They take time to make and some disk space. When they are made is set in System Settings, Core, Thumbnails.',
+    introDetection: 'Finds where intros start and end so players can offer Skip Intro. The marker source below decides whether they are looked up online or worked out from the file.',
+    creditsDetection: 'Finds where the end credits start so players can offer to skip them or go to the next episode.',
+    previewDetection: 'Finds the “next time on” preview at the end of an episode so players can skip it. Turned off, players don’t offer that skip.',
+} as const;

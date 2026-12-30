@@ -7,6 +7,7 @@ import { useDialog } from '../../../dialogs';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../../components/Common/Modal';
 import { CornerChip, PosterCorner, UnplayedCountBadge, WatchedBadge } from '../../../components/Client/Primitives/WatchedBadge';
+import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 
 type MediaType = 'Movie' | 'Season' | 'TvShow' | 'Episode';
 type BadgeType = 'resolution' | 'content_rating' | 'audio_codec' | 'stinger' | 'edition' | 'multi_audio' | 'composite_ratings' | 'critic_rating';
@@ -526,7 +527,7 @@ export default function OverlayEditor() {
 
                 <div className="w-full lg:w-80 shrink-0 vora-card p-5 lg:overflow-y-auto flex flex-col">
                     <div className="mb-6">
-                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Target Canvas</label>
+                        <FieldLabel info="Which kind of artwork you are designing. Each kind has its own layout, so a badge you place on movie posters doesn't appear on episodes.">Target Canvas</FieldLabel>
                         <select
                             value={mediaType}
                             onChange={(e) => {
@@ -544,7 +545,7 @@ export default function OverlayEditor() {
                     </div>
 
                     <div className="mb-6">
-                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Add Badges</label>
+                        <FieldLabel info="Puts a badge on the artwork, which you can then drag and resize. Vora fills in the right picture for each title, and leaves the badge off when it doesn't apply.">Add Badges</FieldLabel>
                         <div className="grid grid-cols-2 gap-2">
                             {(['resolution', 'content_rating', 'audio_codec', 'edition', 'stinger', 'multi_audio'] as BadgeType[]).map(type => {
                                 const label = type === 'resolution' ? 'Resolution' :
@@ -635,7 +636,7 @@ export default function OverlayEditor() {
                     )}
 
                     <div className="border-t border-[var(--vora-border-subtle)] pt-5 mt-auto">
-                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-3">UI Collision Mockup</label>
+                        <FieldLabel info="Shows the watched tick or episode count that Vora draws in the corner, so you can keep your badges clear of it. It is only for this preview and isn't saved.">UI Collision Mockup</FieldLabel>
                         <div className="space-y-2">
                             {(['none', 'watched', 'unplayed'] as MockType[]).map(option => (
                                 <label key={option} className="flex items-center gap-3 cursor-pointer group select-none">

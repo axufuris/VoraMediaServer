@@ -3,6 +3,7 @@ import { mediaService, type MediaMarker, type MediaMarkerOrigin, type MediaMarke
 import { useDialog } from '../../dialogs';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useFocusTrap } from '../../hooks/useModalFocus';
+import InfoTip from './Primitives/InfoTip';
 
 interface MarkerEditorModalProps {
     isOpen: boolean;
@@ -253,7 +254,10 @@ function MarkerRow({ marker, duration, onChange, onDelete }: { marker: MediaMark
         <div className="rounded-md p-3 space-y-3" style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}>
             <div className="flex flex-wrap items-end gap-3">
                 <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Type</label>
+                    <div className="flex items-center gap-1.5">
+                        <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Type</label>
+                        <InfoTip label="Type">What this part of the video is. Players offer to skip an Intro, Recap, Preview or Credits. A CreditsScene is an extra scene during or after the credits.</InfoTip>
+                    </div>
                     <select
                         value={marker.type}
                         onChange={e => onChange({ type: e.target.value as MediaMarkerType })}
@@ -284,7 +288,10 @@ function MarkerRow({ marker, duration, onChange, onDelete }: { marker: MediaMark
                 </div>
                 {marker.type === 'CreditsScene' && (
                     <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Order</label>
+                        <div className="flex items-center gap-1.5">
+                            <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Order</label>
+                            <InfoTip label="Order">The number of this scene when a title has more than one during or after the credits. 1 is the first.</InfoTip>
+                        </div>
                         <input
                             type="number"
                             min={1}

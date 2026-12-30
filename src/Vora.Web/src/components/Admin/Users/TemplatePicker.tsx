@@ -1,3 +1,4 @@
+import FieldLabel from '../Primitives/FieldLabel';
 import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService';
 import { defaultTemplate } from './accessTemplates';
 
@@ -17,7 +18,7 @@ export default function TemplatePicker({ id, templates, value, onChange, classNa
     const hasDefault = defaultTemplate(templates) !== null;
     return (
         <div className={className}>
-            <label htmlFor={id} className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Access template</label>
+            <FieldLabel htmlFor={id} info="A ready-made set of permissions: which libraries the person sees and whether they can use Live TV, record or make requests. Later changes to the template reach everyone on it.">Access template</FieldLabel>
             <select id={id} value={value} onChange={e => onChange(e.target.value)} className="vora-input w-full cursor-pointer">
                 {!hasDefault && <option value="">No template: every library, nothing else</option>}
                 {templates.map(t => <option key={t.id} value={t.id}>{t.isDefault ? `${t.name} (default)` : t.name}</option>)}
