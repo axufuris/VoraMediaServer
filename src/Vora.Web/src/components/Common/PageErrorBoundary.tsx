@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import EmptyState from '../Client/Primitives/EmptyState';
+import Button from '../Client/Primitives/Button';
 
 interface PageErrorBoundaryProps {
     resetKey: string;
@@ -36,8 +37,8 @@ export default class PageErrorBoundary extends Component<PageErrorBoundaryProps,
                     description="Vora may have been updated since this tab opened. Reloading picks up the new version."
                     action={(
                         <div className="flex gap-3">
-                            <button type="button" className="vora-button-primary cursor-pointer" onClick={() => window.location.reload()}>Reload</button>
-                            <button type="button" className="vora-button-secondary cursor-pointer" onClick={() => window.location.assign('/')}>Go to Home</button>
+                            <Button variant="primary" type="button" onClick={() => window.location.reload()}>Reload</Button>
+                            <Button variant="secondary" type="button" onClick={() => window.location.assign('/')}>Go to Home</Button>
                         </div>
                     )}
                 />

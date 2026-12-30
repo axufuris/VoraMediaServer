@@ -49,6 +49,7 @@ import { mediaMenuTarget } from '../../../components/Media/ItemMenu/mediaItemMen
 import { useMediaItemActions } from '../../../components/Media/ItemMenu/useMediaItemActions';
 import { toggleWatched, toggleWatchlist } from '../../../components/Media/ItemMenu/watchActions';
 import { prefersReducedMotion } from '../../../utils/reducedMotion';
+import Button from '../../../components/Client/Primitives/Button';
 
 interface UpcomingEpisodeParsed {
     SeasonNumber: number;
@@ -564,12 +565,10 @@ export default function MediaDetailsPage() {
 
     const heroActions = (
         <>
-            <button
+            <Button variant="primary" size="lg"
                 type="button"
                 onClick={() => handlePlay(true)}
                 aria-label={[playLabel, playButton.episode, inProgress ? resumeClock : null].filter(Boolean).join(' ')}
-                className="vora-button-primary cursor-pointer"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '14px 30px', fontSize: 15 }}
             >
                 <PlayIcon />
                 {playLabel}
@@ -577,7 +576,7 @@ export default function MediaDetailsPage() {
                 {inProgress && (
                     <span className="ml-1 text-xs font-normal opacity-70">{resumeClock}</span>
                 )}
-            </button>
+            </Button>
 
             {inProgress && (
                 <HeroIconButton label="Start over" onClick={() => handlePlay(false)}>

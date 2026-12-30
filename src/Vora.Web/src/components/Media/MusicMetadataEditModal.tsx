@@ -4,6 +4,9 @@ import { musicService, type ArtistVM, type AlbumVM, type TrackVM, type MusicArtw
 import { Modal, ModalHeader } from '../Common/Modal';
 import { pluginAdminService, type PluginOptionVM } from '../../api/System/pluginAdminService';
 import { useDialog } from '../../dialogs';
+import Chip from '../Client/Primitives/Chip';
+import Button from '../Client/Primitives/Button';
+import { TabStrip } from '../Client/Primitives/Tabs';
 
 export type MusicEntityKind = 'artist' | 'album' | 'track';
 // One image per tab. Four artwork sections stacked in a single tab meant the
@@ -49,16 +52,15 @@ function RatingChoiceGroup<T extends string>({ label, options, value, onChange }
     return (
         <div role="group" aria-label={label} className="flex flex-wrap gap-2">
             {options.map(option => (
-                <button
+                <Chip
                     key={option.label}
                     type="button"
                     onClick={() => onChange(option.value)}
                     aria-pressed={value === option.value}
-                    data-active={value === option.value}
-                    className="vora-pill cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold"
+                    selected={value === option.value}
                 >
                     {option.label}
-                </button>
+                </Chip>
             ))}
         </div>
     );
@@ -329,14 +331,13 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
     const FieldLabel = ({ field, label }: { field: string; label: string }) => (
         <div className="flex items-center justify-between mb-1">
             <label className="text-sm font-medium text-[var(--vora-text-muted)]">{label}</label>
-            <button
+            <Chip size="sm" selected={isLocked(field)}
                 type="button"
                 onClick={() => toggleLock(field)}
-                className={`text-xs px-2 py-0.5 rounded transition-colors cursor-pointer ${isLocked(field) ? 'bg-[var(--vora-accent-500)]/30 text-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)]/40' : 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-muted)] hover:text-[var(--vora-text-secondary)]'}`}
                 title={isLocked(field) ? 'Field is locked — won\'t be overwritten by future scans' : 'Click to lock this field'}
             >
                 {isLocked(field) ? '🔒 Locked' : 'Unlocked'}
-            </button>
+            </Chip>
         </div>
     );
 
@@ -383,7 +384,7 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
                 id="music-artwork-provider"
                 value={providerFilter}
                 onChange={e => setProviderFilter(e.target.value)}
-                className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
+                className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
             >
                 <option value="">All providers</option>
                 {artworkProviders.map(p => (
@@ -436,18 +437,7 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
 
             {hasImageTab && (
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-6 -mt-2">
-                    <div className="flex gap-1">
-                        {tabs.map(tab => (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                onClick={() => setActiveTab(tab.id)}
-                                className={`px-4 py-2 text-sm font-bold rounded-md transition-colors cursor-pointer ${activeTab === tab.id ? 'bg-[var(--vora-bg-sunken)] text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-sunken)]/50'}`}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-                    </div>
+                    <TabStrip tabs={tabs.map(tab => ({ key: tab.id, label: tab.label }))} active={activeTab} onChange={setActiveTab} />
                     {/* Beside the tabs rather than inside a slot, because the choice
                         applies to whichever image is open rather than to one of them. */}
                     {activeTab !== 'details' && providerPicker}
@@ -674,12 +664,12 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
                 </div>
 
                 <div className="pt-4 flex gap-2 shrink-0">
-                    <button type="button" onClick={onClose} disabled={saving} className="flex-1 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] py-2.5 rounded-md font-bold transition-colors cursor-pointer">
+                    <Button variant="secondary" size="sm" type="button" onClick={onClose} disabled={saving} className="flex-1">
                         Cancel
-                    </button>
-                    <button type="submit" disabled={saving} className="flex-1 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] py-2.5 rounded-md font-bold transition-colors cursor-pointer">
+                    </Button>
+                    <Button variant="primary" size="sm" type="submit" disabled={saving} className="flex-1">
                         {saving ? 'Saving...' : 'Save'}
-                    </button>
+                    </Button>
                 </div>
             </form>
         </Modal>
@@ -779,14 +769,13 @@ function ArtworkSection({ label, shape, artworkUrl, onUrlChange, onUploadClick, 
         <div className="pt-2 border-t border-[var(--vora-border-subtle)]/60">
             <div className="flex items-center justify-between mb-3">
                 <label className="text-sm font-medium text-[var(--vora-text-muted)]">{label}</label>
-                <button
+                <Chip size="sm" selected={isLocked}
                     type="button"
                     onClick={onLockToggle}
-                    className={`text-xs px-2 py-0.5 rounded transition-colors cursor-pointer ${isLocked ? 'bg-[var(--vora-accent-500)]/30 text-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)]/40' : 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-muted)] hover:text-[var(--vora-text-secondary)]'}`}
                     title={isLocked ? "Field is locked — won't be overwritten by future scans" : 'Click to lock this field'}
                 >
                     {isLocked ? '🔒 Locked' : 'Unlocked'}
-                </button>
+                </Chip>
             </div>
 
             <div className="flex gap-4 mb-3">
@@ -804,34 +793,31 @@ function ArtworkSection({ label, shape, artworkUrl, onUrlChange, onUploadClick, 
                         className={inputClassName}
                     />
                     <div className="flex gap-2">
-                        <button
+                        <Button variant="secondary" size="xs"
                             type="button"
                             onClick={onUploadClick}
                             disabled={uploading}
-                            className="text-xs px-3 py-1.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] disabled:opacity-50 text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-1"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" /></svg>
                             {uploading ? 'Uploading...' : 'Upload image'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="secondary" size="xs"
                             type="button"
                             onClick={handleBrowse}
-                            className="text-xs px-3 py-1.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-1"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                             {suggestionsOpen ? 'Hide alternatives' : 'Browse alternatives'}
-                        </button>
+                        </Button>
                         {onRefreshFromProviders && (
-                            <button
+                            <Button variant="secondary" size="xs"
                                 type="button"
                                 onClick={handleRefresh}
                                 disabled={refreshing}
-                                className="text-xs px-3 py-1.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] disabled:opacity-50 text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-1"
                                 title="Pick the best result from configured providers and save it"
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                                 {refreshing ? 'Refreshing...' : 'Refresh from providers'}
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </div>

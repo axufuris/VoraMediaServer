@@ -12,6 +12,7 @@ import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
+import MenuItem from '../../../components/Client/Primitives/MenuItem';
 
 interface RadioPrefs {
     favoriteIds: string[];
@@ -291,32 +292,27 @@ export default function RadioTab() {
                     className="fixed z-[9999] w-52 overflow-hidden rounded-xl text-sm"
                     onClick={e => e.stopPropagation()}
                 >
-                    <button
+                    <MenuItem
                         type="button"
                         onClick={() => { toggleFavorite(contextMenu.channelId); setContextMenu(null); }}
-                        className="block w-full cursor-pointer px-4 py-2.5 text-left vora-row-interactive"
-                        style={{ color: 'var(--vora-text-primary)' }}
                     >
                         {prefs.favoriteIds.includes(contextMenu.channelId) ? 'Remove favorite' : 'Add to favorites'}
-                    </button>
+                    </MenuItem>
                     {prefs.hiddenIds.includes(contextMenu.channelId) ? (
-                        <button
+                        <MenuItem tone="accent"
                             type="button"
                             onClick={() => { restoreStation(contextMenu.channelId); setContextMenu(null); }}
-                            className="block w-full cursor-pointer px-4 py-2.5 text-left vora-row-interactive"
-                            style={{ color: 'var(--vora-accent-text)' }}
                         >
                             Restore station
-                        </button>
+                        </MenuItem>
                     ) : (
-                        <button
+                        <MenuItem tone="danger"
                             type="button"
                             onClick={() => { hideStation(contextMenu.channelId); setContextMenu(null); }}
-                            className="block w-full cursor-pointer px-4 py-2.5 text-left font-medium vora-row-interactive"
-                            style={{ color: 'var(--vora-danger-text)' }}
+                            className="font-medium"
                         >
                             Hide station
-                        </button>
+                        </MenuItem>
                     )}
                 </div>
             )}
@@ -327,7 +323,7 @@ export default function RadioTab() {
                     placeholder="Search stations by name or genre..."
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    className="flex-1 rounded-md px-4 py-2.5 text-sm outline-none transition-colors"
+                    className="flex-1 rounded-[var(--vora-shape-field)] px-4 py-2.5 text-sm outline-none transition-colors"
                     style={{
                         background: 'var(--vora-bg-surface)',
                         border: '1px solid var(--vora-border-subtle)',
@@ -337,7 +333,7 @@ export default function RadioTab() {
                 <select
                     value={prefs.countryFilter}
                     onChange={e => handleCountryChange(e.target.value)}
-                    className="min-w-[160px] cursor-pointer rounded-md px-3 py-2.5 text-sm outline-none transition-colors"
+                    className="min-w-[160px] cursor-pointer rounded-[var(--vora-shape-field)] px-3 py-2.5 text-sm outline-none transition-colors"
                     style={{
                         background: 'var(--vora-bg-surface)',
                         border: '1px solid var(--vora-border-subtle)',

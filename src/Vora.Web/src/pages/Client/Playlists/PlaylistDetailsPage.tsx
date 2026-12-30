@@ -23,6 +23,11 @@ import MediaMenuArea from '../../../components/Media/ItemMenu/MediaMenuArea';
 import { useMusicResumePoint } from '../../../hooks/useMusicResumePoint';
 import { useResumeMusic } from '../../../hooks/useResumeMusic';
 import { resumeStart } from '../../../utils/musicResume';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import Chip from '../../../components/Client/Primitives/Chip';
+import Button from '../../../components/Client/Primitives/Button';
+import { chipClass } from '../../../components/Client/Primitives/controlClasses';
+import { Modal } from '../../../components/Common/Modal';
 
 // Hosted inside the Music tab, a music playlist opens like a mix does: the tab
 // supplies the id and the way back (the Playlists or For You list it came from),
@@ -366,12 +371,12 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                                     onSaveCopy={handleSaveCopy}
                                 />
                                 {canEdit && (<>
-                                <button onClick={handleOpenEdit} className="p-1.5 rounded-md text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-sunken)] transition-colors cursor-pointer" title="Edit Playlist">
+                                <IconButton shape="square" onClick={handleOpenEdit} className="p-1.5 text-[var(--vora-text-muted)]" title="Edit Playlist">
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                </button>
-                                <button onClick={handleDeletePlaylist} className="p-1.5 rounded-md text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)] hover:bg-[var(--vora-bg-sunken)] transition-colors cursor-pointer" title="Delete Playlist">
+                                </IconButton>
+                                <IconButton shape="square" onClick={handleDeletePlaylist} className="p-1.5 text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)]" title="Delete Playlist">
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                </button>
+                                </IconButton>
                                 </>)}
         </div>
     );
@@ -383,8 +388,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
         || (playlist.items.length > 0 && playlist.items.every(i => i.type === 'Track'));
 
     const editModal = isEditModalOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-            <div role="dialog" aria-modal="true" aria-label="Edit Playlist" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
+        <Modal isOpen onClose={() => setIsEditModalOpen(false)} label="Edit Playlist" size="md" cardClassName="p-6">
                 <h2 className="text-2xl font-bold text-[var(--vora-text-primary)] mb-6">Edit Playlist</h2>
 
                 <div className="mb-5 flex items-center gap-4">
@@ -397,14 +401,14 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                             {playlist.imageUrl ? 'Your own image.' : 'Made from the artwork of the first items.'}
                         </p>
                         <div className="flex flex-wrap gap-2">
-                            <label className={`vora-pill cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold ${coverBusy ? 'pointer-events-none opacity-60' : ''}`}>
+                            <label className={chipClass('md', `${coverBusy ? 'pointer-events-none opacity-60' : ''}`)}>
                                 {coverBusy ? 'Saving…' : 'Upload image'}
                                 <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleCoverUpload} disabled={coverBusy} />
                             </label>
                             {playlist.imageUrl && (
-                                <button type="button" onClick={handleCoverRemove} disabled={coverBusy} className="vora-pill cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-60">
+                                <Chip type="button" onClick={handleCoverRemove} disabled={coverBusy}>
                                     Use the playlist's artwork
-                                </button>
+                                </Chip>
                             )}
                         </div>
                     </div>
@@ -419,7 +423,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                             type="text"
                             value={editName}
                             onChange={e => setEditName(e.target.value)}
-                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                         />
                     </div>
 
@@ -428,28 +432,25 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                         <textarea
                             value={editDescription}
                             onChange={e => setEditDescription(e.target.value)}
-                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] min-h-[100px] resize-none"
+                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] min-h-[100px] resize-none"
                         />
                     </div>
 
                     <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-[var(--vora-border-subtle)]">
-                        <button
+                        <Button variant="ghost" size="sm"
                             type="button"
                             onClick={() => setIsEditModalOpen(false)}
-                            className="px-4 py-2 rounded text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-raised)] transition-colors cursor-pointer"
                         >
                             Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="primary" size="sm"
                             type="submit"
-                            className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-text-primary)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors cursor-pointer"
                         >
                             Save Changes
-                        </button>
+                        </Button>
                     </div>
                 </form>
-            </div>
-        </div>
+        </Modal>
     );
 
     if (isMusic) {
@@ -559,26 +560,25 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
 
                         {selectedItem && (
                             <div className="flex flex-wrap gap-3 items-center">
-                                <button onClick={handlePlay} className="px-6 py-2.5 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors flex items-center gap-2 cursor-pointer">
+                                <Button variant="primary" size="md" onClick={handlePlay}>
                                     <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6z" /></svg>
                                     {inProgress ? 'Resume' : 'Play'}
-                                </button>
+                                </Button>
 
-                                <button
+                                <IconButton surface={selectedItem.isPlayed ? 'accent' : 'raised'}
                                     onClick={(e) => handleTogglePlayed(e, selectedItem.mediaItemId, selectedItem.isPlayed)}
-                                    className={`p-2.5 rounded-full transition-colors border cursor-pointer shrink-0 ${selectedItem.isPlayed ? 'bg-[var(--vora-accent-500)] text-[var(--vora-text-primary)] border-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)]' : 'text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)] hover:text-[var(--vora-text-primary)] border-[var(--vora-border-subtle)] hover:border-[var(--vora-border-subtle)]'}`}
+                                    className="h-10 w-10 shrink-0"
                                     title={selectedItem.isPlayed ? "Mark as Unplayed" : "Mark as Played"}
                                 >
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={selectedItem.isPlayed ? 3 : 2} d="M5 13l4 4L19 7" opacity={selectedItem.isPlayed ? 1 : 0.4} />
                                     </svg>
-                                </button>
-                                <button
+                                </IconButton>
+                                <Button variant="secondary" size="sm"
                                     onClick={handleMarkAllUnwatched}
-                                    className="px-4 py-2.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors border border-[var(--vora-border-subtle)] cursor-pointer text-sm"
                                 >
                                     Unwatch All
-                                </button>
+                                </Button>
                             </div>
                         )}
                     </div>
@@ -656,25 +656,25 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                                 </div>
 
                                 <div className="flex items-center">
-                                    <button
+                                    <IconButton
                                         onClick={(e) => handleTogglePlayed(e, item.mediaItemId, item.isPlayed)}
-                                        className={`p-2 transition-colors cursor-pointer ${item.isPlayed ? 'text-[var(--vora-accent-500)] hover:text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)]'}`}
+                                        className={`p-2 ${item.isPlayed ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-muted)]'}`}
                                         title={item.isPlayed ? "Mark as Unplayed" : "Mark as Played"}
                                     >
                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={item.isPlayed ? 3 : 2} d="M5 13l4 4L19 7" />
                                         </svg>
-                                    </button>
+                                    </IconButton>
                                     {canEdit && (
-                                        <button
+                                        <IconButton
                                             onClick={(e) => { e.stopPropagation(); handleRemoveItem(item.id); }}
-                                            className="p-2 text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)] transition-colors cursor-pointer"
+                                            className="p-2 text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)]"
                                             title="Remove from Playlist"
                                         >
                                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                             </svg>
-                                        </button>
+                                        </IconButton>
                                     )}
                                 </div>
                             </MediaMenuArea>

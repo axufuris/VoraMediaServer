@@ -37,6 +37,7 @@ import type { FeatureFlagsVM } from '../api/System/featureFlagsService';
 import { moveShownNavItem } from '../utils/navOrder';
 import MediaItemMenuProvider from '../components/Media/ItemMenu/MediaItemMenuProvider';
 import { SidebarItemsContext } from './sidebarItems';
+import Button from '../components/Client/Primitives/Button';
 
 const isNavItemEnabled = (item: NavItem, flags: FeatureFlagsVM): boolean => {
     if (item.type !== 'system') return true;
@@ -351,8 +352,8 @@ export default function MainLayout() {
                 <h1 className="text-4xl font-bold mb-4">Outside Allowed Timeframe</h1>
                 <p className="text-[var(--vora-text-muted)] text-lg mb-8 max-w-md">Your profile is currently restricted by a time schedule. Please come back later or switch to a different profile.</p>
                 <div className="flex gap-4">
-                    <button onClick={handleSwitchProfile} className="px-6 py-3 bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] vora-icon-button rounded-md font-bold cursor-pointer">Switch Profile</button>
-                    <button onClick={handleSignOut} className="px-6 py-3 bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] vora-icon-button rounded-md font-bold cursor-pointer">Sign Out of Client</button>
+                    <Button onClick={handleSwitchProfile}>Switch Profile</Button>
+                    <Button onClick={handleSignOut}>Sign Out of Client</Button>
                 </div>
             </div>
         );

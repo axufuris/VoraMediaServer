@@ -1,5 +1,7 @@
 import HistoryBackButton from '../../components/Layout/HistoryBackButton';
 import SearchBar from '../../components/Layout/SearchBar';
+import IconButton from '../../components/Client/Primitives/IconButton';
+import MenuItem from '../../components/Client/Primitives/MenuItem';
 
 interface MainLayoutUserMenuProps {
     profileName: string;
@@ -36,8 +38,6 @@ export default function MainLayoutUserMenu({
     onSwitchProfile,
     onSignOut,
 }: MainLayoutUserMenuProps) {
-    const menuItemStyle: React.CSSProperties = { color: 'var(--vora-text-primary)' };
-
     return (
         <header
             className="relative z-[100] flex h-16 w-full shrink-0 items-center justify-between px-8 max-md:gap-2 max-md:px-3"
@@ -45,28 +45,28 @@ export default function MainLayoutUserMenu({
         >
             <HistoryBackButton homePath={homePath} />
 
-            <button
+            <IconButton
                 type="button"
                 onClick={onOpenPhoneNav}
                 aria-label="Open navigation"
                 aria-expanded={isPhoneNavOpen}
-                className="vora-icon-button flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full md:hidden"
+                className="h-10 w-10 shrink-0 md:hidden"
                 style={{ color: 'var(--vora-text-secondary)' }}
             >
                 <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
-            </button>
+            </IconButton>
 
             <div className="mr-8 flex-1 max-md:mr-0 max-md:min-w-0">
                 <SearchBar />
             </div>
 
             <div className="relative">
-                <button
+                <IconButton
                     type="button"
                     onClick={onToggleMenu}
-                    className="flex cursor-pointer items-center gap-2 rounded-full p-1.5 pr-3 vora-icon-button"
+                    className="p-1.5 pr-3"
                     style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)' }}
                 >
                     <div
@@ -83,7 +83,7 @@ export default function MainLayoutUserMenu({
                     >
                         <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                     </svg>
-                </button>
+                </IconButton>
 
                 {isProfileMenuOpen && (
                     <>
@@ -104,49 +104,48 @@ export default function MainLayoutUserMenu({
                                 <p className="m-0 truncate text-xs" style={{ color: 'var(--vora-text-muted)' }}>Client profile</p>
                             </div>
 
-                            <button
+                            <MenuItem
                                 type="button"
                                 onClick={onManageServers}
-                                className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm vora-row-interactive"
-                                style={{ ...menuItemStyle, borderBottom: '1px solid var(--vora-border-subtle)' }}
+                                className="gap-2"
+                                style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
                             >
                                 <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
                                 Manage servers
-                            </button>
+                            </MenuItem>
 
                             {isServerAdmin && (
-                                <button type="button" onClick={onServerSettings} className="block w-full cursor-pointer px-4 py-2 text-left text-sm vora-row-interactive" style={menuItemStyle}>
+                                <MenuItem type="button" onClick={onServerSettings}>
                                     Server settings
-                                </button>
+                                </MenuItem>
                             )}
 
-                            <button type="button" onClick={onClientSettings} className="block w-full cursor-pointer px-4 py-2 text-left text-sm vora-row-interactive" style={menuItemStyle}>
+                            <MenuItem type="button" onClick={onClientSettings}>
                                 Client settings
-                            </button>
+                            </MenuItem>
 
-                            <button type="button" onClick={onAccountSettings} className="block w-full cursor-pointer px-4 py-2 text-left text-sm vora-row-interactive" style={menuItemStyle}>
+                            <MenuItem type="button" onClick={onAccountSettings}>
                                 Account settings
-                            </button>
-                            <button
+                            </MenuItem>
+                            <MenuItem
                                 type="button"
                                 onClick={onPlayHistory}
-                                className="block w-full cursor-pointer px-4 py-2 text-left text-sm vora-row-interactive"
-                                style={{ ...menuItemStyle, borderBottom: '1px solid var(--vora-border-subtle)' }}
+                                style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
                             >
                                 Play history
-                            </button>
+                            </MenuItem>
 
-                            <button type="button" onClick={onSwitchProfile} className="block w-full cursor-pointer px-4 py-2 text-left text-sm vora-row-interactive" style={menuItemStyle}>
+                            <MenuItem type="button" onClick={onSwitchProfile}>
                                 Switch profile
-                            </button>
-                            <button
+                            </MenuItem>
+                            <MenuItem tone="danger"
                                 type="button"
                                 onClick={onSignOut}
-                                className="mt-1 block w-full cursor-pointer px-4 py-2.5 text-left text-sm font-medium vora-row-interactive"
-                                style={{ color: 'var(--vora-danger-text)', borderTop: '1px solid var(--vora-border-subtle)' }}
+                                className="mt-1 font-medium"
+                                style={{ borderTop: '1px solid var(--vora-border-subtle)' }}
                             >
                                 Sign out of client
-                            </button>
+                            </MenuItem>
                         </div>
                     </>
                 )}

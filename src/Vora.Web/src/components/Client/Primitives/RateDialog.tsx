@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, ModalHeader } from '../../Common/Modal';
 import StarRating from './StarRating';
+import Button from './Button';
 
 interface RateDialogProps {
     title: string;
@@ -32,14 +33,14 @@ export default function RateDialog({ title, value, onSave, onClose }: RateDialog
             </div>
             <div className="mt-4 flex justify-end gap-2">
                 {value != null && (
-                    <button type="button" onClick={() => save(null)} disabled={saving} className="vora-button-secondary mr-auto disabled:opacity-50">
+                    <Button variant="secondary" type="button" onClick={() => save(null)} disabled={saving} className="mr-auto">
                         Clear rating
-                    </button>
+                    </Button>
                 )}
-                <button type="button" onClick={onClose} className="vora-button-secondary">Cancel</button>
-                <button type="button" onClick={() => save(draft)} disabled={saving || draft === value} className="vora-button-primary disabled:opacity-50">
+                <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+                <Button variant="primary" type="button" onClick={() => save(draft)} disabled={saving || draft === value}>
                     Save
-                </button>
+                </Button>
             </div>
         </Modal>
     );

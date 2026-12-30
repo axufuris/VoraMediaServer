@@ -194,6 +194,25 @@ A movie, TV or home video library opens on, in order:
 
 The keys, labels and these rules live in `utils/librarySort.ts`, shared by `LibraryPage` and `LibrarySortSection`. The page shows its skeleton until the profile's sort has loaded, so it never reorders after the posters appear; if the request fails it opens on the server default. The old per-device keys (`vora_library_sort_<libraryId>`, `vora_library_sortdir_<libraryId>`) are still read while the profile is on the server default, and are removed the next time a sort is picked.
 
+## Shared controls
+
+Every control a client screen draws comes from `components/Client/Primitives/`, so a template can change its colour or shape in one place.
+
+| Control | Use |
+|---|---|
+| `Button` | `variant` primary, secondary, ghost, danger or danger-soft; `size` xs, sm, md or lg |
+| `Chip` | Filters and choices. `selected` lights it; `size` sm, md, lg, `icon` (a round 36px one) or `tile` (a cell of a small grid) |
+| `IconButton` | `shape` round or square; `surface` plain, raised, glass (over artwork or video), accent or danger. Its size is a class (`h-9 w-9`, `p-2`) |
+| `TabStrip`, `Tabs` | Pill tabs with `role="tab"`. `Tabs` adds the line below and the `actions` slot |
+| `MenuItem` | A row of a dropdown or context menu, with `tone` |
+| `Switch`, `CloseButton` | An on/off switch; the cross at the top of a dialog |
+| `Common/Modal` | The dialog frame: overlay, Escape, focus trap, rounding. Give it `label` when it has no `ModalHeader` |
+
+- **A link or label drawn as a control** takes `buttonClass()` or `chipClass()` from `controlClasses.ts`.
+- **Shapes:** each control and surface reads its own `--vora-shape-*` token (`styles/tokens.css`). Tailwind's `rounded` to `rounded-2xl` read `--vora-corner-*`, which follow the template's radii. The client area scales those steps on its own because client templates use larger radii than admin themes.
+- **Overrides:** a button's padding and colours sit outside Tailwind's layers, so a utility class needs `!` to beat them. A chip's and an icon button's sit in `@layer components`, so a utility class wins.
+- **`src/test/sharedControls.test.ts`** counts raw `<button>` elements per client file against the content tiles and rows already listed, and refuses a typed radius or colour. Lower a count when you convert one; don't raise it for a control these parts cover.
+
 ## The title menu
 
 Right-clicking a movie, show, season or episode, or holding it on a touch screen, opens the same menu as the title page's "more" button. One set of actions feeds both, so they cannot drift.

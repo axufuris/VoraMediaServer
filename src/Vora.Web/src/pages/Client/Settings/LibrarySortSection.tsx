@@ -4,6 +4,7 @@ import { sortFormFrom, sortRequestFrom, type SortForm } from '../../../component
 import LibrarySortFields from '../../../components/Common/ClientSettings/LibrarySortFields';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
+import Button from '../../../components/Client/Primitives/Button';
 
 export default function LibrarySortSection({ serverId }: { serverId?: string }) {
     const dialog = useDialog();
@@ -54,9 +55,9 @@ export default function LibrarySortSection({ serverId }: { serverId?: string }) 
             </p>
             <LibrarySortFields form={form} onChange={update} />
             <div className="mt-5 flex justify-end">
-                <button type="button" onClick={save} disabled={saving || !dirty} className="vora-button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
+                <Button variant="primary" type="button" onClick={save} disabled={saving || !dirty}>
                     {saving ? 'Saving…' : 'Save sort order'}
-                </button>
+                </Button>
             </div>
         </section>
     );

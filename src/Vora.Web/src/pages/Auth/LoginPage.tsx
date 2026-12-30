@@ -14,6 +14,7 @@ import TvSignInNotice from '../../components/Auth/TvSignInNotice';
 import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
 import { pendingSignInHandle } from '../../utils/externalSignInMessages';
+import Button from '../../components/Client/Primitives/Button';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -194,15 +195,14 @@ export default function LoginPage() {
                     {unreachable}
                     {providerButtons}
                     {!adminSignIn && (
-                        <button
+                        <Button variant="ghost" size="xs"
                             type="button"
                             aria-expanded={false}
                             onClick={() => setAdminSignIn(true)}
-                            className="block w-full cursor-pointer text-center text-xs font-medium transition-colors hover:opacity-80"
-                            style={{ color: 'var(--vora-text-muted)' }}
+                            className="w-full"
                         >
                             Admin sign-in
-                        </button>
+                        </Button>
                     )}
                 </div>
             )}
@@ -262,11 +262,11 @@ export default function LoginPage() {
 
                 <div className="pt-2 flex gap-3">
                     {hasServers && (
-                        <button type="button" onClick={() => navigate('/')} className="vora-button-secondary flex-1 cursor-pointer">Cancel</button>
+                        <Button variant="secondary" type="button" onClick={() => navigate('/')} className="flex-1">Cancel</Button>
                     )}
-                    <button type="submit" disabled={isLoading} className="vora-button-primary flex-[2] cursor-pointer disabled:opacity-50">
+                    <Button variant="primary" type="submit" disabled={isLoading} className="flex-[2]">
                         {isLoading ? 'Signing in...' : 'Sign In'}
-                    </button>
+                    </Button>
                 </div>
             </form>
             )}

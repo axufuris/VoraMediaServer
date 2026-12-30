@@ -4,6 +4,7 @@ import { trackFormFrom, trackRequestFrom, type TrackForm } from '../../../compon
 import TrackPreferenceFields from '../../../components/Common/ClientSettings/TrackPreferenceFields';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
+import Button from '../../../components/Client/Primitives/Button';
 
 export default function AudioSubtitleSection({ serverId }: { serverId?: string }) {
     const dialog = useDialog();
@@ -60,9 +61,9 @@ export default function AudioSubtitleSection({ serverId }: { serverId?: string }
             </p>
             <TrackPreferenceFields form={form} serverLanguage={loaded.serverLanguage} serverSubtitleMode={loaded.serverSubtitleMode} onChange={update} />
             <div className="mt-5 flex justify-end">
-                <button type="button" onClick={save} disabled={saving || !dirty} className="vora-button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
+                <Button variant="primary" type="button" onClick={save} disabled={saving || !dirty}>
                     {saving ? 'Saving…' : 'Save audio & subtitles'}
-                </button>
+                </Button>
             </div>
         </section>
     );

@@ -15,10 +15,12 @@ import PopularityCount from '../../../../components/Media/PopularityCount';
 import { albumCaption } from './musicCaptions';
 import ArtistBiography from './ArtistBiography';
 import ListPlayButton from '../../../../components/Music/ListPlayButton';
-import ListStickyBar, { LIST_BAR_BUTTON } from '../../../../components/Music/ListStickyBar';
+import ListStickyBar from '../../../../components/Music/ListStickyBar';
 import { useScrolledPast } from '../../../../hooks/useScrolledPast';
 import type { MusicResumePoint } from '../../../../hooks/useMusicResumePoint';
 import { useNowPlaying, useScrollToPlaying } from '../../../../hooks/useNowPlaying';
+import Button from '../../../../components/Client/Primitives/Button';
+import IconButton from '../../../../components/Client/Primitives/IconButton';
 
 interface MusicArtistViewProps {
     isLoading: boolean;
@@ -77,7 +79,7 @@ export default function MusicArtistView({
                         onPlay={() => { void playArtist(false); }}
                         onResume={onResume}
                         playTitle="Play every track from every album"
-                        className={LIST_BAR_BUTTON}
+                        compact
                     />
                 </ListStickyBar>
             )}
@@ -200,37 +202,33 @@ export default function MusicArtistView({
                                                 onResume={onResume}
                                                 playLabel="Play Artist"
                                                 playTitle="Play every track from every album"
-                                                className="text-sm px-4 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded transition-colors cursor-pointer flex items-center gap-2"
                                             />
-                                            <button
+                                            <Button variant="secondary" size="sm"
                                                 type="button"
                                                 onClick={() => playArtist(true)}
-                                                className="text-sm px-4 py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-surface)] text-[var(--vora-text-primary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-2 backdrop-blur-sm border border-[var(--vora-border-subtle)]/60"
                                                 title="Shuffle every track from every album"
                                             >
                                                 <ShuffleIcon size={16} />
                                                 Shuffle Artist
-                                            </button>
-                                            <button
+                                            </Button>
+                                            <Button variant="secondary" size="sm"
                                                 type="button"
                                                 onClick={() => startRadioFromSeed({ seedKind: 'Artist', seedArtistId: currentArtist.id })}
-                                                className="text-sm px-4 py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-surface)] text-[var(--vora-text-primary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-2 backdrop-blur-sm border border-[var(--vora-border-subtle)]/60"
                                                 title="Start an endless radio station seeded by this artist"
                                             >
                                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.348 14.652a3.75 3.75 0 010-5.304m5.304 0a3.75 3.75 0 010 5.304m-7.425 2.121a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.01" /></svg>
                                                 Start Radio
-                                            </button>
+                                            </Button>
                                         </>
                                     )}
                                     {isServerAdmin && (
-                                        <button
+                                        <Button variant="secondary" size="xs"
                                             type="button"
                                             onClick={() => onEditArtist(currentArtist)}
-                                            className="text-xs px-3 py-1.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-surface)] text-[var(--vora-text-primary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-1 backdrop-blur-sm border border-[var(--vora-border-subtle)]/60"
                                         >
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                                             Edit Artist
-                                        </button>
+                                        </Button>
                                     )}
                                 </div>
                             </div>
@@ -287,16 +285,16 @@ export default function MusicArtistView({
                                         />
                                     ) : undefined}
                                     hoverBadge={isServerAdmin ? (
-                                        <button
+                                        <IconButton shape="square"
                                             type="button"
                                             onClick={(e) => { e.stopPropagation(); onEditAlbum(album); }}
-                                            className="vora-icon-button cursor-pointer rounded p-1.5"
+                                            className="p-1.5"
                                             style={{ background: 'var(--vora-bg-overlay)', color: 'var(--vora-text-secondary)' }}
                                             title="Edit album"
                                             aria-label={`Edit ${album.title}`}
                                         >
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                        </button>
+                                        </IconButton>
                                     ) : undefined}
                                 />
                             );

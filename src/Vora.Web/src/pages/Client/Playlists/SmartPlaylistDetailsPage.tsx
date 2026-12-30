@@ -22,12 +22,13 @@ import { useMusicResumePoint, type MusicResumePoint } from '../../../hooks/useMu
 import { useScrollIntoViewOnce } from '../../../hooks/useScrollIntoViewOnce';
 import { useResumeMusic } from '../../../hooks/useResumeMusic';
 import ListPlayButton from '../../../components/Music/ListPlayButton';
-import ListStickyBar, { LIST_BAR_BUTTON } from '../../../components/Music/ListStickyBar';
+import ListStickyBar from '../../../components/Music/ListStickyBar';
 import { useScrolledPast } from '../../../hooks/useScrolledPast';
 import TrackNumber from '../../../components/Music/TrackNumber';
 import { markedTrackClass, trackMark } from '../../../utils/trackMark';
 import { useNowPlaying, useScrollToPlaying } from '../../../hooks/useNowPlaying';
 import { resumeStart } from '../../../utils/musicResume';
+import Button from '../../../components/Client/Primitives/Button';
 
 // Hosted inside the Music tab, a smart playlist opens like a mix does: the tab
 // supplies the id and the way back and keeps the breadcrumb.
@@ -212,7 +213,7 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
                             resume={resumePoint}
                             onPlay={() => handlePlay(0)}
                             onResume={resumeList}
-                            className={LIST_BAR_BUTTON}
+                            compact
                         />
                     </ListStickyBar>
                 )}
@@ -236,17 +237,16 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
                                     onPlay={() => handlePlay(0)}
                                     onResume={resumeList}
                                     disabled={itemCount === 0}
-                                    className="flex items-center gap-2 px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 />
                             ) : (
-                                <button onClick={() => handlePlay(0)} disabled={itemCount === 0} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">{playLabel}</button>
+                                <Button variant="primary" size="sm" onClick={() => handlePlay(0)} disabled={itemCount === 0}>{playLabel}</Button>
                             )}
                             {showShuffleBtn && (
-                                <button onClick={handleShuffle} disabled={itemCount === 0} className="px-4 py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] font-bold rounded cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">🔀 Shuffle</button>
+                                <Button variant="secondary" size="sm" onClick={handleShuffle} disabled={itemCount === 0}>🔀 Shuffle</Button>
                             )}
                             {canEdit && (<>
-                                <button onClick={() => setEditing(true)} className="px-4 py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] font-bold rounded cursor-pointer">Edit Rules</button>
-                                <button onClick={handleDelete} className="px-4 py-2 bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-danger-text)] hover:text-[var(--vora-text-primary)] font-bold rounded cursor-pointer">Delete</button>
+                                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>Edit Rules</Button>
+                                <Button variant="danger-soft" size="sm" onClick={handleDelete}>Delete</Button>
                             </>)}
                             <div className="self-center">
                                 <PlaylistSharingControls

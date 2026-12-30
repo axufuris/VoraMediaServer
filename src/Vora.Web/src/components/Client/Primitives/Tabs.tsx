@@ -2,57 +2,51 @@ import type { ReactNode } from 'react';
 
 export interface TabDefinition<TKey extends string> {
     key: TKey;
-    label: string;
+    label: ReactNode;
     icon?: ReactNode;
     badge?: ReactNode;
 }
 
-interface TabsProps<TKey extends string> {
+interface TabStripProps<TKey extends string> {
     tabs: TabDefinition<TKey>[];
     active: TKey;
     onChange: (key: TKey) => void;
-    // Page-level controls that belong beside the tabs rather than in the page
-    // header — they sit flush right on the same line.
-    actions?: ReactNode;
+    size?: 'sm' | 'md';
     className?: string;
 }
 
-export default function Tabs<TKey extends string>({ tabs, active, onChange, actions, className }: TabsProps<TKey>) {
+interface TabsProps<TKey extends string> extends TabStripProps<TKey> {
+    // Page-level controls that belong beside the tabs rather than in the page
+    // header — they sit flush right on the same line.
+    actions?: ReactNode;
+}
+
+export function TabStrip<TKey extends string>({ tabs, active, onChange, size = 'md', className }: TabStripProps<TKey>) {
     return (
-        <nav className={`flex items-center gap-7 border-b ${className ?? ''}`} style={{ borderColor: 'var(--vora-border-subtle)' }} role="tablist">
-            <div className="md:contents max-md:flex max-md:min-w-0 max-md:flex-1 max-md:gap-6 max-md:overflow-x-auto max-md:[scrollbar-width:none]">
-                {tabs.map(tab => {
-                    const isActive = tab.key === active;
-                    return (
-                        <button
-                            key={tab.key}
-                            type="button"
-                            role="tab"
-                            aria-selected={isActive}
-                            onClick={() => onChange(tab.key)}
-                            className="relative pb-3.5 pt-2.5 cursor-pointer text-sm font-medium transition-colors max-md:shrink-0 max-md:whitespace-nowrap"
-                            style={{
-                                color: isActive ? 'var(--vora-text-primary)' : 'var(--vora-text-muted)',
-                                background: 'transparent',
-                                border: 'none',
-                            }}
-                        >
-                            <span className="inline-flex items-center gap-2">
-                                {tab.icon}
-                                {tab.label}
-                                {tab.badge}
-                            </span>
-                            {isActive && (
-                                <span
-                                    className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full max-md:bottom-0"
-                                    style={{ background: 'var(--vora-accent-500)' }}
-                                />
-                            )}
-                        </button>
-                    );
-                })}
-            </div>
-            {actions && <div className="ml-auto flex items-center gap-2 pb-2 pl-4 max-md:shrink-0 max-md:pl-2">{actions}</div>}
+        <div role="tablist" data-size={size} className={`vora-tab-list min-w-0 overflow-x-auto ${className ?? ''}`}>
+            {tabs.map(tab => (
+                <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab.key === active}
+                    onClick={() => onChange(tab.key)}
+                    className="vora-tab vora-focus-fill"
+                >
+                    {tab.icon}
+                    {tab.label}
+                    {tab.badge}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+export default function Tabs<TKey extends string>({ actions, className, ...strip }: TabsProps<TKey>) {
+    return (
+        <nav className={`flex items-center gap-4 border-b border-[var(--vora-border-subtle)] pb-3 ${className ?? ''}`}>
+            <TabStrip {...strip} className="flex-1" />
+            {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </nav>
     );
 }

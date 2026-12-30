@@ -7,6 +7,7 @@ import { reminderDetail, reminderHeadline } from '../../utils/programReminders';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { serverTimeMs } from '../../utils/serverTime';
 import { serverVault } from '../../utils/serverVault';
+import Button from '../Client/Primitives/Button';
 
 const MOST_SHOWN = 3;
 const CHECK_EVERY_MS = 30_000;
@@ -73,8 +74,8 @@ export default function ProgramReminderNotices() {
                             <span className="truncate text-xs" style={{ color: 'var(--vora-text-muted)' }}>{reminderDetail(reminder, now)}</span>
                         </div>
                         <div className="flex shrink-0 flex-col gap-2">
-                            <button type="button" className="vora-button-primary cursor-pointer" onClick={() => watch(reminder)}>Watch</button>
-                            <button type="button" className="vora-button-secondary cursor-pointer" onClick={() => dismiss(reminder.id)}>Dismiss</button>
+                            <Button variant="primary" type="button" onClick={() => watch(reminder)}>Watch</Button>
+                            <Button variant="secondary" type="button" onClick={() => dismiss(reminder.id)}>Dismiss</Button>
                         </div>
                     </div>
                 );

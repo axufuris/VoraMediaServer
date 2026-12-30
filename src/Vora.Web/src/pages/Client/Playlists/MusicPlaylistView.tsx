@@ -10,11 +10,14 @@ import { useScrollIntoViewOnce } from '../../../hooks/useScrollIntoViewOnce';
 import type { MusicResumePoint } from '../../../hooks/useMusicResumePoint';
 import ResumeHereLabel from '../../../components/Music/ResumeHereLabel';
 import ListPlayButton from '../../../components/Music/ListPlayButton';
-import ListStickyBar, { LIST_BAR_BUTTON } from '../../../components/Music/ListStickyBar';
+import ListStickyBar from '../../../components/Music/ListStickyBar';
 import { useScrolledPast } from '../../../hooks/useScrolledPast';
 import TrackNumber from '../../../components/Music/TrackNumber';
 import { markedTrackClass, trackMark } from '../../../utils/trackMark';
 import { useNowPlaying, useScrollToPlaying } from '../../../hooks/useNowPlaying';
+import Button from '../../../components/Client/Primitives/Button';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import MenuItem from '../../../components/Client/Primitives/MenuItem';
 
 // A music playlist laid out like an album: its own cover, name and length at
 // the top, and a numbered list where clicking a song plays from there.
@@ -82,7 +85,7 @@ export default function MusicPlaylistView({
                     resume={resume}
                     onPlay={() => onPlay(0, false)}
                     onResume={onResumeQueue}
-                    className={LIST_BAR_BUTTON}
+                    compact
                 />
             </ListStickyBar>
             <div ref={headerRef} className="mb-10 flex flex-col items-center gap-6 sm:flex-row sm:items-end">
@@ -104,22 +107,20 @@ export default function MusicPlaylistView({
                                     resume={resume}
                                     onPlay={() => onPlay(0, false)}
                                     onResume={onResumeQueue}
-                                    className="vora-button-primary flex cursor-pointer items-center gap-2 rounded px-5 py-2 text-sm font-bold"
                                 />
-                                <button
+                                <Button variant="secondary" size="sm"
                                     type="button"
                                     onClick={() => onPlay(0, true)}
-                                    className="vora-pill flex cursor-pointer items-center gap-2 rounded px-4 py-2 text-sm font-semibold"
                                 >
                                     <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></svg>
                                     Shuffle
-                                </button>
-                                <button type="button" onClick={() => onQueue(null, true)} className="vora-pill cursor-pointer rounded px-4 py-2 text-sm font-semibold">
+                                </Button>
+                                <Button variant="secondary" size="sm" type="button" onClick={() => onQueue(null, true)}>
                                     Play next
-                                </button>
-                                <button type="button" onClick={() => onQueue(null, false)} className="vora-pill cursor-pointer rounded px-4 py-2 text-sm font-semibold">
+                                </Button>
+                                <Button variant="secondary" size="sm" type="button" onClick={() => onQueue(null, false)}>
                                     Add to queue
-                                </button>
+                                </Button>
                             </>
                         )}
                         {headerActions}
@@ -184,16 +185,16 @@ export default function MusicPlaylistView({
                             <TrackListeners listeners={track.globalListeners} source={track.popularitySource} />
                             <AddToPlaylistButton mediaId={track.mediaItemId} title={track.title} />
                             <div className="relative shrink-0" onClick={e => e.stopPropagation()}>
-                                <button
+                                <IconButton
                                     type="button"
                                     onClick={() => setMenuFor(menuFor === index ? null : index)}
                                     aria-label={`Queue options for ${track.title}`}
                                     aria-haspopup="menu"
                                     aria-expanded={menuFor === index}
-                                    className="vora-icon-button cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)]"
+                                    className="p-1.5 text-[var(--vora-text-muted)]"
                                 >
                                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-                                </button>
+                                </IconButton>
                                 {menuFor === index && (
                                     <>
                                         <div className="fixed inset-0 z-40" onClick={() => setMenuFor(null)} />
@@ -202,23 +203,23 @@ export default function MusicPlaylistView({
                                             className="absolute right-0 z-50 mt-1 w-40 overflow-hidden rounded-lg"
                                             style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
                                         >
-                                            <button type="button" role="menuitem" onClick={() => { onQueue(index, true); setMenuFor(null); }} className="vora-row-interactive block w-full cursor-pointer px-3 py-2 text-left text-sm text-[var(--vora-text-primary)]">Play next</button>
-                                            <button type="button" role="menuitem" onClick={() => { onQueue(index, false); setMenuFor(null); }} className="vora-row-interactive block w-full cursor-pointer px-3 py-2 text-left text-sm text-[var(--vora-text-primary)]">Add to queue</button>
+                                            <MenuItem type="button" role="menuitem" onClick={() => { onQueue(index, true); setMenuFor(null); }}>Play next</MenuItem>
+                                            <MenuItem type="button" role="menuitem" onClick={() => { onQueue(index, false); setMenuFor(null); }}>Add to queue</MenuItem>
                                         </div>
                                     </>
                                 )}
                             </div>
                             <div className="w-12 shrink-0 text-right text-xs tabular-nums text-[var(--vora-text-muted)] max-md:w-9">{formatDuration(track.durationSeconds)}</div>
                             {canEdit && (
-                                <button
+                                <IconButton
                                     type="button"
                                     onClick={e => { e.stopPropagation(); onRemove(track.id); }}
                                     aria-label={`Remove ${track.title} from the playlist`}
                                     title="Remove from playlist"
-                                    className="vora-icon-button shrink-0 cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)]"
+                                    className="shrink-0 p-1.5 text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)]"
                                 >
                                     <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                                </button>
+                                </IconButton>
                             )}
                         </li>
                         );

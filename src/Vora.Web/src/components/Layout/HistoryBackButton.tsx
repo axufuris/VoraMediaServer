@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useIsInstalledApp } from '../../hooks/useIsInstalledApp';
 import { isAtHome } from '../../utils/homePath';
+import IconButton from '../Client/Primitives/IconButton';
 
 interface HistoryBackButtonProps {
     homePath: string;
@@ -24,16 +25,16 @@ export default function HistoryBackButton({ homePath }: HistoryBackButtonProps) 
     };
 
     return (
-        <button
+        <IconButton
             type="button"
             onClick={goBack}
             aria-label="Back"
             title="Back"
-            className="vora-icon-button flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-secondary)] focus-visible:bg-[var(--vora-accent-500)]! focus-visible:text-[var(--vora-accent-contrast)]! focus-visible:outline-none! md:mr-4"
+            className="h-10 w-10 shrink-0 text-[var(--vora-text-secondary)] md:mr-4"
         >
             <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
-        </button>
+        </IconButton>
     );
 }

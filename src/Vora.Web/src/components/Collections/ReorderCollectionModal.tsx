@@ -6,6 +6,8 @@ import { useDialog } from '../../dialogs';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../Common/Modal';
 import { yearOf } from '../../utils/serverTime';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/useTouchReorder';
+import Button from '../Client/Primitives/Button';
+import Chip from '../Client/Primitives/Chip';
 
 interface ReorderCollectionModalProps {
     isOpen: boolean;
@@ -161,20 +163,17 @@ export default function ReorderCollectionModal({
                                         onChange={(e) => setYear(item.id, e.target.value)}
                                         onBlur={() => commitYear(item.id)}
                                         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                                        className="w-28 px-3 py-1.5 text-sm rounded bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
+                                        className="w-28 px-3 py-1.5 text-sm rounded-[var(--vora-shape-field)] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
                                         title="In-universe (story) year used to order this item"
                                     />
-                                    <button
+                                    <Chip size="sm" selected={chrono[item.id]?.locked ?? false}
                                         type="button"
                                         onClick={() => toggleLock(item.id)}
                                         disabled={savingItemId === item.id}
                                         title={chrono[item.id]?.locked ? 'Locked — the AI will not change this year' : 'Unlocked — the AI may re-score this year'}
-                                        className={`px-2 py-1 rounded text-sm transition-colors ${chrono[item.id]?.locked
-                                            ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                                            : 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)]'}`}
                                     >
                                         {chrono[item.id]?.locked ? '🔒' : '🔓'}
-                                    </button>
+                                    </Chip>
                                 </div>
                             )}
 
@@ -193,10 +192,10 @@ export default function ReorderCollectionModal({
                         : "Note: Collection Default Sort must be set to 'Chronological' for this to apply."}
                 </span>
                 <div className="flex gap-3">
-                    <button onClick={onClose} className="px-5 py-2 text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] font-medium transition-colors cursor-pointer">Close</button>
-                    <button onClick={handleSave} disabled={isSaving} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-text-primary)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors cursor-pointer">
+                    <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
+                    <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving}>
                         {isSaving ? 'Saving...' : 'Save Order'}
-                    </button>
+                    </Button>
                 </div>
             </ModalFooter>
         </Modal>

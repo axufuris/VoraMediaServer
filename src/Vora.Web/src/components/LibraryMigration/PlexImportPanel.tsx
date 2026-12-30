@@ -15,6 +15,8 @@ import { StorageKeys } from '../../utils/storageKeys';
 import { profileIdForServer, userIdForServer } from '../../api/client';
 import { migrationSummary, sharedTitleNote } from '../../utils/migrationSummary';
 import { errorDetail } from '../../utils/apiError';
+import Button from '../Client/Primitives/Button';
+import Chip from '../Client/Primitives/Chip';
 
 interface PlexImportPanelProps {
     serverId?: string;
@@ -193,9 +195,6 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
         setError(null);
     };
 
-    const primaryButton = 'inline-flex items-center gap-2 rounded-[var(--vora-radius-md)] px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default';
-    const primaryStyle = { background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)' } as const;
-    const subtleButton = 'shrink-0 whitespace-nowrap text-xs font-semibold cursor-pointer';
 
     if (provider === null) {
         return null;
@@ -208,9 +207,9 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
             <div className="flex items-center justify-between gap-4 border-b border-[var(--vora-border-subtle)] pb-2">
                 <h2 className="m-0 text-xl font-bold" style={{ color: 'var(--vora-text-primary)' }}>Import from Plex</h2>
                 {token && (
-                    <button type="button" onClick={disconnect} className={subtleButton} style={{ color: 'var(--vora-text-muted)' }}>
+                    <Button variant="ghost" size="xs" type="button" onClick={disconnect} className="shrink-0">
                         Start over
-                    </button>
+                    </Button>
                 )}
             </div>
             <p className="m-0 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
@@ -220,9 +219,9 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
             </p>
 
             {!token && (
-                <button type="button" onClick={() => setPinOpen(true)} className={primaryButton} style={primaryStyle}>
+                <Button variant="primary" size="sm" type="button" onClick={() => setPinOpen(true)}>
                     Connect Plex
-                </button>
+                </Button>
             )}
 
             {token && (
@@ -240,19 +239,13 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
                                 {servers.map(s => {
                                     const active = selectedServer?.clientIdentifier === s.clientIdentifier;
                                     return (
-                                        <button
+                                        <Chip selected={active}
                                             key={s.clientIdentifier}
                                             type="button"
                                             onClick={() => token && selectServer(s, token)}
-                                            className="rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                                            style={{
-                                                background: active ? 'var(--vora-accent-soft)' : 'var(--vora-bg-sunken)',
-                                                color: active ? 'var(--vora-accent-text)' : 'var(--vora-text-secondary)',
-                                                border: `1px solid ${active ? 'var(--vora-accent-soft-hover)' : 'var(--vora-border-subtle)'}`
-                                            }}
                                         >
                                             {s.name}
-                                        </button>
+                                        </Chip>
                                     );
                                 })}
                             </div>
@@ -349,9 +342,9 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
                                     {!jobRunning && chosenKeys.length > 0 && (includeWatch || includeRatings) && needsPin && !plexPin.trim() && `Enter ${plexAccount.displayName}'s Plex PIN.`}
                                     {!jobRunning && canRun && (importsSomeoneElse || !intoOwnProfile) && `${importsSomeoneElse ? `${plexAccount.displayName}'s` : 'Your'} history goes into ${intoOwnProfile ? 'this profile' : targetName ?? 'the profile picked'}.`}
                                 </div>
-                                <button type="button" onClick={runImport} disabled={!canRun} className={primaryButton} style={primaryStyle}>
+                                <Button variant="primary" size="sm" type="button" onClick={runImport} disabled={!canRun}>
                                     {busy ? 'Starting…' : job && (job.state === 'Completed' || job.state === 'Failed') ? 'Import again' : 'Import'}
-                                </button>
+                                </Button>
                             </div>
                         </>
                     )}

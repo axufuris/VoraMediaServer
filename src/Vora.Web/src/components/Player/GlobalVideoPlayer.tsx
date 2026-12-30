@@ -26,6 +26,7 @@ import { SKIP_PROMPT_SHOWN_MS, skipPromptBottom, skipPromptKey, skipPromptVisibl
 import { useElementHeight } from './useElementHeight';
 import { useSkipPromptFocus } from './useSkipPromptFocus';
 import { useSpatialNavigation } from '../../hooks/useSpatialNavigation';
+import IconButton from '../Client/Primitives/IconButton';
 
 const chipStyle: React.CSSProperties = {
     background: 'color-mix(in srgb, var(--vora-bg-canvas) 72%, transparent)',
@@ -355,14 +356,14 @@ export default function GlobalVideoPlayer() {
                 >
 
                     <div className="flex items-start justify-between p-8 max-md:gap-3 max-md:p-4">
-                        <button
+                        <IconButton surface="glass"
                             type="button"
                             onClick={closePlayer}
                             aria-label="Close player"
-                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
+                            className="h-12 w-12 text-[var(--vora-text-primary)] max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-                        </button>
+                        </IconButton>
 
                         <div className="flex max-w-3xl flex-col items-center text-center">
                             <h1 className="m-0 text-2xl font-semibold drop-shadow-[0_4px_4px_color-mix(in_srgb,var(--vora-bg-canvas)_70%,transparent)] max-md:text-lg" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{currentMedia.title}</h1>
@@ -391,15 +392,15 @@ export default function GlobalVideoPlayer() {
                             </div>
                         </div>
 
-                        <button
+                        <IconButton surface="glass"
                             type="button"
                             onClick={() => setMinimized(true)}
                             aria-label="Minimize to mini-player"
                             title="Minimize to mini-player"
-                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
+                            className="h-12 w-12 text-[var(--vora-text-primary)] max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
-                        </button>
+                        </IconButton>
                     </div>
 
                     <div ref={bottomControlsRef} className="mx-auto w-full max-w-screen-2xl p-8 pb-12 max-md:px-4 max-md:pt-4 max-md:pb-6">
@@ -437,30 +438,30 @@ export default function GlobalVideoPlayer() {
                             </div>
 
                             <div className="flex w-1/3 items-center justify-end gap-5 max-md:w-full max-md:justify-center max-md:gap-4">
-                                <button
+                                <IconButton
                                     type="button"
                                     onClick={() => setShowInfo(true)}
                                     aria-label="Media info"
                                     title="Media info"
-                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
+                                    className="p-2"
                                 >
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
-                                </button>
+                                </IconButton>
                                 {controller.hasSubtitleOptions && (
                                     <SubtitlesButton
                                         onClick={() => setShowSubtitles(true)}
                                         isActive={!isNoSubtitle(controller.effectiveSubtitleId)}
                                     />
                                 )}
-                                <button
+                                <IconButton
                                     type="button"
                                     onClick={() => setShowSettings(true)}
                                     aria-label="Quality and tracks"
                                     title="Quality &amp; tracks"
-                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
+                                    className="p-2"
                                 >
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" /></svg>
-                                </button>
+                                </IconButton>
 
                                 <div className="contents max-md:hidden">
                                     <VolumeControl value={volume} onChange={setVolume} />

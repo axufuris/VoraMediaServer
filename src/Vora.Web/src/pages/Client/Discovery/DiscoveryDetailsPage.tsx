@@ -16,6 +16,7 @@ import { directorsFrom } from '../../../utils/credits';
 import { profileIdForServer } from '../../../api/client';
 import { formatRuntime } from '../../../utils/formatRuntime';
 import { formatDate } from '../../../utils/serverTime';
+import Button from '../../../components/Client/Primitives/Button';
 
 function addedMessage(request: WatchlistRequestOutcome): string {
     if (request.requestStatus === 'Pending') return 'Added to watchlist · Awaiting administrator approval';
@@ -202,11 +203,9 @@ export default function DiscoveryDetailsPage() {
                         : undefined}
                     credits={<HeroCredits directors={directorsFrom(details.cast)} genres={details.genres} studios={details.studios} />}
                     actions={(
-                        <button
+                        <Button variant={inWatchlist ? 'secondary' : 'primary'} size="lg"
                             type="button"
                             onClick={handleToggleWatchlist}
-                            className={inWatchlist ? 'vora-button-secondary cursor-pointer' : 'vora-button-primary cursor-pointer'}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '0.875rem 1.75rem', fontSize: '0.9375rem' }}
                         >
                             {inWatchlist ? (
                                 <>
@@ -219,7 +218,7 @@ export default function DiscoveryDetailsPage() {
                                     Add to Watchlist
                                 </>
                             )}
-                        </button>
+                        </Button>
                     )}
                     overview={details.overview}
                 />
@@ -267,13 +266,12 @@ export default function DiscoveryDetailsPage() {
                             <h2 className="text-2xl font-bold mb-6 text-[var(--vora-text-primary)] border-b border-[var(--vora-border-subtle)] pb-2">Local Showtimes</h2>
 
                             {autoLoad === false && !showtimesFetched && !isLoadingTheaters ? (
-                                <button
+                                <Button variant="secondary" size="md"
                                     onClick={fetchTheaters}
-                                    className="px-6 py-3 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors flex items-center gap-2 cursor-pointer"
                                 >
                                     <svg className="w-5 h-5 text-[var(--vora-accent-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
                                     Find Local Showtimes
-                                </button>
+                                </Button>
                             ) : isLoadingTheaters ? (
                                 <div className="text-[var(--vora-text-muted)] flex items-center gap-3">
                                     <div className="w-5 h-5 border-2 border-[var(--vora-accent-500)] border-t-transparent rounded-full animate-spin"></div>

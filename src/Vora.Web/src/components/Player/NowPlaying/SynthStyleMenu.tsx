@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { SynthColors, SynthStyle } from '../../../utils/nowPlayingView';
+import Chip from '../../Client/Primitives/Chip';
 
 interface SynthStyleMenuProps {
     id: string;
@@ -33,8 +34,6 @@ const COLORS: { value: SynthColors; label: string }[] = [
     { value: 'theme', label: 'Theme accent' },
 ];
 
-const optionClass = 'vora-pill vora-focus-fill flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-medium';
-
 export default function SynthStyleMenu({ id, style, colors, onStyle, onColors, onClose }: SynthStyleMenuProps) {
     const panelRef = useRef<HTMLDivElement>(null);
 
@@ -63,32 +62,30 @@ export default function SynthStyleMenu({ id, style, colors, onStyle, onColors, o
             <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Style</div>
             <div className="grid grid-cols-3 gap-2">
                 {STYLES.map(option => (
-                    <button
+                    <Chip size="tile" selected={style === option.value}
                         key={option.value}
                         type="button"
                         aria-pressed={style === option.value}
-                        data-active={style === option.value}
                         onClick={() => onStyle(option.value)}
-                        className={optionClass}
+                        className="flex-col"
                     >
                         {option.icon}
                         {option.label}
-                    </button>
+                    </Chip>
                 ))}
             </div>
             <div className="mb-1.5 mt-4 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Colours</div>
             <div className="grid grid-cols-2 gap-2">
                 {COLORS.map(option => (
-                    <button
+                    <Chip size="tile" selected={colors === option.value}
                         key={option.value}
                         type="button"
                         aria-pressed={colors === option.value}
-                        data-active={colors === option.value}
                         onClick={() => onColors(option.value)}
-                        className={optionClass}
+                        className="flex-col"
                     >
                         {option.label}
-                    </button>
+                    </Chip>
                 ))}
             </div>
         </div>

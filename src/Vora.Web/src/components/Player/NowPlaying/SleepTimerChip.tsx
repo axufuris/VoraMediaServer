@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSleepTimer, type SleepTimer } from '../../../contexts/useSleepTimer';
 import { END_OF_TRACK_LABEL } from './sleepTimerLabels';
+import Chip from '../../Client/Primitives/Chip';
 
 const formatTimeLeft = (ms: number): string => {
     const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -63,7 +64,7 @@ function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId, pane
     }, [onRemovedWithFocus]);
 
     return (
-        <button
+        <Chip
             ref={buttonRef}
             type="button"
             onClick={onOpen}
@@ -71,13 +72,13 @@ function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId, pane
             aria-haspopup="dialog"
             aria-expanded={panelOpen}
             aria-controls={panelId}
-            data-active="true"
+            selected
             data-sleep-timer-chip=""
-            className="vora-pill vora-focus-fill inline-flex h-7 max-w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-xs font-semibold normal-case tracking-normal max-md:px-2"
+            className="h-7 max-w-full shrink-0 overflow-hidden normal-case max-md:px-2"
         >
             {moonIcon(12)}
             <SleepTimerText timer={timer} />
-        </button>
+        </Chip>
     );
 }
 

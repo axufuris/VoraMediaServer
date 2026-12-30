@@ -15,6 +15,8 @@ import { parseServerDate, serverTimeMs } from '../../../utils/serverTime';
 import { dvrTabFor, formatAiredAt, type DvrTabKey } from '../../../utils/dvrDisplay';
 import { recordingPlayable } from '../../../utils/playables';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
+import Button from '../../../components/Client/Primitives/Button';
+import IconButton from '../../../components/Client/Primitives/IconButton';
 
 interface SeriesPromptState {
     title: string;
@@ -260,14 +262,13 @@ export default function DvrDashboard({ embedded = false }: DvrDashboardProps) {
     ) : undefined;
 
     const backAction = expandedGroup ? (
-        <button
+        <Button variant="secondary"
             type="button"
             onClick={() => setExpandedGroup(null)}
-            className="vora-button-secondary cursor-pointer inline-flex items-center gap-2"
         >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
             All shows
-        </button>
+        </Button>
     ) : undefined;
 
     return (
@@ -372,19 +373,19 @@ export default function DvrDashboard({ embedded = false }: DvrDashboardProps) {
                                             View episodes
                                         </button>
                                         {isUpcomingSeries && (
-                                            <button
+                                            <IconButton
                                                 type="button"
                                                 onClick={(e) => { e.stopPropagation(); handleCancelSeries(group.title, group.sessions[0].id); }}
                                                 title="Cancel series"
                                                 aria-label="Cancel series"
-                                                className="flex w-14 cursor-pointer items-center justify-center vora-icon-button"
+                                                className="w-14"
                                                 style={{ borderLeft: '1px solid var(--vora-border-subtle)', color: 'var(--vora-danger-text)' }}
                                             >
                                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                                     <polyline points="3 6 5 6 21 6" />
                                                     <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
                                                 </svg>
-                                            </button>
+                                            </IconButton>
                                         )}
                                     </div>
                                 </div>
@@ -407,28 +408,24 @@ export default function DvrDashboard({ embedded = false }: DvrDashboardProps) {
                         Do you want to cancel just this single episode, or stop recording the entire <strong>{seriesPrompt?.title}</strong> series?
                     </p>
                     <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                        <button
+                        <Button variant="secondary"
                             type="button"
                             onClick={() => setSeriesPrompt(null)}
-                            className="vora-button-secondary cursor-pointer"
                         >
                             Keep it
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="secondary"
                             type="button"
                             onClick={() => seriesPrompt?.onEpisode()}
-                            className="vora-button-secondary cursor-pointer"
                         >
                             Just this episode
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="danger" size="sm"
                             type="button"
                             onClick={() => seriesPrompt?.onSeries()}
-                            className="cursor-pointer rounded-md px-4 py-2.5 text-sm font-semibold transition-colors"
-                            style={{ background: 'var(--vora-danger-500)', color: 'var(--vora-text-primary)' }}
                         >
                             Entire series
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </Modal>

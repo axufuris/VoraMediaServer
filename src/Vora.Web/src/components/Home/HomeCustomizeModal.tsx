@@ -2,6 +2,8 @@ import { useState, useEffect, type DragEvent } from 'react';
 import type { SmartListClientDto } from '../../api/Collections/smartListService';
 import { Modal } from '../Common/Modal';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/useTouchReorder';
+import Button from '../Client/Primitives/Button';
+import CloseButton from '../Client/Primitives/CloseButton';
 
 export interface HomeLayoutItem {
     listId: string;
@@ -92,7 +94,7 @@ export default function HomeCustomizeModal({ isOpen, onClose, activeLists, saved
                     <h2 className="text-2xl font-bold text-[var(--vora-text-primary)] mb-1">Customize Home Screen</h2>
                     <p className="text-xs text-[var(--vora-text-muted)]">Drag to reorder, or untick a list to hide it. Continue Watching is always pinned to the top.</p>
                 </div>
-                <button onClick={onClose} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer text-xl font-bold">✕</button>
+                <CloseButton onClick={onClose} />
             </div>
 
             <div {...reorderListProps} className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-3">
@@ -131,16 +133,15 @@ export default function HomeCustomizeModal({ isOpen, onClose, activeLists, saved
             </div>
 
             <div className="p-5 border-t border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] shrink-0 flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <button
+                <Button variant="ghost" size="sm"
                     onClick={handleRevertToDefault}
-                    className="text-sm font-bold text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-2"
                 >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
                     Revert to Default
-                </button>
+                </Button>
                 <div className="flex gap-3 w-full sm:w-auto">
-                    <button onClick={onClose} className="flex-1 sm:flex-none px-6 py-2.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] font-bold rounded-lg transition-colors cursor-pointer">Cancel</button>
-                    <button onClick={() => onSave(workingLayout)} className="flex-1 sm:flex-none px-6 py-2.5 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded-lg transition-colors shadow-[var(--vora-shadow-lg)] cursor-pointer">Save Layout</button>
+                    <Button variant="secondary" size="md" onClick={onClose} className="flex-1 sm:flex-none">Cancel</Button>
+                    <Button variant="primary" size="md" onClick={() => onSave(workingLayout)} className="flex-1 sm:flex-none">Save Layout</Button>
                 </div>
             </div>
         </Modal>

@@ -142,8 +142,8 @@ describe('a playlist opened inside the Music tab', () => {
     it('gives the Edit and Delete buttons the pointer cursor', async () => {
         renderPlaylist(host());
 
-        expect(await screen.findByTitle('Edit Playlist')).toHaveClass('cursor-pointer');
-        expect(screen.getByTitle('Delete Playlist')).toHaveClass('cursor-pointer');
+        expect(await screen.findByTitle('Edit Playlist')).toHaveClass('vora-icon-button-square');
+        expect(screen.getByTitle('Delete Playlist')).toHaveClass('vora-icon-button-square');
     });
 
     it('opens a smart playlist the same way, and Delete goes back to the host', async () => {

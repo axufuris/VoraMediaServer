@@ -60,7 +60,7 @@ const renderModal = () => render(
 );
 
 const nameIt = (title: string) => fireEvent.change(screen.getByLabelText('Title'), { target: { value: title } });
-const openTab = (name: 'Posters' | 'Backdrops') => fireEvent.click(screen.getByRole('button', { name }));
+const openTab = (name: 'Posters' | 'Backdrops') => fireEvent.click(screen.getByRole('tab', { name }));
 const pill = (name: 'Your artwork' | 'Vora posters') => within(screen.getByRole('group', { name: 'Where the poster comes from' })).getByRole('button', { name });
 const fileInput = () => document.querySelector('input[type="file"]') as HTMLInputElement;
 const create = () => fireEvent.click(screen.getByRole('button', { name: 'Create Collection' }));

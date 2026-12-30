@@ -539,10 +539,10 @@ describe('music now playing', () => {
 
         expect(screen.getByText('blink-182 Radio')).toBeInTheDocument();
         const save = screen.getByRole('button', { name: /Save station/ });
-        expect(save).toHaveClass('max-md:shrink-0', 'max-md:whitespace-nowrap', 'max-md:px-0');
+        expect(save).toHaveClass('max-md:shrink-0', 'max-md:px-0!');
         expect(save).not.toHaveClass('shrink-0', 'whitespace-nowrap');
         expect(within(save).getByText('Save station')).toHaveClass('max-md:sr-only');
-        expect(screen.getByRole('button', { name: 'Audio' })).not.toHaveClass('max-md:px-0');
+        expect(screen.getByRole('button', { name: 'Audio' })).not.toHaveClass('max-md:px-0!');
 
         fireEvent.click(save);
         for (const name of ['Cancel', 'Save']) expect(screen.getByRole('button', { name })).toHaveClass('vora-focus-fill');

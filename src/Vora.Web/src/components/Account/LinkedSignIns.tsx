@@ -5,6 +5,7 @@ import { useDialog } from '../../dialogs';
 import { canOpenInBrowser, openInBrowser } from '../../desktop/desktopBrowser';
 import { resolveReason } from '../../utils/apiError';
 import { linkErrorMessage } from '../../utils/externalSignInMessages';
+import Button from '../Client/Primitives/Button';
 
 interface LinkedSignInsProps {
     serverId?: string;
@@ -150,7 +151,7 @@ export default function LinkedSignIns({ serverId, hasPassword }: LinkedSignInsPr
             {waitingFor && (
                 <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--vora-text-muted)]">
                     <span>Finish linking {waitingFor.displayName} in your browser. It shows up here when you are done.</span>
-                    <button type="button" onClick={() => setWaitingFor(null)} className="vora-button-secondary text-xs">Cancel</button>
+                    <Button variant="secondary" size="xs" type="button" onClick={() => setWaitingFor(null)}>Cancel</Button>
                 </div>
             )}
 
@@ -168,14 +169,13 @@ export default function LinkedSignIns({ serverId, hasPassword }: LinkedSignInsPr
                                     </p>
                                 </div>
                                 <div className="flex flex-col items-end gap-1">
-                                    <button
+                                    <Button variant="secondary" size="xs"
                                         type="button"
                                         disabled={locked || busy === identity.id}
                                         onClick={() => void unlink(identity)}
-                                        className="vora-button-secondary text-xs disabled:opacity-50"
                                     >
                                         Unlink
-                                    </button>
+                                    </Button>
                                     {locked && <span className="max-w-xs text-right text-xs text-[var(--vora-text-muted)]">{LAST_WAY_IN}</span>}
                                 </div>
                             </li>
@@ -187,9 +187,9 @@ export default function LinkedSignIns({ serverId, hasPassword }: LinkedSignInsPr
             {toLink.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                     {toLink.map(provider => (
-                        <button key={provider.id} type="button" disabled={busy === provider.id} onClick={() => void startLink(provider)} className="vora-button-secondary disabled:opacity-50">
+                        <Button variant="secondary" key={provider.id} type="button" disabled={busy === provider.id} onClick={() => void startLink(provider)}>
                             Link {provider.displayName}
-                        </button>
+                        </Button>
                     ))}
                 </div>
             )}

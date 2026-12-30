@@ -1,4 +1,5 @@
 import type { SignInProvider } from '../../api/Auth/externalSignInService';
+import Button from '../Client/Primitives/Button';
 
 interface SignInProviderButtonsProps {
     providers: SignInProvider[];
@@ -27,16 +28,16 @@ export default function SignInProviderButtons({ providers, serverUrl, onChoose, 
     return (
         <div className="space-y-2.5">
             {providers.map(provider => (
-                <button
+                <Button variant="secondary"
                     key={provider.id}
                     type="button"
                     disabled={disabled}
                     onClick={() => onChoose(provider)}
-                    className="vora-button-secondary flex w-full cursor-pointer items-center justify-center gap-2.5 disabled:opacity-50"
+                    className="w-full"
                 >
                     <ProviderGlyph iconUrl={provider.iconUrl} serverUrl={serverUrl} />
                     <span className="truncate">Continue with {provider.displayName}</span>
-                </button>
+                </Button>
             ))}
         </div>
     );

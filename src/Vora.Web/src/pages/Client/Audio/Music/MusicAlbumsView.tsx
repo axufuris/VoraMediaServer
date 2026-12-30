@@ -4,6 +4,7 @@ import EmptyState from '../../../../components/Client/Primitives/EmptyState';
 import { thumbUrl } from '../../../../utils/thumbnails';
 import { albumCover } from '../../../../utils/albumCover';
 import PopularityCount from '../../../../components/Media/PopularityCount';
+import Chip from '../../../../components/Client/Primitives/Chip';
 
 const ALBUM_PAGE_SIZE = 60;
 
@@ -45,17 +46,16 @@ export function AlbumBrowser({ serverId, refreshKey, onOpenAlbum, title, genre, 
     const sortPills = (
         <div role="radiogroup" aria-label="Sort albums" className="flex items-center gap-2">
             {SORTS.map(option => (
-                <button
+                <Chip size="sm"
                     key={option.key}
                     type="button"
                     role="radio"
                     aria-checked={sort === option.key}
-                    data-active={sort === option.key}
+                    selected={sort === option.key}
                     onClick={() => setSort(option.key)}
-                    className="vora-pill cursor-pointer rounded-full px-3 py-1 text-xs font-medium"
                 >
                     {option.label}
-                </button>
+                </Chip>
             ))}
         </div>
     );
@@ -187,12 +187,12 @@ function AlbumPages({ sort, serverId, genre, title, padded, sortControl, onOpenA
                 {failed ? (
                     <div className="flex items-center gap-3 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
                         Couldn't load more albums.
-                        <button type="button" onClick={retry} className="vora-pill cursor-pointer rounded-full px-3 py-1 text-xs font-medium">Try again</button>
+                        <Chip size="sm" type="button" onClick={retry}>Try again</Chip>
                     </div>
                 ) : hasMore && !isLoading ? (
-                    <button type="button" onClick={loadMore} className="vora-pill cursor-pointer rounded-full px-4 py-1.5 text-xs font-medium">
+                    <Chip type="button" onClick={loadMore}>
                         Load more
-                    </button>
+                    </Chip>
                 ) : null}
             </div>
         </div>

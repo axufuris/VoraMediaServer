@@ -106,7 +106,7 @@ describe('EditCollectionModal artwork', () => {
     it('opens Posters on Your artwork, picks a poster from the options and locks it', async () => {
         renderModal(collection());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Posters' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Posters' }));
 
         expect(pill('Your artwork')).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByText('Upload Local File')).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe('EditCollectionModal artwork', () => {
     it('uploads straight to the collection and reloads its artwork', async () => {
         renderModal(collection());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Posters' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Posters' }));
         await waitFor(() => expect(mocks.getArtworkOptions).toHaveBeenCalledTimes(1));
         const file = new File(['poster'], 'tree.jpg', { type: 'image/jpeg' });
         fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
@@ -138,7 +138,7 @@ describe('EditCollectionModal artwork', () => {
     it('fetches provider artwork for the collection with the chosen provider', async () => {
         renderModal(collection());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Posters' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Posters' }));
         const select = await providerSelect();
         expect(select).toHaveValue('fanart_artwork');
         fireEvent.change(select, { target: { value: 'tmdb_artwork' } });
@@ -150,7 +150,7 @@ describe('EditCollectionModal artwork', () => {
     it('opens a Vora poster on Vora posters, where clicking it again leaves no poster', async () => {
         renderModal(collection({ posterUrl: CHRISTMAS_POSTER }));
 
-        fireEvent.click(screen.getByRole('button', { name: 'Posters' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Posters' }));
 
         expect(pill('Vora posters')).toHaveAttribute('aria-pressed', 'true');
         const christmas = await screen.findByRole('button', { name: 'Christmas poster' });
@@ -167,7 +167,7 @@ describe('EditCollectionModal artwork', () => {
     it('adds a backdrop by address without the poster sources', async () => {
         renderModal(collection());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Backdrops' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Backdrops' }));
 
         expect(screen.queryByRole('group', { name: 'Where the poster comes from' })).not.toBeInTheDocument();
         expect(screen.getByText('Selected backdrop:')).toBeInTheDocument();

@@ -3,6 +3,8 @@ import type { DeviceCapabilities } from '../../../utils/hardwareScanner';
 import { isVideoDirectPlayable, isAudioDirectPlayable } from '../../../utils/playbackDecision';
 import { pickBestAudioTrack } from '../../../utils/audioTrackSelection';
 import { audioLayout, languageName } from '../../../utils/trackLabels';
+import IconButton from '../../Client/Primitives/IconButton';
+import Button from '../../Client/Primitives/Button';
 
 type VideoTrackType = NonNullable<MediaPart['videoTracks']>[number];
 type AudioTrackType = NonNullable<MediaPart['audioTracks']>[number];
@@ -64,14 +66,14 @@ export default function PlayerSettingsPanel({
             >
                 <div className="mb-6 flex items-center justify-between">
                     <h2 className="m-0 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>Playback settings</h2>
-                    <button
+                    <IconButton
                         type="button"
                         onClick={onCancel}
                         aria-label="Close"
-                        className="vora-icon-button vora-focus-fill inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)] transition-colors"
+                        className="h-8 w-8 text-[var(--vora-text-muted)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                    </button>
+                    </IconButton>
                 </div>
 
                 {mediaDetails?.mediaParts && mediaDetails.mediaParts.length > 0 ? (
@@ -115,7 +117,7 @@ export default function PlayerSettingsPanel({
                             <select
                                 value={selAudio}
                                 onChange={e => setSelAudio(e.target.value)}
-                                className="w-full cursor-pointer rounded-md p-2.5 text-sm outline-none"
+                                className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none"
                                 style={selectStyle}
                             >
                                 {sortedAudioTracks.map((at: AudioTrackType) => {
@@ -131,8 +133,8 @@ export default function PlayerSettingsPanel({
                             </select>
                         </div>
                         <div className="mt-7 flex justify-end gap-2 border-t pt-5" style={{ borderColor: 'var(--vora-border-subtle)' }}>
-                            <button type="button" onClick={onCancel} className="vora-button-secondary vora-focus-fill cursor-pointer">Cancel</button>
-                            <button type="button" onClick={onApply} className="vora-button-primary vora-focus-fill cursor-pointer">Apply</button>
+                            <Button variant="secondary" type="button" onClick={onCancel}>Cancel</Button>
+                            <Button variant="primary" type="button" onClick={onApply}>Apply</Button>
                         </div>
                     </div>
                 ) : (

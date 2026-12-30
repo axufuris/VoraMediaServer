@@ -1,4 +1,5 @@
 import type { TemplateScheduleVM } from '../../../api/System/clientTemplateService';
+import Button from './Button';
 
 interface ScheduledTemplateBannerProps {
     schedule: TemplateScheduleVM;
@@ -53,14 +54,14 @@ export default function ScheduledTemplateBanner({ schedule, isOverridden, onReve
             </div>
             <div className="flex items-center gap-2 shrink-0">
                 {isOverridden && onApplySchedule && (
-                    <button type="button" className="vora-button-secondary cursor-pointer" onClick={onApplySchedule}>
+                    <Button variant="secondary" type="button" onClick={onApplySchedule}>
                         Use scheduled
-                    </button>
+                    </Button>
                 )}
                 {onRevert && (
-                    <button type="button" className="vora-button-secondary cursor-pointer" onClick={onRevert}>
+                    <Button variant="secondary" type="button" onClick={onRevert}>
                         Revert to my default
-                    </button>
+                    </Button>
                 )}
             </div>
         </div>

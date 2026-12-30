@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { musicService } from '../../api/Music/musicService';
 import { useDialog } from '../../dialogs';
 import ListenBrainzMark from '../Media/ListenBrainzMark';
+import Button from '../Client/Primitives/Button';
 
 export const LISTENBRAINZ_SETTINGS_URL = 'https://listenbrainz.org/settings/';
 
@@ -68,14 +69,14 @@ export default function ListenBrainzConnectionPanel({ serverId, linkedAs, onChan
                             </p>
                         </div>
                         {linkedAs && (
-                            <button
+                            <Button variant="secondary" size="sm"
                                 type="button"
                                 onClick={unlink}
                                 disabled={busy}
-                                className="text-sm px-3 py-1.5 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-danger-text)] rounded font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                                className="shrink-0"
                             >
                                 Unlink
-                            </button>
+                            </Button>
                         )}
                     </div>
 
@@ -96,16 +97,16 @@ export default function ListenBrainzConnectionPanel({ serverId, linkedAs, onChan
                                         }
                                     }}
                                     placeholder="Paste the token from your ListenBrainz settings"
-                                    className="flex-1 min-w-0 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                    className="flex-1 min-w-0 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                                 />
-                                <button
+                                <Button variant="primary" size="sm"
                                     type="button"
                                     onClick={link}
                                     disabled={busy}
-                                    className="text-sm px-4 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-active)] text-[var(--vora-accent-contrast)] rounded font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                                    className="shrink-0"
                                 >
                                     {busy ? 'Checking...' : 'Link'}
-                                </button>
+                                </Button>
                             </div>
                             <p className="mt-2 text-xs text-[var(--vora-text-disabled)]">
                                 Your token is on your{' '}

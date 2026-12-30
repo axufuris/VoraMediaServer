@@ -31,6 +31,9 @@ import {
     type SortDir,
     type SortKey,
 } from '../../utils/librarySort';
+import Chip from '../../components/Client/Primitives/Chip';
+import MenuItem from '../../components/Client/Primitives/MenuItem';
+import IconButton from '../../components/Client/Primitives/IconButton';
 
 type LibraryTabKey = 'library' | 'collections' | 'recommendations';
 
@@ -122,12 +125,6 @@ function LibraryToolbar({
     onFilterSubmenuChange: (c: FilterCategory | null) => void;
     sortLabels: Record<SortKey, string>;
 }) {
-    const pillBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium cursor-pointer transition-colors";
-    const pillStyle: React.CSSProperties = {
-        background: 'var(--vora-bg-surface)',
-        border: '1px solid var(--vora-border-subtle)',
-        color: 'var(--vora-text-primary)',
-    };
     const menuStyle: React.CSSProperties = {
         background: 'var(--vora-bg-raised)',
         border: '1px solid var(--vora-border-strong)',
@@ -146,10 +143,10 @@ function LibraryToolbar({
     return (
         <div className="mb-6 flex flex-wrap items-center gap-2">
             <div className="relative inline-block">
-                <button type="button" className={pillBase} style={pillStyle} onClick={() => { onFilterSubmenuChange(null); onToggleFilterMenu(); }}>
+                <Chip size="lg" type="button" onClick={() => { onFilterSubmenuChange(null); onToggleFilterMenu(); }}>
                     {filterLabel(filter)}
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z" /></svg>
-                </button>
+                </Chip>
                 {showFilterMenu && (
                     <>
                         <div className="fixed inset-0 z-[150]" onClick={closeAndReset} />
@@ -157,62 +154,58 @@ function LibraryToolbar({
                             {filterSubmenu === null ? (
                                 <div className="py-1 max-h-96 overflow-y-auto">
                                     {presetOptions.map(opt => (
-                                        <button
+                                        <MenuItem tone={isPresetActive(opt) ? 'accent' : 'default'}
                                             key={opt}
                                             type="button"
                                             onClick={() => { onFilterChange({ kind: 'preset', preset: opt }); closeAndReset(); }}
-                                            className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-sm vora-row-interactive"
-                                            style={{ color: isPresetActive(opt) ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}
+                                            className="justify-between"
                                         >
                                             <span>{FILTER_PRESET_LABELS[opt]}</span>
                                             {isPresetActive(opt) && (
                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                                             )}
-                                        </button>
+                                        </MenuItem>
                                     ))}
                                     <div className="my-1 border-t" style={{ borderColor: 'var(--vora-border-subtle)' }} />
                                     {categoryOptions.map(cat => {
                                         const values = filterValues[cat];
                                         if (values.length === 0) return null;
                                         return (
-                                            <button
+                                            <MenuItem
                                                 key={cat}
                                                 type="button"
                                                 onClick={() => onFilterSubmenuChange(cat)}
-                                                className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-sm vora-row-interactive"
-                                                style={{ color: 'var(--vora-text-primary)' }}
+                                                className="justify-between"
                                             >
                                                 <span>{FILTER_CATEGORY_LABELS[cat]}</span>
                                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6" /></svg>
-                                            </button>
+                                            </MenuItem>
                                         );
                                     })}
                                 </div>
                             ) : (
                                 <div className="py-1 max-h-96 overflow-y-auto">
-                                    <button
+                                    <MenuItem tone="muted"
                                         type="button"
                                         onClick={() => onFilterSubmenuChange(null)}
-                                        className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider vora-row-interactive"
-                                        style={{ color: 'var(--vora-text-muted)' }}
+                                        className="gap-2 text-xs! font-semibold uppercase tracking-wider"
                                     >
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6" /></svg>
                                         {FILTER_CATEGORY_LABELS[filterSubmenu]}
-                                    </button>
+                                    </MenuItem>
                                     <div className="my-1 border-t" style={{ borderColor: 'var(--vora-border-subtle)' }} />
                                     {filterValues[filterSubmenu].map(value => (
-                                        <button
+                                        <MenuItem tone={isCategoryValueActive(filterSubmenu, value) ? 'accent' : 'default'}
                                             key={value}
                                             type="button"
                                             onClick={() => { onFilterChange({ kind: 'category', category: filterSubmenu, value }); closeAndReset(); }}
-                                            className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-sm vora-row-interactive"
-                                            style={{ color: isCategoryValueActive(filterSubmenu, value) ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}
+                                            className="justify-between"
                                         >
                                             <span>{value}</span>
                                             {isCategoryValueActive(filterSubmenu, value) && (
                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                                             )}
-                                        </button>
+                                        </MenuItem>
                                     ))}
                                 </div>
                             )}
@@ -222,28 +215,27 @@ function LibraryToolbar({
             </div>
 
             <div className="relative inline-block">
-                <button type="button" className={pillBase} style={pillStyle} onClick={onToggleSortMenu}>
+                <Chip size="lg" type="button" onClick={onToggleSortMenu}>
                     {sortLabels[sortBy]}
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z" /></svg>
-                </button>
+                </Chip>
                 {showSortMenu && (
                     <>
                         <div className="fixed inset-0 z-[150]" onClick={onCloseMenus} />
                         <div className="absolute left-0 mt-2 w-52 overflow-hidden rounded-xl z-[200]" style={menuStyle}>
                             <div className="py-1 max-h-96 overflow-y-auto">
                                 {sortOptions.map(opt => (
-                                    <button
+                                    <MenuItem tone={sortBy === opt ? 'accent' : 'default'}
                                         key={opt}
                                         type="button"
                                         onClick={() => { onSortByChange(opt); onCloseMenus(); }}
-                                        className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-sm vora-row-interactive"
-                                        style={{ color: sortBy === opt ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}
+                                        className="justify-between"
                                     >
                                         <span>{sortLabels[opt]}</span>
                                         {sortBy === opt && (
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                                         )}
-                                    </button>
+                                    </MenuItem>
                                 ))}
                             </div>
                         </div>
@@ -251,10 +243,8 @@ function LibraryToolbar({
                 )}
             </div>
 
-            <button
+            <Chip size="lg"
                 type="button"
-                className={pillBase}
-                style={pillStyle}
                 onClick={onSortDirToggle}
                 aria-label={sortDir === 'asc' ? 'Sort ascending — click to reverse' : 'Sort descending — click to reverse'}
                 title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
@@ -264,7 +254,7 @@ function LibraryToolbar({
                         ? <path d="M12 5v14M5 12l7-7 7 7" />
                         : <path d="M12 19V5M5 12l7 7 7-7" />}
                 </svg>
-            </button>
+            </Chip>
 
             <span className="ml-1 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
                 {count.toLocaleString()} {count === 1 ? 'item' : 'items'}
@@ -701,15 +691,14 @@ export default function LibraryPage() {
 
     const adminMenu = isAdmin && (
         <div className="relative inline-block">
-            <button
+            <IconButton shape="square" surface="raised"
                 type="button"
                 onClick={() => setShowMenu(s => !s)}
                 aria-label="Library actions"
-                className="vora-button-secondary inline-flex h-10 w-10 cursor-pointer items-center justify-center"
-                style={{ padding: 0 }}
+                className="h-10 w-10"
             >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
-            </button>
+            </IconButton>
             {showMenu && (
                 <>
                     <div className="fixed inset-0 z-[150]" onClick={() => setShowMenu(false)} />
@@ -722,13 +711,13 @@ export default function LibraryPage() {
                         }}
                     >
                         <div className="py-1">
-                            <button type="button" onClick={() => { navigate(`/admin/libraries/${id}/manage`); setShowMenu(false); }} className="block w-full cursor-pointer px-4 py-2.5 text-left text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>Edit</button>
-                            <button type="button" onClick={handleScan} className="block w-full cursor-pointer px-4 py-2.5 text-left text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>Scan library files</button>
-                            <button type="button" onClick={handleRefresh} className="block w-full cursor-pointer px-4 py-2.5 text-left text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>Refresh metadata</button>
-                            <button type="button" onClick={handleAnalyze} className="block w-full cursor-pointer px-4 py-2.5 text-left text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>Analyze</button>
+                            <MenuItem type="button" onClick={() => { navigate(`/admin/libraries/${id}/manage`); setShowMenu(false); }}>Edit</MenuItem>
+                            <MenuItem type="button" onClick={handleScan}>Scan library files</MenuItem>
+                            <MenuItem type="button" onClick={handleRefresh}>Refresh metadata</MenuItem>
+                            <MenuItem type="button" onClick={handleAnalyze}>Analyze</MenuItem>
                             <div className="border-t" style={{ borderColor: 'var(--vora-border-subtle)' }} />
-                            <button type="button" onClick={handleEmptyTrash} className="block w-full cursor-pointer px-4 py-2.5 text-left text-sm vora-row-interactive" style={{ color: 'var(--vora-text-primary)' }}>Empty trash</button>
-                            <button type="button" onClick={handleDelete} className="block w-full cursor-pointer px-4 py-2.5 text-left text-sm font-medium vora-row-interactive" style={{ color: 'var(--vora-danger-text)' }}>Delete library</button>
+                            <MenuItem type="button" onClick={handleEmptyTrash}>Empty trash</MenuItem>
+                            <MenuItem tone="danger" type="button" onClick={handleDelete} className="font-medium">Delete library</MenuItem>
                         </div>
                     </div>
                 </>
@@ -746,7 +735,7 @@ export default function LibraryPage() {
                 actions={adminMenu}
             />
 
-            <div className="-mt-2 px-8 max-md:px-4">
+            <div className="pt-2 px-8 max-md:px-4">
                 <Tabs<LibraryTabKey>
                     tabs={[
                         { key: 'library', label: 'Library' },

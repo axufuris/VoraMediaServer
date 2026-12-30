@@ -161,7 +161,7 @@ describe('AccountSettingsPage on a second server', () => {
         );
 
         expect(await screen.findByDisplayValue('Andy on Second')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Connections' })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'Connections' })).toBeInTheDocument();
         expect(getUserAccount).toHaveBeenCalledWith('acct-2', 'second');
         expect(getUserAccount).not.toHaveBeenCalledWith('acct-1', expect.anything());
     });

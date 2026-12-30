@@ -41,6 +41,7 @@ import MusicArtistsGrid from './Music/MusicArtistsGrid';
 import MusicAlbumsView from './Music/MusicAlbumsView';
 import { songCredits, trackSubtitle } from '../../../utils/trackSubtitle';
 import { albumCover } from '../../../utils/albumCover';
+import MenuItem from '../../../components/Client/Primitives/MenuItem';
 
 const NAV_STORAGE_KEY = SessionKeys.musicNavState;
 const NAV_PROFILE_KEY = SessionKeys.musicNavProfile;
@@ -1147,53 +1148,46 @@ export default function MusicTab() {
                     className="fixed z-[9999] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 w-48 text-sm"
                     onClick={e => e.stopPropagation()}
                 >
-                    <button
+                    <MenuItem
                         onClick={() => { playFromIndex(trackContextMenu.index); setTrackContextMenu(null); }}
-                        className="vora-row-interactive w-full text-left px-4 py-2 text-[var(--vora-text-primary)]"
                     >
                         Play
-                    </button>
-                    <button
+                    </MenuItem>
+                    <MenuItem
                         onClick={() => { playNext([buildPlayableForTrack(trackContextMenu.track, currentAlbum)]); setTrackContextMenu(null); }}
-                        className="vora-row-interactive w-full text-left px-4 py-2 text-[var(--vora-text-primary)]"
                     >
                         Play Next
-                    </button>
-                    <button
+                    </MenuItem>
+                    <MenuItem
                         onClick={() => { addToQueue([buildPlayableForTrack(trackContextMenu.track, currentAlbum)]); setTrackContextMenu(null); }}
-                        className="vora-row-interactive w-full text-left px-4 py-2 text-[var(--vora-text-primary)]"
                     >
                         Add to Queue
-                    </button>
+                    </MenuItem>
                     <div className="border-t border-[var(--vora-border-subtle)] my-1" />
-                    <button
+                    <MenuItem
                         onClick={() => { toggleTrackLike(trackContextMenu.track.id, trackContextMenu.track.isLiked); setTrackContextMenu(null); }}
-                        className="vora-row-interactive w-full text-left px-4 py-2 text-[var(--vora-text-primary)]"
                     >
                         {trackContextMenu.track.isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
-                    </button>
-                    <button
+                    </MenuItem>
+                    <MenuItem
                         onClick={() => { setAddToPlaylistTrackId(trackContextMenu.track.id); setTrackContextMenu(null); }}
-                        className="vora-row-interactive w-full text-left px-4 py-2 text-[var(--vora-text-primary)]"
                     >
                         Add to Playlist...
-                    </button>
+                    </MenuItem>
                     <div className="border-t border-[var(--vora-border-subtle)] my-1" />
-                    <button
+                    <MenuItem
                         onClick={() => { startRadioFromSeed({ seedKind: 'Track', seedTrackId: trackContextMenu.track.id }); setTrackContextMenu(null); }}
-                        className="vora-row-interactive w-full text-left px-4 py-2 text-[var(--vora-text-primary)]"
                     >
                         Start Track Radio
-                    </button>
+                    </MenuItem>
                     {isServerAdmin && (
                         <>
                             <div className="border-t border-[var(--vora-border-subtle)] my-1" />
-                            <button
+                            <MenuItem tone="muted"
                                 onClick={() => { setEditing({ kind: 'track', track: trackContextMenu.track }); setTrackContextMenu(null); }}
-                                className="vora-row-interactive w-full text-left px-4 py-2 text-[var(--vora-text-secondary)]"
                             >
                                 Edit Track
-                            </button>
+                            </MenuItem>
                         </>
                     )}
                 </div>

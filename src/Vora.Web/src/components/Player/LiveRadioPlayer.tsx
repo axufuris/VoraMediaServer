@@ -17,6 +17,7 @@ import { secureImageUrl } from '../../utils/secureImageUrl';
 import { useLivePermissions } from './useLivePermissions';
 import { SleepTimerBadge } from './NowPlaying/SleepTimerChip';
 import { useIsPhone } from '../../hooks/useIsPhone';
+import IconButton from '../Client/Primitives/IconButton';
 
 const EPISODE_ERROR = 'This episode could not be played. Its podcast host may be offline or blocking playback.';
 
@@ -470,49 +471,49 @@ export default function LiveRadioPlayer() {
                     <div className="mx-8 flex items-center gap-4 max-md:mx-0 max-md:gap-3">
                         <SleepTimerBadge />
                         {!isAudioOnDemand && (
-                            <button
+                            <IconButton
                                 type="button"
                                 onClick={() => handleChannelChange('prev')}
                                 title="Previous station"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
+                                className="p-1.5 text-[var(--vora-text-muted)] max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
-                            </button>
+                            </IconButton>
                         )}
                         {isMusic && (
-                            <button
+                            <IconButton
                                 type="button"
                                 onClick={previousTrack}
                                 disabled={!hasPrevious && currentTime <= 3}
                                 title="Previous track"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
+                                className="p-1.5 text-[var(--vora-text-muted)] disabled:opacity-30 max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
-                            </button>
+                            </IconButton>
                         )}
                         {isAudioOnDemand && <div className="contents max-md:hidden"><SkipButton seconds={skips.backSeconds} direction="back" size="sm" onClick={() => skipBackward(skips.backSeconds)} /></div>}
                         <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} size="sm" />
                         {isAudioOnDemand && <div className="contents max-md:hidden"><SkipButton seconds={skips.forwardSeconds} direction="forward" size="sm" onClick={() => skipForward(skips.forwardSeconds)} /></div>}
                         {!isAudioOnDemand && (
-                            <button
+                            <IconButton
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
                                 title="Next station"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
+                                className="p-1.5 text-[var(--vora-text-muted)] max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
-                            </button>
+                            </IconButton>
                         )}
                         {isMusic && (
-                            <button
+                            <IconButton
                                 type="button"
                                 onClick={nextTrack}
                                 disabled={!hasNext}
                                 title="Next track"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-30 max-md:hidden"
+                                className="p-1.5 text-[var(--vora-text-muted)] disabled:opacity-30 max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
-                            </button>
+                            </IconButton>
                         )}
                         {!isAudioOnDemand && (
                             <div className="ml-2 flex items-center gap-2 max-md:hidden">

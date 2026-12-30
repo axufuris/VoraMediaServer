@@ -4,6 +4,7 @@ import type { CollectionDetails } from '../../api/Collections/collectionService'
 import { libraryService, type LibrarySummary } from '../../api/Media/libraryService';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../Common/Modal';
 import { smartMediaForLibrary } from './smartCollectionMedia';
+import Button from '../Client/Primitives/Button';
 
 export type CloneKind = 'Movies' | 'Shows' | 'Global';
 
@@ -96,7 +97,7 @@ export default function CloneCollectionDialog({ onClose, collection, onChoose }:
                             id="clone-collection-library"
                             value={chosenLibrary?.id ?? ''}
                             onChange={e => setPickedLibraryId(e.target.value)}
-                            className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
+                            className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
                         >
                             {matching.map(lib => <option key={lib.id} value={lib.id}>{lib.name}</option>)}
                         </select>
@@ -105,8 +106,8 @@ export default function CloneCollectionDialog({ onClose, collection, onChoose }:
             </ModalBody>
 
             <ModalFooter className="flex justify-end gap-3">
-                <button type="button" onClick={onClose} className="px-5 py-2 text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] font-medium transition-colors cursor-pointer">Cancel</button>
-                <button type="button" onClick={choose} disabled={!canContinue} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors cursor-pointer">Continue</button>
+                <Button variant="ghost" size="sm" type="button" onClick={onClose}>Cancel</Button>
+                <Button variant="primary" size="sm" type="button" onClick={choose} disabled={!canContinue}>Continue</Button>
             </ModalFooter>
         </Modal>
     );

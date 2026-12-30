@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { type DiscoveryRowConfig } from '../../api/Discovery/discoveryService';
 import { Modal } from '../Common/Modal';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/useTouchReorder';
+import Button from '../Client/Primitives/Button';
+import Switch from '../Client/Primitives/Switch';
 
 export interface ClientLayoutItem {
     uniqueId: string;
@@ -122,19 +124,14 @@ export default function DiscoveryCustomizeModal({ isOpen, onClose, configs, save
                             </div>
                         </div>
 
-                        <button
-                            onClick={() => toggleRow(item.uniqueId)}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${item.isEnabled ? 'bg-[var(--vora-accent-500)]' : 'bg-[var(--vora-bg-sunken)]'}`}
-                        >
-                            <span className={`inline-block h-4 w-4 transform rounded-full bg-[var(--vora-text-primary)] transition-transform ${item.isEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
-                        </button>
+                        <Switch checked={item.isEnabled} onChange={() => toggleRow(item.uniqueId)} aria-label={`Show ${item.name}`} />
                     </li>
                 ))}
             </ul>
 
             <div className="flex justify-end gap-4 mt-6 pt-6 border-t border-[var(--vora-border-subtle)] shrink-0">
-                <button onClick={onClose} className="px-4 py-2 text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer font-medium">Cancel</button>
-                <button onClick={handleSave} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors cursor-pointer">Save Layout</button>
+                <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+                <Button variant="primary" size="sm" onClick={handleSave}>Save Layout</Button>
             </div>
         </Modal>
     );

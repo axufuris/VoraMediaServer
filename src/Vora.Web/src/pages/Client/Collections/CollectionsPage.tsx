@@ -9,6 +9,8 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import LibraryCollectionGrid from '../../../components/Collections/LibraryCollectionGrid';
 import { withHiddenByAdmin } from '../../../components/Collections/hiddenByAdmin';
 import { inSidebarOrder, isLibraryUnpinned, useSidebarItems } from '../../../layouts/sidebarItems';
+import Button from '../../../components/Client/Primitives/Button';
+import Tabs from '../../../components/Client/Primitives/Tabs';
 
 export default function CollectionsPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -90,14 +92,13 @@ export default function CollectionsPage() {
     };
 
     const createAction = isAdmin ? (
-        <button
+        <Button variant="primary"
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="vora-button-primary cursor-pointer inline-flex items-center gap-1.5"
         >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
             Create collection
-        </button>
+        </Button>
     ) : undefined;
 
     return (
@@ -113,35 +114,7 @@ export default function CollectionsPage() {
             {createAction && <div className="flex justify-end px-8 max-md:px-4 pt-4">{createAction}</div>}
 
             <div className="px-8 max-md:px-4">
-                <nav
-                    className="flex gap-1 overflow-x-auto"
-                    style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
-                >
-                    <button
-                        type="button"
-                        onClick={() => handleTabChange('global')}
-                        className="relative cursor-pointer whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors"
-                        style={{ color: activeTab === 'global' ? 'var(--vora-text-primary)' : 'var(--vora-text-muted)' }}
-                    >
-                        Global
-                        {activeTab === 'global' && <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ background: 'var(--vora-accent-500)' }} />}
-                    </button>
-                    {sortedLibraries.map(lib => {
-                        const isActive = activeTab === lib.id;
-                        return (
-                            <button
-                                key={lib.id}
-                                type="button"
-                                onClick={() => handleTabChange(lib.id)}
-                                className="relative cursor-pointer whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors"
-                                style={{ color: isActive ? 'var(--vora-text-primary)' : 'var(--vora-text-muted)' }}
-                            >
-                                {lib.name}
-                                {isActive && <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ background: 'var(--vora-accent-500)' }} />}
-                            </button>
-                        );
-                    })}
-                </nav>
+                <Tabs tabs={[{ key: 'global', label: 'Global' }, ...sortedLibraries.map(lib => ({ key: lib.id, label: lib.name }))]} active={activeTab} onChange={handleTabChange} />
             </div>
 
             <div className="px-8 max-md:px-4 pt-6">
@@ -164,7 +137,7 @@ export default function CollectionsPage() {
                         title="No collections in this section"
                         description="Collections group related media — a film franchise, a curated set, a theme."
                         action={isAdmin ? (
-                            <button type="button" onClick={() => setIsCreateModalOpen(true)} className="vora-button-primary cursor-pointer">Create the first one</button>
+                            <Button variant="primary" type="button" onClick={() => setIsCreateModalOpen(true)}>Create the first one</Button>
                         ) : undefined}
                         icon={(
                             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

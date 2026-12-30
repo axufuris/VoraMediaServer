@@ -5,6 +5,8 @@ import type { PluginOptionVM } from '../../api/System/pluginAdminService';
 import ArtworkPicker from '../Common/ArtworkPicker';
 import VoraPosterPicker from './VoraPosterPicker';
 import LockButton from './LockButton';
+import Chip from '../Client/Primitives/Chip';
+import Button from '../Client/Primitives/Button';
 
 export type PosterSource = 'artwork' | 'vora';
 export type CollectionArtworkKind = 'Poster' | 'Backdrop';
@@ -50,16 +52,15 @@ export default function CollectionArtworkPanel({
     const sourceSwitch = isPoster && (
         <div className="flex flex-wrap items-center gap-2 mb-5" role="group" aria-label="Where the poster comes from">
             {POSTER_SOURCES.map(([source, label]) => (
-                <button
+                <Chip size="lg"
                     key={source}
                     type="button"
-                    data-active={posterSource === source}
+                    selected={posterSource === source}
                     aria-pressed={posterSource === source}
                     onClick={() => onPosterSourceChange(source)}
-                    className="vora-pill cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium"
                 >
                     {label}
-                </button>
+                </Chip>
             ))}
         </div>
     );
@@ -99,15 +100,15 @@ export default function CollectionArtworkPanel({
                             aria-label="Artwork provider"
                             value={fetcher.providerId}
                             onChange={e => fetcher.onProviderChange(e.target.value)}
-                            className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded outline-none focus:border-[var(--vora-accent-500)]"
+                            className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)]"
                         >
                             {fetcher.providers.map(p => (
                                 <option key={p.id} value={p.id}>{p.name}</option>
                             ))}
                         </select>
-                        <button type="button" onClick={fetcher.onFetch} className="px-3 py-1.5 bg-[var(--vora-info-500)] hover:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-text-primary))] active:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-bg-canvas))] text-[var(--vora-text-primary)] text-xs font-bold rounded cursor-pointer transition-colors">
+                        <Button variant="secondary" size="xs" type="button" onClick={fetcher.onFetch}>
                             Fetch Artwork
-                        </button>
+                        </Button>
                     </div>
                 }
                 actionRowRight={

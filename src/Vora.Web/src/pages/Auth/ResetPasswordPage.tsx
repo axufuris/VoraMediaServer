@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { authService } from '../../api/Auth/authService';
 import AuthLayout from '../../layouts/AuthLayout';
+import Button from '../../components/Client/Primitives/Button';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -76,7 +77,7 @@ export default function ResetPasswordPage() {
                     <p className="text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
                         Your password has been reset. You can now sign in with your new password.
                     </p>
-                    <button type="button" onClick={() => navigate('/login')} className="vora-button-primary w-full cursor-pointer">Go to sign in</button>
+                    <Button variant="primary" type="button" onClick={() => navigate('/login')} className="w-full">Go to sign in</Button>
                 </div>
             ) : !token ? (
                 <div className="space-y-5">
@@ -84,7 +85,7 @@ export default function ResetPasswordPage() {
                     <p className="text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
                         This page expects a reset token in the URL. If you opened this from an email, the link may have been broken in transit — try copying it directly from the email.
                     </p>
-                    <button type="button" onClick={() => navigate('/forgot-password')} className="vora-button-primary w-full cursor-pointer">Request a new link</button>
+                    <Button variant="primary" type="button" onClick={() => navigate('/forgot-password')} className="w-full">Request a new link</Button>
                 </div>
             ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
@@ -128,9 +129,9 @@ export default function ResetPasswordPage() {
                         </div>
                     )}
 
-                    <button type="submit" disabled={isSubmitting} className="vora-button-primary w-full cursor-pointer disabled:opacity-50">
+                    <Button variant="primary" type="submit" disabled={isSubmitting} className="w-full">
                         {isSubmitting ? 'Updating…' : 'Update password'}
-                    </button>
+                    </Button>
                 </form>
             )}
         </AuthLayout>

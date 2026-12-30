@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import Button from '../Client/Primitives/Button';
 
 export default function LinkDeviceCard() {
     const navigate = useNavigate();
@@ -9,9 +10,9 @@ export default function LinkDeviceCard() {
             <p className="text-sm m-0 mb-4 text-[var(--vora-text-muted)]">
                 Sign in on a TV, Roku, Apple TV or desktop app without typing your password on a remote. Choose to sign in with a code on the device, then enter the code it shows.
             </p>
-            <button type="button" onClick={() => navigate('/link')} className="vora-button-secondary cursor-pointer max-md:w-full">
+            <Button variant="secondary" type="button" onClick={() => navigate('/link')} className="max-md:w-full">
                 Enter a code
-            </button>
+            </Button>
         </section>
     );
 }

@@ -2,8 +2,8 @@ import { useEffect, useRef, type FocusEvent } from 'react';
 import { SLEEP_TIMER_MINUTES, useSleepTimer } from '../../../contexts/useSleepTimer';
 import { SleepTimeLeft } from './SleepTimerChip';
 import { AFTER_TRACK_LABEL, END_OF_CURRENT_TRACK_LABEL } from './sleepTimerLabels';
-
-const optionClass = 'vora-pill vora-focus-fill cursor-pointer rounded-md px-1 py-2 text-xs font-medium';
+import Button from '../../Client/Primitives/Button';
+import Chip from '../../Client/Primitives/Chip';
 
 interface SleepTimerPickerProps {
     offerEndOfTrack?: boolean;
@@ -49,42 +49,40 @@ export default function SleepTimerPicker({ offerEndOfTrack = true }: SleepTimerP
                     <span className="min-w-0 flex-1 text-sm font-semibold" style={{ color: 'var(--vora-accent-text)' }}>
                         {sleepTimer.kind === 'endOfTrack' ? AFTER_TRACK_LABEL : <>Sleep in <SleepTimeLeft endsAt={sleepTimer.endsAt} /></>}
                     </span>
-                    <button
+                    <Button variant="secondary" size="xs"
                         type="button"
                         data-sleep-cancel=""
                         aria-label="Cancel the sleep timer"
                         onClick={cancelSleepTimer}
-                        className="vora-pill vora-focus-fill shrink-0 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold"
+                        className="shrink-0"
                     >
                         Cancel
-                    </button>
+                    </Button>
                 </div>
             ) : (
                 <>
                     <p className="mb-2 text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>Stop playback after the picked duration.</p>
                     <div className="grid grid-cols-6 gap-1.5">
                         {SLEEP_TIMER_MINUTES.map(minutes => (
-                            <button
+                            <Chip size="tile" selected={minutes === lastMinutes}
                                 key={minutes}
                                 type="button"
-                                data-active={minutes === lastMinutes}
                                 data-sleep-last={minutes === lastMinutes}
                                 onClick={() => startSleepTimer(minutes)}
-                                className={optionClass}
                             >
                                 {minutes}m
                                 <span className="sr-only">{`, ${minutes} minutes${minutes === lastMinutes ? ', last used' : ''}`}</span>
-                            </button>
+                            </Chip>
                         ))}
                     </div>
                     {offerEndOfTrack && (
-                        <button
+                        <Chip size="tile"
                             type="button"
                             onClick={() => startSleepTimer('endOfTrack')}
-                            className={`${optionClass} mt-1.5 w-full`}
+                            className="mt-1.5 w-full"
                         >
                             {END_OF_CURRENT_TRACK_LABEL}
-                        </button>
+                        </Chip>
                     )}
                 </>
             )}

@@ -57,7 +57,7 @@ export default function SmartCollectionRules({ idPrefix, isGlobal, media, onMedi
                         id={selectId}
                         value={media}
                         onChange={e => changeMedia(e.target.value as SmartCollectionMedia)}
-                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none"
+                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
                     >
                         {SMART_MEDIA_OPTIONS.map(option => (
                             <option key={option.value} value={option.value}>{option.label}</option>
@@ -77,7 +77,7 @@ export default function SmartCollectionRules({ idPrefix, isGlobal, media, onMedi
                     id={templateId}
                     value=""
                     onChange={e => { void applyTemplate(e.target.value); }}
-                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
                 >
                     <option value="">Start from a template…</option>
                     {SMART_TEMPLATE_GROUPS.map(name => (

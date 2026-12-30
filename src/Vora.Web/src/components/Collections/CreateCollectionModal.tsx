@@ -17,6 +17,8 @@ import CollectionArtworkPanel, { type CollectionArtworkKind, type PosterSource }
 import { saveStagedArtwork, stagedArtworkOption, stagedArtworkProblems, useStagedArtwork, webImageAddress } from './stagedArtwork';
 import { useVoraPosters } from './useVoraPosters';
 import { isVoraPosterUrl, suggestVoraPoster } from '../../utils/voraPosters';
+import Button from '../Client/Primitives/Button';
+import { TabStrip } from '../Client/Primitives/Tabs';
 
 interface CreateCollectionModalProps {
     isOpen: boolean;
@@ -238,20 +240,7 @@ export default function CreateCollectionModal({
             <ModalHeader title={template ? 'Clone Collection' : 'Create New Collection'} onClose={onClose} />
 
             <ModalBody className="p-6">
-                <div className="flex gap-1 border-b border-[var(--vora-border-subtle)] mb-5">
-                    {([['general', 'General'], ['poster', 'Posters'], ['backdrop', 'Backdrops']] as const).map(([key, label]) => (
-                        <button
-                            key={key}
-                            type="button"
-                            onClick={() => setActiveSection(key)}
-                            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${activeSection === key
-                                ? 'border-[var(--vora-accent-500)] text-[var(--vora-accent-500)]'
-                                : 'border-transparent text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)]'}`}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
+                <TabStrip tabs={[{ key: 'general', label: 'General' }, { key: 'poster', label: 'Posters' }, { key: 'backdrop', label: 'Backdrops' }]} active={activeSection} onChange={setActiveSection} className="mb-5" />
 
                 <form id="create-collection-form" onSubmit={handleSubmit} className="space-y-5">
                     {activeSection === 'general' && (
@@ -259,7 +248,7 @@ export default function CreateCollectionModal({
 
                     <div>
                         <label htmlFor="create-collection-title" className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Title</label>
-                        <input id="create-collection-title" required autoFocus type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none" />
+                        <input id="create-collection-title" required autoFocus type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none" />
                         {suggestedPoster && !posterChosen && (
                             <p className="text-xs text-[var(--vora-text-muted)] mt-1">
                                 Poster: the Vora <span className="text-[var(--vora-text-secondary)]">{suggestedPoster.title}</span> poster.{' '}
@@ -270,7 +259,7 @@ export default function CreateCollectionModal({
 
                     <div>
                         <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Description (Optional)</label>
-                        <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none" />
+                        <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none" />
                     </div>
 
                     <div>
@@ -280,7 +269,7 @@ export default function CreateCollectionModal({
                             value={sortTitle}
                             onChange={e => setSortTitle(e.target.value)}
                             placeholder="e.g., Marvel Cinematic Universe 01"
-                            className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
+                            className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
                         />
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1">Overrides the normal title when sorting collections alphabetically.</p>
                     </div>
@@ -300,7 +289,7 @@ export default function CreateCollectionModal({
                                 <select
                                     value={contentSyncProviderId}
                                     onChange={e => setContentSyncProviderId(e.target.value)}
-                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none"
+                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
                                 >
                                     <option value="">Manual Management (None)</option>
                                     <option value={SMART_CONTENT}>Smart (rule-based)</option>
@@ -323,7 +312,7 @@ export default function CreateCollectionModal({
                                             onChange={e => setContentSyncExternalId(e.target.value)}
                                             placeholder={syncProviders.find(p => p.id === contentSyncProviderId)?.externalIdPlaceholder || 'Describe the list'}
                                             rows={4}
-                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none resize-y"
+                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none resize-y"
                                         />
                                     ) : (
                                         <input
@@ -331,7 +320,7 @@ export default function CreateCollectionModal({
                                             value={contentSyncExternalId}
                                             onChange={e => setContentSyncExternalId(e.target.value)}
                                             placeholder={syncProviders.find(p => p.id === contentSyncProviderId)?.externalIdPlaceholder || 'Enter ID'}
-                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none"
+                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
                                         />
                                     )}
                                 </div>
@@ -380,7 +369,7 @@ export default function CreateCollectionModal({
                                     min={1}
                                     value={syncIntervalDays}
                                     onChange={e => setSyncIntervalDays(Math.max(1, Number(e.target.value) || 1))}
-                                    className="w-32 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none"
+                                    className="w-32 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
                                 />
                                 <p className="text-xs text-[var(--vora-text-muted)] leading-relaxed mt-2">
                                     How often the background sync rechecks the list and re-evaluates ordering. Higher values reduce provider/API usage.
@@ -391,7 +380,7 @@ export default function CreateCollectionModal({
 
                     <div className="pt-4 border-t border-[var(--vora-border-subtle)]">
                         <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Default Sort Order</label>
-                        <select value={defaultSort} onChange={e => setDefaultSort(e.target.value as CollectionSortOrder)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none">
+                        <select value={defaultSort} onChange={e => setDefaultSort(e.target.value as CollectionSortOrder)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none">
                             <option value="ReleaseDateAsc">Release Date (Oldest First)</option>
                             <option value="ReleaseDateDesc">Release Date (Newest First)</option>
                             <option value="DateAddedDesc">Date Added</option>
@@ -418,7 +407,7 @@ export default function CreateCollectionModal({
                                     <select
                                         value={sortProviderId}
                                         onChange={e => setSortProviderId(e.target.value)}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none"
+                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
                                     >
                                         <option value="">None (not enabled)</option>
                                         {chronologyProviders.map(provider => (
@@ -440,7 +429,7 @@ export default function CreateCollectionModal({
                                                 onChange={e => setExternalListId(e.target.value)}
                                                 placeholder={chronologyProviders.find(p => p.id === sortProviderId)?.externalIdPlaceholder || 'Describe the ordering'}
                                                 rows={4}
-                                                className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none resize-y"
+                                                className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none resize-y"
                                             />
                                         ) : (
                                         <input
@@ -448,7 +437,7 @@ export default function CreateCollectionModal({
                                             value={externalListId}
                                             onChange={e => setExternalListId(e.target.value)}
                                             placeholder={chronologyProviders.find(p => p.id === sortProviderId)?.externalIdPlaceholder || 'Enter ID'}
-                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none"
+                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
                                         />
                                         )}
                                     </div>
@@ -523,10 +512,10 @@ export default function CreateCollectionModal({
             </ModalBody>
 
             <ModalFooter className="flex justify-end gap-3">
-                <button type="button" onClick={onClose} className="px-5 py-2 text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] font-medium transition-colors cursor-pointer">Cancel</button>
-                <button type="submit" form="create-collection-form" disabled={isCreating} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors cursor-pointer">
+                <Button variant="ghost" size="sm" type="button" onClick={onClose}>Cancel</Button>
+                <Button variant="primary" size="sm" type="submit" form="create-collection-form" disabled={isCreating}>
                     {isCreating ? 'Creating...' : 'Create Collection'}
-                </button>
+                </Button>
             </ModalFooter>
         </Modal>
     );

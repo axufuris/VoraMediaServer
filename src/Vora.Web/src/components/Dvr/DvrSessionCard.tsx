@@ -1,6 +1,7 @@
 import type { IptvRecordingSessionVM } from '../../api/Iptv/dvrService';
 import { dvrStatusClasses, dvrStatusLabel, isDvrPlayable, isDvrProcessing } from '../../utils/dvrDisplay';
 import { secureImageUrl } from '../../utils/secureImageUrl';
+import Button from '../Client/Primitives/Button';
 
 interface DvrSessionCardProps {
     session: IptvRecordingSessionVM;
@@ -77,44 +78,44 @@ export default function DvrSessionCard({
                 {activeTab === 'Completed' && (
                     <>
                         {isDvrPlayable(session.status) ? (
-                            <button
+                            <Button variant="primary" size="sm"
                                 disabled={playingId === session.id}
                                 onClick={() => onPlay(session)}
-                                className="w-full py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:bg-[var(--vora-accent-hover)] disabled:text-[var(--vora-text-muted)] text-[var(--vora-accent-contrast)] font-bold rounded flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                                className="w-full"
                             >
                                 {playingId === session.id ? (
                                     <><svg className="animate-spin w-4 h-4 text-[var(--vora-text-primary)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Starting...</>
                                 ) : (
                                     <><svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg> Watch Now</>
                                 )}
-                            </button>
+                            </Button>
                         ) : isDvrProcessing(session.status) ? (
-                            <button disabled className="w-full py-2 bg-[var(--vora-bg-sunken)] text-[var(--vora-text-muted)] font-bold rounded cursor-not-allowed flex items-center justify-center gap-2">
+                            <Button variant="secondary" size="sm" disabled className="w-full">
                                 <svg className="animate-spin h-4 w-4 text-[var(--vora-text-muted)]" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                                 Processing Video...
-                            </button>
+                            </Button>
                         ) : (
-                            <button disabled className="w-full py-2 bg-[var(--vora-bg-sunken)] text-[var(--vora-text-muted)] font-bold rounded cursor-not-allowed">Unavailable</button>
+                            <Button variant="secondary" size="sm" disabled className="w-full">Unavailable</Button>
                         )}
                     </>
                 )}
 
                 {session.status === 'Recording' ? (
-                    <button
+                    <Button variant="secondary" size="sm"
                         onClick={() => onStop(session)}
-                        className="w-full py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-text-primary)] font-bold rounded flex items-center justify-center gap-2 transition-colors mt-2 cursor-pointer"
+                        className="w-full mt-2"
                     >
                         <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z" /></svg>
                         Stop Recording
-                    </button>
+                    </Button>
                 ) : (
-                    <button
+                    <Button variant="secondary" size="sm"
                         onClick={() => onDelete(session)}
-                        className="w-full py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-text-primary)] font-bold rounded flex items-center justify-center gap-2 transition-colors mt-2 cursor-pointer"
+                        className="w-full mt-2"
                     >
                         <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
                         {activeTab === 'Upcoming' ? 'Cancel Recording' : 'Delete Recording'}
-                    </button>
+                    </Button>
                 )}
             </div>
         </div>

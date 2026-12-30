@@ -2,6 +2,7 @@ import { type ReactNode, useRef } from 'react';
 import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useFocusTrap } from '../../hooks/useModalFocus';
+import CloseButton from '../Client/Primitives/CloseButton';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 export type ModalZIndex = 'z-[200]' | 'z-[210]';
@@ -24,6 +25,7 @@ interface ModalProps {
     closeOnEscape?: boolean;
     overlayPadding?: string;
     cardClassName?: string;
+    label?: string;
     children: ReactNode;
 }
 
@@ -54,6 +56,7 @@ export function Modal({
     closeOnEscape = true,
     overlayPadding = 'p-4',
     cardClassName = 'flex flex-col max-h-[90vh]',
+    label,
     children
 }: ModalProps) {
     const overlayRef = useRef<HTMLDivElement>(null);
@@ -67,7 +70,7 @@ export function Modal({
     const overlayBg = 'bg-[var(--vora-bg-overlay)]';
     const shadowClass = 'shadow-[var(--vora-shadow-overlay)]';
     const overlayClass = `${position} inset-0 ${zIndex} flex items-start justify-center overflow-y-auto ${overlayBg} backdrop-blur-sm ${overlayPadding}`;
-    const cardClass = `${SURFACE_CLASS[surface]} my-auto rounded-xl border focus-visible:outline-none! ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
+    const cardClass = `${SURFACE_CLASS[surface]} my-auto rounded-[var(--vora-shape-dialog)] border focus-visible:outline-none! ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
 
     return (
         <div
@@ -81,6 +84,7 @@ export function Modal({
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"
                 aria-modal="true"
+                aria-label={label}
             >
                 {children}
             </div>
@@ -120,7 +124,6 @@ export function ModalHeader({
         ? 'text-base font-semibold text-[var(--vora-text-primary)]'
         : 'text-xl font-bold text-[var(--vora-text-primary)]';
     const subtitleClass = 'text-xs text-[var(--vora-text-muted)] mt-1';
-    const closeClass = `text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] text-2xl leading-none cursor-pointer disabled:opacity-50 ${closeClassName}`.trim();
     const tabsClass = 'text-[var(--vora-text-muted)]';
 
     return (
@@ -130,14 +133,7 @@ export function ModalHeader({
                     <h2 className={titleClass}>{title}</h2>
                     {subtitle && <p className={subtitleClass}>{subtitle}</p>}
                 </div>
-                <button
-                    onClick={onClose}
-                    disabled={closeDisabled}
-                    className={closeClass}
-                    aria-label="Close"
-                >
-                    &times;
-                </button>
+                <CloseButton type="button" onClick={onClose} disabled={closeDisabled} className={closeClassName} />
             </div>
             {tabs && <div className={`flex gap-6 text-sm font-bold mt-4 ${tabsClass}`}>{tabs}</div>}
         </div>
@@ -168,6 +164,6 @@ interface ModalFooterProps {
 }
 
 export function ModalFooter({ children, className = '' }: ModalFooterProps) {
-    const baseClass = 'p-5 border-t border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] rounded-b-xl';
+    const baseClass = 'p-5 border-t border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] rounded-b-[var(--vora-shape-dialog)]';
     return <div className={`${baseClass} ${className}`}>{children}</div>;
 }

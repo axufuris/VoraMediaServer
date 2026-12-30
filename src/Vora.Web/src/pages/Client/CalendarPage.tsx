@@ -13,6 +13,8 @@ import {
     type CalendarViewMode,
 } from '../../utils/calendarRange';
 import { formatTime, isSameLocalDay, parseServerDate } from '../../utils/serverTime';
+import IconButton from '../../components/Client/Primitives/IconButton';
+import Chip from '../../components/Client/Primitives/Chip';
 
 const VIEW_LABELS: Record<CalendarViewMode, string> = {
     month: 'Month',
@@ -228,18 +230,14 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
             {CalendarViewModes.map(mode => {
                 const isActive = mode === viewMode;
                 return (
-                    <button
+                    <Chip size="sm" selected={isActive}
                         key={mode}
                         type="button"
                         onClick={() => handleViewModeChange(mode)}
                         aria-pressed={isActive}
-                        className="cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors"
-                        style={isActive
-                            ? { background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)' }
-                            : { color: 'var(--vora-text-secondary)' }}
                     >
                         {VIEW_LABELS[mode]}
-                    </button>
+                    </Chip>
                 );
             })}
         </div>
@@ -250,33 +248,31 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
             className="flex items-center gap-2 rounded-full p-1.5 max-md:w-full max-md:justify-between"
             style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)' }}
         >
-            <button
+            <IconButton
                 type="button"
                 onClick={handlePrevious}
                 aria-label={`Previous ${viewMode}`}
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full vora-icon-button"
+                className="h-8 w-8"
                 style={{ color: 'var(--vora-text-secondary)' }}
             >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6" /></svg>
-            </button>
-            <button
+            </IconButton>
+            <Chip size="sm" selected
                 type="button"
                 onClick={handleToday}
-                className="cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors"
-                style={{ background: 'var(--vora-accent-soft)', color: 'var(--vora-accent-text)', border: '1px solid var(--vora-accent-soft-hover)' }}
             >
                 Today
-            </button>
+            </Chip>
             <h2 className="m-0 w-44 text-center text-sm font-semibold max-md:w-auto max-md:min-w-0 max-md:flex-1" style={{ color: 'var(--vora-text-primary)' }}>{rangeLabel}</h2>
-            <button
+            <IconButton
                 type="button"
                 onClick={handleNext}
                 aria-label={`Next ${viewMode}`}
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full vora-icon-button"
+                className="h-8 w-8"
                 style={{ color: 'var(--vora-text-secondary)' }}
             >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6" /></svg>
-            </button>
+            </IconButton>
         </div>
     );
 

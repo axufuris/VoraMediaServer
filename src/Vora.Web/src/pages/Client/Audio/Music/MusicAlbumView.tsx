@@ -10,6 +10,8 @@ import StarRating from '../../../../components/Client/Primitives/StarRating';
 import { VoraRatingBadge } from '../../../../components/Client/Primitives/RatingBadge';
 import { albumCover } from '../../../../utils/albumCover';
 import AudioQualityChip from '../../../../components/Media/AudioQualityChip';
+import Button from '../../../../components/Client/Primitives/Button';
+import IconButton from '../../../../components/Client/Primitives/IconButton';
 
 export interface AlbumTrackContextMenuPayload {
     x: number;
@@ -137,37 +139,34 @@ export default function MusicAlbumView({
                         </div>
                         <div className="flex flex-wrap items-center gap-2 sm:justify-end shrink-0">
                             {tracks.length > 0 && (
-                                <button
+                                <Button variant="primary" size="sm"
                                     type="button"
                                     onClick={playWholeAlbum}
-                                    className="text-sm px-4 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded transition-colors cursor-pointer flex items-center gap-2"
                                     title="Play this album from the beginning"
                                 >
                                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                                     Play Album
-                                </button>
+                                </Button>
                             )}
                             {currentAlbum.artistId && (
-                                <button
+                                <Button variant="secondary" size="xs"
                                     type="button"
                                     onClick={() => startRadioFromSeed({ seedKind: 'Artist', seedArtistId: currentAlbum.artistId })}
-                                    className="text-xs px-3 py-1.5 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-1"
                                     title="Start an endless radio station based on this artist"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.348 14.652a3.75 3.75 0 010-5.304m5.304 0a3.75 3.75 0 010 5.304m-7.425 2.121a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.01" /></svg>
                                     Radio
-                                </button>
+                                </Button>
                             )}
                             {isServerAdmin && (
-                                <button
+                                <Button variant="secondary" size="xs"
                                     type="button"
                                     onClick={() => onEditAlbum(currentAlbum)}
-                                    className="text-xs px-3 py-1.5 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-1"
                                     title="Edit album metadata"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                                     Edit
-                                </button>
+                                </Button>
                             )}
                         </div>
                     </div>
@@ -223,28 +222,28 @@ export default function MusicAlbumView({
                                                 ariaLabel={`Rate ${track.title}`}
                                             />
                                         </div>
-                                        <button
+                                        <IconButton
                                             type="button"
                                             onClick={(e) => { e.stopPropagation(); toggleTrackLike(track.id, track.isLiked); }}
-                                            className={`p-1.5 rounded transition-colors cursor-pointer shrink-0 ${track.isLiked ? 'text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-text)] opacity-100' : 'text-[var(--vora-text-disabled)] hover:text-[var(--vora-accent-text)] sm:opacity-0 sm:group-hover:opacity-100'}`}
+                                            className={`p-1.5 shrink-0 ${track.isLiked ? 'text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-disabled)] sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100'}`}
                                             title={track.isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
                                         >
                                             {track.isLiked
                                                 ? <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
                                                 : <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>}
-                                        </button>
+                                        </IconButton>
                                         <TrackListeners listeners={track.globalListeners} source={track.popularitySource} />
                                         <AddToPlaylistButton mediaId={track.id} title={track.title} />
                                         <div className="text-xs text-[var(--vora-text-muted)] shrink-0 tabular-nums">{formatDuration(track.durationSeconds)}</div>
                                         {isServerAdmin && (
-                                            <button
+                                            <IconButton shape="square"
                                                 type="button"
                                                 onClick={(e) => { e.stopPropagation(); onEditTrack(track); }}
-                                                className="p-1.5 rounded text-[var(--vora-text-disabled)] hover:text-[var(--vora-accent-text)] transition-colors cursor-pointer shrink-0 hidden sm:inline-flex"
+                                                className="p-1.5 text-[var(--vora-text-disabled)] hover:text-[var(--vora-accent-text)] shrink-0 hidden sm:inline-flex"
                                                 title="Edit track"
                                             >
                                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                            </button>
+                                            </IconButton>
                                         )}
                                     </div>
                                 );

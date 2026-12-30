@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../../api/Auth/authService';
 import AuthLayout from '../../layouts/AuthLayout';
+import Button from '../../components/Client/Primitives/Button';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -64,7 +65,7 @@ export default function ForgotPasswordPage() {
                     >
                         Password reset by email isn't available on this server. Contact your administrator to reset your password.
                     </div>
-                    <button type="button" onClick={() => navigate('/login')} className="vora-button-primary w-full cursor-pointer">Back to sign in</button>
+                    <Button variant="primary" type="button" onClick={() => navigate('/login')} className="w-full">Back to sign in</Button>
                 </div>
             </AuthLayout>
         );
@@ -81,7 +82,7 @@ export default function ForgotPasswordPage() {
                     <p className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>
                         Didn't get the email? Check your spam folder, or wait a minute and try again — the server limits requests.
                     </p>
-                    <button type="button" onClick={() => navigate('/login')} className="vora-button-primary w-full cursor-pointer">Back to sign in</button>
+                    <Button variant="primary" type="button" onClick={() => navigate('/login')} className="w-full">Back to sign in</Button>
                 </div>
             ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
@@ -101,10 +102,10 @@ export default function ForgotPasswordPage() {
                         />
                     </div>
                     <div className="pt-2 flex gap-3">
-                        <button type="button" onClick={() => navigate('/login')} className="vora-button-secondary flex-1 cursor-pointer">Cancel</button>
-                        <button type="submit" disabled={isSubmitting} className="vora-button-primary flex-[2] cursor-pointer disabled:opacity-50">
+                        <Button variant="secondary" type="button" onClick={() => navigate('/login')} className="flex-1">Cancel</Button>
+                        <Button variant="primary" type="submit" disabled={isSubmitting} className="flex-[2]">
                             {isSubmitting ? 'Sending…' : 'Send reset link'}
-                        </button>
+                        </Button>
                     </div>
                     <div className="text-center text-sm" style={{ color: 'var(--vora-text-muted)' }}>
                         Remember your password? <Link to="/login" className="font-medium transition-colors hover:opacity-80" style={{ color: 'var(--vora-accent-text)' }}>Sign in</Link>

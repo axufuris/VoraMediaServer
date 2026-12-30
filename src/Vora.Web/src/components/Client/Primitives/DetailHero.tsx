@@ -92,7 +92,7 @@ export function HeroChoiceChip({ label, title, entries, tone = 'neutral' }: {
                 data-tone={tone}
                 data-open={openAt !== null}
                 onClick={open}
-                className="vora-hero-chip-button inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium backdrop-blur-md"
+                className="vora-hero-chip-button inline-flex cursor-pointer items-center gap-1 rounded-[var(--vora-shape-button)] px-2.5 py-1 text-xs font-medium backdrop-blur-md"
             >
                 {label}
                 <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -119,7 +119,7 @@ export function HeroIconButton({ label, active, onClick, children }: {
             title={label}
             aria-label={label}
             aria-pressed={active}
-            className={`inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-md backdrop-blur-md transition-colors ${active ? 'bg-[var(--vora-accent-500)]' : 'bg-[color-mix(in_srgb,var(--vora-bg-raised)_72%,transparent)] hover:bg-[linear-gradient(var(--vora-accent-soft),var(--vora-accent-soft))]'}`}
+            className={`inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-[var(--vora-shape-button)] backdrop-blur-md transition-colors ${active ? 'bg-[var(--vora-accent-500)]' : 'bg-[color-mix(in_srgb,var(--vora-bg-raised)_72%,transparent)] hover:bg-[linear-gradient(var(--vora-accent-soft),var(--vora-accent-soft))]'}`}
             style={{
                 color: active ? 'var(--vora-accent-contrast)' : 'var(--vora-text-primary)',
                 border: `1px solid ${active ? 'var(--vora-accent-500)' : 'var(--vora-border-strong)'}`,

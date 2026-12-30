@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import Chip from '../../../components/Client/Primitives/Chip';
+import Button from '../../../components/Client/Primitives/Button';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import { buttonClass } from '../../../components/Client/Primitives/controlClasses';
 
 // Sharing controls shared by the manual and smart playlist pages, so the two
 // cannot drift into different ideas of what an owner or a viewer can do.
@@ -27,20 +31,19 @@ export function PlaylistSharingControls({ isOwner, isShared, ownerName, onToggle
 
     if (isOwner) {
         return (
-            <button
+            <Chip
                 type="button"
                 onClick={() => run(() => onToggleShared(!isShared))}
                 disabled={busy}
                 aria-pressed={isShared}
-                data-active={isShared}
+                selected={isShared}
                 title={isShared
                     ? 'Everyone on this server can see and play this. Click to stop sharing.'
                     : 'Let everyone on this server see and play this. They can save a copy, but not change yours.'}
-                className="vora-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
             >
                 <ShareIcon />
                 {isShared ? 'Shared' : 'Share'}
-            </button>
+            </Chip>
         );
     }
 
@@ -51,18 +54,17 @@ export function PlaylistSharingControls({ isOwner, isShared, ownerName, onToggle
                     by <span className="font-semibold" style={{ color: 'var(--vora-text-secondary)' }}>{ownerName}</span>
                 </span>
             )}
-            <button
+            <Chip
                 type="button"
                 onClick={() => run(onSaveCopy)}
                 disabled={busy}
                 title="Add a copy to your own playlists. It's yours to change, and starts unshared."
-                className="vora-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
                 {busy ? 'Saving…' : 'Save a copy'}
-            </button>
+            </Chip>
         </div>
     );
 }
@@ -78,8 +80,8 @@ export function PlaylistUnavailable({ backTo, onBack }: { backTo: string; onBack
                 Its owner deleted it or stopped sharing it.
             </p>
             {onBack
-                ? <button type="button" onClick={onBack} className="vora-button-primary mt-6 inline-block cursor-pointer">Back to playlists</button>
-                : <Link to={backTo} className="vora-button-primary mt-6 inline-block">Back to playlists</Link>}
+                ? <Button variant="primary" type="button" onClick={onBack} className="mt-6">Back to playlists</Button>
+                : <Link to={backTo} className={buttonClass('primary', 'md', 'mt-6')}>Back to playlists</Link>}
         </div>
     );
 }
@@ -103,7 +105,7 @@ export function SavedCopyBanner({ saved }: { saved?: boolean } = {}) {
             style={{ borderColor: 'var(--vora-border-subtle)', background: 'var(--vora-accent-soft)', color: 'var(--vora-text-primary)' }}
         >
             <span>Saved to your playlists. This copy is yours — change it however you like.</span>
-            <button type="button" onClick={() => setDismissed(true)} className="vora-icon-button cursor-pointer rounded px-2" aria-label="Dismiss">×</button>
+            <IconButton shape="square" type="button" onClick={() => setDismissed(true)} className="px-2" aria-label="Dismiss">×</IconButton>
         </div>
     );
 }

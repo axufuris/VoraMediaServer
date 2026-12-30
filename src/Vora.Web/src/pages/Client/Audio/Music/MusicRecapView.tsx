@@ -1,5 +1,6 @@
 import { type YearRecapVM } from '../../../../api/Music/musicService';
 import { type MusicNavState } from './musicNavState';
+import Chip from '../../../../components/Client/Primitives/Chip';
 
 interface MusicRecapViewProps {
     isLoading: boolean;
@@ -31,14 +32,13 @@ export default function MusicRecapView({ isLoading, currentRecap, availableYears
                     {availableYears.length > 1 && (
                         <div className="mt-3 inline-flex gap-1 flex-wrap">
                             {availableYears.map(y => (
-                                <button
+                                <Chip size="sm" selected={currentRecap.year === y}
                                     key={y}
                                     type="button"
                                     onClick={() => updateNav({ view: 'recap', year: y })}
-                                    className={`text-xs px-3 py-1 rounded font-bold transition-colors cursor-pointer ${currentRecap.year === y ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-raised)]'}`}
                                 >
                                     {y}
-                                </button>
+                                </Chip>
                             ))}
                         </div>
                     )}

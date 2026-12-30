@@ -1,6 +1,7 @@
 import { type ArtistTrackVM } from '../../../../api/Music/musicService';
 import MusicTrackRow from './MusicTrackRow';
 import { ShuffleIcon } from '../../../../components/Client/Primitives/ActionIcons';
+import Button from '../../../../components/Client/Primitives/Button';
 
 interface MusicTopViewProps {
     topTracks: ArtistTrackVM[];
@@ -30,28 +31,26 @@ export default function MusicTopView({
                 </div>
                 {topTracks.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-end">
-                        <button
+                        <Button variant="primary" size="sm"
                             type="button"
                             onClick={() => {
                                 if (isShuffled) toggleShuffle();
                                 playArtistTrackList(topTracks, 0);
                             }}
-                            className="text-sm px-4 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded transition-colors cursor-pointer flex items-center gap-2"
                         >
                             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                             Play
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="secondary" size="sm"
                             type="button"
                             onClick={() => {
                                 if (!isShuffled) toggleShuffle();
                                 playArtistTrackList(topTracks, 0);
                             }}
-                            className="text-sm px-4 py-2 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-2"
                         >
                             <ShuffleIcon size={16} />
                             Shuffle
-                        </button>
+                        </Button>
                     </div>
                 )}
             </div>

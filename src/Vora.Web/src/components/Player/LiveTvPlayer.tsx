@@ -34,6 +34,8 @@ import { parseServerDate, serverTimeMs } from '../../utils/serverTime';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { liveStartRefusal } from '../../utils/liveStartError';
 import { useIsPhone } from '../../hooks/useIsPhone';
+import IconButton from '../Client/Primitives/IconButton';
+import Chip from '../Client/Primitives/Chip';
 
 export default function LiveTvPlayer() {
     const dialog = useDialog();
@@ -530,25 +532,25 @@ export default function LiveTvPlayer() {
 
                     <div className="flex max-w-2xl flex-1 flex-col items-center justify-center px-8 max-md:flex-none max-md:px-0">
                         <div className="mb-2 flex items-center gap-4 max-md:mb-0 max-md:gap-3">
-                            <button
+                            <IconButton
                                 type="button"
                                 onClick={() => handleChannelChange('prev')}
                                 title="Previous channel"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
+                                className="p-1.5 text-[var(--vora-text-muted)] max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
-                            </button>
+                            </IconButton>
                             {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={skips.backSeconds} direction="back" size="sm" onClick={() => skipBackward(skips.backSeconds)} /></div>}
                             <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} size="sm" />
                             {canTimeshift && <div className="contents max-md:hidden"><SkipButton seconds={skips.forwardSeconds} direction="forward" size="sm" onClick={() => skipForward(skips.forwardSeconds)} /></div>}
-                            <button
+                            <IconButton
                                 type="button"
                                 onClick={() => handleChannelChange('next')}
                                 title="Next channel"
-                                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-muted)] transition-colors max-md:hidden"
+                                className="p-1.5 text-[var(--vora-text-muted)] max-md:hidden"
                             >
                                 <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
-                            </button>
+                            </IconButton>
                         </div>
                         <div className="flex items-center gap-2 max-md:hidden">
                             <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--vora-danger-500)' }} />
@@ -585,14 +587,14 @@ export default function LiveTvPlayer() {
                 >
 
                     <div className="pointer-events-auto flex items-start justify-between p-8 max-md:gap-3 max-md:p-4">
-                        <button
+                        <IconButton surface="glass"
                             type="button"
                             onClick={closePlayer}
                             aria-label="Close player"
-                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
+                            className="h-12 w-12 text-[var(--vora-text-primary)] max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-                        </button>
+                        </IconButton>
 
                         <div className="flex flex-col items-center text-center">
                             <h1 className="m-0 text-2xl font-semibold drop-shadow-[0_4px_4px_color-mix(in_srgb,var(--vora-bg-canvas)_70%,transparent)] max-md:text-lg" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>
@@ -608,15 +610,15 @@ export default function LiveTvPlayer() {
                             </div>
                         </div>
 
-                        <button
+                        <IconButton surface="glass"
                             type="button"
                             onClick={() => setMinimized(true)}
                             aria-label="Minimize to mini-player"
                             title="Minimize to mini-player"
-                            className="vora-icon-button vora-focus-fill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_55%,transparent)] text-[var(--vora-text-primary)] backdrop-blur-md transition-colors max-md:h-10 max-md:w-10 max-md:shrink-0"
+                            className="h-12 w-12 text-[var(--vora-text-primary)] max-md:h-10 max-md:w-10 max-md:shrink-0"
                         >
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
-                        </button>
+                        </IconButton>
                     </div>
 
                     {/* BOTTOM CONTROLS & SCRUBBER */}
@@ -626,40 +628,40 @@ export default function LiveTvPlayer() {
                             <div className="flex w-1/3 items-center gap-6 max-md:hidden"></div>
 
                             <div className="flex w-1/3 items-center justify-center gap-6 max-md:w-full max-md:gap-4">
-                                <button
+                                <IconButton
                                     type="button"
                                     onClick={() => handleChannelChange('prev')}
                                     title="Previous channel"
-                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
+                                    className="p-2"
                                 >
                                     <svg className="h-8 w-8 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
-                                </button>
+                                </IconButton>
                                 {canTimeshift && <SkipButton seconds={skips.backSeconds} direction="back" onClick={() => skipBackward(skips.backSeconds)} />}
                                 <PlayPauseButton isPlaying={isPlaying} onClick={togglePlayPause} buttonRef={fullPlayPauseRef} />
                                 {canTimeshift && <SkipButton seconds={skips.forwardSeconds} direction="forward" onClick={() => skipForward(skips.forwardSeconds)} />}
-                                <button
+                                <IconButton
                                     type="button"
                                     onClick={() => handleChannelChange('next')}
                                     title="Next channel"
-                                    className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors"
+                                    className="p-2"
                                 >
                                     <svg className="h-8 w-8 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
-                                </button>
+                                </IconButton>
                             </div>
 
                             <div className="flex w-1/3 items-center justify-end gap-3 max-md:w-full max-md:flex-wrap max-md:justify-center">
                                 {currentChannel && (
-                                    <button
+                                    <IconButton shape="square" surface="glass"
                                         type="button"
                                         onClick={toggleFavorite}
                                         disabled={savingFavorite}
                                         aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                                         aria-pressed={isFavorite}
                                         title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-                                        className={`vora-icon-button vora-focus-fill inline-flex cursor-pointer items-center justify-center rounded-md border border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-2.5 py-1.5 backdrop-blur-md transition-colors disabled:cursor-default ${isFavorite ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
+                                        className={`px-2.5 py-1.5 ${isFavorite ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
                                     >
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z" /></svg>
-                                    </button>
+                                    </IconButton>
                                 )}
                                 {canRecord && isActivelyRecording ? (
                                     <div
@@ -674,48 +676,46 @@ export default function LiveTvPlayer() {
                                         Recording
                                     </div>
                                 ) : canRecord && activeProgram ? (
-                                    <button
+                                    <IconButton shape="square" surface="glass"
                                         type="button"
                                         onClick={() => setShowRecordModal(true)}
-                                        className="vora-icon-button vora-focus-fill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-3 py-1.5 text-xs font-semibold text-[var(--vora-text-primary)] backdrop-blur-md transition-colors"
+                                        className="px-3 py-1.5 text-xs text-[var(--vora-text-primary)]"
                                     >
                                         <span className="h-2 w-2 rounded-full" style={{ background: 'var(--vora-danger-500)' }} />
                                         Record
-                                    </button>
+                                    </IconButton>
                                 ) : null}
 
                                 {(ccAvailable || embeddedCaptions) && (
-                                    <button
+                                    <IconButton shape="square" surface="glass"
                                         type="button"
                                         onClick={toggleCc}
                                         aria-pressed={ccEnabled}
                                         title="Closed captions"
-                                        className={`vora-focus-fill inline-flex cursor-pointer items-center justify-center rounded-md border px-2.5 py-1 text-xs font-bold transition-colors backdrop-blur-md ${ccEnabled
-                                            ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)] underline decoration-2 underline-offset-4'
-                                            : 'border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] text-[var(--vora-text-primary)]'}`}
+                                        className={`px-2.5 py-1 text-xs font-bold ${ccEnabled ? 'border-[var(--vora-accent-soft-hover)]! bg-[var(--vora-accent-soft)]! text-[var(--vora-accent-text)]! underline decoration-2 underline-offset-4' : ''}`}
                                     >
                                         CC
-                                    </button>
+                                    </IconButton>
                                 )}
 
-                                <button
+                                <IconButton shape="square" surface="glass"
                                     type="button"
                                     onClick={() => setShowOverlayGuide(true)}
-                                    className="vora-icon-button vora-focus-fill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_srgb,var(--vora-text-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_72%,transparent)] px-3 py-1.5 text-sm font-semibold text-[var(--vora-text-primary)] backdrop-blur-md transition-colors"
+                                    className="px-3 py-1.5 text-sm text-[var(--vora-text-primary)]"
                                 >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
                                     Guide
-                                </button>
+                                </IconButton>
 
-                                <button
+                                <IconButton
                                     type="button"
                                     onClick={() => setShowInfo(!showInfo)}
                                     aria-label="Info"
                                     aria-pressed={showInfo}
-                                    className={`vora-icon-button vora-focus-fill cursor-pointer rounded-full p-2 transition-colors ${showInfo ? 'text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-primary)]'}`}
+                                    className={`p-2 ${showInfo ? 'text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-primary)]'}`}
                                 >
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
-                                </button>
+                                </IconButton>
 
                                 <div className="contents max-md:hidden">
                                     <VolumeControl value={volume} onChange={setVolume} />
@@ -772,14 +772,14 @@ export default function LiveTvPlayer() {
                             filled the panel's 40% of the height and pushed the
                             description out of sight. */}
                         <div className="relative flex-1 overflow-y-auto p-8 [@media(max-height:500px)]:p-3" style={{ background: 'var(--vora-bg-surface)' }}>
-                            <button
+                            <Chip
                                 type="button"
                                 onClick={closeOverlayGuide}
-                                className="vora-pill vora-focus-fill absolute right-6 top-6 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold [@media(max-height:500px)]:right-2 [@media(max-height:500px)]:top-2"
+                                className="absolute right-6 top-6 [@media(max-height:500px)]:right-2 [@media(max-height:500px)]:top-2"
                             >
                                 Close
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                            </button>
+                            </Chip>
                             <div className="mb-4 flex items-center gap-4 pr-20 [@media(max-height:500px)]:mb-1 [@media(max-height:500px)]:gap-2">
                                 <div
                                     className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8"

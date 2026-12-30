@@ -23,6 +23,8 @@ import { NowPlayingSongBar } from './NowPlaying/NowPlayingSongBar';
 import { useCoverArt } from './NowPlaying/useCoverArt';
 import PlayingBars from '../Music/PlayingBars';
 import { prefersReducedMotion } from '../../utils/reducedMotion';
+import Button from '../Client/Primitives/Button';
+import Chip from '../Client/Primitives/Chip';
 
 const SYNTH_MENU_ID = 'now-playing-synth-style';
 const QUEUE_PANEL_ID = 'now-playing-queue';
@@ -425,7 +427,7 @@ export default function NowPlayingFullscreen() {
                                 <select
                                     value={audioQuality}
                                     onChange={e => updateAudioQuality(e.target.value as AudioQuality)}
-                                    className="w-full cursor-pointer rounded-md p-2 text-sm outline-none transition-colors"
+                                    className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2 text-sm outline-none transition-colors"
                                     style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
                                 >
                                     <option value="Auto">Auto (Original)</option>
@@ -456,7 +458,7 @@ export default function NowPlayingFullscreen() {
                                 <select
                                     value={eqPreset}
                                     onChange={e => updateEqPreset(e.target.value as EqPreset)}
-                                    className="w-full cursor-pointer rounded-md p-2 text-sm outline-none transition-colors"
+                                    className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2 text-sm outline-none transition-colors"
                                     style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
                                 >
                                     <option value="Off">Off (Flat)</option>
@@ -502,26 +504,24 @@ export default function NowPlayingFullscreen() {
                                 value={stationName}
                                 onChange={e => setStationName(e.target.value)}
                                 placeholder={radioLabel ?? 'Radio station'}
-                                className="mb-5 w-full rounded-md p-3 text-sm outline-none transition-colors"
+                                className="mb-5 w-full rounded-[var(--vora-shape-field)] p-3 text-sm outline-none transition-colors"
                                 style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
                             />
                             <div className="flex justify-end gap-2">
-                                <button
+                                <Button variant="secondary"
                                     type="button"
                                     onClick={() => setStationDialogOpen(false)}
                                     disabled={savingStation}
-                                    className="vora-button-secondary vora-focus-fill cursor-pointer disabled:opacity-50"
                                 >
                                     Cancel
-                                </button>
-                                <button
+                                </Button>
+                                <Button variant="primary"
                                     type="button"
                                     onClick={handleSaveStation}
                                     disabled={savingStation}
-                                    className="vora-button-primary vora-focus-fill cursor-pointer disabled:opacity-50"
                                 >
                                     {savingStation ? 'Saving…' : 'Save'}
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     </Modal>
@@ -629,9 +629,9 @@ export default function NowPlayingFullscreen() {
                     <div className="flex shrink-0 items-center justify-between gap-2 px-5 py-3" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>
                         <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Queue · {queue.length}</span>
                         {queuedSongIds.length > 0 && (
-                            <button type="button" onClick={saveQueue} className="vora-pill vora-focus-fill cursor-pointer rounded-full px-3 py-1 text-xs font-semibold">
+                            <Chip size="sm" type="button" onClick={saveQueue}>
                                 Save as playlist
-                            </button>
+                            </Chip>
                         )}
                     </div>
                     <div ref={queueListRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">

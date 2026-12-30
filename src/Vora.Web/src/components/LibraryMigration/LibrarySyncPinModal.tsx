@@ -7,6 +7,7 @@ import {
     type LibrarySyncPinVM,
     type LibrarySyncTokenVM
 } from '../../api/LibraryMigration/libraryImportService';
+import Button from '../Client/Primitives/Button';
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -155,21 +156,19 @@ export function LibrarySyncPinModal({
             </ModalBody>
             <ModalFooter>
                 <div className="flex justify-between items-center">
-                    <button
+                    <Button variant="ghost" size="sm"
                         type="button"
                         onClick={handleClose}
-                        className="px-4 py-2 text-sm text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)]"
                     >
                         {phase === 'success' ? 'Done' : 'Cancel'}
-                    </button>
+                    </Button>
                     {(phase === 'expired' || phase === 'error') && (
-                        <button
+                        <Button variant="primary" size="sm"
                             type="button"
                             onClick={startFlow}
-                            className="px-4 py-2 text-sm rounded-md bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)]"
                         >
                             Try Again
-                        </button>
+                        </Button>
                     )}
                 </div>
             </ModalFooter>

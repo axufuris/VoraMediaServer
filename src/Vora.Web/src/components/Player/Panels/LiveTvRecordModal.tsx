@@ -3,6 +3,7 @@ import type { IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
 import { useModalEscape } from '../../../hooks/useModalEscape';
 import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
+import Button from '../../Client/Primitives/Button';
 
 interface LiveTvRecordModalProps {
     channel: IptvChannelVM;
@@ -73,18 +74,18 @@ export default function LiveTvRecordModal({
                 </p>
 
                 <div className="flex flex-col gap-3">
-                    <button
+                    <Button variant="danger" size="md"
                         ref={episodeRef}
                         type="button"
                         onClick={() => void schedule(onRecordEpisode)}
                         aria-disabled={scheduling || undefined}
                         data-filled="true"
                         data-tone="danger"
-                        className="vora-focus-fill flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-500)] py-3 text-sm font-semibold text-[var(--vora-text-primary)] transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
+                        className="w-full"
                     >
                         <span className="h-2.5 w-2.5 rounded-full bg-current" />
                         Record this episode
-                    </button>
+                    </Button>
 
                     <div
                         className="mt-2 rounded-md p-3"
@@ -97,7 +98,7 @@ export default function LiveTvRecordModal({
                                 id={retentionId}
                                 value={recordRetention}
                                 onChange={e => onChangeRetention(parseInt(e.target.value, 10))}
-                                className="cursor-pointer rounded-md px-2 py-1 text-sm outline-none"
+                                className="cursor-pointer rounded-[var(--vora-shape-field)] px-2 py-1 text-sm outline-none"
                                 style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
                             >
                                 <option value="0">All</option>
@@ -108,22 +109,22 @@ export default function LiveTvRecordModal({
                         </div>
                     </div>
 
-                    <button
+                    <Button variant="primary"
                         type="button"
                         onClick={() => void schedule(onRecordSeries)}
                         aria-disabled={scheduling || undefined}
-                        className="vora-button-primary vora-focus-fill w-full cursor-pointer aria-disabled:cursor-wait aria-disabled:opacity-60"
+                        className="w-full"
                     >
                         Record series
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button variant="secondary"
                         type="button"
                         onClick={onCancel}
-                        className="vora-button-secondary vora-focus-fill mt-1 w-full cursor-pointer"
+                        className="mt-1 w-full"
                     >
                         Cancel
-                    </button>
+                    </Button>
                 </div>
             </div>
         </div>

@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import Chip from '../Client/Primitives/Chip';
+import IconButton from '../Client/Primitives/IconButton';
 
 interface MusicSearchToggleProps {
     isOpen: boolean;
@@ -19,21 +21,20 @@ export default function MusicSearchToggle({ isOpen, query, onOpenChange, onQuery
 
     return (
         <div className="flex items-center gap-2">
-            <button
+            <Chip size="icon" selected={isOpen}
                 type="button"
                 onClick={() => onOpenChange(!isOpen)}
                 aria-expanded={isOpen}
                 aria-controls="music-search-input"
                 aria-label={isOpen ? 'Close music search' : 'Search music'}
                 title={isOpen ? 'Close search' : 'Search music'}
-                data-active={isOpen}
-                className="vora-pill inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full"
+                className="shrink-0"
             >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="7" />
                     <line x1="21" y1="21" x2="16" y2="16" />
                 </svg>
-            </button>
+            </Chip>
             {isOpen && (
                 <div className="relative">
                     <input
@@ -58,19 +59,19 @@ export default function MusicSearchToggle({ isOpen, query, onOpenChange, onQuery
                         }}
                     />
                     {query && (
-                        <button
+                        <IconButton
                             type="button"
                             onClick={() => { onQueryChange(''); inputRef.current?.focus(); }}
                             aria-label="Clear search"
                             title="Clear"
-                            className="vora-icon-button absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full"
+                            className="absolute right-1.5 top-1/2 h-6 w-6 -translate-y-1/2"
                             style={{ color: 'var(--vora-text-muted)' }}
                         >
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
                                 <line x1="18" y1="6" x2="6" y2="18" />
                                 <line x1="6" y1="6" x2="18" y2="18" />
                             </svg>
-                        </button>
+                        </IconButton>
                     )}
                 </div>
             )}

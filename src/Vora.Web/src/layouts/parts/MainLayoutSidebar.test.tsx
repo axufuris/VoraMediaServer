@@ -295,8 +295,6 @@ describe('Folding away on its own, in an installed app', () => {
 
         const classes = screen.getByRole('button', { name: 'Pin sidebar' }).className;
 
-        expect(classes).toContain('focus-visible:bg-[var(--vora-accent-500)]!');
-        expect(classes).toContain('focus-visible:text-[var(--vora-accent-contrast)]!');
-        expect(classes).toContain('focus-visible:outline-none!');
+        expect(classes).toContain('vora-focus-fill');
     });
 });

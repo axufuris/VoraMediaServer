@@ -20,6 +20,11 @@ import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
 import ListenBrainzConnectionPanel from '../../components/Account/ListenBrainzConnectionPanel';
 import { errorDetail } from '../../utils/apiError';
 import { MOVIE_RATINGS, TV_RATINGS } from '../../utils/contentRatings';
+import Button from '../../components/Client/Primitives/Button';
+import CloseButton from '../../components/Client/Primitives/CloseButton';
+import IconButton from '../../components/Client/Primitives/IconButton';
+import { TabStrip } from '../../components/Client/Primitives/Tabs';
+import { Modal } from '../../components/Common/Modal';
 function newProfileDraft(): UserProfileVM {
     return {
         id: 'NEW', name: '', isAdmin: false, hasPin: false,
@@ -137,7 +142,7 @@ export default function AccountSettingsPage() {
     const loadFailure = loadError && (
         <div role="alert" className="text-sm text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] border border-[var(--vora-danger-500)] rounded p-3">
             <p className="m-0">{loadError}</p>
-            <button type="button" onClick={retryLoad} className="vora-button-secondary mt-3 cursor-pointer">Try again</button>
+            <Button variant="secondary" type="button" onClick={retryLoad} className="mt-3">Try again</Button>
         </div>
     );
 
@@ -197,15 +202,15 @@ export default function AccountSettingsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Email</label>
-                            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Display Name</label>
-                            <input required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                            <input required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">New Password (leave blank to keep)</label>
-                            <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                            <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
                         </div>
                     </div>
                     {emailEnabled && (
@@ -224,7 +229,7 @@ export default function AccountSettingsPage() {
                             </label>
                         </div>
                     )}
-                    <button type="submit" className="bg-[var(--vora-bg-raised)] hover:bg-[var(--vora-bg-raised)] px-6 py-2 rounded-md font-bold transition-colors">Save Account Changes</button>
+                    <Button variant="secondary" size="sm" type="submit">Save Account Changes</Button>
                 </form>
             </div>
 
@@ -268,11 +273,10 @@ export default function AccountSettingsPage() {
             </div>
 
             {shownProfile && (
-                <div className="fixed inset-0 bg-[var(--vora-bg-overlay)] flex items-center justify-center z-[200] p-4">
-                    <div role="dialog" aria-modal="true" aria-label={shownProfile.id === 'NEW' ? 'Create Profile' : `Edit Profile: ${shownProfile.name}`} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scrollbar">
+                <Modal isOpen onClose={closeProfileEditor} label={shownProfile.id === 'NEW' ? 'Create Profile' : `Edit Profile: ${shownProfile.name}`} size="2xl" cardClassName="p-8 max-h-[90vh] overflow-y-auto custom-scrollbar" surface="gray-900">
                         <div className="flex justify-between items-center mb-6 border-b border-[var(--vora-border-subtle)] pb-4">
                             <h2 className="text-2xl font-bold">{shownProfile.id === 'NEW' ? 'Create Profile' : `Edit Profile: ${shownProfile.name}`}</h2>
-                            <button onClick={closeProfileEditor} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)]">✕</button>
+                            <CloseButton onClick={closeProfileEditor} />
                         </div>
                         <ProfileEditor
                             profile={shownProfile}
@@ -284,8 +288,7 @@ export default function AccountSettingsPage() {
                             onRefresh={() => setRefreshTrigger(prev => prev + 1)}
                             isProfileAdmin={isProfileAdmin}
                         />
-                    </div>
-                </div>
+                </Modal>
             )}
         </div>
     );
@@ -415,18 +418,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
     return (
         <form onSubmit={handleProfileSave} className="space-y-6">
             {tabs.filter(t => t.show).length > 1 && (
-                <div className="flex gap-1 border-b border-[var(--vora-border-subtle)] -mt-2 pb-0 flex-wrap">
-                    {tabs.filter(t => t.show).map(tab => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`px-4 py-2 text-sm font-bold rounded-t-md transition-colors cursor-pointer border-b-2 -mb-px ${activeTab === tab.id ? 'border-[var(--vora-accent-500)] text-[var(--vora-accent-text)]' : 'border-transparent text-[var(--vora-text-disabled)] hover:text-[var(--vora-text-primary)]'}`}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
+                <TabStrip tabs={tabs.filter(t => t.show).map(t => ({ key: t.id, label: t.label }))} active={activeTab} onChange={setActiveTab} className="-mt-2 border-b border-[var(--vora-border-subtle)] pb-3" />
             )}
 
             {activeTab === 'basics' && (
@@ -434,17 +426,17 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Profile Name</label>
-                            <input required type="text" value={editName} onChange={e => setEditName(e.target.value)} className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2.5 outline-none focus:border-[var(--vora-accent-500)]" />
+                            <input required type="text" value={editName} onChange={e => setEditName(e.target.value)} className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 outline-none focus:border-[var(--vora-accent-500)]" />
                         </div>
                         {isProfileAdmin && (
                             <div>
                                 <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">4-Digit PIN Lock</label>
                                 <div className="flex gap-2">
-                                    <input type="text" maxLength={4} value={editPin === "CLEAR" ? "" : editPin} onChange={e => setEditPin(e.target.value.replace(/[^0-9]/g, ''))} className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2.5 outline-none focus:border-[var(--vora-accent-500)]" placeholder={profile.hasPin ? "Enter new PIN to change" : "Leave blank for no PIN"} disabled={editPin === "CLEAR"} />
+                                    <input type="text" maxLength={4} value={editPin === "CLEAR" ? "" : editPin} onChange={e => setEditPin(e.target.value.replace(/[^0-9]/g, ''))} className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 outline-none focus:border-[var(--vora-accent-500)]" placeholder={profile.hasPin ? "Enter new PIN to change" : "Leave blank for no PIN"} disabled={editPin === "CLEAR"} />
                                     {profile.hasPin && profile.id !== 'NEW' && (
-                                        <button type="button" onClick={() => setEditPin(editPin === "CLEAR" ? "" : "CLEAR")} className={`px-4 rounded-md font-bold text-sm ${editPin === "CLEAR" ? 'bg-[var(--vora-accent-500)]' : 'bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)]'}`}>
+                                        <Button variant={editPin === "CLEAR" ? 'primary' : 'secondary'} size="sm" type="button" onClick={() => setEditPin(editPin === "CLEAR" ? "" : "CLEAR")}>
                                             {editPin === "CLEAR" ? 'Undo' : 'Remove'}
-                                        </button>
+                                        </Button>
                                     )}
                                 </div>
                             </div>
@@ -454,7 +446,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                     <div>
                         <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Profile Image</label>
                         <div className="flex gap-3">
-                            <input type="text" value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2.5 outline-none focus:border-[var(--vora-accent-500)]" placeholder="https://... or Upload an Image" />
+                            <input type="text" value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 outline-none focus:border-[var(--vora-accent-500)]" placeholder="https://... or Upload an Image" />
                             <label className={`bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-md px-4 py-2.5 flex items-center justify-center font-bold text-sm cursor-pointer hover:bg-[var(--vora-bg-raised)] transition-colors ${uploadingImage ? 'opacity-50 cursor-wait' : ''}`}>
                                 {uploadingImage ? 'Uploading...' : 'Upload File'}
                                 <input type="file" accept="image/jpeg, image/png, image/webp" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
@@ -659,29 +651,29 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                 <div className="space-y-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
                                     {editSchedules.map((schedule, idx) => (
                                         <div key={idx} className="flex gap-3 items-center">
-                                            <select value={schedule.dayOfWeek} onChange={e => updateSchedule(idx, 'dayOfWeek', parseInt(e.target.value))} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded p-1.5 text-sm outline-none focus:border-[var(--vora-accent-500)]">
+                                            <select value={schedule.dayOfWeek} onChange={e => updateSchedule(idx, 'dayOfWeek', parseInt(e.target.value))} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded-[var(--vora-shape-field)] p-1.5 text-sm outline-none focus:border-[var(--vora-accent-500)]">
                                                 <option value={0}>Sunday</option><option value={1}>Monday</option><option value={2}>Tuesday</option>
                                                 <option value={3}>Wednesday</option><option value={4}>Thursday</option><option value={5}>Friday</option><option value={6}>Saturday</option>
                                             </select>
-                                            <input type="time" value={schedule.startTime} onChange={e => updateSchedule(idx, 'startTime', e.target.value)} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded p-1 outline-none text-sm focus:border-[var(--vora-accent-500)]" />
+                                            <input type="time" value={schedule.startTime} onChange={e => updateSchedule(idx, 'startTime', e.target.value)} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded-[var(--vora-shape-field)] p-1 outline-none text-sm focus:border-[var(--vora-accent-500)]" />
                                             <span className="text-[var(--vora-text-disabled)] text-sm font-bold">to</span>
-                                            <input type="time" value={schedule.endTime} onChange={e => updateSchedule(idx, 'endTime', e.target.value)} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded p-1 outline-none text-sm focus:border-[var(--vora-accent-500)]" />
-                                            <button type="button" onClick={() => setEditSchedules(prev => prev.filter((_, i) => i !== idx))} className="text-[var(--vora-danger-text)] hover:text-[var(--vora-danger-text)] ml-auto p-1 font-bold text-lg leading-none cursor-pointer">✕</button>
+                                            <input type="time" value={schedule.endTime} onChange={e => updateSchedule(idx, 'endTime', e.target.value)} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded-[var(--vora-shape-field)] p-1 outline-none text-sm focus:border-[var(--vora-accent-500)]" />
+                                            <IconButton shape="square" type="button" onClick={() => setEditSchedules(prev => prev.filter((_, i) => i !== idx))} className="ml-auto h-7 w-7 text-[var(--vora-danger-text)]">✕</IconButton>
                                         </div>
                                     ))}
                                 </div>
                             ) : (
                                 <p className="text-xs text-[var(--vora-text-disabled)] mb-2">No restrictions. Profile has 24/7 access.</p>
                             )}
-                            <button type="button" onClick={() => setEditSchedules(prev => [...prev, { dayOfWeek: 0, startTime: "08:00", endTime: "20:00" }])} className="text-sm font-bold text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-text)] mt-2 transition-colors">+ Add Time Block</button>
+                            <Button variant="ghost" size="sm" type="button" onClick={() => setEditSchedules(prev => [...prev, { dayOfWeek: 0, startTime: "08:00", endTime: "20:00" }])} className="mt-2">+ Add Time Block</Button>
                         </div>
                 </>
             )}
 
             <div className="flex gap-3 pt-6 border-t border-[var(--vora-border-subtle)]">
-                <button type="submit" className="flex-1 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-active)] py-2.5 rounded-md font-bold transition-colors cursor-pointer">Save Profile</button>
+                <Button variant="primary" size="sm" type="submit" className="flex-1">Save Profile</Button>
                 {profile.id !== 'NEW' && !profile.isAdmin && (
-                    <button type="button" onClick={handleProfileDelete} className="px-4 bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] rounded-md font-bold transition-colors text-sm cursor-pointer">Delete</button>
+                    <Button variant="danger-soft" size="sm" type="button" onClick={handleProfileDelete}>Delete</Button>
                 )}
             </div>
         </form>
@@ -820,23 +812,23 @@ function LastFmConnectionPanel({ serverId, lastFmUsername, onChanged }: LastFmCo
                                 </p>
                             </div>
                             {lastFmUsername ? (
-                                <button
+                                <Button variant="secondary" size="sm"
                                     type="button"
                                     onClick={handleDisconnect}
                                     disabled={busy}
-                                    className="text-sm px-3 py-1.5 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-danger-text)] rounded font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                                    className="shrink-0"
                                 >
                                     Disconnect
-                                </button>
+                                </Button>
                             ) : pendingToken ? null : (
-                                <button
+                                <Button variant="danger" size="sm"
                                     type="button"
                                     onClick={handleConnect}
                                     disabled={busy}
-                                    className="text-sm px-4 py-1.5 bg-[var(--vora-danger-500)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-text-primary)] rounded font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                                    className="shrink-0"
                                 >
                                     {busy ? 'Working...' : 'Connect'}
-                                </button>
+                                </Button>
                             )}
                         </div>
 
@@ -848,22 +840,20 @@ function LastFmConnectionPanel({ serverId, lastFmUsername, onChanged }: LastFmCo
                                         : 'Awaiting authorization.'}
                                 </p>
                                 <div className="flex gap-2">
-                                    <button
+                                    <Button variant="primary" size="sm"
                                         type="button"
                                         onClick={handleComplete}
                                         disabled={busy}
-                                        className="text-sm px-4 py-1.5 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-active)] text-[var(--vora-accent-contrast)] rounded font-bold transition-colors cursor-pointer disabled:opacity-50"
                                     >
                                         {busy ? 'Finishing...' : 'I clicked Allow — finish'}
-                                    </button>
-                                    <button
+                                    </Button>
+                                    <Button variant="secondary" size="sm"
                                         type="button"
                                         onClick={() => { setPendingToken(null); setAuthWindowOpened(false); setErrorMsg(null); }}
                                         disabled={busy}
-                                        className="text-sm px-3 py-1.5 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] rounded font-bold transition-colors cursor-pointer disabled:opacity-50"
                                     >
                                         Cancel
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                         )}

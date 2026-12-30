@@ -11,6 +11,8 @@ import AuthLayout from '../../layouts/AuthLayout';
 import { resolveReason } from '../../utils/apiError';
 import { externalErrorMessage, refusalMessage } from '../../utils/externalSignInMessages';
 import { pathAfterAccountSignIn, storeAccountSession } from '../../utils/signInSession';
+import Button from '../../components/Client/Primitives/Button';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -127,7 +129,7 @@ export default function ExternalSignInPage() {
         return (
             <AuthLayout title="Vora" subtitle="Sign-in problem">
                 <div role="alert" className="text-sm font-medium p-3 rounded mb-4" style={errorBox}>{view.message}</div>
-                <Link to="/login" className="vora-button-secondary block text-center cursor-pointer">Back to Sign In</Link>
+                <Link to="/login" className={buttonClass('secondary', 'md', 'w-full')}>Back to Sign In</Link>
             </AuthLayout>
         );
     }
@@ -148,9 +150,9 @@ export default function ExternalSignInPage() {
                 <label htmlFor="link-password" className={labelClass} style={mutedText}>Password</label>
                 <input id="link-password" type="password" required value={linkPassword} onChange={e => setLinkPassword(e.target.value)} className="vora-input w-full" />
             </div>
-            <button type="submit" disabled={busy} className="vora-button-primary w-full cursor-pointer disabled:opacity-60">
+            <Button variant="primary" type="submit" disabled={busy} className="w-full">
                 {busy ? 'Linking…' : `Link ${provider}`}
-            </button>
+            </Button>
         </form>
     );
 
@@ -208,9 +210,9 @@ export default function ExternalSignInPage() {
                             placeholder="0000"
                         />
                     </div>
-                    <button type="submit" disabled={busy || invitePin.length !== 4} className="vora-button-primary w-full cursor-pointer disabled:opacity-60">
+                    <Button variant="primary" type="submit" disabled={busy || invitePin.length !== 4} className="w-full">
                         {busy ? 'Creating your account…' : 'Create my account'}
-                    </button>
+                    </Button>
                 </form>
                 {backLink}
             </AuthLayout>
@@ -229,9 +231,9 @@ export default function ExternalSignInPage() {
                     </p>
                     {linkForm}
                     {step.canCreateAccount && (
-                        <button type="button" onClick={() => setLinking(false)} className="mt-4 block w-full cursor-pointer text-center text-sm font-medium hover:opacity-80" style={{ color: 'var(--vora-accent-text)' }}>
+                        <Button variant="ghost" size="sm" type="button" onClick={() => setLinking(false)} className="mt-4 w-full">
                             Back
-                        </button>
+                        </Button>
                     )}
                 </>
             ) : (
@@ -240,12 +242,12 @@ export default function ExternalSignInPage() {
                         {step.email ? <>You're signed in as <span className="font-mono">{step.email}</span>. </> : null}
                         Is this your first time here?
                     </p>
-                    <button type="button" disabled={busy} onClick={() => void submit({ createAccount: true }, step)} className="vora-button-primary w-full cursor-pointer disabled:opacity-60">
+                    <Button variant="primary" type="button" disabled={busy} onClick={() => void submit({ createAccount: true }, step)} className="w-full">
                         {busy ? 'Creating your account…' : 'Create a new account'}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setLinking(true)} className="vora-button-secondary w-full cursor-pointer disabled:opacity-60">
+                    </Button>
+                    <Button variant="secondary" type="button" disabled={busy} onClick={() => setLinking(true)} className="w-full">
                         I already have an account
-                    </button>
+                    </Button>
                 </div>
             )}
             {backLink}
