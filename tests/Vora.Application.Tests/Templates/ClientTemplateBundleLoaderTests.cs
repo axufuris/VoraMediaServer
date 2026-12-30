@@ -160,4 +160,21 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
 
         Loader().Get("snow")!.Warnings.Should().HaveCount(warnings);
     }
+
+    [Theory]
+    [InlineData("null", true)]
+    [InlineData("{\"canvas\":null}", true)]
+    [InlineData("{\"canvas\":{\"image\":\"assets/snow.webp\",\"tint\":\"rgba(0, 0, 0, 0.5)\"}}", true)]
+    [InlineData("{\"titlePage\":{\"image\":\"https://example.test/snow.jpg\"}}", true)]
+    [InlineData("{\"canvas\":\"snow.webp\"}", false)]
+    [InlineData("{\"canvas\":{\"tint\":\"#000000\"}}", false)]
+    [InlineData("{\"canvas\":{\"image\":\"http://example.test/snow.jpg\"}}", false)]
+    [InlineData("{\"canvas\":{\"image\":\"../other/snow.webp\"}}", false)]
+    [InlineData("{\"canvas\":{\"image\":\"snow.webp\",\"tint\":\"navy\"}}", false)]
+    public void A_background_needs_a_picture_every_client_can_load(string backgrounds, bool accepted)
+    {
+        Write(DataFolder, "snow", extra: $"\"backgrounds\":{backgrounds},");
+
+        (Loader().Get("snow") != null).Should().Be(accepted);
+    }
 }

@@ -25,9 +25,9 @@ When a token slot is added or renamed:
 
 The media-tile tokens live only in `Vora.Web/src/styles/tokens.css` on bare `:root` — **not** in `ThemeManifest`, not applied by `applyTheme()`, not emitted: `--vora-card-w-xs|sm|md|lg` (tile widths), `--vora-card-min-w` / `--vora-card-min-w-xs` (minimum `MediaGrid` track), `--vora-card-gap`, `--vora-card-title-size` / `-caption-size` / `-badge-size`, `--vora-person-w`, `--vora-video-w`, `--vora-row-title-size`, `--vora-row-gutter`.
 
-These are **layout constants, not theme choices** — a Thanksgiving template should recolor the client, not resize every poster in it. Keeping them out of the manifest means a theme can't break the grid, and there's nothing per-theme for the emitter to write. Contrast `--vora-shell-topbar-h` / `--vora-shell-sidebar-w`, which *are* in the manifest (`TokenLayout`) because an admin theme may legitimately want a taller bar. The widths are `clamp(rem, vw, rem)`, so a tile follows both the root font size and the viewport instead of snapping at breakpoints.
+These are **layout constants**. A template never writes a width; it picks a poster size, a row spacing or a column count from a safe range in its `style` block (see [`client-templates.md`](../design/client-templates.md)), and `theme/applyStyle.ts` scales these constants. That way a template can't break the grid, and there's nothing per-theme for the emitter to write. Contrast `--vora-shell-topbar-h` / `--vora-shell-sidebar-w`, which *are* in the manifest (`TokenLayout`) because an admin theme may legitimately want a taller bar. The widths are `clamp(rem, vw, rem)`, so a tile follows both the root font size and the viewport instead of snapping at breakpoints.
 
-**Native clients don't read these** — they implement equivalent sizing per primitive, scaled by the platform's dynamic-type setting (see the `MediaCard` **Sizing** note in [`media-primitive-specs.md`](media-primitive-specs.md)). Mirror any material change there.
+**Native clients don't read these** — they scale their own sizes by the same poster size, and implement equivalent sizing per primitive, scaled by the platform's dynamic-type setting (see the `MediaCard` **Sizing** note in [`media-primitive-specs.md`](media-primitive-specs.md)). Mirror any material change there.
 
 ## Emitter
 

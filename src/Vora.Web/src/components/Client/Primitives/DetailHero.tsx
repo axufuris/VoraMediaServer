@@ -119,12 +119,8 @@ export function HeroIconButton({ label, active, onClick, children }: {
             title={label}
             aria-label={label}
             aria-pressed={active}
-            className={`inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-[var(--vora-shape-button)] backdrop-blur-md transition-colors ${active ? 'bg-[var(--vora-accent-500)]' : 'bg-[color-mix(in_srgb,var(--vora-bg-raised)_72%,transparent)] hover:bg-[linear-gradient(var(--vora-accent-soft),var(--vora-accent-soft))]'}`}
-            style={{
-                color: active ? 'var(--vora-accent-contrast)' : 'var(--vora-text-primary)',
-                border: `1px solid ${active ? 'var(--vora-accent-500)' : 'var(--vora-border-strong)'}`,
-                padding: 0,
-            }}
+            data-filled={active || undefined}
+            className={`vora-focus-fill vora-icon-button-square inline-flex h-12 w-12 cursor-pointer items-center justify-center border p-0 backdrop-blur-md transition-colors ${active ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'border-[var(--vora-border-strong)] text-[var(--vora-text-primary)] bg-[color-mix(in_srgb,var(--vora-bg-raised)_72%,transparent)] hover:bg-[linear-gradient(var(--vora-accent-soft),var(--vora-accent-soft))]'}`}
         >
             {children}
         </button>
@@ -197,7 +193,7 @@ export default function DetailHero({
     const logo = logoUrl && logoUrl !== failedLogo ? logoUrl : null;
 
     return (
-        <header className="relative grid" style={{ minHeight: '22rem' }}>
+        <header data-vora-title-page="" className="relative grid" style={{ minHeight: '22rem' }}>
             <div
                 data-testid="hero-backdrop"
                 className="pointer-events-none absolute right-0 top-0 z-0 aspect-video w-full lg:w-[min(64%,calc(60vh*16/9),calc(40rem*16/9))]"
@@ -226,9 +222,9 @@ export default function DetailHero({
                         <div
                             className={`relative overflow-hidden ${isStill ? 'aspect-video' : 'aspect-[2/3]'}`}
                             style={{
-                                borderRadius: 'var(--vora-radius-lg)',
+                                borderRadius: 'var(--vora-shape-card)',
                                 boxShadow: 'var(--vora-shadow-lg)',
-                                border: '1px solid var(--vora-border-subtle)',
+                                border: '1px solid var(--vora-card-border, var(--vora-border-subtle))',
                                 background: 'var(--vora-bg-surface)',
                                 maxWidth: isStill ? '20rem' : '12.5rem',
                             }}

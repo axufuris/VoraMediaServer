@@ -100,7 +100,6 @@ export const voraVelvet: ThemeManifest = {
             tint: 'rgba(26, 10, 14, 0.55)',
         },
         pageHeader: null,
-        playerScrim: null,
         loginCanvas: {
             image: velvetCanvasSvg,
             opacity: 1,

@@ -183,11 +183,11 @@
     --vora-bg-page-header-image-size: cover;
     --vora-bg-page-header-image-blend: normal;
 
-    --vora-bg-player-scrim-image: none;
-    --vora-bg-player-scrim-image-tint: transparent;
-    --vora-bg-player-scrim-image-position: center;
-    --vora-bg-player-scrim-image-size: cover;
-    --vora-bg-player-scrim-image-blend: normal;
+    --vora-bg-title-page-image: none;
+    --vora-bg-title-page-image-tint: transparent;
+    --vora-bg-title-page-image-position: center;
+    --vora-bg-title-page-image-size: cover;
+    --vora-bg-title-page-image-blend: normal;
 
     --vora-bg-login-canvas-image: none;
     --vora-bg-login-canvas-image-tint: transparent;
@@ -309,6 +309,15 @@
     background-size: var(--vora-bg-login-canvas-image-size);
     background-position: var(--vora-bg-login-canvas-image-position);
     background-blend-mode: var(--vora-bg-login-canvas-image-blend);
+}
+
+[data-vora-client]:has([data-vora-title-page]) {
+    background-image:
+        linear-gradient(var(--vora-bg-title-page-image-tint), var(--vora-bg-title-page-image-tint)),
+        var(--vora-bg-title-page-image);
+    background-size: var(--vora-bg-title-page-image-size);
+    background-position: var(--vora-bg-title-page-image-position);
+    background-blend-mode: var(--vora-bg-title-page-image-blend);
 }
 
 [data-vora-client] *:focus-visible {
@@ -905,7 +914,7 @@
     color: var(--vora-focus-text, var(--vora-accent-contrast));
 }
 
-:is([data-vora-client], [data-vora-portal]) .vora-button.vora-focus-fill {
+:is([data-vora-client], [data-vora-portal]) :is(.vora-button, .vora-icon-button-round, .vora-icon-button-square).vora-focus-fill {
     --vora-focus-fill: var(--vora-button-highlight);
     --vora-focus-text: var(--vora-button-highlight-text);
 }

@@ -91,7 +91,6 @@ export const voraNoir: ThemeManifest = {
     backgrounds: {
         canvas: null,
         pageHeader: null,
-        playerScrim: null,
         loginCanvas: null,
     },
 

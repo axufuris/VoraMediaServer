@@ -30,6 +30,7 @@ public static partial class TemplateManifestValidator
 
         return FindBadValue("colors", colors, TemplateColor.IsValid, TemplateColor.Expected)
             ?? OptionalTokenGroups.Select(group => FindGroupProblem(tokens, group)).FirstOrDefault(problem => problem != null)
+            ?? FindBackgroundProblem(manifest)
             ?? TemplateStyle.FindProblem(manifest);
     }
 
@@ -44,6 +45,30 @@ public static partial class TemplateManifestValidator
             "radii" => FindBadValue(group, values, value => SizePattern().IsMatch(value.Trim()), "a size such as 8px"),
             _ => FindBadValue(group, values, null, "text"),
         };
+    }
+
+    private static string? FindBackgroundProblem(JsonElement manifest)
+    {
+        if (!manifest.TryGetProperty("backgrounds", out var backgrounds) || backgrounds.ValueKind == JsonValueKind.Null) return null;
+        if (backgrounds.ValueKind != JsonValueKind.Object) return "'backgrounds' must be a block";
+
+        foreach (var slot in backgrounds.EnumerateObject().Where(slot => slot.Value.ValueKind != JsonValueKind.Null))
+        {
+            if (slot.Value.ValueKind != JsonValueKind.Object
+                || !slot.Value.TryGetProperty("image", out var image) || image.ValueKind != JsonValueKind.String
+                || !ImagePattern().IsMatch(image.GetString()!.Trim()))
+            {
+                return $"'backgrounds.{slot.Name}.image' must be a file in the template's assets folder or an https address";
+            }
+
+            if (slot.Value.TryGetProperty("tint", out var tint) && tint.ValueKind != JsonValueKind.Null
+                && (tint.ValueKind != JsonValueKind.String || !TemplateColor.IsValid(tint.GetString()!)))
+            {
+                return $"'backgrounds.{slot.Name}.tint' must be {TemplateColor.Expected}";
+            }
+        }
+
+        return null;
     }
 
     private static string? FindBadValue(string group, JsonElement values, Func<string, bool>? isValid, string expected)
@@ -61,6 +86,9 @@ public static partial class TemplateManifestValidator
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z")]
     private static partial Regex IdPattern();
+
+    [GeneratedRegex(@"^(https://[^\s""()\\]+|data:image/[^\s""()\\]+|(?!.*\.\.)[A-Za-z0-9._-][A-Za-z0-9._/-]*)\z", RegexOptions.IgnoreCase)]
+    private static partial Regex ImagePattern();
 
     [GeneratedRegex(@"^(0|([0-9]*\.)?[0-9]+(px|rem))\z")]
     private static partial Regex SizePattern();

@@ -119,8 +119,8 @@ export interface ThemeBackgrounds {
     canvas?: BackgroundSlot | null;
     /** PageHeader strip — per-page banner. */
     pageHeader?: BackgroundSlot | null;
-    /** Player chrome scrim. Optional, only used by client templates. */
-    playerScrim?: BackgroundSlot | null;
+    /** Behind movie, show and season pages. Client templates only; without it they use `canvas`. */
+    titlePage?: BackgroundSlot | null;
     /** Login / register / profile-pick canvas. Optional, only used by client templates. */
     loginCanvas?: BackgroundSlot | null;
 }
