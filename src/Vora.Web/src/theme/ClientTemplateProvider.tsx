@@ -6,6 +6,8 @@ import { BUILT_IN_CLIENT_TEMPLATES, completeCustomTemplate, DEFAULT_CLIENT_TEMPL
 import { readSavedTemplate, saveTemplate } from './savedTemplate';
 import { clientTemplateService, type ActiveTemplateVM } from '../api/System/clientTemplateService';
 import { apiBaseUrlForServer } from '../api/client';
+import { getDesktopBridge } from '../desktop/desktopPlayback';
+import { readDesktopLook } from '../desktop/readLook';
 import { useSignalREvent } from '../hooks/useSignalREvent';
 import { StorageKeys } from '../utils/storageKeys';
 import { ClientTemplateContext, type ClientTemplateContextValue } from './useClientTemplate';
@@ -73,7 +75,8 @@ export function ClientTemplateProvider({ children }: ClientTemplateProviderProps
     useEffect(() => {
         if (onAdminSurface) return;
         applyTheme(activeManifest);
-    }, [activeManifest, onAdminSurface]);
+        if (!isLoading) getDesktopBridge()?.setLook?.(readDesktopLook(document.body));
+    }, [activeManifest, onAdminSurface, isLoading]);
 
     const resolveManifest = useCallback(async (id: string, revision?: string | null): Promise<ThemeManifest | null> => {
         const builtIn = findBuiltInTemplate(id);

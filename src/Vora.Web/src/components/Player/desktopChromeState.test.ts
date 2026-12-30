@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildChromeState, cssColorToHex, type ChromeSource } from './desktopChromeState';
+import { cssColorToHex } from '../../desktop/readLook';
+import { buildChromeState, type ChromeSource } from './desktopChromeState';
 
 const theme = { accent: '#ff7a00', surface: '#1c1c22', text: '#f5f5f7', textMuted: '#a1a1aa' };
 const skips = { backSeconds: 10, forwardSeconds: 30 };
@@ -110,6 +111,7 @@ describe('a template colour for the chrome', () => {
         expect(cssColorToHex('rgb(255, 122, 0)')).toBe('#ff7a00');
         expect(cssColorToHex('rgba(28, 28, 34, 0.9)')).toBe('#1c1c22');
         expect(cssColorToHex('#A1A1AA')).toBe('#a1a1aa');
+        expect(cssColorToHex('rgba(255, 255, 255, 0.5)', '#000000')).toBe('#808080');
     });
 
     it('is left empty when the browser could not resolve it', () => {

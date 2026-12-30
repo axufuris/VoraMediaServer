@@ -38,6 +38,9 @@ Vora.Desktop/
 
 ## First run and servers
 
+- **Look of the bundled pages**: the web client sends the active template's colors and corner
+  radii with `setLook`. The shell checks them, saves them in `look.json`, and uses them for the
+  connect page, the error page and the window's background. Before the first one it is Vora Cinema.
 - **Connect page** (bundled `pages/connect.html`): server URL field, "Connect".
   Normalise (`https://` default, strip trailing `/`, accept `host:port`). Probe
   `GET /api/auth/setup-status`, the public endpoint the web login screen already uses;

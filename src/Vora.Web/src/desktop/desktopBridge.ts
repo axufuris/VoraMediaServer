@@ -1,4 +1,4 @@
-export const DESKTOP_BRIDGE_VERSION = 5;
+export const DESKTOP_BRIDGE_VERSION = 6;
 
 export type DesktopChannel = 'qa' | 'prod';
 
@@ -82,10 +82,45 @@ export interface TrackOption {
     selected: boolean;
 }
 
+export interface PlayerChromeTheme {
+    accent: string;
+    surface: string;
+    text: string;
+    textMuted: string;
+    accentLit?: string;
+    onAccent?: string;
+    button?: { fill?: string; text?: string; highlight?: string; highlightText?: string };
+    radii?: { button: number; chip: number; row: number; indicator: number; panel: number };
+}
+
+export interface DesktopLook {
+    colors: {
+        canvas: string;
+        surface: string;
+        raised: string;
+        sunken: string;
+        borderSubtle: string;
+        borderStrong: string;
+        borderFocus: string;
+        text: string;
+        textSecondary: string;
+        textMuted: string;
+        accent: string;
+        accentHover: string;
+        accentSoft: string;
+        accentContrast: string;
+        warningSoft: string;
+        warningText: string;
+        dangerText: string;
+    };
+    button: { fill?: string; text?: string; border?: string };
+    radii: { button: number; field: number; callout: number; panel: number };
+}
+
 export interface PlayerChromeState {
     title: string;
     subtitle: string | null;
-    theme: { accent: string; surface: string; text: string; textMuted: string };
+    theme: PlayerChromeTheme;
     status: 'loading' | 'playing' | 'error';
     statusText: string | null;
     markers: { kind: MarkerKind; start: number; end: number }[];
@@ -143,6 +178,7 @@ export interface VoraDesktopBridge {
     onMpvChanged(handler: (status: MpvStatus) => void): () => void;
     capabilities(): Promise<DesktopCapabilities>;
     openExternal?(url: string): Promise<boolean>;
+    setLook?(look: DesktopLook): void;
     player: {
         open(request: OpenRequest): Promise<void>;
         command(command: PlayerCommand): void;

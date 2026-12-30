@@ -1,5 +1,6 @@
 import type { MediaMarker, MediaPart, UpNextItemVM } from '../../api/Media/mediaService';
-import type { PlayerChromeState, PlayerOutputInfo, TrackOption } from '../../desktop/desktopBridge';
+import type { PlayerChromeState, PlayerChromeTheme, PlayerOutputInfo, TrackOption } from '../../desktop/desktopBridge';
+import { cssColorToHex, readLook } from '../../desktop/readLook';
 import { formatCodec } from '../../utils/mediaInfo';
 import { methodLabel, rateText } from '../../utils/playbackStats';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
@@ -8,7 +9,7 @@ import type { SkipSteps } from '../../utils/playerKeys';
 import type { PlaybackController } from './usePlaybackController';
 import type { UpNextCountdown } from './useUpNextAutoPlay';
 
-export type ChromeTheme = PlayerChromeState['theme'];
+export type ChromeTheme = PlayerChromeTheme;
 
 export type ChromeStatus = { status: 'loading' | 'playing' } | { status: 'error'; message: string };
 
@@ -16,43 +17,31 @@ export type ChromeSource = Pick<PlaybackController,
     'currentMedia' | 'mediaDetails' | 'upNextData' | 'visibleMarkers' | 'activeSkipPrompt' | 'showSkipCommercial' | 'isEnding' | 'canDismissUpNext'
     | 'autoPlayNext' | 'isEpisode' | 'playingAudioId' | 'effectiveSubtitleId' | 'activeStreamPart' | 'display'>;
 
-const THEME_TOKENS: Record<keyof ChromeTheme, string> = {
-    accent: '--vora-accent-500',
-    surface: '--vora-bg-raised',
-    text: '--vora-text-primary',
-    textMuted: '--vora-text-muted',
-};
-
 function chromeMarkers(markers: MediaMarker[]): PlayerChromeState['markers'] {
     return markers.map(marker => ({ kind: marker.type, start: marker.startSeconds, end: marker.endSeconds }));
 }
 
-function hexChannel(value: string): string {
-    return Math.max(0, Math.min(255, Math.round(Number(value)))).toString(16).padStart(2, '0');
-}
-
-export function cssColorToHex(color: string): string {
-    const match = color.trim().match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
-    if (match) return `#${hexChannel(match[1])}${hexChannel(match[2])}${hexChannel(match[3])}`;
-    return /^#[0-9a-f]{6}$/i.test(color.trim()) ? color.trim().toLowerCase() : '';
-}
-
 export function readChromeTheme(element: HTMLElement): ChromeTheme {
-    const read = (token: string): string => {
-        const probe = document.createElement('span');
-        probe.style.color = `var(${token})`;
-        probe.hidden = true;
-        element.appendChild(probe);
-        const color = cssColorToHex(getComputedStyle(probe).color);
-        probe.remove();
-        return color;
-    };
-    return {
-        accent: read(THEME_TOKENS.accent),
-        surface: read(THEME_TOKENS.surface),
-        text: read(THEME_TOKENS.text),
-        textMuted: read(THEME_TOKENS.textMuted),
-    };
+    return readLook(element, ({ color, variable, radius }) => {
+        const surface = cssColorToHex(color('bg-raised'));
+        const own = (name: string) => (variable(name) ? cssColorToHex(color(name), surface) || undefined : undefined);
+        return {
+            accent: cssColorToHex(color('accent-500')),
+            surface,
+            text: cssColorToHex(color('text-primary')),
+            textMuted: cssColorToHex(color('text-muted')),
+            accentLit: cssColorToHex(color('accent-hover')),
+            onAccent: cssColorToHex(color('accent-contrast')),
+            button: { fill: own('button-fill'), text: own('button-text'), highlight: own('button-highlight'), highlightText: own('button-highlight-text') },
+            radii: {
+                button: radius('shape-button'),
+                chip: radius('corner-sm'),
+                row: radius('corner-md'),
+                indicator: radius('corner-xl'),
+                panel: radius('corner-2xl'),
+            },
+        };
+    });
 }
 
 function episodeLine(item: UpNextItemVM): string | null {
