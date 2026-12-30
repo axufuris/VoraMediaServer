@@ -81,10 +81,10 @@ const ASPECT: Record<MediaCardShape, string> = {
 };
 
 const WIDTH_VAR: Record<MediaCardSize, string> = {
-    xs: 'var(--vora-card-w-xs)',
-    sm: 'var(--vora-card-w-sm)',
-    md: 'var(--vora-card-w-md)',
-    lg: 'var(--vora-card-w-lg)',
+    xs: 'calc(var(--vora-card-w-xs) * var(--vora-row-scale))',
+    sm: 'calc(var(--vora-card-w-sm) * var(--vora-row-scale))',
+    md: 'calc(var(--vora-card-w-md) * var(--vora-row-scale))',
+    lg: 'calc(var(--vora-card-w-lg) * var(--vora-row-scale))',
     video: 'var(--vora-video-w)',
 };
 
@@ -162,11 +162,11 @@ export default function MediaCard({
             style={{ ...menuTrigger?.style, width: fill ? '100%' : WIDTH_VAR[size], background: 'transparent', border: 'none', padding: 0 }}
         >
             <div
-                className={`vora-media-card-art relative isolate overflow-hidden border ${selected ? 'border-[var(--vora-accent-500)]' : 'border-[var(--vora-border-subtle)] group-hover:border-[var(--vora-accent-500)]'}`}
+                className={`vora-media-card-art relative isolate overflow-hidden border ${selected ? 'border-[var(--vora-card-highlight,var(--vora-accent-500))]' : 'border-[var(--vora-card-border,var(--vora-border-subtle))] group-hover:border-[var(--vora-card-highlight,var(--vora-accent-500))]'}`}
                 style={{
                     aspectRatio: ASPECT[shape],
                     borderRadius: round ? '50%' : 'var(--vora-shape-card)',
-                    boxShadow: selected ? '0 0 0 2px var(--vora-accent-500), var(--vora-shadow-md)' : 'var(--vora-shadow-md)',
+                    boxShadow: selected ? '0 0 0 2px var(--vora-card-highlight, var(--vora-accent-500)), var(--vora-shadow-md)' : 'var(--vora-shadow-md)',
                     background: 'var(--vora-bg-surface)',
                     transition: 'transform var(--vora-duration-med, 240ms) var(--vora-ease-out), border-color var(--vora-duration-med, 240ms) var(--vora-ease-out)',
                 }}
@@ -288,7 +288,7 @@ export default function MediaCard({
             </div>
 
             {!hideCaption && (displayTitle || lines.length > 0) && (
-                <div className={round ? 'mt-2 text-center' : 'mt-2.5'}>
+                <div data-poster-title={shape === 'poster' && (showImage || !!mosaic) ? '' : undefined} className={`vora-media-card-caption ${round ? 'mt-2 text-center' : 'mt-2.5'}`}>
                     <div
                         className="truncate font-medium transition-colors group-hover:text-[var(--vora-accent-text)]"
                         style={{ color: 'var(--vora-text-primary)', fontSize: 'var(--vora-card-title-size)' }}

@@ -19,7 +19,7 @@ Plugins can ship both — a single plugin can drop manifests into `Themes/<id>/`
 
 ## What the server checks
 
-`TemplateManifestValidator` rejects a manifest, with the reason in the log, when: the id has anything but letters, numbers, dots, dashes and underscores; `extends` is not a built-in client template; `tokens.colors` is missing; a `colors` or `misc` value is not `#hex`, `rgb(r, g, b)` or `rgba(r, g, b, a)` (the forms every client can read); a `radii` value is not `0`, `px` or `rem`; or any token is not text.
+`TemplateManifestValidator` rejects a manifest, with the reason in the log, when: the id has anything but letters, numbers, dots, dashes and underscores; `extends` is not a built-in client template; `tokens.colors` is missing; a `colors` or `misc` value is not `#hex`, `rgb(r, g, b)` or `rgba(r, g, b, a)` (the forms every client can read); a `radii` value is not `0`, `px` or `rem`; any token is not text; or `backgrounds` or `style` holds something a client cannot use (below).
 
 A template may leave tokens out. The missing ones come from the built-in template named in `extends`, or from Vora Cinema when there is none, never from the template that was showing before. Only a template with `extends` also takes its parent's backgrounds and layout flags. The web does this in `theme/completeManifest.ts`; each native client does the same for the tokens it reads.
 
@@ -29,23 +29,66 @@ A template may leave tokens out. The missing ones come from the built-in templat
 
 ## Manifest
 
-Reuse `Vora.Web/src/theme/types.ts`'s `ThemeManifest` unchanged. Two additions to `ThemeBackgrounds` so templates can paint surfaces that admin themes don't need:
+The shape is `ThemeManifest` in `Vora.Web/src/theme/types.ts`, shared with admin themes. Two blocks matter only to client templates: `backgrounds` and `style`. Both are optional, and so is every field in them.
 
-```ts
-export interface ThemeBackgrounds {
-    canvas?: BackgroundSlot | null;
-    pageHeader?: BackgroundSlot | null;
-    playerScrim?: BackgroundSlot | null;   // new: behind the player chrome
-    loginCanvas?: BackgroundSlot | null;   // new: behind /login, /register, /profiles
+### Backgrounds
+
+| Slot | Drawn behind |
+| --- | --- |
+| `canvas` | the main pages |
+| `titlePage` | movie, show, season, episode and Discover title pages. Falls back to `canvas` |
+| `loginCanvas` | sign-in and the profile picker |
+| `pageHeader` | the admin page header (web only) |
+
+```json
+"backgrounds": {
+  "canvas": { "image": "snow.jpg", "tint": "rgba(8, 9, 11, 0.6)", "size": "cover", "position": "center" }
 }
 ```
 
-Backwards-compatible — both new fields are optional, existing admin manifests are unaffected. `applyTheme.ts` gains two CSS-var writes:
+`image` is a file in the template's `assets/` folder (write `snow.jpg`, not `assets/snow.jpg`), an `https` address or a `data:image` value. Use JPEG, PNG or WebP: the native clients cannot draw a CSS gradient or SVG. `tint` is a colour drawn over the picture so text stays readable. `size` is `cover` or `contain`, and `position` may name `top` or `bottom`. Full-screen players never show the picture.
 
-- `--vora-bg-player-scrim-image`
-- `--vora-bg-login-canvas-image`
+On the web the pictures come from the `[data-vora-client]` rules in `styles/tokens.css`: never put an inline `background` on an element with that attribute, because the shorthand clears the picture (`completeManifest.test.ts` checks the four wrappers).
 
-`loginCanvas` is drawn by the `[data-vora-client][data-vora-surface="login"]` rule in `styles/tokens.css` (the sign-in pages and the profile picker). `playerScrim` is written but nothing draws it yet, and no built-in template sets it. The canvas picture comes from the `[data-vora-client]` rule: never put an inline `background` on an element with that attribute, because the shorthand clears the picture (`completeManifest.test.ts` checks the four wrappers).
+### Style
+
+Shapes, sizes and navigation, as plain choices, colours and whole pixels. The rules live in `TemplateStyle`.
+
+| Field | Values |
+| --- | --- |
+| `buttons.shape` | `square`, `rounded`, `pill` |
+| `buttons.radius` | 0 to 40, used by `rounded` |
+| `buttons.fill`, `text`, `border` | an ordinary button at rest. The main button keeps the accent |
+| `buttons.highlight`, `highlightText` | a focused button |
+| `tabs.style` | `pill` (default), `filled`, `underline` |
+| `tabs.radius` | 0 to 40. `underline` has none |
+| `tabs.fill`, `text`, `border` | the open tab |
+| `tabs.highlight`, `highlightText` | a focused tab |
+| `cards.radius` | 0 to 32 |
+| `cards.border`, `highlight` | the edge of a card, and the ring on a focused one |
+| `cards.showTitles` | `false` hides the title under a poster that has a picture |
+| `rows.posterSize` | `small`, `medium`, `large` |
+| `rows.spacing` | 4 to 40 |
+| `rows.devices.<device>.posterSize` | overrides `rows.posterSize` on `phone`, `tablet`, `tv` or `web` |
+| `grids.posterSize`, `grids.devices.<device>.posterSize` | as for rows |
+| `grids.devices.<device>.columns` | posters across: phone 2 to 5, tablet 3 to 8, TV 3 to 10, web 3 to 12 |
+| `navigation.placement` | `attached` (default), `floating` |
+| `navigation.size` | `full`, `icons` |
+| `navigation.radius` | 0 to 40, the corners of a floating menu |
+
+- `medium` is the built-in size, `small` is 0.8 of it and `large` 1.25.
+- A browser window narrower than 48rem reads the `phone` sizes.
+- Focus is always a fill on buttons and tabs, whatever the tab style. Only artwork gets a ring.
+- `highlight` without `highlightText` uses `accentContrast`.
+- `navigation.size: icons` starts the web menu folded until the viewer opens it. A TV menu shows icons unless the template says `full`.
+- A phone or tablet menu is always attached. iPhone, iPad and Apple TV keep the system navigation and ignore `navigation`.
+- A client that does not know a field ignores it, so a new template works on an older app.
+
+A number outside its range is moved to the nearest allowed value. A wrong type, colour or choice rejects the template with the reason in the log.
+
+### Readability warnings
+
+`TemplateReadability` logs a warning when text and its background have a contrast below 3 to 1: main and secondary text, text on the accent, and the button and tab colours above. A warning never rejects a template.
 
 ## Backend
 

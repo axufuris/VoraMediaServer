@@ -1063,9 +1063,9 @@ describe('Dialog system', () => {
         expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible'))
             .toEqual(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible'));
         expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible'))
-            .toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+            .toEqual(['outline: none', 'background: var(--vora-focus-fill, var(--vora-accent-500))', 'border-color: var(--vora-focus-fill, var(--vora-accent-500))', 'color: var(--vora-focus-text, var(--vora-accent-contrast))']);
         expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible'))
-            .toEqual([`background: ${deeper('--vora-accent-500')}`, `border-color: ${deeper('--vora-accent-500')}`]);
+            .toEqual([`background: var(--vora-focus-fill, ${deeper('--vora-accent-500')})`, `border-color: var(--vora-focus-fill, ${deeper('--vora-accent-500')})`]);
         expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="danger"]:not(:disabled):focus-visible'))
             .toEqual([`background: ${deeper('--vora-danger-500')}`, `border-color: ${deeper('--vora-danger-500')}`]);
         expect(declarationsOf(tokensCss, '[data-vora-portal] .vora-focus-fill[data-filled="true"][data-tone="success"]:not(:disabled):focus-visible'))

@@ -234,7 +234,7 @@ describe('music now playing', () => {
         const close = within(document.getElementById('now-playing-audio-settings') as HTMLElement).getByRole('button', { name: /close/i });
         expect(close).toHaveClass('vora-focus-fill');
         expect(close.style.color).toBe('');
-        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: var(--vora-accent-500)', 'border-color: var(--vora-accent-500)', 'color: var(--vora-accent-contrast)']);
+        expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: var(--vora-focus-fill, var(--vora-accent-500))', 'border-color: var(--vora-focus-fill, var(--vora-accent-500))', 'color: var(--vora-focus-text, var(--vora-accent-contrast))']);
         expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible', '[data-vora-client] .vora-pill:not(:disabled):hover')).toBe(true);
         expect(declarationsOf(tokensCss, '[data-vora-client] .vora-play-button:not(:disabled):focus-visible')).toEqual(['outline: none', 'background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'scale: 1.1']);
     });
@@ -547,7 +547,7 @@ describe('music now playing', () => {
         fireEvent.click(save);
         for (const name of ['Cancel', 'Save']) expect(screen.getByRole('button', { name })).toHaveClass('vora-focus-fill');
         expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('vora-button-primary');
-        const deeperFill = ['background: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))', 'border-color: color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary))'];
+        const deeperFill = ['background: var(--vora-focus-fill, color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary)))', 'border-color: var(--vora-focus-fill, color-mix(in srgb, var(--vora-accent-500) 65%, var(--vora-text-primary)))'];
         expect(declarationsOf(tokensCss, '[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible')).toEqual(deeperFill);
         expect(declarationsOf(tokensCss, '[data-vora-client] .vora-focus-fill[data-filled="true"]:not(:disabled):focus-visible')).toEqual(deeperFill);
         expect(ruleComesAfter(tokensCss, '[data-vora-client] .vora-button-primary.vora-focus-fill:not(:disabled):focus-visible', '[data-vora-client] .vora-focus-fill.vora-focus-fill:not(:disabled):focus-visible')).toBe(true);

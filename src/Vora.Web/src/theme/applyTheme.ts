@@ -1,3 +1,4 @@
+import { applyStyle } from './applyStyle';
 import type { BackgroundSlot, ThemeManifest } from './types';
 
 /**
@@ -222,8 +223,10 @@ export function applyTheme(manifest: ThemeManifest): void {
     // ===== Backgrounds =====
     applyBackgroundSlot(root, 'canvas', manifest.backgrounds?.canvas, manifest.assetsBaseUrl);
     applyBackgroundSlot(root, 'page-header', manifest.backgrounds?.pageHeader, manifest.assetsBaseUrl);
-    applyBackgroundSlot(root, 'player-scrim', manifest.backgrounds?.playerScrim, manifest.assetsBaseUrl);
+    applyBackgroundSlot(root, 'title-page', manifest.backgrounds?.titlePage ?? manifest.backgrounds?.canvas, manifest.assetsBaseUrl);
     applyBackgroundSlot(root, 'login-canvas', manifest.backgrounds?.loginCanvas, manifest.assetsBaseUrl);
+
+    applyStyle(root, manifest.style);
 
     // ===== Layout flags (data attributes) =====
     const lf = manifest.layout ?? {};

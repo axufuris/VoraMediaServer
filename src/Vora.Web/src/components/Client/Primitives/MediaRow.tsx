@@ -88,7 +88,7 @@ export default function MediaRow({
                 ref={scrollerRef}
                 data-nav-row={rowKey ?? (typeof title === 'string' ? title : undefined)}
                 className="-mx-1 -mt-1 flex overflow-x-auto px-1 pt-1 pb-2"
-                style={{ gap: 'var(--vora-card-gap)', scrollSnapType: 'x mandatory', scrollPaddingInline: '0.25rem', scrollbarWidth: 'none' }}
+                style={{ gap: 'var(--vora-row-spacing, var(--vora-card-gap))', scrollSnapType: 'x mandatory', scrollPaddingInline: '0.25rem', scrollbarWidth: 'none' }}
             >
                 {children}
             </div>

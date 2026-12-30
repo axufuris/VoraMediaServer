@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Templates;
 
@@ -104,5 +105,76 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
         File.WriteAllText(Path.Combine(bundle, "assets", "snow.jpg"), "picture");
         loader.Refresh();
         loader.Get("snow")!.Revision.Should().NotBe(edited);
+    }
+
+    private string? StyleOf(string style)
+    {
+        Write(DataFolder, "snow", extra: $"\"style\":{style},");
+        var json = Loader().Get("snow")?.ManifestJson;
+        return json == null ? null : JsonNode.Parse(json)!["style"]!.ToJsonString();
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{\"buttons\":{\"shape\":\"round\"}}")]
+    [InlineData("{\"buttons\":{\"radius\":\"8px\"}}")]
+    [InlineData("{\"tabs\":{\"fill\":\"tomato\"}}")]
+    [InlineData("{\"cards\":{\"showTitles\":\"yes\"}}")]
+    [InlineData("{\"rows\":{\"posterSize\":\"huge\"}}")]
+    [InlineData("{\"grids\":{\"devices\":{\"tv\":6}}}")]
+    [InlineData("{\"navigation\":null}")]
+    public void A_style_setting_clients_cannot_read_is_rejected(string style)
+    {
+        StyleOf(style).Should().BeNull();
+    }
+
+    [Fact]
+    public void A_style_in_range_is_sent_as_written()
+    {
+        const string style = "{\"buttons\":{\"shape\":\"pill\",\"fill\":\"#112233\"},\"tabs\":{\"style\":\"underline\"},"
+            + "\"cards\":{\"radius\":0,\"showTitles\":false},\"rows\":{\"posterSize\":\"large\",\"devices\":{\"phone\":{\"posterSize\":\"small\"}}},"
+            + "\"grids\":{\"devices\":{\"tv\":{\"columns\":6}}},\"navigation\":{\"placement\":\"floating\",\"size\":\"icons\",\"radius\":20}}";
+
+        StyleOf(style).Should().Be(style);
+    }
+
+    [Theory]
+    [InlineData("{\"buttons\":{\"radius\":900}}", "{\"buttons\":{\"radius\":40}}")]
+    [InlineData("{\"cards\":{\"radius\":-4}}", "{\"cards\":{\"radius\":0}}")]
+    [InlineData("{\"rows\":{\"spacing\":0}}", "{\"rows\":{\"spacing\":4}}")]
+    [InlineData("{\"grids\":{\"devices\":{\"phone\":{\"columns\":12},\"web\":{\"columns\":5.6}}}}", "{\"grids\":{\"devices\":{\"phone\":{\"columns\":5},\"web\":{\"columns\":6}}}}")]
+    public void A_number_outside_its_range_is_brought_back_in(string style, string expected)
+    {
+        StyleOf(style).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("{\"colors\":{\"textPrimary\":\"#222222\",\"bgCanvas\":\"#000000\"}}", 1)]
+    [InlineData("{\"colors\":{\"textPrimary\":\"rgba(255, 255, 255, 0.1)\",\"bgCanvas\":\"#000\"}}", 1)]
+    [InlineData("{\"colors\":{\"textPrimary\":\"#ffffff\",\"bgCanvas\":\"#000000\"}}", 0)]
+    [InlineData("{\"colors\":{\"textPrimary\":\"#222222\"}}", 0)]
+    [InlineData("{\"colors\":{\"accentContrast\":\"#ffffff\",\"accent500\":\"rgba(255, 255, 255, 0.2)\"}}", 0)]
+    public void Text_that_is_hard_to_read_is_a_warning_and_not_a_rejection(string tokens, int warnings)
+    {
+        Write(DataFolder, "snow", tokens: tokens);
+
+        Loader().Get("snow")!.Warnings.Should().HaveCount(warnings);
+    }
+
+    [Theory]
+    [InlineData("null", true)]
+    [InlineData("{\"canvas\":null}", true)]
+    [InlineData("{\"canvas\":{\"image\":\"assets/snow.webp\",\"tint\":\"rgba(0, 0, 0, 0.5)\"}}", true)]
+    [InlineData("{\"titlePage\":{\"image\":\"https://example.test/snow.jpg\"}}", true)]
+    [InlineData("{\"canvas\":\"snow.webp\"}", false)]
+    [InlineData("{\"canvas\":{\"tint\":\"#000000\"}}", false)]
+    [InlineData("{\"canvas\":{\"image\":\"http://example.test/snow.jpg\"}}", false)]
+    [InlineData("{\"canvas\":{\"image\":\"../other/snow.webp\"}}", false)]
+    [InlineData("{\"canvas\":{\"image\":\"snow.webp\",\"tint\":\"navy\"}}", false)]
+    public void A_background_needs_a_picture_every_client_can_load(string backgrounds, bool accepted)
+    {
+        Write(DataFolder, "snow", extra: $"\"backgrounds\":{backgrounds},");
+
+        (Loader().Get("snow") != null).Should().Be(accepted);
     }
 }

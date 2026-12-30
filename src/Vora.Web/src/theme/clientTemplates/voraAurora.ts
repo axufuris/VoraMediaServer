@@ -100,7 +100,6 @@ export const voraAurora: ThemeManifest = {
             tint: 'rgba(2, 6, 23, 0.4)',
         },
         pageHeader: null,
-        playerScrim: null,
         loginCanvas: {
             image: auroraCanvasSvg,
             opacity: 1,
