@@ -28,8 +28,9 @@ public static partial class TemplateManifestValidator
             return "missing or invalid 'tokens.colors' block";
         }
 
-        return FindBadValue("colors", colors, ColorPattern(), "a #hex, rgb() or rgba() color")
-            ?? OptionalTokenGroups.Select(group => FindGroupProblem(tokens, group)).FirstOrDefault(problem => problem != null);
+        return FindBadValue("colors", colors, TemplateColor.IsValid, TemplateColor.Expected)
+            ?? OptionalTokenGroups.Select(group => FindGroupProblem(tokens, group)).FirstOrDefault(problem => problem != null)
+            ?? TemplateStyle.FindProblem(manifest);
     }
 
     private static string? FindGroupProblem(JsonElement tokens, string group)
@@ -39,17 +40,17 @@ public static partial class TemplateManifestValidator
 
         return group switch
         {
-            "misc" => FindBadValue(group, values, ColorPattern(), "a #hex, rgb() or rgba() color"),
-            "radii" => FindBadValue(group, values, SizePattern(), "a size such as 8px"),
+            "misc" => FindBadValue(group, values, TemplateColor.IsValid, TemplateColor.Expected),
+            "radii" => FindBadValue(group, values, value => SizePattern().IsMatch(value.Trim()), "a size such as 8px"),
             _ => FindBadValue(group, values, null, "text"),
         };
     }
 
-    private static string? FindBadValue(string group, JsonElement values, Regex? pattern, string expected)
+    private static string? FindBadValue(string group, JsonElement values, Func<string, bool>? isValid, string expected)
     {
         foreach (var value in values.EnumerateObject())
         {
-            if (value.Value.ValueKind != JsonValueKind.String || (pattern != null && !pattern.IsMatch(value.Value.GetString()!.Trim())))
+            if (value.Value.ValueKind != JsonValueKind.String || (isValid != null && !isValid(value.Value.GetString()!)))
             {
                 return $"'tokens.{group}.{value.Name}' must be {expected}";
             }
@@ -60,9 +61,6 @@ public static partial class TemplateManifestValidator
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z")]
     private static partial Regex IdPattern();
-
-    [GeneratedRegex(@"^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*(,\s*([0-9]*\.)?[0-9]+\s*)?\))\z")]
-    private static partial Regex ColorPattern();
 
     [GeneratedRegex(@"^(0|([0-9]*\.)?[0-9]+(px|rem))\z")]
     private static partial Regex SizePattern();

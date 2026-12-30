@@ -74,6 +74,10 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
                         continue;
                     }
                     loaded[bundle.Id] = bundle;
+                    foreach (var warning in bundle.Warnings)
+                    {
+                        _logger.LogWarning("Client template '{BundleId}': {Warning}", bundle.Id, warning);
+                    }
                     _logger.LogInformation("Loaded client template '{BundleId}' ({BundleName})", bundle.Id, bundle.Name);
                 }
             }
@@ -147,7 +151,8 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
             Description = TryGetString(root, "description"),
             PreviewRelativePath = TryGetString(root, "preview"),
             BundlePath = bundlePath,
-            RawManifestJson = rawJson,
+            ManifestJson = TemplateStyle.Clamp(rawJson),
+            Warnings = TemplateReadability.FindWarnings(root),
             Revision = TemplateRevision.Compute(rawJson, bundlePath),
         };
     }
