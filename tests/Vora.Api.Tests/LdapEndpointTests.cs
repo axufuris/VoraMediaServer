@@ -3,10 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Auth.External;
 using Vora.Application.Auth.External.Ldap;
@@ -25,11 +23,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
 
     private readonly FakeLdapDirectory _directory = new();
 
-    private WebApplicationFactory<Program> Host() => factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-    {
-        services.RemoveAll<ILdapDirectory>();
-        services.AddSingleton<ILdapDirectory>(_directory);
-    }));
+    private WebApplicationFactory<Program> Host() => factory.SharedServer(stubs => stubs.Replace<ILdapDirectory>(_directory));
 
     private static async Task<T> InScopeAsync<T>(WebApplicationFactory<Program> host, Func<IServiceProvider, VoraDbContext, Task<T>> action)
     {
@@ -143,7 +137,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_new_directory_person_confirms_the_account_once_and_signs_in_straight_through_after_that()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         var provider = await AddDirectoryAsync(host);
         Alice();
@@ -183,7 +177,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task The_same_person_can_type_their_email_and_lands_in_the_same_account()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         await AddDirectoryAsync(host);
         Alice();
@@ -200,7 +194,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_local_account_signs_in_without_the_directory_ever_being_asked()
     {
-        using var host = Host();
+        var host = Host();
         await AddDirectoryAsync(host);
         var local = await AddLocalUserAsync(host, "local@example.com");
         using var client = Anonymous(host);
@@ -216,7 +210,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task With_the_directory_down_a_local_account_still_signs_in_and_a_directory_account_gets_the_bare_refusal()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         await AddDirectoryAsync(host);
         Alice();
@@ -238,7 +232,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [InlineData("alice", "")]
     public async Task A_wrong_name_or_password_is_the_same_plain_refusal_as_always_with_nothing_about_the_directory(string name, string password)
     {
-        using var host = Host();
+        var host = Host();
         await AddDirectoryAsync(host);
         Alice();
         using var client = Anonymous(host);
@@ -255,7 +249,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_directory_entry_without_mail_is_refused_with_a_clear_message_and_no_account_is_made()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         await AddDirectoryAsync(host);
         Add(new FakeLdapDirectory.Account("carol", "carol-pw", null, "Carol"));
@@ -273,7 +267,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_required_group_keeps_everyone_else_out_and_the_opt_in_admin_group_makes_administrators()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         await AddDirectoryAsync(host, p =>
         {
@@ -299,7 +293,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Without_a_group_rule_nobody_becomes_an_administrator_through_the_directory()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         await AddDirectoryAsync(host);
         Alice("cn=admins,ou=groups,dc=example,dc=org");
@@ -313,7 +307,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task When_registration_is_closed_a_new_directory_person_is_refused_and_existing_ones_are_not()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Disabled);
         var provider = await AddDirectoryAsync(host);
         Alice();
@@ -342,7 +336,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_person_who_matches_a_local_account_by_email_finishes_on_the_sign_in_page_with_the_local_password_once()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         var provider = await AddDirectoryAsync(host);
         var local = await AddLocalUserAsync(host, "sam@example.com");
@@ -381,7 +375,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Automatic_linking_signs_in_the_matching_local_account_straight_away_and_never_does_so_when_set_to_never()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         await AddDirectoryAsync(host, p => p.LinkByEmail = AuthLinkByEmailPolicy.Automatic);
         var local = await AddLocalUserAsync(host, "sam@example.com");
@@ -393,7 +387,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadAsync(response)).GetProperty("userId").GetGuid().Should().Be(local.Id);
 
-        using var never = Host();
+        var never = Host();
         await SetRegistrationAsync(never, RegistrationMode.Simple);
         await AddDirectoryAsync(never, p => p.LinkByEmail = AuthLinkByEmailPolicy.Never);
         await AddLocalUserAsync(never, "sam@example.com");
@@ -408,7 +402,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Five_wrong_attempts_lock_the_name_and_the_directory_is_no_longer_asked()
     {
-        using var host = Host();
+        var host = Host();
         await AddDirectoryAsync(host);
         Alice();
         using var client = Anonymous(host);
@@ -429,7 +423,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Sign_in_is_rate_limited_per_address_like_every_other_login()
     {
-        using var host = Host();
+        var host = Host();
         await AddDirectoryAsync(host);
         Alice();
         using var client = Anonymous(host);
@@ -448,7 +442,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task With_password_sign_in_off_directory_people_still_sign_in_and_local_accounts_are_refused_except_administrators()
     {
-        using var host = Host();
+        var host = Host();
         await SetRegistrationAsync(host, RegistrationMode.Simple);
         await AddDirectoryAsync(host);
         Alice();
@@ -475,7 +469,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Password_sign_in_can_be_turned_off_when_a_directory_is_on_and_not_when_nothing_else_is()
     {
-        using var host = Host();
+        var host = Host();
         using var admin = Admin(host);
 
         using var nothing = await admin.PutAsJsonAsync("/api/admin/auth-settings", new { passwordSignInEnabled = false }, TestContext.Current.CancellationToken);
@@ -497,7 +491,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task The_public_list_says_a_directory_is_on_and_never_lists_it_as_a_button_or_shows_its_settings()
     {
-        using var host = Host();
+        var host = Host();
         using var client = Anonymous(host);
         var before = await ReadAsync(await client.GetAsync("/api/auth/providers", TestContext.Current.CancellationToken));
         await AddDirectoryAsync(host);
@@ -514,7 +508,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task An_admin_saves_a_directory_and_the_bind_password_is_stored_protected_and_never_returned()
     {
-        using var host = Host();
+        var host = Host();
         using var admin = Admin(host);
 
         using var created = await admin.PostAsJsonAsync("/api/admin/auth-providers", DirectoryBody(), TestContext.Current.CancellationToken);
@@ -554,7 +548,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [InlineData("groupFilter", "(member=fixed)")]
     public async Task An_invalid_directory_is_a_bad_request_and_nothing_is_saved(string field, string value)
     {
-        using var host = Host();
+        var host = Host();
         using var admin = Admin(host);
         var body = DirectoryBody(
             filter: field == "filter" ? value : "(&(objectClass=person)(uid={username}))",
@@ -574,7 +568,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task Plain_ldap_is_allowed_only_to_a_host_on_a_private_network()
     {
-        using var host = Host();
+        var host = Host();
         using var admin = Admin(host);
 
         using var lan = await admin.PostAsJsonAsync("/api/admin/auth-providers", DirectoryBody(host: "192.168.1.20", port: 389, security: "None"), TestContext.Current.CancellationToken);
@@ -587,7 +581,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task The_test_button_reports_what_the_directory_answered_and_what_to_fix()
     {
-        using var host = Host();
+        var host = Host();
         var provider = await AddDirectoryAsync(host);
         using var admin = Admin(host);
         _directory.Sample = new LdapSampleResult(true, true, 5, false, 4, 1, 5, ["uid=a,ou=people,dc=example,dc=org", "uid=b,ou=people,dc=example,dc=org"], null);
@@ -618,7 +612,7 @@ public class LdapEndpointTests(VoraApiTestFactory factory) : IClassFixture<VoraA
     [Fact]
     public async Task A_directory_that_is_turned_off_is_not_asked_to_sign_anyone_in()
     {
-        using var host = Host();
+        var host = Host();
         await AddDirectoryAsync(host, p => p.Enabled = false);
         Alice();
         using var client = Anonymous(host);

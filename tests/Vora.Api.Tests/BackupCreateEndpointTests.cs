@@ -1,9 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Backups;
 using Vora.Application.Backups.ViewModels;
@@ -14,11 +12,7 @@ public class BackupCreateEndpointTests(VoraApiTestFactory factory) : IClassFixtu
 {
     private readonly IBackupManager _backups = Substitute.For<IBackupManager>();
 
-    private WebApplicationFactory<Program> Host() => factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-    {
-        services.RemoveAll<IBackupManager>();
-        services.AddSingleton(_backups);
-    }));
+    private WebApplicationFactory<Program> Host() => factory.SharedServer(stubs => stubs.Replace(_backups));
 
     private static HttpClient AdminClient(WebApplicationFactory<Program> host)
     {
@@ -31,7 +25,7 @@ public class BackupCreateEndpointTests(VoraApiTestFactory factory) : IClassFixtu
     public async Task A_backup_is_made_with_no_body_an_empty_reason_or_a_reason_of_its_own()
     {
         _backups.CreateBackupAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new BackupSummaryVM { FileName = "vora-backup.zip" });
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var bare = await client.PostAsync("/api/admin/backups", null, TestContext.Current.CancellationToken);
@@ -52,7 +46,7 @@ public class BackupCreateEndpointTests(VoraApiTestFactory factory) : IClassFixtu
     [Fact]
     public async Task A_body_that_is_not_json_makes_no_backup()
     {
-        using var host = Host();
+        var host = Host();
         using var client = AdminClient(host);
 
         using var response = await client.PostAsync("/api/admin/backups", new StringContent("before the upgrade", System.Text.Encoding.UTF8, "text/plain"), TestContext.Current.CancellationToken);
