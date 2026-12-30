@@ -140,4 +140,22 @@ public sealed class AdminTemplateEndpointTests : IClassFixture<VoraApiTestFactor
         await ReadAsync(await admin.PutAsJsonAsync("/api/admin/templates/beach", new { manifest, revision }, Ct));
         (await admin.PutAsJsonAsync("/api/admin/templates/beach", new { manifest, revision }, Ct)).StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
+
+    [Fact]
+    public async Task A_holiday_template_reaches_every_profile_once_an_admin_adds_it()
+    {
+        using var admin = Admin();
+        var (viewer, _) = await ViewerAsync();
+        (await viewer.GetAsync("/api/templates/halloween/manifest", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var holidays = await ReadAsync(await admin.GetAsync("/api/admin/templates/holidays", Ct));
+        holidays.AsArray().Should().HaveCount(8);
+        (await viewer.PostAsync("/api/admin/templates/holidays/halloween", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await ReadAsync(await admin.PostAsync("/api/admin/templates/holidays/halloween", null, Ct));
+
+        var manifest = await ReadAsync(await viewer.GetAsync("/api/templates/halloween/manifest", Ct));
+        var picture = manifest["backgrounds"]!["canvas"]!["image"]!.GetValue<string>();
+        (await viewer.GetAsync($"/api/templates/halloween/assets/{picture}", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await admin.PostAsync("/api/admin/templates/holidays/arbor-day", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

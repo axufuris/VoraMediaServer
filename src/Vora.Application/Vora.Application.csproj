@@ -51,6 +51,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Templates\Holidays\**\*" LogicalName="Holidays/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="Assets\Overlays\AudioCodec\aac.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

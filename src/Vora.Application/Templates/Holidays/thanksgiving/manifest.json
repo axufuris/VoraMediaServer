@@ -1,0 +1,49 @@
+{
+  "id": "thanksgiving",
+  "name": "Thanksgiving",
+  "description": "Falling leaves at sunset.",
+  "version": "1.0.0",
+  "extends": "vora-cinema",
+  "tokens": {
+    "colors": {
+      "bgCanvas": "#1c0e08",
+      "bgSunken": "#140a06",
+      "bgOverlay": "rgba(28, 14, 8, 0.85)",
+      "textInverse": "#1c0e08",
+      "bgSurface": "#321a0e",
+      "bgRaised": "#3c251a",
+      "textPrimary": "#fff6ea",
+      "textSecondary": "#d2c8bd",
+      "textMuted": "#a0958b",
+      "textDisabled": "#655850",
+      "borderSubtle": "rgba(255, 246, 234, 0.08)",
+      "borderStrong": "rgba(255, 246, 234, 0.16)",
+      "accent500": "#f0a020",
+      "accentHover": "#f3b148",
+      "accentActive": "#c5831a",
+      "accentSoft": "rgba(240, 160, 32, 0.16)",
+      "accentSoftHover": "rgba(240, 160, 32, 0.24)",
+      "accentText": "#f5c16e",
+      "accentContrast": "#111111",
+      "borderFocus": "#f0a020"
+    },
+    "misc": {
+      "skeletonShimmer": "#3c251a",
+      "accentFocusRing": "rgba(240, 160, 32, 0.28)"
+    }
+  },
+  "backgrounds": {
+    "canvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(28, 14, 8, 0.64)"
+    },
+    "titlePage": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(28, 14, 8, 0.76)"
+    },
+    "loginCanvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(28, 14, 8, 0.45)"
+    }
+  }
+}

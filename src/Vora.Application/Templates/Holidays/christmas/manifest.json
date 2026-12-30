@@ -1,0 +1,49 @@
+{
+  "id": "christmas",
+  "name": "Christmas",
+  "description": "Snow, pine trees and colored lights.",
+  "version": "1.0.0",
+  "extends": "vora-cinema",
+  "tokens": {
+    "colors": {
+      "bgCanvas": "#07181f",
+      "bgSunken": "#051116",
+      "bgOverlay": "rgba(7, 24, 31, 0.85)",
+      "textInverse": "#07181f",
+      "bgSurface": "#0f2a34",
+      "bgRaised": "#1b353e",
+      "textPrimary": "#f4fbff",
+      "textSecondary": "#c5ced2",
+      "textMuted": "#909ca1",
+      "textDisabled": "#536167",
+      "borderSubtle": "rgba(244, 251, 255, 0.08)",
+      "borderStrong": "rgba(244, 251, 255, 0.16)",
+      "accent500": "#ff5252",
+      "accentHover": "#ff7171",
+      "accentActive": "#d14343",
+      "accentSoft": "rgba(255, 82, 82, 0.16)",
+      "accentSoftHover": "rgba(255, 82, 82, 0.24)",
+      "accentText": "#ff8f8f",
+      "accentContrast": "#111111",
+      "borderFocus": "#ff5252"
+    },
+    "misc": {
+      "skeletonShimmer": "#1b353e",
+      "accentFocusRing": "rgba(255, 82, 82, 0.28)"
+    }
+  },
+  "backgrounds": {
+    "canvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(7, 24, 31, 0.64)"
+    },
+    "titlePage": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(7, 24, 31, 0.76)"
+    },
+    "loginCanvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(7, 24, 31, 0.45)"
+    }
+  }
+}

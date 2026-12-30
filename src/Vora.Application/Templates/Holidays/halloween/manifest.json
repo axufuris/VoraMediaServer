@@ -1,0 +1,49 @@
+{
+  "id": "halloween",
+  "name": "Halloween",
+  "description": "A full moon, bats and glowing pumpkins.",
+  "version": "1.0.0",
+  "extends": "vora-cinema",
+  "tokens": {
+    "colors": {
+      "bgCanvas": "#120819",
+      "bgSunken": "#0d0612",
+      "bgOverlay": "rgba(18, 8, 25, 0.85)",
+      "textInverse": "#120819",
+      "bgSurface": "#22112c",
+      "bgRaised": "#2d1d37",
+      "textPrimary": "#fff6ec",
+      "textSecondary": "#d0c6c2",
+      "textMuted": "#9b9293",
+      "textDisabled": "#5e545d",
+      "borderSubtle": "rgba(255, 246, 236, 0.08)",
+      "borderStrong": "rgba(255, 246, 236, 0.16)",
+      "accent500": "#ff8a1c",
+      "accentHover": "#ff9f45",
+      "accentActive": "#d17117",
+      "accentSoft": "rgba(255, 138, 28, 0.16)",
+      "accentSoftHover": "rgba(255, 138, 28, 0.24)",
+      "accentText": "#ffb36b",
+      "accentContrast": "#111111",
+      "borderFocus": "#ff8a1c"
+    },
+    "misc": {
+      "skeletonShimmer": "#2d1d37",
+      "accentFocusRing": "rgba(255, 138, 28, 0.28)"
+    }
+  },
+  "backgrounds": {
+    "canvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(18, 8, 25, 0.64)"
+    },
+    "titlePage": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(18, 8, 25, 0.76)"
+    },
+    "loginCanvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(18, 8, 25, 0.45)"
+    }
+  }
+}

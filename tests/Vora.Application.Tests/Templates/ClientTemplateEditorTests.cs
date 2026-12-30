@@ -136,6 +136,41 @@ public sealed class ClientTemplateEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task Every_holiday_template_is_valid_readable_and_shared_with_everyone()
+    {
+        foreach (var holiday in _editor.GetHolidays())
+        {
+            holiday.Added.Should().BeFalse();
+
+            var added = await _editor.AddHolidayAsync(holiday.Id);
+
+            added!.CanEdit.Should().BeTrue();
+            added.Warnings.Should().BeEmpty(holiday.Name);
+            added.Sharing.Everyone.Should().BeTrue();
+            foreach (var slot in added.Manifest!["backgrounds"]!.AsObject())
+            {
+                File.Exists(Path.Combine(DataFolder, holiday.Id, "assets", slot.Value!["image"]!.GetValue<string>())).Should().BeTrue();
+            }
+        }
+
+        _editor.GetHolidays().Should().HaveCount(8).And.OnlyContain(holiday => holiday.Added);
+    }
+
+    [Fact]
+    public async Task Adding_a_holiday_again_keeps_the_changes_made_to_it()
+    {
+        await _editor.AddHolidayAsync("christmas");
+        await _editor.SetSharingAsync("christmas", TemplateSharing.WithNobody);
+        await _editor.UpdateAsync("christmas", Manifest(), null);
+
+        var again = await _editor.AddHolidayAsync("christmas");
+
+        again!.Template.Name.Should().Be("Snow Day");
+        again.Sharing.Everyone.Should().BeFalse();
+        (await _editor.AddHolidayAsync("arbor-day")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_template_never_takes_an_id_the_api_uses_itself()
     {
         var manifest = Manifest();

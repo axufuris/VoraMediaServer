@@ -166,6 +166,8 @@ The override fields are nullable; null means "use whatever the schedule says". W
 | `POST` | `/api/admin/templates/{id}/pictures` | admin | upload a picture (form `file`), returns `{ name }` |
 | `GET` | `/api/admin/templates/{id}/export` | admin | zip |
 | `POST` | `/api/admin/templates/import` | admin | zip (form `file`) |
+| `GET` | `/api/admin/templates/holidays` | admin | |
+| `POST` | `/api/admin/templates/holidays/{id}` | admin | |
 
 Endpoints stay thin per `docs/backend-conventions.md`. All logic lives in `Vora.Application/Templates/`:
 

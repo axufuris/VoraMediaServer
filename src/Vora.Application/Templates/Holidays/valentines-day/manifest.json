@@ -1,0 +1,49 @@
+{
+  "id": "valentines-day",
+  "name": "Valentine's Day",
+  "description": "Hearts on deep rose.",
+  "version": "1.0.0",
+  "extends": "vora-cinema",
+  "tokens": {
+    "colors": {
+      "bgCanvas": "#22060f",
+      "bgSunken": "#18040b",
+      "bgOverlay": "rgba(34, 6, 15, 0.85)",
+      "textInverse": "#22060f",
+      "bgSurface": "#3a0d1e",
+      "bgRaised": "#441929",
+      "textPrimary": "#fff5f8",
+      "textSecondary": "#d3c5c9",
+      "textMuted": "#a29196",
+      "textDisabled": "#69525a",
+      "borderSubtle": "rgba(255, 245, 248, 0.08)",
+      "borderStrong": "rgba(255, 245, 248, 0.16)",
+      "accent500": "#ff5c8a",
+      "accentHover": "#ff799f",
+      "accentActive": "#d14b71",
+      "accentSoft": "rgba(255, 92, 138, 0.16)",
+      "accentSoftHover": "rgba(255, 92, 138, 0.24)",
+      "accentText": "#ff95b3",
+      "accentContrast": "#111111",
+      "borderFocus": "#ff5c8a"
+    },
+    "misc": {
+      "skeletonShimmer": "#441929",
+      "accentFocusRing": "rgba(255, 92, 138, 0.28)"
+    }
+  },
+  "backgrounds": {
+    "canvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(34, 6, 15, 0.64)"
+    },
+    "titlePage": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(34, 6, 15, 0.76)"
+    },
+    "loginCanvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(34, 6, 15, 0.45)"
+    }
+  }
+}

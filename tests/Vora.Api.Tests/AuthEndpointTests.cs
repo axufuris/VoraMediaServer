@@ -16,7 +16,9 @@ public class AuthEndpointTests : IClassFixture<VoraApiTestFactory>
     [Fact]
     public async Task GET_setup_status_returns_200_with_expected_shape_on_empty_database()
     {
-        var client = _factory.CreateClient();
+        // A server of its own: another test of this class adds an account to the shared one.
+        using var server = _factory.WithWebHostBuilder(_ => { });
+        var client = server.CreateClient();
 
         var response = await client.GetAsync("/api/auth/setup-status", TestContext.Current.CancellationToken);
 
