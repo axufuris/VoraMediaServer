@@ -141,6 +141,7 @@ export interface ThemeLayoutFlags {
 }
 
 export type PosterSize = 'small' | 'medium' | 'large';
+export type LogoPicture = 'santa-hat' | 'pumpkin' | 'easter-egg' | 'fireworks' | 'shamrock' | 'leaf' | 'heart' | 'star';
 export type TemplateDevice = 'phone' | 'tablet' | 'tv' | 'web';
 
 export interface ControlColors {
@@ -165,6 +166,9 @@ export interface TemplateStyle {
     rows?: { posterSize?: PosterSize; spacing?: number; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize }>> };
     grids?: { posterSize?: PosterSize; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize; columns?: number }>> };
     navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number };
+    /** A short greeting on Home. */
+    banner?: { message?: string; fill?: string; text?: string };
+    logo?: { picture?: LogoPicture; color?: string };
 }
 
 export type PartialTokenSet = { [Group in keyof TokenSet]?: Partial<TokenSet[Group]> };

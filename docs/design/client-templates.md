@@ -115,12 +115,18 @@ Shapes, sizes and navigation, as plain choices, colours and whole pixels. The ru
 | `navigation.placement` | `attached` (default), `floating` |
 | `navigation.size` | `full`, `icons` |
 | `navigation.radius` | 0 to 40, the corners of a floating menu |
+| `banner.message` | a greeting on Home, one line of at most 40 characters |
+| `banner.fill`, `text` | its colours. Without them `bgRaised` and `accentText` |
+| `logo.picture` | `santa-hat`, `pumpkin`, `easter-egg`, `fireworks`, `shamrock`, `leaf`, `heart`, `star` |
+| `logo.color` | the V of the logo. Without it the accent |
 
 - `medium` is the built-in size, `small` is 0.8 of it and `large` 1.25.
 - A browser window narrower than 48rem reads the `phone` sizes.
 - Focus is always a fill on buttons and tabs, whatever the tab style. Only artwork gets a ring.
 - `highlight` without `highlightText` uses `accentContrast`.
 - `navigation.size: icons` starts the web menu folded until the viewer opens it. A TV menu shows icons unless the template says `full`.
+- The greeting shows on Home only, never takes focus, and is hidden without a message. Where there is room it sits in the row of the tabs, on a phone on a line above them. The logo's picture is beside it.
+- The pictures are drawings that come with each app: the source is `src/assets/holiday/*.svg` on the web, and the native apps have a 192-pixel PNG of each. In the 64 × 64 box of the V a picture is 30 wide with its middle at 32, 8. The Santa hat is 36 wide at 14, 3, on the left tip (`logoPicturePlace`).
 - A phone or tablet menu is always attached. iPhone, iPad and Apple TV keep the system navigation and ignore `navigation`.
 - A client that does not know a field ignores it, so a new template works on an older app.
 

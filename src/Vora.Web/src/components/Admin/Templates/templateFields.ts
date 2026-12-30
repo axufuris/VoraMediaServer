@@ -1,3 +1,4 @@
+import { HOLIDAY_PICTURES } from '../../../theme/holidayPictures';
 import type { MainColor } from '../../../theme/templateColors';
 import type { TemplateDevice, ThemeManifest, TokenColors } from '../../../theme/types';
 
@@ -31,7 +32,13 @@ export interface ChoiceField extends FieldBase {
     automatic: string;
 }
 
-export type TemplateField = ColorField | NumberField | ChoiceField;
+export interface TextField extends FieldBase {
+    kind: 'text';
+    maxLength: number;
+    placeholder: string;
+}
+
+export type TemplateField = ColorField | NumberField | ChoiceField | TextField;
 
 export interface FieldGroup {
     title?: string;
@@ -49,6 +56,8 @@ export interface FieldSection {
 const color = (path: string, label: string, automatic?: keyof TokenColors, info?: string): ColorField => ({ kind: 'color', path, label, automatic, info });
 const token = (name: keyof TokenColors, label: string, info?: string): ColorField => color(`tokens.colors.${name}`, label, undefined, info);
 const main = (name: MainColor, label: string, hint: string): ColorField => ({ ...token(name, label), main: name, hint });
+
+const hasGreeting = (manifest: ThemeManifest) => Boolean(manifest.style?.banner?.message);
 
 const CORNER_INFO = 'How round the corners are, in pixels. 0 is square, and a higher number is rounder.';
 
@@ -230,6 +239,35 @@ export const FIELD_SECTIONS: FieldSection[] = [
                 },
             ],
         }],
+    },
+    {
+        key: 'extras',
+        label: 'Holiday extras',
+        intro: 'Small touches for a holiday or an occasion. Leave them empty for none.',
+        groups: [
+            {
+                title: 'Greeting',
+                fields: [
+                    {
+                        kind: 'text', path: 'style.banner.message', label: 'Message', maxLength: 40, placeholder: 'None',
+                        info: 'A short line at the top of Home on every device, with the picture chosen for the logo beside it.',
+                    },
+                    { ...color('style.banner.fill', 'Fill', 'bgRaised'), shownWhen: hasGreeting },
+                    { ...color('style.banner.text', 'Text', 'accentText'), shownWhen: hasGreeting },
+                ],
+            },
+            {
+                title: 'Logo',
+                fields: [
+                    {
+                        kind: 'choice', path: 'style.logo.picture', label: 'Picture on the logo', automatic: 'None',
+                        info: 'Sits on the V of the Vora logo, wherever an app shows it.',
+                        options: Object.entries(HOLIDAY_PICTURES).map(([value, { label }]) => ({ value, label })),
+                    },
+                    color('style.logo.color', 'Color of the V', 'accent500'),
+                ],
+            },
+        ],
     },
 ];
 

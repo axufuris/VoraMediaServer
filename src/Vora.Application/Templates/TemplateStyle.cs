@@ -4,12 +4,14 @@ using System.Text.Json.Nodes;
 namespace Vora.Application.Templates;
 
 /// <summary>
-/// The optional <c>style</c> block of a template: shapes, sizes and navigation, as plain choices and
+/// The optional <c>style</c> block of a template: shapes, sizes, navigation and holiday extras, as plain choices and
 /// numbers every client can read. Numbers are clamped to a safe range; anything else wrong is a problem.
 /// </summary>
 public static class TemplateStyle
 {
     private static readonly string[] PosterSizes = ["small", "medium", "large"];
+    private const int LongestMessage = 40;
+    private static readonly string[] LogoPictures = ["santa-hat", "pumpkin", "easter-egg", "fireworks", "shamrock", "leaf", "heart", "star"];
     private static readonly string[] ControlColors = ["fill", "text", "border", "highlight", "highlightText"];
 
     private static readonly Dictionary<string, (double Min, double Max)> GridColumns = new(StringComparer.Ordinal)
@@ -55,6 +57,17 @@ public static class TemplateStyle
             ["size"] = Setting.Choice("full", "icons"),
             ["radius"] = Setting.Number(0, 40),
         },
+        ["banner"] = new(StringComparer.Ordinal)
+        {
+            ["message"] = Setting.Text(LongestMessage),
+            ["fill"] = Setting.Color,
+            ["text"] = Setting.Color,
+        },
+        ["logo"] = new(StringComparer.Ordinal)
+        {
+            ["picture"] = Setting.Choice(LogoPictures),
+            ["color"] = Setting.Color,
+        },
     };
 
     private static readonly Setting Root = Setting.Group(Groups.ToDictionary(group => group.Key, group => Setting.Group(group.Value)));
@@ -86,6 +99,10 @@ public static class TemplateStyle
                 return value.ValueKind == JsonValueKind.String && TemplateColor.IsValid(value.GetString()!)
                     ? null
                     : $"'{path}' must be {TemplateColor.Expected}";
+            case SettingKind.Text:
+                return value.ValueKind == JsonValueKind.String && value.GetString() is { } text && text.Length <= setting.Max && !text.Any(char.IsControl)
+                    ? null
+                    : $"'{path}' must be text of at most {setting.Max} characters, on one line";
             case SettingKind.Flag:
                 return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : $"'{path}' must be true or false";
             default:
@@ -130,7 +147,7 @@ public static class TemplateStyle
         return settings;
     }
 
-    private enum SettingKind { Group, Choice, Color, Flag, Number, WholeNumber }
+    private enum SettingKind { Group, Choice, Color, Flag, Text, Number, WholeNumber }
 
     private sealed record Setting(
         SettingKind Kind,
@@ -141,6 +158,7 @@ public static class TemplateStyle
     {
         public static readonly Setting Color = new(SettingKind.Color);
         public static readonly Setting Flag = new(SettingKind.Flag);
+        public static Setting Text(int longest) => new(SettingKind.Text, Max: longest);
         public static Setting Group(Dictionary<string, Setting> children) => new(SettingKind.Group, children);
         public static Setting Choice(params string[] choices) => new(SettingKind.Choice, Choices: choices);
         public static Setting Number(double min, double max) => new(SettingKind.Number, Min: min, Max: max);

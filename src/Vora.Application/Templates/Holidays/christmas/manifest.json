@@ -45,5 +45,9 @@
       "image": "picture-holiday.jpg",
       "tint": "rgba(7, 24, 31, 0.45)"
     }
+  },
+  "style": {
+    "banner": { "message": "Merry Christmas" },
+    "logo": { "picture": "santa-hat" }
   }
 }

@@ -45,5 +45,9 @@
       "image": "picture-holiday.jpg",
       "tint": "rgba(18, 8, 25, 0.45)"
     }
+  },
+  "style": {
+    "banner": { "message": "Happy Halloween" },
+    "logo": { "picture": "pumpkin" }
   }
 }

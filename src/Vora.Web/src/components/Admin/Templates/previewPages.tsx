@@ -5,6 +5,7 @@ import { BookmarkIcon, CheckIcon, MoreIcon, PlayIcon, StarIcon } from '../../Cli
 import Button from '../../Client/Primitives/Button';
 import Chip from '../../Client/Primitives/Chip';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton } from '../../Client/Primitives/DetailHero';
+import HolidayBanner from '../../Client/Primitives/HolidayBanner';
 import MediaCard from '../../Client/Primitives/MediaCard';
 import MediaGrid from '../../Client/Primitives/MediaGrid';
 import MediaRow, { MediaRowItem } from '../../Client/Primitives/MediaRow';
@@ -29,11 +30,13 @@ export function HomePage() {
     return (
         <div className="space-y-8 py-8 max-md:py-5">
             <div className="px-8 max-md:px-4">
+                <HolidayBanner className="mb-3 md:hidden" />
                 <h1 className="m-0 mb-5 text-3xl font-semibold max-md:text-2xl">Home</h1>
                 <Tabs
                     active={tab}
                     onChange={setTab}
                     tabs={[{ key: 'all', label: 'Everything' }, { key: 'movies', label: 'Movies' }, { key: 'shows', label: 'TV Shows' }]}
+                    actions={<HolidayBanner className="max-md:hidden" />}
                 />
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                     <Button variant="primary">Play</Button>

@@ -45,5 +45,9 @@
       "image": "picture-holiday.jpg",
       "tint": "rgba(5, 23, 13, 0.45)"
     }
+  },
+  "style": {
+    "banner": { "message": "Happy St. Patrick's Day" },
+    "logo": { "picture": "shamrock" }
   }
 }

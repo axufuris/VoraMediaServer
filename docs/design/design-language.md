@@ -127,6 +127,7 @@ New folder, mirrors `components/Admin/Primitives/`. Authored once, used everywhe
 | `VideoCard` | 16:9 trailer/extra tile with a play affordance and a type label. |
 | `SectionHeader` | Shared heading for `MediaRow` and `MediaGrid`. |
 | `DetailHero` | The detail-page top block: edge-faded backdrop beside poster + title + chips + ratings + actions + overview. Shared by the media details and discovery details pages; `HeroChip` renders each fact. |
+| `VoraLogo`, `HolidayBanner` | The V of the wordmark with the template's colour and holiday picture, and the template's greeting on Home. Both read the style through `useTemplateStyle`, so the template editor's preview can show another one. |
 | `Chip` | Filter pill. Selected state uses `accent-soft`. |
 | `Tabs` | Underlined tab bar. Replaces hand-rolled `border-b-2` patterns. An optional `actions` slot puts page-level controls (e.g. Home's Customize button) flush right on the tab line rather than in the page header. |
 | `EmptyState` | Centered glyph + title + body + optional CTA. |

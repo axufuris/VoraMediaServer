@@ -24,7 +24,7 @@ describe('TemplatePreviewScreen', () => {
     ] as const)('draws the $device menu, open $isMenuOpen, with its names $names', ({ device, isMenuOpen, names }) => {
         render(<TemplatePreviewScreen manifest={BUILT_IN_CLIENT_TEMPLATES[0]} page="home" device={device} isMenuOpen={isMenuOpen} onToggleMenu={() => {}} />);
         const menu = screen.queryByRole('navigation', { name: 'Sample menu' });
-        const name = menu?.querySelector('span');
+        const name = menu?.querySelector('button[title] span');
         expect(menu ? (name!.classList.contains('sr-only') ? 'hidden' : 'shown') : 'no menu').toBe(names);
     });
 });

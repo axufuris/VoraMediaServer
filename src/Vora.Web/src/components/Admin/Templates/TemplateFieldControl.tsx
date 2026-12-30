@@ -3,7 +3,7 @@ import { formatColor, parseColor, toHex } from '../../../theme/templateColors';
 import { isToken, readSetting } from '../../../theme/templateDraft';
 import type { PartialThemeManifest, ThemeManifest } from '../../../theme/types';
 import WithInfo from '../Primitives/WithInfo';
-import type { ChoiceField, ColorField, NumberField, TemplateField } from './templateFields';
+import type { ChoiceField, ColorField, NumberField, TemplateField, TextField } from './templateFields';
 
 interface ControlProps<TField> {
     field: TField;
@@ -186,6 +186,25 @@ function ChoiceControl(props: ControlProps<ChoiceField>) {
     );
 }
 
+function TextControl(props: ControlProps<TextField>) {
+    const { field, draft, onChange } = props;
+    const id = useId();
+    return (
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
+            <input
+                id={id}
+                type="text"
+                maxLength={field.maxLength}
+                placeholder={field.placeholder}
+                value={String(readSetting(draft, field.path) ?? '')}
+                onChange={e => onChange(e.target.value || undefined)}
+                className="vora-input"
+                style={{ width: '13rem' }}
+            />
+        </FieldRow>
+    );
+}
+
 export default function TemplateFieldControl(props: ControlProps<TemplateField>) {
     const { field, ...rest } = props;
     if (field.shownWhen && !field.shownWhen(props.complete)) return null;
@@ -193,5 +212,6 @@ export default function TemplateFieldControl(props: ControlProps<TemplateField>)
         case 'color': return <ColorControl field={field} {...rest} />;
         case 'number': return <NumberControl field={field} {...rest} />;
         case 'choice': return <ChoiceControl field={field} {...rest} />;
+        case 'text': return <TextControl field={field} {...rest} />;
     }
 }

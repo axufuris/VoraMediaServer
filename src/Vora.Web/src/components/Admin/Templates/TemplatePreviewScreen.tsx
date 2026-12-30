@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
-import type { TemplateDevice, ThemeManifest } from '../../../theme/types';
+import { TemplateStyleContext } from '../../../theme/templateStyleContext';
+import type { TemplateDevice, TemplateStyle, ThemeManifest } from '../../../theme/types';
 import Button from '../../Client/Primitives/Button';
 import AuthLayout from '../../../layouts/AuthLayout';
 import { DrawerMenu, TvMenu, WebMenu } from './previewMenu';
@@ -17,6 +18,8 @@ const PAGES: Record<Exclude<PreviewPage, 'signIn'>, ComponentType> = {
     menus: MenusPage,
 };
 
+const NO_STYLE: TemplateStyle = {};
+
 interface TemplatePreviewScreenProps {
     manifest: ThemeManifest;
     page: PreviewPage;
@@ -25,7 +28,11 @@ interface TemplatePreviewScreenProps {
     onToggleMenu: () => void;
 }
 
-export default function TemplatePreviewScreen({ manifest, page, device, isMenuOpen, onToggleMenu }: TemplatePreviewScreenProps) {
+export default function TemplatePreviewScreen(props: TemplatePreviewScreenProps) {
+    return <TemplateStyleContext value={props.manifest.style ?? NO_STYLE}><PreviewScreen {...props} /></TemplateStyleContext>;
+}
+
+function PreviewScreen({ manifest, page, device, isMenuOpen, onToggleMenu }: TemplatePreviewScreenProps) {
     if (page === 'signIn') {
         return (
             <AuthLayout title="Welcome back" subtitle="Sign in to continue">
