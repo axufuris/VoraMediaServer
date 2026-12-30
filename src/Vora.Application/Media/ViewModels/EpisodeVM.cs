@@ -3,6 +3,8 @@
 public class EpisodeVM
 {
     public Guid Id { get; set; }
+    public Guid? SeasonId { get; set; }
+    public int? SeasonNumber { get; set; }
     public int EpisodeNumber { get; set; }
     public int? EndEpisodeNumber { get; set; }
     public string Title { get; set; } = string.Empty;

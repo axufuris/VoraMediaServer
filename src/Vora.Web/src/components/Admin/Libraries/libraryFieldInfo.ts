@@ -13,4 +13,7 @@ export const LIBRARY_INFO = {
     introDetection: 'Finds where intros start and end so players can offer Skip Intro. The marker source below decides whether they are looked up online or worked out from the file.',
     creditsDetection: 'Finds where the end credits start so players can offer to skip them or go to the next episode.',
     previewDetection: 'Finds the “next time on” preview at the end of an episode so players can skip it. Turned off, players don’t offer that skip.',
+    useSeasonTitles: 'Names a season by its own title, such as “Book One: Water”, when it has one. Turned off, seasons read Season 1, Season 2 and so on.',
+    episodeSorting: 'The order episodes are listed in on a show or season page. Play and the next episode always go in the order they are meant to be watched.',
+    seasons: 'Show offers a button for each season and a Seasons row on the show’s page. Hide for single-season series leaves those out when a show has only one. Hide leaves them out everywhere, and a show’s page lists every episode together, with specials last.',
 } as const;

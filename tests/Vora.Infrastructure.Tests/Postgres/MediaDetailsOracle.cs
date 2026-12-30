@@ -24,6 +24,10 @@ internal static class MediaDetailsOracle
             .FirstOrDefaultAsync();
         if (vm != null && profileId.HasValue) await AttachAsync(db, vm, profileId.Value);
         if (vm != null) await WithShowsTrailersAsync(db, vm, profileId);
+        foreach (var season in vm?.Seasons ?? [])
+        {
+            season.Title = SeasonNames.Resolve(season.SeasonNumber, season.Title);
+        }
         return vm;
     }
 
@@ -215,6 +219,8 @@ internal static class MediaDetailsOracle
             Episodes = item is Season ? ((Season)item).Episodes.Where(e => e.MissingSince == null).Select(e => new EpisodeVM
             {
                 Id = e.Id,
+                SeasonId = e.SeasonId,
+                SeasonNumber = e.Season.SeasonNumber,
                 EpisodeNumber = e.EpisodeNumber,
                 EndEpisodeNumber = e.EndEpisodeNumber,
                 Title = e.Title,

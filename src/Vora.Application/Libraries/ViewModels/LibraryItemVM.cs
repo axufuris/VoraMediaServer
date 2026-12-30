@@ -99,7 +99,8 @@ public class LibraryItemVM
             SeasonNumber = item is Season ? ((Season)item).SeasonNumber
                 : item is Episode ? ((Episode)item).Season.SeasonNumber
                 : (int?)null,
-            SeasonName = item is Season ? item.Title
+            SeasonName = item.Library != null && !item.Library.UseSeasonTitles ? null
+                : item is Season ? item.Title
                 : item is Episode ? ((Episode)item).Season.Title
                 : null,
             EpisodeNumber = item is Episode ? ((Episode)item).EpisodeNumber : (int?)null,

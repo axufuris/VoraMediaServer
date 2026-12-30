@@ -4,6 +4,7 @@ using Vora.Application.Actors.ViewModels;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Posters;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Media;
 
@@ -39,6 +40,21 @@ public class MediaDetailsVM
 
     [JsonIgnore]
     public OverlayRatings? ShowRatings { get; set; }
+
+    [JsonIgnore]
+    public bool UseSeasonTitles { get; set; } = true;
+
+    [JsonIgnore]
+    public SeasonDisplayMode SeasonsDisplay { get; set; }
+
+    [JsonIgnore]
+    public int? ShowSeasonCount { get; set; }
+
+    public string? SeasonName => Type == "Season" && SeasonNumber is int number ? SeasonNames.Shown(number, Title, UseSeasonTitles) : null;
+    public bool SeasonsHidden => SeasonsDisplay == SeasonDisplayMode.Hide && ShowSeasonCount.HasValue
+        || SeasonsDisplay == SeasonDisplayMode.HideForSingleSeason && ShowSeasonCount == 1;
+    public bool EpisodesOnShow => SeasonsDisplay == SeasonDisplayMode.Hide && ShowSeasonCount > 1;
+    public bool NewestEpisodesFirst { get; set; }
 
     public bool IsPlayed { get; set; }
     public double? ResumePositionSeconds { get; set; }
@@ -100,6 +116,12 @@ public class MediaDetailsVM
             LibraryId = item.LibraryId,
             LibraryArtworkProviderId = item.Library != null ? item.Library.ArtworkProviderId : null,
             EnablePreviewDetection = item.Library != null && item.Library.EnablePreviewDetection,
+            UseSeasonTitles = item.Library == null || item.Library.UseSeasonTitles,
+            SeasonsDisplay = item.Library != null ? item.Library.SeasonsDisplay : SeasonDisplayMode.Show,
+            NewestEpisodesFirst = item.Library != null && item.Library.EpisodeSorting == EpisodeSortOrder.NewestFirst,
+            ShowSeasonCount = item is TvShow ? ((TvShow)item).Seasons.Count(s => s.MissingSince == null) :
+                              item is Season ? ((Season)item).TvShow.Seasons.Count(s => s.MissingSince == null) :
+                              item is Episode ? ((Episode)item).Season.TvShow.Seasons.Count(s => s.MissingSince == null) : (int?)null,
             ThirdPartyRating1 = item.ThirdPartyRating1,
             ThirdPartyRating1Name = item.ThirdPartyRating1Name,
             ThirdPartyRating2 = item.ThirdPartyRating2,

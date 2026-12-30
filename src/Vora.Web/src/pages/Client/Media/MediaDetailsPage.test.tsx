@@ -564,6 +564,94 @@ describe('a one-season show', () => {
     });
 });
 
+describe("a library's TV settings", () => {
+    const across = (id: string, seasonNumber: number, episodeNumber: number, fields: Partial<Episode> = {}): Episode =>
+        ({ ...episode(episodeNumber), id, seasonId: `season-${seasonNumber}`, seasonNumber, ...fields });
+    const chips = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('[data-episode-id]')).map(tileOf => tileOf.dataset.episodeId);
+
+    const hideSeasons = () => {
+        const hidden = { seasonsHidden: true, episodesOnShow: true };
+        items.shogun = {
+            ...show(2), ...hidden,
+            episodes: [across('ep-1', 1, 1), across('ep-2', 1, 2, { resumePositionSeconds: 1250 }), across('s2-1', 2, 1), across('sp-1', 0, 1)],
+        };
+        items['season-2'] = season(2, { ...hidden, episodes: [across('s2-1', 2, 1)] });
+        items['ep-3'] = { ...tomorrowIsTomorrow, ...hidden, tvShowId: 'shogun' };
+    };
+
+    it('lists every episode on the show, with no season pills or Seasons row, where seasons are hidden', async () => {
+        hideSeasons();
+        const { container } = openPage('/media/shogun');
+
+        expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+        expect(chips(container)).toEqual(['ep-1', 'ep-2', 's2-1', 'sp-1']);
+        expect(screen.getByText('S2 E1')).toBeInTheDocument();
+        expect(screen.getByText('Specials E1')).toBeInTheDocument();
+        expect(screen.queryByText('Seasons')).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Seasons' })).toBeNull();
+
+        fireEvent.click(tile(container, 's2-1'));
+
+        expect(await screen.findByRole('button', { name: 'Play S2 E1' })).toBeInTheDocument();
+    });
+
+    it('opens a season on its show, at that season\'s first episode, where seasons are hidden', async () => {
+        hideSeasons();
+        openPage('/media/season-2');
+
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/shogun?episode=s2-1'));
+        expect(await screen.findByRole('button', { name: 'Play S2 E1' })).toBeInTheDocument();
+    });
+
+    it('opens an episode on its show, and keeps the one a season\'s address asks for', async () => {
+        hideSeasons();
+        const { unmount } = openPage('/media/ep-3');
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/shogun?episode=ep-3'));
+        unmount();
+
+        openPage('/media/season-2?episode=sp-1');
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/shogun?episode=sp-1'));
+    });
+
+    it('leaves the pills off a one-season show whose seasons are hidden', async () => {
+        items.shogun = { ...show(1), seasonsHidden: true };
+        items['season-1'] = season(1, { seasonsHidden: true });
+        openPage('/media/shogun', ShowPageState);
+
+        await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/media/season-1'));
+        expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+        expect(screen.queryByRole('navigation', { name: 'Seasons' })).toBeNull();
+    });
+
+    it('lists the newest episode first and still plays the next one to watch', async () => {
+        items['season-1'] = season(1, { newestEpisodesFirst: true });
+        const { container } = openPage('/media/season-1');
+
+        expect(await screen.findByRole('button', { name: 'Resume S1 E2 20:50' })).toBeInTheDocument();
+        expect(chips(container)).toEqual(['ep-3', 'ep-2', 'ep-1']);
+    });
+
+    it('names the season as the server does', async () => {
+        items['season-1'] = season(1, { title: 'Book One: Water', seasonName: 'Season 1' });
+        openPage('/media/season-1');
+
+        fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+
+        expect(screen.getByText('Rate Season 1')).toBeInTheDocument();
+    });
+
+    it('loads the page once, whichever episode is picked', async () => {
+        hideSeasons();
+        const { container } = openPage('/media/shogun');
+        await screen.findByRole('button', { name: 'Resume S1 E2 20:50' });
+
+        fireEvent.click(tile(container, 's2-1'));
+        await screen.findByRole('button', { name: 'Play S2 E1' });
+
+        expect(loadsOf('shogun')).toBe(1);
+    });
+});
+
 describe('a show page', () => {
     it("shows a one-season show's season in its Seasons row, as for any show", async () => {
         items.shogun = show(1);

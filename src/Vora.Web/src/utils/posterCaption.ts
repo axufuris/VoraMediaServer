@@ -40,6 +40,8 @@ export interface PosterCaptionItem {
     // An episode drawn inside its own season, where the show and season are
     // already on the page and the corner chip numbers it.
     withinSeason?: boolean;
+    // An episode in a list of every season's, whose chip says the season too.
+    acrossSeasons?: boolean;
 }
 
 export interface PosterCaption {
@@ -147,12 +149,17 @@ export function posterCaption(item: PosterCaptionItem): PosterCaption {
 // label the same episode differently.
 export interface EpisodeLabelItem {
     type?: string;
+    seasonNumber?: number | null;
+    acrossSeasons?: boolean;
     episodeNumber?: number | null;
     endEpisodeNumber?: number | null;
 }
 
 export function episodeCornerLabel(item: EpisodeLabelItem | undefined): string | null {
     if (item?.type !== 'Episode' || item.episodeNumber == null) return null;
+    if (item.acrossSeasons && item.seasonNumber != null) {
+        return seasonEpisodeLabel(item.seasonNumber, item.episodeNumber, { endEpisodeNumber: item.endEpisodeNumber });
+    }
 
     // "E1-E2", the form the details page already uses for a double episode.
     return item.endEpisodeNumber != null && item.endEpisodeNumber > item.episodeNumber

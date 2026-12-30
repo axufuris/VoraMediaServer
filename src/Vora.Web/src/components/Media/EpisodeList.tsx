@@ -5,12 +5,15 @@ import { VoraRatingBadge } from '../Client/Primitives/RatingBadge';
 import MediaCard from '../Client/Primitives/MediaCard';
 import { StorageKeys } from '../../utils/storageKeys';
 import { formatDate } from '../../utils/serverTime';
+import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 import { mediaMenuTarget } from './ItemMenu/mediaItemMenu';
 import MediaMenuArea from './ItemMenu/MediaMenuArea';
 
 interface EpisodeListProps {
     episodes: Episode[];
     seasonNumber?: number;
+    // The list runs through every season, so each episode says which is its own.
+    acrossSeasons?: boolean;
     serverId?: string;
     // The episode the page describes, highlighted. Left out where picking an
     // episode opens its season instead of selecting it here.
@@ -35,7 +38,7 @@ const numberOf = (episode: Episode) =>
 // A season's episodes down the page, each with its still and plot: the layout
 // a profile can pick instead of the row. The still plays the episode from where
 // it was left, and its title and plot pick it, as a tile in the row does.
-export default function EpisodeList({ episodes, seasonNumber, serverId, selectedId, onSelect, onPlay, onChanged }: EpisodeListProps) {
+export default function EpisodeList({ episodes, seasonNumber, acrossSeasons, serverId, selectedId, onSelect, onPlay, onChanged }: EpisodeListProps) {
     const [localRatings, setLocalRatings] = useState<Record<string, number | null>>({});
     const isAdmin = typeof window !== 'undefined' && window.localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
 
@@ -73,7 +76,7 @@ export default function EpisodeList({ episodes, seasonNumber, serverId, selected
                             <div className="w-full shrink-0 sm:w-[var(--vora-card-w-lg)]">
                                 <MediaCard
                                     item={{
-                                        type: 'Episode', title: episode.title, seasonNumber, episodeNumber: episode.episodeNumber,
+                                        type: 'Episode', title: episode.title, seasonNumber: episode.seasonNumber ?? seasonNumber, acrossSeasons, episodeNumber: episode.episodeNumber,
                                         endEpisodeNumber: episode.endEpisodeNumber, withinSeason: true,
                                     }}
                                     title=""
@@ -94,7 +97,9 @@ export default function EpisodeList({ episodes, seasonNumber, serverId, selected
                                     className="m-0 cursor-pointer border-0 bg-transparent p-0 text-left text-lg font-bold transition-colors hover:text-[var(--vora-accent-text)]"
                                     style={{ color: 'var(--vora-text-primary)' }}
                                 >
-                                    {numberOf(episode)}. {episode.title}
+                                    {acrossSeasons && episode.seasonNumber != null
+                                        ? `${seasonEpisodeLabel(episode.seasonNumber, episode.episodeNumber, { endEpisodeNumber: episode.endEpisodeNumber })} · ${episode.title}`
+                                        : `${numberOf(episode)}. ${episode.title}`}
                                 </button>
                                 <div className="mb-2 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold" style={{ color: 'var(--vora-text-muted)' }}>
                                     {episode.releaseDate && <span>{formatDate(episode.releaseDate)}</span>}

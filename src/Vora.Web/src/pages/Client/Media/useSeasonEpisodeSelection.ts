@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { mediaService, type Episode, type MediaItem } from '../../../api/Media/mediaService';
 import { SelectedEpisodeParam } from '../../../utils/mediaPath';
+import { listsEpisodes } from '../../../utils/episodeListing';
 
 const DetailsDelayMs = 150;
 
@@ -23,21 +24,21 @@ const asMediaItem = (season: MediaItem, episode: Episode): MediaItem => ({
     posterUrl: episode.posterUrl,
     releaseDate: episode.releaseDate,
     durationMinutes: episode.durationMinutes,
-    seasonNumber: season.seasonNumber,
+    seasonNumber: episode.seasonNumber ?? season.seasonNumber,
     episodeNumber: episode.episodeNumber,
     endEpisodeNumber: episode.endEpisodeNumber,
     isPlayed: episode.isPlayed,
     resumePositionSeconds: episode.resumePositionSeconds,
     myRating: episode.myRating,
     serverAdminRating: episode.serverAdminRating,
-    tvShowTitle: season.tvShowTitle,
-    tvShowId: season.tvShowId,
-    seasonId: season.id,
+    tvShowTitle: season.type === 'TvShow' ? season.title : season.tvShowTitle,
+    tvShowId: season.type === 'TvShow' ? season.id : season.tvShowId,
+    seasonId: episode.seasonId ?? season.id,
     libraryId: season.libraryId,
     collectionIds: [],
 });
 
-// The episode a season page describes, as the TV apps' focused episode. It is
+// The episode a season page (or a show's, when its library hides seasons) describes, as the TV apps' focused episode. It is
 // the one in the address (`?episode=`, where an episode link lands), else the
 // season's up-next episode, else its first. Picking another puts it in the
 // address, so a reload or Back keeps it. Its full details load a moment after
@@ -45,7 +46,7 @@ const asMediaItem = (season: MediaItem, episode: Episode): MediaItem => ({
 // every episode it passes.
 export function useSeasonEpisodeSelection(season: MediaItem | null, upNext: MediaItem | null, upNextResolved: boolean, serverId?: string): SeasonEpisodeSelection {
     const [searchParams, setSearchParams] = useSearchParams();
-    const episodes = season?.type === 'Season' ? season.episodes ?? [] : [];
+    const episodes = season && listsEpisodes(season) ? season.episodes ?? [] : [];
     const requested = searchParams.get(SelectedEpisodeParam);
 
     const selectedId = episodes.some(episode => episode.id === requested)

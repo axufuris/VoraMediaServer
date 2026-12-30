@@ -18,6 +18,16 @@ public class SeasonNamesTests
         SeasonNames.Resolve(number, providerName).Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(1, "Book One: Water", true, "Book One: Water")]
+    [InlineData(1, "Book One: Water", false, "Season 1")]
+    [InlineData(0, "Behind the Scenes", false, "Specials")]
+    [InlineData(2, null, true, "Season 2")]
+    public void A_season_shows_its_own_title_only_when_the_library_uses_them(int number, string? title, bool useSeasonTitles, string expected)
+    {
+        SeasonNames.Shown(number, title, useSeasonTitles).Should().Be(expected);
+    }
+
     [Fact]
     public void A_new_season_zero_is_named_Specials()
     {

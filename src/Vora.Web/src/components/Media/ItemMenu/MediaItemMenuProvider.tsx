@@ -20,7 +20,7 @@ interface Subject {
 
 function menuTitle(media: MediaItem): string {
     if (media.type === 'Season' && media.tvShowTitle) {
-        return `${media.tvShowTitle} · ${seasonName(media.seasonNumber, media.title)}`;
+        return `${media.tvShowTitle} · ${seasonName(media.seasonNumber, media.seasonName ?? media.title)}`;
     }
     if (media.type === 'Episode' && media.tvShowTitle) {
         const number = media.seasonNumber != null && media.episodeNumber != null

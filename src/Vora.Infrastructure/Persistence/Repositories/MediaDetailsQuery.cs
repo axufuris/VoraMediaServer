@@ -29,7 +29,8 @@ internal static class MediaDetailsQuery
     // - @castFrom: likewise for the cast. A season shows its show's; an episode
     //   its guest cast, else the show's.
     // - @seasonsOf: the show whose seasons to list. @episodesOf: the season
-    //   whose episodes to list. @heldFor: the show whose episodes on disk to
+    //   whose episodes to list. @allEpisodesOf: the show whose every episode
+    //   to list, specials last, when its library hides seasons. @heldFor: the show whose episodes on disk to
     //   take off its Upcoming list. Each null when the page has none.
     public static readonly string Sql = $$"""
         WITH sources AS (
@@ -182,17 +183,23 @@ internal static class MediaDetailsQuery
                 WHERE e."MediaType" = 'Episode' AND e."MissingSince" IS NULL AND s."TvShowId" = @seasonsOf),
             'episodes', coalesce((
                 SELECT json_agg(json_build_object(
-                    'id', e."Id", 'episodeNumber', e."EpisodeNumber", 'endEpisodeNumber', e."EndEpisodeNumber",
+                    'id', e."Id", 'seasonId', s."Id", 'seasonNumber', s."SeasonNumber",
+                    'episodeNumber', e."EpisodeNumber", 'endEpisodeNumber', e."EndEpisodeNumber",
                     'title', e."Title", 'overview', e."Overview", 'posterUrl', e."PosterUrl", 'releaseDate', e."ReleaseDate",
                     'durationMinutes', CAST(date_part('epoch', an."Duration") / 60.0 AS integer),
                     'serverAdminRating', e."ServerAdminRating",
                     'isPlayed', coalesce(u."IsPlayed", false), 'resumePositionSeconds', u."ResumePositionSeconds",
                     'myRating', (SELECT r."Rating" FROM "UserMediaRatings" r WHERE r."ProfileId" = @profileId AND r."MediaItemId" = e."Id" LIMIT 1))
-                    ORDER BY e."EpisodeNumber", e."Id")
+                    ORDER BY s."SeasonNumber" = 0, s."SeasonNumber", e."EpisodeNumber", e."Id")
                 FROM "MediaItems" e
+                JOIN "MediaItems" s ON s."Id" = e."SeasonId" AND s."MediaType" = 'Season'
                 LEFT JOIN "MediaItemAnalysis" an ON an."MediaItemId" = e."Id"
                 LEFT JOIN "UserMediaStates" u ON u."ProfileId" = @profileId AND u."MediaItemId" = e."Id"
-                WHERE e."MediaType" = 'Episode' AND e."SeasonId" = @episodesOf AND e."MissingSince" IS NULL), '[]'),
+                WHERE e."MediaType" = 'Episode' AND e."MissingSince" IS NULL AND e."SeasonId" = ANY(ARRAY(
+                    SELECT @episodesOf
+                    UNION ALL
+                    SELECT listed."Id" FROM "MediaItems" listed
+                    WHERE listed."MediaType" = 'Season' AND listed."TvShowId" = @allEpisodesOf AND listed."MissingSince" IS NULL))), '[]'),
             'myRating', (
                 SELECT r."Rating" FROM "UserMediaRatings" r WHERE r."ProfileId" = @profileId AND r."MediaItemId" = @id LIMIT 1),
             'state', (
@@ -232,6 +239,7 @@ internal static class MediaDetailsQuery
             Uuids("castFrom", castFrom),
             Uuid("seasonsOf", item.Type == "TvShow" ? item.Id : null),
             Uuid("episodesOf", item.Type == "Season" ? item.Id : null),
+            Uuid("allEpisodesOf", item.Type == "TvShow" && item.EpisodesOnShow ? item.Id : null),
             Uuid("heldFor", hasUpcoming ? showId : null),
             Uuid("trailersFrom", item.Type == "Season" ? showId : null),
             new NpgsqlParameter("seasonNumber", NpgsqlDbType.Integer) { Value = item.Type == "Season" && item.SeasonNumber.HasValue ? (object)item.SeasonNumber.Value : DBNull.Value }
@@ -276,6 +284,10 @@ internal static class MediaDetailsQuery
         item.Markers = lists.Markers;
         item.MediaParts = lists.MediaParts;
         item.Seasons = lists.Seasons;
+        foreach (var season in item.Seasons)
+        {
+            season.Title = SeasonNames.Shown(season.SeasonNumber, season.Title, item.UseSeasonTitles);
+        }
         item.Episodes = lists.Episodes;
 
         if (hasProfile) FillWatchState(item, lists);

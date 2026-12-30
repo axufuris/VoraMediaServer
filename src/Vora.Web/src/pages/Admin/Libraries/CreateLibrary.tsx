@@ -381,7 +381,7 @@ export default function CreateLibrary() {
                         {showVideoOptions && <Checkbox checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" info={LIBRARY_INFO.findExtras} />}
                         {showVideoOptions && <Checkbox checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" info={LIBRARY_INFO.onlyTrailers} />}
                         {showVideoPreviewThumbnails && <Checkbox checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" info={LIBRARY_INFO.previewThumbnails} />}
-                        {isTvShow && <Checkbox checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" />}
+                        {isTvShow && <Checkbox checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" info={LIBRARY_INFO.useSeasonTitles} />}
                         {showVideoOptions && <Checkbox checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} info={LIBRARY_INFO.introDetection} />}
                         {showVideoOptions && <Checkbox checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" info={LIBRARY_INFO.creditsDetection} />}
                         {isTvShow && <Checkbox checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" info={LIBRARY_INFO.previewDetection} />}
@@ -408,7 +408,7 @@ export default function CreateLibrary() {
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
-                                    <FieldLabel>Episode Sorting</FieldLabel>
+                                    <FieldLabel info={LIBRARY_INFO.episodeSorting}>Episode Sorting</FieldLabel>
                                     <select
                                         value={library.episodeSorting}
                                         onChange={e => handleChange('episodeSorting', Number(e.target.value))}
@@ -431,7 +431,7 @@ export default function CreateLibrary() {
                                     <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Whose season and episode numbers your file names follow. Online markers are looked up and shared in this order.</p>
                                 </div>
                                 <div>
-                                    <FieldLabel>Seasons</FieldLabel>
+                                    <FieldLabel info={LIBRARY_INFO.seasons}>Seasons</FieldLabel>
                                     <select
                                         value={library.seasonsDisplay}
                                         onChange={e => handleChange('seasonsDisplay', Number(e.target.value))}

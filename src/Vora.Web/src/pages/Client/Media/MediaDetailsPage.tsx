@@ -41,7 +41,8 @@ import { seasonEpisodeLabel, seasonName } from '../../../utils/seasonLabel';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { ActionMenuList } from '../../../components/Client/Primitives/ActionMenu';
 import { menuAction, menuHeading, menuSeparator, tidyMenu, withKeyPrefix } from '../../../components/Client/Primitives/menuEntries';
-import { mediaPath, ShowPageState, type MediaPageState } from '../../../utils/mediaPath';
+import { mediaPath, SelectedEpisodeParam, ShowPageState, type MediaPageState } from '../../../utils/mediaPath';
+import { episodesAsListed, listsEpisodes } from '../../../utils/episodeListing';
 import SeasonPills from '../../../components/Media/SeasonPills';
 import { useSeasonEpisodeSelection } from './useSeasonEpisodeSelection';
 import { useEpisodeLayout } from './useEpisodeLayout';
@@ -121,7 +122,7 @@ export default function MediaDetailsPage() {
     const playsUpNext = media?.type === 'TvShow' || media?.type === 'Season';
     const upNextEpisode = media && upNextQuality?.titleId === media.id ? upNextQuality.episode : null;
     const upNextResolved = !!media && upNextQuality?.titleId === media.id;
-    const isSeasonPage = media?.type === 'Season';
+    const isSeasonPage = listsEpisodes(media);
     const selection = useSeasonEpisodeSelection(media, upNextEpisode, upNextResolved, serverId);
     const siblingSeasons = page?.seasons && page.media.type === 'Season' && page.seasons.showId === page.media.tvShowId ? page.seasons.seasons : [];
     const episodeLayout = useEpisodeLayout(serverId);
@@ -160,11 +161,19 @@ export default function MediaDetailsPage() {
     // An episode has no page of its own: its address moves to its season with
     // the episode selected, so a link from anywhere lands where the TV apps do.
     // A show with one season moves to that season too, unless the address
-    // asks for the show's own page.
+    // asks for the show's own page. Where the library hides seasons, a season
+    // or an episode opens on its show, which lists every episode.
     const location = useLocation();
     const asksForShowPage = (location.state as MediaPageState | null)?.showPage === true;
+    const addressQuery = useRef(location.search);
+    useEffect(() => { addressQuery.current = location.search; }, [location.search]);
     const openOnSeason = useCallback((data: MediaItem) => {
-        const onlySeason = data.type === 'TvShow' && !asksForShowPage && data.seasons?.length === 1 ? data.seasons[0] : undefined;
+        if (data.episodesOnShow && data.tvShowId) {
+            const episode = data.type === 'Episode' ? data.id : new URLSearchParams(addressQuery.current).get(SelectedEpisodeParam) ?? data.episodes?.[0]?.id;
+            navigate(mediaPath(episode ? { id: episode, type: 'Episode', episodesOnShow: true, tvShowId: data.tvShowId } : { id: data.tvShowId }, serverId), { replace: true });
+            return true;
+        }
+        const onlySeason = data.type === 'TvShow' && (!asksForShowPage || data.seasonsHidden) && data.seasons?.length === 1 ? data.seasons[0] : undefined;
         const seasonPath = data.type === 'Episode' && data.seasonId
             ? mediaPath(data, serverId)
             : onlySeason ? mediaPath({ id: onlySeason.id, type: 'Season' }, serverId) : null;
@@ -231,7 +240,7 @@ export default function MediaDetailsPage() {
         mediaService.getMediaItem(id, serverId)
             .then(async data => {
                 if (!isMounted || openOnSeason(data)) return;
-                const showId = data.type === 'Season' ? data.tvShowId : undefined;
+                const showId = data.type === 'Season' && !data.seasonsHidden ? data.tvShowId : undefined;
                 const [upNext, seasons] = await Promise.all([
                     fetchUpNext(data, serverId),
                     showId ? fetchShowSeasons(showId, serverId) : null,
@@ -476,13 +485,13 @@ export default function MediaDetailsPage() {
     const isEpisode = media.type === 'Episode';
     const isSeason = media.type === 'Season';
     const heroTitle = (isSeason || isEpisode) && media.tvShowTitle ? media.tvShowTitle : media.title;
-    const heroSubtitle = heroEpisode ? heroEpisode.title : isSeason ? seasonName(media.seasonNumber, media.title) : isEpisode ? media.title : undefined;
+    const heroSubtitle = heroEpisode ? heroEpisode.title : isSeason ? seasonName(media.seasonNumber, media.seasonName ?? media.title) : isEpisode ? media.title : undefined;
     const heroSuffix = heroEpisode && heroEpisode.seasonNumber != null && heroEpisode.episodeNumber != null
         ? seasonEpisodeLabel(heroEpisode.seasonNumber, heroEpisode.episodeNumber, { endEpisodeNumber: heroEpisode.endEpisodeNumber })
         : isEpisode && media.seasonNumber != null && media.episodeNumber != null
             ? seasonEpisodeLabel(media.seasonNumber, media.episodeNumber, { endEpisodeNumber: media.endEpisodeNumber })
             : undefined;
-    const thisSeason = seasonName(media.seasonNumber, media.title);
+    const thisSeason = isSeason ? seasonName(media.seasonNumber, media.seasonName ?? media.title) : media.title;
     const moreEntries = heroEpisode ? tidyMenu([
         menuHeading('episode-heading', heroSuffix ? `${heroSuffix} · ${heroEpisode.title}` : heroEpisode.title),
         ...withKeyPrefix('episode', episodeActions.entries),
@@ -494,8 +503,9 @@ export default function MediaDetailsPage() {
     ]) : tidyMenu(itemActions.entries);
     const playLabel = playButton.label;
     const playRuntime = formatRuntime(described.durationMinutes);
-    const listedEpisodes = isSeason ? media.episodes ?? [] : [];
-    const showSeasonsRow = media.type === 'TvShow' && (media.seasons || []).length > 0;
+    const listedEpisodes = isSeasonPage ? episodesAsListed(media.episodes ?? [], media.newestEpisodesFirst) : [];
+    const acrossSeasons = isSeasonPage && !isSeason;
+    const showSeasonsRow = media.type === 'TvShow' && !media.seasonsHidden && (media.seasons || []).length > 0;
 
     const trailer = buttonTrailer(media);
     const playTrailer = trailer?.kind === 'file'
@@ -546,7 +556,7 @@ export default function MediaDetailsPage() {
     // everything its hero draws has loaded. From the show, a season opens as
     // its tile in the Seasons row does, so Back returns to the show.
     const showId = isSeason ? media.tvShowId : undefined;
-    const seasonPills = showId && siblingSeasons.length > 0 ? (
+    const seasonPills = showId && !media.seasonsHidden && siblingSeasons.length > 0 ? (
         <SeasonPills
             seasons={siblingSeasons}
             currentId={id ?? media.id}
@@ -686,14 +696,14 @@ export default function MediaDetailsPage() {
                 subtitle={heroSubtitle}
                 chips={heroChips}
                 ratings={heroRatings}
-                credits={isSeason
+                credits={isSeasonPage
                     ? <HeroCredits directors={media.directors} studios={media.studios} />
                     : <HeroCredits directors={described.directors ?? media.directors} studios={described.studios ?? media.studios} />}
                 actions={heroActions}
                 notice={heroNotice}
                 overview={heroEpisode?.overview || media.overview || (isSeason ? media.tvShowOverview : undefined)}
-                overviewLines={isSeason ? 3 : undefined}
-                steady={isSeason}
+                overviewLines={isSeasonPage ? 3 : undefined}
+                steady={isSeasonPage}
                 topContent={seasonPills}
                 techChips={heroTechChips}
             />
@@ -721,29 +731,31 @@ export default function MediaDetailsPage() {
                     <EpisodeList
                         episodes={listedEpisodes}
                         seasonNumber={media.seasonNumber}
+                        acrossSeasons={acrossSeasons}
                         serverId={serverId}
                         selectedId={selection.selectedId}
                         onSelect={episode => {
                             selection.select(episode);
                             window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
                         }}
-                        onPlay={episode => { void playListedEpisode(episode, media.seasonNumber, media.tvShowTitle); }}
+                        onPlay={episode => { void playListedEpisode(episode, episode.seasonNumber ?? media.seasonNumber, isSeason ? media.tvShowTitle : media.title); }}
                         onChanged={reloadMedia}
                     />
                 ) : episodeLayout === 'Row' ? (
                     <EpisodeRail
                         episodes={listedEpisodes}
                         seasonNumber={media.seasonNumber}
+                        acrossSeasons={acrossSeasons}
                         serverId={serverId}
                         selectedId={selection.selectedId}
                         selectOnFocus
                         onSelect={selection.select}
-                        onPlay={episode => { void playListedEpisode(episode, media.seasonNumber, media.tvShowTitle); }}
+                        onPlay={episode => { void playListedEpisode(episode, episode.seasonNumber ?? media.seasonNumber, isSeason ? media.tvShowTitle : media.title); }}
                         onChanged={reloadMedia}
                     />
                 ) : null}
                 <CastRow
-                    cast={((isSeason ? selection.details?.cast : undefined) ?? media.cast ?? []).map(member => ({
+                    cast={((isSeasonPage ? selection.details?.cast : undefined) ?? media.cast ?? []).map(member => ({
                         id: member.actorId,
                         name: member.name,
                         role: member.role,

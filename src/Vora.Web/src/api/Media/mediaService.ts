@@ -110,6 +110,8 @@ export interface Season {
 
 export interface Episode {
     id: string;
+    seasonId?: string;
+    seasonNumber?: number;
     episodeNumber: number;
     endEpisodeNumber?: number;
     title: string;
@@ -161,6 +163,16 @@ export interface MediaItem {
     releaseDate?: string;
     type: string;
     numberOfSeasons?: number;
+    // How the library shows its seasons. Older servers send none of these.
+    // A season's name, its own title or "Season N".
+    seasonName?: string | null;
+    // No season pills and no Seasons row.
+    seasonsHidden?: boolean;
+    // The show's own page lists every episode of every season, and its seasons
+    // and episodes open there.
+    episodesOnShow?: boolean;
+    // Lists episodes newest first; `episodes` itself is in watching order.
+    newestEpisodesFirst?: boolean;
     seasonNumber?: number;
     episodeNumber?: number;
     endEpisodeNumber?: number;
