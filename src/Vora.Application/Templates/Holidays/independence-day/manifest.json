@@ -1,0 +1,49 @@
+{
+  "id": "independence-day",
+  "name": "Independence Day",
+  "description": "Red, white and blue fireworks over a lake.",
+  "version": "1.0.0",
+  "extends": "vora-cinema",
+  "tokens": {
+    "colors": {
+      "bgCanvas": "#060d20",
+      "bgSunken": "#040916",
+      "bgOverlay": "rgba(6, 13, 32, 0.85)",
+      "textInverse": "#060d20",
+      "bgSurface": "#0f1d40",
+      "bgRaised": "#1b284a",
+      "textPrimary": "#f5f8ff",
+      "textSecondary": "#c5c9d2",
+      "textMuted": "#9195a1",
+      "textDisabled": "#525867",
+      "borderSubtle": "rgba(245, 248, 255, 0.08)",
+      "borderStrong": "rgba(245, 248, 255, 0.16)",
+      "accent500": "#ff5a5f",
+      "accentHover": "#ff787c",
+      "accentActive": "#d14a4e",
+      "accentSoft": "rgba(255, 90, 95, 0.16)",
+      "accentSoftHover": "rgba(255, 90, 95, 0.24)",
+      "accentText": "#ff9497",
+      "accentContrast": "#111111",
+      "borderFocus": "#ff5a5f"
+    },
+    "misc": {
+      "skeletonShimmer": "#1b284a",
+      "accentFocusRing": "rgba(255, 90, 95, 0.28)"
+    }
+  },
+  "backgrounds": {
+    "canvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(6, 13, 32, 0.5)"
+    },
+    "titlePage": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(6, 13, 32, 0.68)"
+    },
+    "loginCanvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(6, 13, 32, 0.35)"
+    }
+  }
+}

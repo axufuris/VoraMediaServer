@@ -39,6 +39,11 @@ public static class AdminTemplateEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(MaxImportBytes))
             .Produces<AdminTemplateVM>()
             .Produces(StatusCodes.Status400BadRequest);
+        group.MapGet("/holidays", GetHolidays).Produces<List<HolidayTemplateVM>>();
+        group.MapPost("/holidays/{id}", AddHolidayAsync)
+            .Produces<AdminTemplateVM>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
     }
 
     private static IResult GetAll(IClientTemplateEditor editor) => Results.Ok(editor.GetAll());
@@ -80,6 +85,11 @@ public static class AdminTemplateEndpoints
         await using var zip = file.OpenReadStream();
         return Results.Ok(await editor.ImportAsync(zip));
     });
+
+    private static IResult GetHolidays(IClientTemplateEditor editor) => Results.Ok(editor.GetHolidays());
+
+    private static Task<IResult> AddHolidayAsync(string id, IClientTemplateEditor editor) =>
+        TryAsync(async () => Found(await editor.AddHolidayAsync(id)));
 
     private static IResult Found(AdminTemplateVM? template) => template == null ? Results.NotFound() : Results.Ok(template);
 

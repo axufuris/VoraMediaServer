@@ -68,6 +68,15 @@ export interface TemplateCheckVM {
     warnings: string[];
 }
 
+export interface HolidayTemplateVM {
+    id: string;
+    name: string;
+    description: string;
+    /** A small picture as a `data:` address. */
+    thumbnail: string;
+    added: boolean;
+}
+
 const adminPath = (id: string, action = '') => `/admin/templates/${encodeURIComponent(id)}${action}`;
 
 function withPreviewAddress(template: TemplateMetaVM, serverId?: string): TemplateMetaVM {
@@ -172,6 +181,16 @@ export const clientTemplateService = {
             serverId,
             headers: { 'Content-Type': 'multipart/form-data' },
         });
+        return response.data;
+    },
+
+    getHolidays: async (serverId?: string): Promise<HolidayTemplateVM[]> => {
+        const response = await apiClient.get<HolidayTemplateVM[]>('/admin/templates/holidays', { serverId });
+        return response.data;
+    },
+
+    addHoliday: async (id: string, serverId?: string): Promise<AdminTemplateVM> => {
+        const response = await apiClient.post<AdminTemplateVM>(`/admin/templates/holidays/${encodeURIComponent(id)}`, undefined, { serverId });
         return response.data;
     },
 

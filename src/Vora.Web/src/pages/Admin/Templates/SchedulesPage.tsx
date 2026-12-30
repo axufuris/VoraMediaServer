@@ -13,6 +13,7 @@ import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import TemplateCard from '../../../components/Admin/Templates/TemplateCard';
+import HolidayDialog from '../../../components/Admin/Templates/HolidayDialog';
 import TemplateSharingDialog from '../../../components/Admin/Templates/TemplateSharingDialog';
 import { sharingSummary } from '../../../components/Admin/Templates/templateSharing';
 import { saveFile } from '../../../components/Admin/Integrations/integrations';
@@ -74,6 +75,7 @@ export default function AdminTemplateSchedulesPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [sharingItem, setSharingItem] = useState<AdminTemplateVM | null>(null);
+    const [addingHolidays, setAddingHolidays] = useState(false);
     const importInput = useRef<HTMLInputElement>(null);
     const [rescanning, setRescanning] = useState(false);
 
@@ -352,7 +354,10 @@ export default function AdminTemplateSchedulesPage() {
                 <section>
                     <div className="mb-4 flex items-center justify-between gap-3">
                         <h2 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Schedules</h2>
-                        <button type="button" onClick={openCreate} className="vora-button-secondary cursor-pointer">New schedule</button>
+                        <div className="flex flex-wrap justify-end gap-2">
+                            <button type="button" onClick={() => setAddingHolidays(true)} disabled={isLoading} className="vora-button-secondary cursor-pointer disabled:opacity-50">Add holidays</button>
+                            <button type="button" onClick={openCreate} className="vora-button-secondary cursor-pointer">New schedule</button>
+                        </div>
                     </div>
                     {isLoading ? (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -361,9 +366,9 @@ export default function AdminTemplateSchedulesPage() {
                     ) : schedules.length === 0 ? (
                         <EmptyState
                             title="No schedules yet"
-                            description="Schedule a template for a date range — e.g. Thanksgiving week. Profiles can opt out by picking a different template; their choice persists until the schedule ends, then reverts to their default."
-                            actionLabel="Create the first schedule"
-                            onAction={openCreate}
+                            description="Add holidays that come with their own templates, or schedule any template for a date range. A profile can pick a different template; it goes back to its usual one when the schedule ends."
+                            actionLabel="Add holidays"
+                            onAction={() => setAddingHolidays(true)}
                         />
                     ) : (
                         <div className="space-y-8">
@@ -403,6 +408,10 @@ export default function AdminTemplateSchedulesPage() {
                     )}
                 </section>
             </div>
+
+            {addingHolidays && (
+                <HolidayDialog schedules={schedules} serverId={serverId} onClose={() => setAddingHolidays(false)} onAdded={() => void loadAll()} />
+            )}
 
             {sharingItem && (
                 <TemplateSharingDialog

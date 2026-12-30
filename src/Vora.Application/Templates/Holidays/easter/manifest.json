@@ -1,0 +1,49 @@
+{
+  "id": "easter",
+  "name": "Easter",
+  "description": "Painted eggs at sunrise.",
+  "version": "1.0.0",
+  "extends": "vora-cinema",
+  "tokens": {
+    "colors": {
+      "bgCanvas": "#171430",
+      "bgSunken": "#100e22",
+      "bgOverlay": "rgba(23, 20, 48, 0.85)",
+      "textInverse": "#171430",
+      "bgSurface": "#26214a",
+      "bgRaised": "#312c53",
+      "textPrimary": "#fbf7ff",
+      "textSecondary": "#cdcad6",
+      "textMuted": "#9b98a8",
+      "textDisabled": "#605d72",
+      "borderSubtle": "rgba(251, 247, 255, 0.08)",
+      "borderStrong": "rgba(251, 247, 255, 0.16)",
+      "accent500": "#f7a8c4",
+      "accentHover": "#f8b8cf",
+      "accentActive": "#cb8aa1",
+      "accentSoft": "rgba(247, 168, 196, 0.16)",
+      "accentSoftHover": "rgba(247, 168, 196, 0.24)",
+      "accentText": "#fac6d9",
+      "accentContrast": "#111111",
+      "borderFocus": "#f7a8c4"
+    },
+    "misc": {
+      "skeletonShimmer": "#312c53",
+      "accentFocusRing": "rgba(247, 168, 196, 0.28)"
+    }
+  },
+  "backgrounds": {
+    "canvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(23, 20, 48, 0.5)"
+    },
+    "titlePage": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(23, 20, 48, 0.68)"
+    },
+    "loginCanvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(23, 20, 48, 0.35)"
+    }
+  }
+}

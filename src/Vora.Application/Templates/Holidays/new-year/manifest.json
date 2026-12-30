@@ -1,0 +1,49 @@
+{
+  "id": "new-year",
+  "name": "New Year",
+  "description": "Fireworks over a city at midnight.",
+  "version": "1.0.0",
+  "extends": "vora-cinema",
+  "tokens": {
+    "colors": {
+      "bgCanvas": "#080b1c",
+      "bgSunken": "#060814",
+      "bgOverlay": "rgba(8, 11, 28, 0.85)",
+      "textInverse": "#080b1c",
+      "bgSurface": "#121735",
+      "bgRaised": "#1e233f",
+      "textPrimary": "#f7f5ff",
+      "textSecondary": "#c7c6d2",
+      "textMuted": "#9393a0",
+      "textDisabled": "#545665",
+      "borderSubtle": "rgba(247, 245, 255, 0.08)",
+      "borderStrong": "rgba(247, 245, 255, 0.16)",
+      "accent500": "#ffd166",
+      "accentHover": "#ffd982",
+      "accentActive": "#d1ab54",
+      "accentSoft": "rgba(255, 209, 102, 0.16)",
+      "accentSoftHover": "rgba(255, 209, 102, 0.24)",
+      "accentText": "#ffe19c",
+      "accentContrast": "#111111",
+      "borderFocus": "#ffd166"
+    },
+    "misc": {
+      "skeletonShimmer": "#1e233f",
+      "accentFocusRing": "rgba(255, 209, 102, 0.28)"
+    }
+  },
+  "backgrounds": {
+    "canvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(8, 11, 28, 0.5)"
+    },
+    "titlePage": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(8, 11, 28, 0.68)"
+    },
+    "loginCanvas": {
+      "image": "picture-holiday.jpg",
+      "tint": "rgba(8, 11, 28, 0.35)"
+    }
+  }
+}

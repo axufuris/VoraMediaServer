@@ -20,6 +20,8 @@ public interface IClientTemplateEditor
     Task<string?> AddPictureAsync(string id, byte[] upload);
     byte[]? Export(string id);
     Task<AdminTemplateVM> ImportAsync(Stream zip);
+    IReadOnlyList<HolidayTemplateVM> GetHolidays();
+    Task<AdminTemplateVM?> AddHolidayAsync(string id);
 
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>> ReadOwnTemplates();
     Task RestoreAsync(IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>> templates, IReadOnlyDictionary<string, TemplateSharing> sharing);
@@ -39,7 +41,7 @@ public sealed partial class ClientTemplateEditor(
     private const int LongestDescription = 300;
 
     // Addresses beside /api/admin/templates/{id}, which would hide a template with the same id.
-    private static readonly HashSet<string> TakenIds = ["check", "default", "import", "rescan", "schedules"];
+    private static readonly HashSet<string> TakenIds = ["check", "default", "holidays", "import", "rescan", "schedules"];
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true };
@@ -173,6 +175,30 @@ public sealed partial class ClientTemplateEditor(
             return Add(id, files);
         });
     }
+
+    public IReadOnlyList<HolidayTemplateVM> GetHolidays() => HolidayTemplates.Ids.Select(id =>
+    {
+        var manifest = JsonNode.Parse(HolidayTemplates.Read(id)[TemplateFiles.Manifest])!;
+        return new HolidayTemplateVM
+        {
+            Id = id,
+            Name = manifest["name"]!.GetValue<string>(),
+            Description = manifest["description"]!.GetValue<string>(),
+            Thumbnail = HolidayTemplates.Thumbnail(id),
+            Added = registry.Exists(id),
+        };
+    }).ToList();
+
+    /// <summary>Adds a holiday template as one of the server's own, for everyone. One already there keeps the admin's changes and sharing.</summary>
+    public Task<AdminTemplateVM?> AddHolidayAsync(string id) => ChangeAsync<AdminTemplateVM?>(() =>
+    {
+        if (!HolidayTemplates.Ids.Contains(id)) return null;
+        if (Get(id) is { } existing) return existing;
+
+        TemplateFiles.Write(FolderOf(id), HolidayTemplates.Read(id));
+        sharingStore.Set(id, TemplateSharing.WithEveryone);
+        return Reload(id);
+    });
 
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>> ReadOwnTemplates() => bundles.GetBundles()
         .Where(IsOwn)
