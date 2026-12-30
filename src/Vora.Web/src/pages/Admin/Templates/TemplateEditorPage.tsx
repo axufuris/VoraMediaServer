@@ -4,7 +4,7 @@ import { clientTemplateService, templateErrorMessage, type AdminTemplateVM, type
 import { useDialog } from '../../../dialogs';
 import { completeCustomTemplate } from '../../../theme/builtInClientTemplates';
 import { colorFamily } from '../../../theme/templateColors';
-import { withSetting } from '../../../theme/templateDraft';
+import { isToken, readSetting, withSetting } from '../../../theme/templateDraft';
 import type { BackgroundSlot, PartialThemeManifest, TemplateDevice } from '../../../theme/types';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
@@ -126,12 +126,13 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
     const change = (path: string, value: unknown) => setDraft(current => withSetting(current, path, value));
 
     const changeField = (field: TemplateField, value: unknown) => {
-        if (field.kind !== 'color' || !field.main) return change(field.path, value);
+        const back = (path: string) => isToken(path) ? readSetting(manifest, path) : undefined;
+        if (field.kind !== 'color' || !field.main) return change(field.path, value ?? back(field.path));
         const family = colorFamily(field.main, (value as string | undefined) ?? complete.tokens.colors[field.main], complete.tokens.colors);
         setDraft(current => {
             let next = current;
-            for (const [name, shade] of Object.entries(family.colors)) next = withSetting(next, `tokens.colors.${name}`, value === undefined ? undefined : shade);
-            for (const [name, shade] of Object.entries(family.misc ?? {})) next = withSetting(next, `tokens.misc.${name}`, value === undefined ? undefined : shade);
+            for (const [name, shade] of Object.entries(family.colors)) next = withSetting(next, `tokens.colors.${name}`, value === undefined ? back(`tokens.colors.${name}`) : shade);
+            for (const [name, shade] of Object.entries(family.misc ?? {})) next = withSetting(next, `tokens.misc.${name}`, value === undefined ? back(`tokens.misc.${name}`) : shade);
             return next;
         });
     };
@@ -255,7 +256,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                             </WithInfo>
                                         )}
                                         {group.fields.map(field => (
-                                            <TemplateFieldControl key={field.path} field={field} draft={draft} complete={complete} onChange={value => changeField(field, value)} />
+                                            <TemplateFieldControl key={field.path} field={field} draft={draft} saved={manifest} complete={complete} onChange={value => changeField(field, value)} />
                                         ))}
                                     </section>
                                 ))}

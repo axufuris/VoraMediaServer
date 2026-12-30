@@ -19,12 +19,5 @@ public static class HolidayTemplates
 
     public static string Thumbnail(string id) => "data:image/jpeg;base64," + Convert.ToBase64String(ReadFile(id, "thumbnail.jpg"));
 
-    private static byte[] ReadFile(string id, string name)
-    {
-        using var file = typeof(HolidayTemplates).Assembly.GetManifestResourceStream($"Holidays/{id}/{name}")
-            ?? throw new InvalidOperationException($"The holiday template file {id}/{name} is missing from this build.");
-        using var buffer = new MemoryStream();
-        file.CopyTo(buffer);
-        return buffer.ToArray();
-    }
+    private static byte[] ReadFile(string id, string name) => TemplateFiles.ReadResource($"Holidays/{id}/{name}");
 }

@@ -23,7 +23,9 @@ Most templates never need a file placed by hand: admins make them under **Admin 
 
 `IClientTemplateEditor` (`Vora.Application/Templates/ClientTemplateEditor.cs`) creates, copies, edits, deletes, shares, imports and exports templates in the data folder. A template in the app folder can be copied, exported and shared, not changed (`AdminTemplateVM.CanEdit`).
 
-- Built-in manifests exist only in the clients, so copying a built-in creates a template with `extends` set to it and no values of its own. The link stays for the template's life: it fills in what the admin has not set, and **Reset** goes back to it. The edit page does not offer it, so it is chosen by which template is copied.
+- Every template the editor writes is complete. The page creates one by naming a built-in template in `extends`, and `BuiltInTemplates.CopyInto` puts that one's tokens and pictures in the new template and takes the link out. An import, a copy, a holiday template and an export get the same treatment. A template that still has a link, made by an older server or placed by hand, keeps its file until an admin saves it.
+- `Templates/BuiltIn/` in `Vora.Application` repeats the web's built-in templates for this, with their drawn backgrounds as JPEGs that every client can show. **Change one in both places**: `theme/builtInFiles.test.ts` fails when they differ.
+- **Undo** on a color or corner size goes back to the saved value. **Reset** on an optional `style` setting takes it out, so it is automatic again.
 - Every save runs the checks below first and names the setting that is wrong. A number out of range is stored as the nearest allowed value.
 - A save carries the revision the admin opened. When the template changed since, the server answers 409 and the page offers to load the newer one.
 - A new version is built in a `*.tmp` folder beside the template and swapped in, so a client never reads half of one.

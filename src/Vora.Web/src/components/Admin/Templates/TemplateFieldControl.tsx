@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { formatColor, parseColor, toHex } from '../../../theme/templateColors';
-import { readSetting } from '../../../theme/templateDraft';
+import { isToken, readSetting } from '../../../theme/templateDraft';
 import type { PartialThemeManifest, ThemeManifest } from '../../../theme/types';
 import WithInfo from '../Primitives/WithInfo';
 import type { ChoiceField, ColorField, NumberField, TemplateField } from './templateFields';
@@ -8,12 +8,22 @@ import type { ChoiceField, ColorField, NumberField, TemplateField } from './temp
 interface ControlProps<TField> {
     field: TField;
     draft: PartialThemeManifest;
+    saved: PartialThemeManifest;
     complete: ThemeManifest;
-    /** `undefined` goes back to what the template is based on. */
+    /** `undefined` undoes a color or size, and makes an optional setting automatic again. */
     onChange: (value: unknown) => void;
 }
 
-function FieldRow({ id, label, hint, info, isSet, onReset, children }: { id: string; label: string; hint?: string; info?: string; isSet: boolean; onReset: () => void; children: ReactNode }) {
+type WayBack = 'Undo' | 'Reset';
+
+/** Every template has a value for each token, so those go back to the saved one. The rest can be left out. */
+function wayBack({ field, draft, saved }: ControlProps<TemplateField>): WayBack | null {
+    const own = readSetting(draft, field.path);
+    if (isToken(field.path)) return own === readSetting(saved, field.path) ? null : 'Undo';
+    return own === undefined ? null : 'Reset';
+}
+
+function FieldRow({ id, label, hint, info, back, onBack, children }: { id: string; label: string; hint?: string; info?: string; back: WayBack | null; onBack: () => void; children: ReactNode }) {
     return (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
             <div className="min-w-0 flex-1 basis-28">
@@ -26,13 +36,13 @@ function FieldRow({ id, label, hint, info, isSet, onReset, children }: { id: str
                 {children}
                 <button
                     type="button"
-                    onClick={onReset}
-                    aria-label={`Reset ${label}`}
-                    title="Go back to normal"
+                    onClick={onBack}
+                    aria-label={`${back ?? 'Reset'} ${label}`}
+                    title={back === 'Undo' ? 'Go back to the last saved value' : 'Go back to normal'}
                     className="cursor-pointer rounded px-1.5 py-1 text-xs font-medium"
-                    style={{ color: 'var(--vora-text-muted)', visibility: isSet ? undefined : 'hidden' }}
+                    style={{ color: 'var(--vora-text-muted)', visibility: back ? undefined : 'hidden' }}
                 >
-                    Reset
+                    {back ?? 'Reset'}
                 </button>
             </div>
         </div>
@@ -87,12 +97,12 @@ export function ColorInput({ id, label, value, onChange }: { id: string; label: 
     );
 }
 
-function ColorControl({ field, draft, complete, onChange }: ControlProps<ColorField>) {
+function ColorControl(props: ControlProps<ColorField>) {
+    const { field, complete, onChange } = props;
     const id = useId();
-    const own = readSetting(draft, field.path) as string | undefined;
     const value = readSetting(complete, field.path) as string | undefined;
     return (
-        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} isSet={own !== undefined} onReset={() => onChange(undefined)}>
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
             {value !== undefined
                 ? <ColorInput id={id} label={field.label} value={value} onChange={onChange} />
                 : (
@@ -113,9 +123,9 @@ function ColorControl({ field, draft, complete, onChange }: ControlProps<ColorFi
     );
 }
 
-function NumberControl({ field, draft, complete, onChange }: ControlProps<NumberField>) {
+function NumberControl(props: ControlProps<NumberField>) {
+    const { field, complete, onChange } = props;
     const id = useId();
-    const own = readSetting(draft, field.path);
     const current = readSetting(complete, field.path);
     const value = current === undefined ? '' : parseFloat(String(current));
     const [typed, setTyped] = useState<string | null>(null);
@@ -129,7 +139,7 @@ function NumberControl({ field, draft, complete, onChange }: ControlProps<Number
     };
 
     return (
-        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} isSet={own !== undefined} onReset={() => onChange(undefined)}>
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
             <span className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>{field.min} to {field.max}</span>
             <input
                 id={id}
@@ -156,12 +166,12 @@ function NumberControl({ field, draft, complete, onChange }: ControlProps<Number
     );
 }
 
-function ChoiceControl({ field, draft, complete, onChange }: ControlProps<ChoiceField>) {
+function ChoiceControl(props: ControlProps<ChoiceField>) {
+    const { field, complete, onChange } = props;
     const id = useId();
-    const own = readSetting(draft, field.path);
     const index = field.options.findIndex(option => option.value === readSetting(complete, field.path));
     return (
-        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} isSet={own !== undefined} onReset={() => onChange(undefined)}>
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
             <select
                 id={id}
                 value={index < 0 ? '' : String(index)}

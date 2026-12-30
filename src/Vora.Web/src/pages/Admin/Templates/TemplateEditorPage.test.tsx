@@ -77,6 +77,23 @@ describe('AdminTemplateEditorPage', () => {
         expect(screen.getByTestId('crop-Phone').style.left).not.toBe('0%');
     });
 
+    it('undoes a main color, with its shades, back to the saved ones', async () => {
+        const item = beach('1');
+        item.manifest!.tokens.colors = { accent500: '#112233', accentHover: '#223344' };
+        vi.spyOn(clientTemplateService, 'getAdminTemplate').mockResolvedValue(item);
+        const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
+        open();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Colors' }));
+        expect(screen.queryByRole('button', { name: 'Undo Accent' })).toBeNull();
+        fireEvent.change(screen.getByLabelText('Accent: pick a color'), { target: { value: '#ffe08a' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Undo Accent' }));
+        expect(screen.queryByRole('button', { name: 'Undo Accent' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(update).toHaveBeenCalled());
+        expect(update.mock.calls[0][1].tokens.colors).toEqual({ accent500: '#112233', accentHover: '#223344' });
+    });
+
     it('keeps the opacity when a new color is typed', async () => {
         const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
         open();

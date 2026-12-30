@@ -91,7 +91,9 @@ public sealed partial class ClientTemplateEditor(
     public Task<AdminTemplateVM> CreateAsync(JsonObject manifest) => ChangeAsync(() =>
     {
         var id = FreeId(NameOf(manifest));
-        return Add(id, new Dictionary<string, byte[]> { [TemplateFiles.Manifest] = Prepare(manifest, id) });
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        PrepareInto(files, manifest, id);
+        return Add(id, files);
     });
 
     public Task<AdminTemplateVM?> UpdateAsync(string id, JsonObject manifest, string? revision) => ChangeAsync<AdminTemplateVM?>(() =>
@@ -99,9 +101,11 @@ public sealed partial class ClientTemplateEditor(
         if (Own(id) is not { } bundle) return null;
         if (revision != null && revision != bundle.Revision) throw new TemplateChangedException();
 
-        var content = Prepare(manifest, id);
-        TemplateFiles.WriteWhole(Path.Combine(bundle.BundlePath, TemplateFiles.Manifest), content);
-        RemoveUnusedUploads(bundle.BundlePath, Encoding.UTF8.GetString(content));
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        PrepareInto(files, manifest, id);
+        // The manifest goes last, so it never names a picture that isn't there yet.
+        foreach (var (name, content) in files.OrderBy(file => file.Key == TemplateFiles.Manifest)) TemplateFiles.WriteWhole(Path.Combine(bundle.BundlePath, name), content);
+        RemoveUnusedUploads(bundle.BundlePath, Encoding.UTF8.GetString(files[TemplateFiles.Manifest]));
         return Reload(id);
     });
 
@@ -113,7 +117,7 @@ public sealed partial class ClientTemplateEditor(
         var manifest = JsonNode.Parse(bundle.ManifestJson)!.AsObject();
         manifest["name"] = name;
         var copyId = FreeId(NameOf(manifest));
-        files[TemplateFiles.Manifest] = Prepare(manifest, copyId);
+        PrepareInto(files, manifest, copyId);
         return Add(copyId, files);
     });
 
@@ -175,7 +179,14 @@ public sealed partial class ClientTemplateEditor(
         }, notify: false);
     }
 
-    public byte[]? Export(string id) => bundles.Get(id) is { } bundle ? TemplateFiles.Zip(TemplateFiles.Read(bundle.BundlePath)) : null;
+    /// <summary>Complete on its own, also for a template placed by hand that names a built-in one.</summary>
+    public byte[]? Export(string id)
+    {
+        if (bundles.Get(id) is not { } bundle) return null;
+        var files = TemplateFiles.Read(bundle.BundlePath);
+        PrepareInto(files, JsonNode.Parse(bundle.ManifestJson)!.AsObject(), id);
+        return TemplateFiles.Zip(files);
+    }
 
     public Task<AdminTemplateVM> ImportAsync(Stream zip)
     {
@@ -195,7 +206,7 @@ public sealed partial class ClientTemplateEditor(
         {
             var given = manifest["id"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
             var id = FreeId(given ?? NameOf(manifest));
-            files[TemplateFiles.Manifest] = Prepare(manifest, id);
+            PrepareInto(files, manifest, id);
             return Add(id, files);
         });
     }
@@ -219,7 +230,9 @@ public sealed partial class ClientTemplateEditor(
         if (!HolidayTemplates.Ids.Contains(id)) return null;
         if (Get(id) is { } existing) return existing;
 
-        TemplateFiles.Write(FolderOf(id), HolidayTemplates.Read(id));
+        var files = HolidayTemplates.Read(id);
+        PrepareInto(files, JsonNode.Parse(files[TemplateFiles.Manifest])!.AsObject(), id);
+        TemplateFiles.Write(FolderOf(id), files);
         sharingStore.Set(id, TemplateSharing.WithEveryone);
         return Reload(id);
     });
@@ -274,10 +287,11 @@ public sealed partial class ClientTemplateEditor(
         return result;
     }
 
-    private static byte[] Prepare(JsonObject manifest, string id)
+    private static void PrepareInto(Dictionary<string, byte[]> files, JsonObject manifest, string id)
     {
         var saved = (JsonObject)manifest.DeepClone();
         saved.Remove("assetsBaseUrl");
+        BuiltInTemplates.CopyInto(saved, files);
         saved["id"] = id;
         saved["name"] = NameOf(manifest);
         if (saved["version"] is not JsonValue version || !version.TryGetValue<string>(out var text) || string.IsNullOrWhiteSpace(text)) saved["version"] = "1.0.0";
@@ -293,7 +307,7 @@ public sealed partial class ClientTemplateEditor(
         }
 
         var content = Encoding.UTF8.GetBytes(TemplateStyle.Clamp(json));
-        return content.Length > TemplateFiles.MaxManifestBytes ? throw new TemplateEditException("The template is too large.") : content;
+        files[TemplateFiles.Manifest] = content.Length > TemplateFiles.MaxManifestBytes ? throw new TemplateEditException("The template is too large.") : content;
     }
 
     private static string NameOf(JsonObject manifest)
