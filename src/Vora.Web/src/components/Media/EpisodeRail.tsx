@@ -8,6 +8,8 @@ import { revealInRow } from '../../utils/revealInRow';
 interface EpisodeRailProps {
     episodes: Episode[];
     seasonNumber?: number;
+    // The list runs through every season, so each episode says which is its own.
+    acrossSeasons?: boolean;
     serverId?: string;
     // The episode the page describes, ringed. Left out where a click opens the
     // episode's season instead of selecting it here.
@@ -32,7 +34,7 @@ const progressOf = (episode: Episode) =>
 // A season's episodes as a row of stills, as on the TV apps. A click selects
 // an episode (or opens it on its season), the round button on it plays it from
 // where it was left, and Left and Right step through the row.
-export default function EpisodeRail({ episodes, seasonNumber, serverId, selectedId, onSelect, selectOnFocus, onPlay, onChanged }: EpisodeRailProps) {
+export default function EpisodeRail({ episodes, seasonNumber, acrossSeasons, serverId, selectedId, onSelect, selectOnFocus, onPlay, onChanged }: EpisodeRailProps) {
     const railRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -65,7 +67,7 @@ export default function EpisodeRail({ episodes, seasonNumber, serverId, selected
                         <div data-episode-id={episode.id}>
                             <MediaCard
                                 item={{
-                                    type: 'Episode', title: episode.title, seasonNumber, episodeNumber: episode.episodeNumber,
+                                    type: 'Episode', title: episode.title, seasonNumber: episode.seasonNumber ?? seasonNumber, acrossSeasons, episodeNumber: episode.episodeNumber,
                                     endEpisodeNumber: episode.endEpisodeNumber, releaseDate: episode.releaseDate, withinSeason: true,
                                 }}
                                 navId={episode.id}

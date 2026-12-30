@@ -16,6 +16,9 @@ public static partial class SeasonNames
         return EpisodeSequence.IsSpecial(seasonNumber) && NumberedSeasonZero().IsMatch(name) ? Specials : name;
     }
 
+    public static string Shown(int seasonNumber, string? title, bool useSeasonTitles) =>
+        useSeasonTitles ? Resolve(seasonNumber, title) : Default(seasonNumber);
+
     [GeneratedRegex(@"^season\s*0+$", RegexOptions.IgnoreCase)]
     private static partial Regex NumberedSeasonZero();
 }

@@ -172,6 +172,85 @@ public class PostgresMediaDetailsTests(PostgresDatabase database) : IClassFixtur
         return new Tree(show.Id, season.Id, ep.Id);
     }
 
+    private sealed record NamedShow(Guid ShowId, Guid SpecialsId, Guid FirstId, Guid SecondId, Guid EpisodeId, Guid LoneShowId, Guid LoneSeasonId);
+
+    private async Task<NamedShow> SeedNamedShowAsync(SeasonDisplayMode seasons, bool useTitles = true, EpisodeSortOrder order = EpisodeSortOrder.OldestFirst)
+    {
+        var tag = Tag();
+        var library = new MediaLibrary { Name = "Shows " + tag, Type = LibraryType.TvShow, FolderPaths = ["/t"], SeasonsDisplay = seasons, UseSeasonTitles = useTitles, EpisodeSorting = order };
+        var show = new TvShow { Title = "Avatar " + tag, LibraryId = library.Id };
+        var specials = new Season { Title = "Season 0", SeasonNumber = 0, LibraryId = library.Id, TvShowId = show.Id };
+        var first = new Season { Title = "Book One: Water", SeasonNumber = 1, LibraryId = library.Id, TvShowId = show.Id };
+        var second = new Season { Title = "Book Two: Earth", SeasonNumber = 2, LibraryId = library.Id, TvShowId = show.Id };
+        var lone = new TvShow { Title = "Lone " + tag, LibraryId = library.Id };
+        var loneSeason = new Season { Title = "Season 1", SeasonNumber = 1, LibraryId = library.Id, TvShowId = lone.Id };
+        Episode Made(Season season, int number, DateTime? missing = null) =>
+            new() { Title = $"{season.SeasonNumber}x{number}", EpisodeNumber = number, LibraryId = library.Id, SeasonId = season.Id, MissingSince = missing };
+        var opening = Made(first, 1);
+        await using var db = database.NewContext();
+        db.AddRange(library, show, specials, first, second, lone, loneSeason,
+            Made(second, 2), Made(second, 1), Made(second, 3, DateTime.UtcNow), Made(first, 2), opening, Made(specials, 1), Made(loneSeason, 1));
+        await db.SaveChangesAsync(Ct);
+        return new NamedShow(show.Id, specials.Id, first.Id, second.Id, opening.Id, lone.Id, loneSeason.Id);
+    }
+
+    [Fact]
+    public async Task A_library_that_hides_seasons_lists_every_episode_on_the_show()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var seeded = await SeedNamedShowAsync(SeasonDisplayMode.Hide, order: EpisodeSortOrder.NewestFirst);
+
+        var show = await DetailsAsync(seeded.ShowId) ?? throw new InvalidOperationException("The show did not load.");
+        show.SeasonsHidden.Should().BeTrue();
+        show.EpisodesOnShow.Should().BeTrue();
+        show.NewestEpisodesFirst.Should().BeTrue();
+        show.Episodes.Select(e => e.Title).Should().Equal("1x1", "1x2", "2x1", "2x2", "0x1");
+        show.Episodes[2].SeasonNumber.Should().Be(2);
+        show.Episodes[2].SeasonId.Should().Be(seeded.SecondId);
+
+        var season = await DetailsAsync(seeded.SecondId) ?? throw new InvalidOperationException("The season did not load.");
+        season.EpisodesOnShow.Should().BeTrue();
+        season.Episodes.Select(e => e.Title).Should().Equal("2x1", "2x2");
+        (await DetailsAsync(seeded.EpisodeId))!.EpisodesOnShow.Should().BeTrue();
+
+        var lone = await DetailsAsync(seeded.LoneShowId) ?? throw new InvalidOperationException("The one-season show did not load.");
+        lone.SeasonsHidden.Should().BeTrue();
+        lone.EpisodesOnShow.Should().BeFalse("its one season's page lists them all");
+        lone.Episodes.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(SeasonDisplayMode.Show, false, false)]
+    [InlineData(SeasonDisplayMode.HideForSingleSeason, false, true)]
+    [InlineData(SeasonDisplayMode.Hide, true, true)]
+    public async Task Seasons_are_hidden_as_the_library_asks(SeasonDisplayMode mode, bool several, bool single)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var seeded = await SeedNamedShowAsync(mode);
+
+        (await DetailsAsync(seeded.ShowId))!.SeasonsHidden.Should().Be(several);
+        (await DetailsAsync(seeded.FirstId))!.SeasonsHidden.Should().Be(several);
+        (await DetailsAsync(seeded.LoneShowId))!.SeasonsHidden.Should().Be(single);
+        (await DetailsAsync(seeded.LoneSeasonId))!.SeasonsHidden.Should().Be(single);
+        (await DetailsAsync(await SeedMovieAsync()))!.SeasonsHidden.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true, "Specials", "Book One: Water", "Book Two: Earth")]
+    [InlineData(false, "Specials", "Season 1", "Season 2")]
+    public async Task Seasons_go_by_their_titles_only_when_the_library_uses_them(bool useTitles, params string[] names)
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var seeded = await SeedNamedShowAsync(SeasonDisplayMode.Show, useTitles);
+
+        (await DetailsAsync(seeded.ShowId))!.Seasons.Select(s => s.Title).Should().Equal(names);
+        var season = await DetailsAsync(seeded.FirstId) ?? throw new InvalidOperationException("The season did not load.");
+        season.SeasonName.Should().Be(names[1]);
+        season.Title.Should().Be("Book One: Water", "the editor changes the title itself");
+        (await DetailsAsync(seeded.SpecialsId))!.SeasonName.Should().Be("Specials");
+        (await DetailsAsync(seeded.EpisodeId))!.SeasonName.Should().BeNull();
+    }
+
     [Fact]
     public async Task An_episode_inherits_genres_studios_and_directors_from_the_show()
     {

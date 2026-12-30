@@ -25,7 +25,7 @@ public class CreateLibraryRequest
 
     public int EpisodeSorting { get; set; }
     public int EpisodeOrder { get; set; }
-    public bool UseSeasonTitles { get; set; }
+    public bool UseSeasonTitles { get; set; } = true;
     public int SeasonsDisplay { get; set; }
     public bool? EnableIntroDetection { get; set; }
     public Vora.Domain.Enums.MarkerSource MarkerSource { get; set; } = Vora.Domain.Enums.MarkerSource.OnlinePreferred;

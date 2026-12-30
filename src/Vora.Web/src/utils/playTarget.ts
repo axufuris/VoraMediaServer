@@ -32,13 +32,14 @@ export function playTargetFor(media: MediaItem, upNextEpisode: MediaItem | null,
 
 // What the Play button says. A show or a season names the episode it will
 // start, and says Resume, with the time, when that episode was left part-way,
-// as an episode's own page does.
+// as an episode's own page does. A show that lists its episodes plays the one
+// picked in the list, so it reads as a season does.
 export function playButtonFor(media: MediaItem, upNextEpisode: MediaItem | null): PlayButton {
     const { item } = playTargetFor(media, upNextEpisode, true);
     const resumeSeconds = !item.isPlayed && (item.resumePositionSeconds ?? 0) > 0 ? item.resumePositionSeconds ?? 0 : 0;
     const episode = item !== media && item.seasonNumber != null && item.episodeNumber != null
         ? seasonEpisodeLabel(item.seasonNumber, item.episodeNumber, { endEpisodeNumber: item.endEpisodeNumber })
         : undefined;
-    const label = resumeSeconds > 0 ? 'Resume' : media.type === 'TvShow' ? 'Play next' : 'Play';
+    const label = resumeSeconds > 0 ? 'Resume' : media.type === 'TvShow' && !media.episodesOnShow ? 'Play next' : 'Play';
     return { label, episode, resumeSeconds };
 }
