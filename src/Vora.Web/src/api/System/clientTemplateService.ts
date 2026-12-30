@@ -203,11 +203,6 @@ export const clientTemplateService = {
         await apiClient.put('/admin/templates/default', { templateId }, { serverId });
     },
 
-    rescan: async (serverId?: string): Promise<number> => {
-        const response = await apiClient.post<{ bundleCount: number }>('/admin/templates/rescan', undefined, { serverId });
-        return response.data.bundleCount;
-    },
-
     getSchedules: async (serverId?: string): Promise<TemplateScheduleVM[]> => {
         const response = await apiClient.get<TemplateScheduleVM[]>('/admin/templates/schedules', { serverId });
         return response.data;

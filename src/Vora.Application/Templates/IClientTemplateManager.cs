@@ -14,8 +14,8 @@ public interface IClientTemplateManager
     Task<SetActiveTemplateResponse> SetActiveAsync(Guid profileId, string templateId);
     Task<bool> ClearActiveAsync(Guid profileId);
     Task<string> GetDefaultAsync();
+    /// <summary>Refuses a template that is not shared with everyone.</summary>
     Task<bool> SetDefaultAsync(string templateId);
-    Task<int> RescanBundlesAsync();
 }
 
 public class ClientTemplateManager : IClientTemplateManager
@@ -23,7 +23,6 @@ public class ClientTemplateManager : IClientTemplateManager
     private const string FallbackTemplateId = "vora-cinema";
 
     private readonly IClientTemplateRegistry _registry;
-    private readonly IClientTemplateBundleLoader _bundleLoader;
     private readonly ITemplateSharingStore _sharing;
     private readonly IClientTemplateScheduleManager _scheduleManager;
     private readonly ISystemSettingsRepository _settingsRepository;
@@ -32,7 +31,6 @@ public class ClientTemplateManager : IClientTemplateManager
 
     public ClientTemplateManager(
         IClientTemplateRegistry registry,
-        IClientTemplateBundleLoader bundleLoader,
         ITemplateSharingStore sharing,
         IClientTemplateScheduleManager scheduleManager,
         ISystemSettingsRepository settingsRepository,
@@ -40,7 +38,6 @@ public class ClientTemplateManager : IClientTemplateManager
         IClientNotifier notifier)
     {
         _registry = registry;
-        _bundleLoader = bundleLoader;
         _sharing = sharing;
         _scheduleManager = scheduleManager;
         _settingsRepository = settingsRepository;
@@ -175,6 +172,10 @@ public class ClientTemplateManager : IClientTemplateManager
     {
         if (string.IsNullOrWhiteSpace(templateId)) return false;
         if (!_registry.Exists(templateId)) return false;
+        if (!IsForEveryone(templateId))
+        {
+            throw new TemplateEditException("Share this template with everyone first. The default is what people see until they pick a template.");
+        }
 
         var settings = await _settingsRepository.GetSettingsForUpdateAsync();
         settings.DefaultClientTemplateId = templateId;
@@ -182,13 +183,6 @@ public class ClientTemplateManager : IClientTemplateManager
 
         await _notifier.NotifyClientTemplateConfigurationChangedAsync();
         return true;
-    }
-
-    public async Task<int> RescanBundlesAsync()
-    {
-        var count = _bundleLoader.Refresh();
-        await _notifier.NotifyClientTemplateConfigurationChangedAsync();
-        return count;
     }
 
     private async Task<Func<string, bool>> SharedWithAsync(Guid? profileId) =>
@@ -201,6 +195,8 @@ public class ClientTemplateManager : IClientTemplateManager
         return id => _registry.Exists(id)
             && (isAdmin || _registry.Get(id) is { IsBuiltIn: true } || _sharing.Get(id).Covers(profile?.UserId ?? Guid.Empty, profile?.Id ?? Guid.Empty));
     }
+
+    private bool IsForEveryone(string templateId) => _registry.Get(templateId) is { IsBuiltIn: true } || _sharing.Get(templateId).Everyone;
 
     private string? RevisionOf(string templateId) => _registry.Get(templateId)?.Revision;
 

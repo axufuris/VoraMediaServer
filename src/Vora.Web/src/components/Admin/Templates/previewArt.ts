@@ -15,3 +15,11 @@ export const PREVIEW_TITLES = [
     { title: 'North of Here', year: '2015', imageUrl: poster('#26436b', '#a7c4e5') },
     { title: 'The Glass Fair', year: '2024', imageUrl: poster('#6b2d5c', '#f0a6ca') },
 ];
+
+export const PREVIEW_EPISODES = [
+    { title: 'Last Boat Out', overview: 'A stranger pays for two tickets and boards alone.', imageUrl: poster('#2c2250', '#c06a8f') },
+    { title: 'Fog Signal', overview: 'The horn sounds from a pier that closed years ago.', imageUrl: poster('#1f3a4d', '#8fb7c9') },
+    { title: 'The Manifest', overview: 'One name is on every list, and nobody remembers the face.', imageUrl: poster('#4a2a1a', '#e0a25c') },
+    { title: 'Slack Water', overview: 'With the engine out, the crew has until the tide turns.', imageUrl: poster('#14403c', '#6fc2a5') },
+    { title: 'Far Shore', overview: 'The captain finally steps off.', imageUrl: poster('#3a1838', '#f0b07a') },
+];

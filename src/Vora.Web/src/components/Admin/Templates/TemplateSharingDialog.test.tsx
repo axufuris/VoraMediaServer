@@ -15,7 +15,7 @@ describe('TemplateSharingDialog', () => {
         vi.spyOn(userService, 'getAllUsers').mockResolvedValue(users);
         const setSharing = vi.spyOn(clientTemplateService, 'setSharing').mockResolvedValue(item);
         const onSaved = vi.fn();
-        render(<TemplateSharingDialog item={item} onClose={vi.fn()} onSaved={onSaved} />);
+        render(<TemplateSharingDialog item={item} isDefault={false} onClose={vi.fn()} onSaved={onSaved} />);
 
         fireEvent.click(screen.getByLabelText('Only the people picked here'));
         fireEvent.click(await screen.findByLabelText('Kai'));
@@ -26,8 +26,14 @@ describe('TemplateSharingDialog', () => {
 
     it('shows every profile as picked while its account is', async () => {
         vi.spyOn(userService, 'getAllUsers').mockResolvedValue(users);
-        render(<TemplateSharingDialog item={{ ...item, sharing: { everyone: false, accountIds: ['a1'], profileIds: [] } }} onClose={vi.fn()} onSaved={vi.fn()} />);
+        render(<TemplateSharingDialog item={{ ...item, sharing: { everyone: false, accountIds: ['a1'], profileIds: [] } }} isDefault={false} onClose={vi.fn()} onSaved={vi.fn()} />);
         expect(await screen.findByLabelText('Noa')).toHaveProperty('checked', true);
         expect(screen.getByLabelText('Noa')).toHaveProperty('disabled', true);
+    });
+
+    it('keeps the server default shared with everyone', () => {
+        vi.spyOn(userService, 'getAllUsers').mockResolvedValue(users);
+        render(<TemplateSharingDialog item={item} isDefault onClose={vi.fn()} onSaved={vi.fn()} />);
+        expect(screen.getByLabelText('Only the people picked here')).toHaveProperty('disabled', true);
     });
 });

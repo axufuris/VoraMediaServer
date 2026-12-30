@@ -5,6 +5,8 @@ import { Modal } from '../../Common/Modal';
 
 interface TemplateSharingDialogProps {
     item: AdminTemplateVM;
+    /** The server default has to stay shared with everyone. */
+    isDefault: boolean;
     serverId?: string;
     onClose: () => void;
     onSaved: (item: AdminTemplateVM) => void;
@@ -13,7 +15,7 @@ interface TemplateSharingDialogProps {
 const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]);
 const CHECKBOX = 'h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]';
 
-export default function TemplateSharingDialog({ item, serverId, onClose, onSaved }: TemplateSharingDialogProps) {
+export default function TemplateSharingDialog({ item, isDefault, serverId, onClose, onSaved }: TemplateSharingDialogProps) {
     const [sharing, setSharing] = useState<TemplateSharing>(item.sharing);
     const [users, setUsers] = useState<UserVM[] | null>(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -52,9 +54,14 @@ export default function TemplateSharingDialog({ item, serverId, onClose, onSaved
                         Everyone on this server
                     </label>
                     <label className="flex cursor-pointer items-center gap-3">
-                        <input type="radio" name="sharing" checked={!sharing.everyone} onChange={() => setSharing({ ...sharing, everyone: false })} className={CHECKBOX} />
+                        <input type="radio" name="sharing" checked={!sharing.everyone} disabled={isDefault} onChange={() => setSharing({ ...sharing, everyone: false })} className={CHECKBOX} />
                         Only the people picked here
                     </label>
+                    {isDefault && (
+                        <p className="m-0 pl-7 text-xs" style={{ color: 'var(--vora-text-muted)' }}>
+                            This is the server default, so it has to be shared with everyone. Set another template as the default to limit this one.
+                        </p>
+                    )}
                 </div>
 
                 {!sharing.everyone && (

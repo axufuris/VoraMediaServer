@@ -117,17 +117,6 @@ export default function AppearancePage() {
     const [themes, setThemes] = useState<ThemeMetaVM[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [savingId, setSavingId] = useState<string | null>(null);
-    const [isRescanning, setIsRescanning] = useState(false);
-
-    const loadThemes = async () => {
-        try {
-            const list = await themeService.getAll(serverId);
-            setThemes(list);
-        } catch (err) {
-            console.error('Failed to load themes', err);
-            setThemes([]);
-        }
-    };
 
     useEffect(() => {
         let cancelled = false;
@@ -150,37 +139,11 @@ export default function AppearancePage() {
         }
     };
 
-    const handleRescan = async () => {
-        setIsRescanning(true);
-        try {
-            const bundleCount = await themeService.rescan(serverId);
-            await loadThemes();
-            await dialog.alert(`Re-scanned the Themes folder. ${bundleCount} plugin theme${bundleCount === 1 ? '' : 's'} loaded.`);
-        } catch (err) {
-            console.error('Rescan failed', err);
-            await dialog.alert('Failed to re-scan themes. Check the API console for details.');
-        } finally {
-            setIsRescanning(false);
-        }
-    };
-
     return (
         <div data-vora-page="">
             <PageHeader
                 title="Appearance"
                 description="Pick the theme that paints this server's admin surface. The choice applies to every admin signed in here."
-                actions={
-                    <button
-                        type="button"
-                        onClick={handleRescan}
-                        disabled={isRescanning}
-                        className="vora-button-secondary flex items-center gap-2 disabled:opacity-50"
-                        title="Re-scan the Themes/ folder on disk for new or changed bundles"
-                    >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                        {isRescanning ? 'Re-scanning…' : 'Re-scan bundles'}
-                    </button>
-                }
             />
 
             <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">

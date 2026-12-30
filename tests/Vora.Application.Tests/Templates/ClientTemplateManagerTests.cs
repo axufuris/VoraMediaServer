@@ -11,7 +11,6 @@ namespace Vora.Application.Tests.Templates;
 public class ClientTemplateManagerTests
 {
     private readonly IClientTemplateRegistry _registry;
-    private readonly IClientTemplateBundleLoader _bundles;
     private readonly ITemplateSharingStore _sharing = Substitute.For<ITemplateSharingStore>();
     private readonly IClientTemplateScheduleManager _schedules;
     private readonly ISystemSettingsRepository _settings;
@@ -22,7 +21,6 @@ public class ClientTemplateManagerTests
     public ClientTemplateManagerTests()
     {
         _registry = Substitute.For<IClientTemplateRegistry>();
-        _bundles = Substitute.For<IClientTemplateBundleLoader>();
         _schedules = Substitute.For<IClientTemplateScheduleManager>();
         _settings = Substitute.For<ISystemSettingsRepository>();
         _users = Substitute.For<IUserRepository>();
@@ -34,7 +32,7 @@ public class ClientTemplateManagerTests
 
         _sharing.Get(Arg.Any<string>()).Returns(TemplateSharing.WithEveryone);
 
-        _manager = new ClientTemplateManager(_registry, _bundles, _sharing, _schedules, _settings, _users, _notifier);
+        _manager = new ClientTemplateManager(_registry, _sharing, _schedules, _settings, _users, _notifier);
     }
 
     private static UserProfile MakeProfile(
@@ -393,13 +391,12 @@ public class ClientTemplateManagerTests
     }
 
     [Fact]
-    public async Task RescanBundlesAsync_tells_the_clients()
+    public async Task Only_a_template_shared_with_everyone_can_be_the_default()
     {
-        _bundles.Refresh().Returns(2);
+        OnlyShare("snow", new TemplateSharing { AccountIds = [Guid.NewGuid()] });
 
-        (await _manager.RescanBundlesAsync()).Should().Be(2);
-
-        await _notifier.Received(1).NotifyClientTemplateConfigurationChangedAsync();
+        await _manager.Awaiting(m => m.SetDefaultAsync("snow")).Should().ThrowAsync<TemplateEditException>();
+        await _settings.DidNotReceive().SaveChangesAsync();
     }
 
     // ---------- Sharing ----------
