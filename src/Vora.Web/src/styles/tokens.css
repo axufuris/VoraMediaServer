@@ -99,6 +99,26 @@
     --vora-radius-xl: 14px;
     --vora-radius-pill: 9999px;
 
+    /* The steps behind rounded-sm to rounded-2xl. Client templates use larger
+     * radii than admin themes, so the client area scales them on its own. */
+    --vora-corner-sm: var(--vora-radius-sm);
+    --vora-corner-md: var(--vora-radius-md);
+    --vora-corner-lg: calc(var(--vora-radius-lg) * 4 / 5);
+    --vora-corner-xl: calc(var(--vora-radius-xl) * 6 / 7);
+    --vora-corner-2xl: calc(var(--vora-radius-xl) * 8 / 7);
+
+    /* === Shapes ===
+     * What each kind of control and surface is rounded by. A component reads
+     * its own shape, never a radius step, so one line here moves every one. */
+    --vora-shape-button: var(--vora-radius-md);
+    --vora-shape-icon-button: var(--vora-radius-pill);
+    --vora-shape-chip: var(--vora-radius-pill);
+    --vora-shape-tab: var(--vora-radius-pill);
+    --vora-shape-field: var(--vora-radius-md);
+    --vora-shape-card: var(--vora-radius-md);
+    --vora-shape-panel: var(--vora-radius-lg);
+    --vora-shape-dialog: calc(var(--vora-radius-xl) * 6 / 7);
+
     /* === Shadows === */
     --vora-shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.04), 0 1px 2px rgba(28, 25, 23, 0.06);
     --vora-shadow-md: 0 4px 8px rgba(28, 25, 23, 0.05), 0 2px 4px rgba(28, 25, 23, 0.06);
@@ -247,6 +267,16 @@
     border-color: var(--vora-border-strong);
 }
 
+[data-vora-client],
+[data-vora-portal] {
+    --vora-corner-sm: calc(var(--vora-radius-sm) * 2 / 3);
+    --vora-corner-md: calc(var(--vora-radius-md) * 3 / 5);
+    --vora-corner-lg: calc(var(--vora-radius-lg) * 4 / 7);
+    --vora-corner-xl: calc(var(--vora-radius-xl) * 3 / 5);
+    --vora-corner-2xl: calc(var(--vora-radius-xl) * 4 / 5);
+    --vora-shape-dialog: calc(var(--vora-radius-xl) * 3 / 5);
+}
+
 [data-vora-client] {
     font-family: var(--vora-font-sans);
     color: var(--vora-text-primary);
@@ -319,7 +349,7 @@
     color: var(--vora-accent-contrast);
     border: 0;
     padding: 12px 24px;
-    border-radius: var(--vora-radius-md);
+    border-radius: var(--vora-shape-button);
     font-weight: 600;
     font-size: 14px;
     cursor: pointer;
@@ -335,7 +365,7 @@
     color: var(--vora-text-primary);
     border: 1px solid var(--vora-border-subtle);
     padding: 12px 22px;
-    border-radius: var(--vora-radius-md);
+    border-radius: var(--vora-shape-button);
     font-weight: 500;
     font-size: 14px;
     cursor: pointer;
@@ -357,7 +387,7 @@
 [data-vora-client] .vora-input {
     background: var(--vora-bg-surface);
     border: 1px solid var(--vora-border-subtle);
-    border-radius: var(--vora-radius-md);
+    border-radius: var(--vora-shape-field);
     color: var(--vora-text-primary);
     padding: 10px 12px;
     font-size: 14px;
@@ -531,6 +561,193 @@
 [data-vora-client] .vora-icon-button:not(:disabled):hover,
 [data-vora-client] .vora-icon-button:focus-visible {
     background: var(--vora-accent-soft);
+}
+
+@layer components {
+    .vora-button,
+    .vora-chip,
+    .vora-icon-button-round,
+    .vora-icon-button-square {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .vora-button, .vora-icon-button-round, .vora-icon-button-square { gap: 8px; }
+    .vora-chip { gap: 6px; border-radius: var(--vora-shape-chip); white-space: nowrap; }
+    .vora-icon-button-round { border-radius: var(--vora-shape-icon-button); }
+    .vora-icon-button-square { border-radius: var(--vora-shape-button); }
+
+    :is(.vora-button, .vora-chip, .vora-icon-button-round, .vora-icon-button-square):is(:disabled, [aria-disabled="true"]) {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-lg { padding: 14px 30px; font-size: 15px; }
+:is([data-vora-client], [data-vora-admin]) .vora-button-sm { padding: 8px 16px; }
+:is([data-vora-client], [data-vora-admin]) .vora-button-xs { padding: 6px 12px; font-size: 12px; font-weight: 600; }
+
+@layer components {
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-lg { padding: 7px 16px; font-size: 14px; font-weight: 500; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-md { padding: 6px 12px; font-size: 12px; font-weight: 600; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-sm { padding: 4px 12px; font-size: 12px; font-weight: 500; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-icon { padding: 0; width: 36px; height: 36px; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-tile { padding: 8px 4px; border-radius: var(--vora-shape-button); font-size: 12px; font-weight: 500; }
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-menu-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 10px 16px;
+    border: 0;
+    font-size: 14px;
+    text-align: left;
+    color: var(--vora-text-primary);
+    cursor: pointer;
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-menu-item[data-tone="muted"] { color: var(--vora-text-secondary); }
+:is([data-vora-client], [data-vora-admin]) .vora-menu-item[data-tone="accent"] { color: var(--vora-accent-text); }
+:is([data-vora-client], [data-vora-admin]) .vora-menu-item[data-tone="danger"] { color: var(--vora-danger-text); font-weight: 500; }
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-ghost,
+:is([data-vora-client], [data-vora-admin]) .vora-button-danger,
+:is([data-vora-client], [data-vora-admin]) .vora-button-danger-soft {
+    border: 1px solid transparent;
+    border-radius: var(--vora-shape-button);
+    font-weight: 500;
+    transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
+                color var(--vora-duration-fast) var(--vora-ease-out);
+}
+
+:is([data-vora-client], [data-vora-admin]) :is(.vora-button-ghost, .vora-button-danger, .vora-button-danger-soft):is(.vora-button-md, .vora-button-sm) { font-size: 14px; }
+:is([data-vora-client], [data-vora-admin]) :is(.vora-button-ghost, .vora-button-danger, .vora-button-danger-soft).vora-button-md { padding: 12px 22px; }
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-ghost {
+    background: transparent;
+    color: var(--vora-text-muted);
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-ghost:not(:disabled):hover {
+    background: color-mix(in srgb, var(--vora-text-primary) 6%, transparent);
+    color: var(--vora-text-primary);
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-danger {
+    background: var(--vora-danger-500);
+    border-color: var(--vora-danger-500);
+    color: var(--vora-text-primary);
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-danger:not(:disabled):hover {
+    background: color-mix(in srgb, var(--vora-danger-500) 85%, var(--vora-text-primary));
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-danger-soft {
+    background: var(--vora-danger-soft);
+    color: var(--vora-danger-text);
+}
+
+:is([data-vora-client], [data-vora-admin]) .vora-button-danger-soft:not(:disabled):hover {
+    background: var(--vora-danger-500);
+    color: var(--vora-text-primary);
+}
+
+@layer components {
+    :is([data-vora-client], [data-vora-admin]) .vora-icon-button-raised {
+        background: var(--vora-bg-raised);
+        border: 1px solid var(--vora-border-strong);
+        color: var(--vora-text-primary);
+        box-shadow: var(--vora-shadow-md);
+    }
+
+    :is([data-vora-client], [data-vora-admin]) .vora-icon-button-accent {
+        background: var(--vora-accent-500);
+        border: 1px solid var(--vora-accent-500);
+        color: var(--vora-accent-contrast);
+    }
+
+    :is([data-vora-client], [data-vora-admin]) .vora-icon-button-danger {
+        background: var(--vora-danger-500);
+        border: 1px solid var(--vora-danger-500);
+        color: var(--vora-text-primary);
+    }
+
+    :is([data-vora-client], [data-vora-admin]) .vora-icon-button-glass {
+        background: color-mix(in srgb, var(--vora-bg-canvas) 55%, transparent);
+        border: 1px solid color-mix(in srgb, var(--vora-text-primary) 16%, transparent);
+        color: var(--vora-text-primary);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+}
+
+.vora-switch {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 24px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: var(--vora-radius-pill);
+    background: var(--vora-bg-sunken);
+    cursor: pointer;
+    transition: background-color var(--vora-duration-fast) var(--vora-ease-out);
+}
+
+.vora-switch-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: var(--vora-radius-pill);
+    background: var(--vora-text-primary);
+    transition: transform var(--vora-duration-fast) var(--vora-ease-out);
+}
+
+.vora-switch[aria-checked="true"] { background: var(--vora-accent-500); }
+.vora-switch[aria-checked="true"] .vora-switch-thumb { transform: translateX(20px); background: var(--vora-accent-contrast); }
+
+.vora-tab-list {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    scrollbar-width: none;
+}
+
+.vora-tab-list::-webkit-scrollbar { display: none; }
+
+.vora-tab-list .vora-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 8px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--vora-shape-tab);
+    background: transparent;
+    color: var(--vora-text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
+                color var(--vora-duration-fast) var(--vora-ease-out);
+}
+
+.vora-tab-list[data-size="sm"] .vora-tab { padding: 5px 12px; font-size: 12px; font-weight: 600; }
+
+.vora-tab-list .vora-tab:hover {
+    background: color-mix(in srgb, var(--vora-text-primary) 6%, transparent);
+    color: var(--vora-text-primary);
+}
+
+.vora-tab-list .vora-tab[aria-selected="true"] {
+    background: var(--vora-accent-soft);
+    border-color: var(--vora-accent-soft-hover);
+    color: var(--vora-accent-text);
 }
 
 /* The field carries its own clear button, so the browser's native one would be

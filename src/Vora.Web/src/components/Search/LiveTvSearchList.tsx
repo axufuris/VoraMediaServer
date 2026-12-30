@@ -2,6 +2,9 @@ import type { TaggedLiveTvSearchResult } from '../../api/Discovery/searchService
 import { liveTvChannelPart, liveTvResultKey, liveTvTitle, liveTvWhen } from '../../utils/liveTvSearchLabels';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import type { LiveTvSearchActions } from './useLiveTvSearchActions';
+import Button from '../Client/Primitives/Button';
+import Chip from '../Client/Primitives/Chip';
+import { chipClass } from '../Client/Primitives/controlClasses';
 
 interface LiveTvSearchListProps {
     results: TaggedLiveTvSearchResult[];
@@ -64,24 +67,23 @@ function LiveTvSearchRow({ result, actions, showServerLabels }: { result: Tagged
 
             <div className="flex shrink-0 items-center gap-2" onClick={e => e.stopPropagation()}>
                 {result.isLive ? (
-                    <button type="button" className="vora-button-primary vora-focus-fill cursor-pointer" onClick={() => actions.play(result)}>Play</button>
+                    <Button variant="primary" type="button" onClick={() => actions.play(result)}>Play</Button>
                 ) : (
                     <>
                         {canRemind && (
-                            <button
+                            <Chip size="lg"
                                 type="button"
-                                className="vora-pill vora-focus-fill inline-flex cursor-pointer items-center rounded-full px-4 py-2 text-sm font-semibold"
-                                data-active={reminded ? 'true' : undefined}
+                                selected={reminded}
                                 aria-pressed={reminded}
                                 onClick={() => { void actions.toggleReminder(result); }}
                             >
                                 {reminded ? 'Reminder set' : 'Remind me'}
-                            </button>
+                            </Chip>
                         )}
                         {scheduled ? (
-                            <span className="vora-pill inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold" data-active="true">Recording</span>
+                            <span className={chipClass('lg')} data-active="true">Recording</span>
                         ) : actions.canRecord(result) ? (
-                            <button type="button" className="vora-button-secondary vora-focus-fill cursor-pointer" onClick={() => actions.open(result)}>Record</button>
+                            <Button variant="secondary" type="button" onClick={() => actions.open(result)}>Record</Button>
                         ) : null}
                     </>
                 )}

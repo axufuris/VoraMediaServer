@@ -4,6 +4,8 @@ import type { NavItem } from '../MainLayout';
 import { renderNavIcon, renderNavIconOrDefault } from './navIcons';
 import { dropIndex } from '../../utils/navOrder';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/useTouchReorder';
+import IconButton from '../../components/Client/Primitives/IconButton';
+import Button from '../../components/Client/Primitives/Button';
 
 interface MainLayoutSidebarProps {
     navItems: NavItem[];
@@ -109,7 +111,7 @@ export default function MainLayoutSidebar({
                 {!isEditingNav && (
                     <div className={`flex items-center gap-1 ${folded ? 'md:flex-col' : ''}`}>
                         {pin && (
-                            <button
+                            <IconButton shape="square"
                                 type="button"
                                 onClick={() => {
                                     setPeek({ hovered: false, focused: false });
@@ -118,7 +120,7 @@ export default function MainLayoutSidebar({
                                 aria-label="Pin sidebar"
                                 aria-pressed={pin.pinned}
                                 title={pin.pinned ? 'Unpin the sidebar so it folds away on its own' : 'Pin the sidebar so it stays as it is'}
-                                className="vora-icon-button flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md max-md:hidden focus-visible:bg-[var(--vora-accent-500)]! focus-visible:text-[var(--vora-accent-contrast)]! focus-visible:outline-none!"
+                                className="h-8 w-8 shrink-0 max-md:hidden"
                                 style={{
                                     color: pin.pinned ? 'var(--vora-accent-text)' : 'var(--vora-text-muted)',
                                     background: pin.pinned ? 'var(--vora-accent-soft)' : undefined,
@@ -128,16 +130,16 @@ export default function MainLayoutSidebar({
                                     <path d="M12 17v5" />
                                     <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
                                 </svg>
-                            </button>
+                            </IconButton>
                         )}
                         {!autoCollapse && (
-                            <button
+                            <IconButton shape="square"
                                 type="button"
                                 onClick={onToggleCollapsed}
                                 aria-label={folded ? 'Expand sidebar' : 'Collapse sidebar'}
                                 aria-expanded={!folded}
                                 title={folded ? 'Expand sidebar' : 'Collapse sidebar'}
-                                className="vora-icon-button flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md max-md:hidden"
+                                className="h-8 w-8 shrink-0 max-md:hidden"
                                 style={{ color: 'var(--vora-text-muted)' }}
                             >
                                 <svg className={`h-5 w-5 transition-transform ${folded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
@@ -146,7 +148,7 @@ export default function MainLayoutSidebar({
                                     <line x1="13" y1="12" x2="21" y2="12" />
                                     <line x1="10" y1="18" x2="21" y2="18" />
                                 </svg>
-                            </button>
+                            </IconButton>
                         )}
                     </div>
                 )}
@@ -277,14 +279,14 @@ export default function MainLayoutSidebar({
                                         />
                                     )}
                                     <div className="flex items-center gap-2">
-                                        <button
+                                        <IconButton shape="square"
                                             type="button"
                                             ref={node => { if (node) handles.current.set(key, node); else handles.current.delete(key); }}
                                             onKeyDown={e => moveWithKeyboard(e, item, index)}
                                             {...touch.handleProps(index)}
                                             aria-label={`Move ${item.title}. Use the up and down arrow keys.`}
                                             title="Drag to reorder"
-                                            className="vora-icon-button cursor-grab touch-none rounded p-0.5"
+                                            className="touch-none p-0.5"
                                             style={{ color: 'var(--vora-text-disabled)' }}
                                         >
                                             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -292,7 +294,7 @@ export default function MainLayoutSidebar({
                                                 <circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" />
                                                 <circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
                                             </svg>
-                                        </button>
+                                        </IconButton>
                                         <div className="flex w-4 shrink-0 justify-center" style={{ color: item.isPinned ? 'var(--vora-text-secondary)' : 'var(--vora-text-disabled)' }}>
                                             {icon}
                                         </div>
@@ -303,10 +305,10 @@ export default function MainLayoutSidebar({
                                             {item.serverName && <span className="truncate text-[10px]" title={item.serverName} style={{ color: 'var(--vora-text-disabled)' }}>{item.serverName}</span>}
                                         </div>
                                     </div>
-                                    <button
+                                    <IconButton shape="square"
                                         type="button"
                                         onClick={() => onTogglePin(item.id, item.serverId)}
-                                        className="vora-icon-button cursor-pointer rounded p-1.5 transition-colors"
+                                        className="p-1.5"
                                         title={item.isPinned ? 'Unpin' : 'Pin'}
                                         style={{
                                             color: item.isPinned ? 'var(--vora-accent-text)' : 'var(--vora-text-disabled)',
@@ -314,19 +316,19 @@ export default function MainLayoutSidebar({
                                         }}
                                     >
                                         <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z" /></svg>
-                                    </button>
+                                    </IconButton>
                                 </div>
                             );
                         })}
                     </div>
                     <div className="p-4" style={{ borderTop: '1px solid var(--vora-border-subtle)', background: 'var(--vora-bg-sunken)' }}>
-                        <button
+                        <Button variant="primary"
                             type="button"
                             onClick={() => onToggleEditNav(false)}
-                            className="vora-button-primary w-full cursor-pointer"
+                            className="w-full"
                         >
                             Done
-                        </button>
+                        </Button>
                     </div>
                 </div>
             )}

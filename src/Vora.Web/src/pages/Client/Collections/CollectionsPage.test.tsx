@@ -60,7 +60,7 @@ const renderPage = (items: SidebarItems | null, url = '/') => render(
     </DialogProvider>,
 );
 
-const tabNames = () => within(screen.getByRole('navigation')).getAllByRole('button').map(button => button.textContent);
+const tabNames = () => within(screen.getByRole('navigation')).getAllByRole('tab').map(button => button.textContent);
 
 const pinnedEverywhere = sidebar([
     libraryEntry('movies', 'Movies', true),
@@ -92,7 +92,7 @@ describe('CollectionsPage library tabs', () => {
             musicEntry(true),
         ]));
 
-        await screen.findByRole('button', { name: 'Family' });
+        await screen.findByRole('tab', { name: 'Family' });
 
         expect(tabNames()).toEqual(['Global', 'Movies', 'Shows', 'Family', 'Test Movies']);
     });
@@ -101,7 +101,7 @@ describe('CollectionsPage library tabs', () => {
         mocks.getLibraries.mockResolvedValue([...libraries, library('family', 'Family', 'Movie')]);
         renderPage(sidebar([libraryEntry('shows', 'Shows', true), musicEntry(true)]));
 
-        await screen.findByRole('button', { name: 'Family' });
+        await screen.findByRole('tab', { name: 'Family' });
 
         expect(tabNames()).toEqual(['Global', 'Shows', 'Family', 'Movies', 'Test Movies']);
     });
@@ -113,7 +113,7 @@ describe('CollectionsPage library tabs', () => {
             musicEntry(true),
         ]));
 
-        await screen.findByRole('button', { name: 'Movies' });
+        await screen.findByRole('tab', { name: 'Movies' });
 
         expect(tabNames()).toEqual(['Global', 'Movies', 'Shows']);
     });
@@ -135,7 +135,7 @@ describe('CollectionsPage library tabs', () => {
         await Promise.resolve();
 
         expect(mocks.getLibraryCollections).not.toHaveBeenCalled();
-        expect(screen.queryByRole('button', { name: 'Movies' })).toBeNull();
+        expect(screen.queryByRole('tab', { name: 'Movies' })).toBeNull();
 
         view.rerender(
             <DialogProvider>
@@ -152,7 +152,7 @@ describe('CollectionsPage library tabs', () => {
     it('shows every library but music outside the client layout', async () => {
         renderPage(null);
 
-        await screen.findByRole('button', { name: 'Movies' });
+        await screen.findByRole('tab', { name: 'Movies' });
 
         expect(tabNames()).toEqual(['Global', 'Movies', 'Test Movies', 'Shows']);
     });
@@ -162,7 +162,7 @@ describe('CollectionsPage music libraries', () => {
     it('gives music libraries no tab while Music is pinned', async () => {
         renderPage(pinnedEverywhere);
 
-        await screen.findByRole('button', { name: 'Movies' });
+        await screen.findByRole('tab', { name: 'Movies' });
 
         expect(tabNames()).toEqual(['Global', 'Movies', 'Test Movies', 'Shows']);
     });
@@ -181,7 +181,7 @@ describe('CollectionsPage creating a collection', () => {
         localStorage.setItem(StorageKeys.isServerAdmin, 'true');
         mocks.createCollection.mockResolvedValue('new-collection');
         renderPage(pinnedEverywhere, '/?tab=movies');
-        await screen.findByRole('button', { name: 'Movies' });
+        await screen.findByRole('tab', { name: 'Movies' });
 
         fireEvent.click(screen.getByRole('button', { name: 'Create collection' }));
         const dialog = await screen.findByRole('dialog');

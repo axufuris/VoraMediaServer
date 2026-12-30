@@ -3,6 +3,7 @@ import type { AudioPassthrough, DesktopSettings, HardwareDecoding } from '../../
 import { updateDesktopSettings } from '../../../desktop/desktopPlayback';
 import { useDesktopPlayback } from '../../../desktop/useDesktopPlayback';
 import { useDialog } from '../../../dialogs';
+import Button from '../../../components/Client/Primitives/Button';
 
 const PASSTHROUGH_CHOICES: ReadonlyArray<{ value: AudioPassthrough; label: string }> = [
     { value: 'off', label: 'Off' },
@@ -101,7 +102,7 @@ export default function DesktopPlayerSection() {
                 </div>
                 <div>
                     <span className={labelClass} style={{ color: 'var(--vora-text-muted)' }}>Advanced</span>
-                    <button type="button" onClick={openAdvanced} className="vora-button-secondary cursor-pointer">Open mpv settings folder</button>
+                    <Button variant="secondary" type="button" onClick={openAdvanced}>Open mpv settings folder</Button>
                     <p className={hintClass} style={{ color: 'var(--vora-text-muted)' }}>An mpv.conf there is read after Vora's own settings.</p>
                 </div>
             </div>
@@ -119,9 +120,9 @@ export default function DesktopPlayerSection() {
                 </div>
             )}
             <div className="mt-5 flex justify-end">
-                <button type="button" onClick={save} disabled={saving || !form} className="vora-button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
+                <Button variant="primary" type="button" onClick={save} disabled={saving || !form}>
                     {saving ? 'Saving…' : 'Save desktop player'}
-                </button>
+                </Button>
             </div>
         </section>
     );

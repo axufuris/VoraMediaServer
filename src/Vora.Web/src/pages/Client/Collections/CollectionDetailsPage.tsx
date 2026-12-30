@@ -14,6 +14,8 @@ import { useDialog } from '../../../dialogs';
 import CinematicBackdrop from '../../../components/Client/Primitives/CinematicBackdrop';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { mediaMenuTarget } from '../../../components/Media/ItemMenu/mediaItemMenu';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import Button from '../../../components/Client/Primitives/Button';
 
 const SORT_LABELS: Record<CollectionSortOrder, string> = {
     Chronological: 'Chronological (Timeline)',
@@ -228,38 +230,37 @@ export default function CollectionDetailsPage() {
 
                             {isAdmin && (
                                 <div className="flex gap-2">
-                                    <button
+                                    <IconButton surface="raised"
                                         onClick={() => setIsEditModalOpen(true)}
-                                        className="p-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-accent-hover)] rounded-full text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] transition-colors shadow-[var(--vora-shadow-lg)] cursor-pointer"
+                                        className="p-2 text-[var(--vora-text-muted)]"
                                         title="Edit Metadata"
                                     >
                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                    </button>
+                                    </IconButton>
 
-                                    <button
+                                    <IconButton surface="raised"
                                         onClick={() => setIsCloneChoiceOpen(true)}
-                                        className="p-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-accent-hover)] rounded-full text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] transition-colors shadow-[var(--vora-shadow-lg)] cursor-pointer"
+                                        className="p-2 text-[var(--vora-text-muted)]"
                                         title="Clone Collection"
                                         aria-label="Clone Collection"
                                     >
                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                                    </button>
+                                    </IconButton>
 
                                     {isAdmin && collection.defaultSort === 'Chronological' && (
-                                        <button
+                                        <IconButton surface="raised"
                                             onClick={() => setIsReorderModalOpen(true)}
-                                            className="p-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-accent-hover)] rounded-full text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] transition-colors shadow-[var(--vora-shadow-lg)] cursor-pointer"
+                                            className="p-2 text-[var(--vora-text-muted)]"
                                             title="Manual Sort Order"
                                         >
                                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" /></svg>
-                                        </button>
+                                        </IconButton>
                                     )}
 
                                     {collection.sortProviderId && (
-                                        <button
+                                        <Button variant="secondary" size="sm"
                                             onClick={handleSyncTimeline}
                                             disabled={isSyncing}
-                                            className="px-4 py-2 bg-[var(--vora-info-500)] hover:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-text-primary))] disabled:opacity-50 rounded-full text-sm font-bold text-[var(--vora-text-primary)] transition-colors shadow-[var(--vora-shadow-lg)] flex items-center gap-2 cursor-pointer"
                                         >
                                             {isSyncing ? (
                                                 <span className="animate-pulse">Syncing...</span>
@@ -269,7 +270,7 @@ export default function CollectionDetailsPage() {
                                                     Sync Timeline
                                                 </>
                                             )}
-                                        </button>
+                                        </Button>
                                     )}
                                 </div>
                             )}
@@ -294,7 +295,7 @@ export default function CollectionDetailsPage() {
                                     id="collection-sort"
                                     value={sort ?? collection.defaultSort}
                                     onChange={e => handleSortChange(e.target.value as CollectionSortOrder)}
-                                    className="cursor-pointer rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] p-2 text-sm text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                    className="cursor-pointer rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] p-2 text-sm text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                                 >
                                     {getSortOptions(collection.defaultSort, !!collection.sortProviderId || collection.defaultSort === 'Chronological').map(option => (
                                         <option key={option} value={option}>{SORT_LABELS[option]}</option>

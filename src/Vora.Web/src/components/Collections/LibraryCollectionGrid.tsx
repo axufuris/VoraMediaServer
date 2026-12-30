@@ -8,6 +8,7 @@ import MediaCard from '../Client/Primitives/MediaCard';
 import MediaGrid from '../Client/Primitives/MediaGrid';
 import { menuAction, type MenuEntry, type MenuPoint } from '../Client/Primitives/menuEntries';
 import { CornerChip } from '../Client/Primitives/WatchedBadge';
+import Chip from '../Client/Primitives/Chip';
 
 const HIDDEN_LABEL: Record<CollectionHiddenReason, string> = {
     Empty: 'Empty',
@@ -68,16 +69,15 @@ export default function LibraryCollectionGrid({ collections, isAdmin, serverId, 
             {isAdmin && hiddenCount > 0 && (
                 <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
                     <span className="text-xs text-[var(--vora-text-muted)]">Marked collections are hidden from viewers.</span>
-                    <button
+                    <Chip size="sm"
                         type="button"
                         role="switch"
                         aria-checked={showHidden}
-                        data-active={showHidden}
+                        selected={showHidden}
                         onClick={() => setShowHidden(v => !v)}
-                        className="vora-pill cursor-pointer rounded-full px-3 py-1 text-xs font-medium"
                     >
                         {showHidden ? 'Hide hidden' : `Show hidden (${hiddenCount})`}
-                    </button>
+                    </Chip>
                 </div>
             )}
             {shown.length === 0 ? empty : (

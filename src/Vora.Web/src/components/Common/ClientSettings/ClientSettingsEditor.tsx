@@ -10,6 +10,7 @@ import {
 import LibrarySortFields from './LibrarySortFields';
 import PlaybackBehaviourFields from './PlaybackBehaviourFields';
 import TrackPreferenceFields from './TrackPreferenceFields';
+import Button from '../../Client/Primitives/Button';
 
 interface ClientSettingsEditorProps {
     settings: ClientSettingsVM;
@@ -72,9 +73,9 @@ export default function ClientSettingsEditor({ settings, onSave, onSaved, saveLa
                 <LibrarySortFields form={form.sort} onChange={patch => change('sort', patch)} />
             </Group>
             <div className="flex justify-end">
-                <button type="button" onClick={save} disabled={saving || !dirty} className="vora-button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
+                <Button variant="primary" type="button" onClick={save} disabled={saving || !dirty}>
                     {saving ? 'Saving…' : saveLabel}
-                </button>
+                </Button>
             </div>
         </div>
     );

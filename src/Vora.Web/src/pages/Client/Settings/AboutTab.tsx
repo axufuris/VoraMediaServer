@@ -1,5 +1,6 @@
 import { StorageKeys } from '../../../utils/storageKeys';
 import { useDesktopPlayback } from '../../../desktop/useDesktopPlayback';
+import { chipClass } from '../../../components/Client/Primitives/controlClasses';
 
 const COMMUNITY_LINKS = [
     { label: 'Discord', url: 'https://discord.gg/X8UsBptTGB' },
@@ -37,7 +38,7 @@ export default function AboutTab() {
                 <p className="m-0 mb-4 text-sm" style={{ color: 'var(--vora-text-muted)' }}>Get help, report bugs, suggest features and see what's coming next.</p>
                 <div className="flex flex-wrap gap-2">
                     {COMMUNITY_LINKS.map(link => (
-                        <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="vora-pill rounded-full px-4 py-1.5 text-sm font-medium no-underline">
+                        <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className={chipClass('lg')}>
                             {link.label}
                         </a>
                     ))}

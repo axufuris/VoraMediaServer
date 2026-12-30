@@ -177,6 +177,7 @@ See `Vora.Web/src/theme/types.ts` for the authoritative shape — these doc tabl
 - **colors** — surfaces (`bgCanvas`, `bgSurface`, `bgRaised`, `bgSunken`, `bgOverlay`), borders (`borderSubtle`, `borderStrong`, `borderFocus`), text (`textPrimary`, `textSecondary`, `textMuted`, `textDisabled`, `textInverse`), accent (`accent500`, `accentHover`, `accentActive`, `accentSoft`, `accentSoftHover`, `accentText`, `accentContrast`), semantic (`success500`/`successSoft`/`successText`, same for `warning`/`danger`/`info`).
 - **typography** — `fontSans`, `fontMono` (CSS font-family stacks).
 - **radii** — `sm`, `md`, `lg`, `xl`, `pill`.
+- **shapes** (CSS only, derived from the radii) — `--vora-shape-button`, `-icon-button`, `-chip`, `-tab`, `-field`, `-card`, `-panel`, `-dialog`. A component reads its own shape, never a radius step. Tabs are pills on every client.
 - **shadows** — `sm`, `md`, `lg`, `overlay` (CSS box-shadow strings; native consumers translate at the use site).
 - **motion** — `durationFast`, `durationMed`, `easeOut` (the cubic-bezier).
 - **layout** — `topbarHeight`, `sidebarWidth`, `sidebarRailWidth` (web-shell dimensions; ignore on TV).

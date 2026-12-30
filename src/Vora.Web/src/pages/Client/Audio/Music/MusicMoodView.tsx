@@ -4,11 +4,12 @@ import { ShuffleIcon } from '../../../../components/Client/Primitives/ActionIcon
 import BrowseTile from './BrowseTile';
 import MusicTrackRow from './MusicTrackRow';
 import ListPlayButton from '../../../../components/Music/ListPlayButton';
-import ListStickyBar, { LIST_BAR_BUTTON } from '../../../../components/Music/ListStickyBar';
+import ListStickyBar from '../../../../components/Music/ListStickyBar';
 import { useScrolledPast } from '../../../../hooks/useScrolledPast';
 import type { MusicResumePoint } from '../../../../hooks/useMusicResumePoint';
 import { useNowPlaying, useScrollToPlaying } from '../../../../hooks/useNowPlaying';
 import { useLoadMoreOnScroll } from '../../../../hooks/useLoadMoreOnScroll';
+import Button from '../../../../components/Client/Primitives/Button';
 
 const MOOD_PAGE_SIZE = 100;
 const MOOD_SHUFFLE_SIZE = 100;
@@ -116,7 +117,7 @@ export default function MusicMoodView({
     return (
         <div data-music-list="">
             <ListStickyBar visible={headerGone && tracks.length > 0} title={page.name}>
-                <ListPlayButton source={source} resume={resume} onPlay={playFromStart} onResume={onResume} className={LIST_BAR_BUTTON} />
+                <ListPlayButton source={source} resume={resume} onPlay={playFromStart} onResume={onResume} compact />
             </ListStickyBar>
             <div ref={headerRef} className="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-6 mb-8 pb-6 border-b border-[var(--vora-border-subtle)] text-center sm:text-left">
                 <BrowseTile name={page.name} artworkUrl={page.tracks[0]?.albumArtworkUrl} className="shrink-0 !w-32 sm:!w-40" />
@@ -131,16 +132,14 @@ export default function MusicMoodView({
                                 resume={resume}
                                 onPlay={playFromStart}
                                 onResume={onResume}
-                                className="text-sm px-4 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded transition-colors cursor-pointer flex items-center gap-2"
                             />
-                            <button
+                            <Button variant="secondary" size="sm"
                                 type="button"
                                 onClick={shuffle}
-                                className="text-sm px-4 py-2 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer flex items-center gap-2"
                             >
                                 <ShuffleIcon size={16} />
                                 Shuffle
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </div>
@@ -169,14 +168,13 @@ export default function MusicMoodView({
 
             {hasMore && (
                 <div ref={loadMoreOnScroll} className="mt-6 flex justify-center">
-                    <button
+                    <Button variant="secondary" size="sm"
                         type="button"
                         onClick={loadMore}
                         disabled={isLoadingMore}
-                        className="text-sm px-4 py-2 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
                     >
                         {isLoadingMore ? 'Loading…' : `Show more (${(page.totalCount - tracks.length).toLocaleString()} left)`}
-                    </button>
+                    </Button>
                 </div>
             )}
         </div>

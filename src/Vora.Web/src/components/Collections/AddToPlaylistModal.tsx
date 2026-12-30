@@ -4,6 +4,7 @@ import { playlistService, type PlaylistSummaryVM } from '../../api/Collections/p
 import type { PlaylistMediaType } from '../../api/Music/smartPlaylistService';
 import { useDialog } from '../../dialogs';
 import { Modal, ModalHeader } from '../Common/Modal';
+import Button from '../Client/Primitives/Button';
 
 // Which playlists can take the item. A song goes in a music or mixed playlist,
 // a film or episode in anything but a music one; offering the rest only lets
@@ -128,15 +129,15 @@ export default function AddToPlaylistModal({
                     onChange={e => setNewName(e.target.value)}
                     placeholder="New playlist name"
                     aria-label="New playlist name"
-                    className="min-w-0 flex-1 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] px-3 py-2 text-sm text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                    className="min-w-0 flex-1 rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] px-3 py-2 text-sm text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                 />
-                <button
+                <Button variant="primary" size="sm"
                     type="submit"
                     disabled={!newName.trim() || creating}
-                    className="vora-button-primary shrink-0 cursor-pointer rounded-md px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                    className="shrink-0"
                 >
                     {creating ? 'Creating…' : 'Create'}
-                </button>
+                </Button>
             </form>
 
             {loading ? (

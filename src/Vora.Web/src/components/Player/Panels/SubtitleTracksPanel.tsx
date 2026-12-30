@@ -3,6 +3,8 @@ import type { MediaItem, MediaPart } from '../../../api/Media/mediaService';
 import { isImageSubtitleCodec, isNoSubtitle, NoSubtitle } from '../../../utils/subtitleKind';
 import FindSubtitlesPanel from './FindSubtitlesPanel';
 import { languageName } from '../../../utils/trackLabels';
+import IconButton from '../../Client/Primitives/IconButton';
+import Button from '../../Client/Primitives/Button';
 
 type SubtitleTrackType = NonNullable<MediaPart['subtitleTracks']>[number];
 
@@ -91,14 +93,14 @@ export default function SubtitleTracksPanel({
                     <h2 className="m-0 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>
                         {isFindingSubtitles ? 'Find subtitles' : 'Subtitles'}
                     </h2>
-                    <button
+                    <IconButton
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        className="vora-icon-button vora-focus-fill inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)] transition-colors"
+                        className="h-8 w-8 text-[var(--vora-text-muted)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                    </button>
+                    </IconButton>
                 </div>
 
                 {isFindingSubtitles ? (
@@ -136,16 +138,16 @@ export default function SubtitleTracksPanel({
                         </div>
 
                         {canFindSubtitles && (
-                            <button
+                            <Button variant="ghost" size="xs"
                                 type="button"
                                 onClick={() => setIsFindingSubtitles(true)}
-                                className="vora-focus-fill -mx-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-xs font-semibold text-[var(--vora-accent-text)] transition-colors"
+                                className="-mx-2 text-[var(--vora-accent-text)]!"
                             >
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                                 </svg>
                                 Find subtitles online
-                            </button>
+                            </Button>
                         )}
                     </div>
                 ) : (

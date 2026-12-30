@@ -3,6 +3,7 @@ import type { DeviceSettingsVM } from '../../../api/Users/profileService';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
 import DeviceSettingsFields from './DeviceSettingsFields';
+import Button from '../../Client/Primitives/Button';
 
 interface DeviceSettingsEditorProps {
     settings: DeviceSettingsVM;
@@ -38,10 +39,10 @@ export default function DeviceSettingsEditor({ settings, onSave, saveLabel, onCa
         <div className="space-y-5">
             <DeviceSettingsFields settings={form} onChange={change} />
             <div className="flex justify-end gap-2">
-                {onCancel && <button type="button" onClick={onCancel} disabled={saving} className="vora-button-secondary cursor-pointer">Cancel</button>}
-                <button type="button" onClick={save} disabled={saving || !dirty} className="vora-button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
+                {onCancel && <Button variant="secondary" type="button" onClick={onCancel} disabled={saving}>Cancel</Button>}
+                <Button variant="primary" type="button" onClick={save} disabled={saving || !dirty}>
                     {saving ? 'Saving…' : saveLabel}
-                </button>
+                </Button>
             </div>
         </div>
     );

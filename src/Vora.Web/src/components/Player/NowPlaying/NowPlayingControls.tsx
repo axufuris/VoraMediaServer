@@ -2,6 +2,8 @@ import type { ReactNode, Ref } from 'react';
 import { formatPlaybackTime } from '../../../utils/playbackTime';
 import { currentPlayerKeySteps } from '../../../utils/playerKeys';
 import { useHeldSeek } from '../Controls/useHeldSeek';
+import IconButton from '../../Client/Primitives/IconButton';
+import Chip from '../../Client/Primitives/Chip';
 
 interface NowPlayingControlRowProps {
     transport: ReactNode;
@@ -33,7 +35,7 @@ interface NowPlayingPillProps {
 
 export function NowPlayingPill({ label, icon, active, onClick, title, controls, expanded, opensDialog = false, disabled, iconOnlyOnPhone = false }: NowPlayingPillProps) {
     return (
-        <button
+        <Chip
             type="button"
             onClick={onClick}
             title={title ?? label}
@@ -42,12 +44,12 @@ export function NowPlayingPill({ label, icon, active, onClick, title, controls, 
             aria-controls={controls}
             aria-haspopup={opensDialog ? 'dialog' : undefined}
             disabled={disabled}
-            data-active={active}
-            className={`vora-pill vora-focus-fill inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium disabled:cursor-default disabled:opacity-80 max-md:shrink-0 max-md:whitespace-nowrap${iconOnlyOnPhone ? ' max-md:w-9 max-md:justify-center max-md:px-0' : ''}`}
+            size="lg" selected={active}
+            className={`h-9 px-3.5! max-md:shrink-0${iconOnlyOnPhone ? ' max-md:w-9 max-md:px-0!' : ''}`}
         >
             {icon}
             {iconOnlyOnPhone ? <span className="max-md:sr-only">{label}</span> : label}
-        </button>
+        </Chip>
     );
 }
 
@@ -79,7 +81,7 @@ export function NowPlayingSplitPill({ label, icon, active, onClick, title, menuL
                 {label}
             </button>
             <span className="vora-split-pill-divider" aria-hidden="true" />
-            <button
+            <IconButton shape="square"
                 ref={menuRef}
                 type="button"
                 onClick={onMenu}
@@ -88,10 +90,10 @@ export function NowPlayingSplitPill({ label, icon, active, onClick, title, menuL
                 aria-haspopup="dialog"
                 aria-expanded={menuOpen}
                 aria-controls={menuControls}
-                className="inline-flex w-8 cursor-pointer items-center justify-center rounded-r-full pr-0.5"
+                className="w-8 pr-0.5"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15" /></svg>
-            </button>
+            </IconButton>
         </div>
     );
 }
@@ -108,17 +110,17 @@ interface NowPlayingIconButtonProps {
 
 export function NowPlayingIconButton({ label, onClick, children, active = false, pressed, disabled, emphasis = 'secondary' }: NowPlayingIconButtonProps) {
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             title={label}
             aria-label={label}
             aria-pressed={pressed}
             disabled={disabled}
-            className={`vora-icon-button vora-focus-fill inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full disabled:cursor-default disabled:opacity-30 ${active ? 'text-[var(--vora-accent-text)]' : emphasis === 'primary' ? 'text-[var(--vora-text-primary)]' : 'text-[var(--vora-text-muted)]'}`}
+            className={`h-10 w-10 disabled:opacity-30! ${active ? 'text-[var(--vora-accent-text)]' : emphasis === 'primary' ? 'text-[var(--vora-text-primary)]' : 'text-[var(--vora-text-muted)]'}`}
         >
             {children}
-        </button>
+        </IconButton>
     );
 }
 
@@ -233,15 +235,15 @@ export function NowPlayingSkipButton({ seconds, direction, onClick }: NowPlaying
     const label = direction === 'back' ? `Back ${seconds} seconds` : `Forward ${seconds} seconds`;
 
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             title={label}
             aria-label={label}
-            className="vora-icon-button vora-focus-fill relative inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-primary)]"
+            className="relative h-12 w-12 text-[var(--vora-text-primary)]"
         >
             <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={path} /></svg>
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] font-bold" style={{ marginTop: 5 }} aria-hidden="true">{seconds}</span>
-        </button>
+        </IconButton>
     );
 }

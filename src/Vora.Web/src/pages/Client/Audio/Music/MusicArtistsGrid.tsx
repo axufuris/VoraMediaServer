@@ -2,6 +2,7 @@ import { type ArtistVM } from '../../../../api/Music/musicService';
 import MediaCard from '../../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../../components/Client/Primitives/MediaGrid';
 import EmptyState from '../../../../components/Client/Primitives/EmptyState';
+import IconButton from '../../../../components/Client/Primitives/IconButton';
 
 interface MusicArtistsGridProps {
     isLoading: boolean;
@@ -47,18 +48,18 @@ export default function MusicArtistsGrid({ isLoading, artists, isServerAdmin, on
                         onClick={() => onOpenArtist(artist)}
                     />
                     {isServerAdmin && (
-                        <button
+                        <IconButton
                             type="button"
                             onClick={() => onEditArtist(artist)}
                             title="Edit artist"
                             aria-label={`Edit ${artist.name}`}
-                            className="vora-icon-button absolute right-0 top-0 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full opacity-0 transition-opacity focus-visible:opacity-100 group-hover/artist:opacity-100"
+                            className="absolute right-0 top-0 h-7 w-7 opacity-0 focus-visible:opacity-100 group-hover/artist:opacity-100"
                             style={{ background: 'var(--vora-bg-raised)', color: 'var(--vora-text-secondary)', boxShadow: 'var(--vora-shadow-md)' }}
                         >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                             </svg>
-                        </button>
+                        </IconButton>
                     )}
                 </div>
             ))}

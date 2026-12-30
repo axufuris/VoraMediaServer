@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import IconButton from '../../Client/Primitives/IconButton';
 
 interface PlayPauseButtonProps {
     isPlaying: boolean;
@@ -50,29 +51,29 @@ export function SkipButton({ seconds, onClick, size = 'lg', direction }: SkipBut
 
     if (size === 'sm') {
         return (
-            <button
+            <IconButton
                 type="button"
                 onClick={onClick}
                 title={title}
                 aria-label={title}
-                className="vora-icon-button vora-focus-fill relative cursor-pointer rounded-full p-1.5 text-[var(--vora-text-secondary)] transition-colors"
+                className="relative p-1.5 text-[var(--vora-text-secondary)]"
             >
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d={path} /></svg>
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[7px] font-bold" style={{ marginTop: 3 }} aria-hidden="true">{seconds}</span>
-            </button>
+            </IconButton>
         );
     }
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             title={title}
             aria-label={title}
-            className="vora-icon-button vora-focus-fill relative cursor-pointer rounded-full p-1.5 text-[var(--vora-text-primary)] transition-colors"
+            className="relative p-1.5 text-[var(--vora-text-primary)]"
         >
             <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d={path} /></svg>
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] font-bold" style={{ marginTop: 4 }}>{seconds}</span>
-        </button>
+        </IconButton>
     );
 }
 
@@ -121,11 +122,11 @@ export function VolumeControl({ value, onChange }: VolumeControlProps) {
     const isMuted = value === 0;
     return (
         <div className="group relative flex items-center gap-2">
-            <button
+            <IconButton
                 type="button"
                 aria-label={isMuted ? 'Unmute' : 'Mute'}
                 onClick={() => onChange(isMuted ? 0.7 : 0)}
-                className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-primary)] transition-colors"
+                className="p-1.5 text-[var(--vora-text-primary)]"
             >
                 {isMuted ? (
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -145,7 +146,7 @@ export function VolumeControl({ value, onChange }: VolumeControlProps) {
                         <path d="M15.54 8.46a5 5 0 010 7.07" />
                     </svg>
                 )}
-            </button>
+            </IconButton>
             <div className="w-0 overflow-hidden transition-all duration-300 ease-in-out group-hover:w-24">
                 <input
                     type="range"
@@ -168,12 +169,12 @@ interface FullscreenButtonProps {
 
 export function FullscreenButton({ onClick }: FullscreenButtonProps) {
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             title="Toggle fullscreen"
             aria-label="Toggle fullscreen"
-            className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-primary)] transition-colors"
+            className="p-1.5 text-[var(--vora-text-primary)]"
         >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3" />
@@ -181,7 +182,7 @@ export function FullscreenButton({ onClick }: FullscreenButtonProps) {
                 <path d="M3 16v3a2 2 0 0 0 2 2h3" />
                 <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
             </svg>
-        </button>
+        </IconButton>
     );
 }
 
@@ -194,13 +195,13 @@ interface SubtitlesButtonProps {
 
 export function SubtitlesButton({ onClick, isActive }: SubtitlesButtonProps) {
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             title="Subtitles"
             aria-label="Subtitles"
             aria-pressed={isActive}
-            className={`vora-icon-button vora-focus-fill relative cursor-pointer rounded-full p-2 transition-colors ${isActive ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
+            className={`relative p-2 ${isActive ? 'text-[var(--vora-accent-500)]' : 'text-[var(--vora-text-primary)]'}`}
         >
             {/* Filled badge with the two Cs punched out, which stays legible at
                 button size where a stroked outline of the same shape muddies.
@@ -209,7 +210,7 @@ export function SubtitlesButton({ onClick, isActive }: SubtitlesButtonProps) {
                 <path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V6c0-1.1-.89-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z" />
             </svg>
             {isActive && <span aria-hidden="true" className="pointer-events-none absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-current" />}
-        </button>
+        </IconButton>
     );
 }
 
@@ -219,17 +220,17 @@ interface MaximizeButtonProps {
 
 export function MaximizeButton({ onClick }: MaximizeButtonProps) {
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             title="Expand player"
             aria-label="Expand player"
-            className="vora-icon-button vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-secondary)] transition-colors"
+            className="p-1.5 text-[var(--vora-text-secondary)]"
         >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="7 14 12 9 17 14" />
             </svg>
-        </button>
+        </IconButton>
     );
 }
 
@@ -250,13 +251,13 @@ export function EpisodeNavButton({ direction, onClick, disabled, title, size = '
     const iconSize = size === 'sm' ? 18 : 22;
     const isPrev = direction === 'previous';
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             disabled={disabled}
             title={title ?? (isPrev ? 'Previous episode' : 'Next episode')}
             aria-label={title ?? (isPrev ? 'Previous episode' : 'Next episode')}
-            className={`vora-icon-button vora-focus-fill flex ${dimension} cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-primary)] transition-all disabled:cursor-not-allowed disabled:opacity-30`}
+            className={`${dimension} text-[var(--vora-text-primary)] disabled:opacity-30!`}
         >
             <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 {isPrev ? (
@@ -271,23 +272,23 @@ export function EpisodeNavButton({ direction, onClick, disabled, title, size = '
                     </>
                 )}
             </svg>
-        </button>
+        </IconButton>
     );
 }
 
 export function CloseButton({ onClick }: CloseButtonProps) {
     return (
-        <button
+        <IconButton
             type="button"
             onClick={onClick}
             title="Close player"
             aria-label="Close player"
-            className="vora-focus-fill cursor-pointer rounded-full p-1.5 text-[var(--vora-text-secondary)] transition-colors hover:text-[var(--vora-danger-text)]"
+            className="p-1.5 text-[var(--vora-text-secondary)] hover:text-[var(--vora-danger-text)]"
         >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
-        </button>
+        </IconButton>
     );
 }

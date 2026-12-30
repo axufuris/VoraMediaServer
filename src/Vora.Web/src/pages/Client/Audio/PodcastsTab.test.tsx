@@ -140,7 +140,7 @@ describe('PodcastsTab new episodes', () => {
         render(<MemoryRouter><PodcastsTab /></MemoryRouter>);
 
         expect(await screen.findByText('Planting garlic')).toBeTruthy();
-        const tabs = ['New Episodes', 'Subscriptions', 'Browse Catalog'].map(label => screen.getByRole('button', { name: label }));
+        const tabs = ['New Episodes', 'Subscriptions', 'Browse Catalog'].map(label => screen.getByRole('tab', { name: label }));
         expect(tabs[0].compareDocumentPosition(tabs[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(tabs[1].compareDocumentPosition(tabs[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });

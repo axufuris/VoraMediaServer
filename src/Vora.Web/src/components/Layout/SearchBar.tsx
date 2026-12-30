@@ -9,6 +9,7 @@ import type { TaggedLiveTvSearchResult } from '../../api/Discovery/searchService
 import { useLiveTvSearchActions } from '../Search/useLiveTvSearchActions';
 import { liveTvResultKey, liveTvSubtitle, liveTvTitle } from '../../utils/liveTvSearchLabels';
 import { secureImageUrl } from '../../utils/secureImageUrl';
+import IconButton from '../Client/Primitives/IconButton';
 
 const NO_LIVE_TV: TaggedLiveTvSearchResult[] = [];
 
@@ -162,16 +163,16 @@ export default function SearchBar() {
                     }}
                 />
                 {query && (
-                    <button
+                    <IconButton
                         type="button"
                         onClick={() => changeQuery('')}
-                        className="absolute right-3 cursor-pointer transition-colors"
+                        aria-label="Clear search" className="absolute right-3"
                         style={{ color: 'var(--vora-text-muted)' }}
                     >
                         <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
-                    </button>
+                    </IconButton>
                 )}
             </div>
 

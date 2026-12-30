@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { serverVault, type VoraServer } from '../../utils/serverVault';
 import { musicService } from '../../api/Music/musicService';
+import Chip from '../Client/Primitives/Chip';
 
 export default function MusicServerSwitcher() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -45,13 +46,12 @@ export default function MusicServerSwitcher() {
             {serversWithMusic.map(s => {
                 const isActive = s.id === activeId;
                 return (
-                    <button
+                    <Chip selected={isActive}
                         key={s.id}
                         onClick={() => navigate(`/server/${s.id}/music`)}
-                        className={`px-3 py-1.5 text-xs font-bold rounded transition-colors cursor-pointer ${isActive ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-raised)]/60 text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-sunken)]'}`}
                     >
                         {s.name}
-                    </button>
+                    </Chip>
                 );
             })}
         </div>

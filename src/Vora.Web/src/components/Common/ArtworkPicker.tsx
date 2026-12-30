@@ -1,5 +1,7 @@
 import { type ReactNode, useRef, useState } from 'react';
 import type { ArtworkResult } from '../../api/Media/artworkService';
+import Button from '../Client/Primitives/Button';
+import IconButton from '../Client/Primitives/IconButton';
 
 interface ArtworkPickerProps {
     artType: 'Poster' | 'Backdrop' | 'Logo';
@@ -89,16 +91,16 @@ export default function ArtworkPicker({
                             value={customUrl}
                             onChange={(e) => setCustomUrl(e.target.value)}
                             placeholder="https://..."
-                            className="w-full p-2 bg-[var(--vora-bg-raised)] rounded border border-[var(--vora-border-subtle)] text-sm outline-none focus:border-[var(--vora-accent-500)] text-[var(--vora-text-primary)]"
+                            className="w-full p-2 bg-[var(--vora-bg-raised)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-sm outline-none focus:border-[var(--vora-accent-500)] text-[var(--vora-text-primary)]"
                         />
                     </div>
-                    <button
+                    <Button variant="secondary" size="sm"
                         type="button"
                         onClick={handleAddUrl}
-                        className="px-4 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] text-sm font-bold rounded mt-6 transition-colors border border-[var(--vora-border-subtle)] cursor-pointer"
+                        className="mt-6"
                     >
                         Add
-                    </button>
+                    </Button>
                 </div>
             </div>
 
@@ -127,13 +129,13 @@ export default function ArtworkPicker({
                                 {art.isUserUploaded && (
                                     <>
                                         <span className="absolute top-2 left-2 bg-[var(--vora-info-500)] text-[10px] px-1.5 py-0.5 rounded font-bold uppercase text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-sm)]">Manual</span>
-                                        <button
+                                        <IconButton shape="square"
                                             onClick={(e) => onDeleteArtwork(e, art.id)}
-                                            className="absolute top-2 right-2 p-1.5 bg-[var(--vora-danger-500)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-text-primary)] rounded opacity-0 group-hover:opacity-100 transition-opacity shadow-[var(--vora-shadow-sm)] cursor-pointer"
+                                            className="absolute top-2 right-2 p-1.5 text-[var(--vora-text-primary)] opacity-0 group-hover:opacity-100"
                                             aria-label="Delete artwork"
                                         >
                                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                        </button>
+                                        </IconButton>
                                     </>
                                 )}
 

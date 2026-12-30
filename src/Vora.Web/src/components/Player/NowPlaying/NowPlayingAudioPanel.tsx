@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { NowPlayingPill } from './NowPlayingControls';
 import { isTextEntryTarget } from '../../../utils/playerKeys';
 import { modalAbovePlayer } from '../../../utils/playerLayer';
+import IconButton from '../../Client/Primitives/IconButton';
 
 const audioIcon = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>;
 
@@ -70,14 +71,14 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
         >
             <div className="mb-4 flex items-center justify-between">
                 <h3 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Audio settings</h3>
-                <button
+                <IconButton
                     type="button"
                     onClick={close}
                     aria-label="Close"
-                    className="vora-icon-button vora-focus-fill inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)] transition-colors"
+                    className="h-7 w-7 text-[var(--vora-text-muted)]"
                 >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                </button>
+                </IconButton>
             </div>
 
             <div ref={bodyRef} className="space-y-4">

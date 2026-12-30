@@ -6,6 +6,7 @@ import { useElementHeight } from '../useElementHeight';
 import { useSleepTimer } from '../../../contexts/useSleepTimer';
 import { SleepTimerChip } from './SleepTimerChip';
 import { modalAbovePlayer } from '../../../utils/playerLayer';
+import IconButton from '../../Client/Primitives/IconButton';
 
 // The player's keys on an audio screen. Space plays and pauses; Shift with
 // Left/Right seeks and Shift with Up/Down changes the volume, because the plain
@@ -146,15 +147,15 @@ export function NowPlayingShell({
                 style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
             >
                 <div className="flex justify-start">
-                    <button
+                    <IconButton
                         type="button"
                         onClick={onMinimize}
                         aria-label="Minimize"
                         title="Minimize (Esc)"
-                        className="vora-icon-button vora-focus-fill inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-secondary)]"
+                        className="h-9 w-9 text-[var(--vora-text-secondary)]"
                     >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
-                    </button>
+                    </IconButton>
                 </div>
                 {onOpenSleepTimer ? (
                     <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} panelId={sleepTimerPanelId} panelOpen={sleepTimerPanelOpen} />
@@ -165,15 +166,15 @@ export function NowPlayingShell({
                 )}
                 <div className="flex items-center justify-end gap-1.5">
                     {headerActions}
-                    <button
+                    <IconButton
                         type="button"
                         onClick={onClose}
                         aria-label="Stop and close player"
                         title="Stop & close player"
-                        className="vora-icon-button vora-focus-fill ml-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-secondary)]"
+                        className="ml-1 h-9 w-9 text-[var(--vora-text-secondary)]"
                     >
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                    </button>
+                    </IconButton>
                 </div>
             </header>
 

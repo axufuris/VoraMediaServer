@@ -5,6 +5,7 @@ import PlaybackBehaviourFields from '../../../components/Common/ClientSettings/P
 import { useDialog } from '../../../dialogs';
 import { StorageKeys } from '../../../utils/storageKeys';
 import LibrarySortSection from './LibrarySortSection';
+import Button from '../../../components/Client/Primitives/Button';
 
 export default function AccountTab({ serverId }: { serverId?: string }) {
     const profileName = localStorage.getItem(StorageKeys.profileName) || 'You';
@@ -93,24 +94,22 @@ function ShowtimesLocationSection({ serverId }: { serverId?: string }) {
                         maxLength={120}
                     />
                     <div className="flex gap-2">
-                        <button
+                        <Button variant="primary"
                             type="button"
                             onClick={handleSave}
                             disabled={saving || !dirty}
-                            className="vora-button-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {saving ? 'Saving…' : 'Save'}
-                        </button>
+                        </Button>
                         {originalValue && (
-                            <button
+                            <Button variant="secondary"
                                 type="button"
                                 onClick={handleClear}
                                 disabled={saving}
-                                className="vora-button-secondary cursor-pointer disabled:opacity-50"
                                 title="Clear and use the server default"
                             >
                                 Clear
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </div>
@@ -169,14 +168,13 @@ function PlaybackPreferencesSection({ serverId }: { serverId?: string }) {
                 <div className="flex flex-col gap-4">
                     <PlaybackBehaviourFields form={form} onChange={update} />
                     <div className="flex justify-end">
-                        <button
+                        <Button variant="primary"
                             type="button"
                             onClick={handleSave}
                             disabled={saving || !dirty}
-                            className="vora-button-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {saving ? 'Saving…' : 'Save'}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             )}

@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react';
+import IconButton from './IconButton';
 
 // A dark, outlined circular X used as the hover "remove" affordance on posters
 // (Continue Watching, collection items, …). Deliberately a dark scrim with
@@ -6,12 +7,12 @@ import type { MouseEvent } from 'react';
 // unwatched-count badge, rather than blending into it. Turns danger-red on hover.
 export default function PosterRemoveButton({ onClick, title = 'Remove' }: { onClick: (e: MouseEvent) => void; title?: string }) {
     return (
-        <button
+        <IconButton
             type="button"
             aria-label={title}
             title={title}
             onClick={(e) => { e.stopPropagation(); onClick(e); }}
-            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all"
+            className="h-8 w-8"
             style={{
                 background: 'color-mix(in srgb, var(--vora-bg-raised) 88%, transparent)',
                 color: 'var(--vora-text-primary)',
@@ -34,6 +35,6 @@ export default function PosterRemoveButton({ onClick, title = 'Remove' }: { onCl
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
-        </button>
+        </IconButton>
     );
 }

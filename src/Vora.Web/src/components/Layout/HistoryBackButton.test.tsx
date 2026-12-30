@@ -101,8 +101,6 @@ describe('HistoryBackButton', () => {
 
         const classes = screen.getByRole('button', { name: 'Back' }).className;
 
-        expect(classes).toContain('focus-visible:bg-[var(--vora-accent-500)]!');
-        expect(classes).toContain('focus-visible:text-[var(--vora-accent-contrast)]!');
-        expect(classes).toContain('focus-visible:outline-none!');
+        expect(classes).toContain('vora-focus-fill');
     });
 });

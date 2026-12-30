@@ -93,7 +93,7 @@ function RuleGroupEditor({ group, path, fields, onAddRule, onAddGroup, onUpdate 
                 <select
                     value={group.match}
                     onChange={e => onUpdate(path, g => ({ ...g, match: e.target.value as SmartPlaylistMatch }))}
-                    className="bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                    className="bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] outline-none cursor-pointer"
                 >
                     <option value="All">All</option>
                     <option value="Any">Any</option>
@@ -160,14 +160,14 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                     const newOps = getOpsForField(newField, fields);
                     onChange(r => ({ ...r, field: newField, operator: newOps[0].value, value: '', secondValue: undefined }));
                 }}
-                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
+                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
             >
                 {fields.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
             <select
                 value={rule.operator}
                 onChange={e => onChange(r => ({ ...r, operator: e.target.value as SmartPlaylistOperator }))}
-                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
+                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
             >
                 {ops.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
@@ -177,7 +177,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                     <select
                         value={rule.value ?? 'true'}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
                     >
                         <option value="true">true</option>
                         <option value="false">false</option>
@@ -188,7 +188,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                         min={1}
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
                         placeholder="days"
                     />
                 ) : kind === 'date' ? (
@@ -196,7 +196,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                         type="date"
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none"
                     />
                 ) : kind === 'int' ? (
                     <>
@@ -204,7 +204,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                             type="number"
                             value={rule.value ?? ''}
                             onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                            className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                            className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
                         />
                         {isBetween && (
                             <>
@@ -213,7 +213,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                                     type="number"
                                     value={rule.secondValue ?? ''}
                                     onChange={e => onChange(r => ({ ...r, secondValue: e.target.value }))}
-                                    className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                                    className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
                                 />
                             </>
                         )}
@@ -223,7 +223,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                         type="text"
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none flex-1 min-w-[120px]"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none flex-1 min-w-[120px]"
                     />
                 )
             )}

@@ -1,9 +1,10 @@
 import { hasVoraPhoneApp, voraAppLink } from '../../utils/voraAppLink';
+import { buttonClass } from '../Client/Primitives/controlClasses';
 
 export function OpenInVoraAppButton({ serverUrl, code }: { serverUrl: string; code: string }) {
     if (!hasVoraPhoneApp()) return null;
     return (
-        <a href={voraAppLink(serverUrl, code)} className="vora-button-secondary block w-full text-center no-underline">
+        <a href={voraAppLink(serverUrl, code)} className={buttonClass('secondary', 'md', 'w-full no-underline')}>
             Open in the Vora app
         </a>
     );

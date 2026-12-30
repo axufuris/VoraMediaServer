@@ -15,7 +15,7 @@ export default function ContinueWatchingSection({ tiles, onChange }: { tiles: Co
                     aria-describedby="playback-continue-watching-tiles-detail"
                     value={tiles}
                     onChange={e => onChange(continueWatchingTilesOf(e.target.value))}
-                    className="w-full cursor-pointer rounded-md p-2.5 text-sm outline-none"
+                    className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none"
                     style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
                 >
                     {CONTINUE_WATCHING_TILES.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}

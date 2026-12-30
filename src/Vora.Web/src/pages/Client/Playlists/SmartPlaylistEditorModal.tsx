@@ -1,6 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useModalEscape } from '../../../hooks/useModalEscape';
-import { useFocusTrap } from '../../../hooks/useModalFocus';
+import { useEffect, useMemo, useState } from 'react';
 import {
     smartPlaylistService,
     emptyDefinition,
@@ -16,6 +14,10 @@ import {
     type SmartPlaylistSummaryVM,
     type PlaylistMediaType
 } from '../../../api/Music/smartPlaylistService';
+import Button from '../../../components/Client/Primitives/Button';
+import CloseButton from '../../../components/Client/Primitives/CloseButton';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import { Modal } from '../../../components/Common/Modal';
 
 interface Props {
     serverId?: string;
@@ -183,9 +185,6 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const cardRef = useRef<HTMLDivElement>(null);
-    useModalEscape(cardRef, true, onClose);
-    useFocusTrap(cardRef, true);
 
     const fields = useMemo(() => getFieldsForType(mediaType), [mediaType]);
     const sortOptions = useMemo(() => SORT_OPTIONS_BY_TYPE[mediaType] ?? SORT_OPTIONS_BY_TYPE.Music, [mediaType]);
@@ -254,15 +253,14 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
     const typeBadgeColor = mediaType === 'Music' ? 'fuchsia' : mediaType === 'Movies' ? 'sky' : 'amber';
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-            <div ref={cardRef} role="dialog" aria-modal="true" aria-label={initialId ? 'Edit Smart Playlist' : 'New Smart Playlist'} className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <Modal isOpen onClose={onClose} label={initialId ? 'Edit Smart Playlist' : 'New Smart Playlist'} size="4xl" cardClassName="max-h-[90vh] overflow-y-auto">
                 <div className="sticky top-0 bg-[var(--vora-bg-raised)] border-b border-[var(--vora-border-subtle)] px-6 py-4 flex items-center justify-between">
                     <h2 className="text-xl font-bold text-[var(--vora-text-primary)] flex items-center gap-2">
                         <span className={`text-${typeBadgeColor}-400`}>⚙</span>
                         {initialId ? 'Edit Smart Playlist' : 'New Smart Playlist'}
                         <span className={`text-xs uppercase tracking-widest font-bold rounded px-2 py-0.5 bg-${typeBadgeColor}-500/20 text-${typeBadgeColor}-300 border border-${typeBadgeColor}-500/30`}>{mediaType}</span>
                     </h2>
-                    <button onClick={onClose} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer text-2xl leading-none">×</button>
+                    <CloseButton onClick={onClose} />
                 </div>
 
                 <div className="p-6 space-y-6">
@@ -278,7 +276,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                                         type="text"
                                         value={name}
                                         onChange={e => setName(e.target.value)}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                                         placeholder={mediaType === 'Music' ? 'e.g. Heavy rotation rock' : mediaType === 'Movies' ? 'e.g. Unwatched sci-fi' : 'e.g. Unwatched comedy episodes'}
                                     />
                                 </div>
@@ -288,7 +286,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                                         type="text"
                                         value={description}
                                         onChange={e => setDescription(e.target.value)}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                                     />
                                 </div>
                             </div>
@@ -311,7 +309,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                                     <select
                                         value={definition.sortBy}
                                         onChange={e => setDefinition(d => ({ ...d, sortBy: e.target.value as SmartPlaylistSortBy }))}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
                                     >
                                         {sortOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                                     </select>
@@ -321,7 +319,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                                     <select
                                         value={definition.sortDirection}
                                         onChange={e => setDefinition(d => ({ ...d, sortDirection: e.target.value as SmartPlaylistSortDirection }))}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
                                         disabled={definition.sortBy === 'Random'}
                                     >
                                         <option value="Asc">Ascending</option>
@@ -336,7 +334,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                                         max={5000}
                                         value={definition.limit ?? ''}
                                         onChange={e => setDefinition(d => ({ ...d, limit: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) }))}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded p-2 text-[var(--vora-text-primary)] outline-none"
+                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
                                         placeholder="(no limit)"
                                     />
                                 </div>
@@ -355,13 +353,12 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                 </div>
 
                 <div className="sticky bottom-0 bg-[var(--vora-bg-raised)] border-t border-[var(--vora-border-subtle)] px-6 py-4 flex justify-end gap-3">
-                    <button onClick={onClose} disabled={saving} className="px-4 py-2 rounded text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)] transition-colors cursor-pointer">Cancel</button>
-                    <button onClick={handleSave} disabled={saving} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors cursor-pointer disabled:opacity-50">
+                    <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>Cancel</Button>
+                    <Button variant="primary" size="sm" onClick={handleSave} disabled={saving}>
                         {saving ? 'Saving…' : initialId ? 'Save changes' : 'Create'}
-                    </button>
+                    </Button>
                 </div>
-            </div>
-        </div>
+        </Modal>
     );
 }
 
@@ -383,7 +380,7 @@ function RuleGroupEditor({ group, path, fields, onAddRule, onAddGroup, onUpdate 
                 <select
                     value={group.match}
                     onChange={e => onUpdate(path, g => ({ ...g, match: e.target.value as SmartPlaylistMatch }))}
-                    className="bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                    className="bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] outline-none cursor-pointer"
                 >
                     <option value="All">All</option>
                     <option value="Any">Any</option>
@@ -403,11 +400,11 @@ function RuleGroupEditor({ group, path, fields, onAddRule, onAddGroup, onUpdate 
 
             {group.groups.map((sub, idx) => (
                 <div key={`g-${idx}`} className="relative">
-                    <button
+                    <IconButton surface="danger"
                         onClick={() => onUpdate(path, g => ({ ...g, groups: g.groups.filter((_, i) => i !== idx) }))}
-                        className="absolute -left-2 top-0 w-5 h-5 rounded-full bg-[var(--vora-danger-500)] hover:opacity-80 text-[var(--vora-text-primary)] text-xs cursor-pointer z-10"
+                        className="absolute -left-2 top-0 z-10 h-5 w-5 text-xs"
                         title="Remove group"
-                    >×</button>
+                    >×</IconButton>
                     <RuleGroupEditor
                         group={sub}
                         path={[...path, idx]}
@@ -420,8 +417,8 @@ function RuleGroupEditor({ group, path, fields, onAddRule, onAddGroup, onUpdate 
             ))}
 
             <div className="flex gap-2 pt-1">
-                <button onClick={() => onAddRule(path)} className="px-3 py-1 text-xs font-bold bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer">+ Rule</button>
-                <button onClick={() => onAddGroup(path)} className="px-3 py-1 text-xs font-bold bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer">+ Group</button>
+                <Button variant="secondary" size="xs" onClick={() => onAddRule(path)}>+ Rule</Button>
+                <Button variant="secondary" size="xs" onClick={() => onAddGroup(path)}>+ Group</Button>
             </div>
         </div>
     );
@@ -449,14 +446,14 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                     const newOps = getOpsForField(newField, fields);
                     onChange(r => ({ ...r, field: newField, operator: newOps[0].value, value: '', secondValue: undefined }));
                 }}
-                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
+                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
             >
                 {fields.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
             <select
                 value={rule.operator}
                 onChange={e => onChange(r => ({ ...r, operator: e.target.value as SmartPlaylistOperator }))}
-                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
+                className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
             >
                 {ops.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
@@ -466,7 +463,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                     <select
                         value={rule.value ?? 'true'}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none cursor-pointer"
                     >
                         <option value="true">true</option>
                         <option value="false">false</option>
@@ -477,7 +474,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                         min={1}
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
                         placeholder="days"
                     />
                 ) : kind === 'date' ? (
@@ -485,7 +482,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                         type="date"
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none"
                     />
                 ) : kind === 'int' ? (
                     <>
@@ -493,7 +490,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                             type="number"
                             value={rule.value ?? ''}
                             onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                            className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                            className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
                         />
                         {isBetween && (
                             <>
@@ -502,7 +499,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                                     type="number"
                                     value={rule.secondValue ?? ''}
                                     onChange={e => onChange(r => ({ ...r, secondValue: e.target.value }))}
-                                    className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
+                                    className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none w-24"
                                 />
                             </>
                         )}
@@ -512,12 +509,12 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                         type="text"
                         value={rule.value ?? ''}
                         onChange={e => onChange(r => ({ ...r, value: e.target.value }))}
-                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none flex-1 min-w-[120px]"
+                        className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-2 py-1 text-[var(--vora-text-primary)] text-sm outline-none flex-1 min-w-[120px]"
                     />
                 )
             )}
 
-            <button onClick={onRemove} className="ml-auto px-2 py-1 text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-soft)] rounded text-sm cursor-pointer" title="Remove rule">×</button>
+            <IconButton shape="square" onClick={onRemove} className="ml-auto h-7 w-7 text-[var(--vora-danger-text)]" title="Remove rule">×</IconButton>
         </div>
     );
 }

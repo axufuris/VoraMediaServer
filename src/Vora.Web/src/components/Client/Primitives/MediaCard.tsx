@@ -10,6 +10,7 @@ import type { MediaMenuTarget } from '../../Media/ItemMenu/mediaItemMenu';
 import { useMediaMenuOpener } from '../../Media/ItemMenu/useMediaMenuTrigger';
 import { useMenuTrigger } from '../../../hooks/useMenuTrigger';
 import type { MenuPoint } from './menuEntries';
+import IconButton from './IconButton';
 
 export type MediaCardShape = 'poster' | 'still' | 'square' | 'circle';
 export type MediaCardSize = 'xs' | 'sm' | 'md' | 'lg' | 'video';
@@ -164,7 +165,7 @@ export default function MediaCard({
                 className={`vora-media-card-art relative isolate overflow-hidden border ${selected ? 'border-[var(--vora-accent-500)]' : 'border-[var(--vora-border-subtle)] group-hover:border-[var(--vora-accent-500)]'}`}
                 style={{
                     aspectRatio: ASPECT[shape],
-                    borderRadius: round ? '50%' : 'var(--vora-radius-md)',
+                    borderRadius: round ? '50%' : 'var(--vora-shape-card)',
                     boxShadow: selected ? '0 0 0 2px var(--vora-accent-500), var(--vora-shadow-md)' : 'var(--vora-shadow-md)',
                     background: 'var(--vora-bg-surface)',
                     transition: 'transform var(--vora-duration-med, 240ms) var(--vora-ease-out), border-color var(--vora-duration-med, 240ms) var(--vora-ease-out)',
@@ -223,12 +224,12 @@ export default function MediaCard({
                 )}
 
                 {onDelete && (
-                    <button
+                    <IconButton shape="square"
                         type="button"
                         onClick={onDelete}
                         title="Delete"
                         aria-label={`Delete ${displayTitle}`}
-                        className="absolute left-2 top-2 z-20 cursor-pointer rounded-md p-1.5 opacity-0 transition-all hover:scale-105 group-hover:opacity-100 group-focus-within:opacity-100"
+                        className="absolute left-2 top-2 z-20 p-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                         style={{ background: 'var(--vora-danger-500)', color: 'var(--vora-text-primary)', border: '1px solid color-mix(in srgb, var(--vora-text-primary) 85%, transparent)', boxShadow: 'var(--vora-shadow-md)' }}
                     >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25}>
@@ -237,7 +238,7 @@ export default function MediaCard({
                             <line x1="10" y1="11" x2="10" y2="17" />
                             <line x1="14" y1="11" x2="14" y2="17" />
                         </svg>
-                    </button>
+                    </IconButton>
                 )}
 
                 {/* Shown only while this card is hovered, or while the button
@@ -247,17 +248,17 @@ export default function MediaCard({
                     `group` around it. */}
                 {onPlay && (
                     <div className="absolute inset-0 z-20 flex items-center justify-center opacity-0 transition-opacity group-hover/card:opacity-100 has-[:focus-visible]:opacity-100">
-                        <button
+                        <IconButton
                             type="button"
                             aria-label={playLabel ?? `Play ${displayTitle}`}
                             title={playLabel ?? `Play ${displayTitle}`}
                             onClick={e => { e.stopPropagation(); onPlay(); }}
                             onKeyDown={e => e.stopPropagation()}
-                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105"
+                            className="h-11 w-11"
                             style={{ background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)', border: 'none', boxShadow: 'var(--vora-shadow-lg)', paddingLeft: 3 }}
                         >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-                        </button>
+                        </IconButton>
                     </div>
                 )}
 

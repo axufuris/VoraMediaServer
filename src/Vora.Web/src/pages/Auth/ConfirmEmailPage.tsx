@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { authService } from '../../api/Auth/authService';
 import AuthLayout from '../../layouts/AuthLayout';
+import Button from '../../components/Client/Primitives/Button';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -48,14 +49,14 @@ export default function ConfirmEmailPage() {
                 <div className="space-y-5">
                     <h2 className="text-xl font-bold" style={{ color: 'var(--vora-text-primary)' }}>Link incomplete</h2>
                     <p className="text-sm" style={{ color: 'var(--vora-text-secondary)' }}>This page expects a confirmation token in the URL. Try copying the link directly from the email.</p>
-                    <button type="button" onClick={() => navigate('/login')} className="vora-button-primary w-full cursor-pointer">Go to sign in</button>
+                    <Button variant="primary" type="button" onClick={() => navigate('/login')} className="w-full">Go to sign in</Button>
                 </div>
             )}
             {status === 'success' && (
                 <div className="space-y-5">
                     <h2 className="text-xl font-bold" style={{ color: 'var(--vora-text-primary)' }}>Email updated</h2>
                     <p className="text-sm" style={{ color: 'var(--vora-text-secondary)' }}>Your account email has been changed. Please sign in again with your new address.</p>
-                    <button type="button" onClick={() => navigate('/login')} className="vora-button-primary w-full cursor-pointer">Go to sign in</button>
+                    <Button variant="primary" type="button" onClick={() => navigate('/login')} className="w-full">Go to sign in</Button>
                 </div>
             )}
             {status === 'error' && (
@@ -71,7 +72,7 @@ export default function ConfirmEmailPage() {
                     >
                         {error}
                     </div>
-                    <button type="button" onClick={() => navigate('/login')} className="vora-button-primary w-full cursor-pointer">Go to sign in</button>
+                    <Button variant="primary" type="button" onClick={() => navigate('/login')} className="w-full">Go to sign in</Button>
                 </div>
             )}
         </AuthLayout>

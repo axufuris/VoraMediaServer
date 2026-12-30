@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-export const LIST_BAR_BUTTON = 'vora-button-primary flex cursor-pointer items-center gap-1.5 rounded px-3 py-1 text-xs font-bold';
-
 interface ListStickyBarProps {
     visible: boolean;
     title: string;

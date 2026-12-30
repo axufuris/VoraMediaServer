@@ -29,7 +29,7 @@ export default function VideoCard({ title, imageUrl, label, caption, youTube = f
                 className="relative w-full overflow-hidden border border-[var(--vora-border-subtle)] transition-colors group-hover:border-[var(--vora-accent-500)]"
                 style={{
                     aspectRatio: '16 / 9',
-                    borderRadius: 'var(--vora-radius-md)',
+                    borderRadius: 'var(--vora-shape-card)',
                     boxShadow: 'var(--vora-shadow-md)',
                     background: 'var(--vora-bg-sunken)',
                 }}

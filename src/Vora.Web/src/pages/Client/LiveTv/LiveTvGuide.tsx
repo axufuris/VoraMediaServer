@@ -23,6 +23,9 @@ import { compareChannelNumbers } from '../../../utils/channelNumbers';
 import LiveTvSearchList from '../../../components/Search/LiveTvSearchList';
 import { useLiveTvSearchActions } from '../../../components/Search/useLiveTvSearchActions';
 import { useGuideProgrammeSearch } from './hooks/useGuideProgrammeSearch';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import MenuItem from '../../../components/Client/Primitives/MenuItem';
+import Chip from '../../../components/Client/Primitives/Chip';
 
 export interface LiveTvGuideProps {
     isEmbedded?: boolean;
@@ -436,20 +439,19 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     }}
                     className="fixed z-[9999] w-48 overflow-hidden rounded-xl text-sm"
                 >
-                    <button
+                    <MenuItem
                         type="button"
                         onClick={() => toggleFavorite(contextMenu.channelId)}
-                        className="vora-row-interactive vora-focus-fill block w-full cursor-pointer px-4 py-2.5 text-left text-[var(--vora-text-primary)]"
                     >
                         {prefs.favoriteChannels.includes(contextMenu.channelId) ? 'Remove favorite' : 'Add to favorites'}
-                    </button>
-                    <button
+                    </MenuItem>
+                    <MenuItem tone="danger"
                         type="button"
                         onClick={() => hideChannel(contextMenu.channelId)}
-                        className="vora-row-interactive vora-focus-fill block w-full cursor-pointer px-4 py-2.5 text-left font-medium text-[var(--vora-danger-text)]"
+                        className="font-medium"
                     >
                         Hide channel
-                    </button>
+                    </MenuItem>
                 </div>
             )}
 
@@ -460,30 +462,26 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                 {!isEmbedded && <h1 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>Live TV</h1>}
 
                 <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
-                    <button
+                    <Chip
                         type="button"
                         onClick={() => updatePrefs({ ...prefs, hideEmpty: !prefs.hideEmpty })}
-                        className={`vora-focus-fill inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${prefs.hideEmpty
-                            ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                            : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
+                        selected={prefs.hideEmpty}
                     >
                         {prefs.hideEmpty && (
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
                         )}
                         {prefs.hideEmpty ? 'Only channels with a guide' : 'Hide channels without a guide'}
-                    </button>
+                    </Chip>
 
                     <div className="relative">
-                        <button
+                        <Chip selected={prefs.regions.length > 0}
                             type="button"
                             onClick={() => setShowRegionMenu(!showRegionMenu)}
-                            className={`vora-focus-fill inline-flex min-w-[120px] cursor-pointer items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${prefs.regions.length > 0
-                                ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                                : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
+                            className="min-w-[120px] justify-between!"
                         >
                             <span>Regions {prefs.regions.length > 0 && `· ${prefs.regions.length}`}</span>
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
-                        </button>
+                        </Chip>
                         {showRegionMenu && (
                             <>
                                 <div className="fixed inset-0 z-40" onClick={() => setShowRegionMenu(false)} />
@@ -508,16 +506,14 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     </div>
 
                     <div className="relative">
-                        <button
+                        <Chip selected={prefs.resolutions.length > 0}
                             type="button"
                             onClick={() => setShowResMenu(!showResMenu)}
-                            className={`vora-focus-fill inline-flex min-w-[120px] cursor-pointer items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${prefs.resolutions.length > 0
-                                ? 'border-[var(--vora-accent-soft-hover)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                                : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
+                            className="min-w-[120px] justify-between!"
                         >
                             <span>Resolutions {prefs.resolutions.length > 0 && `· ${prefs.resolutions.length}`}</span>
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
-                        </button>
+                        </Chip>
                         {showResMenu && (
                             <>
                                 <div className="fixed inset-0 z-40" onClick={() => setShowResMenu(false)} />
@@ -618,24 +614,24 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                 style={{ background: 'var(--vora-bg-surface)', borderBottom: '1px solid var(--vora-border-subtle)' }}
             >
                 {catCanLeft && (
-                    <button
+                    <IconButton surface="raised"
                         type="button"
                         aria-label="Scroll categories left"
                         onClick={() => scrollCategories(-1)}
-                        className="vora-focus-fill absolute left-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--vora-border-strong)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-md)]"
+                        className="absolute left-1 top-1/2 z-10 h-8 w-8 -translate-y-1/2 text-[var(--vora-text-primary)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6" /></svg>
-                    </button>
+                    </IconButton>
                 )}
                 {catCanRight && (
-                    <button
+                    <IconButton surface="raised"
                         type="button"
                         aria-label="Scroll categories right"
                         onClick={() => scrollCategories(1)}
-                        className="vora-focus-fill absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--vora-border-strong)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-md)]"
+                        className="absolute right-1 top-1/2 z-10 h-8 w-8 -translate-y-1/2 text-[var(--vora-text-primary)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 18 15 12 9 6" /></svg>
-                    </button>
+                    </IconButton>
                 )}
                 <div
                     ref={categoryRowRef}
@@ -646,15 +642,13 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                 {categories.map(cat => {
                     const isActive = activeCategory === cat.key;
                     return (
-                        <button
+                        <Chip
                             key={cat.key}
                             type="button"
                             onClick={() => { setActiveCategory(cat.key); setScrollTop(0); scrollContainerRef.current?.scrollTo(0, 0); }}
                             aria-pressed={isActive}
-                            data-filled={isActive ? 'true' : undefined}
-                            className={`vora-focus-fill inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${isActive
-                                ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]'
-                                : 'border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)]'}`}
+                            selected={isActive}
+                            className="shrink-0"
                         >
                             {cat.key === 'Favorites' && (
                                 <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
@@ -671,7 +665,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                                     {cat.count}
                                 </span>
                             )}
-                        </button>
+                        </Chip>
                     );
                 })}
                 </div>

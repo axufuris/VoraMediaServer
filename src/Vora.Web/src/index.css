@@ -6,3 +6,14 @@
    pointer, whatever the device says it is. */
 @custom-variant hover (&:hover);
 @import "./styles/tokens.css";
+
+/* The Tailwind radius steps follow the active template through the corner
+   steps in tokens.css, which keep their usual size at the stock radii. */
+@theme inline {
+    --radius: var(--vora-corner-sm);
+    --radius-sm: var(--vora-corner-sm);
+    --radius-md: var(--vora-corner-md);
+    --radius-lg: var(--vora-corner-lg);
+    --radius-xl: var(--vora-corner-xl);
+    --radius-2xl: var(--vora-corner-2xl);
+}

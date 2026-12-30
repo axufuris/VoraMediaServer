@@ -8,6 +8,9 @@ import ArtworkPicker from '../Common/ArtworkPicker';
 import { useDialog } from '../../dialogs';
 import { errorDetail } from '../../utils/apiError';
 import { ratingChoices, ratingScaleFor } from '../../utils/contentRatings';
+import IconButton from '../Client/Primitives/IconButton';
+import Button from '../Client/Primitives/Button';
+import { TabStrip, type TabDefinition } from '../Client/Primitives/Tabs';
 
 interface EditMetadataModalProps {
     isOpen: boolean;
@@ -20,6 +23,13 @@ interface EditMetadataModalProps {
     serverId?: string;
     initialData: UpdateMediaRequest & { lockedFields?: string[]; libraryArtworkProviderId?: string };
 }
+
+const EDIT_TABS: TabDefinition<'general' | 'poster' | 'backdrop' | 'logo'>[] = [
+    { key: 'general', label: 'General' },
+    { key: 'poster', label: 'Posters' },
+    { key: 'backdrop', label: 'Backdrops' },
+    { key: 'logo', label: 'Logos' },
+];
 
 export default function EditMetadataModal({
     isOpen, onClose, onSaved, itemId, type, libraryType, serverId: serverIdProp, initialData }: EditMetadataModalProps) {
@@ -204,29 +214,12 @@ export default function EditMetadataModal({
                 <div className="px-6 pt-6 border-b border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)]">
                     <div className="flex justify-between items-center mb-6">
                         <h2 className="text-2xl font-bold text-[var(--vora-text-primary)]">Edit {type === 'media' ? 'Metadata' : 'Season'}</h2>
-                        <button onClick={onClose} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer">
+                        <IconButton onClick={onClose} className="text-[var(--vora-text-muted)]">
                             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                        </button>
+                        </IconButton>
                     </div>
 
-                    <div className="flex gap-6 text-sm font-bold text-[var(--vora-text-muted)]">
-                        <button onClick={() => setActiveTab('general')} className={`pb-3 border-b-2 transition-colors cursor-pointer ${activeTab === 'general' ? 'border-[var(--vora-accent-500)] text-[var(--vora-accent-500)]' : 'border-transparent hover:text-[var(--vora-text-primary)]'}`}>
-                            General
-                        </button>
-                        {type === 'media' && (
-                            <>
-                                <button onClick={() => setActiveTab('poster')} className={`pb-3 border-b-2 transition-colors cursor-pointer ${activeTab === 'poster' ? 'border-[var(--vora-accent-500)] text-[var(--vora-accent-500)]' : 'border-transparent hover:text-[var(--vora-text-primary)]'}`}>
-                                    Posters
-                                </button>
-                                <button onClick={() => setActiveTab('backdrop')} className={`pb-3 border-b-2 transition-colors cursor-pointer ${activeTab === 'backdrop' ? 'border-[var(--vora-accent-500)] text-[var(--vora-accent-500)]' : 'border-transparent hover:text-[var(--vora-text-primary)]'}`}>
-                                    Backdrops
-                                </button>
-                                <button onClick={() => setActiveTab('logo')} className={`pb-3 border-b-2 transition-colors cursor-pointer ${activeTab === 'logo' ? 'border-[var(--vora-accent-500)] text-[var(--vora-accent-500)]' : 'border-transparent hover:text-[var(--vora-text-primary)]'}`}>
-                                    Logos
-                                </button>
-                            </>
-                        )}
-                    </div>
+                    <TabStrip tabs={type === 'media' ? EDIT_TABS : EDIT_TABS.slice(0, 1)} active={activeTab} onChange={setActiveTab} className="pb-3" />
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-[var(--vora-bg-raised)]">
@@ -235,52 +228,52 @@ export default function EditMetadataModal({
                             <div>
                                 <div className="flex justify-between items-center mb-1">
                                     <label className="text-sm font-semibold text-[var(--vora-text-secondary)]">Title</label>
-                                    <button type="button" onClick={() => handleLockToggle('Title')} className="cursor-pointer">
+                                    <IconButton shape="square" type="button" onClick={() => handleLockToggle('Title')} className="p-1">
                                         <LockIcon locked={formData.lockedFields.includes('Title')} />
-                                    </button>
+                                    </IconButton>
                                 </div>
-                                <input type="text" value={formData.title} onChange={e => handleChange('title', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors" />
+                                <input type="text" value={formData.title} onChange={e => handleChange('title', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors" />
                             </div>
 
                             <div>
                                 <div className="flex justify-between items-center mb-1">
                                     <label className="text-sm font-semibold text-[var(--vora-text-secondary)]">Sort Title</label>
-                                    <button type="button" onClick={() => handleLockToggle('SortTitle')} className="cursor-pointer">
+                                    <IconButton shape="square" type="button" onClick={() => handleLockToggle('SortTitle')} className="p-1">
                                         <LockIcon locked={formData.lockedFields.includes('SortTitle')} />
-                                    </button>
+                                    </IconButton>
                                 </div>
-                                <input type="text" value={formData.sortTitle || ''} onChange={e => handleChange('sortTitle', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors" />
+                                <input type="text" value={formData.sortTitle || ''} onChange={e => handleChange('sortTitle', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors" />
                             </div>
 
                             <div>
                                 <div className="flex justify-between items-center mb-1">
                                     <label className="text-sm font-semibold text-[var(--vora-text-secondary)]">Overview</label>
-                                    <button type="button" onClick={() => handleLockToggle('Overview')} className="cursor-pointer">
+                                    <IconButton shape="square" type="button" onClick={() => handleLockToggle('Overview')} className="p-1">
                                         <LockIcon locked={formData.lockedFields.includes('Overview')} />
-                                    </button>
+                                    </IconButton>
                                 </div>
-                                <textarea rows={5} value={formData.overview || ''} onChange={e => handleChange('overview', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors resize-none" />
+                                <textarea rows={5} value={formData.overview || ''} onChange={e => handleChange('overview', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors resize-none" />
                             </div>
 
                             <div className="grid grid-cols-2 gap-6">
                                 <div>
                                     <div className="flex justify-between items-center mb-1">
                                         <label className="text-sm font-semibold text-[var(--vora-text-secondary)]">Release Date</label>
-                                        <button type="button" onClick={() => handleLockToggle('ReleaseDate')} className="cursor-pointer">
+                                        <IconButton shape="square" type="button" onClick={() => handleLockToggle('ReleaseDate')} className="p-1">
                                             <LockIcon locked={formData.lockedFields.includes('ReleaseDate')} />
-                                        </button>
+                                        </IconButton>
                                     </div>
-                                    <input type="date" value={formData.releaseDate || ''} onChange={e => handleChange('releaseDate', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors color-scheme-dark" />
+                                    <input type="date" value={formData.releaseDate || ''} onChange={e => handleChange('releaseDate', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors color-scheme-dark" />
                                 </div>
 
                                 <div>
                                     <div className="flex justify-between items-center mb-1">
                                         <label className="text-sm font-semibold text-[var(--vora-text-secondary)]">Content Rating</label>
-                                        <button type="button" onClick={() => handleLockToggle('ContentRating')} className="cursor-pointer">
+                                        <IconButton shape="square" type="button" onClick={() => handleLockToggle('ContentRating')} className="p-1">
                                             <LockIcon locked={formData.lockedFields.includes('ContentRating')} />
-                                        </button>
+                                        </IconButton>
                                     </div>
-                                    <select value={formData.contentRating || ''} onChange={e => handleChange('contentRating', e.target.value)} className="w-full cursor-pointer p-2.5 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors">
+                                    <select value={formData.contentRating || ''} onChange={e => handleChange('contentRating', e.target.value)} className="w-full cursor-pointer p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors">
                                         <option value="">Not rated</option>
                                         {ratingChoices(type === 'season' ? 'tv' : ratingScaleFor(libraryType), formData.contentRating).map(rating => <option key={rating} value={rating}>{rating}</option>)}
                                     </select>
@@ -304,22 +297,22 @@ export default function EditMetadataModal({
                                     <select
                                         value={selectedProviderId}
                                         onChange={e => setSelectedProviderId(e.target.value)}
-                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
+                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
                                     >
                                         <option value="">Default provider</option>
                                         {artworkProviders.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
                                     </select>
-                                    <button type="button" onClick={handleFetchProvider} className="px-3 py-1.5 bg-[var(--vora-info-500)] hover:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-text-primary))] active:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-bg-canvas))] text-[var(--vora-text-primary)] text-xs font-bold rounded cursor-pointer transition-colors">
+                                    <Button variant="secondary" size="xs" type="button" onClick={handleFetchProvider}>
                                         Fetch Artwork
-                                    </button>
+                                    </Button>
                                 </div>
                             }
                             actionRowRight={
-                                <button type="button" onClick={() => handleLockToggle('PosterUrl')} className="flex items-center gap-2 text-sm text-[var(--vora-text-secondary)] cursor-pointer">
+                                <Button variant="ghost" size="sm" type="button" onClick={() => handleLockToggle('PosterUrl')}>
                                     <LockIcon locked={formData.lockedFields.includes('PosterUrl')} /> Lock Poster
-                                </button>
+                                </Button>
                             }
                         />
                     )}
@@ -339,22 +332,22 @@ export default function EditMetadataModal({
                                     <select
                                         value={selectedProviderId}
                                         onChange={e => setSelectedProviderId(e.target.value)}
-                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
+                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
                                     >
                                         <option value="">Default provider</option>
                                         {artworkProviders.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
                                     </select>
-                                    <button type="button" onClick={handleFetchProvider} className="px-3 py-1.5 bg-[var(--vora-info-500)] hover:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-text-primary))] active:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-bg-canvas))] text-[var(--vora-text-primary)] text-xs font-bold rounded cursor-pointer transition-colors">
+                                    <Button variant="secondary" size="xs" type="button" onClick={handleFetchProvider}>
                                         Fetch Artwork
-                                    </button>
+                                    </Button>
                                 </div>
                             }
                             actionRowRight={
-                                <button type="button" onClick={() => handleLockToggle('BackgroundUrl')} className="flex items-center gap-2 text-sm text-[var(--vora-text-secondary)] cursor-pointer">
+                                <Button variant="ghost" size="sm" type="button" onClick={() => handleLockToggle('BackgroundUrl')}>
                                     <LockIcon locked={formData.lockedFields.includes('BackgroundUrl')} /> Lock Backdrop
-                                </button>
+                                </Button>
                             }
                         />
                     )}
@@ -374,34 +367,34 @@ export default function EditMetadataModal({
                                     <select
                                         value={selectedProviderId}
                                         onChange={e => setSelectedProviderId(e.target.value)}
-                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
+                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
                                     >
                                         <option value="">Default provider</option>
                                         {artworkProviders.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
                                     </select>
-                                    <button type="button" onClick={handleFetchProvider} className="px-3 py-1.5 bg-[var(--vora-info-500)] hover:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-text-primary))] active:bg-[color-mix(in_srgb,var(--vora-info-500)_85%,var(--vora-bg-canvas))] text-[var(--vora-text-primary)] text-xs font-bold rounded cursor-pointer transition-colors">
+                                    <Button variant="secondary" size="xs" type="button" onClick={handleFetchProvider}>
                                         Fetch Artwork
-                                    </button>
+                                    </Button>
                                 </div>
                             }
                             actionRowRight={
-                                <button type="button" onClick={() => handleLockToggle('LogoUrl')} className="flex items-center gap-2 text-sm text-[var(--vora-text-secondary)] cursor-pointer">
+                                <Button variant="ghost" size="sm" type="button" onClick={() => handleLockToggle('LogoUrl')}>
                                     <LockIcon locked={formData.lockedFields.includes('LogoUrl')} /> Lock Logo
-                                </button>
+                                </Button>
                             }
                         />
                     )}
                 </div>
 
                 <div className="px-6 py-4 bg-[var(--vora-bg-canvas)] border-t border-[var(--vora-border-subtle)] flex justify-end gap-3">
-                    <button onClick={onClose} disabled={saving} className="px-5 py-2 text-sm font-bold text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer">
+                    <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
                         Cancel
-                    </button>
-                    <button type="submit" form="metadata-form" onClick={activeTab !== 'general' ? handleSubmit : undefined} disabled={saving} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] active:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-accent-contrast)] text-sm font-bold rounded shadow-[var(--vora-shadow-sm)] transition-colors cursor-pointer">
+                    </Button>
+                    <Button variant="primary" size="sm" type="submit" form="metadata-form" onClick={activeTab !== 'general' ? handleSubmit : undefined} disabled={saving}>
                         {saving ? 'Saving...' : 'Save Changes'}
-                    </button>
+                    </Button>
                 </div>
         </Modal>
     );

@@ -6,6 +6,7 @@ import type { ThemeManifest } from '../../../theme/types';
 import { useDialog } from '../../../dialogs';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import ScheduledTemplateBanner from '../../../components/Client/Primitives/ScheduledTemplateBanner';
+import Button from '../../../components/Client/Primitives/Button';
 
 interface TemplateSwatch {
     canvas: string;
@@ -159,9 +160,9 @@ export default function TemplatesTab() {
                             </p>
                         </div>
                     </div>
-                    <button type="button" onClick={handleRevert} className="vora-button-secondary shrink-0 cursor-pointer">
+                    <Button variant="secondary" type="button" onClick={handleRevert} className="shrink-0">
                         Match server default
-                    </button>
+                    </Button>
                 </div>
             )}
 
@@ -220,14 +221,13 @@ export default function TemplatesTab() {
                                         {isActive ? (
                                             <span className="text-xs font-semibold" style={{ color: 'var(--vora-text-muted)' }}>{buttonLabel}</span>
                                         ) : (
-                                            <button
+                                            <Button variant="primary"
                                                 type="button"
                                                 onClick={() => handleSelect(template.id)}
                                                 disabled={isSaving}
-                                                className="vora-button-primary cursor-pointer text-xs disabled:opacity-50"
                                             >
                                                 {isSaving ? 'Applying…' : buttonLabel}
-                                            </button>
+                                            </Button>
                                         )}
                                     </div>
                                 </div>

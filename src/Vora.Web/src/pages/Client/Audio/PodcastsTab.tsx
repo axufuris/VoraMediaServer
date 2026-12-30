@@ -9,6 +9,10 @@ import { calendarDaysBetween, parseServerDate } from '../../../utils/serverTime'
 import { secureImageUrl } from '../../../utils/secureImageUrl';
 import { podcastPlayable } from '../../../utils/playables';
 import { tokenClaimsForServer } from '../../../api/client';
+import Button from '../../../components/Client/Primitives/Button';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import MenuItem from '../../../components/Client/Primitives/MenuItem';
+import { TabStrip } from '../../../components/Client/Primitives/Tabs';
 
 const SELECTED_SUB_STORAGE_KEY = 'podcast_selected_sub';
 const VIEW_MODE_STORAGE_KEY = 'podcast_view_mode';
@@ -409,20 +413,18 @@ export default function PodcastsTab() {
                     onClick={e => e.stopPropagation()}
                 >
                     {!contextMenu.isPlayed && (
-                        <button
+                        <MenuItem
                             onClick={() => { handleMarkPlayed(contextMenu.episodeId, contextMenu.serverId); setContextMenu(null); }}
-                            className="w-full text-left px-4 py-2 hover:bg-[var(--vora-bg-surface)] text-[var(--vora-text-primary)]"
                         >
                             Mark as played
-                        </button>
+                        </MenuItem>
                     )}
                     {(contextMenu.isPlayed || contextMenu.hasProgress) && (
-                        <button
+                        <MenuItem
                             onClick={() => { handleMarkUnplayed(contextMenu.episodeId, contextMenu.serverId); setContextMenu(null); }}
-                            className="w-full text-left px-4 py-2 hover:bg-[var(--vora-bg-surface)] text-[var(--vora-text-primary)]"
                         >
                             {contextMenu.isPlayed ? 'Mark as unplayed' : 'Reset progress'}
-                        </button>
+                        </MenuItem>
                     )}
                 </div>
             )}
@@ -437,16 +439,15 @@ export default function PodcastsTab() {
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         onKeyDown={e => { if (e.key === 'Enter' && queryIsUrl) subscribeToFeed(trimmedQuery); }}
-                        className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                        className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                     />
                     {queryIsUrl && (
-                        <button
+                        <Button variant="primary" size="sm"
                             onClick={() => subscribeToFeed(trimmedQuery)}
                             disabled={isSubscribingDirect || !trimmedQuery}
-                            className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-accent-contrast)] font-bold rounded transition-colors cursor-pointer"
                         >
                             {isSubscribingDirect ? 'Adding...' : 'Subscribe'}
-                        </button>
+                        </Button>
                     )}
                 </div>
                 {subscribeError && (
@@ -477,13 +478,13 @@ export default function PodcastsTab() {
                                                 <div className="font-bold text-sm text-[var(--vora-text-primary)] truncate" title={result.title}>{result.title}</div>
                                                 <div className="text-xs text-[var(--vora-text-muted)] truncate">{result.author || 'Unknown'}</div>
                                             </div>
-                                            <button
+                                            <Button variant="primary" size="xs"
                                                 onClick={() => subscribeToFeed(result.feedUrl)}
                                                 disabled={isAdding}
-                                                className="text-xs px-3 py-1.5 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-accent-contrast)] font-bold rounded transition-colors cursor-pointer shrink-0"
+                                                className="shrink-0"
                                             >
                                                 {isAdding ? 'Adding...' : 'Subscribe'}
-                                            </button>
+                                            </Button>
                                         </div>
                                     );
                                 })}
@@ -499,32 +500,15 @@ export default function PodcastsTab() {
             ) : (
                 <>
                     <div className="flex items-center gap-2 mb-6 max-md:flex-wrap">
-                        <button
-                            onClick={() => switchViewMode('recent')}
-                            className={`px-4 py-2 text-sm font-bold rounded transition-colors cursor-pointer max-md:whitespace-nowrap ${viewMode === 'recent' ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-sunken)]/60 text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-surface)]'}`}
-                        >
-                            New Episodes
-                        </button>
-                        <button
-                            onClick={() => switchViewMode('subscriptions')}
-                            className={`px-4 py-2 text-sm font-bold rounded transition-colors cursor-pointer max-md:whitespace-nowrap ${viewMode === 'subscriptions' ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-sunken)]/60 text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-surface)]'}`}
-                        >
-                            Subscriptions
-                        </button>
-                        <button
-                            onClick={() => switchViewMode('catalog')}
-                            className={`px-4 py-2 text-sm font-bold rounded transition-colors cursor-pointer max-md:whitespace-nowrap ${viewMode === 'catalog' ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-sunken)]/60 text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-surface)]'}`}
-                        >
-                            Browse Catalog
-                        </button>
+                        <TabStrip tabs={[{ key: 'recent', label: 'New Episodes' }, { key: 'subscriptions', label: 'Subscriptions' }, { key: 'catalog', label: 'Browse Catalog' }]} active={viewMode} onChange={switchViewMode} />
                         {viewMode === 'recent' && (
-                            <button
+                            <Button variant="secondary" size="xs"
                                 onClick={loadRecentEpisodes}
                                 disabled={isLoadingRecent}
-                                className="ml-auto text-xs px-3 py-1.5 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] disabled:opacity-50 text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer"
+                                className="ml-auto"
                             >
                                 {isLoadingRecent ? 'Refreshing...' : 'Refresh'}
-                            </button>
+                            </Button>
                         )}
                     </div>
 
@@ -637,33 +621,32 @@ export default function PodcastsTab() {
                                                 )}
                                             </div>
                                             {allSubscribed ? (
-                                                <button
+                                                <Button variant="secondary" size="xs"
                                                     disabled
-                                                    className="text-xs px-3 py-1.5 font-bold rounded shrink-0 bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)] cursor-not-allowed"
+                                                    className="shrink-0"
                                                 >
                                                     Subscribed
-                                                </button>
+                                                </Button>
                                             ) : !showServerChoice ? (
-                                                <button
+                                                <Button variant="primary" size="xs"
                                                     onClick={() => target && subscribeFromCatalog(item.feedUrl, target.serverId)}
                                                     disabled={isAdding || !target}
-                                                    className="text-xs px-3 py-1.5 font-bold rounded transition-colors shrink-0 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-accent-contrast)] cursor-pointer"
+                                                    className="shrink-0"
                                                 >
                                                     {isAdding ? 'Adding...' : 'Subscribe'}
-                                                </button>
+                                                </Button>
                                             ) : (
                                                 <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-                                                    <button
+                                                    <Button variant="primary" size="xs"
                                                         onClick={() => {
                                                             if (!target) return;
                                                             setCatalogDropdownFor(dropdownOpen ? null : item.feedUrl);
                                                         }}
                                                         disabled={isAdding || !target}
-                                                        className="text-xs px-3 py-1.5 font-bold rounded transition-colors bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] disabled:opacity-50 text-[var(--vora-accent-contrast)] cursor-pointer flex items-center gap-1.5"
                                                     >
                                                         {isAdding ? 'Adding...' : `Subscribe on ${target?.serverName ?? '...'}`}
                                                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-                                                    </button>
+                                                    </Button>
                                                     {dropdownOpen && (
                                                         <div className="absolute right-0 top-full mt-1 z-20 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 min-w-[180px]">
                                                             {item.availableOn.map(a => (
@@ -714,13 +697,13 @@ export default function PodcastsTab() {
                                     <div className="font-bold text-sm text-[var(--vora-text-primary)] truncate">{sub.title}</div>
                                     <div className="text-xs text-[var(--vora-text-muted)] truncate">{sub.author || 'Unknown'}</div>
                                 </div>
-                                <button
+                                <IconButton
                                     onClick={(e) => { e.stopPropagation(); handleUnsubscribe(sub); }}
-                                    className="text-[var(--vora-text-disabled)] hover:text-[var(--vora-danger-text)] transition-colors p-1 cursor-pointer"
+                                    className="text-[var(--vora-text-disabled)] hover:text-[var(--vora-danger-text)] p-1"
                                     title="Unsubscribe"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M1 7h22M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3" /></svg>
-                                </button>
+                                </IconButton>
                             </div>
                         ))}
                     </div>
@@ -739,13 +722,12 @@ export default function PodcastsTab() {
                                         {selectedSub.author && <p className="text-sm text-[var(--vora-text-secondary)]">{selectedSub.author}</p>}
                                         {selectedSub.description && <p className="text-sm text-[var(--vora-text-muted)] mt-2 line-clamp-3">{selectedSub.description}</p>}
                                     </div>
-                                    <button
+                                    <Button variant="secondary" size="xs"
                                         onClick={handleRefresh}
                                         disabled={isRefreshing}
-                                        className="text-xs px-3 py-1.5 bg-[var(--vora-bg-surface)] hover:bg-[var(--vora-bg-raised)] disabled:opacity-50 text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded transition-colors cursor-pointer"
                                     >
                                         {isRefreshing ? 'Refreshing...' : 'Refresh'}
-                                    </button>
+                                    </Button>
                                 </div>
 
                                 {isLoadingEpisodes ? (

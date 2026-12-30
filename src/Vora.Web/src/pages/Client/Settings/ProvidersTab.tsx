@@ -6,6 +6,7 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import { userIdForServer } from '../../../api/client';
 import { parseGuidePrefs } from '../LiveTv/hooks/useGuideData';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
+import Button from '../../../components/Client/Primitives/Button';
 
 export default function ProvidersTab({ activeProfileId, serverId, onSaved }: { activeProfileId: string, serverId?: string, onSaved: () => void }) {
     const [providers, setProviders] = useState<IptvPlaylistVM[]>([]);
@@ -137,7 +138,7 @@ export default function ProvidersTab({ activeProfileId, serverId, onSaved }: { a
             />
 
             <div className="flex justify-end">
-                <button type="button" onClick={save} className="vora-button-primary cursor-pointer">Save provider settings</button>
+                <Button variant="primary" type="button" onClick={save}>Save provider settings</Button>
             </div>
         </div>
     );
@@ -214,13 +215,12 @@ function HiddenChannelsSection({ title, description, ids, emptyLabel, channelByI
                                     </div>
                                     <span className="text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>{channel?.name || 'Unknown channel'}</span>
                                 </div>
-                                <button
+                                <Button variant="secondary" size="xs"
                                     type="button"
                                     onClick={() => onUnhide(channelId)}
-                                    className="vora-button-secondary cursor-pointer text-xs"
                                 >
                                     Unhide
-                                </button>
+                                </Button>
                             </div>
                         );
                     })}

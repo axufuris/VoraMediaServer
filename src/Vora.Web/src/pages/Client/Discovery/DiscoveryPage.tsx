@@ -15,6 +15,7 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import { profileIdForServer } from '../../../api/client';
 import { discoveryTarget } from '../../../utils/discoveryNavigation';
 import { watchlistKey } from '../../../utils/watchlistKey';
+import Button from '../../../components/Client/Primitives/Button';
 
 interface DiscoveryPageProps {
     embedded?: boolean;
@@ -101,10 +102,9 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
     }).filter(c => c.isEnabled).sort((a, b) => a.orderIndex - b.orderIndex);
 
     const customizeAction = (
-        <button
+        <Button variant="secondary"
             type="button"
             onClick={() => setIsCustomizeOpen(true)}
-            className="vora-button-secondary cursor-pointer inline-flex items-center gap-2"
         >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                 <line x1="4" y1="21" x2="4" y2="14" />
@@ -118,7 +118,7 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
                 <line x1="17" y1="16" x2="23" y2="16" />
             </svg>
             Customize
-        </button>
+        </Button>
     );
 
     return (

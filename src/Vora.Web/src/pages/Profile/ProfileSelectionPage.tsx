@@ -8,6 +8,7 @@ import { useDialog } from '../../dialogs';
 
 import { type UserProfileVM } from '../../api/Users/profileService';
 import { type UserVM, userService } from '../../api/Users/userService';
+import Button from '../../components/Client/Primitives/Button';
 const ADD_PROFILE_DESTINATION = '/account?newProfile=1';
 
 export default function ProfileSelectionPage() {
@@ -357,7 +358,7 @@ export default function ProfileSelectionPage() {
                         role="dialog"
                         aria-modal="true"
                         aria-label="Profile Lock"
-                        className="rounded-xl p-8 max-w-sm w-full text-center"
+                        className="rounded-[var(--vora-shape-dialog)] p-8 max-w-sm w-full text-center"
                         style={{
                             background: 'var(--vora-bg-raised)',
                             border: '1px solid var(--vora-border-strong)',
@@ -377,8 +378,8 @@ export default function ProfileSelectionPage() {
                             />
                             {pinError && <p className="text-xs mt-2 font-medium" style={{ color: 'var(--vora-danger-text)' }}>Incorrect PIN. Please try again.</p>}
                             <div className="flex gap-3 mt-8">
-                                <button type="button" onClick={closePinPrompt} className="vora-button-secondary flex-1 cursor-pointer">Cancel</button>
-                                <button type="submit" className="vora-button-primary flex-1 cursor-pointer">Enter</button>
+                                <Button variant="secondary" type="button" onClick={closePinPrompt} className="flex-1">Cancel</Button>
+                                <Button variant="primary" type="submit" className="flex-1">Enter</Button>
                             </div>
                         </form>
                     </div>

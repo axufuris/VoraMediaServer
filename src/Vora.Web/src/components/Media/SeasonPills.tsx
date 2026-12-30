@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Season } from '../../api/Media/mediaService';
 import { seasonName } from '../../utils/seasonLabel';
 import { revealInRow } from '../../utils/revealInRow';
+import Chip from '../Client/Primitives/Chip';
 
 interface SeasonPillsProps {
     seasons: Season[];
@@ -14,8 +15,6 @@ interface SeasonPillsProps {
     onPickShow?: () => void;
     showIsCurrent?: boolean;
 }
-
-const pillClass = 'vora-pill shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold';
 
 // The show and its seasons at the top of a show or season page, as the TV
 // apps' season tabs, so the show or another season is one click away. A long
@@ -32,31 +31,29 @@ export default function SeasonPills({ seasons, currentId, onPick, showTitle, onP
     return (
         <nav ref={rowRef} aria-label="Seasons" className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
             {(onPickShow || showIsCurrent) && (
-                <button
+                <Chip size="lg" selected={showIsCurrent}
                     type="button"
-                    className={pillClass}
-                    data-active={showIsCurrent}
+                    className="shrink-0"
                     aria-current={showIsCurrent ? 'page' : undefined}
                     title={showTitle}
                     aria-label={showTitle ? `Show: ${showTitle}` : 'Show'}
                     onClick={() => { if (!showIsCurrent) onPickShow?.(); }}
                 >
                     Show
-                </button>
+                </Chip>
             )}
             {seasons.map(season => {
                 const current = season.id === currentId;
                 return (
-                    <button
+                    <Chip size="lg" selected={current}
                         key={season.id}
                         type="button"
-                        className={pillClass}
-                        data-active={current}
+                        className="shrink-0"
                         aria-current={current ? 'page' : undefined}
                         onClick={() => { if (!current) onPick(season); }}
                     >
                         {seasonName(season.seasonNumber, season.title)}
-                    </button>
+                    </Chip>
                 );
             })}
         </nav>

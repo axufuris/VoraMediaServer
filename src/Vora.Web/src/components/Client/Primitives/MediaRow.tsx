@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import SectionHeader from './SectionHeader';
+import IconButton from './IconButton';
 
 export type MediaRowVariant = 'page' | 'section';
 
@@ -41,24 +42,24 @@ export default function MediaRow({
 
     const rowActions = !hasHeader ? undefined : (
         <>
-            <button
+            <IconButton
                 type="button"
                 aria-label="Scroll left"
                 onClick={() => scrollByPage(-1)}
-                className="hidden cursor-pointer items-center justify-center rounded-full p-2 vora-icon-button md:inline-flex"
+                className="hidden p-2 md:inline-flex"
                 style={{ color: 'var(--vora-text-muted)' }}
             >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6" /></svg>
-            </button>
-            <button
+            </IconButton>
+            <IconButton
                 type="button"
                 aria-label="Scroll right"
                 onClick={() => scrollByPage(1)}
-                className="hidden cursor-pointer items-center justify-center rounded-full p-2 vora-icon-button md:inline-flex"
+                className="hidden p-2 md:inline-flex"
                 style={{ color: 'var(--vora-text-muted)' }}
             >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6" /></svg>
-            </button>
+            </IconButton>
             {(moreHref || onMore) && (
                 <a
                     href={moreHref ?? '#'}

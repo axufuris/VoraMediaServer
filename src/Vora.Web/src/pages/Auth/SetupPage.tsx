@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 import { authService } from '../../api/Auth/authService';
 import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
+import Button from '../../components/Client/Primitives/Button';
 
 export default function SetupPage() {
     const navigate = useNavigate();
@@ -94,9 +95,9 @@ export default function SetupPage() {
                     <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Password</label>
                     <input required type="password" value={password} onChange={e => setPassword(e.target.value)} className="vora-input w-full" />
                 </div>
-                <button type="submit" disabled={isSubmitting} className="vora-button-primary w-full cursor-pointer mt-4 disabled:opacity-70 disabled:cursor-not-allowed">
+                <Button variant="primary" type="submit" disabled={isSubmitting} className="w-full mt-4">
                     {isSubmitting ? 'Claiming server…' : 'Create Admin Account'}
-                </button>
+                </Button>
             </form>
         </AuthLayout>
     );

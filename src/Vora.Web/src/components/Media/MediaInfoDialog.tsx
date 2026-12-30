@@ -14,6 +14,7 @@ import {
 import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useFocusTrap } from '../../hooks/useModalFocus';
+import IconButton from '../Client/Primitives/IconButton';
 
 // The file-level facts for a movie or episode: where each file lives and what's
 // in it. One dialog for both the video player and the media details page, so
@@ -198,15 +199,15 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
                         </svg>
                         {title}
                     </h2>
-                    <button
+                    <IconButton
                         ref={closeRef}
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        className="vora-icon-button vora-focus-fill inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--vora-text-muted)]"
+                        className="h-8 w-8 text-[var(--vora-text-muted)]"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                    </button>
+                    </IconButton>
                 </div>
 
                 <div className="flex-1 space-y-8 overflow-y-auto pr-3">

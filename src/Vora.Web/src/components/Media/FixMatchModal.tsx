@@ -4,6 +4,7 @@ import ArtImage from '../Client/Primitives/ArtImage';
 import { libraryAdminService, type MediaMatchCandidate, type MediaMatchFiles, type MediaMatchResult } from '../../api/Media/libraryAdminService';
 import { errorDetail } from '../../utils/apiError';
 import { copyText } from '../../utils/copyText';
+import Button from '../Client/Primitives/Button';
 
 // Re-identifies a movie or show whose folder carried no usable external id, so
 // metadata can find it. Search results come from the library's own metadata
@@ -118,14 +119,14 @@ export default function FixMatchModal({ mediaItemId, mediaType, currentYear, ser
                                     <span className="shrink-0 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>{onDiskLabel}</span>
                                     <code className="min-w-0 flex-1 select-all break-all font-mono text-xs" style={{ color: 'var(--vora-text-secondary)' }}>{name}</code>
                                     {canCopy && (
-                                        <button
+                                        <Button variant="secondary" size="xs"
                                             type="button"
                                             onClick={() => { void copyName(name); }}
                                             aria-label={`Copy ${name}`}
-                                            className="vora-button-secondary shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold"
+                                            className="shrink-0"
                                         >
                                             {copied === name ? 'Copied' : 'Copy'}
-                                        </button>
+                                        </Button>
                                     )}
                                 </li>
                             ))}
@@ -139,7 +140,7 @@ export default function FixMatchModal({ mediaItemId, mediaType, currentYear, ser
                             onChange={e => setQuery(e.target.value)}
                             placeholder="Title, tt1234567, or a link — blank uses this item's title"
                             aria-label="Search title or id"
-                            className="vora-input min-w-0 flex-1 rounded-lg px-3 py-2 text-sm"
+                            className="vora-input min-w-0 flex-1 rounded-[var(--vora-shape-field)] px-3 py-2 text-sm"
                         />
                         <input
                             type="number"
@@ -148,9 +149,9 @@ export default function FixMatchModal({ mediaItemId, mediaType, currentYear, ser
                             onChange={e => setYear(e.target.value)}
                             placeholder="Year"
                             aria-label="Year"
-                            className="vora-input w-full rounded-lg px-3 py-2 text-sm sm:w-24"
+                            className="vora-input w-full rounded-[var(--vora-shape-field)] px-3 py-2 text-sm sm:w-24"
                         />
-                        <button type="submit" className="vora-button-secondary rounded-lg px-4 py-2 text-sm font-semibold">Search</button>
+                        <Button variant="secondary" size="sm" type="submit">Search</Button>
                     </form>
                 </div>
 
@@ -208,10 +209,10 @@ export default function FixMatchModal({ mediaItemId, mediaType, currentYear, ser
                         {applyError ?? (selected ? `Match to ${selected.title}${selected.year ? ` (${selected.year})` : ''}` : 'Select a match to apply.')}
                     </p>
                     <div className="flex gap-3">
-                        <button type="button" onClick={onClose} disabled={applying} className="vora-button-secondary rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-50">Cancel</button>
-                        <button type="button" onClick={applyMatch} disabled={!selected || applying} className="vora-button-primary rounded-lg px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+                        <Button variant="secondary" type="button" onClick={onClose} disabled={applying}>Cancel</Button>
+                        <Button variant="primary" type="button" onClick={applyMatch} disabled={!selected || applying}>
                             {applying ? 'Applying…' : 'Apply match'}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>

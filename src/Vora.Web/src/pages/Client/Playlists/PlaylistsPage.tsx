@@ -10,6 +10,10 @@ import SmartPlaylistEditorModal from './SmartPlaylistEditorModal';
 import PageHeader from '../../../components/Client/Primitives/PageHeader';
 import Tabs from '../../../components/Client/Primitives/Tabs';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
+import Button from '../../../components/Client/Primitives/Button';
+import Chip from '../../../components/Client/Primitives/Chip';
+import CloseButton from '../../../components/Client/Primitives/CloseButton';
+import { Modal } from '../../../components/Common/Modal';
 
 type TypeFilter = 'video' | 'music';
 
@@ -156,14 +160,13 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
     const emptyState = visiblePlaylists.length === 0 && visibleSmart.length === 0;
 
     const newAction = (
-        <button
+        <Button variant="primary"
             type="button"
             onClick={() => setChooserOpen(true)}
-            className="vora-button-primary cursor-pointer inline-flex items-center gap-1.5"
         >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
             New
-        </button>
+        </Button>
     );
 
     // The media type filters both Yours and Shared. In the Music tab the type is
@@ -174,16 +177,15 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                 { key: 'video', label: 'Movies & Shows' },
                 { key: 'music', label: 'Music' },
             ] as const).map(t => (
-                <button
+                <Chip size="sm"
                     key={t.key}
                     type="button"
                     onClick={() => setActiveTab(t.key)}
-                    data-active={activeTab === t.key}
+                    selected={activeTab === t.key}
                     aria-pressed={activeTab === t.key}
-                    className="vora-pill cursor-pointer rounded-full px-3 py-1 text-xs font-medium"
                 >
                     {t.label}
-                </button>
+                </Chip>
             ))}
         </div>
     );
@@ -244,7 +246,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                         title="No playlists yet"
                         description="Tap New to create one — manual or smart. Music, movies, or shows."
                         action={(
-                            <button type="button" onClick={() => setChooserOpen(true)} className="vora-button-primary cursor-pointer">Create a playlist</button>
+                            <Button variant="primary" type="button" onClick={() => setChooserOpen(true)}>Create a playlist</Button>
                         )}
                         icon={(
                             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -287,8 +289,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
             )}
 
             {manualCreatorType && (
-                <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-                    <div role="dialog" aria-modal="true" aria-label="Create Playlist" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
+                <Modal isOpen onClose={() => setManualCreatorType(null)} label="Create Playlist" size="md" cardClassName="p-6">
                         <h2 className="text-2xl font-bold text-[var(--vora-text-primary)] mb-2">Create Playlist</h2>
                         <div className="text-xs uppercase tracking-widest text-[var(--vora-accent-500)] font-bold mb-6">{manualCreatorType}</div>
                         <form onSubmit={handleManualCreate} className="space-y-4">
@@ -300,7 +301,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                                     type="text"
                                     value={newName}
                                     onChange={e => setNewName(e.target.value)}
-                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                                     placeholder={manualCreatorType === 'Music' ? 'e.g. Workout' : manualCreatorType === 'Movies' ? 'e.g. Comfort movies' : manualCreatorType === 'Shows' ? 'e.g. Sunday binge' : 'e.g. My picks'}
                                 />
                             </div>
@@ -309,18 +310,17 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                                 <textarea
                                     value={newDescription}
                                     onChange={e => setNewDescription(e.target.value)}
-                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] min-h-[100px] resize-none"
+                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] min-h-[100px] resize-none"
                                 />
                             </div>
                             <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-[var(--vora-border-subtle)]">
-                                <button type="button" onClick={() => setManualCreatorType(null)} disabled={isSubmitting} className="px-4 py-2 rounded text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-raised)] transition-colors cursor-pointer">Cancel</button>
-                                <button type="submit" disabled={isSubmitting} className="px-6 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded shadow-[var(--vora-shadow-lg)] transition-colors cursor-pointer disabled:opacity-50">
+                                <Button variant="ghost" size="sm" type="button" onClick={() => setManualCreatorType(null)} disabled={isSubmitting}>Cancel</Button>
+                                <Button variant="primary" size="sm" type="submit" disabled={isSubmitting}>
                                     {isSubmitting ? 'Creating...' : 'Create'}
-                                </button>
+                                </Button>
                             </div>
                         </form>
-                    </div>
-                </div>
+                </Modal>
             )}
 
             {smartEditorType && (
@@ -444,11 +444,10 @@ function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }
 
     if (!pickedType) {
         return (
-            <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-                <div role="dialog" aria-modal="true" aria-label="What kind of playlist?" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-lg w-full p-6">
+            <Modal isOpen onClose={onCancel} label="What kind of playlist?" size="lg" cardClassName="p-6">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-xl font-bold text-[var(--vora-text-primary)]">What kind of playlist?</h2>
-                        <button onClick={onCancel} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer text-2xl leading-none">×</button>
+                        <CloseButton onClick={onCancel} />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <TypeChoice label="Music" icon="🎵" colorClass="bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-accent-500)_70%,var(--vora-bg-canvas)),var(--vora-bg-sunken))]" onClick={() => setPickedType('Music')} />
@@ -456,17 +455,15 @@ function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }
                         <TypeChoice label="Shows" icon="📺" colorClass="bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-warning-500)_65%,var(--vora-bg-canvas)),color-mix(in_srgb,var(--vora-danger-500)_35%,var(--vora-bg-sunken)))]" onClick={() => setPickedType('Shows')} />
                         <TypeChoice label="Mixed" icon="🎨" colorClass="bg-[linear-gradient(135deg,var(--vora-bg-raised),var(--vora-bg-sunken))]" onClick={() => setPickedType('Mixed')} />
                     </div>
-                </div>
-            </div>
+            </Modal>
         );
     }
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4">
-            <div role="dialog" aria-modal="true" aria-label="Manual or Smart?" className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-xl shadow-[var(--vora-shadow-overlay)] max-w-lg w-full p-6">
+        <Modal isOpen onClose={onCancel} label="Manual or Smart?" size="lg" cardClassName="p-6">
                 <div className="flex items-center justify-between mb-2">
                     <h2 className="text-xl font-bold text-[var(--vora-text-primary)]">Manual or Smart?</h2>
-                    <button onClick={onCancel} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer text-2xl leading-none">×</button>
+                    <CloseButton onClick={onCancel} />
                 </div>
                 <div className="text-xs uppercase tracking-widest text-[var(--vora-accent-500)] font-bold mb-6">{pickedType}</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -493,10 +490,9 @@ function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }
                     )}
                 </div>
                 <div className="flex justify-end mt-6 pt-4 border-t border-[var(--vora-border-subtle)]">
-                    <button onClick={() => setPickedType(null)} className="px-4 py-2 rounded text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-raised)] transition-colors cursor-pointer">Back</button>
+                    <Button variant="ghost" size="sm" onClick={() => setPickedType(null)}>Back</Button>
                 </div>
-            </div>
-        </div>
+        </Modal>
     );
 }
 

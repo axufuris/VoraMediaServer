@@ -9,6 +9,8 @@ import { canOpenInBrowser, openInBrowser } from '../../desktop/desktopBrowser';
 import { pathAfterAccountSignIn, storeAccountSession } from '../../utils/signInSession';
 import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
+import Button from '../../components/Client/Primitives/Button';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -141,7 +143,7 @@ export default function RegisterPage() {
     if (registrationMode === 0 && !invitedEmail) {
         return (
             <AuthLayout title="Registration Disabled" subtitle="The server administrator has closed new account registrations.">
-                <Link to="/login" className="vora-button-secondary block text-center cursor-pointer">Return to Login</Link>
+                <Link to="/login" className={buttonClass('secondary', 'md', 'w-full')}>Return to Login</Link>
             </AuthLayout>
         );
     }
@@ -152,7 +154,7 @@ export default function RegisterPage() {
                 <p className="text-sm mb-4" style={{ color: 'var(--vora-text-secondary)' }}>
                     Ask the server administrator to send you an email invitation. The link in that email will bring you back here with everything pre-filled.
                 </p>
-                <Link to="/login" className="vora-button-secondary block text-center cursor-pointer">Return to Login</Link>
+                <Link to="/login" className={buttonClass('secondary', 'md', 'w-full')}>Return to Login</Link>
             </AuthLayout>
         );
     }
@@ -193,7 +195,7 @@ export default function RegisterPage() {
                         Finish creating your account with {browserProvider.displayName} in your browser, then come back and sign in.
                     </p>
                     <BrowserSignIn serverUrl={serverUrl} onApproved={signedInInBrowser} />
-                    <button type="button" onClick={() => setBrowserProvider(null)} className="vora-button-secondary w-full cursor-pointer">Back</button>
+                    <Button variant="secondary" type="button" onClick={() => setBrowserProvider(null)} className="w-full">Back</Button>
                 </div>
             </AuthLayout>
         );
@@ -279,9 +281,9 @@ export default function RegisterPage() {
                     <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Password</label>
                     <input required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} className="vora-input w-full" />
                 </div>
-                <button type="submit" disabled={isSubmitting} className="vora-button-primary w-full cursor-pointer mt-4 disabled:opacity-70 disabled:cursor-not-allowed">
+                <Button variant="primary" type="submit" disabled={isSubmitting} className="w-full mt-4">
                     {isSubmitting ? 'Creating account…' : 'Register'}
-                </button>
+                </Button>
             </form>
             )}
 

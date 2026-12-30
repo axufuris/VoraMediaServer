@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useDesktopPlayback } from '../../desktop/useDesktopPlayback';
 import { StorageKeys } from '../../utils/storageKeys';
+import Button from '../Client/Primitives/Button';
 
 function wasDismissed(): boolean {
     try {
@@ -33,7 +34,7 @@ export default function MpvMissingBanner() {
                     {desktop.mpv.reason ?? "The Vora player needs mpv, which isn't installed. Install mpv from your distribution."} Once mpv is ready, videos open in the Vora player with no restart.
                 </p>
             </div>
-            <button type="button" onClick={dismiss} className="vora-button-secondary cursor-pointer">Dismiss</button>
+            <Button variant="secondary" type="button" onClick={dismiss}>Dismiss</Button>
         </section>
     );
 }

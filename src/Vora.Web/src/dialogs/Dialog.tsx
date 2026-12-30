@@ -297,7 +297,7 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
             className="fixed inset-0 z-[100001] flex items-center justify-center bg-[var(--vora-bg-overlay)] p-4 focus-visible:outline-none!"
             onClick={(e) => { if (e.target === e.currentTarget) handleCancel(); }}
         >
-            <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-lg shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
+            <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-dialog)] shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
                 {dialog.options.title && (
                     <h2 className="text-lg font-semibold text-[var(--vora-text-primary)] mb-2">{dialog.options.title}</h2>
                 )}
@@ -311,7 +311,7 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
                             onChange={(e) => setPromptValue(e.target.value)}
                             placeholder={dialog.options.placeholder}
                             rows={4}
-                            className="mt-4 w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded px-3 py-2 text-[var(--vora-text-primary)] focus:outline-none focus:border-[var(--vora-accent-500)]"
+                            className="mt-4 w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-3 py-2 text-[var(--vora-text-primary)] focus:outline-none focus:border-[var(--vora-accent-500)]"
                         />
                     ) : (
                         <input
@@ -320,7 +320,7 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
                             value={promptValue}
                             onChange={(e) => setPromptValue(e.target.value)}
                             placeholder={dialog.options.placeholder}
-                            className="mt-4 w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded px-3 py-2 text-[var(--vora-text-primary)] focus:outline-none focus:border-[var(--vora-accent-500)]"
+                            className="mt-4 w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-3 py-2 text-[var(--vora-text-primary)] focus:outline-none focus:border-[var(--vora-accent-500)]"
                         />
                     )
                 )}
@@ -331,7 +331,7 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
                             ref={cancelButtonRef}
                             type="button"
                             onClick={handleCancel}
-                            className="vora-focus-fill px-4 py-2 rounded text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]"
+                            className="vora-focus-fill px-4 py-2 rounded-[var(--vora-shape-button)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]"
                         >
                             {dialog.options.cancelText ?? 'Cancel'}
                         </button>
@@ -342,7 +342,7 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
                         onClick={handleConfirm}
                         data-filled="true"
                         data-tone={tone === 'default' ? undefined : tone}
-                        className={`vora-focus-fill px-4 py-2 rounded text-[var(--vora-accent-contrast)] ${confirmClass}`}
+                        className={`vora-focus-fill px-4 py-2 rounded-[var(--vora-shape-button)] text-[var(--vora-accent-contrast)] ${confirmClass}`}
                     >
                         {dialog.options.confirmText ?? (dialog.kind === 'alert' ? 'OK' : 'Confirm')}
                     </button>

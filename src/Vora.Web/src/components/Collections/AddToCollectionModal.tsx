@@ -4,6 +4,7 @@ import { collectionService, type CollectionSummary } from '../../api/Collections
 import { collectionAdminService, type CreateCollectionRequest } from '../../api/Collections/collectionAdminService';
 import { useDialog } from '../../dialogs';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../Common/Modal';
+import Button from '../Client/Primitives/Button';
 
 interface AddToCollectionModalProps {
     isOpen: boolean;
@@ -135,14 +136,14 @@ export default function AddToCollectionModal({
 
             <ModalFooter>
                 {!isCreating ? (
-                    <button onClick={() => setIsCreating(true)} className="w-full py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] font-bold rounded transition-colors border border-[var(--vora-border-subtle)] cursor-pointer">
+                    <Button variant="secondary" size="sm" onClick={() => setIsCreating(true)} className="w-full">
                         + Create New Collection
-                    </button>
+                    </Button>
                 ) : (
                     <form onSubmit={handleCreateCollection} className="space-y-4">
                         <div>
                             <label className="block text-xs text-[var(--vora-text-muted)] mb-1">Collection Name</label>
-                            <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} autoFocus className="w-full p-2 bg-[var(--vora-bg-canvas)] rounded border border-[var(--vora-border-subtle)] outline-none focus:border-[var(--vora-accent-500)] text-sm text-[var(--vora-text-primary)]" required />
+                            <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} autoFocus className="w-full p-2 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] outline-none focus:border-[var(--vora-accent-500)] text-sm text-[var(--vora-text-primary)]" required />
                         </div>
 
                         {mediaType !== 'Episode' && (
@@ -153,8 +154,8 @@ export default function AddToCollectionModal({
                         )}
 
                         <div className="flex gap-2">
-                            <button type="button" onClick={() => setIsCreating(false)} className="flex-1 py-2 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-raised)] text-[var(--vora-text-secondary)] font-bold rounded transition-colors text-sm cursor-pointer">Cancel</button>
-                            <button type="submit" className="flex-1 py-2 bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)] text-[var(--vora-accent-contrast)] font-bold rounded transition-colors text-sm cursor-pointer">Create</button>
+                            <Button variant="secondary" size="sm" type="button" onClick={() => setIsCreating(false)} className="flex-1">Cancel</Button>
+                            <Button variant="primary" size="sm" type="submit" className="flex-1">Create</Button>
                         </div>
                     </form>
                 )}

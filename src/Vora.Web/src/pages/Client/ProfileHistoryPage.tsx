@@ -5,6 +5,10 @@ import { StorageKeys } from '../../utils/storageKeys';
 import { profileIdForServer, userIdForServer } from '../../api/client';
 import { formatTime, parseServerDate } from '../../utils/serverTime';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
+import Chip from '../../components/Client/Primitives/Chip';
+import IconButton from '../../components/Client/Primitives/IconButton';
+import Button from '../../components/Client/Primitives/Button';
+import { TabStrip } from '../../components/Client/Primitives/Tabs';
 export default function ProfileHistoryPage() {
     const { serverId } = useParams<{ serverId?: string }>();
     const [data, setData] = useState<UserProfileHistoryDto[]>([]);
@@ -90,37 +94,25 @@ export default function ProfileHistoryPage() {
                     <h3 className="text-xs font-bold text-[var(--vora-text-disabled)] uppercase tracking-widest mb-3">Viewing History For</h3>
                     <div className="flex gap-3 overflow-x-auto custom-scrollbar pb-2">
                         {userAccount.profiles.map(p => (
-                            <button
+                            <Chip size="lg" selected={selectedProfileId === p.id}
                                 key={p.id}
                                 onClick={() => { setSelectedProfileId(p.id); setPage(1); }}
-                                className={`px-4 py-2 rounded-full text-sm font-bold transition-colors whitespace-nowrap flex items-center gap-2 shadow-[var(--vora-shadow-sm)] border border-[var(--vora-border-subtle)] cursor-pointer ${selectedProfileId === p.id ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)] border-[var(--vora-accent-500)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-raised)] hover:text-[var(--vora-text-primary)]'}`}
                             >
                                 {p.profileImageUrl && <img src={p.profileImageUrl} alt="" className="w-5 h-5 rounded-full object-cover" />}
                                 {p.name}
-                            </button>
+                            </Chip>
                         ))}
-                        <button
+                        <Chip size="lg" selected={selectedProfileId === null}
                             onClick={() => { setSelectedProfileId(null); setPage(1); }}
-                            className={`px-5 py-2 rounded-full text-sm font-bold transition-colors whitespace-nowrap shadow-[var(--vora-shadow-sm)] border border-[var(--vora-border-subtle)] cursor-pointer ${selectedProfileId === null ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)] border-[var(--vora-accent-500)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-raised)] hover:text-[var(--vora-text-primary)]'}`}
                         >
                             All Profiles
-                        </button>
+                        </Chip>
                     </div>
                 </div>
             )}
 
             <div className="flex flex-wrap justify-between items-center gap-4 mb-4">
-                <div className="flex bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-md overflow-hidden font-medium text-sm shadow-[var(--vora-shadow-sm)]">
-                    {['All', 'Movies', 'TV Shows'].map(type => (
-                        <button
-                            key={type}
-                            onClick={() => { setTypeFilter(type); setPage(1); }}
-                            className={`px-4 py-2 border-r last:border-r-0 border-[var(--vora-border-subtle)] transition-colors cursor-pointer ${typeFilter === type ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-raised)] hover:text-[var(--vora-text-primary)]'}`}
-                        >
-                            {type}
-                        </button>
-                    ))}
-                </div>
+                <TabStrip tabs={['All', 'Movies', 'TV Shows'].map(type => ({ key: type, label: type }))} active={typeFilter} onChange={type => { setTypeFilter(type); setPage(1); }} />
 
                 <div className="flex items-center gap-3 max-md:w-full">
                     <input
@@ -128,9 +120,9 @@ export default function ProfileHistoryPage() {
                         placeholder="Search history..."
                         value={search}
                         onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                        className="bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-md px-4 py-2 w-64 max-md:w-auto max-md:min-w-0 max-md:flex-1 focus:outline-none focus:border-[var(--vora-accent-500)] text-[var(--vora-text-primary)] text-sm shadow-[var(--vora-shadow-sm)]"
+                        className="bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-4 py-2 w-64 max-md:w-auto max-md:min-w-0 max-md:flex-1 focus:outline-none focus:border-[var(--vora-accent-500)] text-[var(--vora-text-primary)] text-sm shadow-[var(--vora-shadow-sm)]"
                     />
-                    <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-md px-3 py-2 text-sm text-[var(--vora-text-secondary)] focus:outline-none cursor-pointer shadow-[var(--vora-shadow-sm)]">
+                    <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-3 py-2 text-sm text-[var(--vora-text-secondary)] focus:outline-none cursor-pointer shadow-[var(--vora-shadow-sm)]">
                         <option value={25}>25 / page</option>
                         <option value={50}>50 / page</option>
                         <option value={100}>100 / page</option>
@@ -166,9 +158,9 @@ export default function ProfileHistoryPage() {
                                         <tr className="vora-row-interactive">
                                             <td className="px-5 py-3 text-[var(--vora-text-muted)] font-medium flex items-center gap-2">
                                                 {row.isGrouped ? (
-                                                    <button onClick={() => toggleRow(row.sessionId)} className="w-4 h-4 flex items-center justify-center bg-[var(--vora-bg-raised)] rounded-sm text-[var(--vora-text-primary)] font-bold text-xs hover:bg-[var(--vora-bg-raised)] cursor-pointer">
+                                                    <IconButton shape="square" surface="raised" onClick={() => toggleRow(row.sessionId)} className="h-5 w-5 text-xs">
                                                         {expandedRows.has(row.sessionId) ? '-' : '+'}
-                                                    </button>
+                                                    </IconButton>
                                                 ) : <span className="w-4"></span>}
                                                 {formatLocalDate(row.timeStarted)}
                                             </td>
@@ -248,11 +240,11 @@ export default function ProfileHistoryPage() {
                             Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, totalItems)} of {totalItems} entries
                         </div>
                         <div className="flex rounded overflow-hidden text-sm border border-[var(--vora-border-subtle)] shadow-[var(--vora-shadow-sm)]">
-                            <button disabled={page === 1} onClick={() => setPage(1)} className="px-3 py-1.5 bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-raised)] hover:text-[var(--vora-text-primary)] disabled:opacity-50 border-r border-[var(--vora-border-subtle)] transition-colors cursor-pointer">First</button>
-                            <button disabled={page === 1} onClick={() => setPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-raised)] hover:text-[var(--vora-text-primary)] disabled:opacity-50 border-r border-[var(--vora-border-subtle)] transition-colors cursor-pointer">Previous</button>
+                            <Button variant="secondary" size="xs" disabled={page === 1} onClick={() => setPage(1)}>First</Button>
+                            <Button variant="secondary" size="xs" disabled={page === 1} onClick={() => setPage(p => Math.max(1, p - 1))}>Previous</Button>
                             <div className="px-4 py-1.5 bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)] font-bold border-r border-[var(--vora-border-subtle)]">Page {page} of {totalPages}</div>
-                            <button disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="px-3 py-1.5 bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-raised)] hover:text-[var(--vora-text-primary)] disabled:opacity-50 border-r border-[var(--vora-border-subtle)] transition-colors cursor-pointer">Next</button>
-                            <button disabled={page >= totalPages} onClick={() => setPage(totalPages)} className="px-3 py-1.5 bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-raised)] hover:text-[var(--vora-text-primary)] disabled:opacity-50 transition-colors cursor-pointer">Last</button>
+                            <Button variant="secondary" size="xs" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>Next</Button>
+                            <Button variant="secondary" size="xs" disabled={page >= totalPages} onClick={() => setPage(totalPages)}>Last</Button>
                         </div>
                     </div>
                 )}

@@ -11,6 +11,7 @@ import { resolveReason } from '../../utils/apiError';
 import { formatDateTime } from '../../utils/serverTime';
 import { LINK_CODE_LENGTH, formatLinkCode, isCompleteLinkCode, normalizeLinkCode } from '../../utils/linkCode';
 import { hasPendingAccountSession } from '../../utils/signInSession';
+import Button from '../../components/Client/Primitives/Button';
 
 type Phase = 'enter' | 'looking' | 'confirm' | 'deciding' | 'approved' | 'denied';
 
@@ -144,13 +145,13 @@ export default function LinkDevicePage() {
                         className="vora-input w-full text-center font-mono text-2xl tracking-widest"
                     />
                     {errorBox}
-                    <button
+                    <Button variant="primary"
                         type="submit"
                         disabled={!isCompleteLinkCode(code) || phase === 'looking'}
-                        className="vora-button-primary w-full cursor-pointer disabled:opacity-50"
+                        className="w-full"
                     >
                         {phase === 'looking' ? 'Checking…' : 'Continue'}
-                    </button>
+                    </Button>
                     {phase === 'looking' && <Spinner size="sm" label="Looking up the code…" />}
                 </form>
             )}
@@ -167,12 +168,12 @@ export default function LinkDevicePage() {
                     </dl>
                     {errorBox}
                     <div className="flex gap-3 max-md:flex-col-reverse">
-                        <button type="button" disabled={phase === 'deciding'} onClick={() => void decide(false)} className="vora-button-secondary flex-1 cursor-pointer disabled:opacity-50">
+                        <Button variant="secondary" type="button" disabled={phase === 'deciding'} onClick={() => void decide(false)} className="flex-1">
                             Deny
-                        </button>
-                        <button type="button" disabled={phase === 'deciding'} onClick={() => void decide(true)} className="vora-button-primary flex-[2] cursor-pointer disabled:opacity-50">
+                        </Button>
+                        <Button variant="primary" type="button" disabled={phase === 'deciding'} onClick={() => void decide(true)} className="flex-[2]">
                             {phase === 'deciding' ? 'Working…' : 'Approve'}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             )}
@@ -184,8 +185,8 @@ export default function LinkDevicePage() {
                         It is signed in to Vora as you and will pick up in a few seconds. You can close this page.
                     </p>
                     <div className="flex gap-3 max-md:flex-col">
-                        <button type="button" onClick={startOver} className="vora-button-secondary flex-1 cursor-pointer">Link another</button>
-                        <button type="button" onClick={() => navigate('/')} className="vora-button-primary flex-1 cursor-pointer">Done</button>
+                        <Button variant="secondary" type="button" onClick={startOver} className="flex-1">Link another</Button>
+                        <Button variant="primary" type="button" onClick={() => navigate('/')} className="flex-1">Done</Button>
                     </div>
                 </div>
             )}
@@ -197,8 +198,8 @@ export default function LinkDevicePage() {
                         {deviceName} was turned down and has not been signed in.
                     </p>
                     <div className="flex gap-3 max-md:flex-col">
-                        <button type="button" onClick={startOver} className="vora-button-secondary flex-1 cursor-pointer">Enter another code</button>
-                        <button type="button" onClick={() => navigate('/')} className="vora-button-primary flex-1 cursor-pointer">Done</button>
+                        <Button variant="secondary" type="button" onClick={startOver} className="flex-1">Enter another code</Button>
+                        <Button variant="primary" type="button" onClick={() => navigate('/')} className="flex-1">Done</Button>
                     </div>
                 </div>
             )}

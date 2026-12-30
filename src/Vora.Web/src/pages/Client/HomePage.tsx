@@ -24,6 +24,7 @@ import { mediaMenuTarget } from '../../components/Media/ItemMenu/mediaItemMenu';
 import { useUnpinnedLibraryIds } from '../../layouts/sidebarItems';
 import { continueWatchingArt } from '../../utils/continueWatchingArt';
 import { useContinueWatchingTiles } from '../../hooks/useContinueWatchingTiles';
+import Button from '../../components/Client/Primitives/Button';
 
 type HomeTab = 'overview' | 'forYou' | 'watchlist' | 'collections' | 'playlists';
 
@@ -202,10 +203,9 @@ export default function HomePage() {
     }, [lists, clientLayout]);
 
     const customizeAction = (
-        <button
+        <Button variant="secondary"
             type="button"
             onClick={() => setIsCustomizeOpen(true)}
-            className="vora-button-secondary cursor-pointer inline-flex items-center gap-2"
             aria-label="Customize"
         >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -220,7 +220,7 @@ export default function HomePage() {
                 <line x1="17" y1="16" x2="23" y2="16" />
             </svg>
             <span className="max-md:hidden">Customize</span>
-        </button>
+        </Button>
     );
 
     // Recommendations sit behind the For You feature, and /api/recommendations

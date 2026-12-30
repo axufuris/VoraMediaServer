@@ -5,6 +5,8 @@ import MediaRow, { MediaRowItem } from '../../../../components/Client/Primitives
 import { Modal, ModalHeader } from '../../../../components/Common/Modal';
 import { resolveReason } from '../../../../utils/apiError';
 import type { MusicNavState } from './musicNavState';
+import Chip from '../../../../components/Client/Primitives/Chip';
+import Button from '../../../../components/Client/Primitives/Button';
 
 // AI playlists on the Music page: the "Make me a playlist" and Blend buttons
 // in the header, and the rows on For You, which appear only once there is
@@ -42,13 +44,13 @@ export function AiPlaylistActions({ data, serverId, onMade }: AiPlaylistActionsP
         <>
             <div className="flex flex-wrap items-center gap-2">
                 {data.requestsEnabled && (
-                    <button type="button" onClick={() => setRequestOpen(true)} className="vora-pill cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold">
+                    <Chip type="button" onClick={() => setRequestOpen(true)}>
                         Make me a playlist
-                    </button>
+                    </Chip>
                 )}
-                <button type="button" onClick={() => setBlendOpen(true)} className="vora-pill cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold">
+                <Chip type="button" onClick={() => setBlendOpen(true)}>
                     Blend
-                </button>
+                </Chip>
             </div>
 
             {requestOpen && (
@@ -165,25 +167,24 @@ export function MakePlaylistDialog({ serverId, onClose, onMade, regenerate }: Ma
                 />
                 <div className="flex flex-wrap gap-2">
                     {REQUEST_EXAMPLES.map(example => (
-                        <button key={example} type="button" onClick={() => setPrompt(example)} className="vora-pill cursor-pointer rounded-full px-2.5 py-1 text-xs">
+                        <Chip size="sm" key={example} type="button" onClick={() => setPrompt(example)}>
                             {example}
-                        </button>
+                        </Chip>
                     ))}
                 </div>
                 <div role="radiogroup" aria-label="How many songs" className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-[var(--vora-text-secondary)]">Length</span>
                     {[null, ...LENGTH_CHOICES].map(choice => (
-                        <button
+                        <Chip size="sm"
                             key={choice ?? 'auto'}
                             type="button"
                             role="radio"
                             aria-checked={songs === choice}
-                            data-active={songs === choice}
+                            selected={songs === choice}
                             onClick={() => setSongs(choice)}
-                            className="vora-pill cursor-pointer rounded-full px-2.5 py-1 text-xs"
                         >
                             {choice === null ? 'Let AI decide' : `${choice} songs`}
-                        </button>
+                        </Chip>
                     ))}
                 </div>
                 <p className="text-xs text-[var(--vora-text-muted)]">
@@ -193,10 +194,10 @@ export function MakePlaylistDialog({ serverId, onClose, onMade, regenerate }: Ma
                 </p>
                 {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 <div className="flex justify-end gap-2 pt-1">
-                    <button type="button" onClick={onClose} className="vora-button-secondary">Cancel</button>
-                    <button type="submit" disabled={!prompt.trim() || making} className="vora-button-primary disabled:opacity-50">
+                    <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+                    <Button variant="primary" type="submit" disabled={!prompt.trim() || making}>
                         {making ? (regenerate ? 'Regenerating…' : 'Making your playlist…') : (regenerate ? 'Regenerate' : 'Make it')}
-                    </button>
+                    </Button>
                 </div>
             </form>
         </Modal>

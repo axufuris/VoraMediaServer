@@ -1,6 +1,7 @@
 import type { AuthResponse } from '../../api/Auth/authService';
 import { useBrowserSignIn } from '../../hooks/useBrowserSignIn';
 import { formatLinkCode } from '../../utils/linkCode';
+import Button from '../Client/Primitives/Button';
 
 interface BrowserSignInProps {
     serverUrl: string;
@@ -35,8 +36,8 @@ export default function BrowserSignIn({ serverUrl, onApproved }: BrowserSignInPr
                 </p>
                 <p className="break-all text-xs" style={mutedText}>{state.verificationUrl}</p>
                 <div className="flex gap-3 pt-1">
-                    <button type="button" onClick={reopen} className="vora-button-secondary flex-1 cursor-pointer">Open again</button>
-                    <button type="button" onClick={cancel} className="vora-button-secondary flex-1 cursor-pointer">Cancel</button>
+                    <Button variant="secondary" type="button" onClick={reopen} className="flex-1">Open again</Button>
+                    <Button variant="secondary" type="button" onClick={cancel} className="flex-1">Cancel</Button>
                 </div>
             </div>
         );
@@ -51,24 +52,24 @@ export default function BrowserSignIn({ serverUrl, onApproved }: BrowserSignInPr
         return (
             <div className="space-y-3">
                 <div role="alert" className="text-sm font-medium p-3 rounded" style={errorBox}>{message}</div>
-                <button type="button" onClick={start} className="vora-button-secondary w-full cursor-pointer">
+                <Button variant="secondary" type="button" onClick={start} className="w-full">
                     {state.phase === 'failed' ? 'Try again' : 'Get a new code'}
-                </button>
+                </Button>
             </div>
         );
     }
 
     return (
-        <button
+        <Button variant="secondary"
             type="button"
             onClick={start}
             disabled={state.phase === 'starting'}
-            className="vora-button-secondary flex w-full cursor-pointer items-center justify-center gap-2.5 disabled:opacity-50"
+            className="w-full"
         >
             <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H18v4.5M18 6l-7.5 7.5M10.5 6H7a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-3.5" />
             </svg>
             <span className="truncate">{state.phase === 'starting' ? 'Getting a code…' : 'Sign in with your browser'}</span>
-        </button>
+        </Button>
     );
 }
