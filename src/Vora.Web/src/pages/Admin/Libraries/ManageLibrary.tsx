@@ -13,26 +13,33 @@ import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFiel
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
 import { errorDetail } from '../../../utils/apiError';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
+import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
+import WithInfo from '../../../components/Admin/Primitives/WithInfo';
+import { LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
 
-function SectionHeading({ children }: { children: React.ReactNode }) {
-    return <h2 className="text-base font-semibold text-[var(--vora-text-primary)] pb-2 border-b border-[var(--vora-border-subtle)]">{children}</h2>;
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
-}
-
-function Checkbox({ checked, onChange, label }: { checked: boolean, onChange: (v: boolean) => void, label: string }) {
+function SectionHeading({ info, infoLabel = '', children }: { info?: string, infoLabel?: string, children: React.ReactNode }) {
     return (
-        <label className="flex items-center gap-3 cursor-pointer select-none">
-            <input
-                type="checkbox"
-                checked={checked}
-                onChange={e => onChange(e.target.checked)}
-                className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-            />
-            <span className="text-sm text-[var(--vora-text-primary)]">{label}</span>
-        </label>
+        <div className="pb-2 border-b border-[var(--vora-border-subtle)]">
+            <WithInfo label={infoLabel} info={info}>
+                <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">{children}</h2>
+            </WithInfo>
+        </div>
+    );
+}
+
+function Checkbox({ checked, onChange, label, info }: { checked: boolean, onChange: (v: boolean) => void, label: string, info?: React.ReactNode }) {
+    return (
+        <WithInfo label={label} info={info}>
+            <label className="flex items-center gap-3 cursor-pointer select-none">
+                <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={e => onChange(e.target.checked)}
+                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
+                />
+                <span className="text-sm text-[var(--vora-text-primary)]">{label}</span>
+            </label>
+        </WithInfo>
     );
 }
 
@@ -523,7 +530,7 @@ export default function ManageLibrary() {
                     <SectionHeading>General</SectionHeading>
 
                     <div>
-                        <FieldLabel>Library Name</FieldLabel>
+                        <FieldLabel info={LIBRARY_INFO.name}>Library Name</FieldLabel>
                         <input
                             type="text"
                             value={library.name}
@@ -533,7 +540,7 @@ export default function ManageLibrary() {
                     </div>
 
                     <div>
-                        <FieldLabel>Metadata Provider</FieldLabel>
+                        <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
                         <select
                             value={library.metadataProviderId || 'tmdb_metadata'}
                             onChange={e => handleChange('metadataProviderId', e.target.value)}
@@ -546,7 +553,7 @@ export default function ManageLibrary() {
                     {showVideoOptions && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <FieldLabel>Third Party Rating 1</FieldLabel>
+                                <FieldLabel info={LIBRARY_INFO.rating1}>Third Party Rating 1</FieldLabel>
                                 <select
                                     value={library.thirdPartyRating1ProviderId || ''}
                                     onChange={e => handleChange('thirdPartyRating1ProviderId', e.target.value)}
@@ -557,7 +564,7 @@ export default function ManageLibrary() {
                                 </select>
                             </div>
                             <div>
-                                <FieldLabel>Third Party Rating 2</FieldLabel>
+                                <FieldLabel info={LIBRARY_INFO.rating2}>Third Party Rating 2</FieldLabel>
                                 <select
                                     value={library.thirdPartyRating2ProviderId || ''}
                                     onChange={e => handleChange('thirdPartyRating2ProviderId', e.target.value)}
@@ -571,7 +578,7 @@ export default function ManageLibrary() {
                     )}
 
                     <div>
-                        <FieldLabel>Artwork Provider</FieldLabel>
+                        <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
                         <select
                             value={library.artworkProviderId || ''}
                             onChange={e => handleChange('artworkProviderId', e.target.value)}
@@ -590,7 +597,7 @@ export default function ManageLibrary() {
                         />
                     )}
 
-                    <SectionHeading>Folder Paths</SectionHeading>
+                    <SectionHeading info={LIBRARY_INFO.folderPaths} infoLabel="Folder Paths">Folder Paths</SectionHeading>
                     <div className="space-y-3">
                         {library.folderPaths.map((path, idx) => (
                             <div key={idx} className="flex justify-between items-center bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
@@ -671,24 +678,28 @@ export default function ManageLibrary() {
                     </div>
 
                     <SectionHeading>Options</SectionHeading>
-                    <label className="flex items-center gap-3 cursor-pointer select-none bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-[var(--vora-radius-md)] transition-colors hover:bg-[var(--vora-info-soft)]/70">
-                        <input
-                            type="checkbox"
-                            checked={library.enableRealTimeWatching}
-                            onChange={e => handleChange('enableRealTimeWatching', e.target.checked)}
-                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-                        />
-                        <span className="text-sm font-semibold text-[var(--vora-info-text)]">Enable Real-Time Folder Watching</span>
-                    </label>
+                    <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-[var(--vora-radius-md)] transition-colors hover:bg-[var(--vora-info-soft)]/70">
+                        <WithInfo label="Real-Time Folder Watching" info={LIBRARY_INFO.watching}>
+                            <label className="flex items-center gap-3 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    checked={library.enableRealTimeWatching}
+                                    onChange={e => handleChange('enableRealTimeWatching', e.target.checked)}
+                                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
+                                />
+                                <span className="text-sm font-semibold text-[var(--vora-info-text)]">Enable Real-Time Folder Watching</span>
+                            </label>
+                        </WithInfo>
+                    </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {showVideoOptions && <Checkbox checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" />}
-                        {showVideoOptions && <Checkbox checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" />}
-                        {showVideoPreviewThumbnails && <Checkbox checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" />}
+                        {showVideoOptions && <Checkbox checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" info={LIBRARY_INFO.findExtras} />}
+                        {showVideoOptions && <Checkbox checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" info={LIBRARY_INFO.onlyTrailers} />}
+                        {showVideoPreviewThumbnails && <Checkbox checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" info={LIBRARY_INFO.previewThumbnails} />}
                         {isTvShow && <Checkbox checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" />}
-                        {showVideoOptions && <Checkbox checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} />}
-                        {showVideoOptions && <Checkbox checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" />}
-                        {isTvShow && <Checkbox checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" />}
+                        {showVideoOptions && <Checkbox checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} info={LIBRARY_INFO.introDetection} />}
+                        {showVideoOptions && <Checkbox checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" info={LIBRARY_INFO.creditsDetection} />}
+                        {isTvShow && <Checkbox checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" info={LIBRARY_INFO.previewDetection} />}
                     </div>
 
                     {showVideoOptions && (

@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import type { IptvChannelKind, IptvConnectionTestVM, IptvSourceType } from '../../../api/Iptv/iptvAdminService';
 import { describeTestResult, hasAdvancedValues, missingSourceField, type IptvSourceDraft, type PasswordDraft } from './iptvSourceDraft';
+import FieldLabel from '../Primitives/FieldLabel';
+import { IPTV_INFO } from './iptvFieldInfo';
+import InfoTip from '../Primitives/InfoTip';
 
 interface IptvSourceFieldsProps {
     idPrefix: string;
@@ -18,10 +21,6 @@ const SOURCE_OPTIONS: { value: IptvSourceType; label: string }[] = [
 ];
 
 const FILL_BUTTON = 'cursor-pointer rounded-[var(--vora-radius-md)] transition-colors hover:bg-[var(--vora-accent-soft)] hover:text-[var(--vora-accent-text)] focus-visible:bg-[var(--vora-accent-soft)] focus-visible:text-[var(--vora-accent-text)] focus-visible:outline-none';
-
-function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
-    return <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{children}</label>;
-}
 
 function FieldHint({ children }: { children: ReactNode }) {
     return <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">{children}</p>;
@@ -51,10 +50,10 @@ function SourceSelector({ idPrefix, value, kind, onChange }: { idPrefix: string;
     );
 }
 
-function PasswordField({ id, label, isSet, draft, onChange, placeholder }: { id: string; label: string; isSet: boolean; draft: PasswordDraft; onChange: (patch: Partial<PasswordDraft>) => void; placeholder: string }) {
+function PasswordField({ id, label, info, isSet, draft, onChange, placeholder }: { id: string; label: string; info: string; isSet: boolean; draft: PasswordDraft; onChange: (patch: Partial<PasswordDraft>) => void; placeholder: string }) {
     return (
         <div>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id} info={info} infoLabel={label}>{label}</FieldLabel>
             {draft.clear ? (
                 <div className="flex h-[38px] items-center gap-3">
                     <span className="text-sm text-[var(--vora-danger-text)]">Will be cleared on save.</span>
@@ -118,7 +117,10 @@ export default function IptvSourceFields({ idPrefix, kind, draft, onChange, pass
     return (
         <div className="flex flex-col gap-4">
             <div>
-                <span id={id('source-label')} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Source</span>
+                <div className="mb-1.5 flex items-center gap-1.5">
+                    <span id={id('source-label')} className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Source</span>
+                    <InfoTip label="Source">{IPTV_INFO.source}</InfoTip>
+                </div>
                 <SourceSelector idPrefix={idPrefix} value={draft.sourceType} kind={kind} onChange={value => change({ sourceType: value })} />
             </div>
 
@@ -136,17 +138,17 @@ export default function IptvSourceFields({ idPrefix, kind, draft, onChange, pass
                         <FieldHint>The address your provider gave you, with its port. Paths like /player_api.php are removed.</FieldHint>
                     </div>
                     <div>
-                        <FieldLabel htmlFor={id('username')}>Username</FieldLabel>
+                        <FieldLabel htmlFor={id('username')} info={IPTV_INFO.username}>Username</FieldLabel>
                         <input id={id('username')} type="text" value={draft.username} onChange={e => change({ username: e.target.value })} className="vora-input" autoComplete="off" />
                     </div>
                     <div className="md:col-span-2">
-                        <PasswordField id={id('password')} label="Password" isSet={passwordIsSet} draft={draft.password} onChange={changePassword} placeholder="Account password" />
+                        <PasswordField id={id('password')} label="Password" info={IPTV_INFO.password} isSet={passwordIsSet} draft={draft.password} onChange={changePassword} placeholder="Account password" />
                     </div>
                     <p className="text-xs text-[var(--vora-text-muted)] md:col-span-3">The password is encrypted with this server's data-protection keys. Apps never see it, or the provider's address.</p>
                 </div>
             ) : (
                 <div>
-                    <FieldLabel htmlFor={id('m3u')}>M3U URL</FieldLabel>
+                    <FieldLabel htmlFor={id('m3u')} info={IPTV_INFO.m3uUrl}>M3U URL</FieldLabel>
                     <input id={id('m3u')} type="text" value={draft.m3uUrl} onChange={e => change({ m3uUrl: e.target.value })} className="vora-input font-mono text-sm" placeholder="https://…" autoComplete="off" />
                 </div>
             )}
@@ -181,19 +183,19 @@ export default function IptvSourceFields({ idPrefix, kind, draft, onChange, pass
                         {!isXtream && (
                             <>
                                 <div>
-                                    <FieldLabel htmlFor={id('http-username')}>HTTP username</FieldLabel>
+                                    <FieldLabel htmlFor={id('http-username')} info={IPTV_INFO.httpUsername}>HTTP username</FieldLabel>
                                     <input id={id('http-username')} type="text" value={draft.username} onChange={e => change({ username: e.target.value })} className="vora-input" autoComplete="off" />
                                 </div>
-                                <PasswordField id={id('http-password')} label="HTTP password" isSet={passwordIsSet} draft={draft.password} onChange={changePassword} placeholder="Only if the playlist asks for one" />
+                                <PasswordField id={id('http-password')} label="HTTP password" info={IPTV_INFO.httpPassword} isSet={passwordIsSet} draft={draft.password} onChange={changePassword} placeholder="Only if the playlist asks for one" />
                                 <p className="text-xs text-[var(--vora-text-muted)] md:col-span-2">Sent as a login only to the playlist's own host, never to other servers.</p>
                             </>
                         )}
                         <div>
-                            <FieldLabel htmlFor={id('user-agent')}>User-Agent</FieldLabel>
+                            <FieldLabel htmlFor={id('user-agent')} info={IPTV_INFO.userAgent}>User-Agent</FieldLabel>
                             <input id={id('user-agent')} type="text" value={draft.userAgent} onChange={e => change({ userAgent: e.target.value })} className="vora-input font-mono text-sm" placeholder="Leave blank for the default" autoComplete="off" />
                         </div>
                         <div>
-                            <FieldLabel htmlFor={id('referer')}>Referer</FieldLabel>
+                            <FieldLabel htmlFor={id('referer')} info={IPTV_INFO.referer}>Referer</FieldLabel>
                             <input id={id('referer')} type="text" value={draft.referer} onChange={e => change({ referer: e.target.value })} className="vora-input font-mono text-sm" placeholder="Leave blank for none" autoComplete="off" />
                         </div>
                         <p className="text-xs text-[var(--vora-text-muted)] md:col-span-2">Only if the provider asks for them. A channel that names its own in the playlist keeps it.</p>

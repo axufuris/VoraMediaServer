@@ -5,6 +5,8 @@ import type { LibrarySummary } from '../../../api/Media/libraryService';
 import ProviderAccessList from '../../Common/ProviderAccessList';
 import type { AccountRequestApproval, RequestApprovalMode } from '../../../api/Discovery/requestApprovalService';
 import { ACCOUNT_APPROVAL_ORDER, ACCOUNT_APPROVAL_TEXT } from '../Requests/approvalText';
+import WithInfo from '../Primitives/WithInfo';
+import InfoTip from '../Primitives/InfoTip';
 
 type AccessTab = 'libraries' | 'liveTv' | 'podcasts' | 'discover' | 'requests';
 
@@ -29,21 +31,23 @@ interface AccessFieldsProps {
     serverApprovalMode?: RequestApprovalMode;
 }
 
-function Checkbox({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
+function Checkbox({ checked, onChange, label, hint, info, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; info?: string; disabled?: boolean }) {
     return (
-        <label className={`flex items-start gap-3 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} select-none`}>
-            <input
-                type="checkbox"
-                checked={checked}
-                onChange={e => onChange(e.target.checked)}
-                disabled={disabled}
-                className="w-4 h-4 accent-[var(--vora-accent-500)] mt-0.5"
-            />
-            <span className="flex flex-col">
-                <span className="text-sm font-medium text-[var(--vora-text-primary)]">{label}</span>
-                {hint && <span className="text-xs text-[var(--vora-text-muted)] mt-0.5">{hint}</span>}
-            </span>
-        </label>
+        <WithInfo label={label} info={info}>
+            <label className={`flex items-start gap-3 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} select-none`}>
+                <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={e => onChange(e.target.checked)}
+                    disabled={disabled}
+                    className="w-4 h-4 accent-[var(--vora-accent-500)] mt-0.5"
+                />
+                <span className="flex flex-col">
+                    <span className="text-sm font-medium text-[var(--vora-text-primary)]">{label}</span>
+                    {hint && <span className="text-xs text-[var(--vora-text-muted)] mt-0.5">{hint}</span>}
+                </span>
+            </label>
+        </WithInfo>
     );
 }
 
@@ -166,13 +170,17 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                     checked={isAdmin || value.canRecordLiveTv}
                                     onChange={v => set({ canRecordLiveTv: v })}
                                     label="Allow recording Live TV"
+                                    info="Lets this account record programs from Live TV to the server's disk. Its main profile can still turn recording off for its other profiles."
                                     disabled={isAdmin}
                                 />
                                 <div className="ml-7 flex items-center gap-4">
-                                    <label htmlFor="access-dvr-quota" className="flex flex-col">
-                                        <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Storage quota (GB)</span>
-                                        <span className="text-xs text-[var(--vora-text-muted)]">0 = unlimited</span>
-                                    </label>
+                                    <div className="flex shrink-0 items-center gap-1.5">
+                                        <label htmlFor="access-dvr-quota" className="flex flex-col">
+                                            <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Storage quota (GB)</span>
+                                            <span className="text-xs text-[var(--vora-text-muted)]">0 = unlimited</span>
+                                        </label>
+                                        <InfoTip label="Storage quota">How much disk space this account's recordings may use together. Once it is full, new recordings fail until some are deleted.</InfoTip>
+                                    </div>
                                     <input
                                         id="access-dvr-quota"
                                         type="number"
@@ -228,6 +236,7 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 checked={value.canRequestMedia}
                                 onChange={v => set({ canRequestMedia: v })}
                                 label="Allow requesting media"
+                                info="Lets this account ask for movies and shows that aren't on the server. Whether a request is sent right away or waits for you is set below."
                             />
                             <div className={!value.canRequestMedia ? 'opacity-50' : ''}>
                                 <label htmlFor="access-request-approval" className="block text-sm font-medium text-[var(--vora-text-primary)] mb-1.5">Approving their requests</label>
@@ -258,6 +267,7 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 checked={value.enableAiRecommendations}
                                 onChange={v => set({ enableAiRecommendations: v })}
                                 label="Enable AI recommendations"
+                                info="Adds rows of AI suggestions to this account's For You page. It needs the AI connection set up, and what the account has watched is sent to the AI service to make them."
                             />
                         </div>
                     </>

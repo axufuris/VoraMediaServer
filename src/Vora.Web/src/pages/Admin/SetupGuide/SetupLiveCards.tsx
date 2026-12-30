@@ -10,6 +10,7 @@ import { secureImageUrl } from '../../../utils/secureImageUrl';
 import { errorDetail } from '../../../utils/apiError';
 import IptvSourceFields from '../../../components/Admin/Iptv/IptvSourceFields';
 import { describeSource, emptySourceDraft, missingSourceField, sourceRequestFields, type IptvSourceDraft } from '../../../components/Admin/Iptv/iptvSourceDraft';
+import { IPTV_INFO } from '../../../components/Admin/Iptv/iptvFieldInfo';
 
 const looksLikeUrl = (value: string) => /^(https?|feed):/i.test(value.trim());
 
@@ -130,7 +131,7 @@ export function SetupPlaylistCard({ kind, playlists, serverId, onChanged }: { ki
                         <CheckRow id={`${prefix}-web`} checked={supportsWeb} onChange={setSupportsWeb} label="Plays in web browsers" hint="Untick if this provider's streams block browsers." />
                     </div>
                     <div className="w-36">
-                        <FieldLabel htmlFor={`${prefix}-max`}>Max streams</FieldLabel>
+                        <FieldLabel htmlFor={`${prefix}-max`} info={IPTV_INFO.maxStreams}>Max streams</FieldLabel>
                         <input id={`${prefix}-max`} type="number" min={0} className="vora-input" value={maxStreams} onChange={e => setMaxStreams(parseInt(e.target.value, 10) || 0)} />
                     </div>
                     <Hint>Max streams: 0 means no limit, or the account's own limit for an Xtream Codes account. Set it to your provider's connection limit to avoid being banned.</Hint>
@@ -219,7 +220,7 @@ export function SetupGuideSourceCard({ sources, serverId, onChanged }: { sources
                     <input id="setup-epg-name" className="vora-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. US guide" autoComplete="off" />
                 </div>
                 <div className="min-w-[260px] flex-[2]">
-                    <FieldLabel htmlFor="setup-epg-url">XMLTV URL</FieldLabel>
+                    <FieldLabel htmlFor="setup-epg-url" info={IPTV_INFO.epgUrl}>XMLTV URL</FieldLabel>
                     <input id="setup-epg-url" className="vora-input font-mono text-sm" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" autoComplete="off" />
                 </div>
             </div>

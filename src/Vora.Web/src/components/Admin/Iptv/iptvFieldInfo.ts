@@ -1,0 +1,15 @@
+export const IPTV_INFO = {
+    playlistName: 'What you call this provider. It tells your playlists apart here and in each viewer’s Live TV settings.',
+    source: 'How the channels are supplied. An M3U playlist is a link or list of channels, an Xtream Codes account is a server address with a username and password, and an HDHomeRun is an antenna tuner on your own network.',
+    username: 'The username your provider gave you for this account.',
+    password: 'The password your provider gave you for this account.',
+    m3uUrl: 'The link to the channel list from your provider. It usually ends in .m3u or .m3u8. Vora reads the channels, logos and groups from it.',
+    httpUsername: 'Only for a playlist link that asks for a login when you open it in a browser. Most don’t.',
+    httpPassword: 'Goes with the HTTP username, for a playlist link that asks for a login.',
+    userAgent: 'The app name Vora gives when it asks for the playlist and its streams. Some providers only answer names they know, and tell you which one to use.',
+    referer: 'The web address Vora says it came from when it asks for a stream. A few providers refuse streams without the right one.',
+    maxStreams: 'How many streams from this playlist may play at once. Set it to what your subscription allows, so Vora stops there instead of the provider cutting someone off.',
+    epgName: 'What you call this guide source. Only admins see it.',
+    epgUrl: 'The link to a TV guide in XMLTV format, usually ending in .xml or .xml.gz. Vora matches its channels to yours by their guide id.',
+    epgPriority: 'When two guide sources cover the same channel, the one with the lower number is used and the other is ignored for that channel.',
+} as const;

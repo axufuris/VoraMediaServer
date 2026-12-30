@@ -14,6 +14,8 @@ import {
     withSource,
     type SmartListForm,
 } from './smartListForm';
+import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
+import WithInfo from '../../../components/Admin/Primitives/WithInfo';
 
 interface SmartListEditorModalProps {
     isOpen: boolean;
@@ -26,16 +28,14 @@ interface SmartListEditorModalProps {
     onSave: (form: SmartListForm) => void;
 }
 
-function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
-    return <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{children}</label>;
-}
-
-function Check({ id, checked, onChange, children }: { id: string; checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
+function Check({ id, checked, onChange, info, label = 'this option', children }: { id: string; checked: boolean; onChange: (checked: boolean) => void; info?: string; label?: string; children: ReactNode }) {
     return (
-        <label htmlFor={id} className="flex cursor-pointer select-none items-center gap-3">
-            <input id={id} type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
-            <span className="text-sm font-medium text-[var(--vora-text-primary)]">{children}</span>
-        </label>
+        <WithInfo label={label} info={info}>
+            <label htmlFor={id} className="flex cursor-pointer select-none items-center gap-3">
+                <input id={id} type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
+                <span className="text-sm font-medium text-[var(--vora-text-primary)]">{children}</span>
+            </label>
+        </WithInfo>
     );
 }
 
@@ -66,7 +66,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                     <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">{isEditing ? 'Edit smart list' : 'Create smart list'}</h2>
 
                     <div>
-                        <FieldLabel htmlFor="smartlist-title">Row title</FieldLabel>
+                        <FieldLabel htmlFor="smartlist-title" info="The heading people see above this row on their home screen.">Row title</FieldLabel>
                         <input id="smartlist-title" required type="text" value={form.title} onChange={e => update({ title: e.target.value })} className="vora-input" />
                     </div>
 
@@ -97,7 +97,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
 
                     {isLibrary && form.mode === 'collection' && (
                         <div>
-                            <FieldLabel htmlFor="smartlist-collection">Source collection</FieldLabel>
+                            <FieldLabel htmlFor="smartlist-collection" info="The row shows the titles in this collection and follows it as it changes.">Source collection</FieldLabel>
                             <select id="smartlist-collection" required value={form.collectionId} onChange={e => update({ collectionId: e.target.value })} className="vora-input cursor-pointer">
                                 <option value="">Select a collection…</option>
                                 {collections.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
@@ -118,7 +118,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                             </fieldset>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div>
-                                    <FieldLabel htmlFor="smartlist-decade">Decade</FieldLabel>
+                                    <FieldLabel htmlFor="smartlist-decade" info="Only titles first released in these ten years.">Decade</FieldLabel>
                                     <select id="smartlist-decade" value={form.decade} onChange={e => update({ decade: e.target.value })} className="vora-input cursor-pointer">
                                         <option value="">Any</option>
                                         {DECADES.map(d => <option key={d} value={String(d)}>{d}s</option>)}
@@ -162,19 +162,19 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <FieldLabel htmlFor="smartlist-sort">Sort by</FieldLabel>
+                            <FieldLabel htmlFor="smartlist-sort" info="The order of the row. With more titles than the row holds, it also decides which ones make it in.">Sort by</FieldLabel>
                             <select id="smartlist-sort" value={form.sortBy} onChange={e => update({ sortBy: e.target.value as SmartListForm['sortBy'] })} className="vora-input cursor-pointer">
                                 {sortOptionsFor(form.source).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                             </select>
                         </div>
                         <div>
-                            <FieldLabel htmlFor="smartlist-max">Max items</FieldLabel>
+                            <FieldLabel htmlFor="smartlist-max" info="The most titles the row shows. Shorter rows load faster and are easier to browse on a TV.">Max items</FieldLabel>
                             <input id="smartlist-max" type="number" min={MIN_ITEMS} max={MAX_ITEMS} value={form.maxItems} onChange={e => update({ maxItems: Number(e.target.value) })} className="vora-input" />
                         </div>
                     </div>
 
                     <div className="space-y-3 border-t border-[var(--vora-border-subtle)] pt-4">
-                        <Check id="smartlist-seasonal" checked={form.seasonal} onChange={seasonal => update({ seasonal })}>Only show during part of the year</Check>
+                        <Check id="smartlist-seasonal" checked={form.seasonal} onChange={seasonal => update({ seasonal })} label="Only show during part of the year" info="For holidays and seasons. The row appears on the first day, leaves after the last and comes back every year.">Only show during part of the year</Check>
                         {form.seasonal && (
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div>
@@ -192,7 +192,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                     <div className="space-y-2 border-t border-[var(--vora-border-subtle)] pt-4">
                         <Check id="smartlist-home" checked={form.showOnHomepage} onChange={showOnHomepage => update({ showOnHomepage })}>Show on the home screen</Check>
                         <p className="pl-7 text-xs text-[var(--vora-text-muted)]">Untick to turn the list off: it leaves every home screen but is kept, so you can turn it back on later.</p>
-                        <Check id="smartlist-friends" checked={form.showToFriends} onChange={showToFriends => update({ showToFriends })}>Show to users who aren't admins</Check>
+                        <Check id="smartlist-friends" checked={form.showToFriends} onChange={showToFriends => update({ showToFriends })} label="Show to users who aren't admins" info="Untick it to see the row only on admin accounts, which is handy while you try it out.">Show to users who aren't admins</Check>
                     </div>
                 </div>
 

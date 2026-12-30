@@ -20,6 +20,7 @@ import RestoreResultView from '../../components/Admin/Backups/RestoreResultView'
 import BackupFolderMapping from '../../components/Admin/Backups/BackupFolderMapping';
 import { folderMappings, initialFolderTargets, type FolderTargets } from '../../components/Admin/Backups/backupFolders';
 import { formatBackupSize, formatRowCount, groupBackupSections } from '../../components/Admin/Backups/backupSections';
+import InfoTip from '../../components/Admin/Primitives/InfoTip';
 
 type TabId = 'backups' | 'settings';
 
@@ -592,7 +593,10 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                     <div className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Schedule</div>
 
                     <div>
-                        <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Cadence</label>
+                        <div className="mb-1 flex items-center gap-1.5">
+                            <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Cadence</label>
+                            <InfoTip label="Cadence">How often Vora makes a backup by itself. Off means only when you press the button. Daily is a good choice, and older ones are removed for you.</InfoTip>
+                        </div>
                         <select
                             value={settings.cadence}
                             onChange={e => update('cadence', e.target.value as BackupCadence)}

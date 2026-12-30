@@ -4,14 +4,11 @@ import { remoteAccessService, type RemoteAccessStatus } from '../../../api/Syste
 import HealthBadge from '../Primitives/HealthBadge';
 import { errorDetail } from '../../../utils/apiError';
 import { homeAddressBeside, isTailscaleAddress, summarizeRemoteAccess } from './remoteAccessSummary';
+import FieldLabel from '../Primitives/FieldLabel';
 
 interface RemoteAccessTabProps {
     serverId?: string;
     showModal: (title: string, message: string, isError?: boolean) => void;
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
 }
 
 function FieldHint({ children }: { children: React.ReactNode }) {
@@ -206,7 +203,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                 <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Bandwidth Restrictions</h3>
                 <div className="space-y-5">
                     <div>
-                        <FieldLabel>Internet Upload Speed (Mbps)</FieldLabel>
+                        <FieldLabel info="The upload speed of your home internet, which a speed test shows. Vora uses it to keep streams outside your home from asking for more than your line can send. A fixed limit below is used instead when you set one.">Internet Upload Speed (Mbps)</FieldLabel>
                         <input
                             type="number"
                             min={0}
@@ -217,7 +214,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                         <FieldHint>Total upload bandwidth available to the server. 0 disables.</FieldHint>
                     </div>
                     <div>
-                        <FieldLabel>Limit Remote Stream Bitrate</FieldLabel>
+                        <FieldLabel info="The most each stream may use when someone watches from outside your home. A lower limit helps a slow line, but Vora then converts larger files to fit, which takes processing power.">Limit Remote Stream Bitrate</FieldLabel>
                         <select
                             value={serverSettings.maxRemoteStreamBitrateMbps || 0}
                             onChange={e => setServerSettings({ ...serverSettings, maxRemoteStreamBitrateMbps: parseInt(e.target.value) || 0 })}

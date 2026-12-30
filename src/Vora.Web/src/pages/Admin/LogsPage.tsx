@@ -11,6 +11,7 @@ import {
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
+import WithInfo from '../../components/Admin/Primitives/WithInfo';
 
 type TimePreset = '5m' | '1h' | '24h' | 'all';
 
@@ -386,16 +387,20 @@ function FilterBar(props: FilterBarProps) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex items-center gap-2 flex-1 min-w-[220px]">
-                        <span className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Category</span>
-                        <input
-                            type="text"
-                            value={props.categoryFilter}
-                            onChange={e => props.onCategoryChange(e.target.value)}
-                            placeholder="e.g. Vora.Application.Iptv"
-                            className="vora-input text-xs flex-1"
-                        />
-                    </label>
+                    <div className="flex-1 min-w-[220px]">
+                        <WithInfo label="Category" info="The part of Vora that wrote the line. Type the start of its name, such as Vora.Application.Iptv, to see only lines from that part.">
+                            <label className="flex items-center gap-2 flex-1">
+                                <span className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Category</span>
+                                <input
+                                    type="text"
+                                    value={props.categoryFilter}
+                                    onChange={e => props.onCategoryChange(e.target.value)}
+                                    placeholder="e.g. Vora.Application.Iptv"
+                                    className="vora-input text-xs flex-1"
+                                />
+                            </label>
+                        </WithInfo>
+                    </div>
                     <label className="flex items-center gap-2 flex-1 min-w-[220px]">
                         <span className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Search</span>
                         <input

@@ -81,7 +81,9 @@ components/Admin/Shell/   AdminShell (replaces the old AdminLayout),
                           SidebarV2 and SearchPalette consume this list)
 components/Admin/Primitives/
                           PageHeader, Section, StatCard, EntityCard, ListCard,
-                          HealthBadge, StatusDot, EmptyState. These are what
+                          HealthBadge, StatusDot, EmptyState, FieldLabel,
+                          WithInfo, InfoTip (the "i" beside a field that
+                          explains it). These are what
                           admin pages compose against; don't hand-roll new
                           card / header / badge styles.
 components/Admin/Devices/ DeviceTable, DeviceNicknameEditor (the Authorized

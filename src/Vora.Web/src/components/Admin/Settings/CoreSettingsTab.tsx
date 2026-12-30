@@ -5,6 +5,9 @@ import FolderPathInput from '../FolderBrowser/FolderPathInput';
 import { useWindowsInstall } from '../../../hooks/useWindowsInstall';
 import HardwareAccelerationPicker from './HardwareAccelerationPicker';
 import { METADATA_LANGUAGES, SCHEDULE_TIME_ZONES } from '../../../utils/serverSettingOptions';
+import FieldLabel from '../Primitives/FieldLabel';
+import WithInfo from '../Primitives/WithInfo';
+import InfoTip from '../Primitives/InfoTip';
 
 interface CoreSettingsTabProps {
     serverId?: string;
@@ -27,26 +30,24 @@ function SettingsCard({ title, children, headingControl }: { title: string, chil
 
 const webpQuality = (qscale: number): number => Math.round((31 - Math.min(31, Math.max(2, qscale))) / 29 * 100);
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
-}
-
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-[var(--vora-text-muted)] mt-2">{children}</p>;
 }
 
-function Checkbox({ checked, onChange, label, disabled = false }: { checked: boolean, onChange: (v: boolean) => void, label: string, disabled?: boolean }) {
+function Checkbox({ checked, onChange, label, info, disabled = false }: { checked: boolean, onChange: (v: boolean) => void, label: string, info?: React.ReactNode, disabled?: boolean }) {
     return (
-        <label className={`flex items-center gap-3 group select-none ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-            <input
-                type="checkbox"
-                checked={checked}
-                disabled={disabled}
-                onChange={e => onChange(e.target.checked)}
-                className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer disabled:cursor-not-allowed"
-            />
-            <span className="text-sm text-[var(--vora-text-primary)] group-hover:text-[var(--vora-text-secondary)] transition-colors">{label}</span>
-        </label>
+        <WithInfo label={label} info={info}>
+            <label className={`flex items-center gap-3 group select-none ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={e => onChange(e.target.checked)}
+                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer disabled:cursor-not-allowed"
+                />
+                <span className="text-sm text-[var(--vora-text-primary)] group-hover:text-[var(--vora-text-secondary)] transition-colors">{label}</span>
+            </label>
+        </WithInfo>
     );
 }
 
@@ -195,7 +196,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
             {subTab === 'transcoding' && (<>
             <SettingsCard title="Global Streaming Profile">
-                <FieldLabel>Transcoder Behavior Priority</FieldLabel>
+                <FieldLabel info="What Vora aims for when it picks which version and audio track to play. Client Preference gives the best quality and converts when the player can't handle it. Direct Stream Preference avoids converting, which is easiest on the server. Bitrate Preference stays under the bitrate limit, which helps on slow connections.">Transcoder Behavior Priority</FieldLabel>
                 <select
                     value={serverSettings.streamingProfile || 0}
                     onChange={e => setServerSettings({ ...serverSettings, streamingProfile: parseInt(e.target.value, 10) })}
@@ -212,7 +213,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <FieldLabel>Transcode Quality</FieldLabel>
+                            <FieldLabel info="The balance between speed and picture quality when Vora converts video for playback. Automatic suits most servers. Higher quality looks better at the same size but works the CPU or GPU harder, and Make my CPU hurt can be too slow to keep up on a modest machine.">Transcode Quality</FieldLabel>
                             <select
                                 value={serverSettings.transcodeQuality}
                                 onChange={e => setServerSettings({ ...serverSettings, transcodeQuality: Number(e.target.value) })}
@@ -225,7 +226,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             </select>
                         </div>
                         <div>
-                            <FieldLabel>Background x264 Preset</FieldLabel>
+                            <FieldLabel info="How hard the CPU works when a finished DVR recording is converted. Slower presets make smaller files but take longer. Playback isn't affected.">Background x264 Preset</FieldLabel>
                             <select
                                 value={serverSettings.backgroundX264Preset}
                                 onChange={e => setServerSettings({ ...serverSettings, backgroundX264Preset: Number(e.target.value) })}
@@ -246,7 +247,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <FieldLabel>Transcoder Temp Directory</FieldLabel>
+                            <FieldLabel info="Where the pieces of a converted video are kept while it plays. Use a fast disk with several GB free. Vora clears the files itself, so don't point it at a folder that holds anything else.">Transcoder Temp Directory</FieldLabel>
                             <FolderPathInput
                                 value={serverSettings.transcoderTempDirectory}
                                 onChange={v => setServerSettings({ ...serverSettings, transcoderTempDirectory: v })}
@@ -285,12 +286,14 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 disabled={serverSettings.hardwareAccelerationType === 'Off'}
                                 onChange={v => setServerSettings({ ...serverSettings, useHardwareAcceleration: v })}
                                 label="Hardware decoding"
+                                info="Lets the graphics card read the video, for playback and for finding intros and making thumbnails. This is the main switch: with it off, the card isn't used at all and the processor does everything."
                             />
                             <Checkbox
                                 checked={serverSettings.useHardwareEncoding}
                                 disabled={serverSettings.hardwareAccelerationType === 'Off'}
                                 onChange={v => setServerSettings({ ...serverSettings, useHardwareEncoding: v })}
                                 label="Hardware encoding"
+                                info="Lets the graphics card also write the converted video, which is much faster than the processor. It needs Hardware decoding on."
                             />
                         </div>
                         <FieldHint>Auto tests NVIDIA, then Intel Quick Sync, then {windowsInstall ? 'AMD AMF' : 'VAAPI'}, and uses the first that works. If the GPU can't start a stream, Vora retries it on the CPU.</FieldHint>
@@ -298,7 +301,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <FieldLabel>Max GPU Transcodes</FieldLabel>
+                            <FieldLabel info="How many videos the graphics card may convert at the same time. Leave it on Unlimited unless your card struggles or its maker limits it.">Max GPU Transcodes</FieldLabel>
                             <select
                                 value={serverSettings.maxGpuTranscodes}
                                 onChange={e => setServerSettings({ ...serverSettings, maxGpuTranscodes: Number(e.target.value) })}
@@ -309,7 +312,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             </select>
                         </div>
                         <div>
-                            <FieldLabel>Max CPU Transcodes</FieldLabel>
+                            <FieldLabel info="How many videos the processor may convert at the same time. A lower number keeps the server responsive. Once both limits are reached, the next video that needs converting is refused.">Max CPU Transcodes</FieldLabel>
                             <select
                                 value={serverSettings.maxCpuTranscodes}
                                 onChange={e => setServerSettings({ ...serverSettings, maxCpuTranscodes: Number(e.target.value) })}
@@ -344,7 +347,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     </div>
 
                     <div className="pt-4 border-t border-[var(--vora-border-subtle)]">
-                        <FieldLabel>HEVC Video Encoding</FieldLabel>
+                        <FieldLabel info="HEVC (H.265) makes smaller files than H.264 at the same quality, but not every player supports it. For playback it is only used to keep HDR in a converted video. It also decides whether converted DVR recordings are saved as HEVC. Never turns both off.">HEVC Video Encoding</FieldLabel>
                         <select
                             value={serverSettings.enableHevcEncoding}
                             onChange={e => setServerSettings({ ...serverSettings, enableHevcEncoding: Number(e.target.value) })}
@@ -361,14 +364,19 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             checked={serverSettings.disableVideoTranscoding}
                             onChange={v => setServerSettings({ ...serverSettings, disableVideoTranscoding: v })}
                             label="Disable video stream transcoding"
+                            info="Vora will never convert video, including live TV and recordings. It saves a weak server from heavy work, but a title that a player can't show as it is won't play there."
                         />
                         <Checkbox
                             checked={serverSettings.enableHdrToneMapping}
                             onChange={v => setServerSettings({ ...serverSettings, enableHdrToneMapping: v })}
                             label="Enable HDR tone mapping"
+                            info="Corrects the colors when an HDR video is converted for a screen without HDR. With it off, those videos can look grey and washed out."
                         />
                         <div className="flex items-center gap-3 pt-1 pl-7">
-                            <label className="text-xs font-medium text-[var(--vora-text-secondary)] w-44">Tonemapping algorithm</label>
+                            <div className="flex w-44 items-center gap-1.5">
+                                <label className="text-xs font-medium text-[var(--vora-text-secondary)]">Tonemapping algorithm</label>
+                                <InfoTip label="Tonemapping algorithm">How bright HDR highlights are squeezed into a normal picture. Hable is a good default and keeps detail in bright areas. Mobius and Reinhard look a little brighter. Clip, Linear and Gamma are simpler and can lose highlights.</InfoTip>
+                            </div>
                             <select
                                 value={serverSettings.tonemappingAlgorithm || 'hable'}
                                 onChange={e => setServerSettings({ ...serverSettings, tonemappingAlgorithm: e.target.value })}
@@ -403,6 +411,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             checked={serverSettings.enableHevcOptimization}
                             onChange={v => setServerSettings({ ...serverSettings, enableHevcOptimization: v })}
                             label="Enable HEVC optimization"
+                            info="Makes HEVC video smaller on an NVIDIA card, with a little less detail. It has no effect on other cards or on the processor."
                         />
                     </div>
                 </div>
@@ -598,7 +607,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     </div>
                     {(serverSettings.runDetections === 2 || serverSettings.runDetections === 3) && (
                         <div>
-                            <FieldLabel>Scheduled Time</FieldLabel>
+                            <FieldLabel info="The time of day the detection pass starts, in the server's time zone. Pick a time when nobody is watching, because it reads through every new file.">Scheduled Time</FieldLabel>
                             <input
                                 type="time"
                                 value={serverSettings.detectionScheduleTime}
@@ -656,7 +665,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <FieldLabel>Min silence duration — movies (seconds)</FieldLabel>
+                            <FieldLabel info="How long a quiet stretch in a movie must last to count as a possible start or end of the credits. Raise it if quiet scenes are mistaken for a break, lower it if real breaks are missed.">Min silence duration — movies (seconds)</FieldLabel>
                             <input
                                 type="number"
                                 min={0.2}
@@ -668,7 +677,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             />
                         </div>
                         <div>
-                            <FieldLabel>Min silence duration — episodes (seconds)</FieldLabel>
+                            <FieldLabel info="The same for TV episodes, where breaks around the intro and credits are shorter.">Min silence duration — episodes (seconds)</FieldLabel>
                             <input
                                 type="number"
                                 min={0.2}
@@ -786,7 +795,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             <FieldHint>Seconds between captured frames. Lower = denser scrub-bar preview but bigger sprites.</FieldHint>
                         </div>
                         <div>
-                            <FieldLabel>Width (px)</FieldLabel>
+                            <FieldLabel info="How wide each preview picture is. Larger pictures are sharper but take more disk space.">Width (px)</FieldLabel>
                             <input
                                 type="number"
                                 min={80}
@@ -797,7 +806,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             />
                         </div>
                         <div>
-                            <FieldLabel>Height (px)</FieldLabel>
+                            <FieldLabel info="How tall each preview picture is. Keep it in proportion to the width: 160 by 90 matches a widescreen video.">Height (px)</FieldLabel>
                             <input
                                 type="number"
                                 min={45}

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { EmailSettings } from '../../../../api/System/emailAdminService';
 import type { SmtpPasswordDraft, TlsMode } from './smtpSettings';
+import FieldLabel from '../../Primitives/FieldLabel';
+import InfoTip from '../../Primitives/InfoTip';
 
 interface SmtpConnectionFieldsProps {
     idPrefix: string;
@@ -19,10 +21,6 @@ const SECURITY_OPTIONS: { value: TlsMode; label: string }[] = [
     { value: 'none', label: 'None (not recommended)' },
 ];
 
-function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
-    return <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{children}</label>;
-}
-
 function FieldHint({ children }: { children: ReactNode }) {
     return <p className="mt-2 text-xs text-[var(--vora-text-muted)]">{children}</p>;
 }
@@ -35,17 +33,20 @@ export default function SmtpConnectionFields({ idPrefix, settings, onChange, tls
         <div className="flex flex-col gap-5">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div className="md:col-span-2">
-                    <FieldLabel htmlFor={id('host')}>SMTP server</FieldLabel>
+                    <FieldLabel htmlFor={id('host')} info="The outgoing mail server of your email provider. For Gmail it is smtp.gmail.com. Your provider's help pages list it as the SMTP or outgoing server.">SMTP server</FieldLabel>
                     <input id={id('host')} type="text" value={settings.smtpHost ?? ''} onChange={e => onChange({ smtpHost: e.target.value || null })} placeholder="smtp.gmail.com" className="vora-input" autoComplete="off" />
                 </div>
                 <div>
-                    <FieldLabel htmlFor={id('port')}>Port</FieldLabel>
+                    <FieldLabel htmlFor={id('port')} info="The port that mail server listens on: 587 for STARTTLS, 465 for SSL/TLS. Your provider lists it beside the server name.">Port</FieldLabel>
                     <input id={id('port')} type="number" min={1} max={65535} value={settings.smtpPort} onChange={e => onChange({ smtpPort: parseInt(e.target.value, 10) || 587 })} className="vora-input" />
                 </div>
             </div>
 
-            <fieldset>
-                <legend className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Connection security</legend>
+            <div role="radiogroup" aria-labelledby={id('security-label')}>
+                <div className="mb-1.5 flex items-center gap-1.5">
+                    <span id={id('security-label')} className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Connection security</span>
+                    <InfoTip label="Connection security">How the connection to the mail server is encrypted. It has to match the port. None sends your password in plain text, so use it only for a mail server on your own network.</InfoTip>
+                </div>
                 <div className="flex flex-col gap-3 sm:flex-row">
                     {SECURITY_OPTIONS.map(opt => (
                         <label key={opt.value} className="flex cursor-pointer items-center gap-2">
@@ -54,15 +55,15 @@ export default function SmtpConnectionFields({ idPrefix, settings, onChange, tls
                         </label>
                     ))}
                 </div>
-            </fieldset>
+            </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                    <FieldLabel htmlFor={id('username')}>Username</FieldLabel>
+                    <FieldLabel htmlFor={id('username')} info="The login for the mail server, usually your full email address.">Username</FieldLabel>
                     <input id={id('username')} type="text" value={settings.smtpUsername ?? ''} onChange={e => onChange({ smtpUsername: e.target.value || null })} placeholder="you@example.com" className="vora-input" autoComplete="off" />
                 </div>
                 <div>
-                    <FieldLabel htmlFor={id('password')}>Password</FieldLabel>
+                    <FieldLabel htmlFor={id('password')} info="The password for that login. Gmail, Yahoo and iCloud refuse your normal password here and need an app password, which you create in your account's security settings.">Password</FieldLabel>
                     {password.clear ? (
                         <div className="flex h-[38px] items-center gap-3">
                             <span className="text-sm text-[var(--vora-danger-text)]">Will be cleared on save.</span>
@@ -96,11 +97,11 @@ export default function SmtpConnectionFields({ idPrefix, settings, onChange, tls
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                    <FieldLabel htmlFor={id('from-address')}>From address</FieldLabel>
+                    <FieldLabel htmlFor={id('from-address')} info="The address people see the email coming from. Most providers only accept the account's own address or one it is allowed to send as.">From address</FieldLabel>
                     <input id={id('from-address')} type="email" value={settings.smtpFromAddress ?? ''} onChange={e => onChange({ smtpFromAddress: e.target.value || null })} placeholder="noreply@example.com" className="vora-input" />
                 </div>
                 <div>
-                    <FieldLabel htmlFor={id('from-name')}>From display name</FieldLabel>
+                    <FieldLabel htmlFor={id('from-name')} info="The name people see beside the address, such as the name of your server.">From display name</FieldLabel>
                     <input id={id('from-name')} type="text" value={settings.smtpFromDisplayName ?? ''} onChange={e => onChange({ smtpFromDisplayName: e.target.value || null })} placeholder="Vora Server" className="vora-input" />
                 </div>
             </div>

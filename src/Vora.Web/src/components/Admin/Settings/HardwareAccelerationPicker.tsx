@@ -6,8 +6,8 @@ import {
     type HardwareTestResult,
 } from '../../../api/System/systemSettingsAdminService';
 import { autoLabel, devicesFor, deviceLabel, typesFor } from './hardwareAccelerationText';
+import FieldLabel from '../Primitives/FieldLabel';
 
-const LABEL = 'mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]';
 
 interface HardwareAccelerationPickerProps {
     idPrefix: string;
@@ -55,13 +55,13 @@ export default function HardwareAccelerationPicker({ idPrefix, type, device, har
         <div className="space-y-3">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                    <label htmlFor={`${idPrefix}-type`} className={LABEL}>Hardware acceleration</label>
+                    <FieldLabel htmlFor={`${idPrefix}-type`} info="Which kind of graphics chip does the video work. Auto tests what this machine has and uses the first that works, so change it only if you have several or Auto picks the wrong one. Off uses the processor.">Hardware acceleration</FieldLabel>
                     <select id={`${idPrefix}-type`} value={type} onChange={e => changeType(e.target.value)} className="vora-input cursor-pointer">
                         {types.map(t => <option key={t.value} value={t.value}>{t.value === 'Auto' ? autoLabel(hardware) : t.label}</option>)}
                     </select>
                 </div>
                 <div>
-                    <label htmlFor={`${idPrefix}-device`} className={LABEL}>Device</label>
+                    <FieldLabel htmlFor={`${idPrefix}-device`} info="Which card to use when this machine has more than one. Auto picks the first that works.">Device</FieldLabel>
                     <select
                         id={`${idPrefix}-device`}
                         value={device}

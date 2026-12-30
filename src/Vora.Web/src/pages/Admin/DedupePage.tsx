@@ -12,6 +12,7 @@ import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
+import FieldLabel from '../../components/Admin/Primitives/FieldLabel';
 
 type TabId = 'duplicates' | 'rules' | 'ignored';
 
@@ -473,7 +474,7 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
         <div className="space-y-6">
             <div className="vora-card p-5 flex flex-wrap gap-4 items-end">
                 <div className="flex-1 min-w-[240px]">
-                    <FieldLabel>Apply to</FieldLabel>
+                    <FieldLabel info="Global rules cover every library. Pick a library to give it rules of its own, which then replace the global ones there.">Apply to</FieldLabel>
                     <select
                         value={selectedLibraryId}
                         onChange={e => setSelectedLibraryId(e.target.value)}
@@ -555,16 +556,16 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
 
                     <SettingsSection title="Video score — source" description="Detected from the release name in the file. Remux (untouched disc copy) ranks above BluRay encode, which ranks above WEB-DL, WEBRip, HDTV and DVD.">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <NumberField label="Remux" value={editing.scoreSourceRemux} onChange={v => setEditing({ ...editing, scoreSourceRemux: v })} />
-                            <NumberField label="BluRay" value={editing.scoreSourceBluRay} onChange={v => setEditing({ ...editing, scoreSourceBluRay: v })} />
-                            <NumberField label="WEB-DL" value={editing.scoreSourceWebDl} onChange={v => setEditing({ ...editing, scoreSourceWebDl: v })} />
-                            <NumberField label="WEBRip" value={editing.scoreSourceWebRip} onChange={v => setEditing({ ...editing, scoreSourceWebRip: v })} />
-                            <NumberField label="HDTV" value={editing.scoreSourceHdtv} onChange={v => setEditing({ ...editing, scoreSourceHdtv: v })} />
+                            <NumberField label="Remux" info="An untouched copy of the video from the disc. The best quality and the largest files." value={editing.scoreSourceRemux} onChange={v => setEditing({ ...editing, scoreSourceRemux: v })} />
+                            <NumberField label="BluRay" info="Compressed from a Blu-ray disc. Smaller than a remux, with very good quality." value={editing.scoreSourceBluRay} onChange={v => setEditing({ ...editing, scoreSourceBluRay: v })} />
+                            <NumberField label="WEB-DL" info="Downloaded from a streaming service without compressing it again." value={editing.scoreSourceWebDl} onChange={v => setEditing({ ...editing, scoreSourceWebDl: v })} />
+                            <NumberField label="WEBRip" info="Captured from a streaming service and compressed again, so usually a step below WEB-DL." value={editing.scoreSourceWebRip} onChange={v => setEditing({ ...editing, scoreSourceWebRip: v })} />
+                            <NumberField label="HDTV" info="Recorded from a TV broadcast. It may have a channel logo." value={editing.scoreSourceHdtv} onChange={v => setEditing({ ...editing, scoreSourceHdtv: v })} />
                             <NumberField label="DVD" value={editing.scoreSourceDvd} onChange={v => setEditing({ ...editing, scoreSourceDvd: v })} />
                         </div>
                     </SettingsSection>
 
-                    <SettingsSection title="Video score — codec">
+                    <SettingsSection title="Video score — codec" description="How the video is compressed. Newer codecs such as AV1 and HEVC keep the same quality in a smaller file, but older players may not support them.">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <NumberField label="AV1" value={editing.scoreCodecAv1} onChange={v => setEditing({ ...editing, scoreCodecAv1: v })} />
                             <NumberField label="HEVC / H.265" value={editing.scoreCodecHevc} onChange={v => setEditing({ ...editing, scoreCodecHevc: v })} />
@@ -577,7 +578,7 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <NumberField label="Dolby Vision" value={editing.scoreHdrDolbyVision} onChange={v => setEditing({ ...editing, scoreHdrDolbyVision: v })} />
                             <NumberField label="HDR10 / HDR" value={editing.scoreHdr} onChange={v => setEditing({ ...editing, scoreHdr: v })} />
-                            <NumberField label="HDR10+ bonus" value={editing.scoreHdr10PlusBonus} onChange={v => setEditing({ ...editing, scoreHdr10PlusBonus: v })} />
+                            <NumberField label="HDR10+ bonus" info="Extra points on top of the HDR score for files with HDR10+, which adjusts brightness scene by scene." value={editing.scoreHdr10PlusBonus} onChange={v => setEditing({ ...editing, scoreHdr10PlusBonus: v })} />
                         </div>
                     </SettingsSection>
 
@@ -615,7 +616,7 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
                         </div>
                     </SettingsSection>
 
-                    <SettingsSection title="Music score — sample rate">
+                    <SettingsSection title="Music score — sample rate" description="How finely the sound was recorded. Above 48 kHz is high-resolution audio.">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <NumberField
                                 label="High (≥ 88.2 kHz)"
@@ -755,14 +756,10 @@ function SettingsSection({ title, description, children }: { title: string, desc
     );
 }
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
-}
-
-function NumberField({ label, value, onChange, hint }: { label: string, value: number, onChange: (v: number) => void, hint?: string }) {
+function NumberField({ label, value, onChange, hint, info }: { label: string, value: number, onChange: (v: number) => void, hint?: string, info?: string }) {
     return (
         <div>
-            <FieldLabel>{label}</FieldLabel>
+            <FieldLabel info={info} infoLabel={label}>{label}</FieldLabel>
             <input
                 type="number"
                 value={value}

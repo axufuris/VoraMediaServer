@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { iptvEpgAdminService, type IptvEpgSourceVM } from '../../api/Iptv/iptvEpgAdminService';
 import { Modal, ModalHeader } from '../Common/Modal';
+import FieldLabel from './Primitives/FieldLabel';
+import { IPTV_INFO } from './Iptv/iptvFieldInfo';
+import InfoTip from './Primitives/InfoTip';
 
 interface Props {
     isOpen: boolean;
@@ -8,10 +11,6 @@ interface Props {
     source: IptvEpgSourceVM;
     serverId?: string;
     onSaved: () => void;
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
 }
 
 export default function IptvEpgSourceEditModal({ isOpen, onClose, source, serverId, onSaved }: Props) {
@@ -80,7 +79,7 @@ export default function IptvEpgSourceEditModal({ isOpen, onClose, source, server
 
             <div className="space-y-4">
                 <div>
-                    <FieldLabel>Source name</FieldLabel>
+                    <FieldLabel info={IPTV_INFO.epgName}>Source name</FieldLabel>
                     <input
                         type="text"
                         value={name}
@@ -91,7 +90,7 @@ export default function IptvEpgSourceEditModal({ isOpen, onClose, source, server
                 </div>
 
                 <div>
-                    <FieldLabel>XMLTV EPG URL</FieldLabel>
+                    <FieldLabel info={IPTV_INFO.epgUrl}>XMLTV EPG URL</FieldLabel>
                     <input
                         type="text"
                         value={xmlTvUrl}
@@ -105,7 +104,10 @@ export default function IptvEpgSourceEditModal({ isOpen, onClose, source, server
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
                         <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Priority</span>
+                            <span className="flex items-center gap-1.5">
+                                <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Priority</span>
+                                <InfoTip label="Priority">{IPTV_INFO.epgPriority}</InfoTip>
+                            </span>
                             <span className="text-xs text-[var(--vora-text-muted)]">Lower numbers sync first.</span>
                         </div>
                         <input

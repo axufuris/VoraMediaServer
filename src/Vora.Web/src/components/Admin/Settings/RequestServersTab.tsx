@@ -5,15 +5,13 @@ import { useDialog } from '../../../dialogs';
 import EntityCard from '../Primitives/EntityCard';
 import HealthBadge from '../Primitives/HealthBadge';
 import EmptyState from '../Primitives/EmptyState';
-import { MINIMUM_AVAILABILITY_HINT, SEARCH_ON_ADD_HINT } from './requestServerText';
+import { MINIMUM_AVAILABILITY_HINT, REQUEST_SERVER_INFO, SEARCH_ON_ADD_HINT } from './requestServerText';
+import FieldLabel from '../Primitives/FieldLabel';
+import WithInfo from '../Primitives/WithInfo';
 
 interface RequestServersTabProps {
     serverId?: string;
     showModal: (title: string, message: string, isError?: boolean) => void;
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-    return <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{children}</label>;
 }
 
 export default function RequestServersTab({ serverId, showModal }: RequestServersTabProps) {
@@ -237,7 +235,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                     <div className="space-y-4">
                         <div className="flex gap-4">
                             <div className="flex-1">
-                                <FieldLabel>Server name *</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.name} infoLabel="Server name">Server name *</FieldLabel>
                                 <input
                                     required
                                     type="text"
@@ -248,7 +246,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 />
                             </div>
                             <div className="w-48">
-                                <FieldLabel>Provider *</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.provider} infoLabel="Provider">Provider *</FieldLabel>
                                 <select
                                     value={editingRequestServer.providerId}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, providerId: e.target.value, mediaType: e.target.value === 'sonarr_requester' ? 'TvShow' : 'Movie' })}
@@ -262,7 +260,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
 
                         <div className="flex gap-4">
                             <div className="w-24">
-                                <FieldLabel>Protocol</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.protocol}>Protocol</FieldLabel>
                                 <select
                                     value={editingRequestServer.useSsl ? 'https' : 'http'}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, useSsl: e.target.value === 'https' })}
@@ -273,7 +271,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 </select>
                             </div>
                             <div className="flex-1">
-                                <FieldLabel>Hostname or IP *</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.hostname} infoLabel="Hostname or IP">Hostname or IP *</FieldLabel>
                                 <input
                                     required
                                     type="text"
@@ -284,7 +282,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 />
                             </div>
                             <div className="w-24">
-                                <FieldLabel>Port *</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.port} infoLabel="Port">Port *</FieldLabel>
                                 <input
                                     required
                                     type="number"
@@ -297,7 +295,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
 
                         <div className="flex gap-4">
                             <div className="flex-1">
-                                <FieldLabel>API Key *</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.apiKey} infoLabel="API Key">API Key *</FieldLabel>
                                 <input
                                     required
                                     type="password"
@@ -307,7 +305,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 />
                             </div>
                             <div className="flex-1">
-                                <FieldLabel>URL Base</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.urlBase}>URL Base</FieldLabel>
                                 <input
                                     type="text"
                                     value={editingRequestServer.urlBase}
@@ -332,35 +330,43 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                 <section className="vora-card p-6">
                     <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Request defaults</h3>
                     <div className="space-y-5">
-                        <label className="flex items-center gap-3 cursor-pointer group select-none pb-5 border-b border-[var(--vora-border-subtle)]">
-                            <input
-                                type="checkbox"
-                                checked={editingRequestServer.isEnabled}
-                                onChange={e => setEditingRequestServer({ ...editingRequestServer, isEnabled: e.target.checked })}
-                                className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-                            />
-                            <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Enable server connection</span>
-                        </label>
+                        <div className="pb-5 border-b border-[var(--vora-border-subtle)]">
+                            <WithInfo label="Enable server connection" info={REQUEST_SERVER_INFO.enabled}>
+                                <label className="flex items-center gap-3 cursor-pointer group select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={editingRequestServer.isEnabled}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, isEnabled: e.target.checked })}
+                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
+                                    />
+                                    <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Enable server connection</span>
+                                </label>
+                            </WithInfo>
+                        </div>
 
                         <div className="grid grid-cols-2 gap-4">
-                            <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={editingRequestServer.isDefault}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, isDefault: e.target.checked })}
-                                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-                                />
-                                <span className="text-sm text-[var(--vora-text-primary)]">Default server</span>
-                            </label>
-                            <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={editingRequestServer.is4K}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, is4K: e.target.checked })}
-                                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-                                />
-                                <span className="text-sm text-[var(--vora-text-primary)]">4K server</span>
-                            </label>
+                            <WithInfo label="Default server" info={REQUEST_SERVER_INFO.isDefault}>
+                                <label className="flex items-center gap-3 cursor-pointer group select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={editingRequestServer.isDefault}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, isDefault: e.target.checked })}
+                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
+                                    />
+                                    <span className="text-sm text-[var(--vora-text-primary)]">Default server</span>
+                                </label>
+                            </WithInfo>
+                            <WithInfo label="4K server" info={REQUEST_SERVER_INFO.is4K}>
+                                <label className="flex items-center gap-3 cursor-pointer group select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={editingRequestServer.is4K}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, is4K: e.target.checked })}
+                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
+                                    />
+                                    <span className="text-sm text-[var(--vora-text-primary)]">4K server</span>
+                                </label>
+                            </WithInfo>
                             <label className="flex items-center gap-3 cursor-pointer group select-none col-span-2">
                                 <input
                                     type="checkbox"
@@ -377,7 +383,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
 
                         {(qualityProfiles.length > 0 || dynamicSettings.qualityProfileId !== undefined) && (
                             <div>
-                                <FieldLabel>Quality profile *</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.qualityProfile} infoLabel="Quality profile">Quality profile *</FieldLabel>
                                 <select
                                     value={(dynamicSettings.qualityProfileId as number) || ''}
                                     onChange={e => setDynamicSettings({ ...dynamicSettings, qualityProfileId: parseInt(e.target.value) })}
@@ -395,7 +401,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
 
                         {(rootFolders.length > 0 || dynamicSettings.rootFolderPath !== undefined) && (
                             <div>
-                                <FieldLabel>Root folder *</FieldLabel>
+                                <FieldLabel info={REQUEST_SERVER_INFO.rootFolder} infoLabel="Root folder">Root folder *</FieldLabel>
                                 <select
                                     value={(dynamicSettings.rootFolderPath as string) || ''}
                                     onChange={e => setDynamicSettings({ ...dynamicSettings, rootFolderPath: e.target.value })}
