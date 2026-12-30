@@ -5,6 +5,7 @@ import { libraryService, type LibrarySummary } from '../../api/Media/libraryServ
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../Common/Modal';
 import { smartMediaForLibrary } from './smartCollectionMedia';
 import Button from '../Client/Primitives/Button';
+import { SelectField } from '../Client/Primitives/Field';
 
 export type CloneKind = 'Movies' | 'Shows' | 'Global';
 
@@ -93,14 +94,14 @@ export default function CloneCollectionDialog({ onClose, collection, onChoose }:
                 {matching.length > 1 && (
                     <div className="mt-4">
                         <label htmlFor="clone-collection-library" className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Library</label>
-                        <select
+                        <SelectField
                             id="clone-collection-library"
                             value={chosenLibrary?.id ?? ''}
                             onChange={e => setPickedLibraryId(e.target.value)}
-                            className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
+                            className="w-full"
                         >
                             {matching.map(lib => <option key={lib.id} value={lib.id}>{lib.name}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                 )}
             </ModalBody>

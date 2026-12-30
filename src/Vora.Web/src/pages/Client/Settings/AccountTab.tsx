@@ -6,6 +6,7 @@ import { useDialog } from '../../../dialogs';
 import { StorageKeys } from '../../../utils/storageKeys';
 import LibrarySortSection from './LibrarySortSection';
 import Button from '../../../components/Client/Primitives/Button';
+import { TextField } from '../../../components/Client/Primitives/Field';
 
 export default function AccountTab({ serverId }: { serverId?: string }) {
     const profileName = localStorage.getItem(StorageKeys.profileName) || 'You';
@@ -85,12 +86,12 @@ function ShowtimesLocationSection({ serverId }: { serverId?: string }) {
                 <div className="vora-skeleton h-12" />
             ) : (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <input
+                    <TextField
                         type="text"
                         value={value}
                         onChange={e => setValue(e.target.value)}
                         placeholder="e.g. 90210, or Austin TX"
-                        className="vora-input flex-1"
+                        className="flex-1"
                         maxLength={120}
                     />
                     <div className="flex gap-2">

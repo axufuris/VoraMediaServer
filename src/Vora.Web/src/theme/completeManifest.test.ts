@@ -32,6 +32,14 @@ describe('completeManifest', () => {
             .toEqual(voraAurora.backgrounds?.loginCanvas);
     });
 
+    it('still loads a template with the old layout settings', () => {
+        const older = { ...snow, layout: { sidebar: 'rail', header: 'minimal', density: 'compact', card: 'flat' } } as PartialThemeManifest;
+        applyTheme(completeManifest(older, voraCinema, assets));
+
+        expect(document.documentElement.style.getPropertyValue('--vora-accent-500')).toBe('#ff0000');
+        expect(document.documentElement.hasAttribute('data-vora-density')).toBe(false);
+    });
+
     it('applies a template that only sets a few tokens, with its picture on its own server', () => {
         applyTheme(completeManifest(snow, voraCinema, assets));
 

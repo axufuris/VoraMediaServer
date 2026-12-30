@@ -11,6 +11,7 @@ import { ratingChoices, ratingScaleFor } from '../../utils/contentRatings';
 import IconButton from '../Client/Primitives/IconButton';
 import Button from '../Client/Primitives/Button';
 import { TabStrip, type TabDefinition } from '../Client/Primitives/Tabs';
+import { SelectField, TextArea, TextField } from '../Client/Primitives/Field';
 
 interface EditMetadataModalProps {
     isOpen: boolean;
@@ -232,7 +233,7 @@ export default function EditMetadataModal({
                                         <LockIcon locked={formData.lockedFields.includes('Title')} />
                                     </IconButton>
                                 </div>
-                                <input type="text" value={formData.title} onChange={e => handleChange('title', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors" />
+                                <TextField type="text" value={formData.title} onChange={e => handleChange('title', e.target.value)} className="w-full" />
                             </div>
 
                             <div>
@@ -242,7 +243,7 @@ export default function EditMetadataModal({
                                         <LockIcon locked={formData.lockedFields.includes('SortTitle')} />
                                     </IconButton>
                                 </div>
-                                <input type="text" value={formData.sortTitle || ''} onChange={e => handleChange('sortTitle', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors" />
+                                <TextField type="text" value={formData.sortTitle || ''} onChange={e => handleChange('sortTitle', e.target.value)} className="w-full" />
                             </div>
 
                             <div>
@@ -252,7 +253,7 @@ export default function EditMetadataModal({
                                         <LockIcon locked={formData.lockedFields.includes('Overview')} />
                                     </IconButton>
                                 </div>
-                                <textarea rows={5} value={formData.overview || ''} onChange={e => handleChange('overview', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors resize-none" />
+                                <TextArea rows={5} value={formData.overview || ''} onChange={e => handleChange('overview', e.target.value)} className="w-full resize-none" />
                             </div>
 
                             <div className="grid grid-cols-2 gap-6">
@@ -263,7 +264,7 @@ export default function EditMetadataModal({
                                             <LockIcon locked={formData.lockedFields.includes('ReleaseDate')} />
                                         </IconButton>
                                     </div>
-                                    <input type="date" value={formData.releaseDate || ''} onChange={e => handleChange('releaseDate', e.target.value)} className="w-full p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors color-scheme-dark" />
+                                    <TextField type="date" value={formData.releaseDate || ''} onChange={e => handleChange('releaseDate', e.target.value)} className="w-full color-scheme-dark" />
                                 </div>
 
                                 <div>
@@ -273,10 +274,10 @@ export default function EditMetadataModal({
                                             <LockIcon locked={formData.lockedFields.includes('ContentRating')} />
                                         </IconButton>
                                     </div>
-                                    <select value={formData.contentRating || ''} onChange={e => handleChange('contentRating', e.target.value)} className="w-full cursor-pointer p-2.5 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] transition-colors">
+                                    <SelectField value={formData.contentRating || ''} onChange={e => handleChange('contentRating', e.target.value)} className="w-full">
                                         <option value="">Not rated</option>
                                         {ratingChoices(type === 'season' ? 'tv' : ratingScaleFor(libraryType), formData.contentRating).map(rating => <option key={rating} value={rating}>{rating}</option>)}
-                                    </select>
+                                    </SelectField>
                                 </div>
                             </div>
                         </form>
@@ -294,16 +295,15 @@ export default function EditMetadataModal({
                             onDeleteArtwork={deleteArtwork}
                             actionRowLeft={
                                 <div className="flex items-center gap-2">
-                                    <select
+                                    <SelectField fieldSize="sm"
                                         value={selectedProviderId}
                                         onChange={e => setSelectedProviderId(e.target.value)}
-                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
                                     >
                                         <option value="">Default provider</option>
                                         {artworkProviders.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
-                                    </select>
+                                    </SelectField>
                                     <Button variant="secondary" size="xs" type="button" onClick={handleFetchProvider}>
                                         Fetch Artwork
                                     </Button>
@@ -329,16 +329,15 @@ export default function EditMetadataModal({
                             onDeleteArtwork={deleteArtwork}
                             actionRowLeft={
                                 <div className="flex items-center gap-2">
-                                    <select
+                                    <SelectField fieldSize="sm"
                                         value={selectedProviderId}
                                         onChange={e => setSelectedProviderId(e.target.value)}
-                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
                                     >
                                         <option value="">Default provider</option>
                                         {artworkProviders.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
-                                    </select>
+                                    </SelectField>
                                     <Button variant="secondary" size="xs" type="button" onClick={handleFetchProvider}>
                                         Fetch Artwork
                                     </Button>
@@ -364,16 +363,15 @@ export default function EditMetadataModal({
                             onDeleteArtwork={deleteArtwork}
                             actionRowLeft={
                                 <div className="flex items-center gap-2">
-                                    <select
+                                    <SelectField fieldSize="sm"
                                         value={selectedProviderId}
                                         onChange={e => setSelectedProviderId(e.target.value)}
-                                        className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
                                     >
                                         <option value="">Default provider</option>
                                         {artworkProviders.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
-                                    </select>
+                                    </SelectField>
                                     <Button variant="secondary" size="xs" type="button" onClick={handleFetchProvider}>
                                         Fetch Artwork
                                     </Button>

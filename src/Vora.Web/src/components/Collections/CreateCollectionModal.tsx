@@ -19,6 +19,7 @@ import { useVoraPosters } from './useVoraPosters';
 import { isVoraPosterUrl, suggestVoraPoster } from '../../utils/voraPosters';
 import Button from '../Client/Primitives/Button';
 import { TabStrip } from '../Client/Primitives/Tabs';
+import { SelectField, TextArea, TextField } from '../Client/Primitives/Field';
 
 interface CreateCollectionModalProps {
     isOpen: boolean;
@@ -248,7 +249,7 @@ export default function CreateCollectionModal({
 
                     <div>
                         <label htmlFor="create-collection-title" className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Title</label>
-                        <input id="create-collection-title" required autoFocus type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none" />
+                        <TextField id="create-collection-title" required autoFocus type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full" />
                         {suggestedPoster && !posterChosen && (
                             <p className="text-xs text-[var(--vora-text-muted)] mt-1">
                                 Poster: the Vora <span className="text-[var(--vora-text-secondary)]">{suggestedPoster.title}</span> poster.{' '}
@@ -259,17 +260,17 @@ export default function CreateCollectionModal({
 
                     <div>
                         <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Description (Optional)</label>
-                        <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none" />
+                        <TextArea rows={3} value={description} onChange={e => setDescription(e.target.value)} className="w-full" />
                     </div>
 
                     <div>
                         <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Sort Title (Optional)</label>
-                        <input
+                        <TextField
                             type="text"
                             value={sortTitle}
                             onChange={e => setSortTitle(e.target.value)}
                             placeholder="e.g., Marvel Cinematic Universe 01"
-                            className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none"
+                            className="w-full"
                         />
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1">Overrides the normal title when sorting collections alphabetically.</p>
                     </div>
@@ -286,10 +287,10 @@ export default function CreateCollectionModal({
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">List Provider</label>
-                                <select
+                                <SelectField
                                     value={contentSyncProviderId}
                                     onChange={e => setContentSyncProviderId(e.target.value)}
-                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
+                                    className="w-full"
                                 >
                                     <option value="">Manual Management (None)</option>
                                     <option value={SMART_CONTENT}>Smart (rule-based)</option>
@@ -298,7 +299,7 @@ export default function CreateCollectionModal({
                                             {provider.name}
                                         </option>
                                     ))}
-                                </select>
+                                </SelectField>
                             </div>
 
                             {contentSyncProviderId && contentSyncProviderId !== SMART_CONTENT && (
@@ -307,20 +308,20 @@ export default function CreateCollectionModal({
                                         {syncProviders.find(p => p.id === contentSyncProviderId)?.externalIdLabel || 'List ID'}
                                     </label>
                                     {syncProviders.find(p => p.id === contentSyncProviderId)?.isAiPlugin ? (
-                                        <textarea
+                                        <TextArea
                                             value={contentSyncExternalId}
                                             onChange={e => setContentSyncExternalId(e.target.value)}
                                             placeholder={syncProviders.find(p => p.id === contentSyncProviderId)?.externalIdPlaceholder || 'Describe the list'}
                                             rows={4}
-                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none resize-y"
+                                            className="w-full resize-y"
                                         />
                                     ) : (
-                                        <input
+                                        <TextField
                                             type="text"
                                             value={contentSyncExternalId}
                                             onChange={e => setContentSyncExternalId(e.target.value)}
                                             placeholder={syncProviders.find(p => p.id === contentSyncProviderId)?.externalIdPlaceholder || 'Enter ID'}
-                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
+                                            className="w-full"
                                         />
                                     )}
                                 </div>
@@ -363,13 +364,13 @@ export default function CreateCollectionModal({
                         {(contentSyncProviderId || sortProviderId) && (
                             <div className="pt-3 mt-3 border-t border-[var(--vora-border-subtle)]/50">
                                 <label htmlFor="syncIntervalCreate" className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Recheck every (days)</label>
-                                <input
+                                <TextField
                                     id="syncIntervalCreate"
                                     type="number"
                                     min={1}
                                     value={syncIntervalDays}
                                     onChange={e => setSyncIntervalDays(Math.max(1, Number(e.target.value) || 1))}
-                                    className="w-32 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
+                                    className="w-32"
                                 />
                                 <p className="text-xs text-[var(--vora-text-muted)] leading-relaxed mt-2">
                                     How often the background sync rechecks the list and re-evaluates ordering. Higher values reduce provider/API usage.
@@ -380,7 +381,7 @@ export default function CreateCollectionModal({
 
                     <div className="pt-4 border-t border-[var(--vora-border-subtle)]">
                         <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Default Sort Order</label>
-                        <select value={defaultSort} onChange={e => setDefaultSort(e.target.value as CollectionSortOrder)} className="w-full bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] focus:border-[var(--vora-accent-500)] outline-none">
+                        <SelectField value={defaultSort} onChange={e => setDefaultSort(e.target.value as CollectionSortOrder)} className="w-full">
                             <option value="ReleaseDateAsc">Release Date (Oldest First)</option>
                             <option value="ReleaseDateDesc">Release Date (Newest First)</option>
                             <option value="DateAddedDesc">Date Added</option>
@@ -388,7 +389,7 @@ export default function CreateCollectionModal({
                             {(chronologyProviders.length > 0 || sortProviderId) && (
                                 <option value="Chronological">Chronological (Timeline Order)</option>
                             )}
-                        </select>
+                        </SelectField>
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1">The order items are shown in by default. Viewers can switch to other orders.</p>
                     </div>
 
@@ -404,10 +405,10 @@ export default function CreateCollectionModal({
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Data Provider</label>
-                                    <select
+                                    <SelectField
                                         value={sortProviderId}
                                         onChange={e => setSortProviderId(e.target.value)}
-                                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
+                                        className="w-full"
                                     >
                                         <option value="">None (not enabled)</option>
                                         {chronologyProviders.map(provider => (
@@ -415,7 +416,7 @@ export default function CreateCollectionModal({
                                                 {provider.name}
                                             </option>
                                         ))}
-                                    </select>
+                                    </SelectField>
                                 </div>
 
                                 {sortProviderId && (
@@ -424,20 +425,20 @@ export default function CreateCollectionModal({
                                             {chronologyProviders.find(p => p.id === sortProviderId)?.externalIdLabel || 'List ID'}
                                         </label>
                                         {chronologyProviders.find(p => p.id === sortProviderId)?.isAiPlugin ? (
-                                            <textarea
+                                            <TextArea
                                                 value={externalListId}
                                                 onChange={e => setExternalListId(e.target.value)}
                                                 placeholder={chronologyProviders.find(p => p.id === sortProviderId)?.externalIdPlaceholder || 'Describe the ordering'}
                                                 rows={4}
-                                                className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none resize-y"
+                                                className="w-full resize-y"
                                             />
                                         ) : (
-                                        <input
+                                        <TextField
                                             type="text"
                                             value={externalListId}
                                             onChange={e => setExternalListId(e.target.value)}
                                             placeholder={chronologyProviders.find(p => p.id === sortProviderId)?.externalIdPlaceholder || 'Enter ID'}
-                                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
+                                            className="w-full"
                                         />
                                         )}
                                     </div>

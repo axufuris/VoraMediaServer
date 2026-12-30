@@ -93,11 +93,4 @@ export const voraCinema: ThemeManifest = {
         pageHeader: null,
         loginCanvas: null,
     },
-
-    layout: {
-        sidebar: 'rail',
-        header: 'minimal',
-        density: 'comfortable',
-        card: 'elevated',
-    },
 };

@@ -10,7 +10,7 @@ A theme bundle is a folder on the server at:
 <Vora install>/Themes/<theme-id>/
 ```
 
-It contains a `manifest.json` describing the theme's tokens, backgrounds, and layout flags, plus an optional `assets/` folder of images the manifest references.
+It contains a `manifest.json` describing the theme's tokens and backgrounds, plus an optional `assets/` folder of images the manifest references.
 
 The folder name **must** match the manifest's `id` field. Mismatches are rejected at load time.
 
@@ -126,16 +126,12 @@ Minimum required fields are `id`, `name`, `version`, and a `tokens` block. Every
       "tint": "rgba(11,15,23,0.5)"
     },
     "pageHeader": null
-  },
-
-  "layout": {
-    "sidebar":  "full",
-    "header":   "rich",
-    "density":  "comfortable",
-    "card":     "elevated"
   }
 }
 ```
+
+Older bundles may still have a top-level `layout` block (`sidebar`, `header`, `density`,
+`card`). Nothing ever read it, so it is ignored.
 
 ## Images
 

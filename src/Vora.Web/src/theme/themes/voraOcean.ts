@@ -102,11 +102,4 @@ export const voraOcean: ThemeManifest = {
         canvas: null,
         pageHeader: null,
     },
-
-    layout: {
-        sidebar: 'full',
-        header: 'rich',
-        density: 'comfortable',
-        card: 'elevated',
-    },
 };

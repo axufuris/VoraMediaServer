@@ -13,6 +13,7 @@ import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
 import MenuItem from '../../../components/Client/Primitives/MenuItem';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 
 interface RadioPrefs {
     favoriteIds: string[];
@@ -318,33 +319,23 @@ export default function RadioTab() {
             )}
 
             <div className="mb-6 flex flex-col gap-3 sm:flex-row">
-                <input
+                <TextField
                     type="text"
                     placeholder="Search stations by name or genre..."
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    className="flex-1 rounded-[var(--vora-shape-field)] px-4 py-2.5 text-sm outline-none transition-colors"
-                    style={{
-                        background: 'var(--vora-bg-surface)',
-                        border: '1px solid var(--vora-border-subtle)',
-                        color: 'var(--vora-text-primary)',
-                    }}
+                    className="flex-1"
                 />
-                <select
+                <SelectField
                     value={prefs.countryFilter}
                     onChange={e => handleCountryChange(e.target.value)}
-                    className="min-w-[160px] cursor-pointer rounded-[var(--vora-shape-field)] px-3 py-2.5 text-sm outline-none transition-colors"
-                    style={{
-                        background: 'var(--vora-bg-surface)',
-                        border: '1px solid var(--vora-border-subtle)',
-                        color: 'var(--vora-text-primary)',
-                    }}
+                    className="min-w-[160px]"
                 >
                     <option value="All">All countries</option>
                     {availableCountries.map(code => (
                         <option key={code} value={code}>{code}</option>
                     ))}
-                </select>
+                </SelectField>
             </div>
 
             {hiddenCount > 0 && (

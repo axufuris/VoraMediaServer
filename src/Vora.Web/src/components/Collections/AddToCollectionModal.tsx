@@ -5,6 +5,7 @@ import { collectionAdminService, type CreateCollectionRequest } from '../../api/
 import { useDialog } from '../../dialogs';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../Common/Modal';
 import Button from '../Client/Primitives/Button';
+import { TextField } from '../Client/Primitives/Field';
 
 interface AddToCollectionModalProps {
     isOpen: boolean;
@@ -143,7 +144,7 @@ export default function AddToCollectionModal({
                     <form onSubmit={handleCreateCollection} className="space-y-4">
                         <div>
                             <label className="block text-xs text-[var(--vora-text-muted)] mb-1">Collection Name</label>
-                            <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} autoFocus className="w-full p-2 bg-[var(--vora-bg-canvas)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] outline-none focus:border-[var(--vora-accent-500)] text-sm text-[var(--vora-text-primary)]" required />
+                            <TextField type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} autoFocus className="w-full" required />
                         </div>
 
                         {mediaType !== 'Episode' && (

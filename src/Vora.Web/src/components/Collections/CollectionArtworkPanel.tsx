@@ -7,6 +7,7 @@ import VoraPosterPicker from './VoraPosterPicker';
 import LockButton from './LockButton';
 import Chip from '../Client/Primitives/Chip';
 import Button from '../Client/Primitives/Button';
+import { SelectField } from '../Client/Primitives/Field';
 
 export type PosterSource = 'artwork' | 'vora';
 export type CollectionArtworkKind = 'Poster' | 'Backdrop';
@@ -96,16 +97,15 @@ export default function CollectionArtworkPanel({
                 onDeleteArtwork={onDeleteArtwork}
                 actionRowLeft={
                     <div className="flex items-center gap-2">
-                        <select
+                        <SelectField fieldSize="sm"
                             aria-label="Artwork provider"
                             value={fetcher.providerId}
                             onChange={e => fetcher.onProviderChange(e.target.value)}
-                            className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)]"
                         >
                             {fetcher.providers.map(p => (
                                 <option key={p.id} value={p.id}>{p.name}</option>
                             ))}
-                        </select>
+                        </SelectField>
                         <Button variant="secondary" size="xs" type="button" onClick={fetcher.onFetch}>
                             Fetch Artwork
                         </Button>

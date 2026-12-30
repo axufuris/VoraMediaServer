@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../../api/Auth/authService';
 import AuthLayout from '../../layouts/AuthLayout';
 import Button from '../../components/Client/Primitives/Button';
+import { TextField } from '../../components/Client/Primitives/Field';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -92,13 +93,13 @@ export default function ForgotPasswordPage() {
                     </p>
                     <div>
                         <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Email</label>
-                        <input
+                        <TextField
                             autoFocus
                             type="email"
                             required
                             value={email}
                             onChange={e => setEmail(e.target.value)}
-                            className="vora-input w-full"
+                            className="w-full"
                         />
                     </div>
                     <div className="pt-2 flex gap-3">

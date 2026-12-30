@@ -16,6 +16,7 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import { mediaMenuTarget } from '../../../components/Media/ItemMenu/mediaItemMenu';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import Button from '../../../components/Client/Primitives/Button';
+import { SelectField } from '../../../components/Client/Primitives/Field';
 
 const SORT_LABELS: Record<CollectionSortOrder, string> = {
     Chronological: 'Chronological (Timeline)',
@@ -291,16 +292,15 @@ export default function CollectionDetailsPage() {
                         {collection.itemCount > 1 && (
                             <div className="flex items-center gap-2 shrink-0">
                                 <label htmlFor="collection-sort" className="text-sm font-medium text-[var(--vora-text-muted)]">Sort by</label>
-                                <select
+                                <SelectField
                                     id="collection-sort"
                                     value={sort ?? collection.defaultSort}
                                     onChange={e => handleSortChange(e.target.value as CollectionSortOrder)}
-                                    className="cursor-pointer rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] p-2 text-sm text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
                                 >
                                     {getSortOptions(collection.defaultSort, !!collection.sortProviderId || collection.defaultSort === 'Chronological').map(option => (
                                         <option key={option} value={option}>{SORT_LABELS[option]}</option>
                                     ))}
-                                </select>
+                                </SelectField>
                             </div>
                         )}
                     </div>

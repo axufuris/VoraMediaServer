@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from 'react';
 import type { ArtworkResult } from '../../api/Media/artworkService';
 import Button from '../Client/Primitives/Button';
 import IconButton from '../Client/Primitives/IconButton';
+import { TextField } from '../Client/Primitives/Field';
 
 interface ArtworkPickerProps {
     artType: 'Poster' | 'Backdrop' | 'Logo';
@@ -86,12 +87,12 @@ export default function ArtworkPicker({
                 <div className="flex-1 flex gap-2">
                     <div className="flex-1">
                         <label className="block text-xs font-bold text-[var(--vora-text-muted)] mb-2 uppercase tracking-wide">Or Add From URL</label>
-                        <input
+                        <TextField
                             type="text"
                             value={customUrl}
                             onChange={(e) => setCustomUrl(e.target.value)}
                             placeholder="https://..."
-                            className="w-full p-2 bg-[var(--vora-bg-raised)] rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] text-sm outline-none focus:border-[var(--vora-accent-500)] text-[var(--vora-text-primary)]"
+                            className="w-full"
                         />
                     </div>
                     <Button variant="secondary" size="sm"

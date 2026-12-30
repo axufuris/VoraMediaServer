@@ -1,5 +1,6 @@
 import type { ContinueWatchingTiles } from '../../../api/Users/profileService';
 import { CONTINUE_WATCHING_TILES, continueWatchingTilesDetail, continueWatchingTilesOf } from '../../../utils/continueWatchingTiles';
+import { SelectField } from '../../../components/Client/Primitives/Field';
 
 export default function ContinueWatchingSection({ tiles, onChange }: { tiles: ContinueWatchingTiles; onChange: (tiles: ContinueWatchingTiles) => void }) {
     return (
@@ -10,16 +11,15 @@ export default function ContinueWatchingSection({ tiles, onChange }: { tiles: Co
             </p>
             <div className="max-w-sm">
                 <label htmlFor="playback-continue-watching-tiles" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Tiles</label>
-                <select
+                <SelectField
                     id="playback-continue-watching-tiles"
                     aria-describedby="playback-continue-watching-tiles-detail"
                     value={tiles}
                     onChange={e => onChange(continueWatchingTilesOf(e.target.value))}
-                    className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none"
-                    style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
+                    className="w-full"
                 >
                     {CONTINUE_WATCHING_TILES.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-                </select>
+                </SelectField>
                 <p id="playback-continue-watching-tiles-detail" className="mb-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{continueWatchingTilesDetail(tiles)}</p>
             </div>
         </section>

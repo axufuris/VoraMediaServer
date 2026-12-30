@@ -4,6 +4,7 @@ import type { IptvProgramDto } from '../../../api/Iptv/iptvClientService';
 import { useModalEscape } from '../../../hooks/useModalEscape';
 import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
 import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
 interface LiveTvRecordModalProps {
     channel: IptvChannelVM;
@@ -94,18 +95,16 @@ export default function LiveTvRecordModal({
                         <label htmlFor={retentionId} className="mb-2 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Series retention</label>
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-sm" style={{ color: 'var(--vora-text-primary)' }}>Keep maximum episodes:</span>
-                            <select
+                            <SelectField fieldSize="sm"
                                 id={retentionId}
                                 value={recordRetention}
                                 onChange={e => onChangeRetention(parseInt(e.target.value, 10))}
-                                className="cursor-pointer rounded-[var(--vora-shape-field)] px-2 py-1 text-sm outline-none"
-                                style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}
                             >
                                 <option value="0">All</option>
                                 <option value="5">Latest 5</option>
                                 <option value="10">Latest 10</option>
                                 <option value="20">Latest 20</option>
-                            </select>
+                            </SelectField>
                         </div>
                     </div>
 

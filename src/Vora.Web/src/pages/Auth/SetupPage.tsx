@@ -5,6 +5,7 @@ import { authService } from '../../api/Auth/authService';
 import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
 import Button from '../../components/Client/Primitives/Button';
+import { TextField } from '../../components/Client/Primitives/Field';
 
 export default function SetupPage() {
     const navigate = useNavigate();
@@ -80,20 +81,20 @@ export default function SetupPage() {
             <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
                     <label htmlFor="setup-server-name" className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Server Name</label>
-                    <input id="setup-server-name" autoFocus type="text" maxLength={100} value={serverName} onChange={e => setServerName(e.target.value)} className="vora-input w-full" placeholder="Vora Server" />
+                    <TextField id="setup-server-name" autoFocus type="text" maxLength={100} value={serverName} onChange={e => setServerName(e.target.value)} className="w-full" placeholder="Vora Server" />
                     <p className="mt-1 text-xs" style={{ color: 'var(--vora-text-muted)' }}>What this server is called in apps and emails. You can change it later in System Settings.</p>
                 </div>
                 <div>
                     <label htmlFor="setup-display-name" className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Your Name</label>
-                    <input id="setup-display-name" required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="vora-input w-full" placeholder="e.g. Andy" />
+                    <TextField id="setup-display-name" required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full" placeholder="e.g. Andy" />
                 </div>
                 <div>
                     <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Email</label>
-                    <input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="vora-input w-full" />
+                    <TextField required type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full" />
                 </div>
                 <div>
                     <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Password</label>
-                    <input required type="password" value={password} onChange={e => setPassword(e.target.value)} className="vora-input w-full" />
+                    <TextField required type="password" value={password} onChange={e => setPassword(e.target.value)} className="w-full" />
                 </div>
                 <Button variant="primary" type="submit" disabled={isSubmitting} className="w-full mt-4">
                     {isSubmitting ? 'Claiming server…' : 'Create Admin Account'}

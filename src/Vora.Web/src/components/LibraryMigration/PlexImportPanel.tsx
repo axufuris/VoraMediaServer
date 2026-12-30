@@ -17,6 +17,7 @@ import { migrationSummary, sharedTitleNote } from '../../utils/migrationSummary'
 import { errorDetail } from '../../utils/apiError';
 import Button from '../Client/Primitives/Button';
 import Chip from '../Client/Primitives/Chip';
+import { SelectField, TextField } from '../Client/Primitives/Field';
 
 interface PlexImportPanelProps {
     serverId?: string;
@@ -28,8 +29,6 @@ interface ProfileChoice {
 }
 
 const labelClass = 'mb-1.5 block text-xs font-bold uppercase tracking-widest';
-const selectClass = 'w-full cursor-pointer rounded-md p-2.5 text-sm outline-none';
-const selectStyle = { background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' } as const;
 
 const accountLabel = (account: RemoteAccountVM) => account.isSignedIn ? `${account.displayName} (you)` : account.displayName;
 
@@ -259,11 +258,11 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
                                     {accounts.length > 1 && (
                                         <div>
                                             <label htmlFor="plex-import-account" className={labelClass} style={{ color: 'var(--vora-text-muted)' }}>Whose Plex history</label>
-                                            <select id="plex-import-account" value={plexAccountId} onChange={e => { setPlexAccountId(e.target.value); setPlexPin(''); }} className={selectClass} style={selectStyle}>
+                                            <SelectField id="plex-import-account" value={plexAccountId} onChange={e => { setPlexAccountId(e.target.value); setPlexPin(''); }} className="w-full">
                                                 {accounts.map(a => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-                                            </select>
+                                            </SelectField>
                                             {needsPin && (
-                                                <input
+                                                <TextField
                                                     type="password"
                                                     inputMode="numeric"
                                                     autoComplete="off"
@@ -272,7 +271,7 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
                                                     placeholder={`${plexAccount.displayName}'s Plex PIN`}
                                                     aria-label={`${plexAccount.displayName}'s Plex PIN`}
                                                     maxLength={8}
-                                                    className="vora-input mt-2 w-full"
+                                                    className="mt-2 w-full"
                                                 />
                                             )}
                                         </div>
@@ -280,9 +279,9 @@ export default function PlexImportPanel({ serverId }: PlexImportPanelProps) {
                                     {profiles.length > 1 && (
                                         <div>
                                             <label htmlFor="plex-import-profile" className={labelClass} style={{ color: 'var(--vora-text-muted)' }}>Import into</label>
-                                            <select id="plex-import-profile" value={targetProfileId} onChange={e => setTargetProfileId(e.target.value)} className={selectClass} style={selectStyle}>
+                                            <SelectField id="plex-import-profile" value={targetProfileId} onChange={e => setTargetProfileId(e.target.value)} className="w-full">
                                                 {profiles.map(p => <option key={p.id} value={p.id}>{p.id === activeProfileId ? `${p.name} (this profile)` : p.name}</option>)}
-                                            </select>
+                                            </SelectField>
                                         </div>
                                     )}
                                 </div>

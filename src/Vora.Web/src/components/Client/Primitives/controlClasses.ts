@@ -19,3 +19,9 @@ export function chipClass(size: ChipSize = 'md', className?: string): string {
 export function iconButtonClass(shape: IconButtonShape = 'round', surface: IconButtonSurface = 'plain', className?: string): string {
     return join('vora-icon-button', `vora-icon-button-${shape}`, `vora-icon-button-${surface}`, 'vora-focus-fill', className);
 }
+
+export type FieldSize = 'sm' | 'md';
+
+export function fieldClass(size: FieldSize = 'md', className?: string): string {
+    return join('vora-field', size === 'sm' ? 'vora-field-sm' : undefined, className);
+}

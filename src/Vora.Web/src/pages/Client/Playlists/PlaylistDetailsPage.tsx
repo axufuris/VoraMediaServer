@@ -28,6 +28,7 @@ import Chip from '../../../components/Client/Primitives/Chip';
 import Button from '../../../components/Client/Primitives/Button';
 import { chipClass } from '../../../components/Client/Primitives/controlClasses';
 import { Modal } from '../../../components/Common/Modal';
+import { TextArea, TextField } from '../../../components/Client/Primitives/Field';
 
 // Hosted inside the Music tab, a music playlist opens like a mix does: the tab
 // supplies the id and the way back (the Playlists or For You list it came from),
@@ -417,22 +418,22 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                 <form onSubmit={handleSaveEdit} className="space-y-4">
                     <div>
                         <label className="block text-sm font-bold text-[var(--vora-text-muted)] mb-2">Name</label>
-                        <input
+                        <TextField
                             autoFocus
                             required
                             type="text"
                             value={editName}
                             onChange={e => setEditName(e.target.value)}
-                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                            className="w-full"
                         />
                     </div>
 
                     <div>
                         <label className="block text-sm font-bold text-[var(--vora-text-muted)] mb-2">Description</label>
-                        <textarea
+                        <TextArea
                             value={editDescription}
                             onChange={e => setEditDescription(e.target.value)}
-                            className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] min-h-[100px] resize-none"
+                            className="w-full min-h-[100px] resize-none"
                         />
                     </div>
 

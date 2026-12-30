@@ -12,7 +12,7 @@ The schema is `ThemeManifest` in `Vora.Web/src/theme/types.ts`. Concrete themes 
 - `voraDark.ts` — dark canvas variant.
 - `voraOcean.ts` — ocean-blue accent variant.
 
-A theme manifest is a plain TypeScript object — no React, no DOM. The `tokens` sub-tree carries colors, typography, radii, shadows, motion, layout, and misc values; `backgrounds` and `layout` carry web-specific extras (image slots, sidebar flags) that native renderers ignore.
+A theme manifest is a plain TypeScript object — no React, no DOM. The `tokens` sub-tree carries colors, typography, radii, shadows, motion, layout, and misc values; `backgrounds` carries the image slots.
 
 When a token slot is added or renamed:
 
@@ -183,14 +183,13 @@ See `Vora.Web/src/theme/types.ts` for the authoritative shape — these doc tabl
 - **layout** — `topbarHeight`, `sidebarWidth`, `sidebarRailWidth` (web-shell dimensions; ignore on TV).
 - **misc** — `skeletonShimmer`, `accentFocusRing`.
 
-The `backgrounds` and `layout` (flags) blocks on `ThemeManifest` are web-only and not emitted.
+The `backgrounds` block on `ThemeManifest` is not emitted.
 
 ## What's deliberately not in the token tree
 
 - **Spacing scale** — there isn't one. The web uses Tailwind utilities directly; native clients should bring their own (4/8/12/16/24/32 progression is what the web reads as visually).
 - **Z-index** — modal stacking is web-specific (`docs/design/design-language.md` covers it). Native renderers have their own modal/overlay stacks (Sheet, Popover, fullScreenCover on SwiftUI; ModalBottomSheet, Dialog on Compose).
 - **Iconography** — stroke-style icons referenced in `design-language.md` are shipped as SVG in the web. Native clients use SF Symbols on Apple and Material Symbols on Android by default, matched as closely as possible. Per-icon asset choices are not tokenized.
-- **Web shell chrome** — anything under `ThemeManifest.layout` (sidebar mode, header mode, density, card flavor) is web-specific styling and intentionally not emitted to native.
 
 ## Versioning
 

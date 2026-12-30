@@ -93,11 +93,4 @@ export const voraNoir: ThemeManifest = {
         pageHeader: null,
         loginCanvas: null,
     },
-
-    layout: {
-        sidebar: 'rail',
-        header: 'minimal',
-        density: 'compact',
-        card: 'flat',
-    },
 };

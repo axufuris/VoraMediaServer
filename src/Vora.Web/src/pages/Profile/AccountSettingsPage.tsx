@@ -25,6 +25,7 @@ import CloseButton from '../../components/Client/Primitives/CloseButton';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import { TabStrip } from '../../components/Client/Primitives/Tabs';
 import { Modal } from '../../components/Common/Modal';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 function newProfileDraft(): UserProfileVM {
     return {
         id: 'NEW', name: '', isAdmin: false, hasPin: false,
@@ -202,15 +203,15 @@ export default function AccountSettingsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Email</label>
-                            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                            <TextField required type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full" />
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Display Name</label>
-                            <input required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                            <TextField required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full" />
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">New Password (leave blank to keep)</label>
-                            <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]" />
+                            <TextField type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full" />
                         </div>
                     </div>
                     {emailEnabled && (
@@ -426,13 +427,13 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Profile Name</label>
-                            <input required type="text" value={editName} onChange={e => setEditName(e.target.value)} className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 outline-none focus:border-[var(--vora-accent-500)]" />
+                            <TextField required type="text" value={editName} onChange={e => setEditName(e.target.value)} className="w-full" />
                         </div>
                         {isProfileAdmin && (
                             <div>
                                 <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">4-Digit PIN Lock</label>
                                 <div className="flex gap-2">
-                                    <input type="text" maxLength={4} value={editPin === "CLEAR" ? "" : editPin} onChange={e => setEditPin(e.target.value.replace(/[^0-9]/g, ''))} className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 outline-none focus:border-[var(--vora-accent-500)]" placeholder={profile.hasPin ? "Enter new PIN to change" : "Leave blank for no PIN"} disabled={editPin === "CLEAR"} />
+                                    <TextField type="text" maxLength={4} value={editPin === "CLEAR" ? "" : editPin} onChange={e => setEditPin(e.target.value.replace(/[^0-9]/g, ''))} className="flex-1" placeholder={profile.hasPin ? "Enter new PIN to change" : "Leave blank for no PIN"} disabled={editPin === "CLEAR"} />
                                     {profile.hasPin && profile.id !== 'NEW' && (
                                         <Button variant={editPin === "CLEAR" ? 'primary' : 'secondary'} size="sm" type="button" onClick={() => setEditPin(editPin === "CLEAR" ? "" : "CLEAR")}>
                                             {editPin === "CLEAR" ? 'Undo' : 'Remove'}
@@ -446,7 +447,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                     <div>
                         <label className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Profile Image</label>
                         <div className="flex gap-3">
-                            <input type="text" value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} className="flex-1 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 outline-none focus:border-[var(--vora-accent-500)]" placeholder="https://... or Upload an Image" />
+                            <TextField type="text" value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} className="flex-1" placeholder="https://... or Upload an Image" />
                             <label className={`bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-md px-4 py-2.5 flex items-center justify-center font-bold text-sm cursor-pointer hover:bg-[var(--vora-bg-raised)] transition-colors ${uploadingImage ? 'opacity-50 cursor-wait' : ''}`}>
                                 {uploadingImage ? 'Uploading...' : 'Upload File'}
                                 <input type="file" accept="image/jpeg, image/png, image/webp" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
@@ -651,13 +652,13 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                 <div className="space-y-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
                                     {editSchedules.map((schedule, idx) => (
                                         <div key={idx} className="flex gap-3 items-center">
-                                            <select value={schedule.dayOfWeek} onChange={e => updateSchedule(idx, 'dayOfWeek', parseInt(e.target.value))} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded-[var(--vora-shape-field)] p-1.5 text-sm outline-none focus:border-[var(--vora-accent-500)]">
+                                            <SelectField fieldSize="sm" value={schedule.dayOfWeek} onChange={e => updateSchedule(idx, 'dayOfWeek', parseInt(e.target.value))}>
                                                 <option value={0}>Sunday</option><option value={1}>Monday</option><option value={2}>Tuesday</option>
                                                 <option value={3}>Wednesday</option><option value={4}>Thursday</option><option value={5}>Friday</option><option value={6}>Saturday</option>
-                                            </select>
-                                            <input type="time" value={schedule.startTime} onChange={e => updateSchedule(idx, 'startTime', e.target.value)} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded-[var(--vora-shape-field)] p-1 outline-none text-sm focus:border-[var(--vora-accent-500)]" />
+                                            </SelectField>
+                                            <TextField fieldSize="sm" type="time" value={schedule.startTime} onChange={e => updateSchedule(idx, 'startTime', e.target.value)} />
                                             <span className="text-[var(--vora-text-disabled)] text-sm font-bold">to</span>
-                                            <input type="time" value={schedule.endTime} onChange={e => updateSchedule(idx, 'endTime', e.target.value)} className="bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] rounded-[var(--vora-shape-field)] p-1 outline-none text-sm focus:border-[var(--vora-accent-500)]" />
+                                            <TextField fieldSize="sm" type="time" value={schedule.endTime} onChange={e => updateSchedule(idx, 'endTime', e.target.value)} />
                                             <IconButton shape="square" type="button" onClick={() => setEditSchedules(prev => prev.filter((_, i) => i !== idx))} className="ml-auto h-7 w-7 text-[var(--vora-danger-text)]">✕</IconButton>
                                         </div>
                                     ))}

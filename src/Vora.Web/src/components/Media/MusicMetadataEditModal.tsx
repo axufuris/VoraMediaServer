@@ -7,6 +7,7 @@ import { useDialog } from '../../dialogs';
 import Chip from '../Client/Primitives/Chip';
 import Button from '../Client/Primitives/Button';
 import { TabStrip } from '../Client/Primitives/Tabs';
+import { SelectField, TextArea, TextField } from '../Client/Primitives/Field';
 
 export type MusicEntityKind = 'artist' | 'album' | 'track';
 // One image per tab. Four artwork sections stacked in a single tab meant the
@@ -342,7 +343,7 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
     );
 
     const inputClass = (field: string) =>
-        `w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded p-2 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] ${isLocked(field) ? 'opacity-60' : ''}`;
+        `w-full ${isLocked(field) ? 'opacity-60' : ''}`;
 
     const tabs: { id: MusicEditTab; label: string }[] = !hasImageTab
         ? []
@@ -380,17 +381,16 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
     const providerPicker = artworkProviders.length > 1 ? (
         <div className="flex items-center gap-2">
             <label htmlFor="music-artwork-provider" className="text-xs text-[var(--vora-text-muted)]">Provider</label>
-            <select
+            <SelectField fieldSize="sm"
                 id="music-artwork-provider"
                 value={providerFilter}
                 onChange={e => setProviderFilter(e.target.value)}
-                className="p-1.5 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] text-[var(--vora-text-primary)] text-xs rounded-[var(--vora-shape-field)] outline-none focus:border-[var(--vora-accent-500)] cursor-pointer"
             >
                 <option value="">All providers</option>
                 {artworkProviders.map(p => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
-            </select>
+            </SelectField>
         </div>
     ) : null;
 
@@ -450,15 +450,15 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
                         <>
                             <div>
                                 <FieldLabel field="Name" label="Name" />
-                                <input type="text" value={name} onChange={e => setName(e.target.value)} className={inputClass('Name')} />
+                                <TextField type="text" value={name} onChange={e => setName(e.target.value)} className={inputClass('Name')} />
                             </div>
                             <div>
                                 <FieldLabel field="SortName" label="Sort Name" />
-                                <input type="text" value={sortName} onChange={e => setSortName(e.target.value)} className={inputClass('SortName')} />
+                                <TextField type="text" value={sortName} onChange={e => setSortName(e.target.value)} className={inputClass('SortName')} />
                             </div>
                             <div>
                                 <FieldLabel field="Biography" label="Biography" />
-                                <textarea value={biography} onChange={e => setBiography(e.target.value)} rows={8} className={inputClass('Biography')} />
+                                <TextArea value={biography} onChange={e => setBiography(e.target.value)} rows={8} className={inputClass('Biography')} />
                             </div>
                         </>
                     )}
@@ -539,20 +539,20 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
                         <>
                             <div>
                                 <FieldLabel field="Title" label="Title" />
-                                <input type="text" value={title} onChange={e => setTitle(e.target.value)} className={inputClass('Title')} />
+                                <TextField type="text" value={title} onChange={e => setTitle(e.target.value)} className={inputClass('Title')} />
                             </div>
                             <div>
                                 <FieldLabel field="SortTitle" label="Sort Title" />
-                                <input type="text" value={sortTitle} onChange={e => setSortTitle(e.target.value)} className={inputClass('SortTitle')} />
+                                <TextField type="text" value={sortTitle} onChange={e => setSortTitle(e.target.value)} className={inputClass('SortTitle')} />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <FieldLabel field="Year" label="Year" />
-                                    <input type="number" value={year} onChange={e => setYear(e.target.value)} className={inputClass('Year')} />
+                                    <TextField type="number" value={year} onChange={e => setYear(e.target.value)} className={inputClass('Year')} />
                                 </div>
                                 <div>
                                     <FieldLabel field="Genre" label="Genre" />
-                                    <input type="text" value={genre} onChange={e => setGenre(e.target.value)} className={inputClass('Genre')} />
+                                    <TextField type="text" value={genre} onChange={e => setGenre(e.target.value)} className={inputClass('Genre')} />
                                 </div>
                             </div>
                             <div>
@@ -634,20 +634,20 @@ export default function MusicMetadataEditModal({ isOpen, onClose, onSaved, kind,
                         <>
                             <div>
                                 <FieldLabel field="Title" label="Title" />
-                                <input type="text" value={title} onChange={e => setTitle(e.target.value)} className={inputClass('Title')} />
+                                <TextField type="text" value={title} onChange={e => setTitle(e.target.value)} className={inputClass('Title')} />
                             </div>
                             <div>
                                 <FieldLabel field="SortTitle" label="Sort Title" />
-                                <input type="text" value={sortTitle} onChange={e => setSortTitle(e.target.value)} className={inputClass('SortTitle')} />
+                                <TextField type="text" value={sortTitle} onChange={e => setSortTitle(e.target.value)} className={inputClass('SortTitle')} />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <FieldLabel field="TrackNumber" label="Track #" />
-                                    <input type="number" value={trackNumber} onChange={e => setTrackNumber(e.target.value)} className={inputClass('TrackNumber')} />
+                                    <TextField type="number" value={trackNumber} onChange={e => setTrackNumber(e.target.value)} className={inputClass('TrackNumber')} />
                                 </div>
                                 <div>
                                     <FieldLabel field="DiscNumber" label="Disc #" />
-                                    <input type="number" value={discNumber} onChange={e => setDiscNumber(e.target.value)} className={inputClass('DiscNumber')} />
+                                    <TextField type="number" value={discNumber} onChange={e => setDiscNumber(e.target.value)} className={inputClass('DiscNumber')} />
                                 </div>
                             </div>
                             <div>
@@ -785,7 +785,7 @@ function ArtworkSection({ label, shape, artworkUrl, onUrlChange, onUploadClick, 
                         : <svg className="w-10 h-10 text-[var(--vora-text-muted)]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" /></svg>}
                 </div>
                 <div className="flex-1 flex flex-col gap-2">
-                    <input
+                    <TextField
                         type="text"
                         value={artworkUrl}
                         onChange={e => onUrlChange(e.target.value)}

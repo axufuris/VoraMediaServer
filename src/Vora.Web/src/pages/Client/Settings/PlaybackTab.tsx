@@ -16,6 +16,7 @@ import TrailerSection from './TrailerSection';
 import TitleLogosSection from './TitleLogosSection';
 import ContinueWatchingSection from './ContinueWatchingSection';
 import Button from '../../../components/Client/Primitives/Button';
+import { SelectField } from '../../../components/Client/Primitives/Field';
 
 export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { activeProfileId: string, serverId?: string, onSaved: () => void }) {
     const dialog = useDialog();
@@ -130,25 +131,25 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                     <div>
                         <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Maximum bitrate</label>
-                        <select value={clientBitrateLimit} onChange={pick(setClientBitrateLimit)} className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                        <SelectField value={clientBitrateLimit} onChange={pick(setClientBitrateLimit)} className="w-full">
                             {BITRATE_CHOICES.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                     <div>
                         <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Maximum resolution</label>
-                        <select value={maxResolution} onChange={pick(setMaxResolution)} className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                        <SelectField value={maxResolution} onChange={pick(setMaxResolution)} className="w-full">
                             {RESOLUTION_CHOICES.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-                        </select>
+                        </SelectField>
                         <p className="mb-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>Original keeps compatible video at its source resolution. Choose a limit to reduce resolution; codec, HDR and bandwidth requirements still apply.</p>
                     </div>
                     <div>
                         <label htmlFor="playback-audio-output" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Audio output</label>
-                        <select id="playback-audio-output" value={maxAudioChannels} onChange={pick(setMaxAudioChannels)} className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                        <SelectField id="playback-audio-output" value={maxAudioChannels} onChange={pick(setMaxAudioChannels)} className="w-full">
                             <option value={0}>Automatic ({detectedAudioChannels} channels detected)</option>
                             <option value={2}>Stereo (2.0)</option>
                             <option value={6}>5.1 surround</option>
                             <option value={8}>7.1 surround</option>
-                        </select>
+                        </SelectField>
                         <p className="mb-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>Automatic uses the output your browser reports. Pick a layout to prefer audio tracks in that layout. Whether the server converts audio to match your pick depends on its streaming profile.</p>
                     </div>
                 </div>
@@ -160,21 +161,21 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                     <div>
                         <label htmlFor="playback-skip-back" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Skip back</label>
-                        <select id="playback-skip-back" value={skipBackSeconds} onChange={pick(setSkipBackSeconds)} className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                        <SelectField id="playback-skip-back" value={skipBackSeconds} onChange={pick(setSkipBackSeconds)} className="w-full">
                             {SKIP_STEP_CHOICES.map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                     <div>
                         <label htmlFor="playback-skip-forward" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Skip forward</label>
-                        <select id="playback-skip-forward" value={skipForwardSeconds} onChange={pick(setSkipForwardSeconds)} className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                        <SelectField id="playback-skip-forward" value={skipForwardSeconds} onChange={pick(setSkipForwardSeconds)} className="w-full">
                             {SKIP_STEP_CHOICES.map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                     <div>
                         <label htmlFor="playback-volume-step" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Up and Down change volume by</label>
-                        <select id="playback-volume-step" value={volumeStepPercent} onChange={pick(setVolumeStepPercent)} className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none" style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' }}>
+                        <SelectField id="playback-volume-step" value={volumeStepPercent} onChange={pick(setVolumeStepPercent)} className="w-full">
                             {VOLUME_STEP_CHOICES.map(percent => <option key={percent} value={percent}>{percent}%</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                 </div>
             </section>
