@@ -375,4 +375,26 @@ public class ClientTemplateManagerTests
         await _settings.Received(1).SaveChangesAsync();
         await _notifier.Received(1).NotifyClientTemplateConfigurationChangedAsync();
     }
+
+    [Fact]
+    public async Task GetActiveAsync_reports_the_revision_of_the_template_it_returns()
+    {
+        _settings.GetSettingsAsync().Returns(new ServerSetting { DefaultClientTemplateId = "snow" });
+        _registry.Exists("snow").Returns(true);
+        _registry.Get("snow").Returns(new TemplateMetaVM { Id = "snow", Revision = "abc" });
+
+        var active = await _manager.GetActiveAsync(Guid.NewGuid());
+
+        active.Revision.Should().Be("abc");
+    }
+
+    [Fact]
+    public async Task RescanBundlesAsync_tells_the_clients()
+    {
+        _bundles.Refresh().Returns(2);
+
+        (await _manager.RescanBundlesAsync()).Should().Be(2);
+
+        await _notifier.Received(1).NotifyClientTemplateConfigurationChangedAsync();
+    }
 }

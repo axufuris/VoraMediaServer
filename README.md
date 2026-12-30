@@ -131,6 +131,7 @@ docker run -d \
   -e StoragePaths__VideoThumbnails=/app/data/video-thumbnails \
   -e StoragePaths__Logs=/app/data/logs \
   -e StoragePaths__Backups=/app/data/backups \
+  -e StoragePaths__Templates=/app/data/templates \
   -e StoragePaths__DataProtection=/app/data/dp-keys \
   -v /srv/vora/data:/app/data \
   -v /mnt/media/movies:/media/movies:ro \
@@ -181,8 +182,8 @@ Key environment variables:
 - `StoragePaths__*` — locations inside the container for
   user-uploaded artwork, the original-artwork download cache, the IPTV
   EPG cache, DVR recordings, user profile images, uploaded plugins,
-  downloaded subtitles, scrub-bar thumbnails, log files, backups and
-  the keys that protect the saved SMTP password. Keep them all under
+  downloaded subtitles, scrub-bar thumbnails, custom client templates,
+  log files, backups and the keys that protect the saved SMTP password. Keep them all under
   one mounted volume so a single backup covers everything. The app's
   own folder (`/app`) is not writable, so a path must never point
   there. Any path you leave out goes in the same folder as the ones
@@ -192,6 +193,10 @@ Key environment variables:
   Transcoder scratch (HLS segments, IPTV timeshift)
   lives under `/transcode` and is configured separately through the
   admin UI — that path should be a fast local disk or tmpfs.
+  Custom client templates go in `StoragePaths__Templates`, one folder
+  each with a `manifest.json`; the built-in ones are part of the app
+  and are not in there. See
+  [`docs/design/client-templates.md`](docs/design/client-templates.md).
   The server also writes a **resized-artwork cache** under
   `StoragePaths__CustomArtwork/imagecache` (posters/stills/backdrops
   the clients request through `/api/artwork/thumb`). It self-bounds at
@@ -249,6 +254,7 @@ services:
       StoragePaths__VideoThumbnails: /app/data/video-thumbnails
       StoragePaths__Logs: /app/data/logs
       StoragePaths__Backups: /app/data/backups
+      StoragePaths__Templates: /app/data/templates
       StoragePaths__DataProtection: /app/data/dp-keys
     volumes:
       - /srv/vora/data:/app/data
@@ -679,6 +685,7 @@ Apply, then wait for the container to go green in the Docker tab.
 | Variable: `StoragePaths__VideoThumbnails` | `/app/data/video-thumbnails` |
 | Variable: `StoragePaths__Logs` | `/app/data/logs` |
 | Variable: `StoragePaths__Backups` | `/app/data/backups` |
+| Variable: `StoragePaths__Templates` | `/app/data/templates` |
 | Variable: `StoragePaths__DataProtection` | `/app/data/dp-keys` |
 | Path: `/transcode` | `/mnt/user/appdata/vora-transcode` (or a fast scratch disk) |
 
@@ -906,6 +913,7 @@ provider keys:
       StoragePaths__VideoThumbnails: /app/data/video-thumbnails
       StoragePaths__Logs: /app/data/logs
       StoragePaths__Backups: /app/data/backups
+      StoragePaths__Templates: /app/data/templates
       StoragePaths__DataProtection: /app/data/dp-keys
 
       # Metadata + artwork

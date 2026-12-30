@@ -13,7 +13,7 @@ public interface IClientTemplateManager
     Task<bool> ClearActiveAsync(Guid profileId);
     Task<string> GetDefaultAsync();
     Task<bool> SetDefaultAsync(string templateId);
-    int RescanBundles();
+    Task<int> RescanBundlesAsync();
 }
 
 public class ClientTemplateManager : IClientTemplateManager
@@ -64,6 +64,7 @@ public class ClientTemplateManager : IClientTemplateManager
                 return new ActiveTemplateVM
                 {
                     TemplateId = profile.ScheduleOverrideTemplateId!,
+                    Revision = RevisionOf(profile.ScheduleOverrideTemplateId!),
                     Source = ActiveTemplateSource.Override,
                     Schedule = scheduleVM,
                 };
@@ -72,6 +73,7 @@ public class ClientTemplateManager : IClientTemplateManager
             return new ActiveTemplateVM
             {
                 TemplateId = schedule.TemplateId,
+                Revision = RevisionOf(schedule.TemplateId),
                 Source = ActiveTemplateSource.Schedule,
                 Schedule = scheduleVM,
             };
@@ -84,6 +86,7 @@ public class ClientTemplateManager : IClientTemplateManager
             return new ActiveTemplateVM
             {
                 TemplateId = profile.ClientTemplateId!,
+                Revision = RevisionOf(profile.ClientTemplateId!),
                 Source = ActiveTemplateSource.Profile,
             };
         }
@@ -91,6 +94,7 @@ public class ClientTemplateManager : IClientTemplateManager
         return new ActiveTemplateVM
         {
             TemplateId = defaultId,
+            Revision = RevisionOf(defaultId),
             Source = ActiveTemplateSource.Default,
         };
     }
@@ -165,7 +169,14 @@ public class ClientTemplateManager : IClientTemplateManager
         return true;
     }
 
-    public int RescanBundles() => _bundleLoader.Refresh();
+    public async Task<int> RescanBundlesAsync()
+    {
+        var count = _bundleLoader.Refresh();
+        await _notifier.NotifyClientTemplateConfigurationChangedAsync();
+        return count;
+    }
+
+    private string? RevisionOf(string templateId) => _registry.Get(templateId)?.Revision;
 
     private async Task<string> ResolveDefaultIdAsync()
     {

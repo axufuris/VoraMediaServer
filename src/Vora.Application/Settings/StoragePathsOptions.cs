@@ -20,4 +20,5 @@ public class StoragePathsOptions
     public string? IptvDvr { get; set; }
     public string? Metadata { get; set; }
     public string? AudioFingerprints { get; set; }
+    public string? Templates { get; set; }
 }

@@ -140,6 +140,10 @@ export interface ThemeLayoutFlags {
     card?: 'elevated' | 'flat' | 'outlined';
 }
 
+export type PartialTokenSet = { [Group in keyof TokenSet]?: Partial<TokenSet[Group]> };
+
+export type PartialThemeManifest = Omit<ThemeManifest, 'tokens'> & { tokens: PartialTokenSet };
+
 export interface ThemeManifest {
     /** Stable identifier; used as the key when persisting the active theme. */
     id: string;
@@ -155,7 +159,8 @@ export interface ThemeManifest {
     preview?: string;
     /**
      * Optional parent theme id. Token/background values omitted in this manifest
-     * fall back to the parent's. Phase 2 only supports built-in parents.
+     * fall back to the parent's, or to Vora Cinema's when this is not set. Only
+     * built-in client templates can be parents.
      */
     extends?: string;
 

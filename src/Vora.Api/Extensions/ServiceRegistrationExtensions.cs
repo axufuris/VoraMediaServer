@@ -730,7 +730,11 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IThemeRegistry, ThemeRegistry>();
         services.AddScoped<IThemeManager, ThemeManager>();
         services.AddSingleton<IClientTemplateBundleLoader>(sp =>
-            new ClientTemplateBundleLoader(Path.Combine(AppContext.BaseDirectory, "Templates"),
+            new ClientTemplateBundleLoader(
+                [
+                    StorageRoots.Templates(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
+                    Path.Combine(AppContext.BaseDirectory, "Templates")
+                ],
                 sp.GetRequiredService<ILogger<ClientTemplateBundleLoader>>()));
         services.AddSingleton<IClientTemplateAssetService, ClientTemplateAssetService>();
         services.AddSingleton<IClientTemplateRegistry, ClientTemplateRegistry>();
@@ -816,6 +820,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService<DvrWorker>();
         services.AddHostedService<EmailDispatchWorker>();
         services.AddHostedService<ForYouRebuildWorker>();
+        services.AddHostedService<ClientTemplateScheduleWorker>();
         services.AddHostedService<ProgramReminderWorker>();
         services.AddHostedService<HardwareDetectionWorker>();
         services.AddHostedService<PodcastFeedRefreshWorker>();

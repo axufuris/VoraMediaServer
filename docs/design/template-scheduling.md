@@ -65,12 +65,7 @@ When a schedule is created, updated, or deleted, the manager broadcasts `ClientT
 2. Re-runs `GET /api/templates/active`.
 3. If the resolved template id changed, fetches the new manifest and applies it.
 
-At schedule **boundaries** (start, end), the server doesn't fire a SignalR push by default — there's no background trigger. Two options for that, both optional:
-
-1. **Polling fallback** — `ClientTemplateProvider` re-checks `GET /api/templates/active` whenever the tab regains focus and on a slow 5-minute timer when the tab has focus. Cheap; covers the common case.
-2. **Scheduled push (deferred)** — A `ClientTemplateBoundaryWorker` schedules `Timer`s for the next 24h of boundaries and fires `ClientTemplateChanged` at each. More precise but extra moving parts. Adopt only if the polling fallback feels laggy in real use.
-
-Phase 4 ships option (1). Option (2) is a follow-up if needed.
+At schedule **boundaries** (start, end), `ClientTemplateScheduleWorker` checks the active schedule every 30 seconds and broadcasts `ClientTemplateConfigurationChanged` to every client when it changed, so a TV left open changes its look within half a minute. The first check after a server start only records what is active: clients re-read the template when they reconnect. The web also re-reads it whenever the tab regains focus.
 
 ## Edge cases
 

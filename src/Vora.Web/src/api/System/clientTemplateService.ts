@@ -1,5 +1,5 @@
-import { apiClient } from '../client';
-import type { ThemeManifest } from '../../theme/types';
+import { apiBaseUrlForServer, apiClient } from '../client';
+import type { PartialThemeManifest } from '../../theme/types';
 
 export interface TemplateMetaVM {
     id: string;
@@ -9,6 +9,7 @@ export interface TemplateMetaVM {
     description?: string;
     preview?: string;
     isBuiltIn: boolean;
+    revision?: string | null;
 }
 
 export type ActiveTemplateSource = 'Default' | 'Profile' | 'Schedule' | 'Override';
@@ -26,6 +27,7 @@ export interface TemplateScheduleVM {
 
 export interface ActiveTemplateVM {
     templateId: string;
+    revision?: string | null;
     source: ActiveTemplateSource;
     schedule?: TemplateScheduleVM | null;
 }
@@ -54,8 +56,14 @@ export const clientTemplateService = {
 
     getAll: async (serverId?: string): Promise<TemplateMetaVM[]> => {
         const response = await apiClient.get<TemplateMetaVM[]>('/templates', { serverId });
-        return response.data;
+        const base = apiBaseUrlForServer(serverId);
+        return response.data.map(template => template.preview?.startsWith('/api/')
+            ? { ...template, preview: base + template.preview.slice('/api'.length) }
+            : template);
     },
+
+    assetsBaseUrl: (templateId: string, serverId?: string): string =>
+        `${apiBaseUrlForServer(serverId)}/templates/${encodeURIComponent(templateId)}/assets/`,
 
     setActive: async (templateId: string, serverId?: string): Promise<SetActiveTemplateResponse> => {
         const response = await apiClient.put<SetActiveTemplateResponse>('/templates/active', { templateId }, { serverId });
@@ -66,8 +74,8 @@ export const clientTemplateService = {
         await apiClient.delete('/templates/active', { serverId });
     },
 
-    getManifest: async (templateId: string, serverId?: string): Promise<ThemeManifest> => {
-        const response = await apiClient.get<ThemeManifest>(`/templates/${encodeURIComponent(templateId)}/manifest`, { serverId });
+    getManifest: async (templateId: string, serverId?: string): Promise<PartialThemeManifest> => {
+        const response = await apiClient.get<PartialThemeManifest>(`/templates/${encodeURIComponent(templateId)}/manifest`, { serverId });
         return response.data;
     },
 

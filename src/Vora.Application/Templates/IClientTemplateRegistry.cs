@@ -61,16 +61,7 @@ public class ClientTemplateRegistry : IClientTemplateRegistry
     {
         var result = new List<TemplateMetaVM>(BuiltIn);
         var bundleMetas = _bundles.GetBundles()
-            .Select(b => new TemplateMetaVM
-            {
-                Id = b.Id,
-                Name = b.Name,
-                Version = b.Version,
-                Author = b.Author,
-                Description = b.Description,
-                Preview = b.PreviewRelativePath is null ? null : $"/api/templates/{b.Id}/assets/{b.PreviewRelativePath}",
-                IsBuiltIn = false,
-            })
+            .Select(ToMeta)
             .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase);
         result.AddRange(bundleMetas);
         return result;
@@ -83,19 +74,22 @@ public class ClientTemplateRegistry : IClientTemplateRegistry
 
         var bundle = _bundles.Get(id);
         if (bundle == null) return null;
-        return new TemplateMetaVM
-        {
-            Id = bundle.Id,
-            Name = bundle.Name,
-            Version = bundle.Version,
-            Author = bundle.Author,
-            Description = bundle.Description,
-            Preview = bundle.PreviewRelativePath is null ? null : $"/api/templates/{bundle.Id}/assets/{bundle.PreviewRelativePath}",
-            IsBuiltIn = false,
-        };
+        return ToMeta(bundle);
     }
 
     public bool Exists(string id) => Get(id) is not null;
 
     public string? GetManifestJson(string id) => _bundles.Get(id)?.RawManifestJson;
+
+    private static TemplateMetaVM ToMeta(TemplateBundle bundle) => new()
+    {
+        Id = bundle.Id,
+        Name = bundle.Name,
+        Version = bundle.Version,
+        Author = bundle.Author,
+        Description = bundle.Description,
+        Preview = bundle.PreviewRelativePath is null ? null : $"/api/templates/{bundle.Id}/assets/{bundle.PreviewRelativePath}",
+        IsBuiltIn = false,
+        Revision = bundle.Revision,
+    };
 }

@@ -171,9 +171,9 @@ public static class TemplateEndpoints
         return ok ? Results.NoContent() : Results.NotFound(new { message = $"Unknown templateId: {request.TemplateId}" });
     }
 
-    private static IResult RescanAsync(IClientTemplateManager manager)
+    private static async Task<IResult> RescanAsync(IClientTemplateManager manager)
     {
-        var count = manager.RescanBundles();
+        var count = await manager.RescanBundlesAsync();
         return Results.Ok(new TemplateRescanResponse(count));
     }
 

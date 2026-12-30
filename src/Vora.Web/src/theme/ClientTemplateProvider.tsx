@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLocation } from 'react-router-dom';
 import type { ThemeManifest } from './types';
 import { applyTheme } from './applyTheme';
+import { completeManifest } from './completeManifest';
 import { voraCinema } from './clientTemplates/voraCinema';
 import { voraNoir } from './clientTemplates/voraNoir';
 import { voraVelvet } from './clientTemplates/voraVelvet';
@@ -51,13 +52,6 @@ function isAdminSurface(pathname: string): boolean {
     return ADMIN_PATH_PREFIX_RE.test(pathname);
 }
 
-function hydratePluginManifest(manifest: ThemeManifest): ThemeManifest {
-    return {
-        ...manifest,
-        assetsBaseUrl: `/api/templates/${encodeURIComponent(manifest.id)}/assets/`,
-    };
-}
-
 interface ClientTemplateProviderProps {
     children: ReactNode;
 }
@@ -82,16 +76,18 @@ export function ClientTemplateProvider({ children }: ClientTemplateProviderProps
         applyTheme(activeManifest);
     }, [activeManifest, onAdminSurface]);
 
-    const resolveManifest = useCallback(async (id: string): Promise<ThemeManifest | null> => {
+    const resolveManifest = useCallback(async (id: string, revision?: string | null): Promise<ThemeManifest | null> => {
         const builtIn = findBuiltIn(id);
         if (builtIn) return builtIn;
-        const cached = pluginManifestCache.current.get(id);
+        const cacheKey = `${serverId ?? ''}|${id}|${revision ?? ''}`;
+        const cached = revision ? pluginManifestCache.current.get(cacheKey) : undefined;
         if (cached) return cached;
         try {
             const fetched = await clientTemplateService.getManifest(id, serverId);
-            const hydrated = hydratePluginManifest(fetched);
-            pluginManifestCache.current.set(id, hydrated);
-            return hydrated;
+            const parent = (fetched.extends && findBuiltIn(fetched.extends)) || voraCinema;
+            const completed = completeManifest(fetched, parent, clientTemplateService.assetsBaseUrl(id, serverId));
+            if (revision) pluginManifestCache.current.set(cacheKey, completed);
+            return completed;
         } catch (err) {
             console.warn(`Failed to fetch plugin template manifest "${id}"`, err);
             return null;
@@ -104,7 +100,7 @@ export function ClientTemplateProvider({ children }: ClientTemplateProviderProps
         }
         try {
             const result = await clientTemplateService.getActive(serverId);
-            const manifest = await resolveManifest(result.templateId);
+            const manifest = await resolveManifest(result.templateId, result.revision);
             if (manifest) {
                 setActiveId(result.templateId);
                 setActiveManifest(manifest);
