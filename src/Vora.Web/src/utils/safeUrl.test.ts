@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeMediaUrl } from './safeUrl';
+import { safeImageUrl, safeMediaUrl } from './safeUrl';
 
 describe('safeMediaUrl', () => {
     it('keeps http, https and blob urls', () => {
@@ -22,5 +22,18 @@ describe('safeMediaUrl', () => {
         expect(safeMediaUrl('')).toBeUndefined();
         expect(safeMediaUrl('   ')).toBeUndefined();
         expect(safeMediaUrl(null)).toBeUndefined();
+    });
+});
+
+describe('safeImageUrl', () => {
+    it('keeps embedded pictures as well as addresses', () => {
+        expect(safeImageUrl('data:image/png;base64,AAAA')).toBe('data:image/png;base64,AAAA');
+        expect(safeImageUrl("data:image/svg+xml,%3Csvg%20viewBox%3D'0%200%2016%209'/%3E")).toBe("data:image/svg+xml,%3Csvg%20viewBox%3D'0%200%2016%209'/%3E");
+        expect(safeImageUrl('https://example.test/a.jpg')).toBe('https://example.test/a.jpg');
+    });
+
+    it('rejects script and other data urls', () => {
+        expect(safeImageUrl('javascript:alert(1)')).toBeUndefined();
+        expect(safeImageUrl('data:text/html,<script>alert(1)</script>')).toBeUndefined();
     });
 });
