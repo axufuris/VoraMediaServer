@@ -107,6 +107,30 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
         loader.Get("snow")!.Revision.Should().NotBe(edited);
     }
 
+    [Fact]
+    public void Apps_get_a_new_picture_address_when_the_file_is_replaced()
+    {
+        var bundle = Write(DataFolder, "snow",
+            extra: "\"backgrounds\":{\"canvas\":{\"image\":\"snow.jpg\"},\"titlePage\":{\"image\":\"https://example.test/a.jpg\"},\"loginCanvas\":{\"image\":\"missing.jpg\"}},");
+        var picture = Path.Combine(bundle, "assets", "snow.jpg");
+        Directory.CreateDirectory(Path.GetDirectoryName(picture)!);
+        File.WriteAllText(picture, "picture");
+        var loader = Loader();
+        var registry = new ClientTemplateRegistry(loader);
+        string ImageOf(string slot) => JsonNode.Parse(registry.GetManifestJson("snow")!)!["backgrounds"]![slot]!["image"]!.GetValue<string>();
+
+        var first = ImageOf("canvas");
+        first.Should().MatchRegex("^v-[0-9a-f]{12}/snow\\.jpg$");
+        ImageOf("titlePage").Should().Be("https://example.test/a.jpg");
+        ImageOf("loginCanvas").Should().Be("missing.jpg");
+        loader.Get("snow")!.ManifestJson.Should().Contain("\"snow.jpg\"");
+        new ClientTemplateAssetService(loader).ResolveAssetPath("snow", first).Should().Be(Path.GetFullPath(picture));
+
+        File.WriteAllText(picture, "another picture");
+        loader.Refresh();
+        ImageOf("canvas").Should().NotBe(first);
+    }
+
     private string? StyleOf(string style)
     {
         Write(DataFolder, "snow", extra: $"\"style\":{style},");

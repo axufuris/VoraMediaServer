@@ -155,7 +155,12 @@ public sealed class AdminTemplateEndpointTests : IClassFixture<VoraApiTestFactor
 
         var manifest = await ReadAsync(await viewer.GetAsync("/api/templates/halloween/manifest", Ct));
         var picture = manifest["backgrounds"]!["canvas"]!["image"]!.GetValue<string>();
-        (await viewer.GetAsync($"/api/templates/halloween/assets/{picture}", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        picture.Should().MatchRegex("^v-[0-9a-f]{12}/");
+        var sent = await viewer.GetAsync($"/api/templates/halloween/assets/{picture}", Ct);
+        sent.StatusCode.Should().Be(HttpStatusCode.OK);
+        sent.Headers.CacheControl!.MaxAge.Should().Be(TimeSpan.FromDays(365));
+        var plain = await viewer.GetAsync($"/api/templates/halloween/assets/{picture[(picture.IndexOf('/') + 1)..]}", Ct);
+        plain.Headers.CacheControl!.NoCache.Should().BeTrue();
         (await admin.PostAsync("/api/admin/templates/holidays/arbor-day", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

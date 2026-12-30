@@ -79,7 +79,7 @@ public class ClientTemplateRegistry : IClientTemplateRegistry
 
     public bool Exists(string id) => Get(id) is not null;
 
-    public string? GetManifestJson(string id) => _bundles.Get(id)?.ManifestJson;
+    public string? GetManifestJson(string id) => _bundles.Get(id)?.ClientManifestJson;
 
     private static TemplateMetaVM ToMeta(TemplateBundle bundle) => new()
     {

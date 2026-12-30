@@ -144,6 +144,7 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
             return Reject(folderName, $"folder name '{folderName}' must match manifest id '{id}'", logger);
         }
 
+        var manifestJson = TemplateStyle.Clamp(rawJson);
         return new TemplateBundle
         {
             Id = id,
@@ -153,7 +154,8 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
             Description = TryGetString(root, "description"),
             PreviewRelativePath = TryGetString(root, "preview"),
             BundlePath = bundlePath,
-            ManifestJson = TemplateStyle.Clamp(rawJson),
+            ManifestJson = manifestJson,
+            ClientManifestJson = TemplatePictureAddress.AddVersions(manifestJson, bundlePath),
             Warnings = TemplateReadability.FindWarnings(root),
             Revision = TemplateRevision.Compute(rawJson, bundlePath),
         };
