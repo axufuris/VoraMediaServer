@@ -15,6 +15,7 @@ import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
 import { pendingSignInHandle } from '../../utils/externalSignInMessages';
 import Button from '../../components/Client/Primitives/Button';
+import { TextField } from '../../components/Client/Primitives/Field';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -226,7 +227,7 @@ export default function LoginPage() {
 
                 <div>
                     <label htmlFor="login-email" className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>{directory ? 'Email or username' : 'Email'}</label>
-                    <input
+                    <TextField
                         id="login-email"
                         autoFocus
                         type={directory ? 'text' : 'email'}
@@ -234,7 +235,7 @@ export default function LoginPage() {
                         required
                         value={email}
                         onChange={e => setEmail(e.target.value)}
-                        className="vora-input w-full"
+                        className="w-full"
                     />
                 </div>
                 <div>
@@ -244,7 +245,7 @@ export default function LoginPage() {
                             <Link to="/forgot-password" className="text-xs font-medium transition-colors hover:opacity-80" style={{ color: 'var(--vora-accent-text)' }}>Forgot password?</Link>
                         )}
                     </div>
-                    <input id="login-password" type="password" required value={password} onChange={e => setPassword(e.target.value)} className="vora-input w-full" />
+                    <TextField id="login-password" type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full" />
                 </div>
 
                 {error && (

@@ -9,6 +9,7 @@ import { useDialog } from '../../dialogs';
 import { type UserProfileVM } from '../../api/Users/profileService';
 import { type UserVM, userService } from '../../api/Users/userService';
 import Button from '../../components/Client/Primitives/Button';
+import { TextField } from '../../components/Client/Primitives/Field';
 const ADD_PROFILE_DESTINATION = '/account?newProfile=1';
 
 export default function ProfileSelectionPage() {
@@ -369,10 +370,10 @@ export default function ProfileSelectionPage() {
                         <p className="text-sm mb-6" style={{ color: 'var(--vora-text-muted)' }}>{addingProfile ? `Enter the PIN for ${selectedProfile.name} to add a profile` : `Enter the PIN for ${selectedProfile.name}`}</p>
 
                         <form onSubmit={handlePinSubmit}>
-                            <input
+                            <TextField
                                 autoFocus type="password" pattern="[0-9]*" inputMode="numeric" maxLength={4}
                                 value={pin} onChange={e => setPin(e.target.value)}
-                                className="vora-input w-full text-center text-2xl tracking-widest"
+                                className="w-full text-center text-2xl tracking-widest"
                                 style={pinError ? { borderColor: 'var(--vora-danger-500)' } : undefined}
                                 placeholder="••••"
                             />

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import MonthDayPicker from '../Common/MonthDayPicker';
 import { withEveryYear, type SeasonalWindow } from './seasonalWindow';
+import { TextField } from '../Client/Primitives/Field';
 
 interface SeasonalVisibilityFieldsProps {
     idPrefix: string;
@@ -9,9 +10,6 @@ interface SeasonalVisibilityFieldsProps {
     labelAddon?: (field: 'VisibleStartDate' | 'VisibleEndDate') => ReactNode;
 }
 
-const BOX = 'bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-md p-2 text-[var(--vora-text-primary)] outline-none';
-const FIELD = `w-full ${BOX}`;
-const PICKER = `${BOX} cursor-pointer`;
 const LABEL = 'flex items-center text-sm font-medium text-[var(--vora-text-muted)] mb-1';
 
 export default function SeasonalVisibilityFields({ idPrefix, value, onChange, labelAddon }: SeasonalVisibilityFieldsProps) {
@@ -36,22 +34,22 @@ export default function SeasonalVisibilityFields({ idPrefix, value, onChange, la
                 <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
                     <div>
                         <label htmlFor={`${idPrefix}-start-month`} className={LABEL}>Shows from {labelAddon?.('VisibleStartDate')}</label>
-                        <MonthDayPicker idPrefix={`${idPrefix}-start`} month={value.startMonth} day={value.startDay} onChange={(startMonth, startDay) => update({ startMonth, startDay })} selectClassName={PICKER} />
+                        <MonthDayPicker idPrefix={`${idPrefix}-start`} month={value.startMonth} day={value.startDay} onChange={(startMonth, startDay) => update({ startMonth, startDay })} />
                     </div>
                     <div>
                         <label htmlFor={`${idPrefix}-end-month`} className={LABEL}>Through {labelAddon?.('VisibleEndDate')}</label>
-                        <MonthDayPicker idPrefix={`${idPrefix}-end`} month={value.endMonth} day={value.endDay} onChange={(endMonth, endDay) => update({ endMonth, endDay })} selectClassName={PICKER} />
+                        <MonthDayPicker idPrefix={`${idPrefix}-end`} month={value.endMonth} day={value.endDay} onChange={(endMonth, endDay) => update({ endMonth, endDay })} />
                     </div>
                 </div>
             ) : (
                 <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
                     <div>
                         <label htmlFor={`${idPrefix}-start`} className={LABEL}>Visible Start Date {labelAddon?.('VisibleStartDate')}</label>
-                        <input id={`${idPrefix}-start`} type="date" value={value.startDate} onChange={e => update({ startDate: e.target.value })} className={`${FIELD} color-scheme-dark`} />
+                        <TextField id={`${idPrefix}-start`} type="date" value={value.startDate} onChange={e => update({ startDate: e.target.value })} className="w-full color-scheme-dark" />
                     </div>
                     <div>
                         <label htmlFor={`${idPrefix}-end`} className={LABEL}>Visible End Date {labelAddon?.('VisibleEndDate')}</label>
-                        <input id={`${idPrefix}-end`} type="date" value={value.endDate} onChange={e => update({ endDate: e.target.value })} className={`${FIELD} color-scheme-dark`} />
+                        <TextField id={`${idPrefix}-end`} type="date" value={value.endDate} onChange={e => update({ endDate: e.target.value })} className="w-full color-scheme-dark" />
                     </div>
                 </div>
             )}

@@ -4,6 +4,7 @@ import { useDialog } from '../../dialogs';
 import RuleTreeEditor from '../Common/RuleTreeEditor';
 import { pruneRules, SMART_MEDIA_OPTIONS, type SmartCollectionMedia } from './smartCollectionMedia';
 import { findSmartTemplate, SMART_TEMPLATE_GROUPS, templatesInGroup } from './smartCollectionTemplates';
+import { SelectField } from '../Client/Primitives/Field';
 
 interface SmartCollectionRulesProps {
     idPrefix: string;
@@ -53,16 +54,16 @@ export default function SmartCollectionRules({ idPrefix, isGlobal, media, onMedi
             {isGlobal && (
                 <div className="max-w-xs">
                     <label htmlFor={selectId} className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Match</label>
-                    <select
+                    <SelectField
                         id={selectId}
                         value={media}
                         onChange={e => changeMedia(e.target.value as SmartCollectionMedia)}
-                        className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none"
+                        className="w-full"
                     >
                         {SMART_MEDIA_OPTIONS.map(option => (
                             <option key={option.value} value={option.value}>{option.label}</option>
                         ))}
-                    </select>
+                    </SelectField>
                 </div>
             )}
             <p className="text-xs text-[var(--vora-text-muted)] leading-relaxed">
@@ -73,11 +74,11 @@ export default function SmartCollectionRules({ idPrefix, isGlobal, media, onMedi
             </p>
             <div className="max-w-xs">
                 <label htmlFor={templateId} className="block text-sm font-medium text-[var(--vora-text-muted)] mb-1">Template</label>
-                <select
+                <SelectField
                     id={templateId}
                     value=""
                     onChange={e => { void applyTemplate(e.target.value); }}
-                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2 text-[var(--vora-text-primary)] outline-none cursor-pointer"
+                    className="w-full"
                 >
                     <option value="">Start from a template…</option>
                     {SMART_TEMPLATE_GROUPS.map(name => (
@@ -87,7 +88,7 @@ export default function SmartCollectionRules({ idPrefix, isGlobal, media, onMedi
                             ))}
                         </optgroup>
                     ))}
-                </select>
+                </SelectField>
             </div>
             {templateNote && <p className="text-xs text-[var(--vora-text-muted)] leading-relaxed">{templateNote}</p>}
             <RuleTreeEditor mediaType={media} value={root} onChange={onRootChange} />

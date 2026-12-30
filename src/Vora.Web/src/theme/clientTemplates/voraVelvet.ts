@@ -108,11 +108,4 @@ export const voraVelvet: ThemeManifest = {
             tint: 'rgba(26, 10, 14, 0.4)',
         },
     },
-
-    layout: {
-        sidebar: 'rail',
-        header: 'minimal',
-        density: 'comfortable',
-        card: 'elevated',
-    },
 };

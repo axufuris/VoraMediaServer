@@ -125,21 +125,6 @@ export interface ThemeBackgrounds {
     loginCanvas?: BackgroundSlot | null;
 }
 
-/**
- * Non-color layout choices a theme can flip. Applied as `data-vora-*`
- * attributes on `<html>` so CSS can key off them.
- */
-export interface ThemeLayoutFlags {
-    /** 'full' (default 240px) | 'rail' (icon-only 64px) | 'floating' */
-    sidebar?: 'full' | 'rail' | 'floating';
-    /** 'rich' (default) | 'minimal' (no breadcrumb, no activity pill) */
-    header?: 'rich' | 'minimal';
-    /** 'comfortable' (default) | 'compact' */
-    density?: 'comfortable' | 'compact';
-    /** 'elevated' (shadow) | 'flat' | 'outlined' */
-    card?: 'elevated' | 'flat' | 'outlined';
-}
-
 export type PosterSize = 'small' | 'medium' | 'large';
 export type LogoPicture = 'santa-hat' | 'pumpkin' | 'easter-egg' | 'fireworks' | 'shamrock' | 'leaf' | 'heart' | 'star';
 export type TemplateDevice = 'phone' | 'tablet' | 'tv' | 'web';
@@ -197,7 +182,6 @@ export interface ThemeManifest {
 
     tokens: TokenSet;
     backgrounds?: ThemeBackgrounds;
-    layout?: ThemeLayoutFlags;
     /** Client templates only. */
     style?: TemplateStyle;
 

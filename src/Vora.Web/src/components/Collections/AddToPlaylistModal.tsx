@@ -5,6 +5,7 @@ import type { PlaylistMediaType } from '../../api/Music/smartPlaylistService';
 import { useDialog } from '../../dialogs';
 import { Modal, ModalHeader } from '../Common/Modal';
 import Button from '../Client/Primitives/Button';
+import { TextField } from '../Client/Primitives/Field';
 
 // Which playlists can take the item. A song goes in a music or mixed playlist,
 // a film or episode in anything but a music one; offering the rest only lets
@@ -123,13 +124,13 @@ export default function AddToPlaylistModal({
             <div className="border-b border-[var(--vora-border-subtle)] mb-4" />
 
             <form onSubmit={createWithItem} className="mb-4 flex gap-2">
-                <input
+                <TextField
                     type="text"
                     value={newName}
                     onChange={e => setNewName(e.target.value)}
                     placeholder="New playlist name"
                     aria-label="New playlist name"
-                    className="min-w-0 flex-1 rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] px-3 py-2 text-sm text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                    className="min-w-0 flex-1"
                 />
                 <Button variant="primary" size="sm"
                     type="submit"

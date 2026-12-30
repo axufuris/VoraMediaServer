@@ -5,6 +5,7 @@ import { libraryAdminService, type MediaMatchCandidate, type MediaMatchFiles, ty
 import { errorDetail } from '../../utils/apiError';
 import { copyText } from '../../utils/copyText';
 import Button from '../Client/Primitives/Button';
+import { TextField } from '../Client/Primitives/Field';
 
 // Re-identifies a movie or show whose folder carried no usable external id, so
 // metadata can find it. Search results come from the library's own metadata
@@ -134,22 +135,22 @@ export default function FixMatchModal({ mediaItemId, mediaType, currentYear, ser
                     )}
 
                     <form onSubmit={submitSearch} className="mt-4 flex flex-col gap-2 sm:flex-row">
-                        <input
+                        <TextField
                             type="search"
                             value={query}
                             onChange={e => setQuery(e.target.value)}
                             placeholder="Title, tt1234567, or a link — blank uses this item's title"
                             aria-label="Search title or id"
-                            className="vora-input min-w-0 flex-1 rounded-[var(--vora-shape-field)] px-3 py-2 text-sm"
+                            className="min-w-0 flex-1"
                         />
-                        <input
+                        <TextField
                             type="number"
                             inputMode="numeric"
                             value={year}
                             onChange={e => setYear(e.target.value)}
                             placeholder="Year"
                             aria-label="Year"
-                            className="vora-input w-full rounded-[var(--vora-shape-field)] px-3 py-2 text-sm sm:w-24"
+                            className="w-full sm:w-24"
                         />
                         <Button variant="secondary" size="sm" type="submit">Search</Button>
                     </form>

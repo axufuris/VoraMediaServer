@@ -110,11 +110,4 @@ export const voraDark: ThemeManifest = {
         },
         pageHeader: null,
     },
-
-    layout: {
-        sidebar: 'full',
-        header: 'rich',
-        density: 'comfortable',
-        card: 'elevated',
-    },
 };

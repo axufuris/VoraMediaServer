@@ -4,7 +4,7 @@ import type { BackgroundSlot, ThemeManifest } from './types';
 /**
  * Translates a ThemeManifest into:
  *   - CSS custom properties set on document.documentElement
- *   - data-vora-* attributes set on document.documentElement (layout flags)
+ *   - the theme's id as data-vora-theme-id on document.documentElement
  *
  * Pure as possible: no React, no DOM queries beyond the document root, no
  * network. Safe to call from anywhere.
@@ -226,13 +226,6 @@ export function applyTheme(manifest: ThemeManifest, root: HTMLElement = document
     applyBackgroundSlot(root, 'login-canvas', manifest.backgrounds?.loginCanvas, manifest.assetsBaseUrl);
 
     applyStyle(root, manifest.style);
-
-    // ===== Layout flags (data attributes) =====
-    const lf = manifest.layout ?? {};
-    root.setAttribute('data-vora-sidebar', lf.sidebar ?? 'full');
-    root.setAttribute('data-vora-header', lf.header ?? 'rich');
-    root.setAttribute('data-vora-density', lf.density ?? 'comfortable');
-    root.setAttribute('data-vora-card', lf.card ?? 'elevated');
 
     // ===== Bookkeeping =====
     root.setAttribute('data-vora-theme-id', manifest.id);

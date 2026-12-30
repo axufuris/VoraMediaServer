@@ -11,6 +11,7 @@ import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
 import Button from '../../components/Client/Primitives/Button';
 import { buttonClass } from '../../components/Client/Primitives/controlClasses';
+import { TextField } from '../../components/Client/Primitives/Field';
 
 function resolveServerUrl(): string {
     const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -245,7 +246,7 @@ export default function RegisterPage() {
                     >
                         <label className="block text-sm font-bold mb-1" style={{ color: 'var(--vora-accent-text)' }}>Invite PIN</label>
                         <p className="text-xs mb-2" style={{ color: 'var(--vora-text-muted)' }}>Enter the 4-digit PIN provided by the server admin.</p>
-                        <input
+                        <TextField
                             required
                             type="text"
                             inputMode="numeric"
@@ -253,7 +254,7 @@ export default function RegisterPage() {
                             maxLength={4}
                             value={secretCode}
                             onChange={e => setSecretCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                            className="vora-input w-full text-center text-2xl font-mono tracking-[0.5em]"
+                            className="w-full text-center text-2xl font-mono tracking-[0.5em]"
                             placeholder="0000"
                         />
                     </div>
@@ -261,16 +262,16 @@ export default function RegisterPage() {
 
                 <div>
                     <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Display Name</label>
-                    <input required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="vora-input w-full" placeholder="e.g. Kat" />
+                    <TextField required type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full" placeholder="e.g. Kat" />
                 </div>
                 <div>
                     <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Email</label>
-                    <input
+                    <TextField
                         required
                         type="email"
                         value={email}
                         onChange={e => setEmail(e.target.value)}
-                        className="vora-input w-full disabled:opacity-70 disabled:cursor-not-allowed"
+                        className="w-full"
                         disabled={isInvited}
                     />
                     {isInvited && (
@@ -279,7 +280,7 @@ export default function RegisterPage() {
                 </div>
                 <div>
                     <label className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Password</label>
-                    <input required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} className="vora-input w-full" />
+                    <TextField required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} className="w-full" />
                 </div>
                 <Button variant="primary" type="submit" disabled={isSubmitting} className="w-full mt-4">
                     {isSubmitting ? 'Creating account…' : 'Register'}

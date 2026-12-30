@@ -9,6 +9,7 @@ import Chip from '../../components/Client/Primitives/Chip';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import Button from '../../components/Client/Primitives/Button';
 import { TabStrip } from '../../components/Client/Primitives/Tabs';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 export default function ProfileHistoryPage() {
     const { serverId } = useParams<{ serverId?: string }>();
     const [data, setData] = useState<UserProfileHistoryDto[]>([]);
@@ -115,18 +116,18 @@ export default function ProfileHistoryPage() {
                 <TabStrip tabs={['All', 'Movies', 'TV Shows'].map(type => ({ key: type, label: type }))} active={typeFilter} onChange={type => { setTypeFilter(type); setPage(1); }} />
 
                 <div className="flex items-center gap-3 max-md:w-full">
-                    <input
+                    <TextField
                         type="text"
                         placeholder="Search history..."
                         value={search}
                         onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                        className="bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-4 py-2 w-64 max-md:w-auto max-md:min-w-0 max-md:flex-1 focus:outline-none focus:border-[var(--vora-accent-500)] text-[var(--vora-text-primary)] text-sm shadow-[var(--vora-shadow-sm)]"
+                        className="w-64 max-md:w-auto max-md:min-w-0 max-md:flex-1"
                     />
-                    <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-3 py-2 text-sm text-[var(--vora-text-secondary)] focus:outline-none cursor-pointer shadow-[var(--vora-shadow-sm)]">
+                    <SelectField value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
                         <option value={25}>25 / page</option>
                         <option value={50}>50 / page</option>
                         <option value={100}>100 / page</option>
-                    </select>
+                    </SelectField>
                 </div>
             </div>
 

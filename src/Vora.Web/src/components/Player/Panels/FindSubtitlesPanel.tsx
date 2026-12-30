@@ -7,6 +7,7 @@ import {
     type SubtitleSearchResult,
 } from '../../../api/Media/subtitleSearchService';
 import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
 interface FindSubtitlesPanelProps {
     mediaItemId: string;
@@ -15,11 +16,6 @@ interface FindSubtitlesPanelProps {
     onDownloaded: (subtitleTrackId: string) => void | Promise<void>;
 }
 
-const selectStyle: React.CSSProperties = {
-    background: 'var(--vora-bg-sunken)',
-    border: '1px solid var(--vora-border-subtle)',
-    color: 'var(--vora-text-primary)',
-};
 const labelStyle: React.CSSProperties = { color: 'var(--vora-text-muted)' };
 const badgeStyle: React.CSSProperties = {
     background: 'var(--vora-bg-sunken)',
@@ -71,16 +67,15 @@ export default function FindSubtitlesPanel({ mediaItemId, serverId, onBack, onDo
             <div className="flex items-end gap-2">
                 <div className="flex-1">
                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={labelStyle}>Language</label>
-                    <select
+                    <SelectField
                         value={language}
                         onChange={e => { setLanguage(e.target.value); setResults(null); }}
-                        className="w-full cursor-pointer rounded-[var(--vora-shape-field)] p-2.5 text-sm outline-none"
-                        style={selectStyle}
+                        className="w-full"
                     >
                         {SUBTITLE_LANGUAGES.map(l => (
                             <option key={l.code} value={l.code}>{l.label}</option>
                         ))}
-                    </select>
+                    </SelectField>
                 </div>
                 <Button variant="primary"
                     type="button"

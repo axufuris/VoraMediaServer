@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { DialogContext, type AlertOptions, type ConfirmOptions, type PromptOptions, type DialogApi } from './useDialog';
 import { keepFocusInside, keepTabInside } from '../utils/focusTrap';
 import { focusOriginOf, returnFocusTo, type FocusOrigin } from '../hooks/useModalFocus';
+import { TextArea, TextField } from '../components/Client/Primitives/Field';
 
 type DialogState = { id: number; origin: FocusOrigin } & (
     | { kind: 'alert'; options: AlertOptions; resolve: () => void }
@@ -305,22 +306,22 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
 
                 {dialog.kind === 'prompt' && (
                     dialog.options.multiline ? (
-                        <textarea
+                        <TextArea
                             ref={inputRef as React.RefObject<HTMLTextAreaElement>}
                             value={promptValue}
                             onChange={(e) => setPromptValue(e.target.value)}
                             placeholder={dialog.options.placeholder}
                             rows={4}
-                            className="mt-4 w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-3 py-2 text-[var(--vora-text-primary)] focus:outline-none focus:border-[var(--vora-accent-500)]"
+                            className="mt-4 w-full"
                         />
                     ) : (
-                        <input
+                        <TextField
                             ref={inputRef as React.RefObject<HTMLInputElement>}
                             type="text"
                             value={promptValue}
                             onChange={(e) => setPromptValue(e.target.value)}
                             placeholder={dialog.options.placeholder}
-                            className="mt-4 w-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] px-3 py-2 text-[var(--vora-text-primary)] focus:outline-none focus:border-[var(--vora-accent-500)]"
+                            className="mt-4 w-full"
                         />
                     )
                 )}

@@ -14,6 +14,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import Chip from '../../../components/Client/Primitives/Chip';
 import CloseButton from '../../../components/Client/Primitives/CloseButton';
 import { Modal } from '../../../components/Common/Modal';
+import { TextArea, TextField } from '../../../components/Client/Primitives/Field';
 
 type TypeFilter = 'video' | 'music';
 
@@ -295,22 +296,22 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                         <form onSubmit={handleManualCreate} className="space-y-4">
                             <div>
                                 <label className="block text-sm font-bold text-[var(--vora-text-muted)] mb-2">Name</label>
-                                <input
+                                <TextField
                                     autoFocus
                                     required
                                     type="text"
                                     value={newName}
                                     onChange={e => setNewName(e.target.value)}
-                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                    className="w-full"
                                     placeholder={manualCreatorType === 'Music' ? 'e.g. Workout' : manualCreatorType === 'Movies' ? 'e.g. Comfort movies' : manualCreatorType === 'Shows' ? 'e.g. Sunday binge' : 'e.g. My picks'}
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-bold text-[var(--vora-text-muted)] mb-2">Description (Optional)</label>
-                                <textarea
+                                <TextArea
                                     value={newDescription}
                                     onChange={e => setNewDescription(e.target.value)}
-                                    className="w-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-3 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)] min-h-[100px] resize-none"
+                                    className="w-full min-h-[100px] resize-none"
                                 />
                             </div>
                             <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-[var(--vora-border-subtle)]">

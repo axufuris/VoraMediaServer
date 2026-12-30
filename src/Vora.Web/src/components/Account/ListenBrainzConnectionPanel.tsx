@@ -3,6 +3,7 @@ import { musicService } from '../../api/Music/musicService';
 import { useDialog } from '../../dialogs';
 import ListenBrainzMark from '../Media/ListenBrainzMark';
 import Button from '../Client/Primitives/Button';
+import { TextField } from '../Client/Primitives/Field';
 
 export const LISTENBRAINZ_SETTINGS_URL = 'https://listenbrainz.org/settings/';
 
@@ -84,7 +85,7 @@ export default function ListenBrainzConnectionPanel({ serverId, linkedAs, onChan
                         <div className="mt-4 border-t border-[var(--vora-border-subtle)] pt-4">
                             <label htmlFor="listenbrainz-token" className="block text-sm font-medium text-[var(--vora-text-muted)] mb-2">User token</label>
                             <div className="flex flex-col gap-2 sm:flex-row">
-                                <input
+                                <TextField
                                     id="listenbrainz-token"
                                     type="password"
                                     autoComplete="off"
@@ -97,7 +98,7 @@ export default function ListenBrainzConnectionPanel({ serverId, linkedAs, onChan
                                         }
                                     }}
                                     placeholder="Paste the token from your ListenBrainz settings"
-                                    className="flex-1 min-w-0 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-field)] p-2.5 text-[var(--vora-text-primary)] outline-none focus:border-[var(--vora-accent-500)]"
+                                    className="flex-1 min-w-0"
                                 />
                                 <Button variant="primary" size="sm"
                                     type="button"

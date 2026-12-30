@@ -12,6 +12,7 @@ import { formatDateTime } from '../../utils/serverTime';
 import { LINK_CODE_LENGTH, formatLinkCode, isCompleteLinkCode, normalizeLinkCode } from '../../utils/linkCode';
 import { hasPendingAccountSession } from '../../utils/signInSession';
 import Button from '../../components/Client/Primitives/Button';
+import { TextField } from '../../components/Client/Primitives/Field';
 
 type Phase = 'enter' | 'looking' | 'confirm' | 'deciding' | 'approved' | 'denied';
 
@@ -130,7 +131,7 @@ export default function LinkDevicePage() {
                             Open Vora on your TV or app and choose to sign in with a code. Type the code it shows here.
                         </p>
                     </div>
-                    <input
+                    <TextField
                         autoFocus
                         value={code}
                         onChange={event => setCode(formatLinkCode(event.target.value))}
@@ -142,7 +143,7 @@ export default function LinkDevicePage() {
                         maxLength={LINK_CODE_LENGTH + 1}
                         placeholder="XXXX-XXXX"
                         aria-label="Code shown on your TV or app"
-                        className="vora-input w-full text-center font-mono text-2xl tracking-widest"
+                        className="w-full text-center font-mono text-2xl tracking-widest"
                     />
                     {errorBox}
                     <Button variant="primary"

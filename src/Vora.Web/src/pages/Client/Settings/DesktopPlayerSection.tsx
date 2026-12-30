@@ -4,6 +4,7 @@ import { updateDesktopSettings } from '../../../desktop/desktopPlayback';
 import { useDesktopPlayback } from '../../../desktop/useDesktopPlayback';
 import { useDialog } from '../../../dialogs';
 import Button from '../../../components/Client/Primitives/Button';
+import { SelectField } from '../../../components/Client/Primitives/Field';
 
 const PASSTHROUGH_CHOICES: ReadonlyArray<{ value: AudioPassthrough; label: string }> = [
     { value: 'off', label: 'Off' },
@@ -16,8 +17,6 @@ const DECODING_CHOICES: ReadonlyArray<{ value: HardwareDecoding; label: string }
     { value: 'off', label: 'Off' },
 ];
 
-const selectClass = 'w-full cursor-pointer rounded-md p-2.5 text-sm outline-none';
-const selectStyle = { background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-primary)' } as const;
 const labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-wider';
 const hintClass = 'mb-0 mt-2 text-xs';
 
@@ -88,16 +87,16 @@ export default function DesktopPlayerSection() {
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                 <div>
                     <label htmlFor="desktop-passthrough" className={labelClass} style={{ color: 'var(--vora-text-muted)' }}>Audio passthrough</label>
-                    <select id="desktop-passthrough" value={shown.audioPassthrough} onChange={e => update({ audioPassthrough: passthroughFrom(e.target.value) })} className={selectClass} style={selectStyle}>
+                    <SelectField id="desktop-passthrough" value={shown.audioPassthrough} onChange={e => update({ audioPassthrough: passthroughFrom(e.target.value) })} className="w-full">
                         {PASSTHROUGH_CHOICES.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-                    </select>
+                    </SelectField>
                     <p className={hintClass} style={{ color: 'var(--vora-text-muted)' }}>Sends the original audio to a receiver or soundbar to decode. Leave it off for speakers and headphones.</p>
                 </div>
                 <div>
                     <label htmlFor="desktop-hardware-decoding" className={labelClass} style={{ color: 'var(--vora-text-muted)' }}>Hardware decoding</label>
-                    <select id="desktop-hardware-decoding" value={shown.hardwareDecoding} onChange={e => update({ hardwareDecoding: decodingFrom(e.target.value) })} className={selectClass} style={selectStyle}>
+                    <SelectField id="desktop-hardware-decoding" value={shown.hardwareDecoding} onChange={e => update({ hardwareDecoding: decodingFrom(e.target.value) })} className="w-full">
                         {DECODING_CHOICES.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-                    </select>
+                    </SelectField>
                     <p className={hintClass} style={{ color: 'var(--vora-text-muted)' }}>Automatic decodes on the graphics card where it can. Turn it off if a video shows artefacts.</p>
                 </div>
                 <div>
