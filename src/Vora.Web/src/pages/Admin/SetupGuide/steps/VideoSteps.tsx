@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { requestAdminService, type RequestServerVM } from '../../../../api/Discovery/requestAdminService';
+import { requestApprovalService, type RequestApprovalMode, type RequestApprovalSettings } from '../../../../api/Discovery/requestApprovalService';
+import ApprovalModePicker from '../../../../components/Admin/Requests/ApprovalModePicker';
 import HealthBadge from '../../../../components/Admin/Primitives/HealthBadge';
 import type { ServerSettings } from '../../../../api/System/systemSettingsAdminService';
 import { PLUGIN_FIELDS, findPlugin, hasKeySaved, type SetupStepProps } from '../setupContext';
+import { useStepSaver } from '../setupSaver';
 import SetupPluginCard from '../SetupPluginCard';
 import SetupRequestServerCard from '../SetupRequestServerCard';
 import { CardHeading, CheckRow, FieldLabel, Hint, SetupCard, StepHeading, WhyNote } from '../SetupParts';
@@ -135,7 +138,7 @@ function ScheduleCard({ kind, label, description, settings, onSettings }: { kind
     );
 }
 
-const FIRST_RUN_NOTE = 'The first run on a large library takes a while: every movie and episode already there is processed once, in the background, while Vora keeps working normally. After that only new additions are.';
+const FIRST_RUN_NOTE = 'The first run on a large library takes a while: every video already there is processed once, in the background, while Vora keeps working normally. After that only new additions are.';
 
 export function DetectionStep({ settings, onSettings }: SetupStepProps) {
     return (
@@ -148,10 +151,10 @@ export function DetectionStep({ settings, onSettings }: SetupStepProps) {
     );
 }
 
-export function ThumbnailsStep({ settings, onSettings }: SetupStepProps) {
+export function ThumbnailsStep({ settings, onSettings, content }: SetupStepProps) {
     return (
         <>
-            <StepHeading eyebrow="Movies & TV" title="Preview thumbnails" lead="Small pictures that appear when someone drags the progress bar, so they can see where they're jumping to." />
+            <StepHeading eyebrow={content.moviesAndShows ? 'Movies & TV' : 'Home videos'} title="Preview thumbnails" lead="Small pictures that appear when someone drags the progress bar, so they can see where they're jumping to." />
             <ScheduleCard kind="thumbnails" label="Make preview thumbnails" description="Each video is read once to grab frames. They use some disk space." settings={settings} onSettings={onSettings} />
             <WhyNote>{FIRST_RUN_NOTE}</WhyNote>
             <Hint>Libraries choose whether to use them; with this on, new libraries have it ticked.</Hint>
@@ -165,6 +168,26 @@ export function RequestsStep({ serverId }: SetupStepProps) {
         requestAdminService.getServers(serverId).then(setServers).catch(() => setServers([]));
     }, [serverId]);
     useEffect(() => { load(); }, [load]);
+
+    const [approval, setApproval] = useState<RequestApprovalSettings | null>(null);
+    const [mode, setMode] = useState<RequestApprovalMode>('Manual');
+    useEffect(() => {
+        let cancelled = false;
+        requestApprovalService.getSettings(serverId)
+            .then(loaded => {
+                if (cancelled) return;
+                setApproval(loaded);
+                setMode(loaded.mode);
+            })
+            .catch(() => { });
+        return () => { cancelled = true; };
+    }, [serverId]);
+
+    useStepSaver(useCallback(async () => {
+        if (!approval || mode === approval.mode) return;
+        setApproval(await requestApprovalService.saveSettings(mode, approval.rules, serverId));
+    }, [approval, mode, serverId]));
+
     const existing = (provider: string) => servers?.find(s => s.providerId === provider);
     return (
         <>
@@ -178,6 +201,13 @@ export function RequestsStep({ serverId }: SetupStepProps) {
                     <SetupRequestServerCard kind="radarr" existing={existing('radarr_requester')} serverId={serverId} onSaved={load} />
                     <SetupRequestServerCard kind="sonarr" existing={existing('sonarr_requester')} serverId={serverId} onSaved={load} />
                 </div>}
+            {approval && (
+                <div>
+                    <FieldLabel>Which requests need your OK?</FieldLabel>
+                    <ApprovalModePicker value={mode} recommended={approval.recommendedMode} recommendedReason={approval.recommendedReasons.mode} onChange={setMode} />
+                    <Hint>The rules behind Conditional, such as how many episodes a show may have, are under Request Queue → Request Approval. An account can ask for titles once its access allows requests.</Hint>
+                </div>
+            )}
         </>
     );
 }

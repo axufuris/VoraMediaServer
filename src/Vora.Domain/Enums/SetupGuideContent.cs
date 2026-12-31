@@ -8,5 +8,6 @@ public enum SetupGuideContent
     Music = 2,
     LiveTv = 4,
     InternetRadio = 8,
-    Podcasts = 16
+    Podcasts = 16,
+    HomeVideos = 32
 }

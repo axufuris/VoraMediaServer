@@ -2,7 +2,8 @@ import type { HardwareCapabilities, ServerSettings } from '../../../api/System/s
 import type { FeatureFlagsVM } from '../../../api/System/featureFlagsService';
 import type { PluginVM } from '../../../api/System/pluginAdminService';
 import type { DiscoveryRowConfig } from '../../../api/Discovery/discoveryService';
-import type { SetupContent, SetupStepId } from './setupSteps';
+import type { SetupContent, SetupStep, SetupStepId } from './setupSteps';
+import type { SetupStatus } from './setupSummary';
 
 export interface SetupStepProps {
     serverId?: string;
@@ -11,6 +12,8 @@ export interface SetupStepProps {
     features: FeatureFlagsVM;
     onFeatures: (patch: Partial<FeatureFlagsVM>) => void;
     content: SetupContent;
+    steps: SetupStep[];
+    status: SetupStatus;
     onContent: (patch: Partial<SetupContent>) => void;
     plugins: PluginVM[];
     onPluginsChanged: () => void;

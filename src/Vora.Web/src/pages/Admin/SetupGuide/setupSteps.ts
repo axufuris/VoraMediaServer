@@ -1,7 +1,7 @@
 import type { SetupGuideVM } from '../../../api/System/setupGuideService';
 
 export type SetupStepId =
-    | 'welcome' | 'server' | 'playback' | 'content'
+    | 'welcome' | 'server' | 'playback' | 'content' | 'scanning' | 'look'
     | 'remote' | 'signup' | 'signin' | 'email'
     | 'metadata' | 'artwork' | 'ratings' | 'detection' | 'thumbnails' | 'requests' | 'subtitles' | 'discover'
     | 'livetv' | 'radio' | 'podcasts'
@@ -14,7 +14,7 @@ export interface SetupStep {
     title: string;
 }
 
-export type SetupContent = Pick<SetupGuideVM, 'moviesAndShows' | 'music' | 'liveTv' | 'internetRadio' | 'podcasts'>;
+export type SetupContent = Pick<SetupGuideVM, 'moviesAndShows' | 'music' | 'liveTv' | 'internetRadio' | 'podcasts' | 'homeVideos'>;
 
 export const EMAIL_INVITATION_MODE = 3;
 
@@ -24,7 +24,7 @@ export interface SetupStepOptions {
 }
 
 const ALL_IDS: readonly SetupStepId[] = [
-    'welcome', 'server', 'playback', 'content', 'remote', 'signup', 'signin', 'email', 'metadata', 'artwork', 'ratings', 'detection', 'thumbnails', 'requests',
+    'welcome', 'server', 'playback', 'content', 'scanning', 'look', 'remote', 'signup', 'signin', 'email', 'metadata', 'artwork', 'ratings', 'detection', 'thumbnails', 'requests',
     'subtitles', 'discover', 'livetv', 'radio', 'podcasts', 'lastfm', 'lyrics', 'ai', 'backups', 'done',
 ];
 
@@ -37,10 +37,14 @@ export function buildSetupSteps(content: SetupContent, options: SetupStepOptions
         { id: 'server', group: 'Basics', title: 'Your server' },
         { id: 'playback', group: 'Basics', title: 'Playback' },
         { id: 'content', group: 'Basics', title: "What you'll add" },
+    ];
+    if (content.moviesAndShows || content.music || content.homeVideos) steps.push({ id: 'scanning', group: 'Basics', title: 'New files' });
+    steps.push(
+        { id: 'look', group: 'Basics', title: 'Look of the apps' },
         { id: 'remote', group: 'Access', title: 'Remote access' },
         { id: 'signup', group: 'Access', title: 'Sign-ups' },
         { id: 'signin', group: 'Access', title: 'Sign-in' },
-    ];
+    );
     if (options.email) steps.push({ id: 'email', group: 'Access', title: 'Email' });
     if (content.moviesAndShows) {
         steps.push(
@@ -53,6 +57,8 @@ export function buildSetupSteps(content: SetupContent, options: SetupStepOptions
             { id: 'subtitles', group: 'Movies & TV', title: 'Subtitles' },
         );
         if (options.discover) steps.push({ id: 'discover', group: 'Movies & TV', title: 'Discover' });
+    } else if (content.homeVideos) {
+        steps.push({ id: 'thumbnails', group: 'Home videos', title: 'Preview thumbnails' });
     }
     if (content.liveTv) steps.push({ id: 'livetv', group: 'Live TV & radio', title: 'Live TV' });
     if (content.internetRadio) steps.push({ id: 'radio', group: 'Live TV & radio', title: 'Internet radio' });
@@ -79,7 +85,7 @@ export function nearestStep(steps: SetupStep[], wanted: SetupStepId): SetupStepI
 }
 
 export const SKIPPABLE_STEPS: readonly SetupStepId[] = [
-    'remote', 'signup', 'signin', 'email',
+    'scanning', 'look', 'remote', 'signup', 'signin', 'email',
     'metadata', 'artwork', 'ratings', 'detection', 'thumbnails', 'requests', 'subtitles', 'discover',
     'livetv', 'radio', 'podcasts', 'lastfm', 'lyrics', 'ai', 'backups',
 ];

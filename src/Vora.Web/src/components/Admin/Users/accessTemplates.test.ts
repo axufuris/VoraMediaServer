@@ -34,7 +34,7 @@ describe('access templates', () => {
 
     it('says what new accounts get, by the default template or without one', () => {
         expect(newAccountsLine([template('Family', true), template('Kids', false)])).toBe('New accounts get the Family template.');
-        expect(newAccountsLine([template('Kids', false)])).toBe('New accounts get every library and nothing else until you change their access.');
+        expect(newAccountsLine([template('Kids', false)])).toBe('New accounts get every library, Discover, the release calendar and subtitle downloads. Everything else is off until you change their access.');
         expect(defaultTemplate([])).toBeNull();
     });
 });

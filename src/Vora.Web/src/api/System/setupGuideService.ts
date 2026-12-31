@@ -10,6 +10,7 @@ export interface SetupGuideVM {
     liveTv: boolean;
     internetRadio: boolean;
     podcasts: boolean;
+    homeVideos: boolean;
 }
 
 export const setupGuideService = {

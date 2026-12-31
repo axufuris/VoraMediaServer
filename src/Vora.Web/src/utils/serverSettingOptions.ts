@@ -29,3 +29,16 @@ export function browserTimeZone(): string | null {
         return null;
     }
 }
+
+export const REMOTE_BITRATES: [number, string][] = [
+    [0, 'Original (no limit)'],
+    [40, '40 Mbps (4K)'],
+    [20, '20 Mbps (1080p)'],
+    [15, '15 Mbps (1080p)'],
+    [10, '10 Mbps (1080p)'],
+    [8, '8 Mbps (1080p)'],
+    [4, '4 Mbps (720p)'],
+    [3, '3 Mbps (720p)'],
+    [2, '2 Mbps (480p)'],
+    [1, '1 Mbps (SD)'],
+];

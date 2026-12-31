@@ -8,6 +8,7 @@ import FieldLabel from '../Primitives/FieldLabel';
 import Button from '../../Client/Primitives/Button';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
+import { REMOTE_BITRATES } from '../../../utils/serverSettingOptions';
 
 interface RemoteAccessTabProps {
     serverId?: string;
@@ -221,16 +222,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                             onChange={e => setServerSettings({ ...serverSettings, maxRemoteStreamBitrateMbps: parseInt(e.target.value) || 0 })}
                             className="max-w-md"
                         >
-                            <option value={0}>Original (no limit)</option>
-                            <option value={40}>40 Mbps (4K)</option>
-                            <option value={20}>20 Mbps (1080p)</option>
-                            <option value={15}>15 Mbps (1080p)</option>
-                            <option value={10}>10 Mbps (1080p)</option>
-                            <option value={8}>8 Mbps (1080p)</option>
-                            <option value={4}>4 Mbps (720p)</option>
-                            <option value={3}>3 Mbps (720p)</option>
-                            <option value={2}>2 Mbps (480p)</option>
-                            <option value={1}>1 Mbps (SD)</option>
+                            {REMOTE_BITRATES.map(([mbps, label]) => <option key={mbps} value={mbps}>{label}</option>)}
                         </SelectField>
                         <FieldHint>Caps the maximum bitrate for streams leaving your home network.</FieldHint>
                     </div>

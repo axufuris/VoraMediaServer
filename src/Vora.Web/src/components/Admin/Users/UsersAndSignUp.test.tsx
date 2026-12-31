@@ -251,7 +251,7 @@ describe('SignUpCard', () => {
         withMode(1);
         renderCard(undefined, [kids]);
 
-        expect(await screen.findByText('New accounts get every library and nothing else until you change their access.')).toBeInTheDocument();
+        expect(await screen.findByText('New accounts get every library, Discover, the release calendar and subtitle downloads. Everything else is off until you change their access.')).toBeInTheDocument();
     });
 
     it('saves a new mode straight away, and only the mode', async () => {
