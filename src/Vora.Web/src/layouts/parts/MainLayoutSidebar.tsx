@@ -27,6 +27,10 @@ interface MainLayoutSidebarProps {
     pin?: { pinned: boolean; onToggle: () => void };
 }
 
+// Visible from the first moment on the way out, so the focus can go in, and to the last on the way back.
+const COMING_OUT = 'md:[transition:transform_300ms,translate_300ms]';
+const GOING_BACK = 'md:invisible md:-translate-x-[calc(100%+24px)] md:[transition:transform_300ms,translate_300ms,visibility_0s_300ms]';
+
 const navItemStyle = (isActive: boolean): React.CSSProperties => ({
     background: isActive ? 'var(--vora-accent-soft)' : undefined,
     color: isActive ? 'var(--vora-accent-text)' : 'var(--vora-text-muted)',
@@ -130,7 +134,7 @@ export default function MainLayoutSidebar({
         <div
             {...nameTag.handlers}
             data-testid="sidebar-panel"
-            className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking || isOut ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}${hides ? ' md:absolute md:inset-y-0 md:left-0' : ''}${hides && !isOut ? ' md:invisible md:-translate-x-[calc(100%+24px)]' : ''}`}
+            className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking || isOut ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}${hides ? ` md:absolute md:inset-y-0 md:left-0 ${isOut ? COMING_OUT : GOING_BACK}` : ''}`}
         >
             <div className={`flex items-center justify-between p-6 ${folded ? 'md:flex-col md:gap-4 md:px-0 md:py-5' : ''}`}>
                 <div className="flex items-center">
