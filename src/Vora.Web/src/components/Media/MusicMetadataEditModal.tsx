@@ -828,7 +828,7 @@ function ArtworkSection({ label, shape, artworkUrl, onUrlChange, onUploadClick, 
                     {suggestionsLoading ? (
                         <div className="text-xs text-[var(--vora-text-muted)] py-2 text-center">Searching providers...</div>
                     ) : suggestionsError ? (
-                        <div className="text-xs text-[var(--vora-danger-500)] py-2 text-center">{suggestionsError}</div>
+                        <div className="text-xs text-[var(--vora-danger-text)] py-2 text-center">{suggestionsError}</div>
                     ) : suggestions && suggestions.length === 0 ? (
                         <div className="text-xs text-[var(--vora-text-muted)] py-2 text-center">No alternatives found from metadata providers.</div>
                     ) : suggestions && suggestions.length > 0 ? (
