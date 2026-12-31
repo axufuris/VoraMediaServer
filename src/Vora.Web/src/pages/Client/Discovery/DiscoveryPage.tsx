@@ -42,10 +42,17 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
     useEffect(() => {
         const fetchData = async () => {
             try {
-                let savedLayoutJson: string | null = null;
-                if (activeProfileId && deviceId !== 'unknown') {
-                    savedLayoutJson = await profileDeviceSettingsService.getDiscoveryLayout(activeProfileId, deviceId, serverId);
-                }
+                const [layoutResult, configsResult, watchlistResult] = await Promise.allSettled([
+                    activeProfileId && deviceId !== 'unknown'
+                        ? profileDeviceSettingsService.getDiscoveryLayout(activeProfileId, deviceId, serverId)
+                        : Promise.resolve(null),
+                    discoveryService.getAdminConfigs(serverId),
+                    activeProfileId ? watchlistService.getWatchlist(serverId) : Promise.resolve([]),
+                ]);
+                if (configsResult.status === 'rejected') throw configsResult.reason;
+                if (layoutResult.status === 'rejected') console.error('Failed to load the Discover layout', layoutResult.reason);
+
+                let savedLayoutJson = layoutResult.status === 'fulfilled' ? layoutResult.value : null;
                 if (!savedLayoutJson) {
                     savedLayoutJson = localStorage.getItem(`client_discovery_layout_${activeProfileId}_${deviceId}`);
                 }
@@ -54,9 +61,8 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
 
                 const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
                 const serverNameStr = server?.name || 'Local Server';
-                const rawConfigs = await discoveryService.getAdminConfigs(serverId);
 
-                const mappedConfigs = rawConfigs
+                const mappedConfigs = configsResult.value
                     .filter(c => c.isEnabled)
                     .map(c => ({
                         ...c,
@@ -66,10 +72,8 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
                     }));
                 setConfigs(mappedConfigs);
 
-                if (activeProfileId) {
-                    const wItems = await watchlistService.getWatchlist(serverId);
-                    setWatchlistIds(new Set(wItems.map(i => watchlistKey(i.providerId, i.externalId))));
-                }
+                if (watchlistResult.status === 'rejected') throw watchlistResult.reason;
+                setWatchlistIds(new Set(watchlistResult.value.map(i => watchlistKey(i.providerId, i.externalId))));
             } catch (error) {
                 console.error('Failed to load discovery data', error);
             } finally {

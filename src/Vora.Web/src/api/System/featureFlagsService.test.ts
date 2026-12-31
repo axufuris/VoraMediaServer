@@ -16,6 +16,31 @@ describe('feature flags service', () => {
     beforeEach(() => {
         mocks.put.mockReset();
         mocks.put.mockResolvedValue({ data: undefined });
+        mocks.get.mockReset();
+        mocks.get.mockResolvedValue({ data: DEFAULT_FEATURE_FLAGS });
+    });
+
+    it('sends one request for callers that ask at the same time, and a new one afterwards', async () => {
+        await Promise.all([featureFlagsService.getFeatureFlags('s1'), featureFlagsService.getFeatureFlags('s1')]);
+        expect(mocks.get).toHaveBeenCalledTimes(1);
+
+        await featureFlagsService.getFeatureFlags('s1');
+        expect(mocks.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps each server to its own answer', async () => {
+        await Promise.all([featureFlagsService.getFeatureFlags('s1'), featureFlagsService.getFeatureFlags('s2')]);
+        expect(mocks.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks again after a save, even while an older request is on its way', async () => {
+        mocks.get.mockReturnValueOnce(new Promise(() => {}));
+        void featureFlagsService.getFeatureFlags('s1');
+
+        await featureFlagsService.updateFeatureFlags({ ...DEFAULT_FEATURE_FLAGS, discover: false });
+
+        expect(await featureFlagsService.getFeatureFlags('s1')).toEqual(DEFAULT_FEATURE_FLAGS);
+        expect(mocks.get).toHaveBeenCalledTimes(2);
     });
 
     // The server reads liveTv and internetRadio from this body straight into the

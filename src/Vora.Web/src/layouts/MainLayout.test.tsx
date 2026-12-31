@@ -9,6 +9,7 @@ import { clearApiClientCache } from '../api/client';
 
 const mocks = vi.hoisted(() => ({
     getNavPrefs: vi.fn(),
+    getLibraries: vi.fn(),
     saveNavPrefs: vi.fn(),
     getPlaybackSettings: vi.fn(),
     playbackCapabilities: vi.fn(),
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api/Users/profileDeviceSettingsService', () => ({
     profileDeviceSettingsService: { getNavPrefs: mocks.getNavPrefs, saveNavPrefs: mocks.saveNavPrefs, getPlaybackSettings: mocks.getPlaybackSettings },
 }));
-vi.mock('../api/Media/libraryService', () => ({ libraryService: { getLibraries: () => Promise.resolve([]) } }));
+vi.mock('../api/Media/libraryService', () => ({ libraryService: { getLibraries: () => mocks.getLibraries() } }));
 vi.mock('../api/Auth/authService', () => ({ authService: { logout: vi.fn() } }));
 vi.mock('../api/Streaming/streamingService', () => ({ streamingService: { measureConnection: () => Promise.resolve() } }));
 vi.mock('../api/Users/deviceService', () => ({ deviceService: { updateCapabilities: () => Promise.resolve() } }));
@@ -75,6 +76,7 @@ beforeEach(() => {
     serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: tokenFor('profile-2'), profileId: 'profile-2', isAdmin: false });
     serverVault.setActiveServerId('home');
     mocks.getNavPrefs.mockResolvedValue(null);
+    mocks.getLibraries.mockResolvedValue([]);
     mocks.saveNavPrefs.mockResolvedValue(undefined);
     mocks.getPlaybackSettings.mockResolvedValue({ bitrate: 8, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, seekStepSeconds: 30, volumeStepPercent: 2, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true });
     mocks.playbackCapabilities.mockResolvedValue({});
@@ -112,6 +114,15 @@ describe('MainLayout on a second server', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Music' }));
 
         expect(mocks.saveNavPrefs).toHaveBeenCalledWith('profile-1', 'device-1', expect.any(String), undefined);
+    });
+});
+
+describe('MainLayout loading the sidebar', () => {
+    it('asks for the saved arrangement without waiting for the libraries', async () => {
+        mocks.getLibraries.mockReturnValue(new Promise(() => {}));
+        renderAt('/');
+
+        await waitFor(() => expect(mocks.getNavPrefs).toHaveBeenCalledWith('profile-1', 'device-1', undefined));
     });
 });
 
