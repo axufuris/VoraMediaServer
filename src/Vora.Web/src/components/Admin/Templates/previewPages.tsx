@@ -238,22 +238,25 @@ export function MenusPage() {
                     </div>
                 </Panel>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-10 p-10 max-md:p-5" style={{ background: 'var(--vora-bg-overlay)', borderRadius: 'var(--vora-radius-lg)' }}>
-                <div
-                    className="w-64 overflow-hidden rounded-xl"
-                    style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
-                >
-                    <ActionMenuList entries={MENU} onSelected={nothing} />
+            <div className="relative overflow-hidden" style={{ borderRadius: 'var(--vora-radius-lg)' }}>
+                <div aria-hidden="true" className="absolute inset-0 flex">
+                    {PREVIEW_TITLES.slice(0, 6).map(({ title, imageUrl }) => <img key={title} src={imageUrl} alt="" className="h-full min-w-0 flex-1 object-cover" />)}
                 </div>
-                <div
-                    className="w-full max-w-md border p-6"
-                    style={{ background: 'var(--vora-bg-raised)', borderColor: 'var(--vora-border-subtle)', borderRadius: 'var(--vora-shape-dialog)', boxShadow: 'var(--vora-shadow-overlay)' }}
-                >
-                    <h2 className="m-0 text-xl font-bold">Remove from watchlist?</h2>
-                    <p className="m-0 mt-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>You can add it again at any time.</p>
-                    <div className="mt-6 flex justify-end gap-3">
-                        <Button>Cancel</Button>
-                        <Button variant="danger">Remove</Button>
+                <div className="vora-scrim relative flex flex-wrap items-center justify-center gap-10 p-10 max-md:p-5">
+                    <div
+                        className="vora-panel w-64 overflow-hidden rounded-xl"
+                    >
+                        <ActionMenuList entries={MENU} onSelected={nothing} />
+                    </div>
+                    <div
+                        className="vora-panel w-full max-w-md rounded-[var(--vora-shape-dialog)] border-[var(--vora-border-subtle)] p-6 shadow-[var(--vora-shadow-overlay)]"
+                    >
+                        <h2 className="m-0 text-xl font-bold">Remove from watchlist?</h2>
+                        <p className="m-0 mt-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>You can add it again at any time.</p>
+                        <div className="mt-6 flex justify-end gap-3">
+                            <Button>Cancel</Button>
+                            <Button variant="danger">Remove</Button>
+                        </div>
                     </div>
                 </div>
             </div>

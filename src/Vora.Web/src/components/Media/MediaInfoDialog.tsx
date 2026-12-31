@@ -172,23 +172,17 @@ export default function MediaInfoDialog({ parts, placement, onClose, title = 'Me
 
     return (
         <div
-            className={`${placement === 'fixed' ? 'fixed z-[200] p-4' : 'absolute z-50'} inset-0 flex animate-fade-in items-center justify-center backdrop-blur-md`}
+            className={`vora-scrim ${placement === 'fixed' ? 'fixed z-[200] p-4' : 'absolute z-50'} inset-0 flex animate-fade-in items-center justify-center bg-[color-mix(in_srgb,var(--vora-bg-canvas)_78%,transparent)] backdrop-blur-md`}
             onClick={onClose}
             ref={layerRef}
-            style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 78%, transparent)' }}
         >
             <div
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl p-6 focus-visible:outline-none!"
+                className="vora-panel shadow-[var(--vora-shadow-overlay)] flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl p-6 focus-visible:outline-none!"
                 onClick={e => e.stopPropagation()}
-                style={{
-                    background: 'var(--vora-bg-raised)',
-                    border: '1px solid var(--vora-border-strong)',
-                    boxShadow: 'var(--vora-shadow-overlay)',
-                }}
             >
                 <div className="mb-6 flex shrink-0 items-center justify-between">
                     <h2 id={titleId} className="m-0 flex items-center gap-2 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>

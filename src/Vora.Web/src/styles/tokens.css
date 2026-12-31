@@ -358,6 +358,18 @@
     [data-vora-nav="floating"] .vora-nav-slot { margin-right: 12px; }
 }
 
+@layer components {
+    /* A pop-up menu or a dialog. */
+    .vora-panel {
+        background: var(--vora-bg-raised);
+        border: 1px solid var(--vora-border-strong);
+        box-shadow: var(--vora-shadow-lg);
+    }
+
+    /* What covers the page behind a dialog. */
+    .vora-scrim { background: var(--vora-bg-overlay); }
+}
+
 .vora-glass {
     background: var(--vora-bg-glass);
     backdrop-filter: blur(18px) saturate(140%);
@@ -1090,4 +1102,66 @@
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--vora-border-subtle);
+}
+
+/*
+ * Glass templates (`style.surfaces.look`): the menu, pop-up menus, dialogs and
+ * ordinary buttons let a blurred page through. Focus stays a solid fill.
+ */
+[data-vora-look] {
+    --vora-glass-base: var(--vora-bg-surface);
+    --vora-glass-fill: color-mix(in srgb, var(--vora-glass-base) 58%, transparent);
+    --vora-glass-blur: blur(28px) saturate(160%);
+    --vora-glass-edge: color-mix(in srgb, var(--vora-text-primary) 20%, transparent);
+    --vora-glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    --vora-glass-control: color-mix(in srgb, var(--vora-text-primary) 12%, transparent);
+    --vora-glass-control-blur: blur(14px) saturate(150%);
+    --vora-glass-sunken: color-mix(in srgb, var(--vora-bg-canvas) 35%, transparent);
+    --vora-glass-raised: color-mix(in srgb, var(--vora-text-primary) 8%, transparent);
+}
+
+[data-vora-look="tinted"] {
+    --vora-glass-base: color-mix(in srgb, var(--vora-accent-500) 34%, var(--vora-bg-surface));
+    --vora-glass-fill: color-mix(in srgb, var(--vora-glass-base) 60%, transparent);
+    --vora-glass-blur: blur(28px) saturate(150%);
+    --vora-glass-edge: color-mix(in srgb, var(--vora-accent-500) 55%, transparent);
+    --vora-glass-control: color-mix(in srgb, var(--vora-accent-500) 22%, transparent);
+}
+
+[data-vora-look] :is(.vora-nav-frame, .vora-panel, .vora-glass) {
+    --vora-text-muted: var(--vora-text-secondary);
+    --vora-bg-sunken: var(--vora-glass-sunken);
+    --vora-bg-surface: var(--vora-glass-raised);
+    --vora-bg-raised: var(--vora-glass-raised);
+    background: var(--vora-glass-fill);
+    -webkit-backdrop-filter: var(--vora-glass-blur);
+    backdrop-filter: var(--vora-glass-blur);
+    border-color: var(--vora-glass-edge);
+}
+
+[data-vora-look] .vora-panel { box-shadow: var(--vora-glass-shine), 0 18px 50px rgba(0, 0, 0, 0.4); }
+
+/* The browser draws an open list on its own, with nothing behind it. */
+[data-vora-look] .vora-panel option { background: var(--vora-glass-base); }
+
+/* A blurred or half faded parent would leave the glass inside it with nothing to blur. */
+[data-vora-look] .vora-scrim {
+    background: rgba(0, 0, 0, 0.42);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    animation: none;
+}
+
+[data-vora-look] [data-vora-client] :is(
+    .vora-button-secondary,
+    .vora-icon-button-raised,
+    .vora-glass-control,
+    .vora-hero-chip-button:not([data-tone="accent"]),
+    .vora-chip:not([data-active="true"])
+):where(:not(:hover, :focus-visible, [data-open="true"])) {
+    background: var(--vora-button-fill, var(--vora-glass-control));
+    -webkit-backdrop-filter: var(--vora-glass-control-blur);
+    backdrop-filter: var(--vora-glass-control-blur);
+    border-color: var(--vora-button-border, var(--vora-glass-edge));
+    box-shadow: var(--vora-glass-shine);
 }

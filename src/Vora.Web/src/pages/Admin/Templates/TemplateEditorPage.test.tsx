@@ -37,7 +37,7 @@ describe('AdminTemplateEditorPage', () => {
     it('saves only what was changed, with the revision it was opened at', async () => {
         const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
         open();
-        fireEvent.click(await screen.findByRole('tab', { name: 'Buttons and tabs' }));
+        fireEvent.click(await screen.findByRole('tab', { name: 'Buttons, tabs and glass' }));
         expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
 
         fireEvent.change(screen.getByLabelText('Shape'), { target: { value: '2' } });

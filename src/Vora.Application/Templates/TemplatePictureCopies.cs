@@ -9,11 +9,14 @@ public interface ITemplatePictureCopies
 {
     /// <summary>The file to send for a template's picture: the picture itself, or a smaller copy when it is too heavy for the apps.</summary>
     Task<string> GetAsync(string templateId, string picturePath);
+
+    /// <summary>A small, blurred copy of a template's picture, for a device that cannot blur on its own.</summary>
+    Task<string> GetSoftAsync(string templateId, string picturePath);
 }
 
 /// <summary>
-/// Keeps smaller copies of the pictures that came with an imported template or were put in its folder by hand.
-/// A copy is made when an app first asks for the picture. The template's own file is never changed.
+/// Keeps smaller copies of the pictures that came with an imported template or were put in its folder by hand,
+/// and blurred ones of any picture. A copy is made when an app first asks for the picture. The template's own file is never changed.
 /// </summary>
 public class TemplatePictureCopies(string folder, IClientTemplateBundleLoader bundles, ILogger<TemplatePictureCopies> logger) : ITemplatePictureCopies
 {
@@ -22,7 +25,14 @@ public class TemplatePictureCopies(string folder, IClientTemplateBundleLoader bu
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public async Task<string> GetAsync(string templateId, string picturePath)
+    public Task<string> GetAsync(string templateId, string picturePath) =>
+        CopyAsync(templateId, picturePath, "", IsTooHeavy, TemplatePicture.Prepare);
+
+    public Task<string> GetSoftAsync(string templateId, string picturePath) =>
+        CopyAsync(templateId, picturePath, "soft-", _ => true, TemplatePicture.Soften);
+
+    private async Task<string> CopyAsync(
+        string templateId, string picturePath, string prefix, Func<FileInfo, bool> isNeeded, Func<byte[], (byte[] Content, string Extension)> convert)
     {
         if (!PictureExtensions.Contains(Path.GetExtension(picturePath))) return picturePath;
 
@@ -30,16 +40,16 @@ public class TemplatePictureCopies(string folder, IClientTemplateBundleLoader bu
         {
             var file = new FileInfo(picturePath);
             var home = Path.Combine(folder, templateId);
-            var name = NameOf(picturePath);
+            var name = prefix + NameOf(picturePath);
             var pattern = $"{name}-{TemplatePictureAddress.VersionOf(file)}.*";
             if (Find(home, pattern) is { } ready) return ready;
-            if (!IsTooHeavy(file)) return picturePath;
+            if (!isNeeded(file)) return picturePath;
 
             await _gate.WaitAsync();
             try
             {
                 if (Find(home, pattern) is { } made) return made;
-                var (content, extension) = TemplatePicture.Prepare(await File.ReadAllBytesAsync(picturePath));
+                var (content, extension) = convert(await File.ReadAllBytesAsync(picturePath));
                 RemoveOld(home, name);
                 var copy = Path.Combine(home, Path.ChangeExtension(pattern, extension));
                 TemplateFiles.WriteWhole(copy, content);
@@ -52,7 +62,7 @@ public class TemplatePictureCopies(string folder, IClientTemplateBundleLoader bu
         }
         catch (Exception ex) when (ex is TemplateEditException or ImageFormatException or IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning(ex, "Could not make a smaller copy of a picture of client template '{TemplateId}'", templateId);
+            logger.LogWarning(ex, "Could not make a copy of a picture of client template '{TemplateId}'", templateId);
             return picturePath;
         }
     }

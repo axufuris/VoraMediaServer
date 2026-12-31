@@ -352,19 +352,13 @@ export default function ProfileSelectionPage() {
 
             {selectedProfile && (
                 <div
-                    className="fixed inset-0 flex items-center justify-center z-[200] p-4"
-                    style={{ background: 'var(--vora-bg-overlay)', backdropFilter: 'blur(8px)' }}
+                    className="vora-scrim fixed inset-0 flex items-center justify-center z-[200] p-4 backdrop-blur-sm"
                 >
                     <div
                         role="dialog"
                         aria-modal="true"
                         aria-label="Profile Lock"
-                        className="rounded-[var(--vora-shape-dialog)] p-8 max-w-sm w-full text-center"
-                        style={{
-                            background: 'var(--vora-bg-raised)',
-                            border: '1px solid var(--vora-border-strong)',
-                            boxShadow: 'var(--vora-shadow-overlay)',
-                        }}
+                        className="vora-panel shadow-[var(--vora-shadow-overlay)] rounded-[var(--vora-shape-dialog)] p-8 max-w-sm w-full text-center"
                     >
                         <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--vora-text-primary)' }}>Profile Lock</h2>
                         <p className="text-sm mb-6" style={{ color: 'var(--vora-text-muted)' }}>{addingProfile ? `Enter the PIN for ${selectedProfile.name} to add a profile` : `Enter the PIN for ${selectedProfile.name}`}</p>

@@ -52,10 +52,9 @@ export function HeroChip({ children, tone = 'neutral' }: { children: ReactNode; 
     const accent = tone === 'accent';
     return (
         <span
-            className="rounded-md px-2.5 py-1 text-xs font-medium backdrop-blur-md"
-            style={accent
-                ? { background: 'var(--vora-accent-500)', border: '1px solid var(--vora-accent-500)', color: 'var(--vora-accent-contrast)', fontWeight: 600 }
-                : { background: 'color-mix(in srgb, var(--vora-bg-canvas) 60%, transparent)', border: '1px solid var(--vora-border-strong)', color: 'var(--vora-text-primary)' }}
+            className={`rounded-md border px-2.5 py-1 text-xs backdrop-blur-md ${accent
+                ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] font-semibold text-[var(--vora-accent-contrast)]'
+                : 'vora-glass-control border-[var(--vora-border-strong)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_60%,transparent)] font-medium text-[var(--vora-text-primary)]'}`}
         >
             {children}
         </span>
@@ -120,7 +119,7 @@ export function HeroIconButton({ label, active, onClick, children }: {
             aria-label={label}
             aria-pressed={active}
             data-filled={active || undefined}
-            className={`vora-focus-fill vora-icon-button-square inline-flex h-12 w-12 cursor-pointer items-center justify-center border p-0 backdrop-blur-md transition-colors ${active ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'border-[var(--vora-border-strong)] text-[var(--vora-text-primary)] bg-[color-mix(in_srgb,var(--vora-bg-raised)_72%,transparent)] hover:bg-[linear-gradient(var(--vora-accent-soft),var(--vora-accent-soft))]'}`}
+            className={`vora-focus-fill vora-icon-button-square inline-flex h-12 w-12 cursor-pointer items-center justify-center border p-0 backdrop-blur-md transition-colors ${active ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'vora-glass-control border-[var(--vora-border-strong)] text-[var(--vora-text-primary)] bg-[color-mix(in_srgb,var(--vora-bg-raised)_72%,transparent)] hover:bg-[linear-gradient(var(--vora-accent-soft),var(--vora-accent-soft))]'}`}
         >
             {children}
         </button>

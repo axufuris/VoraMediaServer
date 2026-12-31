@@ -69,8 +69,8 @@ export function Modal({
 
     const overlayBg = 'bg-[var(--vora-bg-overlay)]';
     const shadowClass = 'shadow-[var(--vora-shadow-overlay)]';
-    const overlayClass = `${position} inset-0 ${zIndex} flex items-start justify-center overflow-y-auto ${overlayBg} backdrop-blur-sm ${overlayPadding}`;
-    const cardClass = `${SURFACE_CLASS[surface]} my-auto rounded-[var(--vora-shape-dialog)] border focus-visible:outline-none! ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
+    const overlayClass = `vora-scrim ${position} inset-0 ${zIndex} flex items-start justify-center overflow-y-auto ${overlayBg} backdrop-blur-sm ${overlayPadding}`;
+    const cardClass = `vora-panel ${SURFACE_CLASS[surface]} my-auto rounded-[var(--vora-shape-dialog)] border focus-visible:outline-none! ${shadowClass} w-full ${SIZE_CLASS[size]} ${cardClassName}`;
 
     return (
         <div

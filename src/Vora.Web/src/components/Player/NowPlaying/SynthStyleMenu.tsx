@@ -56,8 +56,7 @@ export default function SynthStyleMenu({ id, style, colors, onStyle, onColors, o
                     if (!e.repeat) onClose();
                 }
             }}
-            className="absolute bottom-full right-4 z-20 mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl p-4 md:right-8"
-            style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-overlay)' }}
+            className="vora-panel shadow-[var(--vora-shadow-overlay)] absolute bottom-full right-4 z-20 mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl p-4 md:right-8"
         >
             <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Style</div>
             <div className="grid grid-cols-3 gap-2">

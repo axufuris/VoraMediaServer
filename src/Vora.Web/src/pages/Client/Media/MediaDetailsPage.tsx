@@ -629,12 +629,7 @@ export default function MediaDetailsPage() {
                         <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
                         <div
                             role="menu"
-                            className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl z-50"
-                            style={{
-                                background: 'var(--vora-bg-raised)',
-                                border: '1px solid var(--vora-border-strong)',
-                                boxShadow: 'var(--vora-shadow-lg)',
-                            }}
+                            className="vora-panel absolute right-0 mt-2 w-64 overflow-hidden rounded-xl z-50"
                         >
                             <ActionMenuList entries={moreEntries} onSelected={() => setShowMenu(false)} />
                         </div>
