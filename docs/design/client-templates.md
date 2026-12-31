@@ -266,14 +266,14 @@ Mirrors `themeService.ts` 1:1 in shape: `getActive`, `getAll`, `setActive`, `cle
 
 ### Built-in client templates (ships in repo)
 
-Four built-ins, all in `Vora.Web/src/theme/clientTemplates/`:
+Two built-ins, both in `Vora.Web/src/theme/clientTemplates/`:
 
 | id | feel |
 | --- | --- |
 | `vora-cinema` | The default. Deep canvas, amber accent, subtle vignette. |
-| `vora-noir` | Pure black canvas, cool steel accent, high contrast. |
-| `vora-velvet` | Burgundy canvas, gold accent, warm sepia-tinted artwork tints. |
 | `vora-aurora` | Deep navy with teal accent and an aurora-gradient canvas background image. |
+
+`vora-noir` and `vora-velvet` were built in before. At startup and after a restore, `RetiredTemplateKeeper` writes one that a profile, a schedule or the default uses into the templates folder as an ordinary template with the same id, shared with everyone. It happens once: `sharing.json` keeps an entry after the admin deletes it. A template that still `extends` one gets its values from the server when it is loaded.
 
 Manifest registration mirrors what admin does: list in `BUILT_IN_CLIENT_TEMPLATES`, add `ThemeMetaVM` entries to `IClientTemplateRegistry`, add swatches to the settings page swatch map.
 

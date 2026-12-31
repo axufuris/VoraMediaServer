@@ -755,6 +755,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IClientTemplateRegistry, ClientTemplateRegistry>();
         services.AddScoped<IClientTemplateScheduleManager, ClientTemplateScheduleManager>();
         services.AddScoped<IClientTemplateManager, ClientTemplateManager>();
+        services.AddScoped<IRetiredTemplateKeeper, RetiredTemplateKeeper>();
         services.AddScoped<IUserManager, UserManager>();
         services.AddScoped<IAccountAdminManager, AccountAdminManager>();
         services.AddScoped<IAccessTemplateManager, AccessTemplateManager>();

@@ -7,8 +7,6 @@ import { voraLight } from '../src/theme/themes/voraLight';
 import { voraDark } from '../src/theme/themes/voraDark';
 import { voraOcean } from '../src/theme/themes/voraOcean';
 import { voraCinema } from '../src/theme/clientTemplates/voraCinema';
-import { voraNoir } from '../src/theme/clientTemplates/voraNoir';
-import { voraVelvet } from '../src/theme/clientTemplates/voraVelvet';
 import { voraAurora } from '../src/theme/clientTemplates/voraAurora';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -16,17 +14,15 @@ const repoRoot = resolve(here, '../../../');
 const outRoot = resolve(repoRoot, 'dist', 'tokens');
 
 // Native clients bundle both registries — admin themes (used by the admin
-// shell on web) and the four client templates that appear in the Settings
-// picker. Bundling client templates means tapping vora-cinema, vora-noir,
-// vora-velvet, or vora-aurora hot-swaps instantly on Android/iOS without a
+// shell on web) and the two client templates that appear in the Settings
+// picker. Bundling client templates means tapping vora-cinema or vora-aurora
+// hot-swaps instantly on Android/iOS without a
 // round-trip to /api/templates/{id}/manifest.
 const themes: ThemeManifest[] = [
     voraLight,
     voraDark,
     voraOcean,
     voraCinema,
-    voraNoir,
-    voraVelvet,
     voraAurora,
 ];
 

@@ -24,6 +24,9 @@ public interface IClientTemplateEditor
     IReadOnlyList<HolidayTemplateVM> GetHolidays();
     Task<AdminTemplateVM?> AddHolidayAsync(string id);
 
+    /// <summary>Makes a template that was built in one of the server's own, once. One the admin deleted stays deleted.</summary>
+    Task KeepRetiredAsync(string id);
+
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>> ReadOwnTemplates();
     Task RestoreAsync(IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>> templates, IReadOnlyDictionary<string, TemplateSharing> sharing);
 }
@@ -127,7 +130,9 @@ public sealed partial class ClientTemplateEditor(
         {
             if (Own(id) is not { } bundle) return false;
             Directory.Delete(bundle.BundlePath, recursive: true);
-            sharingStore.Remove(id);
+            // What is left tells KeepRetiredAsync that this one was deleted.
+            if (BuiltInTemplates.RetiredIds.Contains(id)) sharingStore.Set(id, TemplateSharing.WithNobody);
+            else sharingStore.Remove(id);
             bundles.Refresh();
             return true;
         }, notify: false);
@@ -237,6 +242,14 @@ public sealed partial class ClientTemplateEditor(
         return Reload(id);
     });
 
+    public Task KeepRetiredAsync(string id) => ChangeAsync<AdminTemplateVM?>(() =>
+    {
+        if (!BuiltInTemplates.RetiredIds.Contains(id) || sharingStore.Has(id) || registry.Exists(id)) return null;
+        TemplateFiles.Write(FolderOf(id), BuiltInTemplates.ReadRetired(id));
+        sharingStore.Set(id, TemplateSharing.WithEveryone);
+        return Reload(id);
+    });
+
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>> ReadOwnTemplates() => bundles.GetBundles()
         .Where(IsOwn)
         .ToDictionary(bundle => bundle.Id, bundle => (IReadOnlyDictionary<string, byte[]>)TemplateFiles.Read(bundle.BundlePath), StringComparer.Ordinal);
@@ -324,7 +337,7 @@ public sealed partial class ClientTemplateEditor(
         if (start.Length == 0) start = "template";
 
         var id = start;
-        for (var number = 2; TakenIds.Contains(id) || registry.Exists(id) || Directory.Exists(FolderOf(id)); number++) id = $"{start}-{number}";
+        for (var number = 2; TakenIds.Contains(id) || BuiltInTemplates.RetiredIds.Contains(id) || registry.Exists(id) || Directory.Exists(FolderOf(id)); number++) id = $"{start}-{number}";
         return id;
     }
 

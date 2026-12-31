@@ -13,7 +13,7 @@ const backgroundImages = manifests.flatMap(manifest =>
 describe('built-in theme backgrounds', () => {
     it('finds every built-in theme and template', () => {
         expect(manifests.map(m => m.id).sort()).toEqual(
-            ['vora-aurora', 'vora-cinema', 'vora-dark', 'vora-light', 'vora-noir', 'vora-ocean', 'vora-velvet']);
+            ['vora-aurora', 'vora-cinema', 'vora-dark', 'vora-light', 'vora-ocean']);
         expect(backgroundImages.length).toBeGreaterThan(0);
     });
 
