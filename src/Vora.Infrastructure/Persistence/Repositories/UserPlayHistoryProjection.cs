@@ -32,13 +32,16 @@ internal static class UserPlayHistoryProjection
 
         var pagedKeys = await keysQuery
             .OrderByDescending(k => k.Date)
+            .ThenBy(k => k.MediaItemId)
+            .ThenBy(k => k.ProfileId)
+            .ThenBy(k => k.DeviceId)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
         if (pagedKeys.Count == 0)
         {
-            return (new List<UserProfileHistoryDto>(), 0);
+            return (new List<UserProfileHistoryDto>(), totalCount);
         }
 
         var rawData = await LoadRawSessionDataAsync(query, pagedKeys);

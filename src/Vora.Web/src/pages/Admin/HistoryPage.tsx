@@ -14,6 +14,7 @@ import { SelectField, TextField } from '../../components/Client/Primitives/Field
 import Segmented from '../../components/Admin/Primitives/Segmented';
 import HistoryRow from '../../components/History/HistoryRow';
 import { useHistoryRemoval } from '../../components/History/useHistoryRemoval';
+import { isGroupOpen, toggleGroup } from '../../components/History/openGroups';
 
 interface DecisionLogEntry {
     Reason?: string;
@@ -224,13 +225,6 @@ export default function HistoryPage() {
         setPage(1);
     };
 
-    const toggleRow = (id: string) => {
-        const newSet = new Set(expandedRows);
-        if (newSet.has(id)) newSet.delete(id);
-        else newSet.add(id);
-        setExpandedRows(newSet);
-    };
-
     const formatLocalDate = (isoString: string) => {
         if (!isoString) return '';
         const d = parseServerDate(isoString);
@@ -434,10 +428,10 @@ export default function HistoryPage() {
                                                         {row.isGrouped ? (
                                                             <IconButton
                                                                 type="button"
-                                                                onClick={() => toggleRow(row.id)}
+                                                                onClick={() => setExpandedRows(open => toggleGroup(open, playIds(row)))}
                                                                 shape="square" className="h-6 w-6"
                                                             >
-                                                                {expandedRows.has(row.id) ? '−' : '+'}
+                                                                {isGroupOpen(expandedRows, playIds(row)) ? '−' : '+'}
                                                             </IconButton>
                                                         ) : <span className="w-4 inline-block" />}
                                                         <div className="flex flex-col">
@@ -480,7 +474,7 @@ export default function HistoryPage() {
                                                 <td className="px-4 py-2.5"><CompletionIcon percent={row.percentComplete} /></td>
                                             </HistoryRow>
 
-                                            {row.isGrouped && expandedRows.has(row.id) && row.subSessions?.map(sub => (
+                                            {row.isGrouped && isGroupOpen(expandedRows, playIds(row)) && row.subSessions?.map(sub => (
                                                 <HistoryRow key={sub.id} entry={{ title: entryTitle(sub), ids: [sub.id] }} removal={removal} className="bg-[var(--vora-bg-sunken)]/40 hover:bg-[var(--vora-bg-sunken)]/70 transition-colors border-l-2 border-l-[var(--vora-border-strong)]">
                                                     <td className="px-4 py-2 pl-10">
                                                         <div className="flex flex-col">

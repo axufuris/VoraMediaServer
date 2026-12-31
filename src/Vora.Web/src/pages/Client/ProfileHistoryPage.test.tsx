@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ProfileHistoryPage from './ProfileHistoryPage';
 import { serverVault } from '../../utils/serverVault';
@@ -65,5 +65,23 @@ describe('ProfileHistoryPage on more than one server', () => {
         renderAt('/server/second/history');
 
         await waitFor(() => expect(mocks.getUserAccount).toHaveBeenCalledWith('account-2', 'second'));
+    });
+});
+
+describe('ProfileHistoryPage after a removal', () => {
+    it('keeps a group open when its newest sitting is removed', async () => {
+        const play = (sessionId: string) => ({ sessionId, title: 'Heat', type: 'Movie', timeStarted: '2026-10-06T03:16:54Z', timeStopped: '2026-10-06T04:16:54Z', durationMinutes: 60, pausedMinutes: 0 });
+        const group = (...ids: string[]) => ({ ...play(ids[0]), isGrouped: true, subSessions: ids.map(play) });
+        mocks.getPlayHistory.mockResolvedValue({ data: [group('c', 'b', 'a')], total: 1 });
+        mocks.confirm.mockResolvedValue(true);
+        mocks.removePlayHistory.mockResolvedValue({ removed: 1, stillPlaying: 0 });
+        renderAt('/history');
+        fireEvent.click(await screen.findByRole('button', { name: '+' }));
+
+        mocks.getPlayHistory.mockResolvedValue({ data: [group('b', 'a')], total: 1 });
+        fireEvent.click(screen.getAllByRole('button', { name: /^Remove Heat/ })[1]);
+
+        await waitFor(() => expect(mocks.removePlayHistory).toHaveBeenCalledWith('account-1', ['c'], undefined));
+        await waitFor(() => expect(screen.getAllByRole('button', { name: /^Remove Heat/ })).toHaveLength(3));
     });
 });
