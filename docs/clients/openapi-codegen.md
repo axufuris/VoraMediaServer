@@ -21,7 +21,7 @@ private static IServiceCollection AddVoraSwagger(this IServiceCollection service
 
 That's sufficient for now: codegen runs against a development instance of `Vora.Api`. Production builds don't need the Swagger UI mounted.
 
-A second document, `public-v1`, describes only the stable `/api/v1` routes for API keys (`PublicApiDescription.Includes` keeps every other route out, `SecurityFilter` adds the `X-Api-Key` scheme). It is served in production too, at `GET /api/v1/openapi.json`, to a signed-in admin or any API key, never anonymously; the API Keys tab downloads it. See `docs/public-api.md`.
+A second document, `public-v1`, describes only the stable `/api/v1` routes for API keys (`PublicApiDescription.Includes` keeps every other route out, `SecurityFilter` adds the `X-Api-Key` scheme). It is served in production too, at `GET /api/v1/openapi.json`, to a signed-in admin or any API key, never anonymously; the admin's API Documentation tab is drawn from it and the API Keys tab downloads it. See `docs/public-api.md`.
 
 ## Hardening Swashbuckle for codegen
 

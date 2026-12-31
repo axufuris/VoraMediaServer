@@ -169,6 +169,12 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         expect(screen.getByText(`${window.location.origin}/api/v1/…`)).toBeInTheDocument();
     });
 
+    it('leads to the API documentation', async () => {
+        renderTab('/admin/server/s1/external-connections/api-keys');
+
+        expect(await screen.findByRole('link', { name: 'Open the API documentation' })).toHaveAttribute('href', '/admin/server/s1/external-connections/api-docs');
+    });
+
     it('downloads the API description through the service and saves it as a file', async () => {
         const blob = new Blob(['{}'], { type: 'application/json' });
         mocks.downloadApiDescription.mockResolvedValue(blob);

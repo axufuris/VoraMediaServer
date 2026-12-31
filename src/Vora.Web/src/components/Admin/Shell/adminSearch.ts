@@ -34,6 +34,7 @@ const TAB_KEYWORDS: Record<string, string[]> = {
     'settings/storage': ['disk space', 'clean up'],
     'connections/webhooks': ['library updates', 'lidarr'],
     'connections/outgoing-webhooks': ['discord', 'home assistant', 'notifications'],
+    'connections/api-docs': ['openapi', 'swagger', 'api reference', 'endpoints', 'developer', 'integrations'],
 };
 
 const TABS: AdminSearchEntry[] = (Object.keys(TAB_PAGES) as TabPageKey[]).flatMap(pageKey => {

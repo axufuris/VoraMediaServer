@@ -15,8 +15,10 @@ public static class PublicApiDescription
     public const string Title = "Vora API";
 
     public static bool Includes(string documentName, ApiDescription api) =>
-        documentName != PublicApiEndpoints.DocumentName
-        || (api.RelativePath ?? string.Empty).StartsWith(PublicApi.BasePath.TrimStart('/') + "/", StringComparison.OrdinalIgnoreCase);
+        documentName != PublicApiEndpoints.DocumentName || IsPublic(api);
+
+    public static bool IsPublic(ApiDescription api) =>
+        (api.RelativePath ?? string.Empty).StartsWith(PublicApi.BasePath.TrimStart('/') + "/", StringComparison.OrdinalIgnoreCase);
 
     public static async Task WriteAsync(HttpContext context, ISwaggerProvider swagger)
     {

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { integrationsService, type ApiKey, type ApiScope, type CreatedApiKey } from '../../../api/Integrations/integrationsService';
 import { userService, type UserVM } from '../../../api/Users/userService';
 import { useDialog } from '../../../dialogs';
 import HealthBadge from '../Primitives/HealthBadge';
 import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
+import { TAB_PAGES, tabPath } from '../Shell/adminTabPages';
 import ApiKeyModal from './ApiKeyModal';
+import DownloadApiDescription from './ApiDocs/DownloadApiDescription';
 import Pill from './Pill';
 import ReplaceExpiredKeyModal from './ReplaceExpiredKeyModal';
 import SecretOnceModal from './SecretOnceModal';
-import { apiBaseUrl, expiryText, lastUsedText, saveFile } from './integrations';
+import { apiBaseUrl, expiryText, lastUsedText } from './integrations';
 import Button from '../../Client/Primitives/Button';
+import { buttonClass } from '../../Client/Primitives/controlClasses';
 
 const MINUTE = 60_000;
 
@@ -29,7 +33,6 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
     const [users, setUsers] = useState<UserVM[] | null>(null);
     const [modal, setModal] = useState<ModalState>(null);
     const [created, setCreated] = useState<{ result: CreatedApiKey; replaced: boolean } | null>(null);
-    const [downloading, setDownloading] = useState(false);
     const [now, setNow] = useState(() => Date.now());
 
     const reloadKeys = useCallback(() => integrationsService.getApiKeys(serverId)
@@ -107,17 +110,6 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
         }
     };
 
-    const download = async () => {
-        setDownloading(true);
-        try {
-            saveFile(await integrationsService.downloadApiDescription(serverId), 'vora-openapi.json');
-        } catch (err) {
-            await dialog.alert(webhookErrorMessage(err, 'The API description could not be downloaded.'));
-        } finally {
-            setDownloading(false);
-        }
-    };
-
     const add = () => {
         if (!scopes || scopes.length === 0) {
             dialog.alert('This server has no API scopes to give a key.');
@@ -143,9 +135,13 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
                         Send it in the <code className="rounded bg-[var(--vora-bg-sunken)] px-1 font-mono text-xs text-[var(--vora-text-primary)]">X-Api-Key</code> header
                         to <code className="break-all rounded bg-[var(--vora-bg-sunken)] px-1 font-mono text-xs text-[var(--vora-text-primary)]">{apiBaseUrl(serverId)}/…</code>
                     </p>
-                    <Button type="button" onClick={download} disabled={downloading} size="xs">
-                        {downloading ? 'Downloading…' : 'Download the API description (OpenAPI)'}
-                    </Button>
+                    <p className="text-sm text-[var(--vora-text-secondary)]">
+                        The documentation lists everything a key can do, with what to send, what comes back and an example of each.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Link to={tabPath(TAB_PAGES.connections, 'api-docs', serverId)} className={buttonClass('primary', 'xs')}>Open the API documentation</Link>
+                        <DownloadApiDescription serverId={serverId} />
+                    </div>
                 </section>
 
                 <section aria-labelledby="api-keys-title" className="vora-card overflow-hidden p-0">

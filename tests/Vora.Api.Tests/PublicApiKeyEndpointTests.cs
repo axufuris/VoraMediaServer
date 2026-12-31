@@ -445,4 +445,75 @@ public class PublicApiKeyEndpointTests : IClassFixture<VoraApiTestFactory>
         var name = schema.GetProperty("$ref").GetString()?.Split('/').Last() ?? string.Empty;
         json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(name).GetProperty("properties").TryGetProperty("message", out _).Should().BeTrue();
     }
+
+    private async Task<JsonElement> DescriptionAsync()
+    {
+        using var client = KeyClient(await SeedKeyAsync(ApiScopes.LibraryRead));
+        using var response = await client.GetAsync("/api/v1/openapi.json", TestContext.Current.CancellationToken);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return json.RootElement.Clone();
+    }
+
+    private static List<JsonElement> Operations(JsonElement description) => description.GetProperty("paths").EnumerateObject()
+        .SelectMany(path => path.Value.EnumerateObject().Select(method => method.Value))
+        .Where(operation => operation.TryGetProperty("operationId", out _))
+        .ToList();
+
+    private static bool HasText(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var text) && !string.IsNullOrWhiteSpace(text.GetString());
+
+    [Fact]
+    public async Task Every_call_and_everything_sent_to_it_or_answered_by_it_is_explained()
+    {
+        var description = await DescriptionAsync();
+        var missing = new List<string>();
+
+        foreach (var operation in Operations(description))
+        {
+            var id = operation.GetProperty("operationId").GetString();
+            if (!HasText(operation, "summary")) missing.Add($"{id} summary");
+            if (!HasText(operation, "description")) missing.Add($"{id} description");
+            if (operation.TryGetProperty("parameters", out var parameters))
+            {
+                missing.AddRange(parameters.EnumerateArray().Where(p => !HasText(p, "description")).Select(p => $"{id} parameter {p.GetProperty("name").GetString()}"));
+                missing.AddRange(parameters.EnumerateArray()
+                    .Where(p => p.GetProperty("in").GetString() == "path" && !p.TryGetProperty("example", out _))
+                    .Select(p => $"{id} example for {p.GetProperty("name").GetString()}"));
+            }
+            if (operation.TryGetProperty("requestBody", out var body) && !body.GetProperty("content").GetProperty("application/json").TryGetProperty("example", out _)) missing.Add($"{id} example body");
+
+            foreach (var response in operation.GetProperty("responses").EnumerateObject())
+            {
+                if (!response.Value.GetProperty("description").GetString().AsSpan().EndsWith(".")) missing.Add($"{id} answer {response.Name}");
+                if (response.Name == "200" && !response.Value.GetProperty("content").GetProperty("application/json").TryGetProperty("example", out _)
+                    && id != "CreateRequest") missing.Add($"{id} example answer");
+            }
+        }
+
+        foreach (var schema in description.GetProperty("components").GetProperty("schemas").EnumerateObject())
+        {
+            if (!schema.Value.TryGetProperty("properties", out var properties)) continue;
+            missing.AddRange(properties.EnumerateObject().Where(p => !HasText(p.Value, "description")).Select(p => $"{schema.Name}.{p.Name}"));
+        }
+
+        missing.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Each_call_names_the_scope_its_key_needs()
+    {
+        var description = await DescriptionAsync();
+
+        var scopes = Operations(description).ToDictionary(
+            operation => operation.GetProperty("operationId").GetString() ?? string.Empty,
+            operation => operation.TryGetProperty(Vora.Api.Endpoints.PublicApiDetails.ScopeExtension, out var scope) ? scope.GetString() : null);
+
+        scopes.Where(s => s.Value == null).Select(s => s.Key).Should().Equal("GetServer");
+        scopes["ListActivity"].Should().Be(ApiScopes.ActivityRead);
+        scopes["StopPlayback"].Should().Be(ApiScopes.ActivityControl);
+        scopes["ScanLibrary"].Should().Be(ApiScopes.LibraryScan);
+        scopes["CreateRequest"].Should().Be(ApiScopes.RequestsWrite);
+        scopes["MarkItemUnwatched"].Should().Be(ApiScopes.WatchedWrite);
+        scopes.Values.Where(s => s != null).Distinct().Should().BeEquivalentTo(ApiScopes.All.Select(s => s.Id));
+    }
 }
