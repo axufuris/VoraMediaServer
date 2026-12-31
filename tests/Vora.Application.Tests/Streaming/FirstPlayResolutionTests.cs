@@ -69,7 +69,7 @@ public class FirstPlayResolutionTests
     public async Task A_file_measured_at_its_first_play_is_named_before_the_decision()
     {
         _resolutions.FillInMissingAsync(Arg.Any<IReadOnlyCollection<Guid>?>())
-            .Returns(new ResolutionsFilledIn(new Dictionary<Guid, string> { [_part.Id] = "1440p" }, 0, []));
+            .Returns(new ResolutionsFilledIn(new Dictionary<Guid, string> { [_part.Id] = "1440p" }, 0, 0, []));
 
         await Manager().PreviewDecisionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, MediaAccessFilter.Everything);
 
@@ -78,9 +78,24 @@ public class FirstPlayResolutionTests
     }
 
     [Fact]
-    public async Task A_file_that_already_has_a_resolution_is_not_named_again()
+    public async Task A_file_named_for_its_4K_master_is_decided_on_its_measured_resolution()
+    {
+        _part.Resolution = "4k";
+        _resolutions.FillInMissingAsync(Arg.Any<IReadOnlyCollection<Guid>?>())
+            .Returns(new ResolutionsFilledIn(new Dictionary<Guid, string> { [_part.Id] = "1440p" }, 1, 0, []));
+
+        await Manager().PreviewDecisionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, MediaAccessFilter.Everything);
+
+        _decidedOn.Should().Be("1440p");
+    }
+
+    [Fact]
+    public async Task A_file_already_measured_is_not_named_again()
     {
         _part.Resolution = "1080p";
+        _part.VideoTracks[0].Width = 1920;
+        _part.VideoTracks[0].Height = 1080;
+        _part.VideoTracks[0].FrameRate = 23.976;
 
         await Manager().PreviewDecisionAsync(_mediaId, DeviceId, Guid.NewGuid(), null, MediaAccessFilter.Everything);
 

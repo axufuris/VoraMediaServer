@@ -16,6 +16,26 @@ public class VideoResolutionTests
         VideoResolution.InFileName(path).Should().Be(expected);
 
     [Theory]
+    [InlineData("Apollo 13 (1995) {imdb-tt0112384} {edition-Remastered} [4K Remaster][Remux-1080p][DTS-HD MA 5.1][AVC]-FraMeSToR.mkv", "1080p")]
+    [InlineData("Apollo 13 (1995) {imdb-tt0112384} [Remux-2160p][HDR10][DTS-X 7.1][HEVC]-FraMeSToR.mkv", "2160p")]
+    [InlineData("Heat (1995) 1080p remastered in 4K.mkv", "1080p")]
+    [InlineData("Heat (1995) 4K Remaster.mkv", null)]
+    [InlineData("Heat.1995.4K.Remastered.BluRay.mkv", null)]
+    [InlineData("Heat (1995) remastered in 4K.mkv", null)]
+    [InlineData("Heat (1995) 4K restoration.mkv", null)]
+    [InlineData("Heat (1995) 4K Digital Restoration.mkv", null)]
+    [InlineData("Heat (1995) from 4K master.mkv", null)]
+    [InlineData("Heat (1995) from a new 4K scan.mkv", null)]
+    [InlineData("Heat (1995) 4K Remaster 4K.mkv", "4k")]
+    [InlineData("Heat (1995) {edition-Remastered} [4K].mkv", "4k")]
+    [InlineData("Heat (1995) [4K][Remastered].mkv", "4k")]
+    [InlineData("Planet Earth in 4K.mkv", "4k")]
+    [InlineData("4K Scandal (2020).mkv", "4k")]
+    [InlineData("24K Magic.mkv", null)]
+    public void A_4K_master_in_the_name_is_not_the_resolution(string name, string? expected) =>
+        VideoResolution.InFileName("/m/" + name).Should().Be(expected);
+
+    [Theory]
     [InlineData("2160p", 2160)]
     [InlineData("4k", 2160)]
     [InlineData("4K", 2160)]

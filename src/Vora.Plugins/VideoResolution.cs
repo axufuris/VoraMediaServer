@@ -10,9 +10,13 @@ public static partial class VideoResolution
 
     public static string? InFileName(string filePath)
     {
-        var match = NamedInFile().Match(Path.GetFileNameWithoutExtension(filePath));
+        var name = Path.GetFileNameWithoutExtension(filePath);
+        var match = LinesInFile().Match(name);
+        if (!match.Success) match = FourKInFile().Match(name);
         return match.Success ? match.Value.ToLowerInvariant() : null;
     }
+
+    public static bool NamesA3DPicture(string filePath) => ThreeDInFile().IsMatch(Path.GetFileNameWithoutExtension(filePath));
 
     public static int Height(string? resolution)
     {
@@ -35,8 +39,17 @@ public static partial class VideoResolution
         return Label(NamedHeights.MinBy(named => Math.Abs(named - heightClass)));
     }
 
-    [GeneratedRegex(@"480p|720p|1080p|4k|2160p", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex NamedInFile();
+    [GeneratedRegex(@"(?<!\d)(480|720|1080|2160)p", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LinesInFile();
+
+    private const string MadeFromFourK = @"(re-?master(ed)?|mastered|restored|scanned|transferred)[\s._-]+(in|at|from)[\s._-]+|\bfrom[\s._-]+((a|the|new)[\s._-]+)*";
+    private const string FourKSource = @"[\s._-]+((uhd|digital|film|new)[\s._-]+)*(re-?master|restor(ed|ation)|master|scan(ned)?\b|transfer|di\b)";
+
+    [GeneratedRegex($@"(?<!\d)(?<!{MadeFromFourK})4k(?!{FourKSource})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    private static partial Regex FourKInFile();
+
+    [GeneratedRegex(@"(?<![\p{L}\d])(3d|(h|f|half|full)?[-_. ]?sbs|(h|f|half|full)[-_. ]?(ou|tab))(?![\p{L}\d])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    private static partial Regex ThreeDInFile();
 
     [GeneratedRegex(@"(?<Height>\d{3,4})[pi]?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HeightInLabel();
