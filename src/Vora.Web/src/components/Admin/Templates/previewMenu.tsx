@@ -1,7 +1,8 @@
 import type { ThemeManifest } from '../../../theme/types';
 import VoraLogo from '../../Client/Primitives/VoraLogo';
 import { renderNavIconOrDefault } from '../../../layouts/parts/navIcons';
-import { menuCanOpen } from './previewDevice';
+import MenuHandle from '../../../layouts/parts/MenuHandle';
+import { menuCanOpen, menuHides, menuStrip, tvMenuWidth } from './previewDevice';
 
 const ENTRIES = [
     { icon: 'home', label: 'Home' },
@@ -10,11 +11,9 @@ const ENTRIES = [
     { icon: 'Music', label: 'Music' },
 ];
 
-// The TV app's own widths (52, 200 and 240 dp) on a preview 1280 wide.
-const TV_ICONS_WIDTH = 69;
-const TV_NAMES_WIDTH = 267;
+// The TV app's own width (240 dp) on a preview 1280 wide.
 const TV_OPEN_WIDTH = 320;
-const FLOATING_GAP = 12;
+const OUT_OF_SIGHT = 'invisible -translate-x-[calc(100%+24px)]';
 
 interface PreviewMenuProps {
     manifest: ThemeManifest;
@@ -70,16 +69,19 @@ function MenuButton({ label, isOpen, onToggle }: { label: string; isOpen: boolea
     );
 }
 
-/** Folds to icons when its button is pressed, and the page takes the space. */
+/** Folds to icons when its button is pressed, and the page takes the space. One that hides comes out over the page. */
 export function WebMenu({ manifest, current, isOpen, onToggle }: PreviewMenuProps) {
+    const hides = menuHides(manifest);
+    const showNames = isOpen && !(hides && manifest.style?.navigation?.size === 'icons');
     return (
-        <div className="vora-nav-slot flex shrink-0">
-            <nav aria-label="Sample menu" className={`vora-nav-frame flex flex-col gap-1 py-4 transition-all duration-300 ${isOpen ? 'w-64 px-4' : 'w-[4.5rem] px-2'}`}>
-                <div className={`mb-3 flex items-center ${isOpen ? 'justify-between pl-2' : 'flex-col gap-3'}`}>
-                    {isOpen ? <PreviewWordmark /> : <VoraLogo size={28} />}
-                    {menuCanOpen(manifest) && <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />}
+        <div className={`z-10 flex shrink-0 ${hides ? 'relative w-0' : ''}`}>
+            {hides && <MenuHandle isOut={isOpen} onClick={onToggle} />}
+            <nav aria-label="Sample menu" className={`vora-nav-frame flex flex-col gap-1 py-4 transition-all duration-300 ${showNames ? 'w-64 px-4' : 'w-[4.5rem] px-2'} ${hides ? 'absolute inset-y-0 left-0' : ''} ${hides && !isOpen ? OUT_OF_SIGHT : ''}`}>
+                <div className={`mb-3 flex items-center ${showNames ? 'justify-between pl-2' : 'flex-col gap-3'}`}>
+                    {showNames ? <PreviewWordmark /> : <VoraLogo size={28} />}
+                    {!hides && menuCanOpen(manifest) && <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />}
                 </div>
-                <Entries current={current} showNames={isOpen} />
+                <Entries current={current} showNames={showNames} />
             </nav>
         </div>
     );
@@ -89,16 +91,16 @@ export function WebMenu({ manifest, current, isOpen, onToggle }: PreviewMenuProp
 export function TvMenu({ manifest, current, isOpen }: PreviewMenuProps) {
     const navigation = manifest.style?.navigation;
     const hasNames = navigation?.size === 'full';
-    const strip = hasNames ? TV_NAMES_WIDTH : TV_ICONS_WIDTH;
-    const gap = navigation?.placement === 'floating' ? FLOATING_GAP : 0;
+    const hides = menuHides(manifest);
+    const opensWide = isOpen && navigation?.size !== 'icons';
     return (
-        <div className="vora-nav-slot relative z-10 shrink-0" style={{ width: strip + gap }}>
+        <div className="relative z-10 shrink-0" style={{ width: menuStrip(manifest, 'tv', isOpen) }}>
             <nav
                 aria-label="Sample menu"
-                className="vora-nav-frame absolute inset-y-0 left-0 flex flex-col gap-1 overflow-hidden px-2 py-6 transition-all duration-200"
-                style={{ width: isOpen ? TV_OPEN_WIDTH : strip }}
+                className={`vora-nav-frame absolute inset-y-0 left-0 flex flex-col gap-1 overflow-hidden px-2 py-6 transition-all duration-200 ${hides && !isOpen ? OUT_OF_SIGHT : ''}`}
+                style={{ width: opensWide ? TV_OPEN_WIDTH : tvMenuWidth(manifest) }}
             >
-                <Entries current={current} showNames={isOpen || hasNames} hasFocus={isOpen} />
+                <Entries current={current} showNames={opensWide || hasNames} hasFocus={isOpen} />
             </nav>
         </div>
     );

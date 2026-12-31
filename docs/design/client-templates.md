@@ -135,6 +135,7 @@ Shapes, sizes, navigation and glass, as plain choices, colours and whole pixels.
 | `grids.devices.<device>.columns` | posters across: phone 2 to 5, tablet 3 to 8, TV 3 to 10, web 3 to 12 |
 | `navigation.placement` | `attached` (default), `floating` |
 | `navigation.size` | `full`, `icons` |
+| `navigation.autoHide` | `true` hides the menu until it is used |
 | `navigation.radius` | 0 to 40, the corners of a floating menu |
 | `surfaces.look` | `solid` (default), `frosted`, `tinted`. See [Glass](#glass) |
 | `banner.message` | a greeting on Home, one line of at most 40 characters |
@@ -147,6 +148,8 @@ Shapes, sizes, navigation and glass, as plain choices, colours and whole pixels.
 - Focus is always a fill on buttons and tabs, whatever the tab style. Only artwork gets a ring.
 - `highlight` without `highlightText` uses `accentContrast`.
 - `navigation.size: icons` keeps the web and TV menus to their icons: nothing opens them, and the name of the entry in use shows beside its icon. Edit navigation still opens at full width. Left out, a web menu opens and folds as the viewer likes, and a TV menu rests as icons and opens over the page.
+- `navigation.autoHide: true` takes the web and TV menus off the screen, and pages start at its edge. On a TV the menu slides in over the page when the remote moves left past the first item or Back is pressed. On the web a handle at the left edge brings it out. It opens with names, or with icons when `size` is `icons`. Phones and tablets ignore it: their menu is a drawer already.
+- A row that scrolls goes on left under the menu, between it and the background.
 - The greeting shows on Home only, never takes focus, and is hidden without a message. Where there is room it sits in the row of the tabs, on a phone on a line above them. The logo's picture is beside it.
 - The pictures are drawings that come with each app: the source is `src/assets/holiday/*.svg` on the web, and the native apps have a 192-pixel PNG of each. In the 64 × 64 box of the V a picture is 30 wide with its middle at 32, 8. The Santa hat is 36 wide at 14, 3, on the left tip (`logoPicturePlace`).
 - A phone or tablet menu is always attached. iPhone, iPad and Apple TV keep the system navigation and ignore `navigation`.

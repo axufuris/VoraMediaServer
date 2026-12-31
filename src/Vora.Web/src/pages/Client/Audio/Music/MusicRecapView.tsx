@@ -62,7 +62,7 @@ export default function MusicRecapView({ isLoading, currentRecap, availableYears
                     {currentRecap.topArtists.length > 0 && (
                         <div className="mb-8">
                             <h3 className="text-lg font-bold text-[var(--vora-text-primary)] mb-3">Top Artists</h3>
-                            <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2">
+                            <div className="vora-row-under-nav flex gap-4 overflow-x-auto pb-2 -mr-2 pr-2 [--row-lead:0.5rem]">
                                 {currentRecap.topArtists.map((a, idx) => (
                                     <button
                                         key={a.id}
@@ -130,7 +130,7 @@ export default function MusicRecapView({ isLoading, currentRecap, availableYears
                         <div className="mb-8">
                             <h3 className="text-lg font-bold text-[var(--vora-text-primary)] mb-3">New Discoveries</h3>
                             <p className="text-xs text-[var(--vora-text-muted)] mb-3">Artists you played for the first time in {currentRecap.year}</p>
-                            <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2">
+                            <div className="vora-row-under-nav flex gap-4 overflow-x-auto pb-2 -mr-2 pr-2 [--row-lead:0.5rem]">
                                 {currentRecap.newDiscoveries.map(a => (
                                     <button
                                         key={a.id}

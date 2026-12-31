@@ -25,7 +25,7 @@ describe('MediaRow', () => {
         if (!scroller) throw new Error('Card has no scroller');
 
         expect(focusOutlineReachPx()).toBeLessThanOrEqual(4);
-        expect(scroller.className.split(' ')).toEqual(expect.arrayContaining(['px-1', 'pt-1', '-mx-1', '-mt-1', 'pb-2']));
-        expect(scroller.style.scrollPaddingInline).toBe('0.25rem');
+        expect(scroller.className.split(' ')).toEqual(expect.arrayContaining(['vora-row-under-nav', '[--row-lead:0.25rem]', 'pr-1', 'pt-1', '-mr-1', '-mt-1', 'pb-2']));
+        expect(scroller.style.scrollPaddingRight).toBe('0.25rem');
     });
 });

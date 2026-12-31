@@ -4,23 +4,29 @@ import { isKeyboardFocus } from '../../utils/keyboardFocus';
 
 const GAP = 12;
 
+/** How far a menu on its way out still is from its place. Its layout box ignores the slide. */
+function leftToSlide(menu: HTMLElement): number {
+    const place = menu.offsetParent;
+    return place ? place.getBoundingClientRect().left + place.clientLeft + menu.offsetLeft - menu.getBoundingClientRect().left : 0;
+}
+
 /** The name of the entry under the mouse or the keyboard, beside a menu that only shows icons. Entries carry it in `data-nav-name`. */
 export function useNavNameTag(isEnabled: boolean): { handlers: React.HTMLAttributes<HTMLElement>; tag: ReactNode } {
     const [shown, setShown] = useState<{ name: string; left: number; top: number } | null>(null);
     if (!isEnabled) return { handlers: {}, tag: null };
 
     const hide = () => setShown(null);
-    const show = (target: EventTarget) => {
+    const show = (target: EventTarget, menu: HTMLElement) => {
         const entry = (target as Element).closest<HTMLElement>('[data-nav-name]');
         if (!entry) return hide();
         const box = entry.getBoundingClientRect();
-        setShown({ name: entry.dataset.navName ?? '', left: box.right + GAP, top: box.top + box.height / 2 });
+        setShown({ name: entry.dataset.navName ?? '', left: box.right + leftToSlide(menu) + GAP, top: box.top + box.height / 2 });
     };
     return {
         handlers: {
-            onPointerOver: e => { if (e.pointerType !== 'touch') show(e.target); },
+            onPointerOver: e => { if (e.pointerType !== 'touch') show(e.target, e.currentTarget); },
             onPointerLeave: hide,
-            onFocus: e => { if (isKeyboardFocus(e.target)) show(e.target); },
+            onFocus: e => { if (isKeyboardFocus(e.target)) show(e.target, e.currentTarget); },
             onBlur: hide,
             onClick: hide,
             onScrollCapture: hide,

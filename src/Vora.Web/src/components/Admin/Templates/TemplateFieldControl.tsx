@@ -177,7 +177,7 @@ function ChoiceControl(props: ControlProps<ChoiceField>) {
                 value={index < 0 ? '' : String(index)}
                 onChange={e => onChange(e.target.value === '' ? undefined : field.options[Number(e.target.value)].value)}
                 className="vora-input cursor-pointer"
-                style={{ width: '13rem' }}
+                style={{ width: '16rem', maxWidth: '100%' }}
             >
                 <option value="">Normal ({field.automatic.toLowerCase()})</option>
                 {field.options.map((option, i) => <option key={option.label} value={i}>{option.label}</option>)}

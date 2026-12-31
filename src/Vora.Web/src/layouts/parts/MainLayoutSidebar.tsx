@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { NavItem } from '../MainLayout';
 import { isKeyboardFocus } from '../../utils/keyboardFocus';
+import MenuHandle from './MenuHandle';
 import { useNavNameTag } from './useNavNameTag';
 import { renderNavIcon, renderNavIconOrDefault } from './navIcons';
 import { dropIndex } from '../../utils/navOrder';
@@ -20,9 +21,15 @@ interface MainLayoutSidebarProps {
     collapsed: boolean;
     /** The template keeps the menu to its icons: nothing opens it but Edit Navigation. */
     iconsOnly?: boolean;
+    /** The template hides the menu at the side of the page until someone goes to it. */
+    autoHide?: boolean;
     onToggleCollapsed: () => void;
     pin?: { pinned: boolean; onToggle: () => void };
 }
+
+// Visible from the first moment on the way out, so the focus can go in, and to the last on the way back.
+const COMING_OUT = 'md:[transition:transform_300ms,translate_300ms]';
+const GOING_BACK = 'md:invisible md:-translate-x-[calc(100%+24px)] md:[transition:transform_300ms,translate_300ms,visibility_0s_300ms]';
 
 const navItemStyle = (isActive: boolean): React.CSSProperties => ({
     background: isActive ? 'var(--vora-accent-soft)' : undefined,
@@ -38,6 +45,7 @@ export default function MainLayoutSidebar({
     onTogglePin,
     collapsed,
     iconsOnly = false,
+    autoHide = false,
     onToggleCollapsed,
     pin,
 }: MainLayoutSidebarProps) {
@@ -51,9 +59,14 @@ export default function MainLayoutSidebar({
     const activeDrop = touch.drag ? { over: touch.drag.over, after: touch.drag.after } : drop;
 
     const keyOf = (item: NavItem) => `${item.serverId || 'local'}-${item.id}`;
-    const autoCollapse = !iconsOnly && pin !== undefined && !pin.pinned;
+    const hides = autoHide && !isEditingNav;
+    const autoCollapse = !autoHide && !iconsOnly && pin !== undefined && !pin.pinned;
     const [peek, setPeek] = useState({ hovered: false, focused: false });
-    const rail = (collapsed || iconsOnly) && !isEditingNav;
+    const [isOpened, setIsOpened] = useState(false);
+    const isOut = hides && (peek.hovered || isOpened);
+    const slotRef = useRef<HTMLDivElement>(null);
+    const showButtonRef = useRef<HTMLButtonElement>(null);
+    const rail = ((collapsed && !autoHide) || iconsOnly) && !isEditingNav;
     const peeking = autoCollapse && rail && (peek.hovered || peek.focused);
     const folded = rail && !peeking;
     const nameTag = useNavNameTag(iconsOnly && rail);
@@ -67,6 +80,12 @@ export default function MainLayoutSidebar({
         refocusKey.current = null;
     }, [navItems]);
 
+    useEffect(() => {
+        if (!isOpened) return;
+        const links = slotRef.current?.querySelectorAll<HTMLElement>('nav a, a') ?? [];
+        (Array.from(links).find(link => link.getAttribute('aria-current') === 'page') ?? links[0])?.focus();
+    }, [isOpened]);
+
     const endDrag = () => {
         setDragIndex(null);
         setDrop(null);
@@ -78,6 +97,26 @@ export default function MainLayoutSidebar({
         e.preventDefault();
         refocusKey.current = keyOf(item);
         onMoveItem(index, to);
+    };
+
+    const hideHandlers = {
+        onPointerEnter: (e: React.PointerEvent) => {
+            if (e.pointerType !== 'touch') setPeek(was => ({ ...was, hovered: true }));
+        },
+        onPointerLeave: () => setPeek(was => ({ ...was, hovered: false })),
+        onBlur: (e: React.FocusEvent) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setIsOpened(false);
+        },
+        onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.key !== 'Escape' || !isOut) return;
+            e.preventDefault();
+            setIsOpened(false);
+            setPeek(was => ({ ...was, hovered: false }));
+            showButtonRef.current?.focus();
+        },
+        onClick: (e: React.MouseEvent) => {
+            if (e.target instanceof Element && e.target.closest('a')) setIsOpened(false);
+        },
     };
 
     const peekHandlers = pin === undefined || iconsOnly ? {} : {
@@ -95,7 +134,7 @@ export default function MainLayoutSidebar({
         <div
             {...nameTag.handlers}
             data-testid="sidebar-panel"
-            className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}`}
+            className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking || isOut ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}${hides ? ` md:absolute md:inset-y-0 md:left-0 ${isOut ? COMING_OUT : GOING_BACK}` : ''}`}
         >
             <div className={`flex items-center justify-between p-6 ${folded ? 'md:flex-col md:gap-4 md:px-0 md:py-5' : ''}`}>
                 <div className="flex items-center">
@@ -108,7 +147,7 @@ export default function MainLayoutSidebar({
                         ora
                     </h1>
                 </div>
-                {!isEditingNav && !iconsOnly && (
+                {!isEditingNav && !iconsOnly && !autoHide && (
                     <div className={`flex items-center gap-1 ${folded ? 'md:flex-col' : ''}`}>
                         {pin && (
                             <IconButton shape="square"
@@ -337,6 +376,17 @@ export default function MainLayoutSidebar({
             )}
         </div>
     );
+
+    if (hides) {
+        return (
+            <div ref={slotRef} className="shrink-0 max-md:contents md:relative md:z-[101] md:w-0" {...hideHandlers}>
+                <div aria-hidden="true" className="absolute inset-y-0 left-0 w-3 max-md:hidden" />
+                <div className="max-md:hidden"><MenuHandle ref={showButtonRef} isOut={isOut} onClick={() => setIsOpened(true)} /></div>
+                {panel}
+                {nameTag.tag}
+            </div>
+        );
+    }
 
     return (
         <div

@@ -356,6 +356,26 @@
     }
 
     [data-vora-nav="floating"] .vora-nav-slot { margin-right: 12px; }
+
+    .vora-under-nav {
+        --vora-row-reach: 100vw;
+        --vora-nav-strip: var(--vora-nav-width);
+        margin-left: calc(-1 * var(--vora-nav-strip));
+        padding-left: var(--vora-nav-strip);
+    }
+}
+
+@media (width >= 48rem) {
+    [data-vora-nav="floating"] .vora-under-nav:not([data-nav-hides]) { --vora-nav-strip: calc(var(--vora-nav-width) + 12px); }
+}
+
+/* A row of cards that scrolls on left, under the menu, to the edge of the
+   screen. The page cuts off whatever reaches further. --row-lead is the room
+   the row keeps in front of its first card. */
+.vora-row-under-nav {
+    margin-left: calc(-1 * var(--row-lead, 0px) - var(--vora-row-reach, 0px));
+    padding-left: calc(var(--row-lead, 0px) + var(--vora-row-reach, 0px));
+    scroll-padding-left: calc(var(--row-lead, 0px) + var(--vora-row-reach, 0px));
 }
 
 @layer components {

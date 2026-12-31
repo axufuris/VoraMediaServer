@@ -179,7 +179,7 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
     {
         const string style = "{\"buttons\":{\"shape\":\"pill\",\"fill\":\"#112233\"},\"tabs\":{\"style\":\"underline\"},"
             + "\"cards\":{\"radius\":0,\"showTitles\":false},\"rows\":{\"posterSize\":\"large\",\"devices\":{\"phone\":{\"posterSize\":\"small\"}}},"
-            + "\"grids\":{\"devices\":{\"tv\":{\"columns\":6}}},\"navigation\":{\"placement\":\"floating\",\"size\":\"icons\",\"radius\":20}}";
+            + "\"grids\":{\"devices\":{\"tv\":{\"columns\":6}}},\"navigation\":{\"placement\":\"floating\",\"size\":\"icons\",\"radius\":20,\"autoHide\":true}}";
 
         StyleOf(style).Should().Be(style);
     }

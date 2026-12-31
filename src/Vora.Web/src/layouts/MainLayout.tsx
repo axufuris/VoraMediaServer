@@ -141,7 +141,9 @@ export default function MainLayout() {
     const [isPhoneNavOpen, setIsPhoneNavOpen] = useState(false);
     const template = useContext(ClientTemplateContext);
     const [isSidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
-    const iconsOnly = template?.active.style?.navigation?.size === 'icons';
+    const navigation = template?.active.style?.navigation;
+    const iconsOnly = navigation?.size === 'icons';
+    const hidesItself = navigation?.autoHide === true;
     const [isSidebarPinned, toggleSidebarPinned] = useSidebarPinned();
     const installedApp = useIsInstalledApp();
     const { pathname } = useLocation();
@@ -364,6 +366,7 @@ export default function MainLayout() {
 
     const gatedNavItems = navItems.filter(i => isNavItemEnabled(i, flags));
     const pinnedItems = gatedNavItems.filter(i => i.isPinned);
+    const navWidth = isEditingNav ? '16rem' : hidesItself ? '0px' : sidebarCollapsed || iconsOnly ? '4.5rem' : '16rem';
 
     return (
         <div
@@ -389,12 +392,13 @@ export default function MainLayout() {
                     onTogglePin={togglePin}
                     collapsed={sidebarCollapsed}
                     iconsOnly={iconsOnly}
+                    autoHide={hidesItself}
                     onToggleCollapsed={toggleSidebarCollapsed}
                     pin={installedApp ? { pinned: isSidebarPinned, onToggle: pinSidebar } : undefined}
                 />
             </PhoneNavDrawer>
 
-            <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+            <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-x-visible overflow-y-clip">
                 <MainLayoutUserMenu
                     profileName={profileName}
                     homePath={homePath}
@@ -415,7 +419,12 @@ export default function MainLayout() {
 
                 <MpvMissingBanner />
 
-                <main ref={scrollContainerRef} className="flex-1 overflow-y-auto">
+                <main
+                    ref={scrollContainerRef}
+                    className="vora-under-nav flex-1 overflow-y-auto"
+                    data-nav-hides={hidesItself && !isEditingNav ? '' : undefined}
+                    style={{ '--vora-nav-width': navWidth } as React.CSSProperties}
+                >
                     <SidebarItemsContext.Provider value={sidebarItems}>
                         <Outlet />
                     </SidebarItemsContext.Provider>
