@@ -563,6 +563,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDatabaseMemoryReader, PostgresMemoryReader>();
         services.AddScoped<ISystemSettingsRepository, SystemSettingsRepository>();
         services.AddScoped<IUserMediaStateRepository, UserMediaStateRepository>();
+        services.AddScoped<Vora.Application.Media.Related.IRelatedTitlesRepository, RelatedTitlesRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ILibraryMigrationRepository, LibraryMigrationRepository>();
         return services;
@@ -768,6 +769,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IAccountAdminManager, AccountAdminManager>();
         services.AddScoped<IAccessTemplateManager, AccessTemplateManager>();
         services.AddScoped<IUserMediaStateManager, UserMediaStateManager>();
+        services.AddScoped<Vora.Application.Media.Related.IRelatedTitlesManager, Vora.Application.Media.Related.RelatedTitlesManager>();
         return services;
     }
 

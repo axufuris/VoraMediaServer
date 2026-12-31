@@ -1,6 +1,7 @@
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
 import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { MediaMarker } from '../../api/Media/mediaService';
 import { useAutoHideControls } from './Controls/useAutoHideControls';
 import { usePictureClick } from './Controls/usePictureClick';
@@ -17,6 +18,7 @@ import PlaybackStatsSections from './Panels/PlaybackStatsSections';
 import UpNextOverlay from './Panels/UpNextOverlay';
 import { isNoSubtitle, NoSubtitle } from '../../utils/subtitleKind';
 import { audioLayout } from '../../utils/trackLabels';
+import { mediaPath } from '../../utils/mediaPath';
 import { ScrubPreview } from './VideoScrubThumbnails';
 import { WebVideoEngine } from './engine/WebVideoEngine';
 import { usePlaybackController } from './usePlaybackController';
@@ -81,6 +83,7 @@ export default function GlobalVideoPlayer() {
         togglePlayPause, seek, skipForward, skipBackward, setMinimized, closePlayer, setVolume, videoRef, playIfWanted,
     } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
+    const navigate = useNavigate();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
@@ -241,6 +244,10 @@ export default function GlobalVideoPlayer() {
                     upNextData={controller.upNextData}
                     onPlayNext={controller.playNext}
                     onClose={closePlayer}
+                    onOpenShow={show => {
+                        void closePlayer();
+                        navigate(mediaPath({ id: show.id, type: show.type }, currentMedia.serverId));
+                    }}
                     autoPlay={controller.autoPlayNext}
                     finished={controller.finished}
                     secondsLeft={controller.finished || !isFinite(duration) ? 0 : Math.max(0, duration - currentTime)}

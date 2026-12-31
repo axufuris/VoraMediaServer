@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Media;
+using Vora.Application.Media.Related;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Metadata;
@@ -35,6 +36,9 @@ public static class MediaEndpoints
 
         readGroup.MapGet("/{id:guid}/up-next", GetUpNextAsync)
             .Produces<UpNextResultVM>(StatusCodes.Status200OK);
+        readGroup.MapGet("/{id:guid}/related", GetRelatedAsync)
+            .WithName("GetRelatedTitles")
+            .Produces<List<RelatedRowVM>>(StatusCodes.Status200OK);
         readGroup.MapGet("/{id:guid}/markers", GetMarkersAsync)
             .Produces<List<MediaMarkerVM>>(StatusCodes.Status200OK);
 
@@ -190,12 +194,16 @@ public static class MediaEndpoints
         Guid id,
         [FromQuery] string? contextType,
         [FromQuery] Guid? contextId,
+        [FromQuery] bool? includeShows,
         ClaimsPrincipal user,
         IUserMediaStateManager manager)
     {
-        var result = await manager.GetUpNextAsync(id, contextType, contextId, user.GetProfileId(), user.GetMediaAccessFilter());
+        var result = await manager.GetUpNextAsync(id, contextType, contextId, user.GetProfileId(), user.GetMediaAccessFilter(), includeShows ?? false);
         return Results.Ok(result);
     }
+
+    private static async Task<IResult> GetRelatedAsync(Guid id, ClaimsPrincipal user, IRelatedTitlesManager manager) =>
+        Results.Ok(await manager.GetRowsAsync(id, user.GetProfileId(), user.GetMediaAccessFilter()));
 
     private static async Task<IResult> SetPlayedAsync(
         Guid id,

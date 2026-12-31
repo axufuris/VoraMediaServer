@@ -81,7 +81,6 @@ public class UserMediaStateRepository : IUserMediaStateRepository
                 m.Id,
                 Type = m is Movie ? "Movie" : m is TvShow ? "TvShow" : m is Season ? "Season" : m is Episode ? "Episode" : "Unknown",
                 DirectorId = m.Cast.Where(c => (c.Roles & MediaCastRole.Director) != 0).OrderBy(c => c.Order).ThenBy(c => c.ActorId).Select(c => c.ActorId).FirstOrDefault(),
-                GenreIds = m.Genres.Select(g => g.Id).ToList(),
                 SeasonId = m is Episode ? ((Episode)m).SeasonId : (Guid?)null,
                 EpisodeNumber = m is Episode ? ((Episode)m).EpisodeNumber : (int?)null
             })
@@ -184,22 +183,6 @@ public class UserMediaStateRepository : IUserMediaStateRepository
 
                 if (directorMovies.Count > 0)
                     result.RelatedLists.Add(new RelatedListVM { Title = "More from this Director", Items = directorMovies });
-            }
-
-            if (currentMedia.GenreIds.Count > 0)
-            {
-                var genreMovies = await _context.MediaItems
-                    .AsNoTracking()
-                    .Where(m => m.Id != mediaId && m is Movie && m.Genres.Any(g => currentMedia.GenreIds.Contains(g.Id)) && openable.Contains(m.Id))
-                    .OrderByDescending(m => m.ReleaseDate.HasValue)
-                    .ThenByDescending(m => m.ReleaseDate)
-                    .ThenBy(m => m.Id)
-                    .Select(AsUpNextMovie)
-                    .Take(15)
-                    .ToListAsync();
-
-                if (genreMovies.Count > 0)
-                    result.RelatedLists.Add(new RelatedListVM { Title = "Similar Movies", Items = genreMovies });
             }
         }
 

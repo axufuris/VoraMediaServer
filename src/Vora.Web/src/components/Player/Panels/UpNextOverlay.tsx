@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { UpNextItemVM, UpNextResultVM } from '../../../api/Media/mediaService';
 import MediaCard from '../../Client/Primitives/MediaCard';
-import MediaRow from '../../Client/Primitives/MediaRow';
+import MediaRow, { MediaRowItem } from '../../Client/Primitives/MediaRow';
 import { useUpNextAutoPlay } from '../useUpNextAutoPlay';
 import { seasonEpisodeLabel } from '../../../utils/seasonLabel';
 import Button from '../../Client/Primitives/Button';
@@ -17,6 +17,8 @@ interface UpNextOverlayProps {
     upNextData: UpNextResultVM | null;
     onPlayNext: (item: UpNextItemVM) => Promise<void>;
     onClose: () => void;
+    // A show has no video of its own, so picking one opens its page.
+    onOpenShow: (item: UpNextItemVM) => void;
     // The profile plays the next episode by itself, and the viewer has not
     // cancelled it for this one.
     autoPlay?: boolean;
@@ -67,7 +69,7 @@ function NextItem({ item, onPlay }: { item: UpNextItemVM; onPlay: (item: UpNextI
     );
 }
 
-export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, onClose, autoPlay = false, finished = false, secondsLeft = 0, onCancelAutoPlay }: UpNextOverlayProps) {
+export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, onClose, onOpenShow, autoPlay = false, finished = false, secondsLeft = 0, onCancelAutoPlay }: UpNextOverlayProps) {
     const nextItem = upNextData?.nextItem;
     const countingDown = autoPlay && !!nextItem;
     const countdown = useUpNextAutoPlay({ countingDown, finished, secondsLeft, nextItem, onPlayNext });
@@ -130,13 +132,17 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
                 {upNextData?.relatedLists.map(list => (
                     <MediaRow key={list.title} title={list.title} variant="section" className="mb-6">
                         {list.items.map(item => (
-                            <MediaCard
-                                key={item.id}
-                                item={item}
-                                imageUrl={item.posterUrl}
-                                shape={item.type === 'Episode' ? 'still' : 'poster'}
-                                onClick={() => { void onPlayNext(item); }}
-                            />
+                            <MediaRowItem key={item.id}>
+                                <MediaCard
+                                    item={item}
+                                    imageUrl={item.posterUrl}
+                                    shape={item.type === 'Episode' ? 'still' : 'poster'}
+                                    onClick={() => {
+                                        if (item.type === 'TvShow') onOpenShow(item);
+                                        else void onPlayNext(item);
+                                    }}
+                                />
+                            </MediaRowItem>
                         ))}
                     </MediaRow>
                 ))}

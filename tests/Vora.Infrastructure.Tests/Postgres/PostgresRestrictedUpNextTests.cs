@@ -39,7 +39,7 @@ public class PostgresRestrictedUpNextTests(PostgresDatabase database) : IClassFi
         var forChild = await new UserMediaStateRepository(db).GetUpNextAsync(current.Id, null, null, null, child);
         var forAdult = await new UserMediaStateRepository(db).GetUpNextAsync(current.Id, null, null, null, MediaAccessFilter.Everything);
 
-        forChild.RelatedLists.Should().HaveCount(2).And.OnlyContain(list => list.Items.Select(i => i.Id).SequenceEqual(new[] { allowed.Id }));
+        forChild.RelatedLists.Should().ContainSingle().And.OnlyContain(list => list.Items.Select(i => i.Id).SequenceEqual(new[] { allowed.Id }));
         forAdult.RelatedLists.Should().OnlyContain(list => list.Items.Select(i => i.Id).ToHashSet().SetEquals(new[] { allowed.Id, ratedOut.Id, otherLibrary.Id }));
     }
 

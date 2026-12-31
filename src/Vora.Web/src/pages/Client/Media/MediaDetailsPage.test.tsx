@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import MediaDetailsPage from './MediaDetailsPage';
 import { PlayerContext, type PlayableMedia, type PlayerContextType } from '../../../contexts/usePlayer';
-import type { Episode, MediaItem, UpNextResultVM } from '../../../api/Media/mediaService';
+import type { Episode, MediaItem, RelatedRow, UpNextResultVM } from '../../../api/Media/mediaService';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { ShowPageState, type MediaPageState } from '../../../utils/mediaPath';
 import type { MediaMatchResult } from '../../../api/Media/libraryAdminService';
@@ -12,6 +12,7 @@ import type { AdminAlertEvent } from '../../../api/System/adminNotificationServi
 const api = vi.hoisted(() => ({
     getMediaItem: vi.fn<(id: string) => Promise<MediaItem>>(),
     getUpNext: vi.fn<(id: string) => Promise<UpNextResultVM>>(),
+    getRelated: vi.fn<(id: string) => Promise<RelatedRow[]>>(),
     markAsPlayed: vi.fn<(id: string, played: boolean) => Promise<void>>(),
     setRating: vi.fn<(id: string, rating: number | null) => Promise<void>>(),
     startSession: vi.fn<(mediaId: string, deviceId: string, start: number) => Promise<{ sessionId: string; streamUrl: string }>>(),
@@ -22,6 +23,7 @@ vi.mock('../../../api/Media/mediaService', () => ({
     mediaService: {
         getMediaItem: (id: string) => api.getMediaItem(id),
         getUpNext: (id: string) => api.getUpNext(id),
+        getRelated: (id: string) => api.getRelated(id),
         markAsPlayed: (id: string, played: boolean) => api.markAsPlayed(id, played),
         setRating: (id: string, rating: number | null) => api.setRating(id, rating),
     },
@@ -204,6 +206,30 @@ beforeEach(() => {
         ? { nextItem: { id: 'ep-1', title: 'Anjin', type: 'Episode', seasonNumber: 2, episodeNumber: 1 }, relatedLists: [] }
         : { nextItem: { id: 'ep-2', title: 'Servants of Two Masters', type: 'Episode', seasonNumber: 1, episodeNumber: 2 }, relatedLists: [] }));
     api.getMediaItem.mockReset().mockImplementation(fromItems);
+    api.getRelated.mockReset().mockResolvedValue([]);
+});
+
+describe('the related rows', () => {
+    const similar: RelatedRow[] = [{ kind: 'Similar', title: 'Similar Shows', items: [{ id: 'rome', title: 'Rome', type: 'TvShow' }] }];
+
+    it('draws the page without waiting for them, last of all', async () => {
+        const related = deferred<RelatedRow[]>();
+        api.getRelated.mockReturnValue(related.promise);
+        const { container } = openPage('/media/shogun');
+        await screen.findByText('Hiroyuki Sanada');
+
+        await act(async () => { related.resolve(similar); await related.promise; });
+
+        const rows = [...container.querySelectorAll('[data-nav-row]')].map(row => row.getAttribute('data-nav-row'));
+        expect(rows.at(-1)).toBe('Similar Shows');
+    });
+
+    it("asks for the show's on a season page, once for all its seasons", async () => {
+        openPage('/media/season-1');
+        await screen.findByText('Hiroyuki Sanada');
+        await waitFor(() => expect(api.getRelated).toHaveBeenCalledTimes(1));
+        expect(api.getRelated).toHaveBeenCalledWith('shogun');
+    });
 });
 
 describe('the trailer in place of the backdrop', () => {
