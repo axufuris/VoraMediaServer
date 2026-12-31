@@ -65,6 +65,16 @@ function setVar(root: HTMLElement, name: string, value: string | null) {
     }
 }
 
+/**
+ * A window wider than the picture cuts off its top and bottom. The scenery of the
+ * holiday pictures is at the bottom, so more of the cut comes off the sky.
+ */
+const HOLIDAY_PICTURE = /(^|\/)picture-holiday\.jpg$/;
+
+function defaultPosition(image: string): string {
+    return HOLIDAY_PICTURE.test(image) ? '50% 80%' : 'center';
+}
+
 function applyBackgroundSlot(
     root: HTMLElement,
     slotName: string,
@@ -96,7 +106,7 @@ function applyBackgroundSlot(
     // transparent overlay (image shows through unchanged).
     const tint = slot.tint ?? 'transparent';
     setVar(root, `${prefix}-image-tint`, tint);
-    setVar(root, `${prefix}-image-position`, slot.position ?? 'center');
+    setVar(root, `${prefix}-image-position`, slot.position ?? defaultPosition(slot.image));
     setVar(root, `${prefix}-image-size`, slot.size ?? 'cover');
     setVar(root, `${prefix}-image-blend`, slot.blendMode ?? 'normal');
 
