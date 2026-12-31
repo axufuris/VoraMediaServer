@@ -37,7 +37,7 @@ export default function ScanningPage() {
         <div data-vora-page="">
             <PageHeader title="Scanning & Analysis" description={DESCRIPTIONS[active]} tabs={tabs} />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
                 {!settings ? <div className="vora-skeleton h-32" /> : (
                     <ServerSettingsFormFrame form={{ settings, ...form }}>
                         {active === 'scans' && <ScanningSettings settings={settings} patch={form.patch} serverId={serverId} showModal={showModal} scanners={scanners} />}

@@ -70,7 +70,7 @@ export default function DvrPage() {
                 description="Where recordings go, how long they are kept, and what happens when two overlap."
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
                 <FeatureToggle
                     featureKey="dvr"
                     label="Enable DVR"

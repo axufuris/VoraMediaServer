@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import { adminNotificationService, type AdminNotificationVM, type AdminAlertEvent } from '../../api/System/adminNotificationService';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
@@ -132,7 +133,7 @@ export default function AdminNotificationBell() {
                 </IconButton>
 
                 {isOpen && (
-                    <div className="absolute right-0 top-full mt-1 w-[380px] max-w-[90vw] vora-card shadow-[var(--vora-shadow-lg)] z-50 overflow-hidden max-md:fixed max-md:inset-x-2 max-md:top-14 max-md:w-auto max-md:max-w-none">
+                    <div className="absolute right-0 top-full mt-1 w-[380px] max-w-[90vw] vora-panel rounded-[var(--vora-shape-panel)] z-50 overflow-hidden max-md:fixed max-md:inset-x-2 max-md:top-14 max-md:w-auto max-md:max-w-none">
                         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--vora-border-subtle)]">
                             <h3 className="text-sm font-semibold text-[var(--vora-text-primary)]">Notifications</h3>
                             {items.some(n => !n.isRead) && (
@@ -166,24 +167,28 @@ export default function AdminNotificationBell() {
                 )}
             </div>
 
-            <div className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2 pointer-events-none max-md:bottom-4 max-md:left-4 max-md:right-4">
-                {toasts.map((t, i) => {
-                    const cls = severityClasses(t.severity);
-                    return (
-                        <div
-                            key={`${t.timestamp}-${i}`}
-                            className={`pointer-events-auto vora-card border-l-4 ${cls.bar} shadow-[var(--vora-shadow-lg)] p-4 max-w-sm flex items-start gap-3`}
-                        >
-                            <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${cls.dot}`}></span>
-                            <div className="flex-1 min-w-0">
-                                <div className={`text-sm font-semibold ${cls.text}`}>{t.title}</div>
-                                <div className="text-xs text-[var(--vora-text-secondary)] mt-0.5">{t.message}</div>
+            {/* A blurred top bar would hold them, so they live in the page itself. */}
+            {toasts.length > 0 && createPortal(
+                <div className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2 pointer-events-none max-md:bottom-4 max-md:left-4 max-md:right-4">
+                    {toasts.map((t, i) => {
+                        const cls = severityClasses(t.severity);
+                        return (
+                            <div
+                                key={`${t.timestamp}-${i}`}
+                                className={`pointer-events-auto vora-card border-l-4 ${cls.bar} shadow-[var(--vora-shadow-lg)] p-4 max-w-sm flex items-start gap-3`}
+                            >
+                                <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${cls.dot}`}></span>
+                                <div className="flex-1 min-w-0">
+                                    <div className={`text-sm font-semibold ${cls.text}`}>{t.title}</div>
+                                    <div className="text-xs text-[var(--vora-text-secondary)] mt-0.5">{t.message}</div>
+                                </div>
+                                <CloseButton onClick={() => dismissToast(i)} />
                             </div>
-                            <CloseButton onClick={() => dismissToast(i)} />
-                        </div>
-                    );
-                })}
-            </div>
+                        );
+                    })}
+                </div>,
+                document.querySelector('[data-vora-admin]') ?? document.body,
+            )}
         </>
     );
 }

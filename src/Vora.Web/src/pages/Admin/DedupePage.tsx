@@ -67,7 +67,7 @@ export default function DedupePage() {
                 tabs={{ title: 'Duplicates', tabs: DEDUPE_TABS, active: activeTab, onChange: key => setActiveTab(DEDUPE_TABS.find(tab => tab.key === key)?.key ?? 'duplicates') }}
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-6">
+            <div className="px-8 max-md:px-4 pb-10 max-w-7xl pt-6">
                 {activeTab === 'duplicates' && <DuplicatesTab dialog={dialog} serverId={serverId} />}
                 {activeTab === 'rules' && <RulesTab dialog={dialog} serverId={serverId} />}
                 {activeTab === 'ignored' && <IgnoredTab dialog={dialog} serverId={serverId} />}

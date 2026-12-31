@@ -144,7 +144,7 @@ export default function SignInProvidersPage() {
         return (
             <div data-vora-page="">
                 <PageHeader title="Sign-in providers" description="Let people sign in with your own identity provider." />
-                <div className="mx-auto max-w-6xl p-8 max-md:p-4"><div className="vora-skeleton h-32" /></div>
+                <div className="max-w-6xl p-8 max-md:p-4"><div className="vora-skeleton h-32" /></div>
             </div>
         );
     }
@@ -156,7 +156,7 @@ export default function SignInProvidersPage() {
                 description="Let people sign in with an identity provider or a directory you run or trust, such as Authentik, Keycloak, Google, Microsoft, Active Directory or LLDAP. Accounts, profiles and permissions stay in Vora."
             />
 
-            <div className="mx-auto max-w-6xl space-y-8 p-8 max-md:p-4">
+            <div className="max-w-6xl space-y-8 p-8 max-md:p-4">
                 {loadError && (
                     <div role="alert" className="rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
                         {loadError}

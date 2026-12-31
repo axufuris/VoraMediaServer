@@ -142,7 +142,7 @@ export default function RequestsPage() {
                 description="What people asked for, and how far each one has got in Radarr and Sonarr."
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-6">
+            <div className="px-8 max-md:px-4 pb-10 max-w-7xl pt-6">
                 <Tabs tabs={typeTabs} active={activeType} onChange={setActiveType} className="mb-5" />
 
                 <div className="flex gap-2 mb-6 max-md:flex-wrap">

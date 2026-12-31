@@ -336,7 +336,7 @@ export default function HistoryPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 max-w-[1600px] mx-auto space-y-4">
+            <div className="p-8 max-md:p-4 max-w-[1600px] space-y-4">
                 <div className="vora-card p-4 flex flex-wrap items-center gap-3">
                     <SelectField
                         aria-label="Profile"

@@ -329,7 +329,7 @@ export default function DashboardPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 space-y-8 max-w-[1400px] mx-auto">
+            <div className="p-8 max-md:p-4 space-y-8 max-w-[1400px]">
                 <SetupGuideBanner serverId={serverId} />
                 {/* Hero stat row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-3">

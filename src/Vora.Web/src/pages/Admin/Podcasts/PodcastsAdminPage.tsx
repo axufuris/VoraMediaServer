@@ -128,7 +128,7 @@ export default function PodcastsAdminPage() {
                 description="The podcasts everyone on this server can follow."
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
                 <FeatureToggle
                     featureKey="podcasts"
                     label="Enable Podcasts"

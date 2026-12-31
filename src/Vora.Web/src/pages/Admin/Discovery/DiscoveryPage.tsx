@@ -76,7 +76,7 @@ export default function DiscoveryPage() {
                 description="What people see on the Discover page, where they find new things to watch and ask for."
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
                 <FeatureToggle
                     featureKey="discover"
                     label="Enable Discover"
