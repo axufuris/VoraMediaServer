@@ -52,6 +52,8 @@ public static class TemplateStyle
                 ["columns"] = Setting.WholeNumber(device.Value.Min, device.Value.Max),
             }))),
         },
+        ["cast"] = Pictures(),
+        ["extras"] = Pictures(),
         ["navigation"] = new(StringComparer.Ordinal)
         {
             ["placement"] = Setting.Choice("attached", "floating"),
@@ -100,6 +102,15 @@ public static class TemplateStyle
             ["picture"] = Setting.Choice(LogoPictures),
             ["color"] = Setting.Color,
         },
+    };
+
+    private static Dictionary<string, Setting> Pictures() => new(StringComparer.Ordinal)
+    {
+        ["pictureSize"] = Setting.Choice(PosterSizes),
+        ["devices"] = Setting.Group(GridColumns.Keys.ToDictionary(device => device, _ => Setting.Group(new()
+        {
+            ["pictureSize"] = Setting.Choice(PosterSizes),
+        }))),
     };
 
     private static readonly Setting Root = Setting.Group(Groups.ToDictionary(group => group.Key, group => Setting.Group(group.Value)));

@@ -23,6 +23,8 @@ const PAGES: Record<TemplateDevice, Pages> = {
     phone: TOUCH_PAGES,
 };
 
+const HANDHELD_PICTURES = { '--vora-person-w-sm': '104px', '--vora-video-w': '240px' };
+
 // The apps' own card and text sizes. The web's come from the width of the window, as a phone's do.
 const SIZES: Partial<Record<TemplateDevice, Record<string, string>>> = {
     tv: {
@@ -32,8 +34,11 @@ const SIZES: Partial<Record<TemplateDevice, Record<string, string>>> = {
         '--vora-card-title-size': '12px',
         '--vora-card-caption-size': '10px',
         '--vora-row-gutter': '36px',
+        '--vora-person-w-sm': '78px',
+        '--vora-video-w': '240px',
     },
-    tablet: { '--vora-card-w-md': '132px', '--vora-card-min-w': '110px', '--vora-card-gap': '12px', '--vora-row-gutter': '24px' },
+    tablet: { '--vora-card-w-md': '132px', '--vora-card-min-w': '110px', '--vora-card-gap': '12px', '--vora-row-gutter': '24px', ...HANDHELD_PICTURES },
+    phone: HANDHELD_PICTURES,
 };
 
 const NO_STYLE: TemplateStyle = {};

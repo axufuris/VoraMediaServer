@@ -28,6 +28,15 @@ describe('applyStyle', () => {
         expect(read('grid-columns-phone')).toBe('');
     });
 
+    it('sizes cast and Extras pictures apart from the posters', () => {
+        applyStyle(root, {
+            rows: { posterSize: 'large' },
+            cast: { pictureSize: 'small', devices: { phone: { pictureSize: 'large' } } },
+        });
+
+        expect([read('cast-scale-wide'), read('cast-scale-phone'), read('extras-scale-wide')]).toEqual(['0.8', '1.25', '']);
+    });
+
     it('marks a glass template and leaves a solid one alone', () => {
         applyStyle(root, { surfaces: { look: 'tinted' } });
         expect(root.getAttribute('data-vora-look')).toBe('tinted');

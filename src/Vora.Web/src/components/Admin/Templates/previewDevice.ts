@@ -12,11 +12,13 @@ export function pageHasMenu(page: PreviewPage, device: TemplateDevice): boolean 
 /** The preview is the web page, so another device's own sizes stand in for the web ones. Only a TV follows the menu settings. */
 export function asSeenOn(manifest: ThemeManifest, device: TemplateDevice): ThemeManifest {
     if (device === 'web') return manifest;
-    const { rows, grids, navigation } = manifest.style ?? {};
+    const { rows, grids, cast, extras, navigation } = manifest.style ?? {};
     const style: TemplateStyle = {
         ...manifest.style,
         navigation: device === 'tv' ? navigation : undefined,
         rows: { ...rows, devices: { ...rows?.devices, web: rows?.devices?.[device] } },
+        cast: { ...cast, devices: { ...cast?.devices, web: cast?.devices?.[device] } },
+        extras: { ...extras, devices: { ...extras?.devices, web: extras?.devices?.[device] } },
         grids: { ...grids, devices: { ...grids?.devices, web: grids?.devices?.[device] } },
     };
     return { ...manifest, style };

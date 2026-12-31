@@ -1,4 +1,4 @@
-import type { ControlColors, PosterSize, TemplateStyle } from './types';
+import type { ControlColors, PictureSettings, PosterSize, TemplateStyle } from './types';
 
 const POSTER_SCALE: Record<PosterSize, string> = { small: '0.8', medium: '1', large: '1.25' };
 
@@ -42,8 +42,13 @@ const scale = (size: PosterSize | undefined) => (size === undefined ? undefined 
  * Writes a template's `style` block as CSS variables and marks. A setting the
  * template leaves out is removed, so tokens.css falls back to the normal look.
  */
+function applyPictureSize(root: HTMLElement, name: string, pictures: PictureSettings | undefined) {
+    set(root, `${name}-scale-wide`, scale(pictures?.devices?.web?.pictureSize ?? pictures?.pictureSize));
+    set(root, `${name}-scale-phone`, scale(pictures?.devices?.phone?.pictureSize ?? pictures?.pictureSize));
+}
+
 export function applyStyle(root: HTMLElement, style: TemplateStyle | undefined): void {
-    const { buttons, tabs, cards, rows, grids, navigation, surfaces, fields, sidebar, topBar, page } = style ?? {};
+    const { buttons, tabs, cards, rows, grids, cast, extras, navigation, surfaces, fields, sidebar, topBar, page } = style ?? {};
 
     set(root, 'shape-button', buttonShape(buttons));
     applyControlColors(root, 'button', buttons);
@@ -65,6 +70,9 @@ export function applyStyle(root: HTMLElement, style: TemplateStyle | undefined):
     set(root, 'grid-scale-phone', scale(grids?.devices?.phone?.posterSize ?? grids?.posterSize));
     set(root, 'grid-columns-wide', columns(grids?.devices?.web?.columns));
     set(root, 'grid-columns-phone', columns(grids?.devices?.phone?.columns));
+
+    applyPictureSize(root, 'cast', cast);
+    applyPictureSize(root, 'extras', extras);
 
     set(root, 'shape-field', px(fields?.radius));
     set(root, 'field-fill', fields?.fill);

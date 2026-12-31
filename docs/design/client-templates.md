@@ -133,6 +133,8 @@ Shapes, sizes, navigation and glass, as plain choices, colours and whole pixels.
 | `rows.devices.<device>.posterSize` | overrides `rows.posterSize` on `phone`, `tablet`, `tv` or `web` |
 | `grids.posterSize`, `grids.devices.<device>.posterSize` | as for rows |
 | `grids.devices.<device>.columns` | posters across: phone 2 to 5, tablet 3 to 8, TV 3 to 10, web 3 to 12 |
+| `cast.pictureSize`, `cast.devices.<device>.pictureSize` | `small`, `medium`, `large`: the people in a Cast & Crew row. They don't follow `rows.posterSize` |
+| `extras.pictureSize`, `extras.devices.<device>.pictureSize` | the same for the videos in an Extras row |
 | `navigation.placement` | `attached` (default), `floating` |
 | `navigation.size` | `full`, `icons` |
 | `navigation.autoHide` | `true` hides the menu until it is used |

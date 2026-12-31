@@ -10,7 +10,7 @@ import { TabStrip } from '../../Client/Primitives/Tabs';
 import { CornerChip } from '../../Client/Primitives/WatchedBadge';
 import SeasonPills from '../../Media/SeasonPills';
 import { PREVIEW_EPISODES } from './previewArt';
-import { AppRow, LibraryGrid, LibraryStrip, LibraryTools, RowCard, SeasonCard } from './previewParts';
+import { AppRow, CastAndExtras, LibraryGrid, LibraryStrip, LibraryTools, RowCard, SeasonCard } from './previewParts';
 import { CONTINUE_WATCHING, GENRES, HOME_TABS, LIBRARY_TABS, MOVIE, MOVIE_OVERVIEW, OTHER_MOVIES, SEASONS, SHOW, SHOW_OVERVIEW, nothing } from './previewSamples';
 
 // Every size here is the TV app's own, on its page of 960 by 540. Its tabs and
@@ -115,7 +115,7 @@ function TvDetail({ backdropUrl, pills, title, subtitle, facts, rating, playLabe
                 <p className="m-0 mt-3 line-clamp-2 max-w-[590px] text-[13px]" style={{ color: 'var(--vora-text-secondary)' }}>{overview}</p>
                 <div className="absolute bottom-3 right-11 flex gap-2"><HeroChip tone="accent">4K</HeroChip><HeroChip>English 5.1</HeroChip></div>
             </div>
-            <div className="relative [--vora-row-gutter:56px]">{children}</div>
+            <div className="relative space-y-4 [--vora-row-gutter:56px]">{children}</div>
         </div>
     );
 }
@@ -123,6 +123,7 @@ function TvDetail({ backdropUrl, pills, title, subtitle, facts, rating, playLabe
 export function TvTitlePage() {
     return (
         <TvDetail backdropUrl={MOVIE.backdropUrl} title={MOVIE.title} facts={`${MOVIE.year}  ·  1h 52m  ·  ${GENRES}`} rating="PG-13" playLabel="Play" overview={MOVIE_OVERVIEW}>
+            <CastAndExtras Row={AppRow} />
             <AppRow title="More like this">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</AppRow>
         </TvDetail>
     );

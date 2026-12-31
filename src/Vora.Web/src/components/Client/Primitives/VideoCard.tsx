@@ -23,7 +23,7 @@ export default function VideoCard({ title, imageUrl, label, caption, youTube = f
             type="button"
             onClick={onClick}
             className="group flex cursor-pointer flex-col text-left"
-            style={{ width: 'var(--vora-video-w)', background: 'transparent', border: 'none', padding: 0 }}
+            style={{ width: 'calc(var(--vora-video-w) * var(--vora-extras-scale))', background: 'transparent', border: 'none', padding: 0 }}
         >
             <div
                 className="relative w-full overflow-hidden border border-[var(--vora-border-subtle)] transition-colors group-hover:border-[var(--vora-accent-500)]"
@@ -52,7 +52,7 @@ export default function VideoCard({ title, imageUrl, label, caption, youTube = f
                 )}
                 <div className="absolute inset-0 flex items-center justify-center">
                     <div
-                        className="flex h-14 w-14 items-center justify-center rounded-full pl-1 backdrop-blur-sm transition-all group-hover:scale-110"
+                        className="flex h-[calc(3.5rem*min(1,var(--vora-extras-scale)))] w-[calc(3.5rem*min(1,var(--vora-extras-scale)))] items-center justify-center rounded-full pl-1 backdrop-blur-sm transition-all group-hover:scale-110"
                         style={{
                             background: 'color-mix(in srgb, var(--vora-text-primary) 92%, transparent)',
                             color: 'var(--vora-text-inverse)',

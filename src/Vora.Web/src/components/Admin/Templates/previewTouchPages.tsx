@@ -10,7 +10,7 @@ import MediaCard from '../../Client/Primitives/MediaCard';
 import { TabStrip } from '../../Client/Primitives/Tabs';
 import SeasonPills from '../../Media/SeasonPills';
 import { PREVIEW_EPISODES } from './previewArt';
-import { AppRow, LibraryGrid, LibraryStrip, LibraryTools, RowCard, SeasonCard } from './previewParts';
+import { AppRow, CastAndExtras, LibraryGrid, LibraryStrip, LibraryTools, RowCard, SeasonCard } from './previewParts';
 import { CONTINUE_WATCHING, GENRES, HOME_TABS, LIBRARY_TABS, MOVIE, MOVIE_OVERVIEW, OTHER_MOVIES, SEASONS, SHOW, SHOW_OVERVIEW, nothing } from './previewSamples';
 
 // Over a template's picture the apps also fade the artwork's top and right edges.
@@ -122,7 +122,7 @@ function TouchDetail({ backdropUrl, pills, title, facts, rating, hasFileFacts = 
                 <h2 className="m-0 mt-5 text-base font-semibold">Overview</h2>
                 <p className="m-0 mt-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>{overview}</p>
             </div>
-            <div className="mt-6">{children}</div>
+            <div className="mt-6 space-y-5">{children}</div>
         </div>
     );
 }
@@ -130,6 +130,7 @@ function TouchDetail({ backdropUrl, pills, title, facts, rating, hasFileFacts = 
 export function TouchTitlePage() {
     return (
         <TouchDetail backdropUrl={MOVIE.backdropUrl} title={MOVIE.title} facts={`${MOVIE.year} · 1h 52m · ${GENRES}`} rating="PG-13" hasFileFacts playLabel="Play" overview={MOVIE_OVERVIEW}>
+            <CastAndExtras Row={AppRow} />
             <AppRow title="More like this">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</AppRow>
         </TouchDetail>
     );
