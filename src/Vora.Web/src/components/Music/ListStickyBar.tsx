@@ -12,7 +12,7 @@ export default function ListStickyBar({ visible, title, children }: ListStickyBa
             {visible && (
                 <div
                     data-music-list-bar=""
-                    className="flex items-center gap-3 border-b border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] py-2 shadow-[var(--vora-shadow-md)]"
+                    className="vora-float flex items-center gap-3 rounded-xl px-3 py-2"
                 >
                     {children}
                     <span className="min-w-0 truncate text-sm font-semibold text-[var(--vora-text-primary)]">{title}</span>

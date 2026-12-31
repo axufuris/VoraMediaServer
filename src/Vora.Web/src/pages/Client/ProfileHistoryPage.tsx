@@ -87,7 +87,7 @@ export default function ProfileHistoryPage() {
     const totalPages = Math.ceil(totalItems / pageSize) || 1;
 
     return (
-        <div className="p-8 pt-24 max-md:p-4 max-md:pt-6 bg-[var(--vora-bg-sunken)] min-h-full text-[var(--vora-text-secondary)] font-sans">
+        <div className="p-8 pt-12 max-md:p-4 max-md:pt-6 min-h-full text-[var(--vora-text-secondary)] font-sans">
             <h1 className="text-3xl max-md:text-2xl font-bold text-[var(--vora-text-primary)] mb-8 max-md:mb-5 border-b border-[var(--vora-border-subtle)] pb-4">Play History</h1>
 
             {isServerAdmin && userAccount?.profiles && (

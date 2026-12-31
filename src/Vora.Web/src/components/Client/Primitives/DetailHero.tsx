@@ -312,7 +312,7 @@ export default function DetailHero({
             </div>
 
             {backdropControls && (
-                <div data-testid="hero-backdrop-controls" className="absolute right-12 top-6 z-20 flex gap-2 max-md:right-4 max-md:top-4">
+                <div data-testid="hero-backdrop-controls" className="absolute right-12 top-[calc(var(--vora-bar-room,0px)+1.5rem)] z-20 flex gap-2 max-md:right-4 max-md:top-[calc(var(--vora-bar-room,0px)+1rem)]">
                     {backdropControls}
                 </div>
             )}

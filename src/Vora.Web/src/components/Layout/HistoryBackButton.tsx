@@ -30,7 +30,7 @@ export default function HistoryBackButton({ homePath }: HistoryBackButtonProps) 
             onClick={goBack}
             aria-label="Back"
             title="Back"
-            className="h-10 w-10 shrink-0 text-[var(--vora-text-secondary)] md:mr-4"
+            className="vora-float pointer-events-auto h-10 w-10 shrink-0 text-[var(--vora-text-secondary)] md:mr-4"
         >
             <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />

@@ -329,7 +329,7 @@ function LibraryHero({ library, totalItems, totalCollections, samplePosters, act
             {/* Backdrop and gradient layers are wrapped in their own overflow-hidden box so
                 the actions dropdown can escape the header bounds without being clipped. */}
             <div
-                className="absolute inset-0 overflow-hidden bg-[var(--vora-bg-canvas)]"
+                className="vora-behind-bar absolute inset-x-0 bottom-0 overflow-hidden bg-[var(--vora-bg-canvas)]"
                 style={{ WebkitMaskImage: HERO_EDGE, maskImage: HERO_EDGE }}
             >
                 <div className="absolute inset-0 flex">

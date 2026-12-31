@@ -33,6 +33,10 @@ interface MainLayoutSidebarProps {
 const COMING_OUT = 'md:[transition:transform_300ms,translate_300ms]';
 const GOING_BACK = 'md:invisible md:-translate-x-[calc(100%+24px)] md:[transition:transform_300ms,translate_300ms,visibility_0s_300ms]';
 
+// Over the search and the profile button from the first moment, and until it is folded again.
+const OVER_THE_BAR = 'md:z-[101] md:[transition:width_300ms]';
+const BACK_UNDER_THE_BAR = 'md:z-20 md:[transition:width_300ms,z-index_0s_300ms]';
+
 const navItemStyle = (isActive: boolean): React.CSSProperties => ({
     background: isActive ? 'var(--vora-accent-soft)' : undefined,
     color: isActive ? 'var(--vora-accent-text)' : 'var(--vora-text-muted)',
@@ -406,7 +410,7 @@ export default function MainLayoutSidebar({
         <div
             ref={slotRef}
             className={foldsAway
-                ? `vora-nav-slot shrink-0 transition-all duration-300 max-md:contents md:relative ${peeking ? 'md:z-[101]' : 'md:z-20'} ${rail ? 'md:w-[4.5rem]' : 'md:w-64'}`
+                ? `vora-nav-slot shrink-0 max-md:contents md:relative ${peeking ? OVER_THE_BAR : BACK_UNDER_THE_BAR} ${rail ? 'md:w-[4.5rem]' : 'md:w-64'}`
                 : 'contents'}
             {...peekHandlers}
         >

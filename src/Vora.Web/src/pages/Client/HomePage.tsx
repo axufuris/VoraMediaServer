@@ -241,12 +241,12 @@ export default function HomePage() {
 
     const tabBar = (
         <div className="px-8 max-md:px-4 pt-4">
-            {effectiveTab === 'overview' && <HolidayBanner className="mb-3 md:hidden" />}
+            {effectiveTab === 'overview' && <HolidayBanner className="mb-3 md:w-fit lg:hidden" />}
             <Tabs<HomeTab>
                 tabs={tabDefinitions}
                 active={effectiveTab}
                 onChange={handleTabChange}
-                actions={effectiveTab === 'overview' ? <><HolidayBanner className="max-md:hidden" />{customizeAction}</> : undefined}
+                actions={effectiveTab === 'overview' ? customizeAction : undefined}
             />
         </div>
     );

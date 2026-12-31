@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import type { MusicSource } from '../api/Music/musicService';
 import { usePlayer } from '../contexts/usePlayer';
 import { prefersReducedMotion } from '../utils/reducedMotion';
+import { topOfView } from '../utils/topOfView';
 
 export interface NowPlaying {
     trackId: string | null;
@@ -31,7 +32,7 @@ function isComfortablyVisible(element: HTMLElement): boolean {
     const row = element.getBoundingClientRect();
     const bar = element.closest('[data-music-list]')?.querySelector('[data-music-list-bar]');
     const scroller = element.closest('main');
-    const top = Math.max(bar ? bar.getBoundingClientRect().bottom : 0, scroller ? scroller.getBoundingClientRect().top : 0);
+    const top = Math.max(bar ? bar.getBoundingClientRect().bottom : 0, scroller ? topOfView(scroller) : 0);
     return row.top >= top && row.bottom <= window.innerHeight * PLAYER_BAR_ALLOWANCE;
 }
 

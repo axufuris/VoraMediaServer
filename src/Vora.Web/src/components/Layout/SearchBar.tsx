@@ -130,10 +130,10 @@ export default function SearchBar() {
     };
 
     return (
-        <div className="relative w-full max-w-xl" ref={dropdownRef}>
+        <div className="pointer-events-auto relative w-full max-w-xl" ref={dropdownRef}>
             <div className="relative flex items-center">
                 <svg
-                    className="absolute left-3 h-5 w-5"
+                    className="absolute left-3 z-10 h-5 w-5"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -143,10 +143,8 @@ export default function SearchBar() {
                 </svg>
                 <input
                     type="text"
-                    className="w-full rounded-full py-2 pl-10 pr-10 transition-all focus:outline-none"
+                    className="vora-float w-full rounded-full py-2 pl-10 pr-10 transition-[border-color,box-shadow] focus:outline-none"
                     style={{
-                        background: 'var(--vora-bg-surface)',
-                        border: '1px solid var(--vora-border-subtle)',
                         color: 'var(--vora-text-primary)',
                     }}
                     placeholder={liveTvOn ? 'Search movies, shows, actors, channels...' : 'Search movies, shows, actors...'}
@@ -158,8 +156,8 @@ export default function SearchBar() {
                         if (query.trim().length >= 3) setIsOpen(true);
                     }}
                     onBlur={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--vora-border-subtle)';
-                        e.currentTarget.style.boxShadow = 'none';
+                        e.currentTarget.style.borderColor = '';
+                        e.currentTarget.style.boxShadow = '';
                     }}
                 />
                 {query && (

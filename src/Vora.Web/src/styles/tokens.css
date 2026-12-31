@@ -406,6 +406,34 @@
     [data-vora-nav="floating"] .vora-under-nav:not([data-nav-hides]) { --vora-nav-strip: calc(var(--vora-nav-width) + 12px); }
 }
 
+/* The search and the profile button float over the page, which scrolls on
+   behind them to the top of the window. */
+.vora-floating-bar + main {
+    --vora-bar-room: 4rem;
+    margin-top: calc(-1 * var(--vora-bar-room));
+    padding-top: var(--vora-bar-room);
+    scroll-padding-top: var(--vora-bar-room);
+}
+
+/* The top of a title's page, and artwork at the top of any other page, start at
+   the top of the window. */
+[data-vora-title-page] {
+    margin-top: calc(-1 * var(--vora-bar-room, 0px));
+    padding-top: var(--vora-bar-room, 0px);
+}
+
+.vora-behind-bar { top: calc(-1 * var(--vora-bar-room, 0px)); }
+
+.vora-float {
+    background: var(--vora-bg-surface);
+    border: 1px solid var(--vora-border-strong);
+    box-shadow: var(--vora-shadow-md);
+}
+
+.vora-float.vora-icon-button:not(:disabled):is(:hover, :focus-visible) {
+    background: linear-gradient(var(--vora-accent-soft), var(--vora-accent-soft)), var(--vora-bg-surface);
+}
+
 /* A row of cards that scrolls on left, under the menu, to the edge of the
    screen. The page cuts off whatever reaches further. --row-lead is the room
    the row keeps in front of its first card. */
@@ -1307,7 +1335,7 @@
     --vora-glass-danger: color-mix(in srgb, var(--vora-text-primary) 30%, var(--vora-danger-text));
 }
 
-[data-vora-look] :is(.vora-nav-frame, .vora-top-bar, .vora-panel, .vora-glass) {
+[data-vora-look] :is(.vora-nav-frame, .vora-top-bar, .vora-panel, .vora-glass, .vora-float) {
     --vora-text-secondary: var(--vora-glass-text);
     --vora-text-muted: var(--vora-glass-text);
     --vora-danger-text: var(--vora-glass-danger);

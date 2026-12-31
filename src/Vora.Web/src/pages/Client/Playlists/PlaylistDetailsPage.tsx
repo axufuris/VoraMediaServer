@@ -485,7 +485,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
     return (
         <div className={host ? 'relative pb-16' : 'relative min-h-full pb-16'}>
 
-            <div className="absolute inset-x-0 top-0 z-0">
+            <div className={`absolute inset-x-0 z-0 ${host ? 'top-0' : 'vora-behind-bar'}`}>
                 <CinematicBackdrop src={selectedItem?.backgroundUrl} intensity="detail" parallax transitionKey={selectedItem?.id} />
             </div>
 

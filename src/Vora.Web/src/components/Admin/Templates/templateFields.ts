@@ -279,7 +279,7 @@ export const FIELD_SECTIONS: FieldSection[] = [
                 fields: [
                     {
                         kind: 'text', path: 'style.banner.message', label: 'Message', maxLength: 40, placeholder: 'None',
-                        info: 'A short line at the top of Home on every device, with the picture chosen for the logo beside it.',
+                        info: 'A short line on Home, with the picture chosen for the logo beside it. On the web it sits beside the profile button, or above the tabs in a narrow window. On other devices it is at the top of Home.',
                     },
                     { ...color('style.banner.fill', 'Fill', 'bgRaised'), shownWhen: hasGreeting },
                     { ...color('style.banner.text', 'Text', 'accentText'), shownWhen: hasGreeting },

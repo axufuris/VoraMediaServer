@@ -88,7 +88,7 @@ export default function ActorProfile({
 
     return (
         <div className="relative min-h-full pb-20">
-            <div className="absolute inset-x-0 top-0 z-0">
+            <div className="vora-behind-bar absolute inset-x-0 z-0">
                 <CinematicBackdrop src={profileImageUrl} intensity="detail" parallax transitionKey={name} />
             </div>
 
