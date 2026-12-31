@@ -21,6 +21,7 @@ import type { MusicResumePoint } from '../../../../hooks/useMusicResumePoint';
 import { useNowPlaying, useScrollToPlaying } from '../../../../hooks/useNowPlaying';
 import Button from '../../../../components/Client/Primitives/Button';
 import IconButton from '../../../../components/Client/Primitives/IconButton';
+import { thumbUrl } from '../../../../utils/thumbnails';
 
 interface MusicArtistViewProps {
     isLoading: boolean;
@@ -130,7 +131,7 @@ export default function MusicArtistView({
                         <div className="relative flex flex-col sm:flex-row items-stretch sm:items-end gap-4 p-5 sm:p-6 min-h-[13rem]">
                             {hasArtwork && (
                                 <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)]/80 overflow-hidden shrink-0 shadow-[var(--vora-shadow-lg)] self-start sm:self-end">
-                                    <img src={currentArtist.artworkUrl} alt={currentArtist.name} className="w-full h-full object-cover" />
+                                    <img src={thumbUrl(currentArtist.artworkUrl, 500)} alt={currentArtist.name} className="w-full h-full object-cover" />
                                 </div>
                             )}
                             <div className="flex-1 min-w-0 flex flex-col justify-end gap-3">
@@ -315,7 +316,7 @@ export default function MusicArtistView({
                                     >
                                         <div className="w-full aspect-square rounded-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] group-hover:border-[var(--vora-accent-500)] transition-all overflow-hidden mb-2">
                                             {a.artworkUrl
-                                                ? <img src={a.artworkUrl} alt="" className="w-full h-full object-cover" />
+                                                ? <img src={thumbUrl(a.artworkUrl, 360)} alt="" className="w-full h-full object-cover" />
                                                 : <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-disabled)]"><svg className="w-10 h-10" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /></svg></div>}
                                         </div>
                                         <div className="text-sm font-bold text-[var(--vora-text-primary)] truncate text-center" title={a.name}>{a.name}</div>
@@ -339,7 +340,7 @@ export default function MusicArtistView({
                                     >
                                         <div className="w-full aspect-square rounded-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] group-hover:border-[var(--vora-accent-500)] transition-all overflow-hidden mb-2">
                                             {a.artworkUrl
-                                                ? <img src={a.artworkUrl} alt="" className="w-full h-full object-cover" />
+                                                ? <img src={thumbUrl(a.artworkUrl, 360)} alt="" className="w-full h-full object-cover" />
                                                 : <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-disabled)]"><svg className="w-10 h-10" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /></svg></div>}
                                         </div>
                                         <div className="text-sm font-bold text-[var(--vora-text-primary)] truncate text-center" title={a.name}>{a.name}</div>

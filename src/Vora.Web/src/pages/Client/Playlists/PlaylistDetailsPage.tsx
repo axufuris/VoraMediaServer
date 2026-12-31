@@ -29,6 +29,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import { chipClass } from '../../../components/Client/Primitives/controlClasses';
 import { Modal } from '../../../components/Common/Modal';
 import { TextArea, TextField } from '../../../components/Client/Primitives/Field';
+import { thumbUrl } from '../../../utils/thumbnails';
 
 // Hosted inside the Music tab, a music playlist opens like a mix does: the tab
 // supplies the id and the way back (the Playlists or For You list it came from),
@@ -496,7 +497,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                     <div className="w-64 shrink-0 relative max-md:w-36">
                         <div className={`${selectedItem?.type === 'Track' ? 'aspect-square' : 'aspect-[2/3]'} rounded-lg overflow-hidden shadow-[var(--vora-shadow-overlay)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] relative`}>
                             {(selectedItem?.type === 'Track' ? selectedItem.albumArtworkUrl : selectedItem?.posterUrl) ? (
-                                <img src={selectedItem?.type === 'Track' ? selectedItem.albumArtworkUrl : selectedItem?.posterUrl} alt="" className="w-full h-full object-cover" />
+                                <img src={thumbUrl(selectedItem?.type === 'Track' ? selectedItem.albumArtworkUrl : selectedItem?.posterUrl, 500)} alt="" className="w-full h-full object-cover" />
                             ) : (
                                 <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-muted)]">{selectedItem?.type === 'Track' ? <svg className="w-16 h-16" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" /></svg> : 'No Image'}</div>
                             )}
@@ -609,12 +610,12 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                                 {item.type === 'Track' ? (
                                     <div className="w-16 h-16 shrink-0 bg-[var(--vora-bg-sunken)] rounded overflow-hidden relative">
                                         {item.albumArtworkUrl
-                                            ? <img src={item.albumArtworkUrl} className="w-full h-full object-cover" />
+                                            ? <img src={thumbUrl(item.albumArtworkUrl, 200)} loading="lazy" className="w-full h-full object-cover" />
                                             : <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-muted)]"><svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" /></svg></div>}
                                     </div>
                                 ) : (
                                     <div className="w-16 h-24 shrink-0 bg-[var(--vora-bg-sunken)] rounded overflow-hidden relative max-md:w-12 max-md:h-[4.5rem]">
-                                        {item.posterUrl ? <img src={item.posterUrl} className="w-full h-full object-cover" /> : null}
+                                        {item.posterUrl ? <img src={thumbUrl(item.posterUrl, 200)} loading="lazy" className="w-full h-full object-cover" /> : null}
                                         {item.isPlayed && (
                                             <div className="absolute top-1 right-1 bg-[color-mix(in_srgb,var(--vora-bg-canvas)_60%,transparent)] rounded-full p-0.5">
                                                 <svg className="w-3 h-3 text-[var(--vora-text-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>

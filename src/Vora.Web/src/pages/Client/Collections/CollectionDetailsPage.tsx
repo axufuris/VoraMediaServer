@@ -17,6 +17,7 @@ import { mediaMenuTarget } from '../../../components/Media/ItemMenu/mediaItemMen
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField } from '../../../components/Client/Primitives/Field';
+import { thumbUrl } from '../../../utils/thumbnails';
 
 const SORT_LABELS: Record<CollectionSortOrder, string> = {
     Chronological: 'Chronological (Timeline)',
@@ -218,7 +219,7 @@ export default function CollectionDetailsPage() {
                     <div className="w-64 shrink-0 max-md:w-36">
                         <div className="aspect-[2/3] rounded-lg overflow-hidden shadow-[var(--vora-shadow-overlay)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)]">
                             {collection.posterUrl ? (
-                                <img src={collection.posterUrl} alt={collection.title} className="w-full h-full object-cover" />
+                                <img src={thumbUrl(collection.posterUrl, 500)} alt={collection.title} className="w-full h-full object-cover" />
                             ) : (
                                 <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-muted)]">No Image</div>
                             )}

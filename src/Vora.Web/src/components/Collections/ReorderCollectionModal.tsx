@@ -9,6 +9,7 @@ import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/
 import Button from '../Client/Primitives/Button';
 import Chip from '../Client/Primitives/Chip';
 import { TextField } from '../Client/Primitives/Field';
+import { thumbUrl } from '../../utils/thumbnails';
 
 interface ReorderCollectionModalProps {
     isOpen: boolean;
@@ -140,7 +141,7 @@ export default function ReorderCollectionModal({
                             <div className="text-[var(--vora-text-muted)] font-bold w-6 text-center">{index + 1}</div>
 
                             <div className="w-10 h-14 bg-[var(--vora-bg-sunken)] rounded shrink-0 overflow-hidden">
-                                {item.posterUrl && <img src={item.posterUrl} alt="" className="w-full h-full object-cover" />}
+                                {item.posterUrl && <img src={thumbUrl(item.posterUrl, 200)} alt="" className="w-full h-full object-cover" />}
                             </div>
 
                             <div className="flex-1 min-w-0">

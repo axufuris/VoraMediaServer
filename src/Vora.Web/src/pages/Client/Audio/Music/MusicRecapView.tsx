@@ -1,6 +1,7 @@
 import { type YearRecapVM } from '../../../../api/Music/musicService';
 import { type MusicNavState } from './musicNavState';
 import Chip from '../../../../components/Client/Primitives/Chip';
+import { thumbUrl } from '../../../../utils/thumbnails';
 
 interface MusicRecapViewProps {
     isLoading: boolean;
@@ -72,7 +73,7 @@ export default function MusicRecapView({ isLoading, currentRecap, availableYears
                                     >
                                         <div className="w-full aspect-square rounded-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] group-hover:border-[var(--vora-accent-500)] transition-all overflow-hidden mb-2 relative">
                                             {a.artworkUrl
-                                                ? <img src={a.artworkUrl} alt="" className="w-full h-full object-cover" />
+                                                ? <img src={thumbUrl(a.artworkUrl, 360)} alt="" className="w-full h-full object-cover" />
                                                 : <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-disabled)]"><svg className="w-10 h-10" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /></svg></div>}
                                             <div className="absolute top-1 left-1 bg-[color-mix(in_srgb,var(--vora-accent-500)_90%,transparent)] text-[var(--vora-accent-contrast)] text-xs font-bold rounded px-1.5 py-0.5">#{idx + 1}</div>
                                         </div>
@@ -140,7 +141,7 @@ export default function MusicRecapView({ isLoading, currentRecap, availableYears
                                     >
                                         <div className="w-full aspect-square rounded-full bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] group-hover:border-[var(--vora-accent-500)] transition-all overflow-hidden mb-2">
                                             {a.artworkUrl
-                                                ? <img src={a.artworkUrl} alt="" className="w-full h-full object-cover" />
+                                                ? <img src={thumbUrl(a.artworkUrl, 360)} alt="" className="w-full h-full object-cover" />
                                                 : <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-disabled)]"><svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /></svg></div>}
                                         </div>
                                         <div className="text-xs font-bold text-[var(--vora-text-primary)] truncate text-center">{a.name}</div>
