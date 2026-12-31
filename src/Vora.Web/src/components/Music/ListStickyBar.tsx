@@ -8,7 +8,7 @@ interface ListStickyBarProps {
 
 export default function ListStickyBar({ visible, title, children }: ListStickyBarProps) {
     return (
-        <div className="sticky top-[var(--vora-bar-room,0px)] z-20 h-0">
+        <div className="sticky top-0 z-20 h-0">
             {visible && (
                 <div
                     data-music-list-bar=""
