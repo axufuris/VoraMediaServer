@@ -12,6 +12,9 @@ public interface IRequestProvider : IVoraPlugin
 {
     string[] SupportedMediaTypes { get; }
 
+    // The port the app listens on unless its owner changed it, filled in when an admin picks it. 0 for none.
+    int DefaultPort => 0;
+
     Task<IEnumerable<ProviderOptionDto>> GetQualityProfilesAsync(string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default);
     Task<IEnumerable<ProviderOptionDto>> GetRootFoldersAsync(string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default);
 

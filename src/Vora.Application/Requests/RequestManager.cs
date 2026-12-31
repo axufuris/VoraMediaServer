@@ -23,6 +23,7 @@ public interface IRequestManager
 
     Task<bool> ApproveRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default);
     Task<List<RequestServerVM>> GetAllServersAsync();
+    List<RequestProviderVM> GetProviders();
     Task<RequestServer> AddServerAsync(SaveRequestServerDto dto);
     Task UpdateServerAsync(Guid id, SaveRequestServerDto dto);
     Task DeleteServerAsync(Guid id);
@@ -241,6 +242,13 @@ public class RequestManager : IRequestManager
     }
 
     public async Task<List<RequestServerVM>> GetAllServersAsync() => await _requestRepo.GetAllServersAsync();
+
+    public List<RequestProviderVM> GetProviders() =>
+        _serviceProvider.GetServices<IVoraPlugin>()
+            .OfType<IRequestProvider>()
+            .Select(p => new RequestProviderVM { Id = p.Id, Name = p.Name, MediaTypes = p.SupportedMediaTypes, DefaultPort = p.DefaultPort })
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     public async Task<RequestServer> AddServerAsync(SaveRequestServerDto dto)
     {

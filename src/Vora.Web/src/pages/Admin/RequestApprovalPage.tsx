@@ -67,7 +67,7 @@ export default function RequestApprovalPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Approval Rules"
-                description="Decide which requests are sent to Radarr and Sonarr straight away and which wait for you."
+                description="Decide which requests are sent to your request servers straight away and which wait for you."
                 actions={settings && (
                     <>
                         <Button type="button" onClick={resetToDefaults} disabled={isDefault}>Reset to defaults</Button>

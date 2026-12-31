@@ -195,7 +195,7 @@ describe('SetupGuidePage', () => {
         renderGuide();
 
         expect(await screen.findByRole('heading', { name: 'Requests' })).toBeInTheDocument();
-        expect(screen.getByText(/you can connect them later under Requests → Radarr & Sonarr\./)).toBeInTheDocument();
+        expect(screen.getByText(/you can connect them later under Requests → Request Servers\./)).toBeInTheDocument();
         expect(screen.queryByText(/System Settings → Request Servers/)).not.toBeInTheDocument();
         expect(await screen.findByLabelText('Address', { selector: '#setup-radarr-host' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Skip this step' })).toBeInTheDocument();

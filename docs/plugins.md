@@ -47,9 +47,9 @@ When adding a **new** provider interface:
 
 `Vora.Api/Extensions/PluginSettingsAdapter.cs` adapts the application-layer `ISystemSettingsRepository` to the plugin-facing `IPluginSettingsProvider`, so plugins can read/write their own settings without knowing about EF Core.
 
-**Request providers** (`IRequestProvider`: Radarr, Sonarr) send a request with `SubmitRequestAsync` and answer `HasTitleAsync` (default `false`), whether the server already tracks a TMDB id: Radarr by `GET api/v3/movie?tmdbId=`, Sonarr by a `series/lookup` match with an `id` above 0. A title already there counts as sent, so a new request for it goes straight to `Processing` with that server assigned, and so does a `Pending` one when `RequestReconcileWorker` runs (two minutes after start-up, then hourly). A submit the server refuses because the title already exists (`MovieExistsValidator`, `SeriesExistsValidator`) also counts as sent.
+**Request providers** (`IRequestProvider`: Radarr, Sonarr) say which types they take (`SupportedMediaTypes`, which name the queue's tabs, see `docs/frontend-admin.md`) and the app's usual port (`DefaultPort`), send a request with `SubmitRequestAsync` and answer `HasTitleAsync` (default `false`), whether the server already tracks a TMDB id: Radarr by `GET api/v3/movie?tmdbId=`, Sonarr by a `series/lookup` match with an `id` above 0. A title already there counts as sent, so a new request for it goes straight to `Processing` with that server assigned, and so does a `Pending` one when `RequestReconcileWorker` runs (two minutes after start-up, then hourly). A submit the server refuses because the title already exists (`MovieExistsValidator`, `SeriesExistsValidator`) also counts as sent.
 
-`Vora.Application/Requests/RequestServerLookupAdapter.cs` implements `IRequestServerLookup` (declared in `Vora.Plugins.Interfaces`). Plugins that need to consume credentials owned by a different aggregate — most prominently the Radarr/Sonarr calendar providers — resolve `IRequestServerLookup` and ask for "calendar servers" by request-provider id (e.g. `radarr_requester`). This is how the calendar plugins share credentials with the Radarr & Sonarr tab of Requests (`/admin/requests/servers`); see the section on the `ProvidesReleaseCalendar` flag in `docs/database.md`.
+`Vora.Application/Requests/RequestServerLookupAdapter.cs` implements `IRequestServerLookup` (declared in `Vora.Plugins.Interfaces`). Plugins that need to consume credentials owned by a different aggregate — most prominently the Radarr/Sonarr calendar providers — resolve `IRequestServerLookup` and ask for "calendar servers" by request-provider id (e.g. `radarr_requester`). This is how the calendar plugins share credentials with the Request Servers tab of Requests (`/admin/requests/servers`); see the section on the `ProvidesReleaseCalendar` flag in `docs/database.md`.
 
 ## Seeding plugin settings from environment variables
 
@@ -85,7 +85,7 @@ A plugin declares its settings by returning `PluginSettingDefinitionDto`s from `
 Two plugin-level flags surface on `PluginVM` and drive admin UX:
 
 - **`RequiresConfiguration`** (computed, not authored) — true when any `Required` definition has an empty `DefaultValue` **and** no saved value yet (`PluginManager.RequiresConfiguration`). The admin list uses it to badge plugins that are installed but not yet usable.
-- **`ExternalConfigurationHint`** (`IVoraPlugin.ExternalConfigurationHint`, default `null`) — a short string for plugins whose credentials live elsewhere, so the settings form shows a pointer instead of empty fields. The Radarr/Sonarr **calendar** providers set this because their credentials come from the Radarr and Sonarr servers under Requests via `IRequestServerLookup` (see the `ProvidesReleaseCalendar` note in `docs/database.md`); they return no setting definitions of their own.
+- **`ExternalConfigurationHint`** (`IVoraPlugin.ExternalConfigurationHint`, default `null`) — a short string for plugins whose credentials live elsewhere, so the settings form shows a pointer instead of empty fields. The Radarr/Sonarr **calendar** providers set this because their credentials come from the request servers under Requests via `IRequestServerLookup` (see the `ProvidesReleaseCalendar` note in `docs/database.md`); they return no setting definitions of their own.
 
 **Connection test.** A plugin that can verify its credentials implements `IPluginConnectionTest.TestConnectionAsync(settings, ct)` and returns `PluginConnectionTestResult.Ok(msg)` / `.Fail(msg)` (exceptions are caught and reported as a failure, 15s timeout). `PluginManager` sets `SupportsConnectionTest = plugin is IPluginConnectionTest`; when true, the admin form renders a **Test connection** button that POSTs the current (unsaved) field values to `POST /api/settings/plugins/{pluginId}/test` (AdminOnly) and shows the ✓/✕ message inline. Test against a cheap, auth-only upstream endpoint — the built-in providers (TMDB, TVDB, OMDb, Fanart, MDbList, Last.fm, Genius, SerpApi) each probe a lightweight authenticated call.
 
@@ -104,7 +104,7 @@ Each plugin category has a canonical home:
 | `Artwork`, `Metadata`, `Ratings`, `FolderWatcher`, `LocalScanner`, `Chronology` | Libraries (TBD) |
 | `CollectionSync` | Collections (TBD) |
 | `OverlayEngine` | Poster Overlays (TBD) |
-| `Request` | Requests → Radarr & Sonarr (`/admin/requests/servers`) |
+| `Request` | Requests → Request Servers (`/admin/requests/servers`) |
 | `MediaWebhook` | Webhooks & API Keys → Incoming Webhooks (`/admin/external-connections`) |
 | `Lyrics`, `ListeningData`, `MusicMetadata` | Music (TBD) |
 

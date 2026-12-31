@@ -76,7 +76,7 @@ describe('SetupRequestServerCard', () => {
     it('points a server that is already set up to its page under Requests', () => {
         renderCard('sonarr', existingSonarr);
 
-        const link = screen.getByRole('link', { name: 'Requests → Radarr & Sonarr' });
+        const link = screen.getByRole('link', { name: 'Requests → Request Servers' });
         expect(link).toHaveAttribute('href', '/admin/requests/servers');
         expect(screen.queryByText(/System Settings/)).not.toBeInTheDocument();
     });
@@ -84,6 +84,6 @@ describe('SetupRequestServerCard', () => {
     it('keeps the server in that link on the multi-server form', () => {
         renderCard('sonarr', existingSonarr, vi.fn(), 's1');
 
-        expect(screen.getByRole('link', { name: 'Requests → Radarr & Sonarr' })).toHaveAttribute('href', '/admin/server/s1/requests/servers');
+        expect(screen.getByRole('link', { name: 'Requests → Request Servers' })).toHaveAttribute('href', '/admin/server/s1/requests/servers');
     });
 });

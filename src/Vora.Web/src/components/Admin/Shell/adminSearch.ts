@@ -28,7 +28,7 @@ const TAB_KEYWORDS: Record<string, string[]> = {
     'liveTv/dvr': ['recording', 'recordings', 'commercials', 'comskip'],
     'ai/usage': ['ai cost', 'tokens', 'stats'],
     'discover/calendar': ['upcoming', 'calendar'],
-    'requests/servers': ['external connections', 'request servers', 'arr'],
+    'requests/servers': ['external connections', 'radarr', 'sonarr', 'arr'],
     'settings/email': ['smtp', 'mail', 'gmail'],
     'settings/remote': ['port', 'upnp', 'reverse proxy', 'domain', 'https'],
     'settings/storage': ['disk space', 'clean up'],

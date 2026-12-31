@@ -1,16 +1,23 @@
 import { useEffect, useState, useCallback } from 'react';
-import { requestAdminService, type RequestServerVM, type ProviderOptionDto } from '../../../api/Discovery/requestAdminService';
+import { requestAdminService, type RequestProviderVM, type RequestServerVM, type ProviderOptionDto } from '../../../api/Discovery/requestAdminService';
 import { isAxiosError } from 'axios';
 import { useDialog } from '../../../dialogs';
 import EntityCard from '../Primitives/EntityCard';
 import HealthBadge from '../Primitives/HealthBadge';
 import EmptyState from '../Primitives/EmptyState';
 import { MINIMUM_AVAILABILITY_HINT, REQUEST_SERVER_INFO, SEARCH_ON_ADD_HINT } from './requestServerText';
+import { requestTypeLabel, requestTypesLabel, sameRequestType } from '../Requests/requestTypes';
 import FieldLabel from '../Primitives/FieldLabel';
 import WithInfo from '../Primitives/WithInfo';
 import Button from '../../Client/Primitives/Button';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
+
+// For a managed server too old to say which apps it can send requests to.
+const OLDER_SERVER_PROVIDERS: RequestProviderVM[] = [
+    { id: 'radarr_requester', name: 'Radarr', mediaTypes: ['Movie'], defaultPort: 7878 },
+    { id: 'sonarr_requester', name: 'Sonarr', mediaTypes: ['TvShow'], defaultPort: 8989 },
+];
 
 interface RequestServersTabProps {
     serverId?: string;
@@ -20,6 +27,7 @@ interface RequestServersTabProps {
 export default function RequestServersTab({ serverId, showModal }: RequestServersTabProps) {
     const dialog = useDialog();
     const [requestServers, setRequestServers] = useState<RequestServerVM[]>([]);
+    const [providers, setProviders] = useState<RequestProviderVM[]>([]);
     const [editingRequestServer, setEditingRequestServer] = useState<RequestServerVM | null>(null);
     const [dynamicSettings, setDynamicSettings] = useState<Record<string, string | number | boolean>>({});
     const [qualityProfiles, setQualityProfiles] = useState<ProviderOptionDto[]>([]);
@@ -40,13 +48,37 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
         loadRequestServers();
     }, [loadRequestServers]);
 
+    useEffect(() => {
+        let cancelled = false;
+        requestAdminService.getProviders(serverId)
+            .catch(() => OLDER_SERVER_PROVIDERS)
+            .then(loaded => { if (!cancelled) setProviders(loaded); });
+        return () => { cancelled = true; };
+    }, [serverId]);
+
+    const provider = providers.find(p => p.id === editingRequestServer?.providerId);
+
+    const handlePickProvider = (providerId: string) => {
+        const picked = providers.find(p => p.id === providerId);
+        if (!editingRequestServer || !picked) return;
+        const keepsPort = !!provider && editingRequestServer.port !== provider.defaultPort;
+        setEditingRequestServer({
+            ...editingRequestServer,
+            providerId,
+            mediaType: picked.mediaTypes[0] ?? '',
+            port: keepsPort || !picked.defaultPort ? editingRequestServer.port : picked.defaultPort,
+        });
+    };
+
     const handleAddRequestServer = () => {
+        const first = providers[0];
+        if (!first) return;
         setEditingRequestServer({
             name: 'New Server',
-            providerId: 'radarr_requester',
-            mediaType: 'Movie',
+            providerId: first.id,
+            mediaType: first.mediaTypes[0] ?? '',
             hostname: '192.168.',
-            port: 7878,
+            port: first.defaultPort,
             useSsl: false,
             apiKey: '',
             urlBase: '',
@@ -178,7 +210,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                     <p className="text-sm text-[var(--vora-text-muted)]">
                         Approved requests go to these servers to be downloaded. They can also give the Release Calendar its dates.
                     </p>
-                    <Button type="button" onClick={handleAddRequestServer} variant="primary">
+                    <Button type="button" onClick={handleAddRequestServer} disabled={providers.length === 0} variant="primary">
                         Add server
                     </Button>
                 </div>
@@ -187,7 +219,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                     <div className="vora-card">
                         <EmptyState
                             title="No servers yet"
-                            description='Click "Add server" above to connect Radarr or Sonarr.'
+                            description={`Click "Add server" above to connect one${providers.length > 0 ? `, such as ${providers.map(p => p.name).join(' or ')}` : ''}.`}
                         />
                     </div>
                 ) : (
@@ -199,7 +231,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 subtitle={`${server.useSsl ? 'https://' : 'http://'}${server.hostname}:${server.port}`}
                                 badge={
                                     <div className="flex gap-1.5 flex-wrap justify-end">
-                                        <HealthBadge tone="neutral" showDot={false}>{server.mediaType}</HealthBadge>
+                                        <HealthBadge tone="neutral" showDot={false}>{requestTypeLabel(server.mediaType)}</HealthBadge>
                                         {server.isDefault && <HealthBadge tone="info" showDot={false}>Default</HealthBadge>}
                                         {server.is4K && <HealthBadge tone="warn" showDot={false}>4K</HealthBadge>}
                                         {server.providesReleaseCalendar && <HealthBadge tone="info" showDot={false}>Calendar</HealthBadge>}
@@ -236,7 +268,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                 <section className="vora-card p-6">
                     <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Connection</h3>
                     <div className="space-y-4">
-                        <div className="flex gap-4">
+                        <div className="flex gap-4 max-md:flex-col">
                             <div className="flex-1">
                                 <FieldLabel info={REQUEST_SERVER_INFO.name} infoLabel="Server name">Server name *</FieldLabel>
                                 <TextField
@@ -247,16 +279,27 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                     placeholder="e.g. Movies 1080p"
                                 />
                             </div>
-                            <div className="w-48">
+                            <div className="w-56 max-md:w-full">
                                 <FieldLabel info={REQUEST_SERVER_INFO.provider} infoLabel="Provider">Provider *</FieldLabel>
                                 <SelectField
                                     value={editingRequestServer.providerId}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, providerId: e.target.value, mediaType: e.target.value === 'sonarr_requester' ? 'TvShow' : 'Movie' })}
+                                    onChange={e => handlePickProvider(e.target.value)}
                                 >
-                                    <option value="radarr_requester">Radarr</option>
-                                    <option value="sonarr_requester">Sonarr</option>
+                                    {!provider && <option value={editingRequestServer.providerId}>{editingRequestServer.providerId}</option>}
+                                    {providers.map(p => <option key={p.id} value={p.id}>{p.name} ({requestTypesLabel(p.mediaTypes)})</option>)}
                                 </SelectField>
                             </div>
+                            {provider && provider.mediaTypes.length > 1 && (
+                                <div className="w-48 max-md:w-full">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.mediaType} infoLabel="Requests for">Requests for *</FieldLabel>
+                                    <SelectField
+                                        value={provider.mediaTypes.find(type => sameRequestType(type, editingRequestServer.mediaType)) ?? ''}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, mediaType: e.target.value })}
+                                    >
+                                        {provider.mediaTypes.map(type => <option key={type} value={type}>{requestTypeLabel(type)}</option>)}
+                                    </SelectField>
+                                </div>
+                            )}
                         </div>
 
                         <div className="flex gap-4">
@@ -311,7 +354,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                     value={editingRequestServer.urlBase}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, urlBase: e.target.value })}
                                     className="font-mono"
-                                    placeholder="/radarr"
+                                    placeholder={`/${(provider?.name ?? 'radarr').toLowerCase()}`}
                                 />
                             </div>
                         </div>
@@ -434,7 +477,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                             />
                             <span className="min-w-0">
                                 <span className="block text-sm text-[var(--vora-text-primary)]">Enable automatic search</span>
-                                <span className="block text-xs text-[var(--vora-text-muted)]">{SEARCH_ON_ADD_HINT(editingRequestServer.providerId === 'sonarr_requester' ? 'Sonarr' : 'Radarr')}</span>
+                                <span className="block text-xs text-[var(--vora-text-muted)]">{SEARCH_ON_ADD_HINT(provider?.name ?? 'the server')}</span>
                             </span>
                         </label>
                     </div>

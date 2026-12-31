@@ -53,6 +53,8 @@ public static class RequestEndpoints
             .Produces<IEnumerable<RequestServerVM>>(StatusCodes.Status200OK);
         serversGroup.MapPost("/", AddServerAsync)
             .Produces<RequestServerVM>(StatusCodes.Status200OK);
+        serversGroup.MapGet("/providers", GetProviders)
+            .Produces<IEnumerable<RequestProviderVM>>(StatusCodes.Status200OK);
         serversGroup.MapPost("/options", GetProviderOptionsAsync)
             .Produces<IEnumerable<ProviderOptionDto>>(StatusCodes.Status200OK);
         serversGroup.MapPut("/{id:guid}", UpdateServerAsync);
@@ -87,6 +89,9 @@ public static class RequestEndpoints
 
     private static async Task<IResult> GetServersAsync(IRequestManager manager) =>
         Results.Ok(await manager.GetAllServersAsync());
+
+    private static IResult GetProviders(IRequestManager manager) =>
+        Results.Ok(manager.GetProviders());
 
     private static async Task<IResult> AddServerAsync([FromBody] SaveRequestServerDto dto, IRequestManager manager)
     {

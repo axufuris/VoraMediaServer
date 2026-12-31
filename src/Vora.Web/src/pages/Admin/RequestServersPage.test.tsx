@@ -2,12 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RequestServersPage from './RequestServersPage';
-import type { RequestServerVM } from '../../api/Discovery/requestAdminService';
+import type { RequestProviderVM, RequestServerVM } from '../../api/Discovery/requestAdminService';
 
-const mocks = vi.hoisted(() => ({ getServers: vi.fn<(serverId?: string) => Promise<RequestServerVM[]>>() }));
+const mocks = vi.hoisted(() => ({
+    getServers: vi.fn<(serverId?: string) => Promise<RequestServerVM[]>>(),
+    getProviders: vi.fn<(serverId?: string) => Promise<RequestProviderVM[]>>(),
+    saveServer: vi.fn<(server: RequestServerVM) => Promise<void>>(),
+}));
 
 vi.mock('../../api/Discovery/requestAdminService', () => ({
-    requestAdminService: { getServers: mocks.getServers, getProviderOptions: vi.fn(), saveServer: vi.fn(), deleteServer: vi.fn() },
+    requestAdminService: { getServers: mocks.getServers, getProviders: mocks.getProviders, getProviderOptions: vi.fn(), saveServer: mocks.saveServer, deleteServer: vi.fn() },
 }));
 vi.mock('../../dialogs', () => ({ useDialog: () => ({ alert: vi.fn(), confirm: vi.fn(), prompt: vi.fn() }) }));
 
@@ -26,7 +30,14 @@ const renderPage = (path: string) => render(
 );
 
 describe('RequestServersPage', () => {
-    beforeEach(() => { mocks.getServers.mockReset(); });
+    beforeEach(() => {
+        mocks.getServers.mockReset().mockResolvedValue([]);
+        mocks.getProviders.mockReset().mockResolvedValue([
+            { id: 'radarr_requester', name: 'Radarr', mediaTypes: ['Movie'], defaultPort: 7878 },
+            { id: 'shelf_requester', name: 'Shelf', mediaTypes: ['Book', 'Audiobook'], defaultPort: 8787 },
+        ]);
+        mocks.saveServer.mockReset().mockResolvedValue(undefined);
+    });
 
     it('lists the servers of the server in the address', async () => {
         mocks.getServers.mockResolvedValue([server]);
@@ -44,5 +55,44 @@ describe('RequestServersPage', () => {
         fireEvent.click(within(heading.parentElement as HTMLElement).getByRole('button', { name: 'OK' }));
 
         await waitFor(() => expect(screen.queryByRole('heading', { name: 'Error' })).not.toBeInTheDocument());
+    });
+
+    const openForm = async () => {
+        const add = await screen.findByRole('button', { name: 'Add server' });
+        await waitFor(() => expect(add).toBeEnabled());
+        fireEvent.click(add);
+    };
+    const provider = () => screen.getByRole('option', { name: /Radarr/ }).closest('select') as HTMLSelectElement;
+
+    it('offers the apps the server can send requests to, and saves the kind of media picked', async () => {
+        renderPage('/admin/requests/servers');
+        await openForm();
+
+        expect(within(provider()).getAllByRole('option').map(o => o.textContent)).toEqual(['Radarr (Movies)', 'Shelf (Books, Audiobooks)']);
+        expect(screen.queryByRole('option', { name: 'Audiobooks' })).not.toBeInTheDocument();
+
+        fireEvent.change(provider(), { target: { value: 'shelf_requester' } });
+        fireEvent.change(screen.getByRole('option', { name: 'Audiobooks' }).closest('select') as HTMLSelectElement, { target: { value: 'Audiobook' } });
+        fireEvent.submit(provider().closest('form') as HTMLFormElement);
+
+        await waitFor(() => expect(mocks.saveServer).toHaveBeenCalled());
+        expect(mocks.saveServer.mock.calls[0][0]).toMatchObject({ providerId: 'shelf_requester', mediaType: 'Audiobook', port: 8787 });
+    });
+
+    it('keeps a port the admin typed when the app changes', async () => {
+        renderPage('/admin/requests/servers');
+        await openForm();
+        fireEvent.change(screen.getByDisplayValue('7878'), { target: { value: '443' } });
+        fireEvent.change(provider(), { target: { value: 'shelf_requester' } });
+
+        expect(screen.getByDisplayValue('443')).toBeInTheDocument();
+    });
+
+    it('still offers Radarr and Sonarr for a server too old to list its apps', async () => {
+        mocks.getProviders.mockRejectedValue(new Error('404'));
+        renderPage('/admin/requests/servers');
+        await openForm();
+
+        expect(within(provider()).getAllByRole('option').map(o => o.textContent)).toEqual(['Radarr (Movies)', 'Sonarr (Shows)']);
     });
 });

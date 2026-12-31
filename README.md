@@ -860,10 +860,10 @@ in addition to the keys shown.
 | `genius_lyrics` | Genius Lyrics | `access_token` |
 | `lrclib_lyrics` | LRClib Lyrics | — |
 | `serpapi_theater` | SerpApi Google Showtimes | `api_key`, `default_location`, `max_theaters`, `auto_showtimes` |
-| `radarr_calendar` | Radarr Calendar | — *(reads from the servers under Requests → Radarr & Sonarr tagged "Use for Release Calendar")* |
-| `radarr_requester` | Radarr | — *(uses Requests → Radarr & Sonarr)* |
-| `sonarr_calendar` | Sonarr Calendar | — *(reads from the servers under Requests → Radarr & Sonarr tagged "Use for Release Calendar")* |
-| `sonarr_requester` | Sonarr | — *(uses Requests → Radarr & Sonarr)* |
+| `radarr_calendar` | Radarr Calendar | — *(reads from the servers under Requests → Request Servers tagged "Use for Release Calendar")* |
+| `radarr_requester` | Radarr | — *(uses Requests → Request Servers)* |
+| `sonarr_calendar` | Sonarr Calendar | — *(reads from the servers under Requests → Request Servers tagged "Use for Release Calendar")* |
+| `sonarr_requester` | Sonarr | — *(uses Requests → Request Servers)* |
 | `trakt_collection_sync` | Trakt.tv Lists | `client_id` |
 | `trakt_chronology` | Trakt.tv Community Lists | — |
 | `mdblist_collection_sync` | MDbList.com | `api_key` |

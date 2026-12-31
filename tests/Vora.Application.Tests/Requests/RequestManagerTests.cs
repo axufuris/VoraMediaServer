@@ -278,6 +278,26 @@ public class RequestManagerTests
         (await _manager.GetPendingCountAsync()).Should().Be(9);
     }
 
+    [Fact]
+    public void GetProviders_lists_every_request_plugin_with_the_types_it_takes()
+    {
+        var shelf = Substitute.For<IVoraPlugin, IRequestProvider>();
+        shelf.Id.Returns("shelf");
+        shelf.Name.Returns("Shelf");
+        ((IRequestProvider)shelf).SupportedMediaTypes.Returns(new[] { "Book", "Audiobook" });
+        ((IRequestProvider)shelf).DefaultPort.Returns(8787);
+        var arr = Substitute.For<IVoraPlugin, IRequestProvider>();
+        arr.Id.Returns("radarr");
+        arr.Name.Returns("Radarr");
+        ((IRequestProvider)arr).SupportedMediaTypes.Returns(new[] { "Movie" });
+        _services.GetService(typeof(IEnumerable<IVoraPlugin>)).Returns((IEnumerable<IVoraPlugin>)new[] { shelf, Substitute.For<IVoraPlugin>(), arr });
+
+        var providers = _manager.GetProviders();
+
+        providers.Select(p => p.Id).Should().Equal("radarr", "shelf");
+        providers[1].Should().BeEquivalentTo(new { Name = "Shelf", MediaTypes = new[] { "Book", "Audiobook" }, DefaultPort = 8787 });
+    }
+
     private (IRequestProvider Provider, MediaRequest Request) GivenAPendingMovieRequestAndARadarr(bool radarrAccepts)
     {
         var plugin = Substitute.For<IVoraPlugin, IRequestProvider>();

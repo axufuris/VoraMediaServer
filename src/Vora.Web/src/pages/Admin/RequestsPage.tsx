@@ -1,22 +1,20 @@
-import { useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { requestAdminService, type MediaRequestVM, type RequestServerVM, type ProviderOptionDto } from '../../api/Discovery/requestAdminService';
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
-import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
+import RequestCard from '../../components/Admin/Requests/RequestCard';
+import { orderRequestTypes, requestTypeLabel, sameRequestType } from '../../components/Admin/Requests/requestTypes';
 import Tabs from '../../components/Client/Primitives/Tabs';
-import { reasonLabel, sizeSummary } from '../../components/Admin/Requests/approvalText';
-import InfoTip from '../../components/Admin/Primitives/InfoTip';
-import Button from '../../components/Client/Primitives/Button';
-import IconButton from '../../components/Client/Primitives/IconButton';
-import { SelectField } from '../../components/Client/Primitives/Field';
 import Chip from '../../components/Client/Primitives/Chip';
 
-type RequestType = 'Movie' | 'TvShow';
+const ALL = 'all';
+const PENDING = 0;
 
-const isShowRequest = (request: MediaRequestVM) => request.type.toLowerCase() === 'tvshow';
+const defaultServerFor = (servers: RequestServerVM[], type: string) =>
+    servers.find(s => sameRequestType(s.mediaType, type) && s.isDefault && s.isEnabled);
 
 export default function RequestsPage() {
     const dialog = useDialog();
@@ -24,9 +22,8 @@ export default function RequestsPage() {
     const navigate = useNavigate();
     const [requests, setRequests] = useState<MediaRequestVM[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [activeStatus, setActiveStatus] = useState<number>(0);
-    const [activeType, setActiveType] = useState<RequestType>('Movie');
-    const typeDecided = useRef(false);
+    const [activeStatus, setActiveStatus] = useState<number>(PENDING);
+    const [pickedType, setPickedType] = useState<string>(ALL);
     const { toast, showToast } = useActionToast();
 
     const [servers, setServers] = useState<RequestServerVM[]>([]);
@@ -43,23 +40,17 @@ export default function RequestsPage() {
             setRequests(reqs);
             setServers(srvs);
 
-            if (!typeDecided.current) {
-                typeDecided.current = true;
-                const pendingOf = (shows: boolean) => reqs.filter(r => r.status === 0 && isShowRequest(r) === shows).length;
-                setActiveType(pendingOf(false) === 0 && pendingOf(true) > 0 ? 'TvShow' : 'Movie');
-            }
-
             const defaults = srvs.filter(s => s.isEnabled && s.isDefault);
             const newProfileMap: Record<string, ProviderOptionDto[]> = {};
 
             for (const s of defaults) {
-                if (s.hostname && s.apiKey && !newProfileMap[s.providerId]) {
+                if (s.id && s.hostname && s.apiKey) {
                     try {
                         const opts = await requestAdminService.getProviderOptions({
                             providerId: s.providerId, optionType: 'qualityProfiles', hostname: s.hostname,
                             port: s.port, useSsl: s.useSsl, apiKey: s.apiKey, urlBase: s.urlBase,
                         }, serverId);
-                        newProfileMap[s.providerId] = opts;
+                        newProfileMap[s.id] = opts;
                     } catch (err) {
                         console.warn(`Failed to fetch profiles for ${s.name}:`, err);
                     }
@@ -69,11 +60,11 @@ export default function RequestsPage() {
 
             const initialSelected: Record<string, number> = {};
             reqs.filter(r => r.status === 0).forEach(req => {
-                const srv = defaults.find(s => s.mediaType === req.type);
-                if (srv) {
+                const srv = defaultServerFor(defaults, req.type);
+                if (srv?.id) {
                     try {
                         const settings = JSON.parse(srv.providerSettingsJson || '{}');
-                        const validProfiles = newProfileMap[srv.providerId] || [];
+                        const validProfiles = newProfileMap[srv.id] || [];
 
                         let targetProfileId = settings.qualityProfileId;
                         if (!validProfiles.some(p => parseInt(p.id) === targetProfileId)) {
@@ -102,7 +93,7 @@ export default function RequestsPage() {
         try {
             const profileId = selectedProfiles[request.id];
             await requestAdminService.approveRequest(request.id, profileId, serverId);
-            const sentTo = servers.find(s => s.mediaType === request.type && s.isDefault && s.isEnabled)?.name;
+            const sentTo = defaultServerFor(servers, request.type)?.name;
             showToast(sentTo ? `Approved "${request.title}" and sent to ${sentTo}.` : `Approved "${request.title}" and sent.`);
             await loadData();
         } catch {
@@ -120,17 +111,32 @@ export default function RequestsPage() {
         }
     };
 
-    const pendingCount = (shows: boolean) => requests.filter(r => r.status === 0 && isShowRequest(r) === shows).length;
-    const typeRequests = requests.filter(r => isShowRequest(r) === (activeType === 'TvShow'));
-    const filteredRequests = typeRequests.filter(r => r.status === activeStatus);
+    const openRequest = (request: MediaRequestVM) => {
+        const path = `/discovery/${request.providerId}/${request.type}/${request.externalId}`;
+        navigate(serverId ? `/server/${serverId}${path}` : path);
+    };
 
-    const typeTabs: { key: RequestType; label: string; badge: ReactNode }[] = [
-        { key: 'Movie', label: 'Movies', badge: <span className="text-xs tabular-nums opacity-70" title={`${pendingCount(false)} pending`}>({pendingCount(false)})</span> },
-        { key: 'TvShow', label: 'Shows', badge: <span className="text-xs tabular-nums opacity-70" title={`${pendingCount(true)} pending`}>({pendingCount(true)})</span> },
-    ];
+    // A type can be requested once a server that is on takes it. One that no longer can keeps its tab while it has requests.
+    const types = orderRequestTypes([...servers.filter(s => s.isEnabled).map(s => s.mediaType), ...requests.map(r => r.type)]);
+    const activeType = types.find(type => sameRequestType(type, pickedType)) ?? ALL;
+    const ofType = (type: string) => type === ALL ? requests : requests.filter(r => sameRequestType(r.type, type));
+
+    const typeRequests = ofType(activeType);
+    const groups = (activeType === ALL ? types : [activeType])
+        .map(type => ({ type, requests: ofType(type).filter(r => r.status === activeStatus) }))
+        .filter(group => group.requests.length > 0);
+
+    const typeTabs = [ALL, ...types].map(type => {
+        const pending = ofType(type).filter(r => r.status === PENDING).length;
+        return {
+            key: type,
+            label: type === ALL ? 'All' : requestTypeLabel(type),
+            badge: <span className="text-xs tabular-nums opacity-70" title={`${pending} pending`}>({pending})</span>,
+        };
+    });
 
     const statusPills: { value: number, label: string }[] = [
-        { value: 0, label: 'Pending' },
+        { value: PENDING, label: 'Pending' },
         { value: 3, label: 'Processing' },
         { value: 4, label: 'Available' },
     ];
@@ -139,137 +145,59 @@ export default function RequestsPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Requests"
-                description="What people asked for, and how far each one has got in Radarr and Sonarr."
+                description="What people asked for, and how far each one has got."
             />
 
             <div className="px-8 max-md:px-4 pb-10 max-w-7xl pt-6">
-                <Tabs tabs={typeTabs} active={activeType} onChange={setActiveType} className="mb-5" />
+                <Tabs tabs={typeTabs} active={activeType} onChange={setPickedType} className="mb-5" />
 
                 <div className="flex gap-2 mb-6 max-md:flex-wrap">
-                            {statusPills.map(pill => {
-                                const count = typeRequests.filter(r => r.status === pill.value).length;
-                                const isActive = activeStatus === pill.value;
-                                                                return (
-                                    <Chip key={pill.value} type="button" selected={isActive} size="lg" onClick={() => setActiveStatus(pill.value)}>
-                                        {pill.label} <span className="opacity-70 tabular-nums">({count})</span>
-                                    </Chip>
-                                );
-                            })}
-                        </div>
+                    {statusPills.map(pill => {
+                        const count = typeRequests.filter(r => r.status === pill.value).length;
+                        return (
+                            <Chip key={pill.value} type="button" selected={activeStatus === pill.value} size="lg" onClick={() => setActiveStatus(pill.value)}>
+                                {pill.label} <span className="opacity-70 tabular-nums">({count})</span>
+                            </Chip>
+                        );
+                    })}
+                </div>
 
-                        {isLoading ? (
-                            <div className="vora-skeleton h-48" />
-                        ) : filteredRequests.length === 0 ? (
-                            <div className="vora-card">
-                                <EmptyState
-                                    title="No requests in this category"
-                                    description="When users request new media it'll appear here for you to approve or monitor."
-                                />
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-                                {filteredRequests.map(req => {
-                                    const defaultServer = servers.find(s => s.mediaType === req.type && s.isDefault && s.isEnabled);
-                                    const availableProfiles = defaultServer ? profilesMap[defaultServer.providerId] : [];
-
-                                    return (
-                                        <div key={req.id} className="vora-card overflow-hidden flex">
-                                            <div
-                                                className="w-28 bg-[var(--vora-bg-sunken)] shrink-0 cursor-pointer"
-                                                onClick={() => navigate(serverId ? `/server/${serverId}/discovery/${req.providerId}/${req.type}/${req.externalId}` : `/discovery/${req.providerId}/${req.type}/${req.externalId}`)}
-                                            >
-                                                {req.posterUrl
-                                                    ? <img src={req.posterUrl} alt={req.title} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
-                                                    : <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-disabled)] text-xs">No art</div>}
-                                            </div>
-                                            <div className="p-4 flex-1 flex flex-col min-w-0">
-                                                <div className="flex justify-between items-start mb-1 gap-2">
-                                                    <h3
-                                                        className="text-sm font-semibold text-[var(--vora-text-primary)] leading-tight line-clamp-2 cursor-pointer hover:text-[var(--vora-accent-text)] transition-colors"
-                                                        onClick={() => navigate(serverId ? `/server/${serverId}/discovery/${req.providerId}/${req.type}/${req.externalId}` : `/discovery/${req.providerId}/${req.type}/${req.externalId}`)}
-                                                    >
-                                                        {req.title}
-                                                    </h3>
-                                                    <IconButton
-                                                        type="button"
-                                                        onClick={() => handleDelete(req.id)}
-                                                        shape="square" data-tone="danger" className="h-6 w-6 shrink-0"
-                                                        title="Delete request"
-                                                    >
-                                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                                    </IconButton>
-                                                </div>
-
-                                                <p className="text-[10px] text-[var(--vora-text-muted)] mb-2">
-                                                    {new Date(req.createdAt).toLocaleDateString()} · {new Date(req.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                    {sizeSummary(req.missingEpisodes, req.missingSeasons) && <> · {sizeSummary(req.missingEpisodes, req.missingSeasons)} missing</>}
-                                                </p>
-
-                                                {activeStatus === 0 && req.approvalMessages.length > 0 && (
-                                                    <div className="mb-3 rounded-md bg-[var(--vora-bg-sunken)] px-2.5 py-2">
-                                                        <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Why it's waiting</p>
-                                                        <ul className="space-y-1">
-                                                            {req.approvalReasons.map((code, i) => (
-                                                                <li key={code} className="text-[11px] leading-snug text-[var(--vora-text-secondary)]" title={code}>
-                                                                    <span className="font-semibold text-[var(--vora-text-primary)]">{reasonLabel(code)}:</span> {req.approvalMessages[i] ?? ''}
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    </div>
-                                                )}
-
-                                                <div className="flex flex-wrap gap-1.5 mb-3">
-                                                    {req.requesters.map(ru => (
-                                                        <div key={ru.profileId} className="flex items-center gap-1.5 bg-[var(--vora-bg-sunken)] px-2 py-0.5 rounded-full">
-                                                            <div className="w-4 h-4 rounded-full bg-[var(--vora-accent-500)] flex items-center justify-center text-[9px] font-bold text-[var(--vora-accent-contrast)] uppercase">{ru.profile.name.charAt(0)}</div>
-                                                            <span className="text-[11px] text-[var(--vora-text-secondary)] pr-1">{ru.profile.name}</span>
-                                                        </div>
-                                                    ))}
-                                                </div>
-
-                                                <div className="mt-auto">
-                                                    {activeStatus === 0 && (
-                                                        <>
-                                                            {defaultServer && availableProfiles && availableProfiles.length > 0 && (
-                                                                <div className="mb-3">
-                                                                    <div className="mb-1 flex items-center gap-1.5">
-                                                                        <label className="block text-[10px] font-bold text-[var(--vora-text-muted)] uppercase tracking-widest">Quality</label>
-                                                                        <InfoTip label="Quality">The quality to ask Radarr or Sonarr for, for this request only. It starts on the request server's own profile.</InfoTip>
-                                                                    </div>
-                                                                    <SelectField
-                                                                        value={selectedProfiles[req.id] || ''}
-                                                                        onChange={e => setSelectedProfiles(prev => ({ ...prev, [req.id]: parseInt(e.target.value) }))}
-                                                                        fieldSize="sm"
-                                                                    >
-                                                                        {availableProfiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                                                    </SelectField>
-                                                                </div>
-                                                            )}
-                                                            <Button
-                                                                type="button"
-                                                                onClick={() => handleApprove(req)}
-                                                                variant="primary" size="sm" className="w-full"
-                                                            >
-                                                                Approve
-                                                            </Button>
-                                                        </>
-                                                    )}
-                                                    {activeStatus === 3 && (
-                                                        <div className="w-full flex flex-wrap justify-center gap-1.5">
-                                                            <HealthBadge tone="info">Sent to Radarr or Sonarr</HealthBadge>
-                                                            {req.autoApproved && <HealthBadge tone="ok" showDot={false}>Approved automatically</HealthBadge>}
-                                                        </div>
-                                                    )}
-                                                    {activeStatus === 4 && (
-                                                        <div className="w-full flex justify-center"><HealthBadge tone="ok">In library</HealthBadge></div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
+                {isLoading ? (
+                    <div className="vora-skeleton h-48" />
+                ) : groups.length === 0 ? (
+                    <div className="vora-card">
+                        <EmptyState
+                            title="No requests in this category"
+                            description="When users request new media it'll appear here for you to approve or monitor."
+                        />
+                    </div>
+                ) : (
+                    <div className="space-y-8">
+                        {groups.map(group => (
+                            <section key={group.type} aria-label={requestTypeLabel(group.type)}>
+                                {activeType === ALL && (
+                                    <h2 className="mb-3 text-base font-semibold text-[var(--vora-text-primary)]">
+                                        {requestTypeLabel(group.type)} <span className="text-sm font-normal tabular-nums text-[var(--vora-text-muted)]">({group.requests.length})</span>
+                                    </h2>
+                                )}
+                                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                                    {group.requests.map(request => (
+                                        <RequestCard
+                                            key={request.id}
+                                            request={request}
+                                            profiles={profilesMap[defaultServerFor(servers, request.type)?.id ?? ''] ?? []}
+                                            selectedProfile={selectedProfiles[request.id]}
+                                            onSelectProfile={profileId => setSelectedProfiles(prev => ({ ...prev, [request.id]: profileId }))}
+                                            onOpen={() => openRequest(request)}
+                                            onApprove={() => handleApprove(request)}
+                                            onDelete={() => handleDelete(request.id)}
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        ))}
+                    </div>
+                )}
             </div>
             {toast}
         </div>

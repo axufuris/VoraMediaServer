@@ -25,8 +25,8 @@ export default function ReleaseCalendarPage() {
                 <section className="vora-card p-6">
                     <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Where the dates come from</h2>
                     <p className="mt-1 text-sm text-[var(--vora-text-secondary)]">
-                        Radarr and Sonarr servers with <span className="font-semibold">Use for Release Calendar</span> ticked, under{' '}
-                        <Link to={requestServersHref} className="text-[var(--vora-accent-text)] hover:underline">Requests → Radarr &amp; Sonarr</Link>.
+                        Request servers with <span className="font-semibold">Use for Release Calendar</span> ticked, under{' '}
+                        <Link to={requestServersHref} className="text-[var(--vora-accent-text)] hover:underline">Requests → Request Servers</Link>.
                         A server can be there for the calendar only. Turn a source on or off under{' '}
                         <Link to={resolveAdminPath('/admin/plugins', serverId)} className="text-[var(--vora-accent-text)] hover:underline">Plugins</Link>.
                     </p>

@@ -191,9 +191,9 @@ export function RequestsStep({ serverId }: SetupStepProps) {
     const existing = (provider: string) => servers?.find(s => s.providerId === provider);
     return (
         <>
-            <StepHeading eyebrow="Movies & TV" title="Requests" lead="Let your users ask for movies and shows you don't have yet. Vora sends each request to Radarr (movies) or Sonarr (shows), which download it." />
+            <StepHeading eyebrow="Movies & TV" title="Requests" lead="Let your users ask for movies and shows you don't have yet. Vora sends each request to a request server, such as Radarr for movies or Sonarr for shows, which downloads it." />
             <WhyNote>
-                Radarr and Sonarr can also feed the <b className="font-semibold text-[var(--vora-text-primary)]">Release Calendar</b> with the upcoming releases they track; tick the box in each. Skip this if you don't use them; you can connect them later under Requests → Radarr &amp; Sonarr.
+                Request servers can also feed the <b className="font-semibold text-[var(--vora-text-primary)]">Release Calendar</b> with the upcoming releases they track; tick the box in each. Skip this if you don't use them; you can connect them later under Requests → Request Servers.
             </WhyNote>
             {servers === null
                 ? <div className="vora-skeleton h-40" />

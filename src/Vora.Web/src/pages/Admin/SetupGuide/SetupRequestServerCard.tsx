@@ -114,7 +114,7 @@ export default function SetupRequestServerCard({ kind, existing, serverId, onSav
                     </>}
                 />
                 <p className="text-[13px] text-[var(--vora-text-secondary)]">
-                    {meta.name} is already set up. Change it under <Link to={resolveAdminPath('/admin/requests/servers', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Requests → Radarr &amp; Sonarr</Link>.
+                    {meta.name} is already set up. Change it under <Link to={resolveAdminPath('/admin/requests/servers', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Requests → Request Servers</Link>.
                 </p>
             </SetupCard>
         );
