@@ -4,6 +4,7 @@ import { smartListService, type SmartListClientDto } from '../../api/Collections
 import { syncService, type ContinueWatchingItem } from '../../api/Media/syncService';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
+import HolidayBanner from '../../components/Client/Primitives/HolidayBanner';
 import ClientHomeCustomizeModal, { type HomeLayoutItem } from '../../components/Home/HomeCustomizeModal';
 import SmartListRow from '../../components/Home/SmartListRow';
 import { profileDeviceSettingsService } from '../../api/Users/profileDeviceSettingsService';
@@ -240,11 +241,12 @@ export default function HomePage() {
 
     const tabBar = (
         <div className="px-8 max-md:px-4 pt-4">
+            {effectiveTab === 'overview' && <HolidayBanner className="mb-3 md:hidden" />}
             <Tabs<HomeTab>
                 tabs={tabDefinitions}
                 active={effectiveTab}
                 onChange={handleTabChange}
-                actions={effectiveTab === 'overview' ? customizeAction : undefined}
+                actions={effectiveTab === 'overview' ? <><HolidayBanner className="max-md:hidden" />{customizeAction}</> : undefined}
             />
         </div>
     );

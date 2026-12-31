@@ -17,6 +17,7 @@ public static class TemplateReadability
         ("style.buttons.highlightText", "style.buttons.highlight", "text on a highlighted button"),
         ("style.tabs.text", "style.tabs.fill", "the open tab's text"),
         ("style.tabs.highlightText", "style.tabs.highlight", "text on a highlighted tab"),
+        ("style.banner.text", "style.banner.fill", "the banner's message"),
     ];
 
     public static IReadOnlyList<string> FindWarnings(JsonElement manifest) => Pairs

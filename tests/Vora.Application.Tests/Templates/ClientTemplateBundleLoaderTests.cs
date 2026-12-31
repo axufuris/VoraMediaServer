@@ -147,9 +147,20 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
     [InlineData("{\"rows\":{\"posterSize\":\"huge\"}}")]
     [InlineData("{\"grids\":{\"devices\":{\"tv\":6}}}")]
     [InlineData("{\"navigation\":null}")]
+    [InlineData("{\"banner\":{\"message\":5}}")]
+    [InlineData("{\"banner\":{\"message\":\"One\\nTwo\"}}")]
+    [InlineData("{\"banner\":{\"message\":\"A greeting that goes on for far too long to fit\"}}")]
+    [InlineData("{\"logo\":{\"picture\":\"hat.png\"}}")]
     public void A_style_setting_clients_cannot_read_is_rejected(string style)
     {
         StyleOf(style).Should().BeNull();
+    }
+
+    [Fact]
+    public void A_greeting_and_a_logo_picture_are_sent_as_written()
+    {
+        const string style = "{\"banner\":{\"message\":\"Happy New Year\",\"fill\":\"#112233\"},\"logo\":{\"picture\":\"fireworks\",\"color\":\"#ffd166\"}}";
+        StyleOf(style).Should().Be(style);
     }
 
     [Fact]

@@ -45,5 +45,9 @@
       "image": "picture-holiday.jpg",
       "tint": "rgba(28, 14, 8, 0.45)"
     }
+  },
+  "style": {
+    "banner": { "message": "Happy Thanksgiving" },
+    "logo": { "picture": "leaf" }
   }
 }

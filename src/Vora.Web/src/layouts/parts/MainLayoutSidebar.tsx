@@ -1,3 +1,4 @@
+import VoraLogo from '../../components/Client/Primitives/VoraLogo';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { NavItem } from '../MainLayout';
@@ -90,15 +91,7 @@ export default function MainLayoutSidebar({
         >
             <div className={`flex items-center justify-between p-6 ${folded ? 'md:flex-col md:gap-4 md:px-0 md:py-5' : ''}`}>
                 <div className="flex items-center">
-                    <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="sidebar-vora-v" x1="0.1" y1="0" x2="0.55" y2="1">
-                                <stop offset="0" stopColor="var(--vora-accent-text)" />
-                                <stop offset="1" stopColor="var(--vora-accent-500)" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M6 8 L18 8 L32 40 L46 8 L58 8 L32 60 Z" fill="url(#sidebar-vora-v)" />
-                    </svg>
+                    <VoraLogo size={28} />
                     <h1
                         className={`m-0 text-2xl font-semibold tracking-wide ${folded ? 'md:sr-only' : ''}`}
                         style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.02em' }}

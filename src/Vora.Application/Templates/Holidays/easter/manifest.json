@@ -45,5 +45,9 @@
       "image": "picture-holiday.jpg",
       "tint": "rgba(23, 20, 48, 0.45)"
     }
+  },
+  "style": {
+    "banner": { "message": "Happy Easter" },
+    "logo": { "picture": "easter-egg" }
   }
 }

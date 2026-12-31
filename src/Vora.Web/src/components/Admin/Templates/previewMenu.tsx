@@ -1,4 +1,5 @@
 import type { ThemeManifest } from '../../../theme/types';
+import VoraLogo from '../../Client/Primitives/VoraLogo';
 import { renderNavIconOrDefault } from '../../../layouts/parts/navIcons';
 
 const ENTRIES = [
@@ -41,6 +42,15 @@ function Entries({ current, showNames, hasFocus = false }: { current?: string; s
     });
 }
 
+function PreviewWordmark() {
+    return (
+        <span role="img" aria-label="Vora" className="flex items-center text-xl font-semibold">
+            <VoraLogo size={26} />
+            <span aria-hidden="true">ora</span>
+        </span>
+    );
+}
+
 function MenuButton({ label, isOpen, onToggle }: { label: string; isOpen: boolean; onToggle: () => void }) {
     return (
         <button
@@ -64,7 +74,8 @@ export function WebMenu({ current, isOpen, onToggle }: PreviewMenuProps) {
     return (
         <div className="vora-nav-slot flex shrink-0">
             <nav aria-label="Sample menu" className={`vora-nav-frame flex flex-col gap-1 py-4 transition-all duration-300 ${isOpen ? 'w-64 px-4' : 'w-[4.5rem] px-2'}`}>
-                <div className={`mb-3 flex ${isOpen ? 'justify-end' : 'justify-center'}`}>
+                <div className={`mb-3 flex items-center ${isOpen ? 'justify-between pl-2' : 'flex-col gap-3'}`}>
+                    {isOpen ? <PreviewWordmark /> : <VoraLogo size={28} />}
                     <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />
                 </div>
                 <Entries current={current} showNames={isOpen} />
@@ -98,7 +109,7 @@ export function DrawerMenu({ current, isOpen, onToggle }: PreviewMenuProps) {
         <>
             <header className="flex shrink-0 items-center gap-2 px-3 py-2">
                 <MenuButton label="Open the menu" isOpen={isOpen} onToggle={onToggle} />
-                <span className="text-lg font-semibold" style={{ color: 'var(--vora-accent-500)' }}>Vora</span>
+                <PreviewWordmark />
             </header>
             {isOpen && (
                 <div className="absolute inset-0 z-10 flex">
