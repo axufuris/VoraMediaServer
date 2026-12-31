@@ -196,8 +196,9 @@ Key environment variables:
   lives under `/transcode` and is configured separately through the
   admin UI — that path should be a fast local disk or tmpfs.
   Custom client templates go in `StoragePaths__Templates` and admin
-  themes in `StoragePaths__Themes`, one folder each with a `manifest.json`; the built-in ones are part of the app
-  and are not in there. See
+  themes in `StoragePaths__Themes`, one folder each with a
+  `manifest.json`; the built-in ones are part of the app and are not in
+  there. See
   [`docs/design/client-templates.md`](docs/design/client-templates.md)
   and [`docs/admin-theme-bundles.md`](docs/admin-theme-bundles.md).
   The server also writes a **resized-artwork cache** under

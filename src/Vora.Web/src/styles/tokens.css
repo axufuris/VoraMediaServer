@@ -296,6 +296,7 @@
 
 [data-vora-client],
 [data-vora-portal] {
+    font-family: var(--vora-font-sans);
     --vora-corner-sm: calc(var(--vora-radius-sm) * 2 / 3);
     --vora-corner-md: calc(var(--vora-radius-md) * 3 / 5);
     --vora-corner-lg: calc(var(--vora-radius-lg) * 4 / 7);
@@ -686,10 +687,10 @@
 
     .vora-field {
         padding: 0.625rem 0.75rem;
-        border: 1px solid var(--vora-border-subtle);
+        border: 1px solid var(--vora-field-border, var(--vora-border-subtle));
         border-radius: var(--vora-shape-field);
-        background: var(--vora-bg-sunken);
-        color: var(--vora-text-primary);
+        background: var(--vora-field-fill, var(--vora-bg-sunken));
+        color: var(--vora-field-text, var(--vora-text-primary));
         font-size: 0.875rem;
         transition: border-color var(--vora-duration-fast) var(--vora-ease-out);
     }
