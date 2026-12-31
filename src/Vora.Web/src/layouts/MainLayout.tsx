@@ -299,7 +299,8 @@ export default function MainLayout() {
 
     useEffect(() => {
         const interval = setInterval(() => {
-            setSchedule({ serverId, blocked: blockedBySchedule(serverId) });
+            const blocked = blockedBySchedule(serverId);
+            setSchedule(prev => (prev.serverId === serverId && prev.blocked === blocked ? prev : { serverId, blocked }));
         }, 30000);
         return () => clearInterval(interval);
     }, [serverId]);

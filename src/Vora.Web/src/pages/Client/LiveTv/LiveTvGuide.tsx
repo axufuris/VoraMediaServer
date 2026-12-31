@@ -13,6 +13,7 @@ import { useCloseWhenPlayerExpands } from '../../../components/Iptv/useCloseWhen
 import { useProgramReminders } from '../../../hooks/useProgramReminders';
 import { reminderErrorMessage } from '../../../utils/programReminders';
 import { ROW_HEIGHT, PX_PER_MINUTE, HOURS_TO_SHOW, CHANNEL_COLUMN_WIDTH, PHONE_CHANNEL_COLUMN_WIDTH, parseDate } from './guideConstants';
+import { useLatestCallback } from '../../../hooks/useLatestCallback';
 import { useIsPhone } from '../../../hooks/useIsPhone';
 import { useGuideData } from './hooks/useGuideData';
 import { useGuideVirtualization } from './hooks/useGuideVirtualization';
@@ -26,6 +27,8 @@ import { useGuideProgrammeSearch } from './hooks/useGuideProgrammeSearch';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import MenuItem from '../../../components/Client/Primitives/MenuItem';
 import Chip from '../../../components/Client/Primitives/Chip';
+
+const NO_PROGRAMS: CleanedProgram[] = [];
 
 export interface LiveTvGuideProps {
     isEmbedded?: boolean;
@@ -250,14 +253,15 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
         });
 
         const now = sortNowMs;
-        const parseProgramTime = (t: string): number => serverTimeMs(t);
+        const airingNow = new Map<string, boolean>();
         const hasCurrentProgram = (externalChannelId: string): boolean => {
-            const programs = guideData[(externalChannelId || '').toLowerCase()] || [];
-            return programs.some(p => {
-                const start = parseProgramTime(p.startTime);
-                const end = parseProgramTime(p.endTime);
-                return start <= now && now < end;
-            });
+            const key = (externalChannelId || '').toLowerCase();
+            let airing = airingNow.get(key);
+            if (airing === undefined) {
+                airing = (guideData[key] || []).some(p => serverTimeMs(p.startTime) <= now && now < serverTimeMs(p.endTime));
+                airingNow.set(key, airing);
+            }
+            return airing;
         };
 
         return filtered.sort((a, b) => {
@@ -333,10 +337,10 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
     const visibleChannels = filteredChannels.slice(startIndex, endIndex);
     const timelineWidth = hoursToShow * 60 * PX_PER_MINUTE;
 
-    const handlePlayChannel = (channel: IptvChannelVM, program?: IptvProgramDto) => {
+    const handlePlayChannel = useLatestCallback((channel: IptvChannelVM, program?: IptvProgramDto) => {
         if (onPlayChannel) { onPlayChannel(channel, program); return; }
         playMedia({ id: channel.id, title: channel.name, subtitle: program ? program.title : 'Live TV', posterUrl: secureImageUrl(channel.logoUrl), streamUrl: channel.streamUrl, serverId: serverId ?? undefined, container: 'hls', playbackContextType: 'LiveTv' });
-    };
+    });
 
     const handleScheduleRecording = async (channel: IptvChannelVM, program: IptvProgramDto, isSeries: boolean, keepMaxEpisodes: number = 0) => {
         try {
@@ -370,10 +374,10 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
         }
     };
 
-    const handleRightClick = (e: React.MouseEvent, channelId: string) => {
+    const handleRightClick = useLatestCallback((e: React.MouseEvent, channelId: string) => {
         e.preventDefault();
         setContextMenu({ x: e.pageX, y: e.pageY, channelId });
-    };
+    });
 
     const toggleFavorite = (channelId: string) => {
         const isFav = prefs.favoriteChannels.includes(channelId);
@@ -402,14 +406,14 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
         updatePrefs({ ...prefs, [key]: newArr });
     };
 
-    const handleHoverProgram = (channel: IptvChannelVM, program: IptvProgramDto | null) => {
+    const handleHoverProgram = useLatestCallback((channel: IptvChannelVM, program: IptvProgramDto | null) => {
         if (onHoverProgram) onHoverProgram(channel, program);
         else setHoveredProgram({ channel, program });
-    };
+    });
 
-    const handleProgramContextMenu = (channel: IptvChannelVM, program: IptvProgramDto) => {
+    const handleProgramContextMenu = useLatestCallback((channel: IptvChannelVM, program: IptvProgramDto) => {
         setProgramModal({ isOpen: true, channel, program });
-    };
+    });
 
     if (isLoading) {
         return (
@@ -716,7 +720,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                             />
 
                             {visibleChannels.map(channel => {
-                                const cleanPrograms = cleanedGuideData.get((channel.externalChannelId || '').toLowerCase()) || [];
+                                const cleanPrograms = cleanedGuideData.get((channel.externalChannelId || '').toLowerCase()) ?? NO_PROGRAMS;
                                 const isCurrentlyPlaying = channel.id === currentPlayingChannelId;
                                 const isFavorite = prefs.favoriteChannels.includes(channel.externalChannelId);
 
@@ -727,6 +731,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                                         cleanPrograms={cleanPrograms}
                                         timelineStart={timelineStart}
                                         timelineEnd={timelineEnd}
+                                        nowMs={nowMs}
                                         recordingSessions={recordingSessionsLocal}
                                         isCurrentlyPlaying={isCurrentlyPlaying}
                                         isFavorite={isFavorite}

@@ -1,9 +1,10 @@
-import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { memo, useDeferredValue, useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { libraryService, type LibraryItem, type MediaLibrary } from '../../api/Media/libraryService';
 import { collectionService, type CollectionSummary } from '../../api/Collections/collectionService';
 import { recommendationService, type RecommendationListVM } from '../../api/Discovery/recommendationService';
 import { libraryAdminService } from '../../api/Media/libraryAdminService';
+import { useLatestCallback } from '../../hooks/useLatestCallback';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import RecommendationRow from '../../components/Media/RecommendationRow';
 import { useDialog } from '../../dialogs';
@@ -13,7 +14,7 @@ import MediaCard from '../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../components/Client/Primitives/MediaGrid';
 import LetterRail from '../../components/Client/Primitives/LetterRail';
 import { StorageKeys } from '../../utils/storageKeys';
-import { recentlyAddedTime } from '../../utils/recentlyAdded';
+import { compareText, sortLibraryItems } from '../../utils/sortLibraryItems';
 import { yearOf } from '../../utils/serverTime';
 import { errorDetail, isMissingOrForbidden } from '../../utils/apiError';
 import LibraryCollectionGrid from '../../components/Collections/LibraryCollectionGrid';
@@ -57,44 +58,88 @@ const FILTER_CATEGORY_LABELS: Record<FilterCategory, string> = {
     contentRating: 'Content Rating',
 };
 
-const RESOLUTION_ORDER = ['8K', '4K', '2160p', '1080p', '720p', '576p', '480p', 'SD'];
-function resolutionRank(res: string | undefined): number {
-    if (!res) return -1;
-    const r = res.toUpperCase();
-    for (let i = 0; i < RESOLUTION_ORDER.length; i++) {
-        if (r.includes(RESOLUTION_ORDER[i].toUpperCase())) return RESOLUTION_ORDER.length - i;
-    }
-    return 0;
-}
-
 function filterLabel(f: Filter): string {
     if (f.kind === 'preset') return FILTER_PRESET_LABELS[f.preset];
     return `${FILTER_CATEGORY_LABELS[f.category]}: ${f.value}`;
 }
 
-function renderLibraryCard(
-    item: LibraryItem,
-    ctx: {
-        navigate: (to: string) => void;
-        serverId?: string;
-        reload: () => void;
+interface LibrarySection {
+    letter: string | null;
+    items: LibraryItem[];
+}
+
+function letterSections(items: LibraryItem[], sortDir: SortDir): LibrarySection[] {
+    const groups = new Map<string, LibraryItem[]>();
+    for (const item of items) {
+        let letter = (item.sortTitle || item.title).charAt(0).toUpperCase();
+        if (!/[A-Z]/.test(letter)) letter = '#';
+        const group = groups.get(letter);
+        if (group) group.push(item);
+        else groups.set(letter, [item]);
     }
-) {
-    const { navigate, serverId, reload } = ctx;
+    const letters = [...groups.keys()].sort();
+    if (sortDir === 'desc') letters.reverse();
+    return letters.map(letter => ({ letter, items: groups.get(letter) ?? [] }));
+}
+
+// About two screens of posters on a large monitor.
+const FIRST_CARDS = 80;
+
+function firstCards(sections: LibrarySection[]): LibrarySection[] {
+    const first: LibrarySection[] = [];
+    let left = FIRST_CARDS;
+    for (const section of sections) {
+        if (left <= 0) break;
+        first.push({ letter: section.letter, items: section.items.slice(0, left) });
+        left -= section.items.length;
+    }
+    return first;
+}
+
+interface LibraryCardActions {
+    serverId?: string;
+    onOpen: (id: string) => void;
+    onChanged: () => void;
+}
+
+const LibraryCard = memo(function LibraryCard({ item, serverId, onOpen, onChanged }: LibraryCardActions & { item: LibraryItem }) {
     return (
-        <div key={item.id} className="[content-visibility:auto] [contain-intrinsic-size:11rem_20rem]">
+        // The padding keeps the focus ring inside what a skipped card may paint.
+        <div className="-m-2 p-2 [content-visibility:auto] [contain-intrinsic-size:11rem_20rem]">
             <MediaCard
                 item={item}
                 imageUrl={item.posterUrl}
                 isPlayed={item.isPlayed}
                 unplayedCount={item.unplayedItemCount}
-                onClick={() => navigate(serverId ? `/server/${serverId}/media/${item.id}` : `/media/${item.id}`)}
-                menu={mediaMenuTarget(item, serverId, { onChanged: reload, onDeleted: reload })}
+                onClick={() => onOpen(item.id)}
+                menu={mediaMenuTarget(item, serverId, { onChanged, onDeleted: onChanged })}
                 fill
             />
         </div>
     );
-}
+});
+
+// Every title in the library, which can be thousands of cards. Memoized so the
+// toolbar's menus never redraw them. The first screens are drawn at once and
+// the rest, or a new order, in the background, so a click is never held up.
+const LibraryCards = memo(function LibraryCards({ sections, ...actions }: LibraryCardActions & { sections: LibrarySection[] }) {
+    const [initial] = useState(() => firstCards(sections));
+    const shown = useDeferredValue(sections, initial);
+    return shown.map(({ letter, items }) => {
+        const grid = (
+            <MediaGrid>
+                {items.map(item => <LibraryCard key={item.id} item={item} {...actions} />)}
+            </MediaGrid>
+        );
+        if (letter === null) return <div key="all">{grid}</div>;
+        return (
+            <section key={letter} id={`letter-${letter}`} className="mb-10 scroll-mt-24">
+                <h2 className="m-0 mb-4 text-base font-semibold" style={{ color: 'var(--vora-text-muted)', letterSpacing: '0.04em' }}>{letter}</h2>
+                {grid}
+            </section>
+        );
+    });
+});
 
 function LibraryToolbar({
     filter, onFilterChange,
@@ -462,12 +507,7 @@ export default function LibraryPage() {
             setLoadFailure(null);
             setCollections(collectionData);
 
-            const sorted = [...mediaData].sort((a, b) => {
-                const titleA = a.sortTitle || a.title;
-                const titleB = b.sortTitle || b.title;
-                return titleA.localeCompare(titleB);
-            });
-            setItems(sorted);
+            setItems(sortLibraryItems(mediaData, 'title', 'asc'));
         } catch (error) {
             console.error(error);
             setLoadFailure(isMissingOrForbidden(error) ? null : errorDetail(error, "The server couldn't load this library"));
@@ -477,6 +517,7 @@ export default function LibraryPage() {
     }, [id, serverId, isAdmin]);
 
     const reloadQuietly = useCallback(() => { void loadData(true); }, [loadData]);
+    const openItem = useLatestCallback((itemId: string) => navigate(serverId ? `/server/${serverId}/media/${itemId}` : `/media/${itemId}`));
 
     useEffect(() => {
         loadData();
@@ -519,11 +560,11 @@ export default function LibraryPage() {
             if (i.contentRating) contentRatings.add(i.contentRating);
         }
         return {
-            genre: Array.from(genres).sort((a, b) => a.localeCompare(b)),
-            network: Array.from(networks).sort((a, b) => a.localeCompare(b)),
+            genre: Array.from(genres).sort(compareText),
+            network: Array.from(networks).sort(compareText),
             year: Array.from(years).sort((a, b) => b - a).map(String),
             decade: Array.from(decades).sort((a, b) => b - a).map(d => `${d}s`),
-            contentRating: Array.from(contentRatings).sort((a, b) => a.localeCompare(b)),
+            contentRating: Array.from(contentRatings).sort(compareText),
         };
     }, [items]);
 
@@ -561,69 +602,19 @@ export default function LibraryPage() {
                     return i.contentRating === filter.value;
             }
         };
-        const filtered = items.filter(matchesFilter);
-        const arr = [...filtered];
-        arr.sort((a, b) => {
-            let cmp = 0;
-            switch (sortBy) {
-                case 'title':
-                    cmp = (a.sortTitle || a.title).localeCompare(b.sortTitle || b.title);
-                    break;
-                case 'releaseDate':
-                    cmp = (a.releaseDate || '').localeCompare(b.releaseDate || '');
-                    break;
-                case 'dateAdded':
-                    cmp = recentlyAddedTime(a) - recentlyAddedTime(b);
-                    break;
-                case 'adminRating':
-                    cmp = (a.serverAdminRating ?? -1) - (b.serverAdminRating ?? -1);
-                    break;
-                case 'myRating':
-                    cmp = (a.myRating ?? -1) - (b.myRating ?? -1);
-                    break;
-                case 'criticRating':
-                    cmp = (a.thirdPartyRating1 ?? -1) - (b.thirdPartyRating1 ?? -1);
-                    break;
-                case 'audienceRating':
-                    cmp = (a.thirdPartyRating2 ?? -1) - (b.thirdPartyRating2 ?? -1);
-                    break;
-                case 'contentRating':
-                    cmp = (a.contentRating || '').localeCompare(b.contentRating || '');
-                    break;
-                case 'duration':
-                    cmp = (a.durationSeconds ?? -1) - (b.durationSeconds ?? -1);
-                    break;
-                case 'resolution':
-                    cmp = resolutionRank(a.resolution) - resolutionRank(b.resolution);
-                    break;
-            }
-            return sortDir === 'asc' ? cmp : -cmp;
-        });
-        return arr;
+        const everything = filter.kind === 'preset' && filter.preset === 'all';
+        const filtered = everything ? items : items.filter(matchesFilter);
+        // The loaded list is already A to Z.
+        return sortBy === 'title' && sortDir === 'asc' ? filtered : sortLibraryItems(filtered, sortBy, sortDir);
     }, [items, filter, sortBy, sortDir]);
 
-    const groupedItems = useMemo(() => {
-        const groups: Record<string, LibraryItem[]> = {};
-        visibleItems.forEach(item => {
-            let firstLetter = (item.sortTitle || item.title).charAt(0).toUpperCase();
-            if (!/[A-Z]/.test(firstLetter)) firstLetter = '#';
-            if (!groups[firstLetter]) groups[firstLetter] = [];
-            groups[firstLetter].push(item);
-        });
-        return groups;
-    }, [visibleItems]);
-
-    const availableLetters = useMemo(() => Object.keys(groupedItems).sort(), [groupedItems]);
-
-    // The rail stays A→Z for navigation, but the rendered sections must follow
-    // the sort direction — descending reverses the group order too, not just the
-    // items within each group.
-    const sectionLetters = useMemo(
-        () => (sortDir === 'desc' ? [...availableLetters].reverse() : availableLetters),
-        [availableLetters, sortDir]
-    );
-
     const showAsLetterRail = sortBy === 'title';
+
+    const sections = useMemo<LibrarySection[]>(
+        () => (showAsLetterRail ? letterSections(visibleItems, sortDir) : [{ letter: null, items: visibleItems }]),
+        [visibleItems, showAsLetterRail, sortDir]
+    );
+    const availableLetters = useMemo(() => sections.flatMap(section => section.letter ?? []).sort(), [sections]);
 
     // For the hero we prefer backdrops (item.backgroundUrl) since posters carry overlay
     // badges that look bad as a wash. Fall back to posterUrl only when no backdrop exists.
@@ -775,19 +766,8 @@ export default function LibraryPage() {
                                     title="No items match this filter"
                                     description="Try a different filter, or switch back to 'All'."
                                 />
-                            ) : showAsLetterRail ? (
-                                sectionLetters.map(letter => (
-                                    <section key={letter} id={`letter-${letter}`} className="mb-10 scroll-mt-24">
-                                        <h2 className="m-0 mb-4 text-base font-semibold" style={{ color: 'var(--vora-text-muted)', letterSpacing: '0.04em' }}>{letter}</h2>
-                                        <MediaGrid>
-                                            {groupedItems[letter].map(item => renderLibraryCard(item, { navigate, serverId, reload: reloadQuietly }))}
-                                        </MediaGrid>
-                                    </section>
-                                ))
                             ) : (
-                                <MediaGrid>
-                                    {visibleItems.map(item => renderLibraryCard(item, { navigate, serverId, reload: reloadQuietly }))}
-                                </MediaGrid>
+                                <LibraryCards sections={sections} serverId={serverId} onOpen={openItem} onChanged={reloadQuietly} />
                             )}
                         </>
                     )}
