@@ -139,14 +139,16 @@ export default function HomePage() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const activeLists = await smartListService.getActiveLists(serverId);
-                setLists(activeLists);
+                const hasDeviceLayout = activeProfileId !== '' && deviceId !== 'unknown';
+                const [activeLists, deviceLayout] = await Promise.allSettled([
+                    smartListService.getActiveLists(serverId),
+                    hasDeviceLayout ? profileDeviceSettingsService.getHomeLayout(activeProfileId, deviceId, serverId) : null,
+                ]);
+                if (activeLists.status === 'rejected') throw activeLists.reason;
+                setLists(activeLists.value);
+                if (deviceLayout.status === 'rejected') console.error(deviceLayout.reason);
 
-                let savedLayoutJson: string | null = null;
-                if (activeProfileId && deviceId !== 'unknown') {
-                    savedLayoutJson = await profileDeviceSettingsService.getHomeLayout(activeProfileId, deviceId, serverId);
-                }
-
+                let savedLayoutJson = deviceLayout.status === 'fulfilled' ? deviceLayout.value : null;
                 if (!savedLayoutJson) {
                     const layoutKey = `client_home_layout_${activeProfileId}_${deviceId}`;
                     savedLayoutJson = localStorage.getItem(layoutKey);
