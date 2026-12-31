@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import SectionHeader from './SectionHeader';
 import IconButton from './IconButton';
+import { rowView } from '../../../utils/revealInRow';
 
 export type MediaRowVariant = 'page' | 'section';
 
@@ -32,7 +33,7 @@ export default function MediaRow({
     const scrollByPage = (direction: 1 | -1) => {
         const el = scrollerRef.current;
         if (!el) return;
-        el.scrollBy({ left: direction * Math.round(el.clientWidth * 0.85), behavior: 'smooth' });
+        el.scrollBy({ left: direction * Math.round(rowView(el).width * 0.85), behavior: 'smooth' });
     };
 
     const isPage = variant === 'page';
@@ -87,8 +88,8 @@ export default function MediaRow({
             <div
                 ref={scrollerRef}
                 data-nav-row={rowKey ?? (typeof title === 'string' ? title : undefined)}
-                className="-mx-1 -mt-1 flex overflow-x-auto px-1 pt-1 pb-2"
-                style={{ gap: 'var(--vora-row-spacing, var(--vora-card-gap))', scrollSnapType: 'x mandatory', scrollPaddingInline: '0.25rem', scrollbarWidth: 'none' }}
+                className="vora-row-under-nav -mr-1 -mt-1 flex overflow-x-auto pr-1 pt-1 pb-2 [--row-lead:0.25rem]"
+                style={{ gap: 'var(--vora-row-spacing, var(--vora-card-gap))', scrollSnapType: 'x mandatory', scrollPaddingRight: '0.25rem', scrollbarWidth: 'none' }}
             >
                 {children}
             </div>

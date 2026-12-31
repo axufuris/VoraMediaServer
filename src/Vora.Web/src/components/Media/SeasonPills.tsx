@@ -29,7 +29,7 @@ export default function SeasonPills({ seasons, currentId, onPick, showTitle, onP
     }, [currentId, seasons]);
 
     return (
-        <nav ref={rowRef} aria-label="Seasons" className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+        <nav ref={rowRef} aria-label="Seasons" className="vora-row-under-nav flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
             {(onPickShow || showIsCurrent) && (
                 <Chip size="lg" selected={showIsCurrent}
                     type="button"

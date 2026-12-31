@@ -64,6 +64,76 @@ const renderInstalled = ({ collapsed, pinned = false, editing = false, onToggle 
     return { panel, slot: panel.parentElement as HTMLElement, onToggle };
 };
 
+const renderHiding = (editing = false) => {
+    render(
+        <MemoryRouter>
+            <MainLayoutSidebar
+                navItems={items}
+                pinnedItems={items}
+                isEditingNav={editing}
+                onToggleEditNav={vi.fn()}
+                onMoveItem={vi.fn()}
+                onTogglePin={vi.fn()}
+                collapsed
+                autoHide
+                onToggleCollapsed={vi.fn()}
+            />
+            <button type="button">On the page</button>
+        </MemoryRouter>,
+    );
+    const panel = screen.getByTestId('sidebar-panel');
+    return { panel, isOut: () => !panel.className.includes('md:invisible') };
+};
+
+describe('a menu that hides itself', () => {
+    it('comes out for the mouse at the edge and goes when it leaves', () => {
+        const { panel, isOut } = renderHiding();
+        expect(isOut()).toBe(false);
+
+        fireEvent.pointerEnter(panel.parentElement!, { pointerType: 'mouse' });
+        expect(isOut()).toBe(true);
+        expect(panel.className).not.toContain('md:w-[4.5rem]');
+
+        fireEvent.pointerLeave(panel.parentElement!);
+        expect(isOut()).toBe(false);
+    });
+
+    it('comes out from its button with the focus in it, and goes when the focus leaves', () => {
+        const { panel, isOut } = renderHiding();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Show menu' }));
+        expect(isOut()).toBe(true);
+        expect(panel.contains(document.activeElement)).toBe(true);
+
+        act(() => screen.getByRole('button', { name: 'On the page' }).focus());
+        expect(isOut()).toBe(false);
+    });
+
+    it('goes back on Escape, to its button', () => {
+        const { isOut } = renderHiding();
+        fireEvent.click(screen.getByRole('button', { name: 'Show menu' }));
+
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+
+        expect(isOut()).toBe(false);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show menu' }));
+    });
+
+    it('goes once a page is picked', () => {
+        const { isOut } = renderHiding();
+        fireEvent.click(screen.getByRole('button', { name: 'Show menu' }));
+
+        fireEvent.click(screen.getByRole('link', { name: 'Movies' }));
+
+        expect(isOut()).toBe(false);
+    });
+
+    it('stays in its place while it is edited', () => {
+        expect(renderHiding(true).isOut()).toBe(true);
+        expect(screen.queryByRole('button', { name: 'Show menu' })).toBeNull();
+    });
+});
+
 const dataTransfer = () => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' });
 
 // jsdom's drag events carry no pointer position and rows have no size, so give

@@ -15,7 +15,7 @@ import TemplateFieldControl from '../../../components/Admin/Templates/TemplateFi
 import TemplatePictures from '../../../components/Admin/Templates/TemplatePictures';
 import TemplatePreviewFrame from '../../../components/Admin/Templates/TemplatePreviewFrame';
 import TemplatePreviewScreen, { type PreviewPage } from '../../../components/Admin/Templates/TemplatePreviewScreen';
-import { asSeenOn, menuCanOpen, menuStartsOpen } from '../../../components/Admin/Templates/previewDevice';
+import { asSeenOn, menuCanOpen, menuHides, menuStartsOpen } from '../../../components/Admin/Templates/previewDevice';
 import { FIELD_SECTIONS, type PictureSlot, type TemplateField } from '../../../components/Admin/Templates/templateFields';
 
 const CHECK_DELAY_MS = 500;
@@ -188,7 +188,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
     };
 
     // Another device or menu size starts again from what that one normally does.
-    const menuView = `${device}:${shown.style?.navigation?.size ?? ''}`;
+    const menuView = `${device}:${shown.style?.navigation?.size ?? ''}:${shown.style?.navigation?.autoHide ?? ''}`;
     const canOpenMenu = menuCanOpen(shown);
     const isMenuOpen = canOpenMenu && (menuChoice?.view === menuView ? menuChoice.isOpen : menuStartsOpen(shown, device));
     const setMenuOpen = (isOpen: boolean) => setMenuChoice({ view: menuView, isOpen });
@@ -291,7 +291,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                     size="sm"
                                     active={isMenuOpen ? 'open' : 'folded'}
                                     onChange={key => setMenuOpen(key === 'open')}
-                                    tabs={[{ key: 'folded', label: device === 'phone' || device === 'tablet' ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}
+                                    tabs={[{ key: 'folded', label: device === 'phone' || device === 'tablet' || menuHides(shown) ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}
                                 />
                             </div>
                         </div>

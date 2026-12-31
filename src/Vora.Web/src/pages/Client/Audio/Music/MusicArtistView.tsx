@@ -304,7 +304,7 @@ export default function MusicArtistView({
                     {similarArtists.length > 0 && (
                         <div className="mt-10">
                             <h3 className="text-lg font-bold text-[var(--vora-text-primary)] mb-3">Fans Also Listen To</h3>
-                            <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2">
+                            <div className="vora-row-under-nav flex gap-4 overflow-x-auto pb-2 -mr-2 pr-2 [--row-lead:0.5rem]">
                                 {similarArtists.map(a => (
                                     <button
                                         key={a.id}
@@ -328,7 +328,7 @@ export default function MusicArtistView({
                         <div className="mt-10">
                             <h3 className="text-lg font-bold text-[var(--vora-text-primary)] mb-1">Also Played Here</h3>
                             <p className="text-xs text-[var(--vora-text-muted)] mb-3">Played by the same listeners, across every profile on this server</p>
-                            <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2">
+                            <div className="vora-row-under-nav flex gap-4 overflow-x-auto pb-2 -mr-2 pr-2 [--row-lead:0.5rem]">
                                 {coPlayedArtists.map(a => (
                                     <button
                                         key={a.id}

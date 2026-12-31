@@ -1,8 +1,9 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, CSSProperties } from 'react';
 import { TemplateStyleContext } from '../../../theme/templateStyleContext';
 import type { TemplateDevice, TemplateStyle, ThemeManifest } from '../../../theme/types';
 import Button from '../../Client/Primitives/Button';
 import AuthLayout from '../../../layouts/AuthLayout';
+import { menuStrip } from './previewDevice';
 import { DrawerMenu, TvMenu, WebMenu } from './previewMenu';
 import { HomePage, LibraryPage, MenusPage, SeasonPage, TitlePage } from './previewPages';
 
@@ -47,10 +48,12 @@ function PreviewScreen({ manifest, page, device, isMenuOpen, onToggleMenu }: Tem
     const Page = PAGES[page];
     const isHandheld = device === 'phone' || device === 'tablet';
     const Menu = isHandheld ? DrawerMenu : device === 'tv' ? TvMenu : WebMenu;
+    const strip = isHandheld ? 0 : menuStrip(manifest, device, isMenuOpen);
+    const underMenu = isHandheld ? undefined : { '--vora-row-reach': '100vw', marginLeft: -strip, paddingLeft: strip };
     return (
         <div data-vora-client="" className={`relative flex h-screen overflow-hidden ${isHandheld ? 'flex-col' : ''}`} style={{ color: 'var(--vora-text-primary)' }}>
             <Menu manifest={manifest} current={MENU_ENTRY[page]} isOpen={isMenuOpen} onToggle={onToggleMenu} />
-            <main className="isolate min-h-0 min-w-0 flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none' }}><Page /></main>
+            <main className="isolate min-h-0 min-w-0 flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none', ...underMenu } as CSSProperties}><Page /></main>
         </div>
     );
 }

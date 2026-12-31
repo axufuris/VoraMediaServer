@@ -55,6 +55,7 @@ public static class TemplateStyle
         {
             ["placement"] = Setting.Choice("attached", "floating"),
             ["size"] = Setting.Choice("full", "icons"),
+            ["autoHide"] = Setting.Flag,
             ["radius"] = Setting.Number(0, 40),
         },
         ["surfaces"] = new(StringComparer.Ordinal)

@@ -244,6 +244,11 @@ export const FIELD_SECTIONS: FieldSection[] = [
                     options: [{ value: 'full', label: 'With names' }, { value: 'icons', label: 'Icons only' }],
                 },
                 {
+                    kind: 'choice', path: 'style.navigation.autoHide', label: 'When not in use', automatic: 'Always there',
+                    info: 'Hidden takes the menu off the screen, so pages use its space, and it slides in from the side when someone goes to it. On a TV that is moving left past the first item, or pressing Back. On the web it is the small handle at the left edge, by mouse, tap or keyboard. Not used on iPhone, iPad and Apple TV, which keep the menu Apple draws.',
+                    options: [{ value: false, label: 'Always there' }, { value: true, label: 'Hidden' }],
+                },
+                {
                     kind: 'number', path: 'style.navigation.radius', label: 'Corner size', min: 0, max: 40, info: CORNER_INFO,
                     shownWhen: m => m.style?.navigation?.placement === 'floating',
                 },
