@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { PlayerContext, PlayerTimeContext, type PlayableMedia, type PlayerContextType } from '../../contexts/usePlayer';
 import { PlaybackTransportContext } from '../../contexts/usePlaybackTransport';
 import { fakeDesktopBridge, type FakeDesktopBridge } from '../../test/fakeDesktopBridge';
@@ -56,6 +56,10 @@ function player(): PlayerContextType {
     };
 }
 
+function Address() {
+    return <output data-testid="address">{useLocation().pathname}</output>;
+}
+
 function renderHost(fake: FakeDesktopBridge, context: PlayerContextType = player(), currentTime = 130) {
     const attached: PlaybackTransport[] = [];
     const attachTransport = vi.fn((transport: PlaybackTransport) => {
@@ -64,6 +68,7 @@ function renderHost(fake: FakeDesktopBridge, context: PlayerContextType = player
     });
     const view = render(
         <MemoryRouter>
+            <Address />
             <PlayerContext.Provider value={context}>
                 <PlayerTimeContext.Provider value={{ currentTime, duration: 7200 }}>
                     <PlaybackTransportContext.Provider value={{ attachTransport }}>
@@ -133,6 +138,73 @@ describe('the desktop playback host', () => {
         act(() => fake.emit({ type: 'intent', intent: { type: 'dismiss-up-next' } }));
 
         await waitFor(() => expect(lastState()?.upNext).toBeNull());
+    });
+
+    const lists = {
+        relatedLists: [{
+            title: 'More in Features',
+            items: [{ id: 'second', title: 'Second Feature', type: 'Movie' }, { id: 'show', title: 'The Series', type: 'TvShow' }],
+        }],
+    };
+
+    it('closes mpv and shows the whole Up next screen when a video ends with nothing starting by itself', async () => {
+        vi.mocked(mediaService.getUpNext).mockResolvedValue(lists);
+        const fake = fakeDesktopBridge();
+        const { context } = renderHost(fake, player(), 7200);
+        await waitFor(() => expect(fake.bridge.player.open).toHaveBeenCalled());
+        expect(screen.queryByText('More in Features')).toBeNull();
+
+        act(() => fake.emit({ type: 'ended' }));
+
+        expect(await screen.findByText('More in Features')).toBeInTheDocument();
+        expect(screen.getByText('Second Feature')).toBeInTheDocument();
+        expect(fake.bridge.player.close).toHaveBeenCalledTimes(1);
+        act(() => fake.emit({ type: 'closed' }));
+        expect(context.closePlayer).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close up-next overlay' }));
+        expect(context.closePlayer).toHaveBeenCalled();
+    });
+
+    it("opens a show's page from the Up next screen", async () => {
+        vi.mocked(mediaService.getUpNext).mockResolvedValue(lists);
+        const fake = fakeDesktopBridge();
+        const { context } = renderHost(fake, player(), 7200);
+        await waitFor(() => expect(fake.bridge.player.open).toHaveBeenCalled());
+        act(() => fake.emit({ type: 'ended' }));
+
+        fireEvent.click(await screen.findByText('The Series'));
+
+        expect(context.closePlayer).toHaveBeenCalled();
+        expect(screen.getByTestId('address').textContent).toContain('show');
+    });
+
+    it('stays in mpv while the next episode is about to start, until the viewer cancels it', async () => {
+        vi.mocked(mediaService.getUpNext).mockResolvedValue({ ...lists, nextItem: { id: 'next', title: 'Next Episode', type: 'Episode' } });
+        const fake = fakeDesktopBridge();
+        renderHost(fake, player(), 7200);
+        const lastState = () => vi.mocked(fake.bridge.player.setChromeState).mock.calls.at(-1)?.[0];
+        await waitFor(() => expect(lastState()?.upNext).toMatchObject({ title: 'Next Episode' }));
+
+        act(() => fake.emit({ type: 'ended' }));
+        expect(screen.queryByText('More in Features')).toBeNull();
+        expect(fake.bridge.player.close).not.toHaveBeenCalled();
+
+        act(() => fake.emit({ type: 'intent', intent: { type: 'cancel-up-next' } }));
+        expect(await screen.findByText('More in Features')).toBeInTheDocument();
+        expect(fake.bridge.player.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays in mpv when a video ends with nothing to suggest', async () => {
+        vi.mocked(mediaService.getUpNext).mockResolvedValue({ relatedLists: [] });
+        const fake = fakeDesktopBridge();
+        renderHost(fake, player(), 7200);
+        await waitFor(() => expect(fake.bridge.player.open).toHaveBeenCalled());
+
+        act(() => fake.emit({ type: 'ended' }));
+
+        expect(fake.bridge.player.close).not.toHaveBeenCalled();
+        expect(screen.getByText('Playing in the Vora player')).toBeInTheDocument();
     });
 
     it('offers the built-in player when mpv cannot start, and restarts the session there', async () => {

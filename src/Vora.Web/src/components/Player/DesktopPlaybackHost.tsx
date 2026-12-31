@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { usePlayer, usePlayerTime } from '../../contexts/usePlayer';
 import { usePlaybackTransportHost } from '../../contexts/usePlaybackTransport';
 import { useDialog } from '../../dialogs';
@@ -6,9 +7,13 @@ import type { ChromeIntent, PlayerOutputInfo, VoraDesktopBridge } from '../../de
 import { forceBuiltInPlayer } from '../../desktop/desktopPlayback';
 import { NoSubtitle } from '../../utils/subtitleKind';
 import { usePlayerKeySteps } from '../../hooks/usePlayerKeySteps';
+import { useSpatialNavigation } from '../../hooks/useSpatialNavigation';
+import { mediaPath } from '../../utils/mediaPath';
+import { safeImageUrl } from '../../utils/safeUrl';
 import { CloseButton } from './Controls/PlayerButtons';
 import { DesktopMpvEngine } from './engine/DesktopMpvEngine';
 import type { EngineError, EngineEvent } from './engine/PlaybackEngine';
+import UpNextOverlay from './Panels/UpNextOverlay';
 import { buildChromeState, readChromeTheme, type ChromeStatus, type ChromeTheme } from './desktopChromeState';
 import { usePlaybackController } from './usePlaybackController';
 import { useUpNextAutoPlay } from './useUpNextAutoPlay';
@@ -19,6 +24,7 @@ const Loading: ChromeStatus = { status: 'loading' };
 
 export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBridge }) {
     const dialog = useDialog();
+    const navigate = useNavigate();
     const { currentMedia, togglePlayPause, seek, closePlayer } = usePlayer();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
     const { currentTime, duration } = usePlayerTime();
@@ -49,6 +55,18 @@ export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBri
     const status = statusFor.streamKey === streamKey ? statusFor.status : Loading;
     const [output, setOutput] = useState<PlayerOutputInfo | null>(null);
     const offeringRef = useRef(false);
+
+    // mpv only draws the small up-next card. Once the video has finished and
+    // nothing starts by itself, its window closes, which brings the app window
+    // back, and the web's own Up next screen shows there with every row.
+    const nextStartsItself = controller.autoPlayNext && !!nextItem;
+    const hasUpNext = !!nextItem || !!controller.upNextData?.relatedLists.some(list => list.items.length > 0);
+    const upNextShowing = controller.isEnding && controller.finished && !nextStartsItself && hasUpNext && status.status !== 'error';
+    const upNextRef = useRef<HTMLDivElement>(null);
+    useSpatialNavigation(upNextRef, upNextShowing);
+    useEffect(() => {
+        if (upNextShowing) void engine.stop();
+    }, [upNextShowing, engine]);
 
     const offerBuiltInPlayer = async (error: EngineError) => {
         console.error('The Vora player failed:', error.message);
@@ -146,7 +164,7 @@ export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBri
     const lastSentRef = useRef('');
 
     const pushChromeState = useEffectEvent(() => {
-        if (!currentMedia) return;
+        if (!currentMedia || upNextShowing) return;
         if (!themeRef.current || themeRef.current.mediaId !== currentMedia.id) {
             themeRef.current = { mediaId: currentMedia.id, theme: readChromeTheme(barRef.current ?? document.body) };
         }
@@ -184,6 +202,28 @@ export default function DesktopPlaybackHost({ bridge }: { bridge: VoraDesktopBri
     }, [engine, thumbnails]);
 
     if (!currentMedia) return null;
+
+    if (upNextShowing) {
+        const picture = safeImageUrl(currentMedia.backgroundUrl || currentMedia.posterUrl);
+        return (
+            <div ref={upNextRef} data-vora-player="" data-vora-full-player="" className="fixed inset-0 z-[99999] bg-[var(--vora-bg-canvas)]">
+                <UpNextOverlay
+                    currentMedia={{ title: currentMedia.title, subtitle: currentMedia.subtitle }}
+                    upNextData={controller.upNextData}
+                    onPlayNext={controller.playNext}
+                    onClose={() => { void closePlayer(); }}
+                    onOpenShow={show => {
+                        void closePlayer();
+                        navigate(mediaPath({ id: show.id, type: show.type }, currentMedia.serverId));
+                    }}
+                    finished
+                />
+                <div className="absolute left-20 top-38 z-20 aspect-video w-96 overflow-hidden rounded-[var(--vora-radius-md)] border border-[var(--vora-border-strong)] bg-[var(--vora-bg-sunken)] shadow-[var(--vora-shadow-overlay)] max-md:left-4 max-md:top-4 max-md:w-40">
+                    {picture && <img src={picture} alt="" className="block h-full w-full object-cover" />}
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div
