@@ -200,8 +200,8 @@ export default function MusicPlaylistView({
                                         <div className="fixed inset-0 z-40" onClick={() => setMenuFor(null)} />
                                         <div
                                             role="menu"
-                                            className="absolute right-0 z-50 mt-1 w-40 overflow-hidden rounded-lg"
-                                            style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
+                                            className="vora-panel absolute right-0 z-50 mt-1 w-40 overflow-hidden rounded-lg"
+    
                                         >
                                             <MenuItem type="button" role="menuitem" onClick={() => { onQueue(index, true); setMenuFor(null); }}>Play next</MenuItem>
                                             <MenuItem type="button" role="menuitem" onClick={() => { onQueue(index, false); setMenuFor(null); }}>Add to queue</MenuItem>

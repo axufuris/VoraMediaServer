@@ -89,12 +89,7 @@ export default function MainLayoutUserMenu({
                     <>
                         <div className="fixed inset-0 z-[105]" onClick={onCloseMenu} />
                         <div
-                            className="absolute right-0 z-[110] mt-2 w-56 overflow-hidden rounded-xl py-1"
-                            style={{
-                                background: 'var(--vora-bg-raised)',
-                                border: '1px solid var(--vora-border-strong)',
-                                boxShadow: 'var(--vora-shadow-overlay)',
-                            }}
+                            className="vora-panel shadow-[var(--vora-shadow-overlay)] absolute right-0 z-[110] mt-2 w-56 overflow-hidden rounded-xl py-1"
                         >
                             <div
                                 className="px-4 py-3"

@@ -28,13 +28,7 @@ export default function LiveTvInfoPanel({ activeProgram, channel, providerName, 
 
     return (
         <div
-            className="pointer-events-auto absolute right-8 top-24 z-40 w-full max-w-sm rounded-2xl p-5 text-left backdrop-blur-md"
-            style={{
-                background: 'color-mix(in srgb, var(--vora-bg-canvas) 78%, transparent)',
-                border: '1px solid color-mix(in srgb, var(--vora-text-primary) 16%, transparent)',
-                boxShadow: 'var(--vora-shadow-overlay)',
-                color: 'var(--vora-text-primary)',
-            }}
+            className="vora-panel pointer-events-auto absolute right-8 top-24 z-40 w-full max-w-sm rounded-2xl border-[color-mix(in_srgb,var(--vora-text-primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_78%,transparent)] p-5 text-left text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-overlay)] backdrop-blur-md"
         >
             <h3 className="m-0 mb-4 pb-2 text-base font-semibold" style={{ borderBottom: '1px solid color-mix(in srgb, var(--vora-text-primary) 14%, transparent)' }}>Stream info</h3>
             <div className="space-y-3">

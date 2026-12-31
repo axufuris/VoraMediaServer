@@ -8,6 +8,7 @@ function completeStyle(own: TemplateStyle | undefined, parent: TemplateStyle | u
         rows: { ...parent?.rows, ...own?.rows },
         grids: { ...parent?.grids, ...own?.grids },
         navigation: { ...parent?.navigation, ...own?.navigation },
+        surfaces: { ...parent?.surfaces, ...own?.surfaces },
         banner: { ...parent?.banner, ...own?.banner },
         logo: { ...parent?.logo, ...own?.logo },
     };

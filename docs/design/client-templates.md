@@ -50,6 +50,24 @@ Templates, their pictures and `sharing.json` are part of a backup (`templates.cl
 
 The server holds the master. A client keeps the last custom template it used with its revision, separately for each server, shows it at once on the next start and downloads it again only when `ActiveTemplateVM.Revision` is a different one. On the web this is `theme/savedTemplate.ts`.
 
+### Glass
+
+`surfaces.look` is what the menu, pop-up menus, dialogs, ordinary buttons, unselected chips and the facts on a title page are made of. Everything else keeps its fill, and focus is always a solid one.
+
+| | `frosted` | `tinted` |
+| --- | --- | --- |
+| base | `bgSurface` | `bgSurface` with 34% of `accent500` mixed in |
+| panel | base at 58%, blur 28, saturation 160% | base at 60%, blur 28, saturation 150% |
+| edge | `textPrimary` at 20% | `accent500` at 55% |
+| button | `textPrimary` at 12%, blur 14 | `accent500` at 22%, blur 14 |
+
+- Every panel has a white line of 22% along its top edge, and a dialog covers the page with black at 42% in place of `bgOverlay`.
+- Quiet text inside a panel uses `textSecondary`, because `textMuted` is too faint on glass.
+- `buttons.fill` and `buttons.border` win over the glass of a button.
+- Never draw a see-through panel without a blur. A client that cannot blur the page draws a blurred copy of the page's background picture, lined up with the screen, or the solid base when there is no picture.
+- `GET .../assets/{path}?soft=true` sends such a copy, 480 pixels on its longest side. `TemplatePictureCopies` makes it once and keeps it in `imagecache/templates`.
+- On the web the marks are `.vora-panel`, `.vora-scrim` and `.vora-glass-control` in `styles/tokens.css`. A parent with its own `backdrop-filter`, `filter` or `opacity` leaves the glass inside it with nothing to blur.
+
 ### Pictures
 
 - An upload in the editor is saved at most 2560 on its longest side (`TemplatePicture`).
@@ -92,7 +110,7 @@ On the web the pictures come from the `[data-vora-client]` rules in `styles/toke
 
 ### Style
 
-Shapes, sizes and navigation, as plain choices, colours and whole pixels. The rules live in `TemplateStyle`.
+Shapes, sizes, navigation and glass, as plain choices, colours and whole pixels. The rules live in `TemplateStyle`.
 
 | Field | Values |
 | --- | --- |
@@ -115,6 +133,7 @@ Shapes, sizes and navigation, as plain choices, colours and whole pixels. The ru
 | `navigation.placement` | `attached` (default), `floating` |
 | `navigation.size` | `full`, `icons` |
 | `navigation.radius` | 0 to 40, the corners of a floating menu |
+| `surfaces.look` | `solid` (default), `frosted`, `tinted`. See [Glass](#glass) |
 | `banner.message` | a greeting on Home, one line of at most 40 characters |
 | `banner.fill`, `text` | its colours. Without them `bgRaised` and `accentText` |
 | `logo.picture` | `santa-hat`, `pumpkin`, `easter-egg`, `fireworks`, `shamrock`, `leaf`, `heart`, `star` |
@@ -165,7 +184,7 @@ The override fields are nullable; null means "use whatever the schedule says". W
 | `PUT` | `/api/templates/active` | profile | `{ templateId }` — server figures out whether to store as `ScheduleOverride*` or `ClientTemplateId` |
 | `DELETE` | `/api/templates/active` | profile | resets to `null` (falls back to default) |
 | `GET` | `/api/templates/{templateId}/manifest` | profile | full `ThemeManifest` JSON (built-ins respond 404 — the frontend has them bundled) |
-| `GET` | `/api/templates/{templateId}/assets/{*assetPath}` | **anonymous** | static asset stream — same pattern as theme assets, so CSS `background-image` URLs work without auth |
+| `GET` | `/api/templates/{templateId}/assets/{*assetPath}` | **anonymous** | static asset stream, `?soft=true` for a blurred copy — same pattern as theme assets, so CSS `background-image` URLs work without auth |
 | `GET` | `/api/admin/templates/schedules` | admin | `TemplateScheduleVM[]` |
 | `POST` | `/api/admin/templates/schedules` | admin | create — see `template-scheduling.md` |
 | `PUT` | `/api/admin/templates/schedules/{id}` | admin | update |

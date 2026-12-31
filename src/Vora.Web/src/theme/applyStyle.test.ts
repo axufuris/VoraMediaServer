@@ -28,6 +28,14 @@ describe('applyStyle', () => {
         expect(read('grid-columns-phone')).toBe('');
     });
 
+    it('marks a glass template and leaves a solid one alone', () => {
+        applyStyle(root, { surfaces: { look: 'tinted' } });
+        expect(root.getAttribute('data-vora-look')).toBe('tinted');
+
+        applyStyle(root, { surfaces: { look: 'solid' } });
+        expect(root.hasAttribute('data-vora-look')).toBe(false);
+    });
+
     it('goes back to the normal look when the next template has no style', () => {
         applyStyle(root, { buttons: { shape: 'square', fill: '#112233' }, cards: { showTitles: false }, navigation: { placement: 'floating', radius: 20 } });
         applyStyle(root, undefined);

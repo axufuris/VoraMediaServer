@@ -6,6 +6,7 @@ namespace Vora.Application.Templates;
 public static class TemplateReadability
 {
     private const double SmallestContrast = 3;
+    private const double TintedGlassAccent = 0.34;
 
     private static readonly (string Text, string Background, string Meaning)[] Pairs =
     [
@@ -21,9 +22,15 @@ public static class TemplateReadability
     ];
 
     public static IReadOnlyList<string> FindWarnings(JsonElement manifest) => Pairs
-        .Where(pair => TemplateColor.Contrast(Read(manifest, pair.Text), Read(manifest, pair.Background)) < SmallestContrast)
+        .Select(pair => (pair.Text, Background: Read(manifest, pair.Background), pair.Meaning))
+        .Append((Text: "tokens.colors.textSecondary", Background: TintedGlass(manifest), Meaning: "secondary text on tinted glass"))
+        .Where(pair => TemplateColor.Contrast(Read(manifest, pair.Text), pair.Background) < SmallestContrast)
         .Select(pair => $"{char.ToUpperInvariant(pair.Meaning[0])}{pair.Meaning[1..]} would be hard to read")
         .ToList();
+
+    private static string? TintedGlass(JsonElement manifest) => Read(manifest, "style.surfaces.look") == "tinted"
+        ? TemplateColor.Mix(Read(manifest, "tokens.colors.bgSurface"), Read(manifest, "tokens.colors.accent500"), TintedGlassAccent)
+        : null;
 
     private static string? Read(JsonElement manifest, string path)
     {

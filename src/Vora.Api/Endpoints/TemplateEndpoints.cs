@@ -139,12 +139,12 @@ public static class TemplateEndpoints
     }
 
     private static async Task<IResult> GetAssetAsync(
-        HttpContext httpContext, string templateId, string assetPath, IClientTemplateAssetService assetService, ITemplatePictureCopies copies)
+        HttpContext httpContext, string templateId, string assetPath, IClientTemplateAssetService assetService, ITemplatePictureCopies copies, bool soft = false)
     {
         var absolutePath = assetService.ResolveAssetPath(templateId, assetPath);
         if (absolutePath == null) return Results.NotFound();
 
-        absolutePath = await copies.GetAsync(templateId, absolutePath);
+        absolutePath = soft ? await copies.GetSoftAsync(templateId, absolutePath) : await copies.GetAsync(templateId, absolutePath);
         httpContext.Response.Headers.CacheControl =
             TemplatePictureAddress.HasVersion(assetPath) ? WebClientFileCaching.HashedAsset : WebClientFileCaching.AppShell;
 

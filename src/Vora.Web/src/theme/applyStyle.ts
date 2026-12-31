@@ -43,7 +43,7 @@ const scale = (size: PosterSize | undefined) => (size === undefined ? undefined 
  * template leaves out is removed, so tokens.css falls back to the normal look.
  */
 export function applyStyle(root: HTMLElement, style: TemplateStyle | undefined): void {
-    const { buttons, tabs, cards, rows, grids, navigation } = style ?? {};
+    const { buttons, tabs, cards, rows, grids, navigation, surfaces } = style ?? {};
 
     set(root, 'shape-button', buttonShape(buttons));
     applyControlColors(root, 'button', buttons);
@@ -68,4 +68,6 @@ export function applyStyle(root: HTMLElement, style: TemplateStyle | undefined):
 
     mark(root, 'nav', navigation?.placement);
     set(root, 'nav-radius', px(navigation?.radius));
+
+    mark(root, 'look', surfaces?.look === 'solid' ? undefined : surfaces?.look);
 }

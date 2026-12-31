@@ -55,7 +55,7 @@ export default function IconSelect<T extends string | number>({ value, options, 
             </button>
 
             {isOpen && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded shadow-[var(--vora-shadow-overlay)] z-50 overflow-hidden">
+                <div className="absolute top-full left-0 right-0 mt-1 vora-panel border-[var(--vora-border-subtle)] rounded shadow-[var(--vora-shadow-overlay)] z-50 overflow-hidden">
                     <ul className="max-h-72 overflow-y-auto custom-scrollbar py-1">
                         {options.map(option => {
                             const isSelected = option.value === value;

@@ -62,12 +62,7 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
             id={id}
             role="dialog"
             aria-label="Audio settings"
-            className="absolute bottom-full right-4 z-20 mb-2 w-80 max-h-[calc(100dvh-var(--now-playing-controls-h)-5.5rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-5 md:right-8"
-            style={{
-                background: 'var(--vora-bg-raised)',
-                border: '1px solid var(--vora-border-strong)',
-                boxShadow: 'var(--vora-shadow-overlay)',
-            }}
+            className="vora-panel shadow-[var(--vora-shadow-overlay)] absolute bottom-full right-4 z-20 mb-2 w-80 max-h-[calc(100dvh-var(--now-playing-controls-h)-5.5rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-5 md:right-8"
         >
             <div className="mb-4 flex items-center justify-between">
                 <h3 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Audio settings</h3>

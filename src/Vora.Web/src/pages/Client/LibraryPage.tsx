@@ -125,11 +125,6 @@ function LibraryToolbar({
     onFilterSubmenuChange: (c: FilterCategory | null) => void;
     sortLabels: Record<SortKey, string>;
 }) {
-    const menuStyle: React.CSSProperties = {
-        background: 'var(--vora-bg-raised)',
-        border: '1px solid var(--vora-border-strong)',
-        boxShadow: 'var(--vora-shadow-lg)',
-    };
     const presetOptions: FilterPreset[] = ['all', 'unwatched', 'inProgress', 'watched'];
     const categoryOptions: FilterCategory[] = ['genre', 'network', 'year', 'decade', 'contentRating'];
     const sortOptions = SORT_KEYS;
@@ -150,7 +145,7 @@ function LibraryToolbar({
                 {showFilterMenu && (
                     <>
                         <div className="fixed inset-0 z-[150]" onClick={closeAndReset} />
-                        <div className="absolute left-0 mt-2 w-64 overflow-hidden rounded-xl z-[200]" style={menuStyle}>
+                        <div className="vora-panel absolute left-0 mt-2 w-64 overflow-hidden rounded-xl z-[200]">
                             {filterSubmenu === null ? (
                                 <div className="py-1 max-h-96 overflow-y-auto">
                                     {presetOptions.map(opt => (
@@ -222,7 +217,7 @@ function LibraryToolbar({
                 {showSortMenu && (
                     <>
                         <div className="fixed inset-0 z-[150]" onClick={onCloseMenus} />
-                        <div className="absolute left-0 mt-2 w-52 overflow-hidden rounded-xl z-[200]" style={menuStyle}>
+                        <div className="vora-panel absolute left-0 mt-2 w-52 overflow-hidden rounded-xl z-[200]">
                             <div className="py-1 max-h-96 overflow-y-auto">
                                 {sortOptions.map(opt => (
                                     <MenuItem tone={sortBy === opt ? 'accent' : 'default'}
@@ -709,12 +704,7 @@ export default function LibraryPage() {
                 <>
                     <div className="fixed inset-0 z-[150]" onClick={() => setShowMenu(false)} />
                     <div
-                        className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl z-[200]"
-                        style={{
-                            background: 'var(--vora-bg-raised)',
-                            border: '1px solid var(--vora-border-strong)',
-                            boxShadow: 'var(--vora-shadow-lg)',
-                        }}
+                        className="vora-panel absolute right-0 mt-2 w-56 overflow-hidden rounded-xl z-[200]"
                     >
                         <div className="py-1">
                             <MenuItem type="button" onClick={() => { navigate(`/admin/libraries/${id}/manage`); setShowMenu(false); }}>Edit</MenuItem>

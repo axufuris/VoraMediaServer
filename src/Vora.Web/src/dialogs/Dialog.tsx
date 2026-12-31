@@ -295,10 +295,10 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
             tabIndex={-1}
             data-vora-over-player=""
             data-vora-portal=""
-            className="fixed inset-0 z-[100001] flex items-center justify-center bg-[var(--vora-bg-overlay)] p-4 focus-visible:outline-none!"
+            className="vora-scrim fixed inset-0 z-[100001] flex items-center justify-center bg-[var(--vora-bg-overlay)] p-4 focus-visible:outline-none!"
             onClick={(e) => { if (e.target === e.currentTarget) handleCancel(); }}
         >
-            <div className="bg-[var(--vora-bg-raised)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-dialog)] shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
+            <div className="vora-panel border-[var(--vora-border-subtle)] rounded-[var(--vora-shape-dialog)] shadow-[var(--vora-shadow-overlay)] max-w-md w-full p-6">
                 {dialog.options.title && (
                     <h2 className="text-lg font-semibold text-[var(--vora-text-primary)] mb-2">{dialog.options.title}</h2>
                 )}

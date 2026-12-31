@@ -147,6 +147,7 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
     [InlineData("{\"rows\":{\"posterSize\":\"huge\"}}")]
     [InlineData("{\"grids\":{\"devices\":{\"tv\":6}}}")]
     [InlineData("{\"navigation\":null}")]
+    [InlineData("{\"surfaces\":{\"look\":\"clear\"}}")]
     [InlineData("{\"banner\":{\"message\":5}}")]
     [InlineData("{\"banner\":{\"message\":\"One\\nTwo\"}}")]
     [InlineData("{\"banner\":{\"message\":\"A greeting that goes on for far too long to fit\"}}")]
@@ -154,6 +155,16 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
     public void A_style_setting_clients_cannot_read_is_rejected(string style)
     {
         StyleOf(style).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("solid")]
+    [InlineData("frosted")]
+    [InlineData("tinted")]
+    public void A_glass_look_is_sent_as_written(string look)
+    {
+        var style = $"{{\"surfaces\":{{\"look\":\"{look}\"}}}}";
+        StyleOf(style).Should().Be(style);
     }
 
     [Fact]

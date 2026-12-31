@@ -127,6 +127,7 @@ export interface ThemeBackgrounds {
 
 export type PosterSize = 'small' | 'medium' | 'large';
 export type LogoPicture = 'santa-hat' | 'pumpkin' | 'easter-egg' | 'fireworks' | 'shamrock' | 'leaf' | 'heart' | 'star';
+export type SurfaceLook = 'solid' | 'frosted' | 'tinted';
 export type TemplateDevice = 'phone' | 'tablet' | 'tv' | 'web';
 
 export interface ControlColors {
@@ -151,6 +152,8 @@ export interface TemplateStyle {
     rows?: { posterSize?: PosterSize; spacing?: number; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize }>> };
     grids?: { posterSize?: PosterSize; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize; columns?: number }>> };
     navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number };
+    /** What menus, dialogs and buttons are made of. */
+    surfaces?: { look?: SurfaceLook };
     /** A short greeting on Home. */
     banner?: { message?: string; fill?: string; text?: string };
     logo?: { picture?: LogoPicture; color?: string };

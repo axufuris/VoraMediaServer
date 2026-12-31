@@ -433,11 +433,8 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                     style={{
                         top: contextMenu.y,
                         left: contextMenu.x,
-                        background: 'var(--vora-bg-raised)',
-                        border: '1px solid var(--vora-border-strong)',
-                        boxShadow: 'var(--vora-shadow-lg)',
-                    }}
-                    className="fixed z-[9999] w-48 overflow-hidden rounded-xl text-sm"
+                        }}
+                    className="vora-panel fixed z-[9999] w-48 overflow-hidden rounded-xl text-sm"
                 >
                     <MenuItem
                         type="button"
@@ -486,8 +483,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                             <>
                                 <div className="fixed inset-0 z-40" onClick={() => setShowRegionMenu(false)} />
                                 <div
-                                    className="absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
-                                    style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
+                                    className="vora-panel absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
                                 >
                                     <label className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                         <input type="checkbox" checked={prefs.regions.length === 0} onChange={() => updatePrefs({ ...prefs, regions: [] })} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
@@ -518,8 +514,7 @@ export default function LiveTvGuide({ isEmbedded = false, currentPlayingChannelI
                             <>
                                 <div className="fixed inset-0 z-40" onClick={() => setShowResMenu(false)} />
                                 <div
-                                    className="absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
-                                    style={{ background: 'var(--vora-bg-raised)', border: '1px solid var(--vora-border-strong)', boxShadow: 'var(--vora-shadow-lg)' }}
+                                    className="vora-panel absolute top-full z-50 mt-2 flex max-h-64 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5"
                                 >
                                     <label className="vora-row-interactive flex cursor-pointer items-center gap-3 rounded-md p-2 text-sm text-[var(--vora-text-primary)]">
                                         <input type="checkbox" checked={prefs.resolutions.length === 0} onChange={() => updatePrefs({ ...prefs, resolutions: [] })} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
