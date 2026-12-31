@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Streaming;
+using Vora.Application.Users.ViewModels;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Streaming;
@@ -254,6 +255,27 @@ public class PostgresWatchHistoryTests(PostgresDatabase database) : IClassFixtur
         var state = await db.UserMediaStates.AsNoTracking().SingleAsync(s => s.MediaItemId == world.MovieId, cancellationToken);
         state.ResumePositionSeconds.Should().Be(1234);
         state.LastPlayedAt.Should().Be(lastPlayed);
+    }
+
+    [Fact]
+    public async Task A_page_past_the_end_of_a_profiles_history_still_reports_the_total()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        await using var db = database.NewContext();
+        var world = new World();
+        await world.SeedAsync(db);
+        var accountId = await AccountIdAsync(db, world);
+        Task<(List<UserProfileHistoryDto> Data, int Total)> PageAsync(int page) =>
+            UserPlayHistoryProjection.LoadAsync(db, accountId, null, page, 1, string.Empty, "All");
+
+        var (first, firstTotal) = await PageAsync(1);
+        var (second, _) = await PageAsync(2);
+        var (beyond, beyondTotal) = await PageAsync(3);
+
+        firstTotal.Should().Be(2);
+        first.Concat(second).Select(r => r.ProfileName).Should().BeEquivalentTo("AX Media Server", "Kids");
+        beyond.Should().BeEmpty();
+        beyondTotal.Should().Be(2);
     }
 
     [Fact]

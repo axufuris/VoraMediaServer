@@ -12,6 +12,7 @@ import { TabStrip } from '../../components/Client/Primitives/Tabs';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 import HistoryRow from '../../components/History/HistoryRow';
 import { useHistoryRemoval } from '../../components/History/useHistoryRemoval';
+import { isGroupOpen, toggleGroup } from '../../components/History/openGroups';
 
 const entryTitle = (row: UserProfileHistoryDto): string => {
     if (row.type !== 'Episode' || !row.tvShowTitle) return row.title;
@@ -52,12 +53,11 @@ export default function ProfileHistoryPage() {
         let isMounted = true;
         if (!userId) return;
 
-        window.setTimeout(() => {
-            if (isMounted) setLoading(true);
-        }, 0);
+        const showLoading = window.setTimeout(() => setLoading(true), 0);
 
         userService.getPlayHistory(userId, selectedProfileId, page, pageSize, search, typeFilter, serverId)
             .then(res => {
+                window.clearTimeout(showLoading);
                 if (isMounted && res.data.length === 0 && page > 1) {
                     setPage(page - 1);
                 } else if (isMounted) {
@@ -67,11 +67,15 @@ export default function ProfileHistoryPage() {
                 }
             })
             .catch(err => {
+                window.clearTimeout(showLoading);
                 console.error(err);
                 if (isMounted) setLoading(false);
             });
 
-        return () => { isMounted = false; };
+        return () => {
+            isMounted = false;
+            window.clearTimeout(showLoading);
+        };
     }, [userId, selectedProfileId, page, pageSize, search, typeFilter, serverId, refreshTrigger]);
 
     const removal = useHistoryRemoval(
@@ -79,13 +83,6 @@ export default function ProfileHistoryPage() {
         ids => userId ? userService.removePlayHistory(userId, ids, serverId) : Promise.resolve({ removed: 0, stillPlaying: 0 }),
         () => setRefreshTrigger(prev => prev + 1),
     );
-
-    const toggleRow = (id: string) => {
-        const newSet = new Set(expandedRows);
-        if (newSet.has(id)) newSet.delete(id);
-        else newSet.add(id);
-        setExpandedRows(newSet);
-    };
 
     const formatLocalDate = (iso?: string) => {
         if (!iso) return '';
@@ -182,8 +179,8 @@ export default function ProfileHistoryPage() {
                                         <HistoryRow entry={{ title: entryTitle(row), ids: playIds(row) }} removal={removal} className="vora-row-interactive">
                                             <td className="px-5 py-3 text-[var(--vora-text-muted)] font-medium flex items-center gap-2">
                                                 {row.isGrouped ? (
-                                                    <IconButton shape="square" surface="raised" onClick={() => toggleRow(row.sessionId)} className="h-5 w-5 text-xs">
-                                                        {expandedRows.has(row.sessionId) ? '-' : '+'}
+                                                    <IconButton shape="square" surface="raised" onClick={() => setExpandedRows(open => toggleGroup(open, playIds(row)))} className="h-5 w-5 text-xs">
+                                                        {isGroupOpen(expandedRows, playIds(row)) ? '-' : '+'}
                                                     </IconButton>
                                                 ) : <span className="w-4"></span>}
                                                 {formatLocalDate(row.timeStarted)}
@@ -218,7 +215,7 @@ export default function ProfileHistoryPage() {
                                             <td className="px-5 py-3 text-right text-[var(--vora-text-muted)]">{formatLocalTime(row.timeStopped)}</td>
                                         </HistoryRow>
 
-                                        {row.isGrouped && expandedRows.has(row.sessionId) && row.subSessions?.map((sub) => (
+                                        {row.isGrouped && isGroupOpen(expandedRows, playIds(row)) && row.subSessions?.map((sub) => (
                                             <HistoryRow key={sub.sessionId} entry={{ title: entryTitle(sub), ids: [sub.sessionId] }} removal={removal} className="bg-[var(--vora-bg-sunken)] vora-row-interactive border-l-4 border-l-[var(--vora-border-strong)]">
                                                 <td className="px-5 py-3 pl-11 text-[var(--vora-text-disabled)]">{formatLocalDate(sub.timeStarted)}</td>
                                                 {isServerAdmin && selectedProfileId === null && (

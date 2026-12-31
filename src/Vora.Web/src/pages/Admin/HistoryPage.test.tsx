@@ -171,4 +171,21 @@ describe('HistoryPage', () => {
         fireEvent.click(screen.getAllByRole('button', { name: /^Remove Spider-Man/ })[2]);
         await waitFor(() => expect(mocks.removeHistory).toHaveBeenLastCalledWith(['oldest'], undefined));
     });
+
+    it('keeps a group open when its newest sitting is removed', async () => {
+        const sitting = (id: string) => ({ ...row('Kids', 'Andy'), id });
+        const group = (...ids: string[]): HistorySessionDto => ({ ...sitting(ids[0]), isGrouped: true, subSessions: ids.map(sitting) });
+        mocks.getHistory.mockResolvedValue({ data: [group('c', 'b', 'a')], total: 1 });
+        mocks.confirm.mockResolvedValue(true);
+        mocks.removeHistory.mockResolvedValue({ removed: 1, stillPlaying: 0 });
+        render(<MemoryRouter><HistoryPage /></MemoryRouter>);
+        fireEvent.click(await screen.findByRole('button', { name: '+' }));
+
+        mocks.getHistory.mockResolvedValue({ data: [group('b', 'a')], total: 1 });
+        fireEvent.click(screen.getAllByRole('button', { name: /^Remove Spider-Man/ })[1]);
+
+        await waitFor(() => expect(screen.getAllByRole('button', { name: /^Remove Spider-Man/ })).toHaveLength(3));
+        fireEvent.click(screen.getByRole('button', { name: '−' }));
+        expect(screen.getAllByRole('button', { name: /^Remove Spider-Man/ })).toHaveLength(1);
+    });
 });
