@@ -88,7 +88,7 @@ export default memo(function GuideRow({
                             {channel.channelNumber && (
                                 <span className="mr-1.5 font-medium tabular-nums" style={{ color: 'var(--vora-text-muted)' }}>{channel.channelNumber}</span>
                             )}
-                            <wbr />
+                            <wbr className="md:hidden" />
                             {channel.name}
                         </h3>
                         {channel.resolution && channel.resolution !== 'Unknown' && (
