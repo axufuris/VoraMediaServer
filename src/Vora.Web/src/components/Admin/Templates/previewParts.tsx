@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { Season } from '../../../api/Media/mediaService';
 import { MoreIcon } from '../../Client/Primitives/ActionIcons';
 import Chip from '../../Client/Primitives/Chip';
@@ -7,8 +7,10 @@ import MediaCard from '../../Client/Primitives/MediaCard';
 import MediaGrid from '../../Client/Primitives/MediaGrid';
 import { CornerChip } from '../../Client/Primitives/WatchedBadge';
 import MediaRow, { MediaRowItem } from '../../Client/Primitives/MediaRow';
+import PersonCard from '../../Client/Primitives/PersonCard';
+import VideoCard from '../../Client/Primitives/VideoCard';
 import { PREVIEW_EPISODES, PREVIEW_TITLES } from './previewArt';
-import { LIBRARY_TITLES, nothing, SAMPLE_PICTURES, SHOW, type PreviewTitle } from './previewSamples';
+import { CAST, EXTRAS, LIBRARY_TITLES, nothing, SAMPLE_PICTURES, SHOW, type PreviewTitle } from './previewSamples';
 
 /** A row in an app: it runs to the edge of the screen and has no arrows. */
 export function AppRow({ title, children }: { title: string; children: ReactNode }) {
@@ -44,6 +46,20 @@ export function SeasonCard({ season, onPick }: { season: Season; onPick: () => v
         <MediaRowItem>
             <MediaCard title={season.title} captionLines={['5 episodes']} imageUrl={PREVIEW_TITLES[season.seasonNumber + 2].imageUrl} uncachedImage onClick={onPick} />
         </MediaRowItem>
+    );
+}
+
+/** Cast & Crew and Extras, in the row the device draws them in. */
+export function CastAndExtras({ Row }: { Row: ComponentType<{ title: string; children: ReactNode }> }) {
+    return (
+        <>
+            <Row title="Cast & Crew">
+                {CAST.map(({ id, ...person }) => <MediaRowItem key={id}><PersonCard {...person} size="sm" onClick={nothing} /></MediaRowItem>)}
+            </Row>
+            <Row title="Extras">
+                {EXTRAS.map(extra => <MediaRowItem key={extra.title}><VideoCard {...extra} onClick={nothing} /></MediaRowItem>)}
+            </Row>
+        </>
     );
 }
 

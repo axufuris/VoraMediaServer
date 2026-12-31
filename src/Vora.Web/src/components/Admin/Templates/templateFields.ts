@@ -80,6 +80,15 @@ const DEVICES: { key: TemplateDevice; label: string; columns: [number, number] }
 
 const posterSize = (path: string, automatic: string): ChoiceField => ({ kind: 'choice', path, label: 'Poster size', options: POSTER_SIZES, automatic, info: 'Medium is the normal size. Small is a fifth smaller, so more fit on the screen, and Large is a quarter bigger. A size set for one device below is used there instead.' });
 
+const pictureSize = (kind: 'cast' | 'extras', device?: TemplateDevice): ChoiceField => ({
+    kind: 'choice',
+    path: device ? `style.${kind}.devices.${device}.pictureSize` : `style.${kind}.pictureSize`,
+    label: kind === 'cast' ? 'Cast picture size' : 'Extras picture size',
+    options: POSTER_SIZES,
+    automatic: device ? 'Same as every device' : 'Medium',
+    info: `${kind === 'cast' ? 'The people in Cast & Crew' : 'The trailers and other videos in Extras'} on a title page. ${device ? 'This is used on this kind of device instead of the size for every device.' : 'Medium is the normal size. A size set for one device below is used there instead.'}`,
+});
+
 export const FIELD_SECTIONS: FieldSection[] = [
     {
         key: 'colors',
@@ -211,7 +220,7 @@ export const FIELD_SECTIONS: FieldSection[] = [
     {
         key: 'posters',
         label: 'Posters',
-        intro: 'How posters look, how big they are in rows and grids, and how many a grid shows across.',
+        intro: 'How posters look, how big they are in rows and grids, and how many a grid shows across. Cast and Extras pictures have sizes of their own.',
         groups: [
             {
                 title: 'Poster cards',
@@ -231,12 +240,15 @@ export const FIELD_SECTIONS: FieldSection[] = [
                 fields: [posterSize('style.rows.posterSize', 'Medium'), { kind: 'number', path: 'style.rows.spacing', label: 'Space between posters', min: 4, max: 40 }],
             },
             { title: 'Grids, on every device', fields: [posterSize('style.grids.posterSize', 'Medium')] },
+            { title: 'Cast and Extras, on every device', fields: [pictureSize('cast'), pictureSize('extras')] },
             ...DEVICES.map<FieldGroup>(({ key, label, columns: [min, max] }) => ({
                 title: label,
                 fields: [
                     { ...posterSize(`style.rows.devices.${key}.posterSize`, 'Same as every device'), label: 'Poster size in rows', info: 'Rows are the lines of posters that scroll sideways, such as those on Home. This is used on this kind of device instead of the size for every device.' },
                     { ...posterSize(`style.grids.devices.${key}.posterSize`, 'Same as every device'), label: 'Poster size in grids', info: 'Grids are the full pages of posters, such as a library. This is used on this kind of device instead of the size for every device.' },
                     { kind: 'number', path: `style.grids.devices.${key}.columns`, label: 'Posters across a grid', min, max, hint: 'Sets the size of the posters too.' },
+                    pictureSize('cast', key),
+                    pictureSize('extras', key),
                 ],
             })),
         ],

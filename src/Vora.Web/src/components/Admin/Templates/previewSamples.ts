@@ -30,6 +30,20 @@ export const GENRES = 'Drama, Mystery';
 
 export const SEASONS: Season[] = [1, 2, 3, 4].map(seasonNumber => ({ id: String(seasonNumber), seasonNumber, title: `Season ${seasonNumber}` }));
 
+export const CAST = [
+    ['Mara Ellison', 'Director'],
+    ['Jonah Reyes', 'Actor', 'The Keeper'],
+    ['Lena Okafor', 'Actor', 'Ada Finch'],
+    ['Tomas Vale', 'Actor', 'The Postmaster'],
+    ['Priya Lind', 'Actor', 'Captain Roe'],
+    ['Owen Castell', 'Actor', 'Young Keeper'],
+    ['Ines Marlow', 'Actor', 'The Archivist'],
+    ['Caleb Stroud', 'Writer'],
+].map(([name, role, characterName], index) => ({ id: name, name, role, characterName, order: index }));
+
+export const EXTRAS = [['Official Trailer', 'Trailer'], ['Building the Lighthouse', 'Behind the Scenes'], ['A Word with the Cast', 'Interview'], ['The Other Letter', 'Deleted Scene']]
+    .map(([title, label], index) => ({ title, label, imageUrl: PREVIEW_TITLES[index].backdropUrl }));
+
 /** What Continue Watching holds: an episode first, then movies. */
 export const CONTINUE_WATCHING = [SHOW, ...OTHER_MOVIES.slice(0, 5)].map((title, index) => ({ ...title, progress: 70 - index * 11 }));
 

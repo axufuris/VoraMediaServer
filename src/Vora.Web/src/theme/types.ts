@@ -140,6 +140,11 @@ export interface ControlColors {
     highlightText?: string;
 }
 
+export interface PictureSettings {
+    pictureSize?: PosterSize;
+    devices?: Partial<Record<TemplateDevice, { pictureSize?: PosterSize }>>;
+}
+
 /**
  * Shapes, sizes and navigation, as plain choices and numbers every client can
  * read. Sizes are in pixels. The server rejects a wrong choice and brings a
@@ -151,6 +156,10 @@ export interface TemplateStyle {
     cards?: { radius?: number; border?: string; highlight?: string; showTitles?: boolean };
     rows?: { posterSize?: PosterSize; spacing?: number; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize }>> };
     grids?: { posterSize?: PosterSize; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize; columns?: number }>> };
+    /** The people in a Cast & Crew row. */
+    cast?: PictureSettings;
+    /** The videos in an Extras row. */
+    extras?: PictureSettings;
     navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number; autoHide?: boolean; autoCollapse?: boolean };
     /** Admin themes only, down to `page`. */
     fields?: { radius?: number; fill?: string; text?: string; border?: string };

@@ -146,6 +146,8 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
     [InlineData("{\"cards\":{\"showTitles\":\"yes\"}}")]
     [InlineData("{\"rows\":{\"posterSize\":\"huge\"}}")]
     [InlineData("{\"grids\":{\"devices\":{\"tv\":6}}}")]
+    [InlineData("{\"cast\":{\"pictureSize\":\"huge\"}}")]
+    [InlineData("{\"extras\":{\"devices\":{\"tv\":{\"pictureSize\":2}}}}")]
     [InlineData("{\"navigation\":null}")]
     [InlineData("{\"surfaces\":{\"look\":\"clear\"}}")]
     [InlineData("{\"banner\":{\"message\":5}}")]
@@ -179,7 +181,9 @@ public sealed class ClientTemplateBundleLoaderTests : IDisposable
     {
         const string style = "{\"buttons\":{\"shape\":\"pill\",\"fill\":\"#112233\"},\"tabs\":{\"style\":\"underline\"},"
             + "\"cards\":{\"radius\":0,\"showTitles\":false},\"rows\":{\"posterSize\":\"large\",\"devices\":{\"phone\":{\"posterSize\":\"small\"}}},"
-            + "\"grids\":{\"devices\":{\"tv\":{\"columns\":6}}},\"navigation\":{\"placement\":\"floating\",\"size\":\"icons\",\"radius\":20,\"autoHide\":true,\"autoCollapse\":false}}";
+            + "\"grids\":{\"devices\":{\"tv\":{\"columns\":6}}},"
+            + "\"cast\":{\"pictureSize\":\"large\"},\"extras\":{\"pictureSize\":\"small\",\"devices\":{\"tv\":{\"pictureSize\":\"medium\"}}},"
+            + "\"navigation\":{\"placement\":\"floating\",\"size\":\"icons\",\"radius\":20,\"autoHide\":true,\"autoCollapse\":false}}";
 
         StyleOf(style).Should().Be(style);
     }

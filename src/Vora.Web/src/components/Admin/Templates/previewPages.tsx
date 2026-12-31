@@ -11,7 +11,7 @@ import Tabs from '../../Client/Primitives/Tabs';
 import SeasonPills from '../../Media/SeasonPills';
 import LibraryHero from '../../Client/LibraryHero';
 import { PREVIEW_EPISODES, PREVIEW_TITLES } from './previewArt';
-import { LibraryActions, LibraryGrid, LibraryTools, RowCard, SeasonCard } from './previewParts';
+import { CastAndExtras, LibraryActions, LibraryGrid, LibraryTools, RowCard, SeasonCard } from './previewParts';
 import { CONTINUE_WATCHING, HOME_TABS, LIBRARY_TABS, LIBRARY_TITLES, MOVIE, MOVIE_OVERVIEW, OTHER_MOVIES, SAMPLE_PICTURES, SEASONS, SHOW, SHOW_OVERVIEW, nothing } from './previewSamples';
 import { TextField } from '../../Client/Primitives/Field';
 
@@ -65,6 +65,10 @@ const facts = (text: string, rating: string) => (
 
 const FILE_FACTS = <><HeroChip tone="accent">4K</HeroChip><HeroChip>English 5.1</HeroChip></>;
 
+function SectionRow({ title, children }: { title: string; children: ReactNode }) {
+    return <MediaRow title={title} variant="section">{children}</MediaRow>;
+}
+
 export function TitlePage() {
     return (
         <div className="pb-10">
@@ -78,7 +82,10 @@ export function TitlePage() {
                 overview={MOVIE_OVERVIEW}
                 techChips={FILE_FACTS}
             />
-            <div className="mt-8 px-12 max-md:px-4"><MediaRow title="More like this" variant="section">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</MediaRow></div>
+            <div className="mt-8 px-12 max-md:px-4">
+                <CastAndExtras Row={SectionRow} />
+                <SectionRow title="More like this">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</SectionRow>
+            </div>
         </div>
     );
 }

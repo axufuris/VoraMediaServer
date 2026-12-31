@@ -13,7 +13,7 @@ describe('person tile size', () => {
     it('uses the compact width when asked', () => {
         const { container } = render(<PersonCard name="Paddy Considine" role="Actor" size="sm" />);
 
-        expect(container.firstElementChild).toHaveStyle({ width: 'var(--vora-person-w-sm)' });
+        expect(container.firstElementChild).toHaveStyle({ width: 'calc(var(--vora-person-w-sm) * var(--vora-cast-scale))' });
     });
 
     // Cast & Crew on every details page is the compact row; search keeps the
@@ -22,6 +22,6 @@ describe('person tile size', () => {
         render(<CastRow cast={[{ id: '1', name: 'Paddy Considine', role: 'Actor', characterName: 'Viserys Targaryen' }]} />);
 
         const tile = screen.getByText('Paddy Considine').parentElement;
-        expect(tile).toHaveStyle({ width: 'var(--vora-person-w-sm)' });
+        expect(tile).toHaveStyle({ width: 'calc(var(--vora-person-w-sm) * var(--vora-cast-scale))' });
     });
 });

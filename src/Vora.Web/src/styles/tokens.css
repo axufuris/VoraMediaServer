@@ -162,6 +162,8 @@
     --vora-row-scale: var(--vora-row-scale-wide, 1);
     --vora-grid-scale: var(--vora-grid-scale-wide, 1);
     --vora-grid-columns: var(--vora-grid-columns-wide);
+    --vora-cast-scale: var(--vora-cast-scale-wide, 1);
+    --vora-extras-scale: var(--vora-extras-scale-wide, 1);
 
     /* === Misc === */
     --vora-skeleton-shimmer: #ebeae8;
@@ -222,6 +224,8 @@
         --vora-row-scale: var(--vora-row-scale-phone, 1);
         --vora-grid-scale: var(--vora-grid-scale-phone, 1);
         --vora-grid-columns: var(--vora-grid-columns-phone);
+        --vora-cast-scale: var(--vora-cast-scale-phone, 1);
+        --vora-extras-scale: var(--vora-extras-scale-phone, 1);
     }
 }
 

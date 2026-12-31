@@ -34,7 +34,7 @@ export default function PersonCard({ name, role, characterName, imageUrl, onClic
             onClick={onClick}
             onKeyDown={handleKeyDown}
             className={`group flex flex-col items-center text-center ${onClick ? 'cursor-pointer' : ''}`}
-            style={{ width: size === 'sm' ? 'var(--vora-person-w-sm)' : 'var(--vora-person-w)' }}
+            style={{ width: size === 'sm' ? 'calc(var(--vora-person-w-sm) * var(--vora-cast-scale))' : 'var(--vora-person-w)' }}
         >
             <div
                 className="relative w-full overflow-hidden border border-[var(--vora-border-subtle)] transition-colors group-hover:border-[var(--vora-accent-500)]"

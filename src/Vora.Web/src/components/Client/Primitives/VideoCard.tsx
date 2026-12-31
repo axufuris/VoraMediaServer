@@ -23,7 +23,7 @@ export default function VideoCard({ title, imageUrl, label, caption, youTube = f
             type="button"
             onClick={onClick}
             className="group flex cursor-pointer flex-col text-left"
-            style={{ width: 'var(--vora-video-w)', background: 'transparent', border: 'none', padding: 0 }}
+            style={{ width: 'calc(var(--vora-video-w) * var(--vora-extras-scale))', background: 'transparent', border: 'none', padding: 0 }}
         >
             <div
                 className="relative w-full overflow-hidden border border-[var(--vora-border-subtle)] transition-colors group-hover:border-[var(--vora-accent-500)]"
