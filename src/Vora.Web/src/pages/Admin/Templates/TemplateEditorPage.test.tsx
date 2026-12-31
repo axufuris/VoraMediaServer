@@ -37,7 +37,7 @@ describe('AdminTemplateEditorPage', () => {
     it('saves only what was changed, with the revision it was opened at', async () => {
         const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
         open();
-        fireEvent.click(await screen.findByRole('tab', { name: 'Buttons, tabs and glass' }));
+        fireEvent.click(await screen.findByRole('tab', { name: 'Buttons and tabs' }));
         expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
 
         fireEvent.change(screen.getByLabelText('Shape'), { target: { value: '2' } });
@@ -45,6 +45,19 @@ describe('AdminTemplateEditorPage', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
         await waitFor(() => expect(update).toHaveBeenCalledWith('beach', { ...beach('1').manifest, style: { buttons: { shape: 'pill' } } }, '1', undefined));
+    });
+
+    it('has a tab of its own for the glass look, also for a template that never chose one', async () => {
+        const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
+        open();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Glass' }));
+        const look = screen.getByLabelText<HTMLSelectElement>('Menus, dialogs and buttons');
+        expect([...look.options].map(option => option.text)).toEqual(expect.arrayContaining(['Frosted glass', 'Tinted glass']));
+
+        fireEvent.change(look, { target: { value: [...look.options].find(option => option.text === 'Tinted glass')!.value } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(update).toHaveBeenCalledWith('beach', { ...beach('1').manifest, style: { surfaces: { look: 'tinted' } } }, '1', undefined));
     });
 
     it('fills in the shades that go with a main color', async () => {
