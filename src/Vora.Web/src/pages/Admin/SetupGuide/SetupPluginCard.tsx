@@ -7,6 +7,8 @@ import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { linkify } from '../../../utils/linkify';
 import { useStepSaver } from './setupSaver';
 import { CardHeading, FieldLabel, RecommendedBadge, SetupCard, StatusMessage } from './SetupParts';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 
 interface SetupPluginCardProps {
     pluginId: string;
@@ -110,7 +112,7 @@ export default function SetupPluginCard({ pluginId, title, subtitle, fieldKeys, 
             {fields !== null && !showForm && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <StatusMessage tone="ok">{result?.success ? result.message : `${title} is set up and in use.`}</StatusMessage>
-                    <button type="button" onClick={() => setEditing(true)} className="vora-button-secondary !px-3 !py-1.5 text-xs">Change key</button>
+                    <Button type="button" onClick={() => setEditing(true)} size="xs">Change key</Button>
                 </div>
             )}
             {fields !== null && showForm && (
@@ -122,17 +124,17 @@ export default function SetupPluginCard({ pluginId, title, subtitle, fieldKeys, 
                                 <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
                                 {field.description && <p className="mb-2 max-w-[78ch] text-[13px] text-[var(--vora-text-secondary)]">{linkify(field.description)}</p>}
                                 {field.type === 'select' ? (
-                                    <select id={id} value={values[field.key] ?? ''} onChange={e => setValues(v => ({ ...v, [field.key]: e.target.value }))} className="vora-input cursor-pointer">
+                                    <SelectField id={id} value={values[field.key] ?? ''} onChange={e => setValues(v => ({ ...v, [field.key]: e.target.value }))}>
                                         {field.options.map(o => <option key={o} value={o}>{o}</option>)}
-                                    </select>
+                                    </SelectField>
                                 ) : (
-                                    <input
+                                    <TextField
                                         id={id}
                                         type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'}
                                         value={values[field.key] ?? ''}
                                         onChange={e => { setValues(v => ({ ...v, [field.key]: e.target.value })); setResult(null); }}
                                         placeholder={field.placeholder || undefined}
-                                        className={`vora-input ${field.type === 'password' ? 'font-mono text-sm' : ''}`}
+                                        className={`${field.type === 'password' ? 'font-mono text-sm' : ''}`}
                                         autoComplete="off"
                                     />
                                 )}
@@ -144,10 +146,10 @@ export default function SetupPluginCard({ pluginId, title, subtitle, fieldKeys, 
                             {result && <StatusMessage tone={result.success ? 'ok' : 'error'}>{result.message}</StatusMessage>}
                         </div>
                         <div className="flex items-center gap-2">
-                            {editing && <button type="button" onClick={() => { setEditing(false); setValues(saved); setResult(null); }} className="vora-button-secondary !px-3 !py-1.5 text-xs">Cancel</button>}
-                            <button type="button" onClick={saveAndTest} disabled={busy} className="vora-button-primary !px-3 !py-1.5 text-xs">
+                            {editing && <Button type="button" onClick={() => { setEditing(false); setValues(saved); setResult(null); }} size="xs">Cancel</Button>}
+                            <Button type="button" onClick={saveAndTest} disabled={busy} variant="primary" size="xs">
                                 {busy ? 'Checking…' : plugin?.supportsConnectionTest ? 'Save & test' : 'Save'}
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </div>

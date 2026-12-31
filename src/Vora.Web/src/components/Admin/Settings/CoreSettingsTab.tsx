@@ -6,8 +6,12 @@ import { useWindowsInstall } from '../../../hooks/useWindowsInstall';
 import HardwareAccelerationPicker from './HardwareAccelerationPicker';
 import { METADATA_LANGUAGES, SCHEDULE_TIME_ZONES } from '../../../utils/serverSettingOptions';
 import FieldLabel from '../Primitives/FieldLabel';
-import WithInfo from '../Primitives/WithInfo';
 import InfoTip from '../Primitives/InfoTip';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextArea, TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
+import CheckboxRow from '../Primitives/CheckboxRow';
+import { TabStrip } from '../../Client/Primitives/Tabs';
 
 interface CoreSettingsTabProps {
     serverId?: string;
@@ -32,23 +36,6 @@ const webpQuality = (qscale: number): number => Math.round((31 - Math.min(31, Ma
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-[var(--vora-text-muted)] mt-2">{children}</p>;
-}
-
-function Checkbox({ checked, onChange, label, info, disabled = false }: { checked: boolean, onChange: (v: boolean) => void, label: string, info?: React.ReactNode, disabled?: boolean }) {
-    return (
-        <WithInfo label={label} info={info}>
-            <label className={`flex items-center gap-3 group select-none ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-                <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={e => onChange(e.target.checked)}
-                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer disabled:cursor-not-allowed"
-                />
-                <span className="text-sm text-[var(--vora-text-primary)] group-hover:text-[var(--vora-text-secondary)] transition-colors">{label}</span>
-            </label>
-        </WithInfo>
-    );
 }
 
 export default function CoreSettingsTab({ serverId, scanners, hardware, showModal }: CoreSettingsTabProps) {
@@ -98,30 +85,24 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
     return (
         <div className="pt-2 space-y-4">
-            <div className="flex flex-wrap gap-1 border-b border-[var(--vora-border-subtle)]">
-                {([
+            <TabStrip
+                size="sm"
+                active={subTab}
+                onChange={setSubTab}
+                tabs={[
                     { key: 'general', label: 'General' },
                     { key: 'scanning', label: 'Scanning' },
                     { key: 'transcoding', label: 'Transcoding' },
                     { key: 'analysis', label: 'Analysis' },
                     { key: 'thumbnails', label: 'Thumbnails' },
-                ] as const).map(t => (
-                    <button
-                        key={t.key}
-                        type="button"
-                        onClick={() => setSubTab(t.key)}
-                        className={`px-3 py-2 text-sm font-medium -mb-px border-b-2 transition-colors ${subTab === t.key ? 'border-[var(--vora-accent-500)] text-[var(--vora-accent-text)]' : 'border-transparent text-[var(--vora-text-muted)] hover:text-[var(--vora-text-secondary)]'}`}
-                    >
-                        {t.label}
-                    </button>
-                ))}
-            </div>
+                                ]}
+            />
             <form onSubmit={handleSaveCore} className="space-y-6">
             {subTab === 'general' && (<>
             <SettingsCard title="Subtitles">
                 <div className="space-y-4">
                     <div>
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.preExtractSubtitlesOnScan}
                             onChange={v => setServerSettings({ ...serverSettings, preExtractSubtitlesOnScan: v })}
                             label="Pre-extract text subtitles on scan"
@@ -135,7 +116,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                         </FieldHint>
                     </div>
                     <div>
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.autoEnableSubtitlesForForeignAudio}
                             onChange={v => setServerSettings({ ...serverSettings, autoEnableSubtitlesForForeignAudio: v })}
                             label="Turn on subtitles when the audio is in another language"
@@ -148,9 +129,9 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                         </FieldHint>
                     </div>
                     <div>
-                        <button type="button" className="vora-btn-secondary" onClick={backfillSubtitles} disabled={subtitleBackfillQueued}>
+                        <Button type="button" onClick={backfillSubtitles} disabled={subtitleBackfillQueued}>
                             {subtitleBackfillQueued ? 'Backfill queued' : 'Extract subtitles for existing media'}
-                        </button>
+                        </Button>
                         <FieldHint>Walks every video library and extracts any subtitle that isn't cached yet, without needing a rescan.</FieldHint>
                     </div>
                 </div>
@@ -158,16 +139,16 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
             <SettingsCard title="General">
                 <FieldLabel>Server Name</FieldLabel>
-                <input
+                <TextField
                     type="text"
                     value={serverSettings.serverName || ''}
                     onChange={e => setServerSettings({ ...serverSettings, serverName: e.target.value })}
-                    className="vora-input max-w-md"
+                    className="max-w-md"
                     placeholder="Vora Server"
                 />
                 <FieldHint>The display name of this server across client applications.</FieldHint>
                 <div className="mt-6">
-                    <Checkbox
+                    <CheckboxRow
                         checked={serverSettings.lanDiscoveryEnabled ?? true}
                         onChange={v => setServerSettings({ ...serverSettings, lanDiscoveryEnabled: v })}
                         label="Let Vora apps on this network find the server"
@@ -183,13 +164,13 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
             <SettingsCard title="Metadata Language">
                 <FieldLabel>Preferred Language</FieldLabel>
-                <select
+                <SelectField
                     value={serverSettings.metadataLanguage || 'eng'}
                     onChange={e => setServerSettings({ ...serverSettings, metadataLanguage: e.target.value })}
-                    className="vora-input w-56 cursor-pointer"
+                    className="w-56"
                 >
                     {METADATA_LANGUAGES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-                </select>
+                </SelectField>
                 <FieldHint>Language used when fetching titles and descriptions from metadata providers (TMDB, TVDB). Titles fall back to their original language when no translation exists. Applies to newly scanned or refreshed items.</FieldHint>
             </SettingsCard>
             </>)}
@@ -197,15 +178,15 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
             {subTab === 'transcoding' && (<>
             <SettingsCard title="Global Streaming Profile">
                 <FieldLabel info="What Vora aims for when it picks which version and audio track to play. Client Preference gives the best quality and converts when the player can't handle it. Direct Stream Preference avoids converting, which is easiest on the server. Bitrate Preference stays under the bitrate limit, which helps on slow connections.">Transcoder Behavior Priority</FieldLabel>
-                <select
+                <SelectField
                     value={serverSettings.streamingProfile || 0}
                     onChange={e => setServerSettings({ ...serverSettings, streamingProfile: parseInt(e.target.value, 10) })}
-                    className="vora-input max-w-xl cursor-pointer"
+                    className="max-w-xl"
                 >
                     <option value={0}>Client Preference (the best each client can handle, or what the viewer picked, converting when needed)</option>
                     <option value={1}>Direct Stream Preference (the best that plays without converting)</option>
                     <option value={2}>Bitrate Preference (the best that fits the bitrate limit)</option>
-                </select>
+                </SelectField>
                 <FieldHint>Determines how the server mathematically prioritizes video and audio tracks for clients.</FieldHint>
             </SettingsCard>
 
@@ -214,23 +195,21 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <FieldLabel info="The balance between speed and picture quality when Vora converts video for playback. Automatic suits most servers. Higher quality looks better at the same size but works the CPU or GPU harder, and Make my CPU hurt can be too slow to keep up on a modest machine.">Transcode Quality</FieldLabel>
-                            <select
+                            <SelectField
                                 value={serverSettings.transcodeQuality}
                                 onChange={e => setServerSettings({ ...serverSettings, transcodeQuality: Number(e.target.value) })}
-                                className="vora-input cursor-pointer"
                             >
                                 <option value={0}>Automatic</option>
                                 <option value={1}>Prefer higher speed encoding</option>
                                 <option value={2}>Prefer higher quality encoding</option>
                                 <option value={3}>Make my CPU hurt</option>
-                            </select>
+                            </SelectField>
                         </div>
                         <div>
                             <FieldLabel info="How hard the CPU works when a finished DVR recording is converted. Slower presets make smaller files but take longer. Playback isn't affected.">Background x264 Preset</FieldLabel>
-                            <select
+                            <SelectField
                                 value={serverSettings.backgroundX264Preset}
                                 onChange={e => setServerSettings({ ...serverSettings, backgroundX264Preset: Number(e.target.value) })}
-                                className="vora-input cursor-pointer"
                             >
                                 <option value={0}>Ultra Fast</option>
                                 <option value={1}>Super Fast</option>
@@ -241,7 +220,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 <option value={6}>Slow</option>
                                 <option value={7}>Slower</option>
                                 <option value={8}>Very Slow</option>
-                            </select>
+                            </SelectField>
                         </div>
                     </div>
 
@@ -258,12 +237,11 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                         </div>
                         <div>
                             <FieldLabel>Throttle Buffer (seconds)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={0}
                                 value={serverSettings.transcoderThrottleBuffer ?? 60}
                                 onChange={e => setServerSettings({ ...serverSettings, transcoderThrottleBuffer: parseInt(e.target.value) || 0 })}
-                                className="vora-input"
                             />
                             <FieldHint>
                                 How far a transcode may run ahead of what the viewer has loaded before it pauses, so a paused or slow viewer does not keep the GPU and disk busy. It picks up again when the viewer is halfway back, or at once if they skip ahead. At least 30 seconds; 0 lets every transcode run to the end.
@@ -281,14 +259,14 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                             onChange={(type, device) => setServerSettings({ ...serverSettings, hardwareAccelerationType: type, hardwareTranscodingDevice: device })}
                         />
                         <div className="flex flex-wrap gap-x-6 gap-y-3">
-                            <Checkbox
+                            <CheckboxRow
                                 checked={serverSettings.useHardwareAcceleration}
                                 disabled={serverSettings.hardwareAccelerationType === 'Off'}
                                 onChange={v => setServerSettings({ ...serverSettings, useHardwareAcceleration: v })}
                                 label="Hardware decoding"
                                 info="Lets the graphics card read the video, for playback and for finding intros and making thumbnails. This is the main switch: with it off, the card isn't used at all and the processor does everything."
                             />
-                            <Checkbox
+                            <CheckboxRow
                                 checked={serverSettings.useHardwareEncoding}
                                 disabled={serverSettings.hardwareAccelerationType === 'Off'}
                                 onChange={v => setServerSettings({ ...serverSettings, useHardwareEncoding: v })}
@@ -302,25 +280,23 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <FieldLabel info="How many videos the graphics card may convert at the same time. Leave it on Unlimited unless your card struggles or its maker limits it.">Max GPU Transcodes</FieldLabel>
-                            <select
+                            <SelectField
                                 value={serverSettings.maxGpuTranscodes}
                                 onChange={e => setServerSettings({ ...serverSettings, maxGpuTranscodes: Number(e.target.value) })}
-                                className="vora-input cursor-pointer"
                             >
                                 <option value={0}>Unlimited</option>
                                 {[...Array(20)].map((_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-                            </select>
+                            </SelectField>
                         </div>
                         <div>
                             <FieldLabel info="How many videos the processor may convert at the same time. A lower number keeps the server responsive. Once both limits are reached, the next video that needs converting is refused.">Max CPU Transcodes</FieldLabel>
-                            <select
+                            <SelectField
                                 value={serverSettings.maxCpuTranscodes}
                                 onChange={e => setServerSettings({ ...serverSettings, maxCpuTranscodes: Number(e.target.value) })}
-                                className="vora-input cursor-pointer"
                             >
                                 <option value={0}>Unlimited</option>
                                 {[...Array(20)].map((_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-                            </select>
+                            </SelectField>
                         </div>
                     </div>
 
@@ -330,17 +306,17 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
                     <div>
                         <FieldLabel>Live TV x264 Preset</FieldLabel>
-                        <select
+                        <SelectField
                             value={serverSettings.liveTvX264Preset}
                             onChange={e => setServerSettings({ ...serverSettings, liveTvX264Preset: Number(e.target.value) })}
-                            className="vora-input max-w-xs cursor-pointer"
+                            className="max-w-xs"
                         >
                             <option value={0}>Ultra Fast</option>
                             <option value={1}>Super Fast</option>
                             <option value={2}>Very Fast</option>
                             <option value={3}>Faster</option>
                             <option value={4}>Fast</option>
-                        </select>
+                        </SelectField>
                         <FieldHint>
                             How hard the CPU works when it converts a live TV channel your player can't play. A faster preset uses less CPU (Super Fast about a fifth less than Very Fast, Ultra Fast about half) and makes a larger stream at the same quality, which matters over a slow connection. A GPU encode isn't affected.
                         </FieldHint>
@@ -348,25 +324,25 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
                     <div className="pt-4 border-t border-[var(--vora-border-subtle)]">
                         <FieldLabel info="HEVC (H.265) makes smaller files than H.264 at the same quality, but not every player supports it. For playback it is only used to keep HDR in a converted video. It also decides whether converted DVR recordings are saved as HEVC. Never turns both off.">HEVC Video Encoding</FieldLabel>
-                        <select
+                        <SelectField
                             value={serverSettings.enableHevcEncoding}
                             onChange={e => setServerSettings({ ...serverSettings, enableHevcEncoding: Number(e.target.value) })}
-                            className="vora-input max-w-md cursor-pointer"
+                            className="max-w-md"
                         >
                             <option value={0}>Never</option>
                             <option value={1}>HEVC sources only</option>
                             <option value={2}>Always available</option>
-                        </select>
+                        </SelectField>
                     </div>
 
                     <div className="space-y-3 pt-4 border-t border-[var(--vora-border-subtle)]">
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.disableVideoTranscoding}
                             onChange={v => setServerSettings({ ...serverSettings, disableVideoTranscoding: v })}
                             label="Disable video stream transcoding"
                             info="Vora will never convert video, including live TV and recordings. It saves a weak server from heavy work, but a title that a player can't show as it is won't play there."
                         />
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.enableHdrToneMapping}
                             onChange={v => setServerSettings({ ...serverSettings, enableHdrToneMapping: v })}
                             label="Enable HDR tone mapping"
@@ -377,11 +353,11 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 <label className="text-xs font-medium text-[var(--vora-text-secondary)]">Tonemapping algorithm</label>
                                 <InfoTip label="Tonemapping algorithm">How bright HDR highlights are squeezed into a normal picture. Hable is a good default and keeps detail in bright areas. Mobius and Reinhard look a little brighter. Clip, Linear and Gamma are simpler and can lose highlights.</InfoTip>
                             </div>
-                            <select
+                            <SelectField
                                 value={serverSettings.tonemappingAlgorithm || 'hable'}
                                 onChange={e => setServerSettings({ ...serverSettings, tonemappingAlgorithm: e.target.value })}
                                 disabled={!serverSettings.enableHdrToneMapping}
-                                className="vora-input w-56 cursor-pointer disabled:opacity-50"
+                                className="w-56"
                             >
                                 <option value="linear">Linear</option>
                                 <option value="gamma">Gamma</option>
@@ -389,9 +365,9 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 <option value="reinhard">Reinhard</option>
                                 <option value="hable">Hable</option>
                                 <option value="mobius">Mobius</option>
-                            </select>
+                            </SelectField>
                         </div>
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.preserveHdrInTranscodes}
                             onChange={v => setServerSettings({ ...serverSettings, preserveHdrInTranscodes: v })}
                             label="Keep HDR when transcoding, for players that show it"
@@ -399,7 +375,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                         <FieldHint>
                             When a transcode is needed for size, bitrate or codec and the player shows HDR, Vora encodes 10-bit HEVC and keeps the HDR instead of tone-mapping to SDR. It needs a GPU that passes the 10-bit HEVC test and HEVC Video Encoding not set to Never.
                         </FieldHint>
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.convertDolbyVisionProfile7}
                             onChange={v => setServerSettings({ ...serverSettings, convertDolbyVisionProfile7: v })}
                             label="Convert Dolby Vision profile 7 to 8.1 for players that show 8.1"
@@ -407,7 +383,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                         <FieldHint>
                             Blu-ray rips carry Dolby Vision as profile 7, which most players can't decode; they show its HDR10 picture instead. For a player that shows Dolby Vision 8.1, Vora streams the video as it is and rewrites its Dolby Vision data as 8.1, dropping the enhancement layer, so the picture keeps its Dolby Vision. Nothing is re-encoded.
                         </FieldHint>
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.enableHevcOptimization}
                             onChange={v => setServerSettings({ ...serverSettings, enableHevcOptimization: v })}
                             label="Enable HEVC optimization"
@@ -422,16 +398,16 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
             {subTab === 'scanning' && (<>
             <SettingsCard title="Schedule Time Zone">
                 <FieldLabel>Time Zone</FieldLabel>
-                <select
+                <SelectField
                     value={serverSettings.scheduleTimeZone || ''}
                     onChange={e => setServerSettings({ ...serverSettings, scheduleTimeZone: e.target.value })}
-                    className="vora-input max-w-md cursor-pointer"
+                    className="max-w-md"
                 >
                     <option value="">{windowsInstall ? "Server default (this PC's time zone)" : 'Server default (container clock)'}</option>
                     {SCHEDULE_TIME_ZONES.map(tz => (
                         <option key={tz} value={tz}>{tz}</option>
                     ))}
-                </select>
+                </SelectField>
                 {windowsInstall ? (
                 <FieldHint>
                     Which clock every scheduled time below is read against — the nightly scan, intro/credit
@@ -453,22 +429,20 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
             <SettingsCard
                 title="Nightly Library Scan"
                 headingControl={
-                    <input
-                        type="checkbox"
+                    <Checkbox
                         checked={serverSettings.enableNightlyScan}
                         onChange={e => setServerSettings({ ...serverSettings, enableNightlyScan: e.target.checked })}
-                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                     />
                 }
             >
                 <div className="pl-7">
                     <FieldLabel>Scheduled Time</FieldLabel>
-                    <input
+                    <TextField
                         type="time"
                         value={serverSettings.nightlyScanTime}
                         onChange={e => setServerSettings({ ...serverSettings, nightlyScanTime: e.target.value })}
                         disabled={!serverSettings.enableNightlyScan}
-                        className="vora-input w-auto disabled:opacity-50"
+                        className="w-auto"
                     />
                     <FieldHint>Vora will scan folders and refresh metadata at this time each night.</FieldHint>
                 </div>
@@ -476,11 +450,10 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
 
             <SettingsCard title="Ignored Folders">
                 <FieldLabel>Folder Names to Skip</FieldLabel>
-                <textarea
+                <TextArea
                     value={(serverSettings.scanIgnoredFolders || []).join('\n')}
                     onChange={e => setServerSettings({ ...serverSettings, scanIgnoredFolders: e.target.value.split('\n') })}
                     rows={4}
-                    className="vora-input w-full"
                     placeholder=".recycle"
                 />
                 <FieldHint>One folder name per line. Any folder in your media paths whose name matches (and everything inside it) is skipped during scanning — useful for recycle bins like .recycle or in-progress transcode folders. Matching is case-insensitive and applies to every library.</FieldHint>
@@ -489,23 +462,21 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
             <SettingsCard
                 title="Missing Media (Trash)"
                 headingControl={
-                    <input
-                        type="checkbox"
+                    <Checkbox
                         checked={serverSettings.enableTrashAutoPurge}
                         onChange={e => setServerSettings({ ...serverSettings, enableTrashAutoPurge: e.target.checked })}
-                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                     />
                 }
             >
                 <div className="pl-7">
                     <FieldLabel>Auto-delete after (days)</FieldLabel>
-                    <input
+                    <TextField
                         type="number"
                         min={1}
                         value={serverSettings.missingMediaRetentionDays}
                         onChange={e => setServerSettings({ ...serverSettings, missingMediaRetentionDays: parseInt(e.target.value) || 0 })}
                         disabled={!serverSettings.enableTrashAutoPurge}
-                        className="vora-input w-auto disabled:opacity-50"
+                        className="w-auto"
                     />
                     <FieldHint>
                         When a media file disappears (e.g. moved out for transcoding), the item is hidden and moved to Trash instead of being deleted, so watch progress and ratings are kept. If the file returns, the item is restored automatically. Items left in Trash longer than this are permanently deleted. Uncheck to keep missing items forever. Review them under Library → Media Trash.
@@ -516,11 +487,9 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
             <SettingsCard
                 title="Resolve TVDB ids for movies & shows"
                 headingControl={
-                    <input
-                        type="checkbox"
+                    <Checkbox
                         checked={serverSettings.resolveMovieTvdbIds}
                         onChange={e => setServerSettings({ ...serverSettings, resolveMovieTvdbIds: e.target.checked })}
-                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                     />
                 }
             >
@@ -530,7 +499,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     </FieldHint>
                     {serverSettings.resolveMovieTvdbIds && (
                         <div className="mt-4">
-                            <button
+                            <Button
                                 type="button"
                                 onClick={async () => {
                                     try {
@@ -540,10 +509,9 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                         showModal('Failed', 'Could not queue the TVDB id resolution.', true);
                                     }
                                 }}
-                                className="vora-button-secondary"
                             >
                                 Resolve now for existing movies &amp; shows
-                            </button>
+                            </Button>
                             <FieldHint>One-time backfill for items already in your library. New items get their id automatically on their first scan.</FieldHint>
                         </div>
                     )}
@@ -555,7 +523,7 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     If the same show was scanned into two entries (for example a 1080p and a 4K copy in separate folders), this consolidates them into one show. Each episode keeps every file version as a selectable quality, and watch progress and ratings from both copies are merged. Nothing on disk is deleted. Runs across all libraries in the background.
                 </FieldHint>
                 <div className="mt-4">
-                    <button
+                    <Button
                         type="button"
                         onClick={async () => {
                             try {
@@ -565,23 +533,22 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                                 showModal('Failed', 'Could not queue the duplicate-show merge.', true);
                             }
                         }}
-                        className="vora-button-secondary"
                     >
                         Merge duplicate shows now
-                    </button>
+                    </Button>
                 </div>
             </SettingsCard>
 
             {scanners.length > 1 && (
                 <SettingsCard title="Local Media Scanner Engine">
                     <FieldLabel>Active Scanner Plugin</FieldLabel>
-                    <select
+                    <SelectField
                         value={serverSettings.localMediaScannerProviderId}
                         onChange={e => setServerSettings({ ...serverSettings, localMediaScannerProviderId: e.target.value })}
-                        className="vora-input max-w-md cursor-pointer"
+                        className="max-w-md"
                     >
                         {scanners.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
+                    </SelectField>
                     <FieldHint>Pick which plugin parses your raw files and folder structures.</FieldHint>
                 </SettingsCard>
             )}
@@ -593,26 +560,26 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                 <div className="space-y-4">
                     <div>
                         <FieldLabel>Trigger Condition</FieldLabel>
-                        <select
+                        <SelectField
                             value={serverSettings.runDetections}
                             onChange={e => setServerSettings({ ...serverSettings, runDetections: Number(e.target.value) })}
-                            className="vora-input max-w-md cursor-pointer"
+                            className="max-w-md"
                         >
                             <option value={0}>Never run</option>
                             <option value={1}>On media addition only</option>
                             <option value={2}>On schedule only</option>
                             <option value={3}>On addition & schedule</option>
-                        </select>
+                        </SelectField>
                         <FieldHint>Controls when Vora automatically detects intro and credit markers (analyzing audio and video). "Never run" means detection only happens when you click Analyze on a library or item. Scans and metadata refreshes will not trigger it.</FieldHint>
                     </div>
                     {(serverSettings.runDetections === 2 || serverSettings.runDetections === 3) && (
                         <div>
                             <FieldLabel info="The time of day the detection pass starts, in the server's time zone. Pick a time when nobody is watching, because it reads through every new file.">Scheduled Time</FieldLabel>
-                            <input
+                            <TextField
                                 type="time"
                                 value={serverSettings.detectionScheduleTime}
                                 onChange={e => setServerSettings({ ...serverSettings, detectionScheduleTime: e.target.value })}
-                                className="vora-input w-auto"
+                                className="w-auto"
                             />
                         </div>
                     )}
@@ -626,23 +593,23 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     </p>
                     <div>
                         <FieldLabel>Daily sync time</FieldLabel>
-                        <input
+                        <TextField
                             type="time"
                             value={serverSettings.onlineMarkersSyncTime}
                             onChange={e => setServerSettings({ ...serverSettings, onlineMarkersSyncTime: e.target.value })}
-                            className="vora-input w-auto"
+                            className="w-auto"
                         />
                         <FieldHint>When Sync Online Markers asks again about titles asked longer ago than the setting below, looks up any title not asked yet, then sends the markers you corrected by hand to providers that allow sharing. New titles are looked up as soon as they are scanned.</FieldHint>
                     </div>
                     <div>
                         <FieldLabel>Ask again after (days)</FieldLabel>
-                        <input
+                        <TextField
                             type="number"
                             min={0}
                             max={365}
                             value={serverSettings.onlineMarkersRefreshDays}
                             onChange={e => setServerSettings({ ...serverSettings, onlineMarkersRefreshDays: Math.max(0, parseInt(e.target.value) || 0) })}
-                            className="vora-input w-32"
+                            className="w-32"
                         />
                         <FieldHint>How long before the sync asks about a title again, to pick up corrected submissions. 0 asks only once.</FieldHint>
                     </div>
@@ -653,95 +620,95 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                 <div className="space-y-4">
                     <div>
                         <FieldLabel>Silence threshold offset (dB)</FieldLabel>
-                        <input
+                        <TextField
                             type="number"
                             min={-40}
                             max={0}
                             value={serverSettings.silenceThresholdOffsetDb}
                             onChange={e => setServerSettings({ ...serverSettings, silenceThresholdOffsetDb: parseInt(e.target.value) || -12 })}
-                            className="vora-input w-32"
+                            className="w-32"
                         />
                         <FieldHint>How many dB below the file's mean volume counts as silence. -12 dB is a balanced default. Lower values (-18, -24) catch quieter mixes; higher values (-6) only flag near-perfect silence.</FieldHint>
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <FieldLabel info="How long a quiet stretch in a movie must last to count as a possible start or end of the credits. Raise it if quiet scenes are mistaken for a break, lower it if real breaks are missed.">Min silence duration — movies (seconds)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={0.2}
                                 max={10}
                                 step={0.1}
                                 value={serverSettings.silenceMinDurationMovieSec}
                                 onChange={e => setServerSettings({ ...serverSettings, silenceMinDurationMovieSec: parseFloat(e.target.value) || 1.5 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                         </div>
                         <div>
                             <FieldLabel info="The same for TV episodes, where breaks around the intro and credits are shorter.">Min silence duration — episodes (seconds)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={0.2}
                                 max={10}
                                 step={0.1}
                                 value={serverSettings.silenceMinDurationEpisodeSec}
                                 onChange={e => setServerSettings({ ...serverSettings, silenceMinDurationEpisodeSec: parseFloat(e.target.value) || 1.0 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                         </div>
                     </div>
                     <div>
                         <FieldLabel>Min black-frame duration (seconds)</FieldLabel>
-                        <input
+                        <TextField
                             type="number"
                             min={0.1}
                             max={10}
                             step={0.1}
                             value={serverSettings.blackFrameMinDurationSec}
                             onChange={e => setServerSettings({ ...serverSettings, blackFrameMinDurationSec: parseFloat(e.target.value) || 0.5 })}
-                            className="vora-input w-32"
+                            className="w-32"
                         />
                         <FieldHint>Minimum length of solid black frames to count as a scene boundary. Combined with silence to locate intro/credit boundaries.</FieldHint>
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <FieldLabel>TV season cluster tolerance (seconds)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={1}
                                 max={60}
                                 value={serverSettings.episodeIntroClusterToleranceSec}
                                 onChange={e => setServerSettings({ ...serverSettings, episodeIntroClusterToleranceSec: parseInt(e.target.value) || 5 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                             <FieldHint>±N seconds counts as the same intro/credits position across a season.</FieldHint>
                         </div>
                         <div>
                             <FieldLabel>TV season cluster min agreement (%)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={50}
                                 max={100}
                                 value={serverSettings.episodeIntroClusterMinAgreementPct}
                                 onChange={e => setServerSettings({ ...serverSettings, episodeIntroClusterMinAgreementPct: parseInt(e.target.value) || 70 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                             <FieldHint>Episodes must agree within tolerance this often before the season median wins.</FieldHint>
                         </div>
                     </div>
                     <div>
                         <FieldLabel>Parallel items during Analyze</FieldLabel>
-                        <input
+                        <TextField
                             type="number"
                             min={1}
                             max={16}
                             value={serverSettings.analyzeConcurrency}
                             onChange={e => setServerSettings({ ...serverSettings, analyzeConcurrency: parseInt(e.target.value) || 2 })}
-                            className="vora-input w-32"
+                            className="w-32"
                         />
                         <FieldHint>How many media items an Analyze run decodes at once. Higher is faster but uses more CPU/GPU; raise it if you have hardware acceleration or spare cores.</FieldHint>
                     </div>
                     <div>
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.analyzeUseHardwareDecode}
                             onChange={v => setServerSettings({ ...serverSettings, analyzeUseHardwareDecode: v })}
                             label="Use hardware (GPU) decode for analysis"
@@ -757,26 +724,26 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                 <div className="space-y-4">
                     <div>
                         <FieldLabel>Trigger Condition</FieldLabel>
-                        <select
+                        <SelectField
                             value={serverSettings.videoThumbnailGeneration}
                             onChange={e => setServerSettings({ ...serverSettings, videoThumbnailGeneration: Number(e.target.value) })}
-                            className="vora-input max-w-md cursor-pointer"
+                            className="max-w-md"
                         >
                             <option value={0}>Never run</option>
                             <option value={1}>On media addition only</option>
                             <option value={2}>On schedule only</option>
                             <option value={3}>On addition & schedule</option>
-                        </select>
+                        </SelectField>
                         <FieldHint>Controls when Vora automatically generates scrub-bar preview thumbnails. "Never run" means generation only happens when you click Regenerate on a library or item. Only libraries with "Enable video preview thumbnails" turned on are processed either way.</FieldHint>
                     </div>
                     {(serverSettings.videoThumbnailGeneration === 2 || serverSettings.videoThumbnailGeneration === 3) && (
                         <div>
                             <FieldLabel>Schedule Time</FieldLabel>
-                            <input
+                            <TextField
                                 type="time"
                                 value={serverSettings.videoThumbnailScheduleTime}
                                 onChange={e => setServerSettings({ ...serverSettings, videoThumbnailScheduleTime: e.target.value })}
-                                className="vora-input w-40"
+                                className="w-40"
                             />
                             <FieldHint>Daily time the thumbnail generation pass runs.</FieldHint>
                         </div>
@@ -784,61 +751,61 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
                             <FieldLabel>Interval (seconds)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={2}
                                 max={300}
                                 value={serverSettings.videoThumbnailIntervalSeconds}
                                 onChange={e => setServerSettings({ ...serverSettings, videoThumbnailIntervalSeconds: parseInt(e.target.value) || 10 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                             <FieldHint>Seconds between captured frames. Lower = denser scrub-bar preview but bigger sprites.</FieldHint>
                         </div>
                         <div>
                             <FieldLabel info="How wide each preview picture is. Larger pictures are sharper but take more disk space.">Width (px)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={80}
                                 max={1280}
                                 value={serverSettings.videoThumbnailWidth}
                                 onChange={e => setServerSettings({ ...serverSettings, videoThumbnailWidth: parseInt(e.target.value) || 160 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                         </div>
                         <div>
                             <FieldLabel info="How tall each preview picture is. Keep it in proportion to the width: 160 by 90 matches a widescreen video.">Height (px)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={45}
                                 max={720}
                                 value={serverSettings.videoThumbnailHeight}
                                 onChange={e => setServerSettings({ ...serverSettings, videoThumbnailHeight: parseInt(e.target.value) || 90 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                         </div>
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <FieldLabel>Image Quality</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={2}
                                 max={31}
                                 value={serverSettings.videoThumbnailJpegQuality}
                                 onChange={e => setServerSettings({ ...serverSettings, videoThumbnailJpegQuality: parseInt(e.target.value) || 9 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                             <FieldHint>2 = best and largest, 31 = smallest. Thumbnails are saved as WebP at quality {webpQuality(serverSettings.videoThumbnailJpegQuality)} of 100. The default, 9 (WebP 76), looks the same as higher settings at scrub-bar size and keeps files small. Changing it makes every title's thumbnails again.</FieldHint>
                         </div>
                         <div>
                             <FieldLabel>Sprite Columns</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={1}
                                 max={20}
                                 value={serverSettings.videoThumbnailSpriteColumns}
                                 onChange={e => setServerSettings({ ...serverSettings, videoThumbnailSpriteColumns: parseInt(e.target.value) || 10 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                             <FieldHint>How many thumbnail tiles per row in the sprite sheet. Higher = wider sprites, fewer rows.</FieldHint>
                         </div>
@@ -846,18 +813,18 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                     <FieldHint>Changing any of these values invalidates existing sprites — the next scheduled pass regenerates affected items (locked items are skipped).</FieldHint>
                     <div>
                         <FieldLabel>Parallel items during generation</FieldLabel>
-                        <input
+                        <TextField
                             type="number"
                             min={1}
                             max={16}
                             value={serverSettings.videoThumbnailConcurrency}
                             onChange={e => setServerSettings({ ...serverSettings, videoThumbnailConcurrency: parseInt(e.target.value) || 2 })}
-                            className="vora-input w-32"
+                            className="w-32"
                         />
                         <FieldHint>How many videos generate thumbnails at once. Higher is faster but uses more CPU/GPU.</FieldHint>
                     </div>
                     <div>
-                        <Checkbox
+                        <CheckboxRow
                             checked={serverSettings.videoThumbnailUseHardwareDecode}
                             onChange={v => setServerSettings({ ...serverSettings, videoThumbnailUseHardwareDecode: v })}
                             label="Use hardware (GPU) decode for thumbnails"
@@ -874,11 +841,11 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                 <div className="space-y-4">
                     <div>
                         <FieldLabel>Nightly Re-Check Time</FieldLabel>
-                        <input
+                        <TextField
                             type="time"
                             value={serverSettings.iptvHealthCheckTime}
                             onChange={e => setServerSettings({ ...serverSettings, iptvHealthCheckTime: e.target.value })}
-                            className="vora-input w-40"
+                            className="w-40"
                         />
                         <FieldHint>Daily time the channel health re-check runs. Only playlists with "Health-check channels" enabled are probed; dead channels are hidden from clients and recovered ones are automatically restored.</FieldHint>
                     </div>
@@ -891,25 +858,25 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
                 <div className="space-y-4">
                     <div>
                         <FieldLabel>Watcher Engine</FieldLabel>
-                        <select
+                        <SelectField
                             value={serverSettings.folderWatcherProviderId}
                             onChange={e => setServerSettings({ ...serverSettings, folderWatcherProviderId: e.target.value })}
-                            className="vora-input max-w-md cursor-pointer"
+                            className="max-w-md"
                         >
                             <option value="native_watcher">Native OS Watcher (fast, local drives only)</option>
                             <option value="polling_watcher">Polling Watcher (universal, network/Docker safe)</option>
-                        </select>
+                        </SelectField>
                         <FieldHint>Whichever you pick, each watched library is also checked when the watcher starts and once an hour for files changed under the same name, such as an upgrade copied over the old file or a new file behind a link.</FieldHint>
                     </div>
                     {serverSettings.folderWatcherProviderId === 'polling_watcher' && (
                         <div className="pt-2">
                             <FieldLabel>Polling Interval (seconds)</FieldLabel>
-                            <input
+                            <TextField
                                 type="number"
                                 min={10}
                                 value={serverSettings.folderWatcherPollingInterval}
                                 onChange={e => setServerSettings({ ...serverSettings, folderWatcherPollingInterval: parseInt(e.target.value) || 30 })}
-                                className="vora-input w-32"
+                                className="w-32"
                             />
                             <FieldHint>How often Vora lists the library folders for new, removed and replaced files. A replaced file is read again once it looks the same on two sweeps in a row, so a copy still in progress waits.</FieldHint>
                         </div>
@@ -918,9 +885,9 @@ export default function CoreSettingsTab({ serverId, scanners, hardware, showModa
             </SettingsCard>
             </>)}
 
-            <button type="submit" disabled={isSaving} className="vora-button-primary">
+            <Button type="submit" disabled={isSaving} variant="primary">
                 {isSaving ? 'Saving…' : 'Save Core Settings'}
-            </button>
+            </Button>
             </form>
         </div>
     );

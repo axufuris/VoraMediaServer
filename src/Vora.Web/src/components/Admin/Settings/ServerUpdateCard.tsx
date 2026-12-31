@@ -9,6 +9,9 @@ import {
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 function plural(count: number, one: string, many: string): string {
     return `${count} ${count === 1 ? one : many}`;
@@ -81,11 +84,9 @@ function AutomaticUpdates({ status, serverId, onSaved }: AutomaticUpdatesProps) 
     return (
         <div className="mt-5 border-t border-[var(--vora-border-subtle)] pt-4">
             <label className="flex cursor-pointer select-none items-center gap-3">
-                <input
-                    type="checkbox"
+                <Checkbox
                     checked={draft.enabled}
                     onChange={e => setDraft({ ...draft, enabled: e.target.checked })}
-                    className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]"
                 />
                 <span className="text-sm text-[var(--vora-text-primary)]">Install updates automatically</span>
             </label>
@@ -94,32 +95,32 @@ function AutomaticUpdates({ status, serverId, onSaved }: AutomaticUpdatesProps) 
                     <label htmlFor="automatic-update-start" className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">
                         Between
                     </label>
-                    <input
+                    <TextField
                         id="automatic-update-start"
                         type="time"
                         value={draft.windowStart}
                         onChange={e => setDraft({ ...draft, windowStart: e.target.value })}
                         disabled={!draft.enabled}
-                        className="vora-input w-auto disabled:opacity-50"
+                        className="w-auto"
                     />
                 </div>
                 <div>
                     <label htmlFor="automatic-update-end" className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">
                         And
                     </label>
-                    <input
+                    <TextField
                         id="automatic-update-end"
                         type="time"
                         value={draft.windowEnd}
                         onChange={e => setDraft({ ...draft, windowEnd: e.target.value })}
                         disabled={!draft.enabled}
-                        className="vora-input w-auto disabled:opacity-50"
+                        className="w-auto"
                     />
                 </div>
                 {changed && (
-                    <button type="button" className="vora-button-primary text-sm" onClick={save} disabled={saving || emptyWindow || incomplete}>
+                    <Button type="button" variant="primary" onClick={save} disabled={saving || emptyWindow || incomplete}>
                         Save
-                    </button>
+                    </Button>
                 )}
             </div>
             <div className="mt-2 max-w-2xl space-y-1 pl-7 text-xs text-[var(--vora-text-muted)]">
@@ -229,13 +230,13 @@ export default function ServerUpdateCard({ serverId }: { serverId?: string }) {
                     </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                    <button type="button" className="vora-button-secondary text-sm" onClick={checkNow} disabled={working || status.updating}>
+                    <Button type="button" onClick={checkNow} disabled={working || status.updating}>
                         Check now
-                    </button>
+                    </Button>
                     {status.availableVersion && (
-                        <button type="button" className="vora-button-primary text-sm" onClick={applyUpdate} disabled={working || status.updating}>
+                        <Button type="button" variant="primary" onClick={applyUpdate} disabled={working || status.updating}>
                             Update to {status.availableVersion}
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>

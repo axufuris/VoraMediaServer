@@ -20,6 +20,9 @@ import { sharingSummary } from '../../../components/Admin/Templates/templateShar
 import { saveFile } from '../../../components/Admin/Integrations/integrations';
 import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { Modal } from '../../../components/Common/Modal';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
+import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 
 interface ScheduleFormState {
     id: string | null;
@@ -284,8 +287,8 @@ export default function AdminTemplateSchedulesPage() {
                     <p className="m-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{sharingSummary(scheduled.sharing)} Everyone else keeps their usual template.</p>
                 )}
                 <div className="mt-4 flex justify-end gap-2 border-t pt-3" style={{ borderColor: 'var(--vora-border-subtle)' }}>
-                    <button type="button" onClick={() => openEdit(s)} className="vora-button-secondary cursor-pointer text-xs">Edit</button>
-                    <button type="button" onClick={() => handleDelete(s)} className="vora-button-secondary cursor-pointer text-xs" style={{ color: 'var(--vora-danger-text)' }}>Delete</button>
+                    <Button type="button" onClick={() => openEdit(s)} size="xs">Edit</Button>
+                    <Button type="button" onClick={() => handleDelete(s)} variant="danger-soft" size="xs">Delete</Button>
                 </div>
             </div>
         );
@@ -295,7 +298,7 @@ export default function AdminTemplateSchedulesPage() {
 
     const headerActions = (
         <>
-            <button type="button" onClick={() => importInput.current?.click()} disabled={busyId !== null} className="vora-button-secondary cursor-pointer disabled:opacity-50">Import</button>
+            <Button type="button" onClick={() => importInput.current?.click()} disabled={busyId !== null}>Import</Button>
             <input
                 ref={importInput}
                 type="file"
@@ -308,7 +311,7 @@ export default function AdminTemplateSchedulesPage() {
                     if (file) void handleImport(file);
                 }}
             />
-            <button type="button" onClick={() => void handleCopy()} disabled={busyId !== null} className="vora-button-primary cursor-pointer disabled:opacity-50">New template</button>
+            <Button type="button" onClick={() => void handleCopy()} disabled={busyId !== null} variant="primary">New template</Button>
         </>
     );
 
@@ -354,8 +357,8 @@ export default function AdminTemplateSchedulesPage() {
                     <div className="mb-4 flex items-center justify-between gap-3">
                         <h2 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Schedules</h2>
                         <div className="flex flex-wrap justify-end gap-2">
-                            <button type="button" onClick={() => setAddingHolidays(true)} disabled={isLoading} className="vora-button-secondary cursor-pointer disabled:opacity-50">Add holidays</button>
-                            <button type="button" onClick={openCreate} className="vora-button-secondary cursor-pointer">New schedule</button>
+                            <Button type="button" onClick={() => setAddingHolidays(true)} disabled={isLoading}>Add holidays</Button>
+                            <Button type="button" onClick={openCreate}>New schedule</Button>
                         </div>
                     </div>
                     {isLoading ? (
@@ -443,25 +446,23 @@ export default function AdminTemplateSchedulesPage() {
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="md:col-span-2">
                             <FieldLabel htmlFor="schedule-name" info="People see this name in their template settings while the schedule is running.">Name</FieldLabel>
-                            <input
+                            <TextField
                                 id="schedule-name"
                                 type="text"
                                 value={form.name}
                                 onChange={e => setForm({ ...form, name: e.target.value })}
                                 placeholder='e.g. "Thanksgiving 2026"'
-                                className="vora-input w-full"
                             />
                         </div>
                         <div>
                             <FieldLabel htmlFor="schedule-template" info="The template everyone sees while the schedule runs. Someone who picks another one keeps it until the schedule ends.">Template</FieldLabel>
-                            <select
+                            <SelectField
                                 id="schedule-template"
                                 value={form.templateId}
                                 onChange={e => setForm({ ...form, templateId: e.target.value })}
-                                className="vora-input w-full cursor-pointer"
                             >
                                 {templates.map(({ template }) => <option key={template.id} value={template.id}>{template.name}</option>)}
-                            </select>
+                            </SelectField>
                             {scheduledTemplate && !scheduledTemplate.sharing.everyone && (
                                 <p className="m-0 mt-1 text-[11px]" style={{ color: 'var(--vora-text-muted)' }}>
                                     {sharingSummary(scheduledTemplate.sharing)} Everyone else keeps their usual template.
@@ -470,42 +471,37 @@ export default function AdminTemplateSchedulesPage() {
                         </div>
                         <div>
                             <FieldLabel htmlFor="schedule-priority" info="Only matters when two schedules run at the same time. If both have the same number, the one that starts later is used.">Priority</FieldLabel>
-                            <input
+                            <TextField
                                 id="schedule-priority"
                                 type="number"
                                 value={form.priority}
                                 onChange={e => setForm({ ...form, priority: parseInt(e.target.value, 10) || 0 })}
-                                className="vora-input w-full"
                             />
                             <p className="m-0 mt-1 text-[11px]" style={{ color: 'var(--vora-text-muted)' }}>Higher priority wins when ranges overlap.</p>
                         </div>
                         <div>
                             <FieldLabel htmlFor="schedule-starts" info="When the template appears, in your own time zone. Open apps change by themselves.">Starts</FieldLabel>
-                            <input
+                            <TextField
                                 id="schedule-starts"
                                 type="datetime-local"
                                 value={form.startsAtLocal}
                                 onChange={e => setForm({ ...form, startsAtLocal: e.target.value })}
-                                className="vora-input w-full"
                             />
                         </div>
                         <div>
                             <FieldLabel htmlFor="schedule-ends" info="When everyone goes back to the template they had before. The schedule runs once, so add a new one for next year.">Ends</FieldLabel>
-                            <input
+                            <TextField
                                 id="schedule-ends"
                                 type="datetime-local"
                                 value={form.endsAtLocal}
                                 onChange={e => setForm({ ...form, endsAtLocal: e.target.value })}
-                                className="vora-input w-full"
                             />
                         </div>
                         <div className="md:col-span-2">
                             <label className="flex cursor-pointer items-center gap-3">
-                                <input
-                                    type="checkbox"
+                                <Checkbox
                                     checked={form.enabled}
                                     onChange={e => setForm({ ...form, enabled: e.target.checked })}
-                                    className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]"
                                 />
                                 <span className="text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>Enabled</span>
                                 <span className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>If off, this schedule never activates.</span>
@@ -514,22 +510,21 @@ export default function AdminTemplateSchedulesPage() {
                     </div>
 
                     <div className="mt-6 flex justify-end gap-2">
-                        <button
+                        <Button
                             type="button"
                             onClick={() => setIsFormOpen(false)}
                             disabled={submittingForm}
-                            className="vora-button-secondary cursor-pointer disabled:opacity-50"
                         >
                             Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
                             onClick={handleSubmitForm}
                             disabled={submittingForm}
-                            className="vora-button-primary cursor-pointer disabled:opacity-50"
+                            variant="primary"
                         >
                             {submittingForm ? 'Saving…' : form.id ? 'Save changes' : 'Create schedule'}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </Modal>

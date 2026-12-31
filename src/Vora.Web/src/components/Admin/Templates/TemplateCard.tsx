@@ -3,6 +3,7 @@ import type { ThemeManifest } from '../../../theme/types';
 import type { AdminTemplateVM, TemplateMetaVM } from '../../../api/System/clientTemplateService';
 import HealthBadge from '../Primitives/HealthBadge';
 import { sharingSummary } from './templateSharing';
+import Button from '../../Client/Primitives/Button';
 
 interface TemplateSwatch {
     canvas: string;
@@ -128,16 +129,15 @@ export default function TemplateCard({ item, isDefault, isBusy, ...actions }: { 
     const { template, canEdit, sharing, warnings, manifest } = item;
     const colors = manifest ? completeCustomTemplate(manifest, '') : findBuiltInTemplate(template.id);
     const action = (label: string, onClick: () => void, danger = false) => (
-        <button
+        <Button
             type="button"
             onClick={onClick}
             disabled={isBusy}
             aria-label={`${label} ${template.name}`}
-            className="vora-button-secondary cursor-pointer text-xs disabled:opacity-50"
-            style={danger ? { color: 'var(--vora-danger-text)' } : undefined}
+            variant={danger ? 'danger-soft' : 'secondary'} size="xs"
         >
             {label}
-        </button>
+        </Button>
     );
 
     return (
@@ -173,15 +173,15 @@ export default function TemplateCard({ item, isDefault, isBusy, ...actions }: { 
                         {isDefault
                             ? <span className="ml-auto text-xs font-semibold" style={{ color: 'var(--vora-text-muted)' }}>Server default</span>
                             : (
-                                <button
+                                <Button
                                     type="button"
                                     onClick={actions.onSetDefault}
                                     disabled={isBusy}
                                     aria-label={`Set ${template.name} as default`}
-                                    className="vora-button-primary ml-auto cursor-pointer text-xs disabled:opacity-50"
+                                    variant="primary" size="xs" className="ml-auto"
                                 >
                                     Set as default
-                                </button>
+                                </Button>
                             )}
                     </div>
                 </div>

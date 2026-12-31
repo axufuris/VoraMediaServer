@@ -8,6 +8,8 @@ import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { estimateAiCost } from '../../utils/aiPricing';
+import Button from '../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 
 const getLocalDateString = (date: Date) => {
     const year = date.getFullYear();
@@ -93,15 +95,15 @@ export default function AiStatsPage() {
                 actions={
                     <>
                         <Link to={resolveAdminPath('/admin/ai-settings', serverId)} className="vora-button-secondary">AI settings</Link>
-                        <button
+                        <Button
                             type="button"
                             onClick={handleTriggerTask}
                             disabled={isTriggering}
-                            className="vora-button-primary flex items-center gap-2"
+                            variant="primary"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
                             {isTriggering ? 'Queuing…' : 'Generate vectors now'}
-                        </button>
+                        </Button>
                     </>
                 }
             />
@@ -110,36 +112,33 @@ export default function AiStatsPage() {
                 <form onSubmit={handleFilter} className="vora-card p-4 flex flex-wrap items-end gap-3">
                     <div>
                         <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">Start Date</label>
-                        <input
+                        <TextField
                             type="date"
                             value={startDate}
                             onChange={e => setStartDate(e.target.value)}
-                            className="vora-input"
                         />
                     </div>
                     <div>
                         <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">End Date</label>
-                        <input
+                        <TextField
                             type="date"
                             value={endDate}
                             onChange={e => setEndDate(e.target.value)}
-                            className="vora-input"
                         />
                     </div>
                     <div>
                         <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">Feature</label>
-                        <select
+                        <SelectField
                             value={feature}
                             onChange={e => { setFeature(e.target.value); setPage(1); }}
-                            className="vora-input cursor-pointer"
                         >
                             <option value="">All features</option>
                             {AI_FEATURE_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                     <div className="flex gap-2">
-                        <button type="submit" className="vora-button-primary">Apply filter</button>
-                        <button type="button" onClick={resetFilters} className="vora-button-secondary">Current month</button>
+                        <Button type="submit" variant="primary">Apply filter</Button>
+                        <Button type="button" onClick={resetFilters}>Current month</Button>
                     </div>
                 </form>
 
@@ -225,39 +224,39 @@ export default function AiStatsPage() {
                             <div className="flex items-center gap-4">
                                 <div className="flex items-center gap-2">
                                     <label htmlFor="pageSize" className="text-xs font-semibold text-[var(--vora-text-muted)]">Rows:</label>
-                                    <select
+                                    <SelectField
                                         id="pageSize"
                                         value={pageSize}
                                         onChange={handlePageSizeChange}
-                                        className="vora-input !py-1 !w-auto"
+                                        fieldSize="sm" className="w-auto"
                                     >
                                         <option value={10}>10</option>
                                         <option value={25}>25</option>
                                         <option value={50}>50</option>
                                         <option value={100}>100</option>
-                                    </select>
+                                    </SelectField>
                                 </div>
                                 <span className="text-xs text-[var(--vora-text-muted)]">
                                     Showing {data.totalLogs === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, data.totalLogs)} of {data.totalLogs.toLocaleString()}
                                 </span>
                             </div>
                             <div className="flex gap-2">
-                                <button
+                                <Button
                                     type="button"
                                     onClick={() => setPage(p => Math.max(1, p - 1))}
                                     disabled={page === 1}
-                                    className="vora-button-secondary text-xs disabled:opacity-40"
+                                    size="xs"
                                 >
                                     Previous
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                     type="button"
                                     onClick={() => setPage(p => p + 1)}
                                     disabled={page * pageSize >= data.totalLogs}
-                                    className="vora-button-secondary text-xs disabled:opacity-40"
+                                    size="xs"
                                 >
                                     Next
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     )}

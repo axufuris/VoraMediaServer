@@ -9,6 +9,7 @@ import ApprovalModePicker from '../../components/Admin/Requests/ApprovalModePick
 import ApprovalRulesEditor from '../../components/Admin/Requests/ApprovalRulesEditor';
 import { MODE_TEXT, copyRules, sameRules } from '../../components/Admin/Requests/approvalText';
 import { useDialog } from '../../dialogs';
+import Button from '../../components/Client/Primitives/Button';
 
 export default function RequestApprovalPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -70,17 +71,17 @@ export default function RequestApprovalPage() {
                 title="Request Approval"
                 description="Decide which requests are sent to Radarr and Sonarr straight away and which wait for you in the Request Queue."
                 breadcrumb={(
-                    <button type="button" onClick={() => navigate(resolveAdminPath('/admin/requests', serverId))} className="cursor-pointer hover:text-[var(--vora-text-primary)]">
+                    <Button type="button" onClick={() => navigate(resolveAdminPath('/admin/requests', serverId))} variant="link" size="xs" data-tone="muted">
                         Request Queue
-                    </button>
+                    </Button>
                 )}
                 actions={settings && (
                     <>
-                        <button type="button" onClick={resetToDefaults} disabled={isDefault} className="vora-button-secondary">Reset to defaults</button>
-                        <button type="button" onClick={applyRecommended} disabled={isRecommended} className="vora-button-secondary">Apply recommended settings</button>
-                        <button type="button" onClick={save} disabled={!isDirty || isSaving} className="vora-button-primary">
+                        <Button type="button" onClick={resetToDefaults} disabled={isDefault}>Reset to defaults</Button>
+                        <Button type="button" onClick={applyRecommended} disabled={isRecommended}>Apply recommended settings</Button>
+                        <Button type="button" onClick={save} disabled={!isDirty || isSaving} variant="primary">
                             {isSaving ? 'Saving…' : 'Save'}
-                        </button>
+                        </Button>
                     </>
                 )}
             />
@@ -112,7 +113,7 @@ export default function RequestApprovalPage() {
                         </section>
 
                         {mode !== 'Conditional' && (
-                            <p role="note" className="text-sm text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-radius-md)] px-3 py-2">
+                            <p role="note" className="text-sm text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md px-3 py-2">
                                 These rules are used by accounts you set to Conditional.
                             </p>
                         )}

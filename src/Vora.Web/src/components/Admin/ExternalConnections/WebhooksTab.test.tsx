@@ -409,7 +409,7 @@ describe('WebhooksTab', () => {
 
         const filter = screen.getByLabelText('Filter by connection');
 
-        expect(filter.className).toContain('vora-input');
+        expect(filter.className).toContain('vora-field');
         expect(filter.className).not.toContain('accent');
     });
 

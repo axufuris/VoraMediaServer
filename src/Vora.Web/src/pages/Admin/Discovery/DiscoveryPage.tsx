@@ -6,6 +6,8 @@ import FeatureToggle from '../../../components/Admin/Features/FeatureToggle';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../../hooks/useTouchReorder';
+import Button from '../../../components/Client/Primitives/Button';
+import Switch from '../../../components/Client/Primitives/Switch';
 
 export default function DiscoveryPage() {
     const dialog = useDialog();
@@ -124,26 +126,19 @@ export default function DiscoveryPage() {
                                                 </div>
                                             </div>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleEnabled(index)}
-                                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${config.isEnabled ? 'bg-[var(--vora-accent-500)]' : 'bg-[var(--vora-border-strong)]'}`}
-                                                aria-pressed={config.isEnabled}
-                                            >
-                                                <span className={`inline-block h-4 w-4 transform rounded-full bg-[var(--vora-text-primary)] transition-transform shadow-[var(--vora-shadow-sm)] ${config.isEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
-                                            </button>
+                                            <Switch checked={config.isEnabled} onChange={() => toggleEnabled(index)} aria-label={`Show ${config.name}`} />
                                         </div>
                                     ))}
                                 </div>
 
-                                <button
+                                <Button
                                     type="button"
                                     onClick={handleSave}
                                     disabled={isSaving}
-                                    className="vora-button-primary"
+                                    variant="primary"
                                 >
                                     {isSaving ? 'Saving…' : 'Save layout'}
-                                </button>
+                                </Button>
                             </>
                         )}
                     </section>

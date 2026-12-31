@@ -58,6 +58,39 @@ const RAW_FIELDS_ALLOWED: Record<string, number> = {
     'pages/Client/LiveTv/LiveTvGuide.tsx': 1,
 };
 
+const ADMIN_RAW_BUTTONS_ALLOWED: Record<string, number> = {
+    'components/Admin/ExternalConnections/ConnectionTiles.tsx': 2,
+    'components/Admin/ExternalConnections/SetupInstructions.tsx': 1,
+    'components/Admin/FolderBrowser/FolderBrowserModal.tsx': 3,
+    'components/Admin/Primitives/ChoiceCard.tsx': 1,
+    'components/Admin/Primitives/InfoTip.tsx': 1,
+    'components/Admin/Primitives/Segmented.tsx': 1,
+    'components/Admin/Requests/ApprovalRulesEditor.tsx': 1,
+    'components/Admin/Shell/AccountMenu.tsx': 1,
+    'components/Admin/Shell/ActivityPill.tsx': 1,
+    'components/Admin/Shell/GlobalSearchTrigger.tsx': 1,
+    'components/Admin/Shell/SearchPalette.tsx': 1,
+    'components/Admin/Shell/ServerSwitcher.tsx': 2,
+    'components/Admin/Templates/TemplateFieldControl.tsx': 2,
+    'components/Admin/Templates/previewMenu.tsx': 3,
+    'components/Admin/Users/AccountPanel.tsx': 1,
+    'pages/Admin/AuthorizedDevicesPage.tsx': 1,
+    'pages/Admin/DashboardPage.tsx': 2,
+    'pages/Admin/LogsPage.tsx': 1,
+    'pages/Admin/PluginsPage.tsx': 1,
+    'pages/Admin/SetupGuide/SetupGuidePage.tsx': 1,
+    'pages/Admin/SignInProvidersPage.tsx': 1,
+    'pages/Admin/Templates/TemplateEditorPage.tsx': 2,
+};
+
+const ADMIN_RAW_FIELDS_ALLOWED: Record<string, number> = {
+    'components/Admin/Integrations/OptionRow.tsx': 1,
+    'components/Admin/Shell/SearchPalette.tsx': 1,
+    'components/Admin/Templates/TemplateFieldControl.tsx': 5,
+    'components/Admin/Templates/TemplatePreviewScreen.tsx': 1,
+    'pages/Admin/Templates/TemplateEditorPage.tsx': 2,
+};
+
 const FIELD_TAG = /<(?:select|textarea|input)\b/g;
 const NOT_A_FIELD = /type="(?:checkbox|radio|file|range|color|hidden)"/;
 
@@ -72,32 +105,36 @@ function openingTag(source: string, start: number): string {
     return source.slice(start);
 }
 
-function clientSources(dir: string): string[] {
+function sources(dir: string, skip: string[] = []): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
         const path = join(dir, entry.name);
-        if (entry.isDirectory()) return entry.name === 'Admin' || entry.name === 'test' ? [] : clientSources(path);
+        if (entry.isDirectory()) return skip.includes(entry.name) ? [] : sources(path, skip);
         return entry.name.endsWith('.tsx') && !entry.name.includes('.test.') ? [path] : [];
     });
 }
 
-const files = clientSources(ROOT)
-    .map(path => ({ name: relative(ROOT, path).split(sep).join('/'), source: readFileSync(path, 'utf8') }))
-    .filter(file => !/(^|\/)(Admin|RuleTree)/.test(file.name));
+const read = (path: string) => ({ name: relative(ROOT, path).split(sep).join('/'), source: readFileSync(path, 'utf8') });
 
-describe('client screens use the shared controls', () => {
-    it('adds no raw button outside the content tiles already listed', () => {
+const clientFiles = sources(ROOT, ['Admin', 'test']).map(read).filter(file => !/(^|\/)(Admin|RuleTree)/.test(file.name));
+const adminFiles = ['components/Admin', 'pages/Admin'].flatMap(folder => sources(join(ROOT, folder))).map(read);
+
+describe.each([
+    { screens: 'client', files: clientFiles, buttonsAllowed: RAW_BUTTONS_ALLOWED, fieldsAllowed: RAW_FIELDS_ALLOWED },
+    { screens: 'admin', files: adminFiles, buttonsAllowed: ADMIN_RAW_BUTTONS_ALLOWED, fieldsAllowed: ADMIN_RAW_FIELDS_ALLOWED },
+])('$screens screens use the shared controls', ({ files, buttonsAllowed, fieldsAllowed }) => {
+    it('adds no raw button outside the tiles and rows already listed', () => {
         const over = files.flatMap(file => {
             const count = file.source.match(/<button\b/g)?.length ?? 0;
-            const allowed = RAW_BUTTONS_ALLOWED[file.name] ?? 0;
+            const allowed = buttonsAllowed[file.name] ?? 0;
             return count > allowed ? [`${file.name}: ${count} raw buttons, ${allowed} allowed`] : [];
         });
         expect(over).toEqual([]);
     });
 
-    it('adds no raw text box or dropdown outside the pill search boxes and seek bars', () => {
+    it('adds no raw text box or dropdown outside the ones already listed', () => {
         const over = files.flatMap(file => {
             const count = [...file.source.matchAll(FIELD_TAG)].filter(match => !NOT_A_FIELD.test(openingTag(file.source, match.index))).length;
-            const allowed = RAW_FIELDS_ALLOWED[file.name] ?? 0;
+            const allowed = fieldsAllowed[file.name] ?? 0;
             return count > allowed ? [`${file.name}: ${count} raw fields, ${allowed} allowed`] : [];
         });
         expect(over).toEqual([]);

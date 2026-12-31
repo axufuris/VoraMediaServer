@@ -2,12 +2,6 @@ import type { WebhookConnectionVM } from '../../../api/System/webhookAdminServic
 import { formatDate, parseServerDate } from '../../../utils/serverTime';
 import { serverVault } from '../../../utils/serverVault';
 
-export const FOCUS_FILL = 'focus-visible:bg-[var(--vora-accent-500)]! focus-visible:text-[var(--vora-accent-contrast)]! focus-visible:outline-none!';
-
-export const FOCUS_FILL_PRIMARY = 'focus-visible:bg-[var(--vora-accent-active)]! focus-visible:text-[var(--vora-accent-contrast)]! focus-visible:outline-none!';
-
-export const FOCUS_CONTRAST_TEXT = 'group-focus-visible:text-[var(--vora-accent-contrast)]!';
-
 export interface ConnectionStatus {
     label: 'Ready' | 'Off';
     tone: 'ok' | 'neutral';

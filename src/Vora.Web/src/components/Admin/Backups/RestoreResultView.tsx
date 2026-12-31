@@ -10,7 +10,7 @@ export default function RestoreResultView({ result, sectionNames }: RestoreResul
 
     return (
         <div className="space-y-3">
-            <div className={`p-3 rounded-[var(--vora-radius-md)] text-sm font-semibold ${
+            <div className={`p-3 rounded-md text-sm font-semibold ${
                 result.success
                     ? 'bg-[var(--vora-info-soft)] text-[var(--vora-info-text)]'
                     : 'bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)]'

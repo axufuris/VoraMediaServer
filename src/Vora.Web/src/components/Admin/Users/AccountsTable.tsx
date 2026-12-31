@@ -17,6 +17,9 @@ import {
 } from './accountFilters';
 import { libraryLine, templateOf } from './accessTemplates';
 import { signInMethods } from './signInMethods';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface AccountsTableProps {
     users: UserVM[];
@@ -80,63 +83,62 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                 <div className="flex flex-wrap items-end gap-3">
                     <div className="flex-1 min-w-[14rem]">
                         <label htmlFor="account-search" className={labelClass}>Search</label>
-                        <input
+                        <TextField
                             id="account-search"
                             type="search"
                             value={filters.search}
                             onChange={e => update({ search: e.target.value })}
                             placeholder="Name, email or profile"
-                            className="vora-input w-full"
                         />
                     </div>
                     <div>
                         <label htmlFor="account-role" className={labelClass}>Role</label>
-                        <select id="account-role" value={filters.role} onChange={e => update({ role: e.target.value as RoleFilter })} className="vora-input cursor-pointer">
+                        <SelectField id="account-role" value={filters.role} onChange={e => update({ role: e.target.value as RoleFilter })}>
                             <option value="all">Everyone</option>
                             <option value="admins">Admins</option>
                             <option value="members">Not admins</option>
-                        </select>
+                        </SelectField>
                     </div>
                     <div>
                         <label htmlFor="account-status" className={labelClass}>Status</label>
-                        <select id="account-status" value={filters.status} onChange={e => update({ status: e.target.value as StatusFilter })} className="vora-input cursor-pointer">
+                        <SelectField id="account-status" value={filters.status} onChange={e => update({ status: e.target.value as StatusFilter })}>
                             <option value="all">On and off</option>
                             <option value="on">On</option>
                             <option value="off">Turned off</option>
-                        </select>
+                        </SelectField>
                     </div>
                     <div>
                         <label htmlFor="account-library" className={labelClass}>Can see</label>
-                        <select id="account-library" value={filters.library} onChange={e => update({ library: e.target.value })} className="vora-input cursor-pointer max-w-[12rem]">
+                        <SelectField id="account-library" value={filters.library} onChange={e => update({ library: e.target.value })} className="max-w-[12rem]">
                             <option value="all">Any library</option>
                             {libraries.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                     <div>
                         <label htmlFor="account-sign-in" className={labelClass}>Signs in with</label>
-                        <select id="account-sign-in" value={filters.signIn} onChange={e => update({ signIn: e.target.value })} className="vora-input cursor-pointer">
+                        <SelectField id="account-sign-in" value={filters.signIn} onChange={e => update({ signIn: e.target.value })}>
                             <option value="all">Anything</option>
                             {methods.map(m => <option key={m} value={m}>{m}</option>)}
                             <option value="none">Not signed in yet</option>
-                        </select>
+                        </SelectField>
                     </div>
                     {templates.length > 0 && (
                         <div>
                             <label htmlFor="account-template" className={labelClass}>Template</label>
-                            <select id="account-template" value={filters.template} onChange={e => update({ template: e.target.value })} className="vora-input cursor-pointer max-w-[12rem]">
+                            <SelectField id="account-template" value={filters.template} onChange={e => update({ template: e.target.value })} className="max-w-[12rem]">
                                 <option value="all">Any or none</option>
                                 {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                                 <option value="none">No template</option>
-                            </select>
+                            </SelectField>
                         </div>
                     )}
                     <div>
                         <label htmlFor="account-sort" className={labelClass}>Sort by</label>
-                        <select id="account-sort" value={filters.sort} onChange={e => update({ sort: e.target.value as AccountSort })} className="vora-input cursor-pointer">
+                        <SelectField id="account-sort" value={filters.sort} onChange={e => update({ sort: e.target.value as AccountSort })}>
                             <option value="name">Name</option>
                             <option value="lastActive">Last active</option>
                             <option value="email">Email</option>
-                        </select>
+                        </SelectField>
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--vora-text-muted)]">
@@ -146,9 +148,9 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                             : `${shown.length} of ${users.length} accounts`}
                     </span>
                     {hasFilters(filters) && (
-                        <button type="button" onClick={() => setFilters({ ...NO_FILTERS, sort: filters.sort })} className="font-semibold text-[var(--vora-accent-text)] hover:underline cursor-pointer">
+                        <Button type="button" onClick={() => setFilters({ ...NO_FILTERS, sort: filters.sort })} variant="link">
                             Clear filters
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>
@@ -158,22 +160,22 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                     <span className="text-sm font-semibold text-[var(--vora-text-primary)]">{selectedUsers.length} selected</span>
                     <div className="flex flex-wrap gap-2 ml-auto">
                         {templates.length > 0 && (
-                            <select
+                            <SelectField
                                 aria-label="Apply a template to the selected accounts"
                                 value=""
                                 disabled={busy || canTakeTemplate.length === 0}
                                 title={canTakeTemplate.length === 0 ? 'Access templates leave admin accounts out' : undefined}
                                 onChange={e => { void applyTemplate(e.target.value); }}
-                                className="vora-input text-xs py-1.5 cursor-pointer disabled:opacity-50"
+                                fieldSize="sm"
                             >
                                 <option value="" disabled>Apply template…</option>
                                 {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                            </select>
+                            </SelectField>
                         )}
-                        <button type="button" disabled={busy || canTurnOff.length === 0} onClick={() => runBulk(onTurnOff, canTurnOff)} className="vora-button-secondary text-xs disabled:opacity-50">Turn off</button>
-                        <button type="button" disabled={busy || canTurnOn.length === 0} onClick={() => runBulk(onTurnOn, canTurnOn)} className="vora-button-secondary text-xs disabled:opacity-50">Turn on</button>
-                        <button type="button" disabled={busy} onClick={() => runBulk(onDelete, selectedUsers)} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed">Delete</button>
-                        <button type="button" disabled={busy} onClick={() => setSelected(new Set())} className="vora-button-secondary text-xs disabled:opacity-50">Clear selection</button>
+                        <Button type="button" disabled={busy || canTurnOff.length === 0} onClick={() => runBulk(onTurnOff, canTurnOff)} size="xs">Turn off</Button>
+                        <Button type="button" disabled={busy || canTurnOn.length === 0} onClick={() => runBulk(onTurnOn, canTurnOn)} size="xs">Turn on</Button>
+                        <Button type="button" disabled={busy} onClick={() => runBulk(onDelete, selectedUsers)} variant="danger-soft" size="xs">Delete</Button>
+                        <Button type="button" disabled={busy} onClick={() => setSelected(new Set())} size="xs">Clear selection</Button>
                     </div>
                 </div>
             )}
@@ -184,13 +186,11 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                         <thead>
                             <tr className="text-[10px] font-bold uppercase tracking-wider text-[var(--vora-text-muted)] border-b border-[var(--vora-border-subtle)]">
                                 <th className="w-10 py-3 pl-4">
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
                                         aria-label="Select every account shown"
                                         checked={allShownSelected}
                                         disabled={selectable.length === 0}
                                         onChange={toggleAllShown}
-                                        className="cursor-pointer"
                                     />
                                 </th>
                                 <th className="text-left py-3 pr-3">Account</th>
@@ -219,14 +219,12 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                                         className={`border-b border-[var(--vora-border-subtle)] last:border-b-0 cursor-pointer hover:bg-[var(--vora-bg-sunken)]/50 transition-colors ${user.isDisabled ? 'opacity-60' : ''}`}
                                     >
                                         <td className="py-3 pl-4 align-middle" onClick={e => e.stopPropagation()}>
-                                            <input
-                                                type="checkbox"
+                                            <Checkbox
                                                 aria-label={`Select ${user.displayName}`}
                                                 checked={selected.has(user.id)}
                                                 disabled={isSelf}
                                                 title={isSelf ? "Your own account can't be turned off or deleted here" : undefined}
                                                 onChange={() => toggle(user.id)}
-                                                className="cursor-pointer disabled:cursor-not-allowed"
                                             />
                                         </td>
                                         <td className="py-3 pr-3">
@@ -236,13 +234,13 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                                                 </div>
                                                 <div className="min-w-0">
                                                     <div className="flex items-center gap-2">
-                                                        <button
+                                                        <Button
                                                             type="button"
                                                             onClick={e => { e.stopPropagation(); onOpen(user); }}
-                                                            className="font-semibold text-[var(--vora-text-primary)] truncate hover:underline cursor-pointer text-left"
+                                                            variant="link" className="-ml-1.5 min-w-0 text-[var(--vora-text-primary)]!"
                                                         >
                                                             {user.displayName}
-                                                        </button>
+                                                        </Button>
                                                         {user.isAdmin && <HealthBadge tone="warn" showDot={false}>Admin</HealthBadge>}
                                                         {user.isDisabled && <HealthBadge tone="error" showDot={false}>Off</HealthBadge>}
                                                         {isSelf && <HealthBadge tone="neutral" showDot={false}>You</HealthBadge>}

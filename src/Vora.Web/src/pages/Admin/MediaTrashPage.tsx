@@ -6,6 +6,7 @@ import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { episodeCode, seasonName } from '../../utils/seasonLabel';
+import Button from '../../components/Client/Primitives/Button';
 
 const TYPE_LABELS: Record<string, string> = {
     Movie: 'Movie',
@@ -101,7 +102,7 @@ export default function MediaTrashPage() {
                     <div className="space-y-2">
                         {items.map(item => (
                             <div key={item.id} className="vora-card p-3 flex items-center gap-4 max-md:flex-wrap max-md:gap-3">
-                                <div className="w-12 h-[72px] shrink-0 overflow-hidden rounded-[var(--vora-radius-sm)]" style={{ background: 'var(--vora-bg-sunken)' }}>
+                                <div className="w-12 h-[72px] shrink-0 overflow-hidden rounded-sm" style={{ background: 'var(--vora-bg-sunken)' }}>
                                     {item.posterUrl && (
                                         <img src={thumbUrl(item.posterUrl, 200)} alt={item.title} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                                     )}
@@ -119,22 +120,22 @@ export default function MediaTrashPage() {
                                     </p>
                                 </div>
                                 <div className="flex gap-2 shrink-0 max-md:basis-full max-md:justify-end">
-                                    <button
+                                    <Button
                                         type="button"
                                         disabled={busyId === item.id}
                                         onClick={() => handleRestore(item)}
-                                        className="text-xs font-semibold px-3 py-1.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-border-strong)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded-[var(--vora-radius-md)] transition-colors cursor-pointer disabled:opacity-50"
+                                        size="xs"
                                     >
                                         Restore
-                                    </button>
-                                    <button
+                                    </Button>
+                                    <Button
                                         type="button"
                                         disabled={busyId === item.id}
                                         onClick={() => handlePurge(item)}
-                                        className="text-xs font-semibold px-3 py-1.5 bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-danger-text)] hover:text-[var(--vora-text-primary)] rounded-[var(--vora-radius-md)] transition-colors cursor-pointer disabled:opacity-50"
+                                        variant="danger-soft" size="xs"
                                     >
                                         Delete now
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                         ))}

@@ -35,7 +35,7 @@ export default function ActivityPill() {
         <button
             type="button"
             onClick={() => navigate(serverId ? `/admin/server/${serverId}` : '/admin')}
-            className="flex items-center gap-2 px-2.5 py-1 rounded-full border border-[var(--vora-border-subtle)] hover:border-[var(--vora-border-strong)] bg-[var(--vora-bg-surface)] transition-colors cursor-pointer"
+            className="vora-focus-fill flex items-center gap-2 px-2.5 py-1 rounded-[var(--vora-shape-chip)] border border-[var(--vora-border-subtle)] hover:border-[var(--vora-border-strong)] bg-[var(--vora-bg-surface)] transition-colors cursor-pointer"
             title="View now playing"
         >
             <span className="relative flex h-2 w-2">

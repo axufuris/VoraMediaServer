@@ -19,7 +19,7 @@ export default function OptionRow({ id, type, name, checked, onChange, label, de
     return (
         <label
             htmlFor={id}
-            className={`group flex cursor-pointer items-start gap-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3 ${ROW_FOCUS_FILL}`}
+            className={`group flex cursor-pointer items-start gap-3 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3 ${ROW_FOCUS_FILL}`}
         >
             <input
                 id={id}
@@ -29,7 +29,7 @@ export default function OptionRow({ id, type, name, checked, onChange, label, de
                 onChange={e => onChange(e.target.checked)}
                 aria-labelledby={`${id}-label`}
                 aria-describedby={description ? `${id}-help` : undefined}
-                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--vora-accent-500)] focus-visible:outline-none"
+                className="vora-checkbox mt-0.5"
             />
             <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">

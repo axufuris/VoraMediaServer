@@ -10,7 +10,8 @@ import HealthBadge from '../../../../components/Admin/Primitives/HealthBadge';
 import { PLUGIN_FIELDS, findPlugin, hasKeySaved, type SetupStepProps } from '../setupContext';
 import SetupPluginCard from '../SetupPluginCard';
 import SetupAiCard from '../SetupAiCard';
-import { CardHeading, Hint, SetupCard, StepHeading, SwitchRow, WhyNote } from '../SetupParts';
+import { CardHeading, Hint, SetupCard, StepHeading, WhyNote } from '../SetupParts';
+import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 
 function BuiltInSource({ plugin, title, subtitle }: { plugin?: PluginVM; title: string; subtitle: string }) {
     if (!plugin) return null;
@@ -86,7 +87,7 @@ export function AiStep({ plugins, onPluginsChanged, serverId, content, settings,
                 <span className="text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">What it powers</span>
                 <ul className="grid gap-2 sm:grid-cols-2">
                     {uses.map(([title, detail]) => (
-                        <li key={title} className="rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] px-3 py-2.5">
+                        <li key={title} className="rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] px-3 py-2.5">
                             <b className="block font-semibold text-[var(--vora-text-primary)]">{title}</b>
                             <span className="text-[13px] text-[var(--vora-text-muted)]">{detail}</span>
                         </li>
@@ -175,7 +176,7 @@ export function DoneStep({ plugins, settings, features, content, discoverRows, s
             <StepHeading eyebrow="All set" title="The groundwork is set" lead="Your server is configured. The last step is adding your libraries: the folders where your movies, shows and music live. Vora scans them and uses everything you just set up." />
             <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {rows.map(row => (
-                    <li key={row.title} className="flex min-w-0 items-center justify-between gap-2.5 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-surface)] px-3 py-2.5">
+                    <li key={row.title} className="flex min-w-0 items-center justify-between gap-2.5 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-surface)] px-3 py-2.5">
                         <b className="truncate font-semibold text-[var(--vora-text-primary)]">{row.title}</b>
                         {badge(row)}
                     </li>

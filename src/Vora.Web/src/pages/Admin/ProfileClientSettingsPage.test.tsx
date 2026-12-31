@@ -96,7 +96,7 @@ describe('ProfileClientSettingsPage', () => {
     it("lists the profile's devices on the Devices tab, by nickname", async () => {
         renderPage();
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Devices' }));
+        fireEvent.click(await screen.findByRole('tab', { name: 'Devices' }));
 
         expect(await screen.findByText('Big screen')).toBeInTheDocument();
         expect(mocks.adminGetDeviceSettings).toHaveBeenCalledWith('p-sam', 's1');
@@ -116,9 +116,9 @@ describe('ProfileClientSettingsPage', () => {
         renderPage('/admin/server/s1/users/p-sam/client-settings?tab=devices&device=tv');
         await screen.findByText('Settings for Big screen');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Profile' }));
         expect(await screen.findByLabelText('Audio language')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Devices' }));
 
         expect(await screen.findByText('Big screen')).toBeInTheDocument();
         expect(screen.queryByText('Settings for Big screen')).toBeNull();
@@ -130,7 +130,7 @@ describe('ProfileClientSettingsPage', () => {
 
         expect(await screen.findByRole('alert')).toHaveTextContent('Profile not found.');
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Devices' })).toBeNull();
+        expect(screen.queryByRole('tab', { name: 'Devices' })).toBeNull();
     });
 
     it('says when the profile is not any account’s any more', async () => {

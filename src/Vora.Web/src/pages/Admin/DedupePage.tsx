@@ -13,6 +13,11 @@ import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import FieldLabel from '../../components/Admin/Primitives/FieldLabel';
+import Button from '../../components/Client/Primitives/Button';
+import Chip from '../../components/Client/Primitives/Chip';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+import CheckboxRow from '../../components/Admin/Primitives/CheckboxRow';
+import Tabs from '../../components/Client/Primitives/Tabs';
 
 type TabId = 'duplicates' | 'rules' | 'ignored';
 
@@ -44,13 +49,6 @@ function folderOf(filePath: string) {
     return cut > 0 ? filePath.slice(0, cut) : "";
 }
 
-function Chip({ children, tone = 'neutral' }: { children: React.ReactNode, tone?: 'neutral' | 'highlight' }) {
-    const cls = tone === 'highlight'
-        ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-        : 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)]';
-    return <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${cls}`}>{children}</span>;
-}
-
 export default function DedupePage() {
     const dialog = useDialog();
     const { serverId } = useParams<{ serverId?: string }>();
@@ -64,11 +62,7 @@ export default function DedupePage() {
             />
 
             <div className="px-8 max-md:px-4 pt-2 max-w-7xl mx-auto">
-                <div className="flex gap-2 border-b border-[var(--vora-border-subtle)] mb-2">
-                    <TabButton id="duplicates" activeTab={activeTab} setActiveTab={setActiveTab}>Duplicates</TabButton>
-                    <TabButton id="rules" activeTab={activeTab} setActiveTab={setActiveTab}>Rules</TabButton>
-                    <TabButton id="ignored" activeTab={activeTab} setActiveTab={setActiveTab}>Ignored</TabButton>
-                </div>
+                <Tabs<TabId> tabs={[{ key: 'duplicates', label: 'Duplicates' }, { key: 'rules', label: 'Rules' }, { key: 'ignored', label: 'Ignored' }]} active={activeTab} onChange={setActiveTab} />
             </div>
 
             <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-6">
@@ -77,23 +71,6 @@ export default function DedupePage() {
                 {activeTab === 'ignored' && <IgnoredTab dialog={dialog} serverId={serverId} />}
             </div>
         </div>
-    );
-}
-
-function TabButton({ id, activeTab, setActiveTab, children }: { id: TabId, activeTab: TabId, setActiveTab: (t: TabId) => void, children: React.ReactNode }) {
-    const active = activeTab === id;
-    return (
-        <button
-            type="button"
-            onClick={() => setActiveTab(id)}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors cursor-pointer ${
-                active
-                    ? 'border-[var(--vora-accent-500)] text-[var(--vora-text-primary)]'
-                    : 'border-transparent text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)]'
-            }`}
-        >
-            {children}
-        </button>
     );
 }
 
@@ -202,14 +179,14 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                     </div>
                 ) : <div />}
                 <div className="flex items-center gap-2">
-                    <button type="button" onClick={handleMergeShows} className="vora-button-secondary flex items-center gap-2" title="Consolidate the same show scanned into multiple entries into one, keeping every file version">
+                    <Button type="button" onClick={handleMergeShows} title="Consolidate the same show scanned into multiple entries into one, keeping every file version">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h8m0 0l-3-3m3 3l-3 3M16 17H8m0 0l3 3m-3-3l3-3" /></svg>
                         Merge duplicate shows
-                    </button>
-                    <button type="button" onClick={fetchDuplicates} className="vora-button-secondary flex items-center gap-2">
+                    </Button>
+                    <Button type="button" onClick={fetchDuplicates}>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                         Rescan
-                    </button>
+                    </Button>
                 </div>
             </div>
 
@@ -218,18 +195,14 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                     {['All', ...availableTypes].map(t => {
                         const active = typeFilter === t;
                         return (
-                            <button
+                            <Chip
                                 key={t}
                                 type="button"
                                 onClick={() => setTypeFilter(t)}
-                                className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
-                                    active
-                                        ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)] border-[var(--vora-accent-500)]'
-                                        : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] border-[var(--vora-border-subtle)] hover:text-[var(--vora-text-primary)]'
-                                }`}
+                                selected={active}
                             >
                                 {t === 'All' ? 'All types' : typeLabel(t)}
-                            </button>
+                            </Chip>
                         );
                     })}
                 </div>
@@ -261,8 +234,8 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                                 <div>
                                     <h3 className="text-base font-semibold text-[var(--vora-text-primary)]">{group.title}</h3>
                                     <div className="flex gap-1.5 mt-1.5">
-                                        <Chip tone="highlight">{group.type}</Chip>
-                                        {group.mediaKind === 'video' && <Chip tone="highlight">{group.resolution}</Chip>}
+                                        <HealthBadge showDot={false} tone="info">{group.type}</HealthBadge>
+                                        {group.mediaKind === 'video' && <HealthBadge showDot={false} tone="info">{group.resolution}</HealthBadge>}
                                     </div>
                                     {(group.episodesInFileNames?.length ?? 0) > 1 && (
                                         <p className="mt-2 max-w-2xl text-xs text-[var(--vora-warning-text)]">
@@ -277,14 +250,14 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                                 </div>
                                 <div className="flex gap-2 items-center">
                                     <HealthBadge tone="warn">{group.parts.length} versions</HealthBadge>
-                                    <button
+                                    <Button
                                         type="button"
                                         onClick={() => handleIgnore(group)}
-                                        className="text-xs font-semibold px-3 py-1.5 bg-[var(--vora-bg-canvas)] hover:bg-[var(--vora-border-subtle)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded-[var(--vora-radius-md)] transition-colors cursor-pointer border border-[var(--vora-border-subtle)]"
+                                        size="xs"
                                         title="Hide this group from the duplicates list"
                                     >
                                         Ignore group
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
 
@@ -292,7 +265,7 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                                 {group.parts.map((part, index) => (
                                     <div
                                         key={part.partId}
-                                        className={`p-4 rounded-[var(--vora-radius-md)] border flex flex-col md:flex-row gap-4 justify-between items-start md:items-center ${
+                                        className={`p-4 rounded-md border flex flex-col md:flex-row gap-4 justify-between items-start md:items-center ${
                                             index === 0
                                                 ? 'bg-[var(--vora-info-soft)] border-[var(--vora-info-500)]/30'
                                                 : 'bg-[var(--vora-bg-canvas)] border-[var(--vora-border-subtle)]'
@@ -307,23 +280,23 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                                                 <p className="-mt-1 mb-2 font-mono text-xs text-[var(--vora-text-muted)] break-all" title={part.filePath}>{folderOf(part.filePath)}</p>
                                             )}
                                             <div className="flex flex-wrap gap-1.5">
-                                                <Chip>Score: <span className="text-[var(--vora-text-primary)] font-bold ml-0.5">{part.qualityScore}</span></Chip>
-                                                <Chip>{formatBytes(part.fileSizeBytes)}</Chip>
-                                                {part.fileCreatedAt && <Chip>Created: <span className="text-[var(--vora-text-primary)] font-medium ml-0.5">{new Date(part.fileCreatedAt).toLocaleString()}</span></Chip>}
+                                                <HealthBadge showDot={false}>Score: <span className="text-[var(--vora-text-primary)] font-bold ml-0.5">{part.qualityScore}</span></HealthBadge>
+                                                <HealthBadge showDot={false}>{formatBytes(part.fileSizeBytes)}</HealthBadge>
+                                                {part.fileCreatedAt && <HealthBadge showDot={false}>Created: <span className="text-[var(--vora-text-primary)] font-medium ml-0.5">{new Date(part.fileCreatedAt).toLocaleString()}</span></HealthBadge>}
                                                 {group.mediaKind === 'audio' ? (
                                                     <>
-                                                        {part.bitrate && <Chip>{Math.round(part.bitrate / 1000)} kbps</Chip>}
-                                                        <Chip>{part.container}</Chip>
-                                                        {part.audioCodec && <Chip>{part.audioCodec}</Chip>}
-                                                        {part.sampleRate && <Chip>{(part.sampleRate / 1000).toFixed(part.sampleRate % 1000 === 0 ? 0 : 1)} kHz</Chip>}
+                                                        {part.bitrate && <HealthBadge showDot={false}>{Math.round(part.bitrate / 1000)} kbps</HealthBadge>}
+                                                        <HealthBadge showDot={false}>{part.container}</HealthBadge>
+                                                        {part.audioCodec && <HealthBadge showDot={false}>{part.audioCodec}</HealthBadge>}
+                                                        {part.sampleRate && <HealthBadge showDot={false}>{(part.sampleRate / 1000).toFixed(part.sampleRate % 1000 === 0 ? 0 : 1)} kHz</HealthBadge>}
                                                     </>
                                                 ) : (
                                                     <>
-                                                        {part.bitrate && <Chip>{Math.round(part.bitrate / 1000000)} Mbps</Chip>}
-                                                        <Chip>{part.container}</Chip>
-                                                        {part.source && <Chip tone="highlight">{part.source}</Chip>}
-                                                        {part.videoCodec && <Chip>{part.videoCodec}</Chip>}
-                                                        {part.hdrFormat !== 'SDR' ? <Chip tone="highlight">{part.hdrFormat}</Chip> : <Chip>SDR</Chip>}
+                                                        {part.bitrate && <HealthBadge showDot={false}>{Math.round(part.bitrate / 1000000)} Mbps</HealthBadge>}
+                                                        <HealthBadge showDot={false}>{part.container}</HealthBadge>
+                                                        {part.source && <HealthBadge showDot={false} tone="info">{part.source}</HealthBadge>}
+                                                        {part.videoCodec && <HealthBadge showDot={false}>{part.videoCodec}</HealthBadge>}
+                                                        {part.hdrFormat !== 'SDR' ? <HealthBadge showDot={false} tone="info">{part.hdrFormat}</HealthBadge> : <HealthBadge showDot={false}>SDR</HealthBadge>}
                                                     </>
                                                 )}
                                             </div>
@@ -337,24 +310,24 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                                         </div>
 
                                         <div className="flex flex-col gap-2 shrink-0 w-full md:w-auto">
-                                            <button
+                                            <Button
                                                 type="button"
                                                 onClick={() => handleDelete(group.mediaItemId, part.partId, true)}
                                                 disabled={differentFilms(group)}
                                                 title={differentFilms(group) ? "Different films, not copies" : undefined}
-                                                className="text-xs font-semibold px-3 py-1.5 bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] text-[var(--vora-danger-text)] hover:text-[var(--vora-text-primary)] rounded-[var(--vora-radius-md)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                                variant="danger-soft" size="xs"
                                             >
                                                 Delete file & DB
-                                            </button>
-                                            <button
+                                            </Button>
+                                            <Button
                                                 type="button"
                                                 onClick={() => handleDelete(group.mediaItemId, part.partId, false)}
                                                 disabled={differentFilms(group)}
                                                 title={differentFilms(group) ? "Different films, not copies" : undefined}
-                                                className="text-xs font-semibold px-3 py-1.5 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-border-strong)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] rounded-[var(--vora-radius-md)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                                size="xs"
                                             >
                                                 Remove from DB only
-                                            </button>
+                                            </Button>
                                         </div>
                                     </div>
                                 ))}
@@ -475,10 +448,9 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
             <div className="vora-card p-5 flex flex-wrap gap-4 items-end">
                 <div className="flex-1 min-w-[240px]">
                     <FieldLabel info="Global rules cover every library. Pick a library to give it rules of its own, which then replace the global ones there.">Apply to</FieldLabel>
-                    <select
+                    <SelectField
                         value={selectedLibraryId}
                         onChange={e => setSelectedLibraryId(e.target.value)}
-                        className="vora-input cursor-pointer"
                     >
                         <option value="global">Global (all libraries unless overridden)</option>
                         {libraries.map(lib => (
@@ -486,25 +458,25 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
                                 {lib.name} {overrides[lib.id] ? '— override active' : ''}
                             </option>
                         ))}
-                    </select>
+                    </SelectField>
                 </div>
                 <div className="flex gap-2">
-                    <button type="button" onClick={handleResetToDefaults} className="vora-button-secondary">
+                    <Button type="button" onClick={handleResetToDefaults}>
                         Reset to defaults
-                    </button>
+                    </Button>
                     {isOverride && (
-                        <button type="button" onClick={handleClearOverride} className="vora-button-secondary text-[var(--vora-danger-text)]">
+                        <Button type="button" onClick={handleClearOverride} variant="danger-soft">
                             Remove override
-                        </button>
+                        </Button>
                     )}
-                    <button type="button" onClick={handleSave} disabled={saving} className="vora-button-primary">
+                    <Button type="button" onClick={handleSave} disabled={saving} variant="primary">
                         {saving ? 'Saving…' : 'Save rules'}
-                    </button>
+                    </Button>
                 </div>
             </div>
 
             {selectedLibraryId !== 'global' && !isOverride && (
-                <div className="text-xs text-[var(--vora-text-muted)] bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 rounded-[var(--vora-radius-md)] px-3 py-2">
+                <div className="text-xs text-[var(--vora-text-muted)] bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 rounded-md px-3 py-2">
                     This library is using the global rules. Edit and save to create an override.
                 </div>
             )}
@@ -531,7 +503,7 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
                     {isGlobalScope && <SectionHeader>Video rules — Movies, TV Shows, Home Video</SectionHeader>}
 
                     <SettingsSection title="Video matching criteria" description="Controls when video files are considered duplicates of each other.">
-                        <Checkbox
+                        <CheckboxRow
                             checked={editing.groupAcrossResolutions}
                             onChange={v => setEditing({ ...editing, groupAcrossResolutions: v })}
                             label="Treat different resolutions as duplicates of the same title"
@@ -722,21 +694,21 @@ function IgnoredTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string
                     <div className="min-w-0 flex-1">
                         <h3 className="text-sm font-semibold text-[var(--vora-text-primary)] truncate">{item.title}</h3>
                         <div className="flex gap-1.5 mt-1.5 flex-wrap">
-                            <Chip tone="highlight">{item.type}</Chip>
-                            <Chip tone="highlight">{item.resolution}</Chip>
-                            <Chip>Ignored {new Date(item.ignoredAt).toLocaleDateString()}</Chip>
+                            <HealthBadge showDot={false} tone="info">{item.type}</HealthBadge>
+                            <HealthBadge showDot={false} tone="info">{item.resolution}</HealthBadge>
+                            <HealthBadge showDot={false}>Ignored {new Date(item.ignoredAt).toLocaleDateString()}</HealthBadge>
                         </div>
                         {item.note && (
                             <p className="text-xs text-[var(--vora-text-muted)] mt-2 italic">"{item.note}"</p>
                         )}
                     </div>
-                    <button
+                    <Button
                         type="button"
                         onClick={() => handleUnignore(item)}
-                        className="vora-button-secondary text-xs shrink-0"
+                        size="xs" className="shrink-0"
                     >
                         Unignore
-                    </button>
+                    </Button>
                 </div>
             ))}
         </div>
@@ -760,30 +732,14 @@ function NumberField({ label, value, onChange, hint, info }: { label: string, va
     return (
         <div>
             <FieldLabel info={info} infoLabel={label}>{label}</FieldLabel>
-            <input
+            <TextField
                 type="number"
                 value={value}
                 onChange={e => onChange(parseInt(e.target.value, 10) || 0)}
-                className="vora-input max-w-xs"
+                className="max-w-xs"
             />
             {hint && <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{hint}</p>}
         </div>
     );
 }
 
-function Checkbox({ checked, onChange, label, hint }: { checked: boolean, onChange: (v: boolean) => void, label: string, hint?: string }) {
-    return (
-        <label className="flex items-start gap-3 cursor-pointer select-none">
-            <input
-                type="checkbox"
-                checked={checked}
-                onChange={e => onChange(e.target.checked)}
-                className="w-4 h-4 accent-[var(--vora-accent-500)] mt-0.5 cursor-pointer"
-            />
-            <span className="flex flex-col">
-                <span className="text-sm font-medium text-[var(--vora-text-primary)]">{label}</span>
-                {hint && <span className="text-xs text-[var(--vora-text-muted)] mt-0.5">{hint}</span>}
-            </span>
-        </label>
-    );
-}

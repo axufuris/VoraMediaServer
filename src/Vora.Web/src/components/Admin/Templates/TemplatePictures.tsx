@@ -7,6 +7,8 @@ import { PICTURE_SLOTS, type PictureSlot } from './templateFields';
 import { CROP_SCREENS, POSITION_LABELS, positionsThatMatter, visiblePart } from './pictureCrop';
 import { sanitizeImageUrl } from '../../../theme/applyTheme';
 import { safeImageUrl } from '../../../utils/safeUrl';
+import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
 interface TemplatePicturesProps {
     draft: PartialThemeManifest;
@@ -95,9 +97,9 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                 </div>
                 <span className="block text-xs" style={{ color: 'var(--vora-text-muted)' }}>{hint}</span>
             </div>
-            <select id={`${id}-${name}`} value={value} onChange={e => pick(e.target.value)} className="vora-input shrink-0 cursor-pointer" style={{ width: '14rem' }}>
+            <SelectField id={`${id}-${name}`} value={value} onChange={e => pick(e.target.value)} className="shrink-0" style={{ width: '14rem' }}>
                 {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
+            </SelectField>
         </div>
     );
 
@@ -126,9 +128,9 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                         />
                     </label>
                     {picture && (
-                        <button type="button" onClick={() => onChange(undefined)} className="vora-button-secondary text-xs" style={{ color: 'var(--vora-danger-text)' }}>
+                        <Button type="button" onClick={() => onChange(undefined)} variant="danger-soft" size="xs">
                             Remove
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>

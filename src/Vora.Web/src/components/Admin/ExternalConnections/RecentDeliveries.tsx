@@ -1,6 +1,7 @@
 import { type WebhookConnectionVM, type WebhookDeliveryVM } from '../../../api/System/webhookAdminService';
 import { formatDateTime } from '../../../utils/serverTime';
-import { FOCUS_FILL } from './libraryUpdates';
+import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
 interface RecentDeliveriesProps {
     deliveries: WebhookDeliveryVM[] | null;
@@ -37,18 +38,18 @@ export default function RecentDeliveries({ deliveries, connections, filter, refr
                     <p className="mt-0.5 text-xs text-[var(--vora-text-muted)]">What Vora last received, newest first. The list clears when the server restarts.</p>
                 </div>
                 <div className="flex items-center gap-2 max-md:w-full max-md:flex-wrap">
-                    <select
+                    <SelectField
                         aria-label="Filter by connection"
                         value={filter}
                         onChange={e => onFilterChange(e.target.value)}
-                        className={`vora-input w-auto min-w-0 cursor-pointer text-xs max-md:flex-1`}
+                        className="w-auto min-w-0 max-md:flex-1 text-xs"
                     >
                         <option value="">All connections</option>
                         {connections.map(connection => <option key={connection.id} value={connection.id}>{connection.name}</option>)}
-                    </select>
-                    <button type="button" onClick={onRefresh} disabled={refreshing} className={`vora-button-secondary text-xs disabled:opacity-50 ${FOCUS_FILL}`}>
+                    </SelectField>
+                    <Button type="button" onClick={onRefresh} disabled={refreshing} size="xs">
                         {refreshing ? 'Refreshing…' : 'Refresh'}
-                    </button>
+                    </Button>
                 </div>
             </header>
 

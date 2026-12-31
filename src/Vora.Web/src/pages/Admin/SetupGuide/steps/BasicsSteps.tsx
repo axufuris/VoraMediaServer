@@ -5,7 +5,11 @@ import { deviceLabel } from '../../../../components/Admin/Settings/hardwareAccel
 import { useWindowsInstall } from '../../../../hooks/useWindowsInstall';
 import type { SetupStepProps } from '../setupContext';
 import type { SetupContent } from '../setupSteps';
-import { ChoiceCard, FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading, SwitchRow } from '../SetupParts';
+import { FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading } from '../SetupParts';
+import ChoiceCard from '../../../../components/Admin/Primitives/ChoiceCard';
+import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
+import Button from '../../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../../components/Client/Primitives/Field';
 
 const check = (size: number) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>;
 
@@ -33,7 +37,7 @@ export function WelcomeStep({ settings }: SetupStepProps) {
             </div>
             <ul className="grid gap-2">
                 {plan.map(([title, detail]) => (
-                    <li key={title} className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-2.5 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-surface)] px-3 py-2.5">
+                    <li key={title} className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-2.5 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-surface)] px-3 py-2.5">
                         <span className="mt-0.5 text-[var(--vora-accent-text)]">{check(16)}</span>
                         <span><b className="block font-semibold text-[var(--vora-text-primary)]">{title}</b><span className="text-[13px] text-[var(--vora-text-muted)]">{detail}</span></span>
                     </li>
@@ -53,26 +57,26 @@ export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
             <SetupCard>
                 <div>
                     <FieldLabel htmlFor="setup-server-name">Server name</FieldLabel>
-                    <input id="setup-server-name" className="vora-input" value={settings.serverName} onChange={e => onSettings({ serverName: e.target.value })} placeholder="Vora Server" autoComplete="off" />
+                    <TextField id="setup-server-name" value={settings.serverName} onChange={e => onSettings({ serverName: e.target.value })} placeholder="Vora Server" autoComplete="off" />
                     <Hint>What this server is called in the apps and in emails.</Hint>
                 </div>
                 <div>
                     <FieldLabel htmlFor="setup-language">Preferred language</FieldLabel>
-                    <select id="setup-language" className="vora-input max-w-sm cursor-pointer" value={settings.metadataLanguage || 'eng'} onChange={e => onSettings({ metadataLanguage: e.target.value })}>
+                    <SelectField id="setup-language" className="max-w-sm" value={settings.metadataLanguage || 'eng'} onChange={e => onSettings({ metadataLanguage: e.target.value })}>
                         {METADATA_LANGUAGES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-                    </select>
+                    </SelectField>
                     <Hint>Titles and descriptions are fetched in this language. Anything without a translation stays in its original language.</Hint>
                 </div>
                 <div>
                     <FieldLabel htmlFor="setup-time-zone">Time zone</FieldLabel>
-                    <select id="setup-time-zone" className="vora-input max-w-md cursor-pointer" value={settings.scheduleTimeZone || ''} onChange={e => onSettings({ scheduleTimeZone: e.target.value })}>
+                    <SelectField id="setup-time-zone" className="max-w-md" value={settings.scheduleTimeZone || ''} onChange={e => onSettings({ scheduleTimeZone: e.target.value })}>
                         <option value="">{windowsInstall ? "Server default (this PC's time zone)" : 'Server default (container clock)'}</option>
                         {zones.map(tz => <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>)}
-                    </select>
+                    </SelectField>
                     {suggestion && settings.scheduleTimeZone !== suggestion && (
                         <p className="mt-2 text-[13px] text-[var(--vora-text-secondary)]">
                             Your browser is on <b className="text-[var(--vora-text-primary)]">{suggestion.replace(/_/g, ' ')}</b>.{' '}
-                            <button type="button" onClick={() => onSettings({ scheduleTimeZone: suggestion })} className="cursor-pointer font-semibold text-[var(--vora-accent-text)] hover:underline">Use it</button>
+                            <Button type="button" onClick={() => onSettings({ scheduleTimeZone: suggestion })} variant="link">Use it</Button>
                         </p>
                     )}
                     <Hint>Every scheduled time in Vora (nightly scan, intro detection, thumbnails, guide updates) follows this clock.{windowsInstall ? '' : ' The container clock is usually UTC.'}</Hint>

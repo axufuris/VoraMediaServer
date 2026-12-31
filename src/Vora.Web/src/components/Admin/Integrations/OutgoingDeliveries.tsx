@@ -1,7 +1,8 @@
 import type { OutgoingWebhook, OutgoingWebhookDelivery } from '../../../api/Integrations/integrationsService';
 import { formatDateTime } from '../../../utils/serverTime';
-import { FOCUS_FILL } from '../ExternalConnections/libraryUpdates';
 import { deliveryOutcome } from './integrations';
+import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
 interface OutgoingDeliveriesProps {
     deliveries: OutgoingWebhookDelivery[] | null;
@@ -39,18 +40,18 @@ export default function OutgoingDeliveries({ deliveries, webhooks, eventName, fi
                     <p className="mt-0.5 text-xs text-[var(--vora-text-muted)]">What Vora last sent, newest first. The server keeps the last 200 and forgets them when it restarts.</p>
                 </div>
                 <div className="flex items-center gap-2 max-md:w-full max-md:flex-wrap">
-                    <select
+                    <SelectField
                         aria-label="Filter by webhook"
                         value={filter}
                         onChange={e => onFilterChange(e.target.value)}
-                        className="vora-input w-auto min-w-0 cursor-pointer text-xs max-md:flex-1"
+                        className="w-auto min-w-0 max-md:flex-1 text-xs"
                     >
                         <option value="">All webhooks</option>
                         {webhooks.map(webhook => <option key={webhook.id} value={webhook.id}>{webhook.name}</option>)}
-                    </select>
-                    <button type="button" onClick={onRefresh} disabled={refreshing} className={`vora-button-secondary cursor-pointer text-xs disabled:opacity-50 ${FOCUS_FILL}`}>
+                    </SelectField>
+                    <Button type="button" onClick={onRefresh} disabled={refreshing} size="xs">
                         {refreshing ? 'Refreshing…' : 'Refresh'}
-                    </button>
+                    </Button>
                 </div>
             </header>
 

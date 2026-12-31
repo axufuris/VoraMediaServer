@@ -7,6 +7,9 @@ import {
     type EmailTemplateKey,
 } from '../../../api/System/emailAdminService';
 import FieldLabel from '../Primitives/FieldLabel';
+import Button from '../../Client/Primitives/Button';
+import { TextArea, TextField } from '../../Client/Primitives/Field';
+import { TabStrip } from '../../Client/Primitives/Tabs';
 
 interface EditEmailTemplateModalProps {
     isOpen: boolean;
@@ -113,56 +116,42 @@ export default function EditEmailTemplateModal({ isOpen, templateKey, serverId, 
                         <div className="p-6 space-y-5">
                             <div>
                                 <FieldLabel info="The subject line of this email. You can use the variables listed on this page, and Vora fills them in for each person.">Subject</FieldLabel>
-                                <input
+                                <TextField
                                     type="text"
                                     value={subject}
                                     onChange={e => setSubject(e.target.value)}
                                     placeholder={detail.defaultSubject}
-                                    className="vora-input w-full"
                                 />
                                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Leave blank to use the default: <span className="font-mono">{detail.defaultSubject}</span></p>
                             </div>
 
                             <div>
                                 <div className="flex items-center gap-4 mb-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePane('html')}
-                                        className={`text-xs font-bold uppercase tracking-widest cursor-pointer pb-1 border-b-2 transition-colors ${activePane === 'html' ? 'text-[var(--vora-text-primary)] border-[var(--vora-accent-500)]' : 'text-[var(--vora-text-muted)] border-transparent'}`}
-                                    >
-                                        HTML Body
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePane('text')}
-                                        className={`text-xs font-bold uppercase tracking-widest cursor-pointer pb-1 border-b-2 transition-colors ${activePane === 'text' ? 'text-[var(--vora-text-primary)] border-[var(--vora-accent-500)]' : 'text-[var(--vora-text-muted)] border-transparent'}`}
-                                    >
-                                        Plain Text Body
-                                    </button>
-                                    <button
+                                    <TabStrip size="sm" active={activePane} onChange={setActivePane} tabs={[{ key: 'html', label: 'HTML body' }, { key: 'text', label: 'Plain text body' }]} />
+                                    <Button
                                         type="button"
                                         onClick={fillFromDefault}
-                                        className="ml-auto text-xs text-[var(--vora-accent-text)] hover:underline cursor-pointer"
+                                        variant="link" size="xs" className="ml-auto"
                                     >
                                         Copy defaults into empty fields
-                                    </button>
+                                    </Button>
                                 </div>
                                 {activePane === 'html' ? (
-                                    <textarea
+                                    <TextArea
                                         value={htmlBody}
                                         onChange={e => setHtmlBody(e.target.value)}
                                         placeholder={detail.defaultHtmlBody}
                                         spellCheck={false}
-                                        className="vora-input w-full font-mono text-xs leading-relaxed"
+                                        className="font-mono leading-relaxed text-xs"
                                         rows={20}
                                     />
                                 ) : (
-                                    <textarea
+                                    <TextArea
                                         value={textBody}
                                         onChange={e => setTextBody(e.target.value)}
                                         placeholder={detail.defaultTextBody}
                                         spellCheck={false}
-                                        className="vora-input w-full font-mono text-xs leading-relaxed"
+                                        className="font-mono leading-relaxed text-xs"
                                         rows={20}
                                     />
                                 )}
@@ -188,32 +177,31 @@ export default function EditEmailTemplateModal({ isOpen, templateKey, serverId, 
             <ModalFooter surface="light">
                 <div className="flex items-center gap-3">
                     {detail?.hasOverride && (
-                        <button
+                        <Button
                             type="button"
                             onClick={handleRevert}
                             disabled={isSaving}
-                            className="text-sm text-[var(--vora-danger-text)] hover:underline cursor-pointer disabled:opacity-50"
+                            variant="link" data-tone="danger"
                         >
                             Revert to default
-                        </button>
+                        </Button>
                     )}
                     <div className="ml-auto flex items-center gap-2">
-                        <button
+                        <Button
                             type="button"
                             onClick={onClose}
                             disabled={isSaving}
-                            className="vora-button-secondary"
                         >
                             Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
                             onClick={handleSave}
                             disabled={isSaving || isLoading}
-                            className="vora-button-primary"
+                            variant="primary"
                         >
                             {isSaving ? 'Saving…' : 'Save changes'}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </ModalFooter>

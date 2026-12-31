@@ -337,8 +337,7 @@ describe('ExternalConnectionsPage, Outgoing Webhooks tab', () => {
             discord.getByRole('button', { name: 'Send test to Discord #media' }),
             discord.getByRole('button', { name: 'Edit Discord #media' })
         ]) {
-            expect(control.className).toContain('focus-visible:bg-[var(--vora-accent-500)]!');
-            expect(control.className).toContain('focus-visible:outline-none!');
+            expect(control.className).toContain('vora-focus-fill');
         }
         const modal = await openAdd();
         const row = modal.getByLabelText('Playback started').closest('label') as HTMLElement;

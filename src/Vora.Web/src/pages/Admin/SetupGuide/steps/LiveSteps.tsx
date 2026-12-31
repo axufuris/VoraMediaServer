@@ -4,7 +4,8 @@ import { iptvEpgAdminService, type IptvEpgSourceVM } from '../../../../api/Iptv/
 import { podcastService, type CatalogPodcastVM } from '../../../../api/Podcasts/podcastService';
 import type { SetupStepProps } from '../setupContext';
 import { SetupGuideSourceCard, SetupPlaylistCard, SetupPodcastCatalogCard } from '../SetupLiveCards';
-import { SetupCard, StepHeading, SwitchRow } from '../SetupParts';
+import { SetupCard, StepHeading } from '../SetupParts';
+import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 
 export function LiveTvStep({ features, onFeatures, serverId }: SetupStepProps) {
     const [playlists, setPlaylists] = useState<IptvPlaylistVM[]>([]);

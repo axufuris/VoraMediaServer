@@ -8,6 +8,9 @@ import EmptyState from '../Primitives/EmptyState';
 import { MINIMUM_AVAILABILITY_HINT, REQUEST_SERVER_INFO, SEARCH_ON_ADD_HINT } from './requestServerText';
 import FieldLabel from '../Primitives/FieldLabel';
 import WithInfo from '../Primitives/WithInfo';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface RequestServersTabProps {
     serverId?: string;
@@ -175,9 +178,9 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                     <p className="text-sm text-[var(--vora-text-muted)]">
                         Connect Radarr or Sonarr to process user watchlist requests automatically. Either can also feed the Release Calendar with its upcoming releases.
                     </p>
-                    <button type="button" onClick={handleAddRequestServer} className="vora-button-primary text-sm">
+                    <Button type="button" onClick={handleAddRequestServer} variant="primary">
                         Add server
-                    </button>
+                    </Button>
                 </div>
 
                 {requestServers.length === 0 ? (
@@ -205,8 +208,8 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 }
                                 footer={
                                     <div className="flex justify-end gap-3 text-xs font-semibold">
-                                        <button type="button" onClick={() => handleEditRequestServer(server)} className="text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] cursor-pointer">Edit</button>
-                                        <button type="button" onClick={() => handleDeleteRequestServer(server.id!)} className="text-[var(--vora-danger-text)] hover:text-[var(--vora-danger-500)] cursor-pointer">Delete</button>
+                                        <Button type="button" onClick={() => handleEditRequestServer(server)} variant="link">Edit</Button>
+                                        <Button type="button" onClick={() => handleDeleteRequestServer(server.id!)} variant="link" data-tone="danger">Delete</Button>
                                     </div>
                                 }
                             />
@@ -220,10 +223,10 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
     return (
         <div className="pt-2">
             <div className="flex items-center gap-3 mb-6">
-                <button type="button" onClick={() => setEditingRequestServer(null)} className="text-sm font-semibold text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer flex items-center gap-1">
+                <Button type="button" onClick={() => setEditingRequestServer(null)} variant="ghost" size="sm">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
                     Back
-                </button>
+                </Button>
                 <span className="text-sm font-semibold text-[var(--vora-text-primary)]">
                     {editingRequestServer.id ? 'Edit request server' : 'Add request server'}
                 </span>
@@ -236,59 +239,56 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                         <div className="flex gap-4">
                             <div className="flex-1">
                                 <FieldLabel info={REQUEST_SERVER_INFO.name} infoLabel="Server name">Server name *</FieldLabel>
-                                <input
+                                <TextField
                                     required
                                     type="text"
                                     value={editingRequestServer.name}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, name: e.target.value })}
-                                    className="vora-input"
                                     placeholder="e.g. Movies 1080p"
                                 />
                             </div>
                             <div className="w-48">
                                 <FieldLabel info={REQUEST_SERVER_INFO.provider} infoLabel="Provider">Provider *</FieldLabel>
-                                <select
+                                <SelectField
                                     value={editingRequestServer.providerId}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, providerId: e.target.value, mediaType: e.target.value === 'sonarr_requester' ? 'TvShow' : 'Movie' })}
-                                    className="vora-input cursor-pointer"
                                 >
                                     <option value="radarr_requester">Radarr</option>
                                     <option value="sonarr_requester">Sonarr</option>
-                                </select>
+                                </SelectField>
                             </div>
                         </div>
 
                         <div className="flex gap-4">
                             <div className="w-24">
                                 <FieldLabel info={REQUEST_SERVER_INFO.protocol}>Protocol</FieldLabel>
-                                <select
+                                <SelectField
                                     value={editingRequestServer.useSsl ? 'https' : 'http'}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, useSsl: e.target.value === 'https' })}
-                                    className="vora-input cursor-pointer"
                                 >
                                     <option value="http">HTTP</option>
                                     <option value="https">HTTPS</option>
-                                </select>
+                                </SelectField>
                             </div>
                             <div className="flex-1">
                                 <FieldLabel info={REQUEST_SERVER_INFO.hostname} infoLabel="Hostname or IP">Hostname or IP *</FieldLabel>
-                                <input
+                                <TextField
                                     required
                                     type="text"
                                     value={editingRequestServer.hostname}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, hostname: e.target.value })}
-                                    className="vora-input font-mono text-sm"
+                                    className="font-mono"
                                     placeholder="192.168.1.50"
                                 />
                             </div>
                             <div className="w-24">
                                 <FieldLabel info={REQUEST_SERVER_INFO.port} infoLabel="Port">Port *</FieldLabel>
-                                <input
+                                <TextField
                                     required
                                     type="number"
                                     value={editingRequestServer.port}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, port: parseInt(e.target.value) || 0 })}
-                                    className="vora-input font-mono text-sm"
+                                    className="font-mono"
                                 />
                             </div>
                         </div>
@@ -296,34 +296,33 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                         <div className="flex gap-4">
                             <div className="flex-1">
                                 <FieldLabel info={REQUEST_SERVER_INFO.apiKey} infoLabel="API Key">API Key *</FieldLabel>
-                                <input
+                                <TextField
                                     required
                                     type="password"
                                     value={editingRequestServer.apiKey}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, apiKey: e.target.value })}
-                                    className="vora-input font-mono text-sm tracking-widest"
+                                    className="font-mono tracking-widest"
                                 />
                             </div>
                             <div className="flex-1">
                                 <FieldLabel info={REQUEST_SERVER_INFO.urlBase}>URL Base</FieldLabel>
-                                <input
+                                <TextField
                                     type="text"
                                     value={editingRequestServer.urlBase}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, urlBase: e.target.value })}
-                                    className="vora-input font-mono text-sm"
+                                    className="font-mono"
                                     placeholder="/radarr"
                                 />
                             </div>
                         </div>
 
-                        <button
+                        <Button
                             type="button"
                             onClick={handleTestRequestServer}
                             disabled={isTestingServer}
-                            className="vora-button-secondary text-sm"
                         >
                             {isTestingServer ? 'Testing…' : 'Test connection & fetch options'}
-                        </button>
+                        </Button>
                     </div>
                 </section>
 
@@ -333,11 +332,9 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                         <div className="pb-5 border-b border-[var(--vora-border-subtle)]">
                             <WithInfo label="Enable server connection" info={REQUEST_SERVER_INFO.enabled}>
                                 <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
                                         checked={editingRequestServer.isEnabled}
                                         onChange={e => setEditingRequestServer({ ...editingRequestServer, isEnabled: e.target.checked })}
-                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                     />
                                     <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Enable server connection</span>
                                 </label>
@@ -347,32 +344,27 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                         <div className="grid grid-cols-2 gap-4">
                             <WithInfo label="Default server" info={REQUEST_SERVER_INFO.isDefault}>
                                 <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
                                         checked={editingRequestServer.isDefault}
                                         onChange={e => setEditingRequestServer({ ...editingRequestServer, isDefault: e.target.checked })}
-                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                     />
                                     <span className="text-sm text-[var(--vora-text-primary)]">Default server</span>
                                 </label>
                             </WithInfo>
                             <WithInfo label="4K server" info={REQUEST_SERVER_INFO.is4K}>
                                 <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
                                         checked={editingRequestServer.is4K}
                                         onChange={e => setEditingRequestServer({ ...editingRequestServer, is4K: e.target.checked })}
-                                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                     />
                                     <span className="text-sm text-[var(--vora-text-primary)]">4K server</span>
                                 </label>
                             </WithInfo>
                             <label className="flex items-center gap-3 cursor-pointer group select-none col-span-2">
-                                <input
-                                    type="checkbox"
+                                <Checkbox
                                     checked={editingRequestServer.providesReleaseCalendar}
                                     onChange={e => setEditingRequestServer({ ...editingRequestServer, providesReleaseCalendar: e.target.checked })}
-                                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer mt-0.5"
+                                    className="mt-0.5"
                                 />
                                 <span className="min-w-0">
                                     <span className="block text-sm text-[var(--vora-text-primary)]">Use for Release Calendar</span>
@@ -384,10 +376,10 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                         {(qualityProfiles.length > 0 || dynamicSettings.qualityProfileId !== undefined) && (
                             <div>
                                 <FieldLabel info={REQUEST_SERVER_INFO.qualityProfile} infoLabel="Quality profile">Quality profile *</FieldLabel>
-                                <select
+                                <SelectField
                                     value={(dynamicSettings.qualityProfileId as number) || ''}
                                     onChange={e => setDynamicSettings({ ...dynamicSettings, qualityProfileId: parseInt(e.target.value) })}
-                                    className="vora-input max-w-md cursor-pointer"
+                                    className="max-w-md"
                                 >
                                     {qualityProfiles.length === 0 && (
                                         <option value={(dynamicSettings.qualityProfileId as number) || ''}>
@@ -395,17 +387,17 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                         </option>
                                     )}
                                     {qualityProfiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </select>
+                                </SelectField>
                             </div>
                         )}
 
                         {(rootFolders.length > 0 || dynamicSettings.rootFolderPath !== undefined) && (
                             <div>
                                 <FieldLabel info={REQUEST_SERVER_INFO.rootFolder} infoLabel="Root folder">Root folder *</FieldLabel>
-                                <select
+                                <SelectField
                                     value={(dynamicSettings.rootFolderPath as string) || ''}
                                     onChange={e => setDynamicSettings({ ...dynamicSettings, rootFolderPath: e.target.value })}
-                                    className="vora-input max-w-md cursor-pointer"
+                                    className="max-w-md"
                                 >
                                     {rootFolders.length === 0 && (
                                         <option value={(dynamicSettings.rootFolderPath as string) || ''}>
@@ -413,33 +405,32 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                         </option>
                                     )}
                                     {rootFolders.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
-                                </select>
+                                </SelectField>
                             </div>
                         )}
 
                         {editingRequestServer.providerId === 'radarr_requester' && (
                             <div>
                                 <FieldLabel>Minimum availability *</FieldLabel>
-                                <select
+                                <SelectField
                                     value={(dynamicSettings.minimumAvailability as string) || 'announced'}
                                     onChange={e => setDynamicSettings({ ...dynamicSettings, minimumAvailability: e.target.value })}
-                                    className="vora-input max-w-md cursor-pointer"
+                                    className="max-w-md"
                                 >
                                     <option value="announced">Announced</option>
                                     <option value="inCinemas">In Cinemas</option>
                                     <option value="released">Released</option>
                                     <option value="preDB">PreDB</option>
-                                </select>
+                                </SelectField>
                                 <p className="mt-1.5 max-w-xl text-xs text-[var(--vora-text-muted)]">{MINIMUM_AVAILABILITY_HINT}</p>
                             </div>
                         )}
 
                         <label className="flex items-start gap-3 cursor-pointer group select-none pt-2">
-                            <input
-                                type="checkbox"
+                            <Checkbox
                                 checked={(dynamicSettings.searchOnAdd as boolean) ?? true}
                                 onChange={e => setDynamicSettings({ ...dynamicSettings, searchOnAdd: e.target.checked })}
-                                className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer mt-0.5"
+                                className="mt-0.5"
                             />
                             <span className="min-w-0">
                                 <span className="block text-sm text-[var(--vora-text-primary)]">Enable automatic search</span>
@@ -449,9 +440,9 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                     </div>
                 </section>
 
-                <button type="submit" disabled={isSaving} className="vora-button-primary">
+                <Button type="submit" disabled={isSaving} variant="primary">
                     {isSaving ? 'Saving…' : 'Save request server'}
-                </button>
+                </Button>
             </form>
         </div>
     );

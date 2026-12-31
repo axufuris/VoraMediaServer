@@ -4,12 +4,12 @@ import { userService, type UserVM } from '../../../api/Users/userService';
 import { useDialog } from '../../../dialogs';
 import HealthBadge from '../Primitives/HealthBadge';
 import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
-import { FOCUS_FILL, FOCUS_FILL_PRIMARY } from '../ExternalConnections/libraryUpdates';
 import ApiKeyModal from './ApiKeyModal';
 import Pill from './Pill';
 import ReplaceExpiredKeyModal from './ReplaceExpiredKeyModal';
 import SecretOnceModal from './SecretOnceModal';
 import { apiBaseUrl, expiryText, lastUsedText, saveFile } from './integrations';
+import Button from '../../Client/Primitives/Button';
 
 const MINUTE = 60_000;
 
@@ -143,9 +143,9 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
                         Send it in the <code className="rounded bg-[var(--vora-bg-sunken)] px-1 font-mono text-xs text-[var(--vora-text-primary)]">X-Api-Key</code> header
                         to <code className="break-all rounded bg-[var(--vora-bg-sunken)] px-1 font-mono text-xs text-[var(--vora-text-primary)]">{apiBaseUrl(serverId)}/…</code>
                     </p>
-                    <button type="button" onClick={download} disabled={downloading} className={`vora-button-secondary cursor-pointer text-xs disabled:opacity-50 ${FOCUS_FILL}`}>
+                    <Button type="button" onClick={download} disabled={downloading} size="xs">
                         {downloading ? 'Downloading…' : 'Download the API description (OpenAPI)'}
-                    </button>
+                    </Button>
                 </section>
 
                 <section aria-labelledby="api-keys-title" className="vora-card overflow-hidden p-0">
@@ -154,9 +154,9 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
                             <h2 id="api-keys-title" className="text-base font-semibold text-[var(--vora-text-primary)]">API keys</h2>
                             <p className="mt-0.5 text-xs text-[var(--vora-text-muted)]">A key's secret is shown once, when it is made.</p>
                         </div>
-                        <button type="button" onClick={add} disabled={scopes === null} className={`vora-button-primary cursor-pointer disabled:opacity-50 ${FOCUS_FILL_PRIMARY}`}>
+                        <Button type="button" onClick={add} disabled={scopes === null} variant="primary">
                             Create key
-                        </button>
+                        </Button>
                     </header>
 
                     {keys === null ? (
@@ -177,15 +177,15 @@ export default function ApiKeysTab({ serverId }: ApiKeysTabProps) {
                                             </div>
                                         </div>
                                         <div className="flex shrink-0 items-center gap-2">
-                                            <button type="button" onClick={() => setModal({ kind: 'edit', id: key.id })} aria-label={`Edit ${key.name}`} className={`vora-button-secondary cursor-pointer text-xs ${FOCUS_FILL}`}>
+                                            <Button type="button" onClick={() => setModal({ kind: 'edit', id: key.id })} aria-label={`Edit ${key.name}`} size="xs">
                                                 Edit
-                                            </button>
-                                            <button type="button" onClick={() => replace(key)} aria-label={`Replace ${key.name}`} className={`vora-button-secondary cursor-pointer text-xs ${FOCUS_FILL}`}>
+                                            </Button>
+                                            <Button type="button" onClick={() => replace(key)} aria-label={`Replace ${key.name}`} size="xs">
                                                 Replace key
-                                            </button>
-                                            <button type="button" onClick={() => remove(key)} aria-label={`Delete ${key.name}`} className={`vora-button-secondary cursor-pointer text-xs text-[var(--vora-danger-text)] ${FOCUS_FILL}`}>
+                                            </Button>
+                                            <Button type="button" onClick={() => remove(key)} aria-label={`Delete ${key.name}`} variant="danger-soft" size="xs">
                                                 Delete
-                                            </button>
+                                            </Button>
                                         </div>
                                     </div>
                                     <dl className="grid grid-cols-5 gap-4 max-md:grid-cols-1 max-md:gap-3">

@@ -5,6 +5,7 @@ import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
+import Button from '../../../components/Client/Primitives/Button';
 
 // One screen of rows. A first scan can queue tens of thousands of files, and
 // rendering them all made the page unusable — and re-rendered the lot on every
@@ -123,13 +124,13 @@ export default function TaskDashboard() {
                                             {task.status === 'Cancelling' ? (
                                                 <span className="px-3 py-1 text-xs font-semibold text-[var(--vora-text-muted)]">Cancelling…</span>
                                             ) : (
-                                                <button
+                                                <Button
                                                     type="button"
                                                     onClick={() => handleCancel(task.id)}
-                                                    className="px-3 py-1 rounded-[var(--vora-radius-md)] text-xs font-semibold text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer"
+                                                    variant="danger-soft" size="xs"
                                                 >
                                                     Cancel
-                                                </button>
+                                                </Button>
                                             )}
                                         </td>
                                     </tr>
@@ -143,23 +144,23 @@ export default function TaskDashboard() {
                                     Showing {currentPage * PageSize + 1}–{Math.min((currentPage + 1) * PageSize, total)} of {total}
                                 </span>
                                 <span className="flex items-center gap-2">
-                                    <button
+                                    <Button
                                         type="button"
                                         onClick={() => setPage(p => Math.max(0, p - 1))}
                                         disabled={currentPage === 0}
-                                        className="px-3 py-1 rounded-[var(--vora-radius-md)] text-xs font-semibold text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] hover:text-[var(--vora-text-primary)] disabled:opacity-40 disabled:cursor-default transition-colors cursor-pointer"
+                                        size="xs"
                                     >
                                         Previous
-                                    </button>
+                                    </Button>
                                     <span className="text-xs text-[var(--vora-text-muted)]">Page {currentPage + 1} of {pageCount}</span>
-                                    <button
+                                    <Button
                                         type="button"
                                         onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))}
                                         disabled={currentPage >= pageCount - 1}
-                                        className="px-3 py-1 rounded-[var(--vora-radius-md)] text-xs font-semibold text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] hover:text-[var(--vora-text-primary)] disabled:opacity-40 disabled:cursor-default transition-colors cursor-pointer"
+                                        size="xs"
                                     >
                                         Next
-                                    </button>
+                                    </Button>
                                 </span>
                             </nav>
                         )}

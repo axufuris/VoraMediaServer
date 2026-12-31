@@ -3,6 +3,7 @@ import type { AccessTemplateVM } from '../../../api/Users/accessTemplateService'
 import HealthBadge from '../Primitives/HealthBadge';
 import { featureLabels } from './accountFilters';
 import { libraryLine, newAccountsLine } from './accessTemplates';
+import Button from '../../Client/Primitives/Button';
 
 interface AccessTemplatesPanelProps {
     templates: AccessTemplateVM[];
@@ -30,7 +31,7 @@ export default function AccessTemplatesPanel({ templates, libraries, hasLiveTv, 
                     </p>
                     <p className="text-sm text-[var(--vora-text-secondary)] mt-2">{newAccountsLine(templates)}</p>
                 </div>
-                <button type="button" onClick={onNew} disabled={busy} className="vora-button-primary disabled:opacity-50">New template</button>
+                <Button type="button" onClick={onNew} disabled={busy} variant="primary">New template</Button>
             </div>
 
             {templates.length === 0 ? (
@@ -59,28 +60,28 @@ export default function AccessTemplatesPanel({ templates, libraries, hasLiveTv, 
                                             <span key={f} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)] whitespace-nowrap">{f}</span>
                                         ))}
                                     </div>
-                                    <button
+                                    <Button
                                         type="button"
                                         onClick={() => onShowAccounts(template)}
                                         disabled={template.accountCount === 0}
-                                        className="text-xs font-semibold text-[var(--vora-accent-text)] hover:underline cursor-pointer disabled:text-[var(--vora-text-muted)] disabled:no-underline disabled:cursor-default"
+                                        variant="link" size="xs"
                                     >
                                         {template.accountCount === 0 ? 'No accounts on it' : template.accountCount === 1 ? '1 account' : `${template.accountCount} accounts`}
-                                    </button>
+                                    </Button>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    <button type="button" onClick={() => onEdit(template)} disabled={busy} className="vora-button-secondary text-xs disabled:opacity-50">Edit</button>
+                                    <Button type="button" onClick={() => onEdit(template)} disabled={busy} size="xs">Edit</Button>
                                     {!template.isDefault && (
-                                        <button type="button" onClick={() => { void onMakeDefault(template); }} disabled={busy} className="vora-button-secondary text-xs disabled:opacity-50">Make default</button>
+                                        <Button type="button" onClick={() => { void onMakeDefault(template); }} disabled={busy} size="xs">Make default</Button>
                                     )}
-                                    <button
+                                    <Button
                                         type="button"
                                         onClick={() => { void onDelete(template); }}
                                         disabled={busy}
-                                        className="px-4 py-2 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                                        variant="danger-soft" size="xs"
                                     >
                                         Delete
-                                    </button>
+                                    </Button>
                                 </div>
                             </li>
                         );

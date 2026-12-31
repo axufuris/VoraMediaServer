@@ -15,7 +15,7 @@ export default function SetupGuideBanner({ serverId }: { serverId?: string }) {
     if (!guide || guide.status === 'Completed' || guide.status === 'Skipped') return null;
 
     return (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--vora-radius-lg)] border border-[color-mix(in_srgb,var(--vora-accent-500)_45%,transparent)] bg-[var(--vora-accent-soft)] px-5 py-4">
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--vora-shape-panel)] border border-[color-mix(in_srgb,var(--vora-accent-500)_45%,transparent)] bg-[var(--vora-accent-soft)] px-5 py-4">
             <div className="min-w-0">
                 <h2 className="font-semibold text-[var(--vora-text-primary)]">{guide.status === 'InProgress' ? 'Finish setting up Vora' : 'Set up your server'}</h2>
                 <p className="text-sm text-[var(--vora-text-secondary)]">

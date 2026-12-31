@@ -16,6 +16,10 @@ import {
 } from './smartListForm';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
+import Checkbox from '../../../components/Admin/Primitives/Checkbox';
+import Segmented from '../../../components/Admin/Primitives/Segmented';
 
 interface SmartListEditorModalProps {
     isOpen: boolean;
@@ -32,7 +36,7 @@ function Check({ id, checked, onChange, info, label = 'this option', children }:
     return (
         <WithInfo label={label} info={info}>
             <label htmlFor={id} className="flex cursor-pointer select-none items-center gap-3">
-                <input id={id} type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
+                <Checkbox id={id} checked={checked} onChange={e => onChange(e.target.checked)} />
                 <span className="text-sm font-medium text-[var(--vora-text-primary)]">{children}</span>
             </label>
         </WithInfo>
@@ -67,41 +71,34 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
 
                     <div>
                         <FieldLabel htmlFor="smartlist-title" info="The heading people see above this row on their home screen.">Row title</FieldLabel>
-                        <input id="smartlist-title" required type="text" value={form.title} onChange={e => update({ title: e.target.value })} className="vora-input" />
+                        <TextField id="smartlist-title" required type="text" value={form.title} onChange={e => update({ title: e.target.value })} />
                     </div>
 
                     <div>
                         <FieldLabel htmlFor="smartlist-source">What the row shows</FieldLabel>
-                        <select id="smartlist-source" value={form.source} onChange={e => setForm(prev => withSource(prev, e.target.value as SmartListForm['source']))} className="vora-input cursor-pointer">
+                        <SelectField id="smartlist-source" value={form.source} onChange={e => setForm(prev => withSource(prev, e.target.value as SmartListForm['source']))}>
                             {SOURCE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
+                        </SelectField>
                         {sourceInfo && <p className="mt-1.5 text-[13px] text-[var(--vora-text-muted)]">{sourceInfo.description}{!isLibrary && ' A profile with nothing to show here does not see the row.'}</p>}
                     </div>
 
                     {isLibrary && (
-                        <div role="radiogroup" aria-label="Pick titles by" className="grid grid-cols-2 gap-1 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-1">
-                            {(['rules', 'collection'] as const).map(mode => (
-                                <button
-                                    key={mode}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={form.mode === mode}
-                                    onClick={() => update({ mode })}
-                                    className={`cursor-pointer rounded-[var(--vora-radius-sm)] py-1.5 text-sm font-semibold transition-colors ${form.mode === mode ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)]'}`}
-                                >
-                                    {mode === 'rules' ? 'Rule-based' : 'Collection-based'}
-                                </button>
-                            ))}
-                        </div>
+                        <Segmented
+                            label="Pick titles by"
+                            value={form.mode}
+                            onSelect={mode => update({ mode })}
+                            options={[{ value: 'rules', label: 'Rule-based' }, { value: 'collection', label: 'Collection-based' }]}
+                            className="w-full"
+                        />
                     )}
 
                     {isLibrary && form.mode === 'collection' && (
                         <div>
                             <FieldLabel htmlFor="smartlist-collection" info="The row shows the titles in this collection and follows it as it changes.">Source collection</FieldLabel>
-                            <select id="smartlist-collection" required value={form.collectionId} onChange={e => update({ collectionId: e.target.value })} className="vora-input cursor-pointer">
+                            <SelectField id="smartlist-collection" required value={form.collectionId} onChange={e => update({ collectionId: e.target.value })}>
                                 <option value="">Select a collection…</option>
                                 {collections.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-                            </select>
+                            </SelectField>
                         </div>
                     )}
 
@@ -119,10 +116,10 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div>
                                     <FieldLabel htmlFor="smartlist-decade" info="Only titles first released in these ten years.">Decade</FieldLabel>
-                                    <select id="smartlist-decade" value={form.decade} onChange={e => update({ decade: e.target.value })} className="vora-input cursor-pointer">
+                                    <SelectField id="smartlist-decade" value={form.decade} onChange={e => update({ decade: e.target.value })}>
                                         <option value="">Any</option>
                                         {DECADES.map(d => <option key={d} value={String(d)}>{d}s</option>)}
-                                    </select>
+                                    </SelectField>
                                 </div>
                                 <div className="flex items-end pb-2">
                                     <Check id="smartlist-unwatched" checked={form.unwatchedOnly} onChange={unwatchedOnly => update({ unwatchedOnly })}>Only what the profile hasn't watched</Check>
@@ -154,7 +151,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                         <div>
                             <FieldLabel htmlFor="smartlist-days">{form.source === 'NewPodcastEpisodes' ? 'Published in the last' : 'Recorded in the last'}</FieldLabel>
                             <div className="flex items-center gap-2">
-                                <input id="smartlist-days" type="number" min={1} max={365} placeholder="Any" value={form.days} onChange={e => update({ days: e.target.value })} className="vora-input w-28" />
+                                <TextField id="smartlist-days" type="number" min={1} max={365} placeholder="Any" value={form.days} onChange={e => update({ days: e.target.value })} className="w-28" />
                                 <span className="text-sm text-[var(--vora-text-secondary)]">days</span>
                             </div>
                         </div>
@@ -163,13 +160,13 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                             <FieldLabel htmlFor="smartlist-sort" info="The order of the row. With more titles than the row holds, it also decides which ones make it in.">Sort by</FieldLabel>
-                            <select id="smartlist-sort" value={form.sortBy} onChange={e => update({ sortBy: e.target.value as SmartListForm['sortBy'] })} className="vora-input cursor-pointer">
+                            <SelectField id="smartlist-sort" value={form.sortBy} onChange={e => update({ sortBy: e.target.value as SmartListForm['sortBy'] })}>
                                 {sortOptionsFor(form.source).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                            </select>
+                            </SelectField>
                         </div>
                         <div>
                             <FieldLabel htmlFor="smartlist-max" info="The most titles the row shows. Shorter rows load faster and are easier to browse on a TV.">Max items</FieldLabel>
-                            <input id="smartlist-max" type="number" min={MIN_ITEMS} max={MAX_ITEMS} value={form.maxItems} onChange={e => update({ maxItems: Number(e.target.value) })} className="vora-input" />
+                            <TextField id="smartlist-max" type="number" min={MIN_ITEMS} max={MAX_ITEMS} value={form.maxItems} onChange={e => update({ maxItems: Number(e.target.value) })} />
                         </div>
                     </div>
 
@@ -197,8 +194,8 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                 </div>
 
                 <div className="flex justify-end gap-3 border-t border-[var(--vora-border-subtle)] px-6 py-4">
-                    <button type="button" onClick={onClose} className="vora-button-secondary">Cancel</button>
-                    <button type="submit" disabled={saving} className="vora-button-primary disabled:cursor-not-allowed disabled:opacity-70">{saving ? 'Saving…' : 'Save list'}</button>
+                    <Button type="button" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" disabled={saving} variant="primary">{saving ? 'Saving…' : 'Save list'}</Button>
                 </div>
             </form>
         </Modal>

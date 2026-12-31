@@ -6,6 +6,8 @@ import TemplatePicker from './TemplatePicker';
 import { authService } from '../../../api/Auth/authService';
 import { useDialog } from '../../../dialogs';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../Common/Modal';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 
 function formatTimestamp(value: string): string {
     try {
@@ -174,14 +176,14 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                             <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Email invitations</h2>
                             <p className="text-xs text-[var(--vora-text-muted)] mt-0.5">Waiting to be accepted. An invitation goes away when it's accepted or when it expires.</p>
                         </div>
-                        <button
+                        <Button
                             type="button"
                             onClick={handleOpenInviteModal}
                             disabled={!emailEnabled}
-                            className="vora-button-secondary text-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            size="xs"
                         >
                             New invitation
-                        </button>
+                        </Button>
                     </header>
 
                     {loading ? (
@@ -210,20 +212,20 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                                             <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{formatRelativeExpiry(invitation.expiresAt)} <span className="text-[var(--vora-text-muted)]">({formatTimestamp(invitation.expiresAt)})</span></td>
                                             {templates.length > 0 && <td className="py-3 pr-3 text-[var(--vora-text-secondary)]">{invitationTemplateName(invitation, templates)}</td>}
                                             <td className="py-3 pr-6 text-right whitespace-nowrap">
-                                                <button
+                                                <Button
                                                     type="button"
                                                     onClick={() => handleOpenExtend(invitation)}
-                                                    className="text-sm text-[var(--vora-accent-text)] hover:underline cursor-pointer mr-4"
+                                                    variant="link" className="mr-4"
                                                 >
                                                     Extend
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button
                                                     type="button"
                                                     onClick={() => handleRevoke(invitation)}
-                                                    className="text-sm text-[var(--vora-danger-text)] hover:underline cursor-pointer"
+                                                    variant="link" data-tone="danger"
                                                 >
                                                     Revoke
-                                                </button>
+                                                </Button>
                                             </td>
                                         </tr>
                                     ))}
@@ -246,25 +248,24 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                         <div className="space-y-5">
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Email</label>
-                                <input
+                                <TextField
                                     autoFocus
                                     type="email"
                                     required
                                     value={inviteEmail}
                                     onChange={e => setInviteEmail(e.target.value)}
                                     placeholder="friend@example.com"
-                                    className="vora-input w-full"
                                 />
                             </div>
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Expires in (days)</label>
-                                <input
+                                <TextField
                                     type="number"
                                     min={1}
                                     max={MAX_EXPIRES_IN_DAYS}
                                     value={expiresInDays}
                                     onChange={e => setExpiresInDays(clampDays(e.target.value))}
-                                    className="vora-input w-32"
+                                    className="w-32"
                                 />
                                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Default is 7 days. Maximum 60.</p>
                             </div>
@@ -283,21 +284,20 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                     </ModalBody>
                     <ModalFooter surface="light">
                         <div className="flex justify-end gap-2">
-                            <button
+                            <Button
                                 type="button"
                                 onClick={() => setModalOpen(false)}
                                 disabled={isSending}
-                                className="vora-button-secondary"
                             >
                                 Close
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                                 type="submit"
                                 disabled={isSending}
-                                className="vora-button-primary"
+                                variant="primary"
                             >
                                 {isSending ? 'Sending…' : 'Send invitation'}
-                            </button>
+                            </Button>
                         </div>
                     </ModalFooter>
                 </form>
@@ -314,7 +314,7 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                     />
                     <ModalBody>
                         <label htmlFor="invitation-extend-days" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Expires in (days from now)</label>
-                        <input
+                        <TextField
                             id="invitation-extend-days"
                             autoFocus
                             type="number"
@@ -322,7 +322,7 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                             max={MAX_EXPIRES_IN_DAYS}
                             value={extendDays}
                             onChange={e => setExtendDays(clampDays(e.target.value))}
-                            className="vora-input w-32"
+                            className="w-32"
                         />
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">
                             New expiry: {formatTimestamp(new Date(Date.now() + extendDays * 86_400_000).toISOString())}. Maximum {MAX_EXPIRES_IN_DAYS} days.
@@ -330,8 +330,8 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                     </ModalBody>
                     <ModalFooter surface="light">
                         <div className="flex justify-end gap-2">
-                            <button type="button" onClick={() => setExtending(null)} disabled={isExtending} className="vora-button-secondary">Cancel</button>
-                            <button type="submit" disabled={isExtending} className="vora-button-primary">{isExtending ? 'Saving…' : 'Extend'}</button>
+                            <Button type="button" onClick={() => setExtending(null)} disabled={isExtending}>Cancel</Button>
+                            <Button type="submit" disabled={isExtending} variant="primary">{isExtending ? 'Saving…' : 'Extend'}</Button>
                         </div>
                     </ModalFooter>
                 </form>

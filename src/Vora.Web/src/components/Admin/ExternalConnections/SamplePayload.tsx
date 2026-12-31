@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { webhookAdminService, type WebhookPreviewResult } from '../../../api/System/webhookAdminService';
 import { FieldLabel, Hint } from '../../../pages/Admin/SetupGuide/SetupParts';
 import { changeKindLabel, webhookErrorMessage } from './connectionForm';
-import { FOCUS_FILL } from './libraryUpdates';
+import Button from '../../Client/Primitives/Button';
+import { TextArea } from '../../Client/Primitives/Field';
 
 interface SamplePayloadProps {
     providerId: string;
@@ -28,7 +29,7 @@ function PreviewResult({ result }: { result: WebhookPreviewResult }) {
             ) : (
                 <ul className="space-y-2">
                     {result.changes.map((change, index) => (
-                        <li key={index} className="rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-2.5">
+                        <li key={index} className="rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-2.5">
                             <div className="flex flex-wrap items-baseline gap-x-2">
                                 <span className="font-semibold text-[var(--vora-text-primary)]">{changeKindLabel(change.kind)}</span>
                                 {change.reportedPath && <code className="break-all font-mono text-xs">{change.reportedPath}</code>}
@@ -73,20 +74,20 @@ export default function SamplePayload({ providerId, settings, pathMappings, serv
             <h3 className="text-sm font-semibold text-[var(--vora-text-primary)]">Try a sample payload</h3>
             <div>
                 <FieldLabel htmlFor="webhook-sample">Sample payload</FieldLabel>
-                <textarea
+                <TextArea
                     id="webhook-sample"
                     rows={6}
                     value={body}
                     onChange={e => setBody(e.target.value)}
                     spellCheck={false}
                     placeholder="Paste what the app sends"
-                    className="vora-input w-full font-mono text-xs"
+                    className="font-mono text-xs"
                 />
                 <Hint>A dry run with the values above, saved or not. Nothing is queued.</Hint>
             </div>
-            <button type="button" onClick={run} disabled={running || !body.trim()} className={`vora-button-secondary text-xs disabled:opacity-50 ${FOCUS_FILL}`}>
+            <Button type="button" onClick={run} disabled={running || !body.trim()} size="xs">
                 {running ? 'Running…' : 'Run'}
-            </button>
+            </Button>
             {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
             {result && <PreviewResult result={result} />}
         </section>

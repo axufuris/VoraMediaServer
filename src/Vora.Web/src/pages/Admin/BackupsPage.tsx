@@ -21,6 +21,11 @@ import BackupFolderMapping from '../../components/Admin/Backups/BackupFolderMapp
 import { folderMappings, initialFolderTargets, type FolderTargets } from '../../components/Admin/Backups/backupFolders';
 import { formatBackupSize, formatRowCount, groupBackupSections } from '../../components/Admin/Backups/backupSections';
 import InfoTip from '../../components/Admin/Primitives/InfoTip';
+import Button from '../../components/Client/Primitives/Button';
+import CloseButton from '../../components/Client/Primitives/CloseButton';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+import Checkbox from '../../components/Admin/Primitives/Checkbox';
+import Tabs from '../../components/Client/Primitives/Tabs';
 
 type TabId = 'backups' | 'settings';
 
@@ -45,10 +50,7 @@ export default function BackupsPage() {
             />
 
             <div className="px-8 max-md:px-4 pt-2 max-w-7xl mx-auto">
-                <div className="flex gap-2 border-b border-[var(--vora-border-subtle)] mb-2">
-                    <TabButton id="backups" activeTab={activeTab} setActiveTab={setActiveTab}>Backups</TabButton>
-                    <TabButton id="settings" activeTab={activeTab} setActiveTab={setActiveTab}>Settings</TabButton>
-                </div>
+                <Tabs<TabId> tabs={[{ key: 'backups', label: 'Backups' }, { key: 'settings', label: 'Settings' }]} active={activeTab} onChange={setActiveTab} />
             </div>
 
             <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-6">
@@ -56,23 +58,6 @@ export default function BackupsPage() {
                 {activeTab === 'settings' && <SettingsTab serverId={serverId} />}
             </div>
         </div>
-    );
-}
-
-function TabButton({ id, activeTab, setActiveTab, children }: { id: TabId; activeTab: TabId; setActiveTab: (t: TabId) => void; children: React.ReactNode }) {
-    const active = activeTab === id;
-    return (
-        <button
-            type="button"
-            onClick={() => setActiveTab(id)}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors cursor-pointer ${
-                active
-                    ? 'border-[var(--vora-accent-500)] text-[var(--vora-text-primary)]'
-                    : 'border-transparent text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)]'
-            }`}
-        >
-            {children}
-        </button>
     );
 }
 
@@ -176,22 +161,22 @@ function BackupsTab({ serverId }: { serverId?: string }) {
                             if (file) handleUpload(file);
                         }}
                     />
-                    <button
+                    <Button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={busy}
-                        className="vora-button-secondary text-xs"
+                        size="xs"
                     >
                         Upload Backup
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         type="button"
                         onClick={handleCreate}
                         disabled={busy}
-                        className="vora-button-primary text-xs"
+                        variant="primary" size="xs"
                     >
                         {busy ? 'Working…' : 'Create Backup Now'}
-                    </button>
+                    </Button>
                 </div>
             </div>
 
@@ -260,9 +245,9 @@ function BackupRow({ item, onRestore, onDownload, onDelete }: BackupRowProps) {
                 </div>
             </div>
             <div className="flex gap-2 shrink-0">
-                <button type="button" onClick={onRestore} className="vora-button-primary text-xs" disabled={!item.manifestReadable}>Restore…</button>
-                <button type="button" onClick={onDownload} className="vora-button-secondary text-xs">Download</button>
-                <button type="button" onClick={onDelete} className="text-xs font-semibold px-3 py-1.5 rounded-[var(--vora-radius-md)] cursor-pointer border border-[var(--vora-border-subtle)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-soft)]">Delete</button>
+                <Button type="button" onClick={onRestore} variant="primary" size="xs" disabled={!item.manifestReadable}>Restore…</Button>
+                <Button type="button" onClick={onDownload} size="xs">Download</Button>
+                <Button type="button" onClick={onDelete} variant="danger-soft" size="xs">Delete</Button>
             </div>
         </div>
     );
@@ -342,22 +327,15 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex">
-            <div className="flex-1 bg-[var(--vora-bg-overlay)]" onClick={onClose} />
-            <div role="dialog" aria-modal="true" aria-label="Restore Backup" className="w-[640px] max-w-full h-full bg-[var(--vora-bg-canvas)] border-l border-[var(--vora-border-subtle)] flex flex-col">
+        <div className="vora-scrim fixed inset-0 z-[200] flex">
+            <div className="flex-1" onClick={onClose} />
+            <div role="dialog" aria-modal="true" aria-label="Restore Backup" className="w-[640px] max-w-full h-full vora-panel border-y-0 border-r-0 bg-[var(--vora-bg-canvas)] flex flex-col">
                 <div className="p-5 border-b border-[var(--vora-border-subtle)] flex items-start justify-between gap-4">
                     <div className="min-w-0">
                         <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Restore Backup</h2>
                         <p className="text-xs text-[var(--vora-text-muted)] mt-0.5 font-mono truncate">{fileName}</p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer text-lg leading-none"
-                        aria-label="Close"
-                    >
-                        ✕
-                    </button>
+                    <CloseButton type="button" onClick={onClose} aria-label="Close" />
                 </div>
 
                 <div className="flex-1 overflow-auto p-5 space-y-5">
@@ -394,8 +372,7 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
                                                 }`}
                                             >
                                                 <div className="flex items-start gap-3">
-                                                    <input
-                                                        type="checkbox"
+                                                    <Checkbox
                                                         checked={!!selected[s.key]}
                                                         onChange={e => setSelected(prev => ({ ...prev, [s.key]: e.target.checked }))}
                                                         className="mt-0.5"
@@ -419,9 +396,8 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
                             ))}
 
                             {usersSelected && (
-                                <label className="flex items-start gap-2 text-xs text-[var(--vora-warning-text)] bg-[var(--vora-warning-soft)]/50 p-3 rounded-[var(--vora-radius-md)]">
-                                    <input
-                                        type="checkbox"
+                                <label className="flex items-start gap-2 text-xs text-[var(--vora-warning-text)] bg-[var(--vora-warning-soft)]/50 p-3 rounded-md">
+                                    <Checkbox
                                         checked={acknowledgeAdminLoss}
                                         onChange={e => setAcknowledgeAdminLoss(e.target.checked)}
                                         className="mt-0.5"
@@ -433,25 +409,25 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
                             )}
 
                             {hasDestructive && (
-                                <div className="text-xs text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)]/30 p-3 rounded-[var(--vora-radius-md)]">
+                                <div className="text-xs text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)]/30 p-3 rounded-md">
                                     Type <span className="font-mono font-bold">restore</span> to confirm.
-                                    <input
+                                    <TextField
                                         type="text"
                                         value={typedConfirm}
                                         onChange={e => setTypedConfirm(e.target.value)}
-                                        className="vora-input text-xs w-full mt-2"
+                                        className="mt-2 text-xs"
                                         placeholder="restore"
                                     />
                                 </div>
                             )}
                             {!hasDestructive && chosenCount > 0 && (
-                                <div className="text-xs text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)]">
+                                <div className="text-xs text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] p-3 rounded-md">
                                     Type <span className="font-mono font-bold">restore</span> to confirm.
-                                    <input
+                                    <TextField
                                         type="text"
                                         value={typedConfirm}
                                         onChange={e => setTypedConfirm(e.target.value)}
-                                        className="vora-input text-xs w-full mt-2"
+                                        className="mt-2 text-xs"
                                         placeholder="restore"
                                     />
                                 </div>
@@ -462,9 +438,9 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
 
                 {result && (
                     <div className="p-5 border-t border-[var(--vora-border-subtle)] flex justify-end">
-                        <button type="button" onClick={result.success ? onDone : onClose} className="vora-button-primary text-xs">
+                        <Button type="button" onClick={result.success ? onDone : onClose} variant="primary" size="xs">
                             {result.success ? 'Done' : 'Close'}
-                        </button>
+                        </Button>
                     </div>
                 )}
                 {!result && (
@@ -473,15 +449,15 @@ function RestoreDrawer({ fileName, serverId, onClose, onDone }: RestoreDrawerPro
                             {chosenCount} section{chosenCount === 1 ? '' : 's'} selected
                         </div>
                         <div className="flex gap-2">
-                            <button type="button" onClick={onClose} className="vora-button-secondary text-xs">Cancel</button>
-                            <button
+                            <Button type="button" onClick={onClose} size="xs">Cancel</Button>
+                            <Button
                                 type="button"
                                 onClick={handleRestore}
                                 disabled={!canSubmit}
-                                className="vora-button-primary text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                                variant="primary" size="xs"
                             >
                                 {busy ? 'Restoring…' : 'Restore Selected'}
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 )}
@@ -556,11 +532,9 @@ function SettingsTab({ serverId }: { serverId?: string }) {
         <div className="space-y-5">
             <div className="vora-card p-5 flex flex-wrap items-center justify-between gap-4">
                 <label className="flex items-center gap-3 cursor-pointer min-w-0">
-                    <input
-                        type="checkbox"
+                    <Checkbox
                         checked={settings.autoBackupEnabled}
                         onChange={e => update('autoBackupEnabled', e.target.checked)}
-                        className="w-4 h-4"
                     />
                     <span className="min-w-0">
                         <span className="block text-sm font-semibold text-[var(--vora-text-primary)]">Enable automatic backups</span>
@@ -577,14 +551,14 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                             <div className="text-[var(--vora-warning-text)]">Pick at least one section to save.</div>
                         )}
                     </div>
-                    <button
+                    <Button
                         type="button"
                         onClick={save}
                         disabled={saving || nothingSelected}
-                        className="vora-button-primary text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                        variant="primary" size="xs"
                     >
                         {saving ? 'Saving…' : 'Save Settings'}
-                    </button>
+                    </Button>
                 </div>
             </div>
 
@@ -597,13 +571,12 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                             <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Cadence</label>
                             <InfoTip label="Cadence">How often Vora makes a backup by itself. Off means only when you press the button. Daily is a good choice, and older ones are removed for you.</InfoTip>
                         </div>
-                        <select
+                        <SelectField
                             value={settings.cadence}
                             onChange={e => update('cadence', e.target.value as BackupCadence)}
-                            className="vora-input text-sm w-full"
                         >
                             {CADENCE_OPTIONS.map(c => <option key={c} value={c}>{c}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
 
                     {settings.cadence !== 'Off' && (
@@ -613,24 +586,24 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                             </p>
                             <div>
                                 <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Hour</label>
-                                <input type="number" min={0} max={23} value={settings.hour} onChange={e => update('hour', Math.max(0, Math.min(23, Number(e.target.value))))} className="vora-input text-sm w-full" />
+                                <TextField type="number" min={0} max={23} value={settings.hour} onChange={e => update('hour', Math.max(0, Math.min(23, Number(e.target.value))))} />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Minute</label>
-                                <input type="number" min={0} max={59} value={settings.minute} onChange={e => update('minute', Math.max(0, Math.min(59, Number(e.target.value))))} className="vora-input text-sm w-full" />
+                                <TextField type="number" min={0} max={59} value={settings.minute} onChange={e => update('minute', Math.max(0, Math.min(59, Number(e.target.value))))} />
                             </div>
                             {settings.cadence === 'Weekly' && (
                                 <div className="col-span-2">
                                     <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Day of week</label>
-                                    <select value={settings.dayOfWeek} onChange={e => update('dayOfWeek', e.target.value as DayOfWeekName)} className="vora-input text-sm w-full">
+                                    <SelectField value={settings.dayOfWeek} onChange={e => update('dayOfWeek', e.target.value as DayOfWeekName)}>
                                         {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
-                                    </select>
+                                    </SelectField>
                                 </div>
                             )}
                             {settings.cadence === 'Monthly' && (
                                 <div className="col-span-2">
                                     <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Day of month (1–28)</label>
-                                    <input type="number" min={1} max={28} value={settings.dayOfMonth} onChange={e => update('dayOfMonth', Math.max(1, Math.min(28, Number(e.target.value))))} className="vora-input text-sm w-full" />
+                                    <TextField type="number" min={1} max={28} value={settings.dayOfMonth} onChange={e => update('dayOfMonth', Math.max(1, Math.min(28, Number(e.target.value))))} />
                                 </div>
                             )}
                         </div>
@@ -638,25 +611,23 @@ function SettingsTab({ serverId }: { serverId?: string }) {
 
                     <div className="pt-3 border-t border-[var(--vora-border-subtle)]">
                         <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Backups to keep</label>
-                        <input
+                        <TextField
                             type="number"
                             min={1}
                             max={100}
                             value={settings.maxToKeep}
                             onChange={e => update('maxToKeep', Math.max(1, Number(e.target.value)))}
-                            className="vora-input text-sm w-full"
                         />
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1">Older backups beyond this count are auto-pruned after each new backup.</p>
                     </div>
 
                     <div>
                         <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Override backup directory</label>
-                        <input
+                        <TextField
                             type="text"
                             value={settings.overrideDirectory || ''}
                             onChange={e => update('overrideDirectory', e.target.value)}
                             placeholder={`Default: ${settings.effectiveDirectory}`}
-                            className="vora-input text-sm w-full"
                         />
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1">
                             {windowsInstall
@@ -666,7 +637,7 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                     </div>
 
                     {includesKeys && (
-                        <div className="text-xs bg-[var(--vora-warning-soft)]/40 text-[var(--vora-warning-text)] p-3 rounded-[var(--vora-radius-md)]">
+                        <div className="text-xs bg-[var(--vora-warning-soft)]/40 text-[var(--vora-warning-text)] p-3 rounded-md">
                             Backup files include DataProtection keys, which decrypt your stored SMTP password. Store backup files like passwords.
                         </div>
                     )}

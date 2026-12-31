@@ -1,3 +1,5 @@
+import Button from '../../Client/Primitives/Button';
+
 interface EmptyStateProps {
     title: string;
     description?: string;
@@ -18,13 +20,13 @@ export default function EmptyState({ title, description, actionLabel, onAction, 
             <h3 className="text-base font-semibold text-[var(--vora-text-primary)]">{title}</h3>
             {description && <p className="mt-1 text-sm text-[var(--vora-text-muted)] max-w-sm">{description}</p>}
             {actionLabel && onAction && (
-                <button
+                <Button
                     type="button"
                     onClick={onAction}
-                    className="mt-4 vora-button-primary"
+                    variant="primary" className="mt-4"
                 >
                     {actionLabel}
-                </button>
+                </Button>
             )}
         </div>
     );

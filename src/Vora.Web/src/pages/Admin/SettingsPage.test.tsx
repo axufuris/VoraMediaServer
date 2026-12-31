@@ -27,7 +27,7 @@ describe('System Settings tabs', () => {
     it('are Core, Remote Access, Email and Storage, with no Request Servers', () => {
         renderPage();
 
-        const tabs = screen.getAllByRole('button', { name: /^(Core|Remote Access|Email|Storage|Request Servers)$/ }).map(tab => tab.textContent);
+        const tabs = screen.getAllByRole('tab', { name: /^(Core|Remote Access|Email|Storage|Request Servers)$/ }).map(tab => tab.textContent);
 
         expect(tabs).toEqual(['Core', 'Remote Access', 'Email', 'Storage']);
         expect(screen.queryByText(/request provider/i)).not.toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('System Settings tabs', () => {
 
     it('remember the tab that was open', () => {
         const { unmount } = renderPage();
-        fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
         expect(screen.getByText('Email tab content')).toBeInTheDocument();
         unmount();
 
@@ -94,7 +94,7 @@ describe('System Settings tabs', () => {
         expect(screen.getByText('Storage tab content')).toBeInTheDocument();
         expect(localStorage.getItem('admin_settings_tab_s1')).toBe('storage');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Core' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'Core' }));
 
         expect(screen.getByText('Core tab content')).toBeInTheDocument();
     });

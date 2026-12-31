@@ -6,6 +6,9 @@ import FeatureToggle from '../../../components/Admin/Features/FeatureToggle';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
+import Button from '../../../components/Client/Primitives/Button';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import { TextField } from '../../../components/Client/Primitives/Field';
 
 function PodcastIcon({ className }: { className: string }) {
     return (
@@ -141,23 +144,23 @@ export default function PodcastsAdminPage() {
                         <div className="vora-card p-4 mb-6">
                             <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-accent-text)] mb-2">Add to catalog</label>
                             <div className="flex gap-2">
-                                <input
+                                <TextField
                                     type="text"
                                     placeholder="Search by name or paste an RSS feed URL…"
                                     value={searchQuery}
                                     onChange={e => setSearchQuery(e.target.value)}
                                     onKeyDown={e => { if (e.key === 'Enter' && queryIsUrl) addToCatalog(trimmedQuery); }}
-                                    className="vora-input flex-1"
+                                    className="flex-1"
                                 />
                                 {queryIsUrl && (
-                                    <button
+                                    <Button
                                         type="button"
                                         onClick={() => addToCatalog(trimmedQuery)}
                                         disabled={isAddingDirect || !trimmedQuery}
-                                        className="vora-button-primary"
+                                        variant="primary"
                                     >
                                         {isAddingDirect ? 'Adding…' : 'Add to catalog'}
-                                    </button>
+                                    </Button>
                                 )}
                             </div>
                             {addError && <p className="mt-2 text-sm text-[var(--vora-danger-text)]">{addError}</p>}
@@ -176,7 +179,7 @@ export default function PodcastsAdminPage() {
                                                 return (
                                                     <div
                                                         key={result.feedUrl}
-                                                        className="flex items-center gap-3 p-2 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-radius-md)] hover:border-[var(--vora-border-strong)] transition-colors"
+                                                        className="flex items-center gap-3 p-2 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md hover:border-[var(--vora-border-strong)] transition-colors"
                                                     >
                                                         <div className="w-12 h-12 rounded bg-[var(--vora-bg-surface)] border border-[var(--vora-border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
                                                             {result.artworkUrl
@@ -187,14 +190,14 @@ export default function PodcastsAdminPage() {
                                                             <div className="font-semibold text-sm text-[var(--vora-text-primary)] truncate" title={result.title}>{result.title}</div>
                                                             <div className="text-xs text-[var(--vora-text-muted)] truncate">{result.author || 'Unknown'}</div>
                                                         </div>
-                                                        <button
+                                                        <Button
                                                             type="button"
                                                             onClick={() => addToCatalog(result.feedUrl)}
                                                             disabled={isAdding || alreadyInCatalog}
-                                                            className="text-xs px-3 py-1 vora-button-primary disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                                                            variant="primary" size="xs" className="shrink-0"
                                                         >
                                                             {alreadyInCatalog ? 'In catalog' : isAdding ? 'Adding…' : 'Add'}
-                                                        </button>
+                                                        </Button>
                                                     </div>
                                                 );
                                             })}
@@ -234,14 +237,14 @@ export default function PodcastsAdminPage() {
                                             <div className="font-semibold text-sm text-[var(--vora-text-primary)] truncate" title={item.title}>{item.title}</div>
                                             <div className="text-xs text-[var(--vora-text-muted)] truncate">{item.author || 'Unknown'}</div>
                                         </div>
-                                        <button
+                                        <IconButton
                                             type="button"
                                             onClick={() => removeFromCatalog(item)}
-                                            className="text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)] transition-colors p-1 cursor-pointer"
+                                            shape="square" data-tone="danger" className="h-8 w-8"
                                             title="Remove from catalog"
                                         >
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M1 7h22M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3" /></svg>
-                                        </button>
+                                        </IconButton>
                                     </div>
                                 ))}
                             </div>

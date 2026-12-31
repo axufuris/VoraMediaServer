@@ -2,10 +2,6 @@ import type { AppStorageKind } from '../../../api/System/maintenanceService';
 import type { SystemStats } from '../../../api/Streaming/streamingAdminService';
 import { formatBytes } from '../../../utils/formatBytes';
 
-export const FOCUS_FILL = 'focus-visible:bg-[var(--vora-accent-500)]! focus-visible:text-[var(--vora-accent-contrast)]! focus-visible:outline-none!';
-
-export const FOCUS_CONTRAST_TEXT = 'group-focus-visible:text-[var(--vora-accent-contrast)]!';
-
 export const STORAGE_KIND_TEXT: Record<AppStorageKind, { label: string; detail: string }> = {
     Artwork: { label: 'Posters & artwork', detail: 'Posters, backdrops, logos and episode stills Vora downloaded or you uploaded, with collection, playlist and music art. Needed by every page; a metadata refresh fetches downloaded art again, uploads can’t be.' },
     PosterOverlays: { label: 'Poster overlays', detail: 'Posters with quality badges drawn on. Safe to lose: drawn again when overlays refresh.' },

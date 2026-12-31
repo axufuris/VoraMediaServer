@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import Radio from '../Primitives/Radio';
 import { clientTemplateService, templateErrorMessage, type AdminTemplateVM, type TemplateSharing } from '../../../api/System/clientTemplateService';
 import { userService, type UserVM } from '../../../api/Users/userService';
 import { Modal } from '../../Common/Modal';
+import Button from '../../Client/Primitives/Button';
+import Checkbox from '../Primitives/Checkbox';
 
 interface TemplateSharingDialogProps {
     item: AdminTemplateVM;
@@ -13,7 +16,6 @@ interface TemplateSharingDialogProps {
 }
 
 const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]);
-const CHECKBOX = 'h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]';
 
 export default function TemplateSharingDialog({ item, isDefault, serverId, onClose, onSaved }: TemplateSharingDialogProps) {
     const [sharing, setSharing] = useState<TemplateSharing>(item.sharing);
@@ -50,11 +52,11 @@ export default function TemplateSharingDialog({ item, isDefault, serverId, onClo
 
                 <div className="space-y-2 text-sm" style={{ color: 'var(--vora-text-primary)' }}>
                     <label className="flex cursor-pointer items-center gap-3">
-                        <input type="radio" name="sharing" checked={sharing.everyone} onChange={() => setSharing({ ...sharing, everyone: true })} className={CHECKBOX} />
+                        <Radio name="sharing" checked={sharing.everyone} onChange={() => setSharing({ ...sharing, everyone: true })} />
                         Everyone on this server
                     </label>
                     <label className="flex cursor-pointer items-center gap-3">
-                        <input type="radio" name="sharing" checked={!sharing.everyone} disabled={isDefault} onChange={() => setSharing({ ...sharing, everyone: false })} className={CHECKBOX} />
+                        <Radio name="sharing" checked={!sharing.everyone} disabled={isDefault} onChange={() => setSharing({ ...sharing, everyone: false })} />
                         Only the people picked here
                     </label>
                     {isDefault && (
@@ -72,11 +74,9 @@ export default function TemplateSharingDialog({ item, isDefault, serverId, onClo
                             return (
                                 <fieldset key={user.id} className="m-0 border-0 border-b p-3 last:border-b-0" style={{ borderColor: 'var(--vora-border-subtle)' }}>
                                     <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold" style={{ color: 'var(--vora-text-primary)' }}>
-                                        <input
-                                            type="checkbox"
+                                        <Checkbox
                                             checked={wholeAccount}
                                             onChange={() => setSharing({ ...sharing, accountIds: toggled(sharing.accountIds, user.id) })}
-                                            className={CHECKBOX}
                                         />
                                         {user.displayName}
                                         <span className="text-xs font-normal" style={{ color: 'var(--vora-text-muted)' }}>every profile</span>
@@ -84,12 +84,10 @@ export default function TemplateSharingDialog({ item, isDefault, serverId, onClo
                                     <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 pl-7">
                                         {user.profiles.map(profile => (
                                             <label key={profile.id} className="flex cursor-pointer items-center gap-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
-                                                <input
-                                                    type="checkbox"
+                                                <Checkbox
                                                     checked={wholeAccount || sharing.profileIds.includes(profile.id)}
                                                     disabled={wholeAccount}
                                                     onChange={() => setSharing({ ...sharing, profileIds: toggled(sharing.profileIds, profile.id) })}
-                                                    className={CHECKBOX}
                                                 />
                                                 {profile.name}
                                             </label>
@@ -104,10 +102,10 @@ export default function TemplateSharingDialog({ item, isDefault, serverId, onClo
                 {problem && <p role="alert" className="m-0 mt-4 text-sm" style={{ color: 'var(--vora-danger-text)' }}>{problem}</p>}
 
                 <div className="mt-6 flex justify-end gap-2">
-                    <button type="button" onClick={onClose} disabled={isSaving} className="vora-button-secondary disabled:opacity-50">Cancel</button>
-                    <button type="button" onClick={() => void save()} disabled={isSaving} className="vora-button-primary cursor-pointer disabled:opacity-50">
+                    <Button type="button" onClick={onClose} disabled={isSaving}>Cancel</Button>
+                    <Button type="button" onClick={() => void save()} disabled={isSaving} variant="primary">
                         {isSaving ? 'Saving…' : 'Save'}
-                    </button>
+                    </Button>
                 </div>
             </div>
         </Modal>

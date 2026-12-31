@@ -45,8 +45,8 @@ const renderToggle = (props: Partial<React.ComponentProps<typeof FeatureToggle>>
 // read as on — so waiting for "on" alone passes before loading finishes, and
 // a click then lands on a disabled button and saves nothing.
 const loaded = async () => {
-    await waitFor(() => expect(screen.getByRole('button')).toBeEnabled());
-    expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
 };
 
 describe('FeatureToggle', () => {
@@ -100,7 +100,7 @@ describe('FeatureToggle', () => {
 
         renderToggle();
         await loaded();
-        fireEvent.click(screen.getByRole('button'));
+        fireEvent.click(screen.getByRole('switch'));
 
         await waitFor(() => expect(mocks.updateFeatureFlags).toHaveBeenCalled());
         const saved = mocks.updateFeatureFlags.mock.calls[0][0] as FeatureFlagsVM;
@@ -113,7 +113,7 @@ describe('FeatureToggle', () => {
 
         renderToggle({ featureKey: 'internetRadio', unavailableHint: 'No radio source configured' });
         await loaded();
-        fireEvent.click(screen.getByRole('button'));
+        fireEvent.click(screen.getByRole('switch'));
 
         await waitFor(() => expect(mocks.updateFeatureFlags).toHaveBeenCalled());
         const saved = mocks.updateFeatureFlags.mock.calls[0][0] as FeatureFlagsVM;

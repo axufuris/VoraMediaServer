@@ -5,6 +5,9 @@ import HealthBadge from '../Primitives/HealthBadge';
 import { errorDetail } from '../../../utils/apiError';
 import { homeAddressBeside, isTailscaleAddress, summarizeRemoteAccess } from './remoteAccessSummary';
 import FieldLabel from '../Primitives/FieldLabel';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface RemoteAccessTabProps {
     serverId?: string;
@@ -101,7 +104,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
         <form onSubmit={handleSaveRemote} className="space-y-6 pt-2">
             <section className="vora-card p-6 relative">
                 {isCheckingRemote && (
-                    <div className="absolute inset-0 bg-[var(--vora-bg-surface)]/85 backdrop-blur-sm flex flex-col items-center justify-center z-10 rounded-[var(--vora-radius-lg)]">
+                    <div className="absolute inset-0 bg-[var(--vora-bg-surface)]/85 backdrop-blur-sm flex flex-col items-center justify-center z-10 rounded-[var(--vora-shape-panel)]">
                         <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[var(--vora-accent-500)] mb-2"></div>
                         <span className="text-[var(--vora-text-secondary)] font-medium text-sm">Checking network status…</span>
                     </div>
@@ -159,20 +162,18 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                 <>
                 <div className="mt-6 flex items-center gap-4 pt-6 border-t border-[var(--vora-border-subtle)]">
                     <label className="flex items-center gap-3 cursor-pointer group select-none">
-                        <input
-                            type="checkbox"
+                        <Checkbox
                             checked={remoteStatus.manuallySpecifyPort}
                             onChange={e => setRemoteStatus({ ...remoteStatus, manuallySpecifyPort: e.target.checked })}
-                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                         />
                         <span className="text-sm font-medium text-[var(--vora-text-primary)]">Manually specify public port</span>
                     </label>
-                    <input
+                    <TextField
                         type="number"
                         value={remoteStatus.publicPort}
                         onChange={e => setRemoteStatus({ ...remoteStatus, publicPort: parseInt(e.target.value) || 32080 })}
                         disabled={!remoteStatus.manuallySpecifyPort}
-                        className="vora-input w-24 text-center disabled:opacity-50"
+                        className="w-24 text-center"
                     />
                 </div>
                 <FieldHint>
@@ -183,12 +184,12 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
 
                 <div className="mt-6 pt-6 border-t border-[var(--vora-border-subtle)]">
                     <FieldLabel>External URL (reverse proxy / tunnel)</FieldLabel>
-                    <input
+                    <TextField
                         type="text"
                         value={remoteStatus.externalUrl ?? ''}
                         onChange={e => setRemoteStatus({ ...remoteStatus, externalUrl: e.target.value })}
                         placeholder="https://vora.example.com"
-                        className="vora-input w-full max-w-md"
+                        className="max-w-md"
                     />
                     <FieldHint>
                         If you reach Vora through a reverse proxy, tunnel, or custom domain, enter its public address here. Vora will verify that URL is reachable and skip UPnP — you don't need port forwarding.
@@ -204,21 +205,21 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                 <div className="space-y-5">
                     <div>
                         <FieldLabel info="The upload speed of your home internet, which a speed test shows. Vora uses it to keep streams outside your home from asking for more than your line can send. A fixed limit below is used instead when you set one.">Internet Upload Speed (Mbps)</FieldLabel>
-                        <input
+                        <TextField
                             type="number"
                             min={0}
                             value={serverSettings.internetUploadSpeedMbps || 0}
                             onChange={e => setServerSettings({ ...serverSettings, internetUploadSpeedMbps: parseInt(e.target.value) || 0 })}
-                            className="vora-input w-32"
+                            className="w-32"
                         />
                         <FieldHint>Total upload bandwidth available to the server. 0 disables.</FieldHint>
                     </div>
                     <div>
                         <FieldLabel info="The most each stream may use when someone watches from outside your home. A lower limit helps a slow line, but Vora then converts larger files to fit, which takes processing power.">Limit Remote Stream Bitrate</FieldLabel>
-                        <select
+                        <SelectField
                             value={serverSettings.maxRemoteStreamBitrateMbps || 0}
                             onChange={e => setServerSettings({ ...serverSettings, maxRemoteStreamBitrateMbps: parseInt(e.target.value) || 0 })}
-                            className="vora-input max-w-md cursor-pointer"
+                            className="max-w-md"
                         >
                             <option value={0}>Original (no limit)</option>
                             <option value={40}>40 Mbps (4K)</option>
@@ -230,28 +231,24 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                             <option value={3}>3 Mbps (720p)</option>
                             <option value={2}>2 Mbps (480p)</option>
                             <option value={1}>1 Mbps (SD)</option>
-                        </select>
+                        </SelectField>
                         <FieldHint>Caps the maximum bitrate for streams leaving your home network.</FieldHint>
                     </div>
                 </div>
             </section>
 
             <div className="flex items-center gap-3">
-                <button type="submit" disabled={isSaving || isCheckingRemote} className="vora-button-primary">
+                <Button type="submit" disabled={isSaving || isCheckingRemote} variant="primary">
                     {isSaving ? 'Applying…' : 'Apply settings'}
-                </button>
-                <button
+                </Button>
+                <Button
                     type="button"
                     onClick={handleToggleRemoteStatus}
                     disabled={isSaving || isCheckingRemote}
-                    className={`px-4 py-2 rounded-[var(--vora-radius-md)] text-sm font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
-                        remoteStatus.isEnabled
-                            ? 'text-[var(--vora-danger-text)] border-[var(--vora-danger-soft)] bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] hover:border-[var(--vora-danger-500)]'
-                            : 'text-[var(--vora-success-text)] border-[var(--vora-success-soft)] bg-[var(--vora-success-soft)] hover:bg-[var(--vora-success-500)] hover:text-[var(--vora-text-primary)] hover:border-[var(--vora-success-500)]'
-                    }`}
+                    variant={remoteStatus.isEnabled?'danger-soft':'primary'}
                 >
                     {remoteStatus.isEnabled ? 'Disable remote access' : 'Enable remote access'}
-                </button>
+                </Button>
             </div>
         </form>
     );

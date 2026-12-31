@@ -20,13 +20,7 @@ function NavItem({ to, label, icon, end, statusTone, count }: NavItemProps) {
         <NavLink
             to={to}
             end={end}
-            className={({ isActive }) =>
-                `relative group flex items-center gap-3 pl-4 pr-3 py-2 rounded-[var(--vora-radius-md)] text-sm font-medium transition-colors ${
-                    isActive
-                        ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                        : 'text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)] hover:text-[var(--vora-text-primary)]'
-                }`
-            }
+            className="vora-nav-item vora-focus-fill group"
         >
             {({ isActive }) => (
                 <>
@@ -38,7 +32,7 @@ function NavItem({ to, label, icon, end, statusTone, count }: NavItemProps) {
                     {statusTone && <StatusDot tone={statusTone} />}
                     {count ? (
                         <span
-                            className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--vora-danger-500)] px-1.5 text-[11px] font-bold leading-none tabular-nums text-white"
+                            className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--vora-danger-500)] px-1.5 text-[11px] font-bold leading-none tabular-nums text-[var(--vora-text-primary)]"
                             aria-label={`${count} pending`}
                         >
                             {count > 99 ? '99+' : count}
@@ -100,7 +94,7 @@ export default function SidebarV2() {
 
     return (
         <aside
-            className="w-[var(--vora-shell-sidebar-w)] shrink-0 bg-[var(--vora-bg-surface)] border-r border-[var(--vora-border-subtle)] flex flex-col"
+            className="vora-nav-frame w-[var(--vora-shell-sidebar-w)] shrink-0 flex flex-col"
         >
             <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
                 {grouped.map(({ section, entries }) => (
@@ -123,7 +117,7 @@ export default function SidebarV2() {
             <div className="border-t border-[var(--vora-border-subtle)] px-3 py-3">
                 <NavLink
                     to={serverId ? `/server/${serverId}` : '/'}
-                    className="flex items-center gap-2 px-3 py-2 rounded-[var(--vora-radius-md)] text-xs font-medium text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-sunken)] transition-colors"
+                    className="vora-row-interactive vora-focus-fill flex items-center gap-2 px-3 py-2 rounded-[var(--vora-shape-button)] text-xs font-medium text-[var(--vora-text-muted)]"
                 >
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
                     Back to Vora client

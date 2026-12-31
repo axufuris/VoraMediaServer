@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { EMAIL_PROVIDERS, findEmailProvider, type EmailProvider, type EmailProviderSmtp } from './emailProviders';
 import type { TlsMode } from './smtpSettings';
+import Button from '../../../Client/Primitives/Button';
+import Chip from '../../../Client/Primitives/Chip';
 
 const SECURITY_LABELS: Record<TlsMode, string> = { startTls: 'STARTTLS', implicitSsl: 'SSL/TLS', none: 'None' };
 
@@ -11,16 +13,14 @@ interface EmailProviderGuideProps {
 
 function ProviderButton({ provider, selected, onSelect }: { provider: EmailProvider; selected: boolean; onSelect: () => void }) {
     return (
-        <button
+        <Chip
             type="button"
             aria-pressed={selected}
             onClick={onSelect}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-[13px] font-medium transition-colors ${selected
-                ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                : 'border-[var(--vora-border-strong)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)] hover:text-[var(--vora-text-primary)]'}`}
+            selected={selected}
         >
             {provider.name}
-        </button>
+        </Chip>
     );
 }
 
@@ -33,7 +33,7 @@ function ProviderDetails({ provider, onApply }: { provider: EmailProvider; onApp
         ['Password', provider.password, false],
     ];
     return (
-        <div className="flex flex-col gap-3 rounded-[var(--vora-radius-lg)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4">
+        <div className="flex flex-col gap-3 rounded-[var(--vora-shape-panel)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4">
             {provider.unsupported && <p className="text-sm text-[var(--vora-warning-text)]">{provider.unsupported}</p>}
             {rows.length > 0 && (
                 <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
@@ -58,9 +58,9 @@ function ProviderDetails({ provider, onApply }: { provider: EmailProvider; onApp
                         </a>
                     ))}
                     {onApply && smtp && (
-                        <button type="button" onClick={() => { onApply(smtp); setApplied(true); }} className="vora-button-secondary ml-auto !px-3 !py-1.5 text-xs">
+                        <Button type="button" onClick={() => { onApply(smtp); setApplied(true); }} size="xs" className="ml-auto">
                             {applied ? 'Filled in' : 'Fill in server settings'}
-                        </button>
+                        </Button>
                     )}
                 </div>
             )}

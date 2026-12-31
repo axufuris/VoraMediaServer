@@ -17,6 +17,10 @@ import { looksOnline } from '../../../components/Admin/Libraries/markerSources';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
 import { LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
+import Checkbox from '../../../components/Admin/Primitives/Checkbox';
+import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
 
 const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
@@ -32,22 +36,6 @@ function SectionHeading({ info, infoLabel = '', children }: { info?: string, inf
                 <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">{children}</h2>
             </WithInfo>
         </div>
-    );
-}
-
-function Checkbox({ checked, onChange, label, info }: { checked: boolean, onChange: (v: boolean) => void, label: string, info?: React.ReactNode }) {
-    return (
-        <WithInfo label={label} info={info}>
-            <label className="flex items-center gap-3 cursor-pointer select-none">
-                <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={e => onChange(e.target.checked)}
-                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
-                />
-                <span className="text-sm text-[var(--vora-text-primary)]">{label}</span>
-            </label>
-        </WithInfo>
     );
 }
 
@@ -208,19 +196,19 @@ export default function CreateLibrary() {
             <PageHeader
                 title="Create Library"
                 breadcrumb={
-                    <button type="button" onClick={() => navigate(backUrl)} className="text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] cursor-pointer font-medium">
+                    <Button type="button" onClick={() => navigate(backUrl)} variant="link">
                         ← Back to libraries
-                    </button>
+                    </Button>
                 }
                 actions={
-                    <button
+                    <Button
                         type="button"
                         onClick={handleSave}
                         disabled={saving}
-                        className="vora-button-primary"
+                        variant="primary"
                     >
                         {saving ? 'Creating…' : 'Create library'}
-                    </button>
+                    </Button>
                 }
             />
 
@@ -231,12 +219,11 @@ export default function CreateLibrary() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <FieldLabel info={LIBRARY_INFO.name}>Library Name</FieldLabel>
-                            <input
+                            <TextField
                                 type="text"
                                 value={library.name}
                                 onChange={e => handleChange('name', e.target.value)}
                                 placeholder="e.g. Movies, Kids TV"
-                                className="vora-input"
                             />
                         </div>
                         <div>
@@ -251,51 +238,47 @@ export default function CreateLibrary() {
 
                     <div>
                         <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
-                        <select
+                        <SelectField
                             value={library.metadataProviderId}
                             onChange={e => handleChange('metadataProviderId', e.target.value)}
-                            className="vora-input cursor-pointer"
                         >
                             {availableMetadataProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
 
                     {showVideoOptions && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
                                 <FieldLabel info={LIBRARY_INFO.rating1}>Third Party Rating 1</FieldLabel>
-                                <select
+                                <SelectField
                                     value={library.thirdPartyRating1ProviderId || ''}
                                     onChange={e => handleChange('thirdPartyRating1ProviderId', e.target.value)}
-                                    className="vora-input cursor-pointer"
                                 >
                                     <option value="">None</option>
                                     {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </select>
+                                </SelectField>
                             </div>
                             <div>
                                 <FieldLabel info={LIBRARY_INFO.rating2}>Third Party Rating 2</FieldLabel>
-                                <select
+                                <SelectField
                                     value={library.thirdPartyRating2ProviderId || ''}
                                     onChange={e => handleChange('thirdPartyRating2ProviderId', e.target.value)}
-                                    className="vora-input cursor-pointer"
                                 >
                                     <option value="">None</option>
                                     {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </select>
+                                </SelectField>
                             </div>
                         </div>
                     )}
 
                     <div>
                         <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
-                        <select
+                        <SelectField
                             value={library.artworkProviderId || ''}
                             onChange={e => handleChange('artworkProviderId', e.target.value)}
-                            className="vora-input cursor-pointer"
                         >
                             {availableArtworkProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
 
                     {showVideoOptions && (
@@ -310,15 +293,15 @@ export default function CreateLibrary() {
                     <SectionHeading info={LIBRARY_INFO.folderPaths} infoLabel="Folder Paths">Folder Paths</SectionHeading>
                     <div className="space-y-3">
                         {library.folderPaths.map((path, idx) => (
-                            <div key={idx} className="flex justify-between items-center bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+                            <div key={idx} className="flex justify-between items-center bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
                                 <span className="text-[var(--vora-text-secondary)] font-mono text-sm break-all">{path}</span>
-                                <button
+                                <Button
                                     type="button"
                                     onClick={() => handleRemovePath(path)}
-                                    className="text-xs font-semibold px-3 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer shrink-0"
+                                    variant="danger-soft" size="xs" className="shrink-0"
                                 >
                                     Remove
-                                </button>
+                                </Button>
                             </div>
                         ))}
                         {library.folderPaths.length === 0 && (
@@ -337,9 +320,9 @@ export default function CreateLibrary() {
                                     modalTitle="Add library folder"
                                 />
                             </div>
-                            <button type="button" onClick={handleAddPath} className="vora-button-secondary">
+                            <Button type="button" onClick={handleAddPath}>
                                 Add path
-                            </button>
+                            </Button>
                         </div>
                     </div>
 
@@ -347,13 +330,13 @@ export default function CreateLibrary() {
                         <>
                             <SectionHeading>Exclude Filters</SectionHeading>
                             <div className="space-y-2">
-                                <input
+                                <TextField
                                     type="text"
                                     value={(library.excludeFilters ?? []).join(', ')}
                                     onChange={e => handleChange('excludeFilters', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
                                     spellCheck={false}
                                     placeholder="e.g. .TDARR, .sample, WIP"
-                                    className="vora-input w-full font-mono text-xs"
+                                    className="font-mono text-xs"
                                 />
                                 <p className="text-xs text-[var(--vora-text-muted)]">
                                     Comma-separated. Any file whose name contains one of these (case-insensitive) is skipped by the scanner — useful for files still being transcoded (e.g. <span className="font-mono">.TDARR</span>).
@@ -363,14 +346,12 @@ export default function CreateLibrary() {
                     )}
 
                     <SectionHeading>Options</SectionHeading>
-                    <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-[var(--vora-radius-md)] transition-colors hover:bg-[var(--vora-info-soft)]/70">
+                    <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-md transition-colors hover:bg-[var(--vora-info-soft)]/70">
                         <WithInfo label="Real-Time Folder Watching" info={LIBRARY_INFO.watching}>
                             <label className="flex items-center gap-3 cursor-pointer select-none">
-                                <input
-                                    type="checkbox"
+                                <Checkbox
                                     checked={library.enableRealTimeWatching}
                                     onChange={e => handleChange('enableRealTimeWatching', e.target.checked)}
-                                    className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                 />
                                 <span className="text-sm font-semibold text-[var(--vora-info-text)]">Enable Real-Time Folder Watching</span>
                             </label>
@@ -378,13 +359,13 @@ export default function CreateLibrary() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {showVideoOptions && <Checkbox checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" info={LIBRARY_INFO.findExtras} />}
-                        {showVideoOptions && <Checkbox checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" info={LIBRARY_INFO.onlyTrailers} />}
-                        {showVideoPreviewThumbnails && <Checkbox checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" info={LIBRARY_INFO.previewThumbnails} />}
-                        {isTvShow && <Checkbox checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" info={LIBRARY_INFO.useSeasonTitles} />}
-                        {showVideoOptions && <Checkbox checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} info={LIBRARY_INFO.introDetection} />}
-                        {showVideoOptions && <Checkbox checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" info={LIBRARY_INFO.creditsDetection} />}
-                        {isTvShow && <Checkbox checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" info={LIBRARY_INFO.previewDetection} />}
+                        {showVideoOptions && <CheckboxRow checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" info={LIBRARY_INFO.findExtras} />}
+                        {showVideoOptions && <CheckboxRow checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" info={LIBRARY_INFO.onlyTrailers} />}
+                        {showVideoPreviewThumbnails && <CheckboxRow checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" info={LIBRARY_INFO.previewThumbnails} />}
+                        {isTvShow && <CheckboxRow checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" info={LIBRARY_INFO.useSeasonTitles} />}
+                        {showVideoOptions && <CheckboxRow checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} info={LIBRARY_INFO.introDetection} />}
+                        {showVideoOptions && <CheckboxRow checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" info={LIBRARY_INFO.creditsDetection} />}
+                        {isTvShow && <CheckboxRow checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" info={LIBRARY_INFO.previewDetection} />}
                     </div>
 
                     {showVideoOptions && (
@@ -392,7 +373,7 @@ export default function CreateLibrary() {
                             source={library.markerSource}
                             serverId={serverId}
                             onSourceChange={source => handleChange('markerSource', source)}
-                            findOnPlaybackSwitch={<Checkbox checked={library.findMarkersOnPlayback} onChange={v => handleChange('findMarkersOnPlayback', v)} label="Look up markers when a title that hasn’t been looked up yet starts playing" />}
+                            findOnPlaybackSwitch={<CheckboxRow checked={library.findMarkersOnPlayback} onChange={v => handleChange('findMarkersOnPlayback', v)} label="Look up markers when a title that hasn’t been looked up yet starts playing" />}
                         />
                     )}
 
@@ -409,38 +390,35 @@ export default function CreateLibrary() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <FieldLabel info={LIBRARY_INFO.episodeSorting}>Episode Sorting</FieldLabel>
-                                    <select
+                                    <SelectField
                                         value={library.episodeSorting}
                                         onChange={e => handleChange('episodeSorting', Number(e.target.value))}
-                                        className="vora-input cursor-pointer"
                                     >
                                         <option value={0}>Oldest first</option>
                                         <option value={1}>Newest first</option>
-                                    </select>
+                                    </SelectField>
                                 </div>
                                 <div>
                                     <FieldLabel>Episode Ordering</FieldLabel>
-                                    <select
+                                    <SelectField
                                         value={library.episodeOrder}
                                         onChange={e => handleChange('episodeOrder', Number(e.target.value))}
-                                        className="vora-input cursor-pointer"
                                     >
                                         <option value={0}>TheTVDB</option>
                                         <option value={1}>The Movie Database</option>
-                                    </select>
+                                    </SelectField>
                                     <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Whose season and episode numbers your file names follow. Online markers are looked up and shared in this order.</p>
                                 </div>
                                 <div>
                                     <FieldLabel info={LIBRARY_INFO.seasons}>Seasons</FieldLabel>
-                                    <select
+                                    <SelectField
                                         value={library.seasonsDisplay}
                                         onChange={e => handleChange('seasonsDisplay', Number(e.target.value))}
-                                        className="vora-input cursor-pointer"
                                     >
                                         <option value={0}>Show</option>
                                         <option value={1}>Hide for single-season series</option>
                                         <option value={2}>Hide</option>
-                                    </select>
+                                    </SelectField>
                                 </div>
                             </div>
                         </>

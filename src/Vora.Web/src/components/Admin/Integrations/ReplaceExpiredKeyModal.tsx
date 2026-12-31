@@ -3,8 +3,9 @@ import { integrationsService, type ApiKey, type CreatedApiKey } from '../../../a
 import { FieldLabel, Hint } from '../../../pages/Admin/SetupGuide/SetupParts';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../Common/Modal';
 import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
-import { FOCUS_FILL, FOCUS_FILL_PRIMARY } from '../ExternalConnections/libraryUpdates';
 import { fromDateInput, todayInput } from './integrations';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface ReplaceExpiredKeyModalProps {
     apiKey: ApiKey;
@@ -42,7 +43,7 @@ export default function ReplaceExpiredKeyModal({ apiKey, now, serverId, onReplac
                 subtitle={`${apiKey.name} · ${apiKey.prefix}…`}
                 onClose={onClose}
                 surface="light"
-                closeClassName={`rounded-md px-2 ${FOCUS_FILL}`}
+                closeClassName={`rounded-md px-2 vora-focus-fill`}
             />
             <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
                 <ModalBody className="min-h-0 space-y-4 max-md:p-4">
@@ -51,24 +52,24 @@ export default function ReplaceExpiredKeyModal({ apiKey, now, serverId, onReplac
                     </p>
                     <div>
                         <FieldLabel htmlFor="replace-key-expiry">New expiry <span aria-hidden="true">*</span></FieldLabel>
-                        <input
+                        <TextField
                             id="replace-key-expiry"
                             type="date"
                             value={expiryDate}
                             min={todayInput(now)}
                             onChange={e => setExpiryDate(e.target.value)}
                             aria-required="true"
-                            className="vora-input w-auto max-md:w-full"
+                            className="w-auto max-md:w-full"
                         />
                         <Hint>The new key stops working at the end of this day. Edit the key afterwards to change it.</Hint>
                     </div>
                     {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 </ModalBody>
                 <ModalFooter className="flex flex-wrap items-center justify-end gap-2 max-md:p-4">
-                    <button type="button" onClick={onClose} className={`vora-button-secondary cursor-pointer ${FOCUS_FILL}`}>Cancel</button>
-                    <button type="submit" disabled={!valid || saving} className={`vora-button-primary cursor-pointer disabled:opacity-50 ${FOCUS_FILL_PRIMARY}`}>
+                    <Button type="button" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" disabled={!valid || saving} variant="primary">
                         {saving ? 'Replacing…' : 'Replace key'}
-                    </button>
+                    </Button>
                 </ModalFooter>
             </form>
         </Modal>

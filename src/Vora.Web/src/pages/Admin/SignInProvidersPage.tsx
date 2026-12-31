@@ -17,6 +17,7 @@ import {
 } from '../../api/Auth/signInProvidersAdminService';
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
+import Button from '../../components/Client/Primitives/Button';
 
 type Editing = { provider: AuthProviderAdmin | null; preset: ProviderPreset | null };
 
@@ -30,7 +31,7 @@ function PresetGrid({ heading, presets, onChoose }: { heading: string; presets: 
                         key={preset.id}
                         type="button"
                         onClick={() => onChoose(preset)}
-                        className="vora-card cursor-pointer p-4 text-left transition-colors hover:border-[var(--vora-accent-500)]"
+                        className="vora-row-interactive vora-focus-fill vora-card cursor-pointer p-4 text-left"
                     >
                         <span className="block font-semibold text-[var(--vora-text-primary)]">{preset.label}</span>
                         <span className="mt-1 block text-sm text-[var(--vora-text-muted)]">{preset.description}</span>
@@ -161,9 +162,9 @@ export default function SignInProvidersPage() {
 
             <div className="mx-auto max-w-6xl space-y-8 p-8 max-md:p-4">
                 {loadError && (
-                    <div role="alert" className="rounded-[var(--vora-radius-md)] border border-[var(--vora-danger-500)] bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
+                    <div role="alert" className="rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
                         {loadError}
-                        <button type="button" onClick={() => void load()} className="vora-button-secondary ml-3 text-xs">Try again</button>
+                        <Button type="button" onClick={() => void load()} size="xs" className="ml-3">Try again</Button>
                     </div>
                 )}
 

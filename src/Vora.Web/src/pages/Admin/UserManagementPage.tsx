@@ -24,6 +24,7 @@ import ShowtimesLocationModal from '../../components/Admin/Users/ShowtimesLocati
 import SignUpCard from '../../components/Admin/Users/SignUpCard';
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
+import Button from '../../components/Client/Primitives/Button';
 
 type UsersTabKey = 'accounts' | 'templates' | 'sign-up';
 
@@ -253,7 +254,7 @@ export default function UserManagementPage() {
                 actions={
                     <>
                         <Link to={resolveAdminPath('/admin/sign-in-providers', serverId)} className="vora-button-secondary">Sign-in providers</Link>
-                        <button type="button" onClick={() => setAddingUser(true)} className="vora-button-primary">Add user</button>
+                        <Button type="button" onClick={() => setAddingUser(true)} variant="primary">Add user</Button>
                     </>
                 }
             />

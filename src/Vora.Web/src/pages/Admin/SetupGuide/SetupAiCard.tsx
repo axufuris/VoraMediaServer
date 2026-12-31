@@ -9,6 +9,8 @@ import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { StepValidationError, useStepSaver } from './setupSaver';
 import { CardHeading, FieldLabel, Hint, SetupCard, StatusMessage } from './SetupParts';
+import Button from '../../../components/Client/Primitives/Button';
+import { TextField } from '../../../components/Client/Primitives/Field';
 
 interface SetupAiCardProps {
     plugin?: PluginVM;
@@ -74,7 +76,7 @@ export default function SetupAiCard({ plugin, serverId, onChanged, children }: S
             {!form.loading && !form.loadError && !showForm && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <StatusMessage tone="ok">{form.result?.success ? form.result.message : `AI is set up and using ${where}.`}</StatusMessage>
-                    <button type="button" onClick={() => setEditing(true)} className="vora-button-secondary !px-3 !py-1.5 text-xs">Change</button>
+                    <Button type="button" onClick={() => setEditing(true)} size="xs">Change</Button>
                 </div>
             )}
             {!form.loading && !form.loadError && showForm && (
@@ -82,13 +84,12 @@ export default function SetupAiCard({ plugin, serverId, onChanged, children }: S
                     <AiConnectionFields form={form} idPrefix="setup-ai" />
                     <div className="min-w-0 sm:max-w-xs">
                         <FieldLabel htmlFor="setup-ai-monthly-limit">Monthly token limit</FieldLabel>
-                        <input
+                        <TextField
                             id="setup-ai-monthly-limit"
                             type="number"
                             min={0}
                             value={values[AI_KEYS.monthlyTokenLimit] ?? ''}
                             onChange={e => form.set(AI_KEYS.monthlyTokenLimit, e.target.value)}
-                            className="vora-input"
                         />
                         <Hint>Across every AI feature, per calendar month. 0 means no limit.</Hint>
                     </div>
@@ -97,10 +98,10 @@ export default function SetupAiCard({ plugin, serverId, onChanged, children }: S
                             {form.result && <StatusMessage tone={form.result.success ? 'ok' : 'error'}>{form.result.message}</StatusMessage>}
                         </div>
                         <div className="flex items-center gap-2">
-                            {editing && <button type="button" onClick={() => { setEditing(false); form.reset(); }} className="vora-button-secondary !px-3 !py-1.5 text-xs">Cancel</button>}
-                            <button type="button" onClick={saveAndTest} disabled={form.busy} className="vora-button-primary !px-3 !py-1.5 text-xs">
+                            {editing && <Button type="button" onClick={() => { setEditing(false); form.reset(); }} size="xs">Cancel</Button>}
+                            <Button type="button" onClick={saveAndTest} disabled={form.busy} variant="primary" size="xs">
                                 {form.busy ? 'Checking…' : 'Save & test'}
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </div>

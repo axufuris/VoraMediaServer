@@ -12,9 +12,10 @@ import { FieldLabel, Hint } from '../../../pages/Admin/SetupGuide/SetupParts';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../Common/Modal';
 import ConnectionSwitch from '../ExternalConnections/ConnectionSwitch';
 import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
-import { FOCUS_FILL, FOCUS_FILL_PRIMARY } from '../ExternalConnections/libraryUpdates';
 import OptionRow from './OptionRow';
 import { groupEvents, isWebAddress } from './integrations';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
 
 interface OutgoingWebhookModalProps {
     webhook: OutgoingWebhook | null;
@@ -28,8 +29,6 @@ interface OutgoingWebhookModalProps {
 }
 
 const CARD = 'flex flex-col max-h-[90vh] max-md:max-h-[calc(100dvh-2rem)]';
-const SMALL_BUTTON = `vora-button-secondary cursor-pointer text-xs disabled:opacity-50 ${FOCUS_FILL}`;
-
 const FORMAT_HINTS: Record<OutgoingWebhookFormat, string> = {
     Json: 'Vora posts the event as JSON, signed with the webhook secret. For Home Assistant, n8n, Node-RED or your own script.',
     Discord: 'Vora posts a Discord message. Paste the address of a Discord channel webhook; the secret is not used.'
@@ -150,18 +149,18 @@ export default function OutgoingWebhookModal({ webhook, events, serverId, onCrea
                 subtitle={editing ? webhook.name : undefined}
                 onClose={onClose}
                 surface="light"
-                closeClassName={`rounded-md px-2 ${FOCUS_FILL}`}
+                closeClassName={`rounded-md px-2 vora-focus-fill`}
             />
             <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
                 <ModalBody className="min-h-0 space-y-5 max-md:p-4">
                     <div>
                         <FieldLabel htmlFor="outgoing-name">Name <span aria-hidden="true">*</span></FieldLabel>
-                        <input id="outgoing-name" type="text" value={name} onChange={e => setName(e.target.value)} aria-required="true" placeholder="Discord #media" className="vora-input w-full" />
+                        <TextField id="outgoing-name" type="text" value={name} onChange={e => setName(e.target.value)} aria-required="true" placeholder="Discord #media" />
                     </div>
 
                     <div>
                         <FieldLabel htmlFor="outgoing-url">Address <span aria-hidden="true">*</span></FieldLabel>
-                        <input
+                        <TextField
                             id="outgoing-url"
                             type="url"
                             value={url}
@@ -170,17 +169,17 @@ export default function OutgoingWebhookModal({ webhook, events, serverId, onCrea
                             aria-invalid={url.trim().length > 0 && !urlOk}
                             spellCheck={false}
                             placeholder="https://example.com/hooks/vora"
-                            className="vora-input w-full font-mono text-xs"
+                            className="font-mono text-xs"
                         />
                         {url.trim().length > 0 && !urlOk && <Hint>Enter a full http:// or https:// address.</Hint>}
                     </div>
 
                     <div>
                         <FieldLabel htmlFor="outgoing-format">Format</FieldLabel>
-                        <select id="outgoing-format" value={format} onChange={e => setFormat(e.target.value === 'Discord' ? 'Discord' : 'Json')} className="vora-input w-full cursor-pointer">
+                        <SelectField id="outgoing-format" value={format} onChange={e => setFormat(e.target.value === 'Discord' ? 'Discord' : 'Json')}>
                             <option value="Json">JSON (signed)</option>
                             <option value="Discord">Discord message</option>
-                        </select>
+                        </SelectField>
                         <Hint>{FORMAT_HINTS[format]}</Hint>
                     </div>
 
@@ -194,14 +193,14 @@ export default function OutgoingWebhookModal({ webhook, events, serverId, onCrea
                                 <fieldset key={group.group} aria-label={group.group} className="space-y-2">
                                     <div className="flex items-center justify-between gap-3">
                                         <span className="text-sm font-semibold text-[var(--vora-text-primary)]">{group.group}</span>
-                                        <button
+                                        <Button
                                             type="button"
                                             onClick={() => toggleGroup(group.events, !all)}
                                             aria-label={`${all ? 'Clear' : 'Select all'} ${group.group}`}
-                                            className={SMALL_BUTTON}
+                                            size="xs"
                                         >
                                             {all ? 'Clear' : 'Select all'}
-                                        </button>
+                                        </Button>
                                     </div>
                                     <div className="grid grid-cols-2 gap-2 max-md:grid-cols-1">
                                         {group.events.map(event => (
@@ -222,14 +221,14 @@ export default function OutgoingWebhookModal({ webhook, events, serverId, onCrea
                     </div>
 
                     {editing && format === 'Json' && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3">
                             <div className="min-w-0 max-md:basis-full">
                                 <div className="text-sm font-semibold text-[var(--vora-text-primary)]">Signing secret</div>
                                 <div className="text-xs text-[var(--vora-text-muted)]">Shown once when it is made. A new one replaces it at once.</div>
                             </div>
-                            <button type="button" onClick={regenerate} disabled={busy} className={SMALL_BUTTON}>
+                            <Button type="button" onClick={regenerate} disabled={busy} size="xs">
                                 {regenerating ? 'Making…' : 'New secret'}
-                            </button>
+                            </Button>
                         </div>
                     )}
 
@@ -237,15 +236,15 @@ export default function OutgoingWebhookModal({ webhook, events, serverId, onCrea
                 </ModalBody>
                 <ModalFooter className="flex flex-wrap items-center justify-between gap-3 max-md:p-4">
                     {editing ? (
-                        <button type="button" onClick={remove} disabled={busy} className={`vora-button-secondary cursor-pointer text-[var(--vora-danger-text)] disabled:opacity-50 ${FOCUS_FILL}`}>
+                        <Button type="button" onClick={remove} disabled={busy} variant="danger-soft">
                             {deleting ? 'Deleting…' : 'Delete webhook'}
-                        </button>
+                        </Button>
                     ) : <span />}
                     <div className="flex items-center gap-2">
-                        <button type="button" onClick={onClose} className={`vora-button-secondary cursor-pointer ${FOCUS_FILL}`}>Cancel</button>
-                        <button type="submit" disabled={!valid || busy} className={`vora-button-primary cursor-pointer disabled:opacity-50 ${FOCUS_FILL_PRIMARY}`}>
+                        <Button type="button" onClick={onClose}>Cancel</Button>
+                        <Button type="submit" disabled={!valid || busy} variant="primary">
                             {saving ? 'Saving…' : 'Save'}
-                        </button>
+                        </Button>
                     </div>
                 </ModalFooter>
             </form>

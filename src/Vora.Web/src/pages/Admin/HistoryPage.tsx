@@ -8,6 +8,10 @@ import { formatTime, parseServerDate } from '../../utils/serverTime';
 import { episodeCode as seasonEpisodeCode } from '../../utils/seasonLabel';
 import { DynamicRangePill } from '../../components/Media/DynamicRangePill';
 import { effectiveDynamicRange } from '../../utils/dynamicRange';
+import Button from '../../components/Client/Primitives/Button';
+import IconButton from '../../components/Client/Primitives/IconButton';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+import Segmented from '../../components/Admin/Primitives/Segmented';
 
 interface DecisionLogEntry {
     Reason?: string;
@@ -101,6 +105,12 @@ function CompletionIcon({ percent }: { percent: number }) {
     }
     return <div className="w-3.5 h-3.5 rounded-full border-2 border-[var(--vora-border-strong)] mx-auto" title="Barely watched" />;
 }
+
+const STREAM_KINDS = [
+    { value: 'directPlay', label: 'Direct Play' },
+    { value: 'directStream', label: 'Direct Stream' },
+    { value: 'transcode', label: 'Transcode' },
+] as const;
 
 export default function HistoryPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -319,20 +329,20 @@ export default function HistoryPage() {
                 title="Watch History"
                 description="Every playback session, with transcoding decisions and quality details."
                 actions={
-                    <button type="button" onClick={() => setRefreshTrigger(prev => prev + 1)} className="vora-button-secondary flex items-center gap-2">
+                    <Button type="button" onClick={() => setRefreshTrigger(prev => prev + 1)}>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                         Refresh
-                    </button>
+                    </Button>
                 }
             />
 
             <div className="p-8 max-md:p-4 space-y-4">
                 <div className="vora-card p-4 flex flex-wrap items-center gap-3">
-                    <select
+                    <SelectField
                         aria-label="Profile"
                         value={selectedProfileId}
                         onChange={(e) => { setSelectedProfileId(e.target.value); setPage(1); }}
-                        className="vora-input !w-auto"
+                        className="w-auto"
                     >
                         <option value="">All profiles</option>
                         {accounts.filter(account => account.profiles.length > 0).map(account => (
@@ -340,53 +350,29 @@ export default function HistoryPage() {
                                 {account.profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
                             </optgroup>
                         ))}
-                    </select>
+                    </SelectField>
 
-                    <div className="flex border border-[var(--vora-border-strong)] rounded-[var(--vora-radius-md)] overflow-hidden">
-                        {libraries.map(lib => {
-                            const isActive = activeLibraryIds.has(lib.id);
-                            return (
-                                <button
-                                    key={lib.id}
-                                    type="button"
-                                    aria-pressed={isActive}
-                                    onClick={() => toggleLibrary(lib.id)}
-                                    className={`px-3 py-1.5 text-xs font-semibold border-r last:border-r-0 border-[var(--vora-border-strong)] transition-colors cursor-pointer ${isActive ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]'}`}
-                                >
-                                    {lib.name}
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <Segmented
+                        label="Libraries"
+                        value={[...activeLibraryIds]}
+                        onSelect={toggleLibrary}
+                        options={libraries.map(lib => ({ value: lib.id, label: lib.name }))}
+                    />
 
-                    <div className="flex border border-[var(--vora-border-strong)] rounded-[var(--vora-radius-md)] overflow-hidden">
-                        <button
-                            type="button"
-                            aria-pressed={streamFilters.directPlay}
-                            onClick={() => toggleStream('directPlay')}
-                            className={`px-3 py-1.5 text-xs font-semibold border-r border-[var(--vora-border-strong)] transition-colors cursor-pointer ${streamFilters.directPlay ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]'}`}
-                        >Direct Play</button>
-                        <button
-                            type="button"
-                            aria-pressed={streamFilters.directStream}
-                            onClick={() => toggleStream('directStream')}
-                            className={`px-3 py-1.5 text-xs font-semibold border-r border-[var(--vora-border-strong)] transition-colors cursor-pointer ${streamFilters.directStream ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]'}`}
-                        >Direct Stream</button>
-                        <button
-                            type="button"
-                            aria-pressed={streamFilters.transcode}
-                            onClick={() => toggleStream('transcode')}
-                            className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${streamFilters.transcode ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]'}`}
-                        >Transcode</button>
-                    </div>
+                    <Segmented
+                        label="How it played"
+                        value={STREAM_KINDS.filter(kind => streamFilters[kind.value]).map(kind => kind.value)}
+                        onSelect={toggleStream}
+                        options={STREAM_KINDS}
+                    />
 
                     <div className="ml-auto flex items-center gap-2">
-                        <input
+                        <TextField
                             type="text"
                             value={search}
                             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                             placeholder="Search…"
-                            className="vora-input !w-64"
+                            className="w-64"
                         />
                     </div>
                 </div>
@@ -394,11 +380,11 @@ export default function HistoryPage() {
                 <div className="flex justify-between items-center text-xs text-[var(--vora-text-muted)]">
                     <div className="flex items-center gap-2">
                         <span>Show</span>
-                        <select aria-label="Entries per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="vora-input !w-auto !py-1">
+                        <SelectField aria-label="Entries per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} fieldSize="sm" className="w-auto">
                             <option value={25}>25</option>
                             <option value={50}>50</option>
                             <option value={100}>100</option>
-                        </select>
+                        </SelectField>
                         <span>entries per page</span>
                     </div>
                 </div>
@@ -434,13 +420,13 @@ export default function HistoryPage() {
                                                 <td className="px-4 py-2.5">
                                                     <div className="flex items-center gap-2">
                                                         {row.isGrouped ? (
-                                                            <button
+                                                            <IconButton
                                                                 type="button"
                                                                 onClick={() => toggleRow(row.id)}
-                                                                className="w-4 h-4 flex items-center justify-center bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-border-strong)] rounded-sm text-[var(--vora-text-primary)] font-bold text-xs cursor-pointer"
+                                                                shape="square" className="h-6 w-6"
                                                             >
                                                                 {expandedRows.has(row.id) ? '−' : '+'}
-                                                            </button>
+                                                            </IconButton>
                                                         ) : <span className="w-4 inline-block" />}
                                                         <div className="flex flex-col">
                                                             <span className="text-[var(--vora-text-primary)] tabular-nums">{formatLocalDate(row.date)}</span>
@@ -520,23 +506,23 @@ export default function HistoryPage() {
                 <nav aria-label="Watch history pages" className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--vora-text-muted)]">
                     <span className="tabular-nums">{total === 0 ? 'No sessions' : `Showing ${firstShown}–${lastShown} of ${total}`}</span>
                     <div className="flex items-center gap-2">
-                        <button
+                        <Button
                             type="button"
                             onClick={() => setPage(p => Math.max(1, p - 1))}
                             disabled={page <= 1 || loading}
-                            className="vora-button-secondary text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                            size="xs"
                         >
                             Previous
-                        </button>
+                        </Button>
                         <span className="tabular-nums">Page {Math.min(page, pageCount)} of {pageCount}</span>
-                        <button
+                        <Button
                             type="button"
                             onClick={() => setPage(p => Math.min(pageCount, p + 1))}
                             disabled={page >= pageCount || loading}
-                            className="vora-button-secondary text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                            size="xs"
                         >
                             Next
-                        </button>
+                        </Button>
                     </div>
                 </nav>
             </div>

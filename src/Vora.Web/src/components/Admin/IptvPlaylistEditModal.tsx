@@ -9,6 +9,9 @@ import { draftFromPlaylist, missingSourceField, sourceRequestFields, type IptvSo
 import FieldLabel from './Primitives/FieldLabel';
 import { IPTV_INFO } from './Iptv/iptvFieldInfo';
 import InfoTip from './Primitives/InfoTip';
+import Button from '../Client/Primitives/Button';
+import { SelectField, TextField } from '../Client/Primitives/Field';
+import Checkbox from './Primitives/Checkbox';
 
 interface Props {
     isOpen: boolean;
@@ -20,12 +23,10 @@ interface Props {
 
 function CheckboxCard({ checked, onChange, label, hint }: { checked: boolean, onChange: (v: boolean) => void, label: string, hint: string }) {
     return (
-        <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] select-none">
-            <input
-                type="checkbox"
+        <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] select-none">
+            <Checkbox
                 checked={checked}
                 onChange={e => onChange(e.target.checked)}
-                className="w-4 h-4 cursor-pointer accent-[var(--vora-accent-500)]"
             />
             <div className="flex flex-col">
                 <span className="text-sm font-semibold text-[var(--vora-text-primary)]">{label}</span>
@@ -110,11 +111,10 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
             <div className="space-y-4">
                 <div>
                     <FieldLabel info={IPTV_INFO.playlistName}>Playlist name</FieldLabel>
-                    <input
+                    <TextField
                         type="text"
                         value={name}
                         onChange={e => setName(e.target.value)}
-                        className="vora-input"
                         placeholder="e.g. US — IPTV Org"
                     />
                 </div>
@@ -140,7 +140,7 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
                         hint="Uncheck if streams block browsers with CORS."
                     />
 
-                    <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
+                    <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
                         <div className="flex flex-col min-w-0">
                             <span className="flex items-center gap-1.5">
                                 <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Max concurrent streams</span>
@@ -148,12 +148,12 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
                             </span>
                             <span className="text-xs text-[var(--vora-text-muted)]">0 = unlimited, or the account's own limit.</span>
                         </div>
-                        <input
+                        <TextField
                             type="number"
                             min={0}
                             value={maxConcurrentStreams}
                             onChange={e => setMaxConcurrentStreams(parseInt(e.target.value) || 0)}
-                            className="vora-input w-20 text-center font-semibold"
+                            className="w-20 text-center font-semibold"
                         />
                     </div>
                 </div>
@@ -175,44 +175,42 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
                 {isRadio && (
                     <div>
                         <FieldLabel>Country</FieldLabel>
-                        <select
+                        <SelectField
                             value={countryFilter}
                             onChange={e => setCountryFilter(e.target.value)}
-                            className="vora-input"
                         >
                             <option value="">All countries</option>
                             {COUNTRY_OPTIONS.map(c => (
                                 <option key={c.code} value={c.code}>{c.name} ({c.code})</option>
                             ))}
-                        </select>
+                        </SelectField>
                         <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">When set, clients only see this playlist's stations from that country.</p>
                     </div>
                 )}
 
                 {error && (
-                    <div className="text-sm text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-danger-500)]/20">
+                    <div className="text-sm text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] p-3 rounded-md border border-[var(--vora-danger-500)]/20">
                         {error}
                     </div>
                 )}
             </div>
 
             <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-[var(--vora-border-subtle)]">
-                <button
+                <Button
                     type="button"
                     onClick={onClose}
                     disabled={isSaving}
-                    className="vora-button-secondary disabled:opacity-50"
                 >
                     Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving || !name.trim() || missingSource !== null}
-                    className="vora-button-primary disabled:opacity-50"
+                    variant="primary"
                 >
                     {isSaving ? 'Saving…' : 'Save changes'}
-                </button>
+                </Button>
             </div>
         </Modal>
     );

@@ -115,7 +115,7 @@ export default function InfoTip({ label, children }: InfoTipProps) {
                 onFocus={focus}
                 onBlur={close}
                 onClick={() => state === 'pinned' ? close() : open('pinned')}
-                className={`relative -my-1 inline-grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-full transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--vora-accent-text)] focus-visible:bg-[var(--vora-accent-500)]! focus-visible:text-[var(--vora-accent-contrast)]! focus-visible:outline-none! ${isOpen ? 'text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-muted)]'}`}
+                className={`vora-focus-fill relative -my-1 inline-grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-full transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--vora-accent-text)] ${isOpen ? 'text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-muted)]'}`}
             >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" />
@@ -132,7 +132,7 @@ export default function InfoTip({ label, children }: InfoTipProps) {
                     onPointerLeave={leave}
                     onMouseDown={e => e.preventDefault()}
                     onClick={e => e.stopPropagation()}
-                    className="fixed z-[220] max-h-[60vh] overflow-y-auto whitespace-pre-line rounded-[var(--vora-radius-md)] border border-[var(--vora-border-strong)] bg-[var(--vora-bg-raised)] px-3.5 py-3 text-left text-[13px] font-normal normal-case leading-relaxed tracking-normal text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-overlay)]"
+                    className="fixed z-[220] max-h-[60vh] overflow-y-auto whitespace-pre-line rounded-md border border-[var(--vora-border-strong)] bg-[var(--vora-bg-raised)] px-3.5 py-3 text-left text-[13px] font-normal normal-case leading-relaxed tracking-normal text-[var(--vora-text-primary)] shadow-[var(--vora-shadow-overlay)]"
                 >
                     {children}
                 </div>,

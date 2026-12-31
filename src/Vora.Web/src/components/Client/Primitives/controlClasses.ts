@@ -1,4 +1,4 @@
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'link';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 export type ChipSize = 'sm' | 'md' | 'lg' | 'icon' | 'tile';
 export type IconButtonShape = 'round' | 'square';

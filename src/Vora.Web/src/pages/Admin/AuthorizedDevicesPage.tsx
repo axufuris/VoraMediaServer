@@ -18,6 +18,9 @@ import {
     userChoices,
     type DeviceFilters,
 } from '../../components/Admin/Devices/deviceList';
+import Button from '../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+import Segmented from '../../components/Admin/Primitives/Segmented';
 
 const GROUPED_KEY = 'admin_devices_grouped';
 
@@ -36,11 +39,6 @@ function rememberGrouped(grouped: boolean) {
         // The choice just is not remembered.
     }
 }
-
-const SEGMENT = 'px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer';
-const segmentTone = (active: boolean) => active
-    ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]'
-    : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]';
 
 export default function AuthorizedDevicesPage() {
     const dialog = useDialog();
@@ -147,10 +145,10 @@ export default function AuthorizedDevicesPage() {
                 title="Authorized Devices"
                 description="Monitor and manage every client that's connected to this server."
                 actions={
-                    <button type="button" onClick={() => loadData()} className="vora-button-secondary flex items-center gap-2">
+                    <Button type="button" onClick={() => loadData()}>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                         Refresh
-                    </button>
+                    </Button>
                 }
             />
 
@@ -170,33 +168,33 @@ export default function AuthorizedDevicesPage() {
                         <div className="flex flex-wrap items-end gap-3">
                             <div className="min-w-[14rem] flex-1 max-w-sm">
                                 <label htmlFor="device-search" className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Device</label>
-                                <input
+                                <TextField
                                     id="device-search"
                                     type="search"
                                     value={filters.query}
                                     onChange={event => setFilters(current => ({ ...current, query: event.target.value }))}
                                     placeholder="Nickname, name, client, address…"
-                                    className="vora-input"
                                 />
                             </div>
                             <div className="min-w-[12rem]">
                                 <label htmlFor="device-user" className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Last user</label>
-                                <select
+                                <SelectField
                                     id="device-user"
                                     value={filters.userKey}
                                     onChange={event => setFilters(current => ({ ...current, userKey: event.target.value }))}
-                                    className="vora-input cursor-pointer"
                                 >
                                     <option value={ALL_USERS}>Everyone ({devices.length})</option>
                                     {choices.map(choice => <option key={choice.key} value={choice.key}>{choice.label} ({choice.count})</option>)}
-                                </select>
+                                </SelectField>
                             </div>
-                            <div role="group" aria-label="Layout" className="flex overflow-hidden rounded-[var(--vora-radius-md)] border border-[var(--vora-border-strong)]">
-                                <button type="button" aria-pressed={!grouped} onClick={() => chooseGrouping(false)} className={`${SEGMENT} border-r border-[var(--vora-border-strong)] ${segmentTone(!grouped)}`}>All devices</button>
-                                <button type="button" aria-pressed={grouped} onClick={() => chooseGrouping(true)} className={`${SEGMENT} ${segmentTone(grouped)}`}>By user</button>
-                            </div>
+                            <Segmented
+                                label="Layout"
+                                value={grouped ? 'user' : 'all'}
+                                onSelect={value => chooseGrouping(value === 'user')}
+                                options={[{ value: 'all', label: 'All devices' }, { value: 'user', label: 'By user' }]}
+                            />
                             {filtered && (
-                                <button type="button" onClick={() => setFilters(NO_FILTERS)} className="vora-button-secondary text-xs">Clear filters</button>
+                                <Button type="button" onClick={() => setFilters(NO_FILTERS)} size="xs">Clear filters</Button>
                             )}
                         </div>
 
@@ -221,7 +219,7 @@ export default function AuthorizedDevicesPage() {
                                                 type="button"
                                                 onClick={() => toggleGroup(group.key)}
                                                 aria-expanded={!isCollapsed}
-                                                className="flex w-full cursor-pointer items-center gap-3 px-5 py-3 text-left"
+                                                className="vora-row-interactive vora-focus-fill flex w-full cursor-pointer items-center gap-3 px-5 py-3 text-left"
                                             >
                                                 <svg className={`h-4 w-4 shrink-0 text-[var(--vora-text-muted)] transition-transform ${isCollapsed ? '' : 'rotate-90'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
                                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--vora-bg-sunken)] text-xs font-bold text-[var(--vora-text-secondary)]" aria-hidden="true">{group.label.charAt(0).toUpperCase()}</span>

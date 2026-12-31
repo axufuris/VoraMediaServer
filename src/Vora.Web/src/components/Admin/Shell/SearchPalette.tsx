@@ -111,7 +111,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
 
     return (
         <div
-            className="fixed inset-0 z-[300] flex items-start justify-center pt-[15vh] bg-[var(--vora-bg-overlay)] backdrop-blur-sm p-4"
+            className="vora-scrim fixed inset-0 z-[300] flex items-start justify-center pt-[15vh] backdrop-blur-sm p-4"
             onClick={onClose}
         >
             <div
@@ -119,7 +119,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
                 role="dialog"
                 aria-modal="true"
                 aria-label="Jump to an admin page"
-                className="vora-card shadow-[var(--vora-shadow-overlay)] w-full max-w-xl overflow-hidden"
+                className="vora-panel rounded-[var(--vora-shape-dialog)] bg-[var(--vora-bg-surface)] shadow-[var(--vora-shadow-overlay)] w-full max-w-xl overflow-hidden"
                 onClick={e => e.stopPropagation()}
             >
                 <div className="relative border-b border-[var(--vora-border-subtle)]">
@@ -151,7 +151,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
                                     type="button"
                                     onClick={() => navigateToEntry(entry)}
                                     onMouseEnter={() => setSelectedIndex(index)}
-                                    className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${isSelected ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-primary)]'}`}
+                                    className={`vora-focus-fill w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${isSelected ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]' : 'text-[var(--vora-text-primary)]'}`}
                                 >
                                     <svg className="w-4 h-4 shrink-0 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">{Icons[entry.icon]}</svg>
                                     <span className="text-sm font-semibold truncate flex-1">{entry.label}</span>

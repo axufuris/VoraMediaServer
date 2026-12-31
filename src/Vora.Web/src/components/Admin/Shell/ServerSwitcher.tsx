@@ -38,7 +38,7 @@ export default function ServerSwitcher() {
             <button
                 type="button"
                 onClick={() => setOpen(o => !o)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-[var(--vora-radius-md)] hover:bg-[var(--vora-bg-sunken)] transition-colors cursor-pointer text-sm font-semibold text-[var(--vora-text-primary)] max-md:px-2"
+                className="vora-row-interactive vora-focus-fill flex items-center gap-2 px-3 py-1.5 rounded-[var(--vora-shape-button)] cursor-pointer text-sm font-semibold text-[var(--vora-text-primary)] max-md:px-2"
                 title="Switch server"
             >
                 <span className="w-6 h-6 rounded-md bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)] flex items-center justify-center text-xs font-bold uppercase">
@@ -61,7 +61,7 @@ export default function ServerSwitcher() {
                                 key={s.id}
                                 type="button"
                                 onClick={() => switchTo(s)}
-                                className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-[var(--vora-radius-md)] transition-colors cursor-pointer ${isActive ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]' : 'hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)]'}`}
+                                className={`vora-row-interactive vora-focus-fill w-full text-left flex items-center gap-3 px-3 py-2 rounded-[var(--vora-shape-button)] cursor-pointer ${isActive ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]' : 'hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)]'}`}
                             >
                                 <span className="w-7 h-7 rounded-md bg-[var(--vora-bg-sunken)] flex items-center justify-center text-xs font-bold uppercase shrink-0">
                                     {s.name.charAt(0)}

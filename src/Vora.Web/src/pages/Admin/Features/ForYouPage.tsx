@@ -7,6 +7,9 @@ import AiPlaylistsSettings from '../../../components/Admin/Features/AiPlaylistsS
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import { useDialog } from '../../../dialogs';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
+import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{children}</p>;
@@ -85,22 +88,20 @@ export default function ForYouPage() {
                             <form onSubmit={handleSave} className="space-y-6">
                                 <section className="vora-card p-6">
                                     <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4 flex items-center gap-2">
-                                        <input
-                                            type="checkbox"
+                                        <Checkbox
                                             checked={serverSettings.enableDailyMixes}
                                             onChange={e => setServerSettings({ ...serverSettings, enableDailyMixes: e.target.checked })}
-                                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                         />
                                         Daily Mixes
                                     </h3>
                                     <div className={`pl-6 space-y-4 ${!serverSettings.enableDailyMixes ? 'opacity-50' : ''}`}>
                                         <div>
                                             <FieldLabel>Refresh schedule</FieldLabel>
-                                            <select
+                                            <SelectField
                                                 value={serverSettings.dailyMixSchedule}
                                                 onChange={e => setServerSettings({ ...serverSettings, dailyMixSchedule: e.target.value })}
                                                 disabled={!serverSettings.enableDailyMixes}
-                                                className="vora-input max-w-md cursor-pointer"
+                                                className="max-w-md"
                                             >
                                                 <option value="Daily3am">Every night at 3 AM</option>
                                                 <option value="DailyMidnight">Every night at midnight</option>
@@ -109,69 +110,65 @@ export default function ForYouPage() {
                                                 <option value="Every6Hours">Every 6 hours</option>
                                                 <option value="WeeklySunday3am">Weekly (Sunday 3 AM)</option>
                                                 <option value="ManualOnly">Manual only (no schedule)</option>
-                                            </select>
+                                            </SelectField>
                                             <FieldHint>When the background worker regenerates each profile's daily mixes. Use the button below to force a run.</FieldHint>
                                         </div>
                                         <div className="grid grid-cols-2 gap-4 max-w-md">
                                             <div>
                                                 <FieldLabel info="The most daily mixes each profile gets. Someone who listens to only a few kinds of music may get fewer.">Mixes per profile</FieldLabel>
-                                                <input
+                                                <TextField
                                                     type="number"
                                                     min={1}
                                                     max={12}
                                                     value={serverSettings.dailyMixCount}
                                                     onChange={e => setServerSettings({ ...serverSettings, dailyMixCount: parseInt(e.target.value, 10) || 6 })}
                                                     disabled={!serverSettings.enableDailyMixes}
-                                                    className="vora-input"
                                                 />
                                             </div>
                                             <div>
                                                 <FieldLabel info="How many songs Vora puts in each mix. A small library may not fill a large number.">Tracks per mix</FieldLabel>
-                                                <input
+                                                <TextField
                                                     type="number"
                                                     min={10}
                                                     max={200}
                                                     value={serverSettings.dailyMixSize}
                                                     onChange={e => setServerSettings({ ...serverSettings, dailyMixSize: parseInt(e.target.value, 10) || 50 })}
                                                     disabled={!serverSettings.enableDailyMixes}
-                                                    className="vora-input"
                                                 />
                                             </div>
                                             <div>
                                                 <FieldLabel>Drift % per refresh</FieldLabel>
-                                                <input
+                                                <TextField
                                                     type="number"
                                                     min={0}
                                                     max={100}
                                                     value={serverSettings.dailyMixDriftPercent}
                                                     onChange={e => setServerSettings({ ...serverSettings, dailyMixDriftPercent: parseInt(e.target.value, 10) || 20 })}
                                                     disabled={!serverSettings.enableDailyMixes}
-                                                    className="vora-input"
                                                 />
                                                 <FieldHint>% of each mix replaced on every refresh.</FieldHint>
                                             </div>
                                             <div>
                                                 <FieldLabel>Min plays to enable</FieldLabel>
-                                                <input
+                                                <TextField
                                                     type="number"
                                                     min={0}
                                                     value={serverSettings.dailyMixMinPlays}
                                                     onChange={e => setServerSettings({ ...serverSettings, dailyMixMinPlays: parseInt(e.target.value, 10) || 50 })}
                                                     disabled={!serverSettings.enableDailyMixes}
-                                                    className="vora-input"
                                                 />
                                                 <FieldHint>Total weighted plays required before mixes generate.</FieldHint>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-3 pt-1">
-                                            <button
+                                            <Button
                                                 type="button"
                                                 onClick={regenerateNow}
                                                 disabled={!serverSettings.enableDailyMixes}
-                                                className="vora-button-secondary text-xs"
+                                                size="xs"
                                             >
                                                 Regenerate now
-                                            </button>
+                                            </Button>
                                             {serverSettings.dailyMixLastRefreshedAt && (
                                                 <span className="text-xs text-[var(--vora-text-muted)]">
                                                     Last refreshed: {new Date(serverSettings.dailyMixLastRefreshedAt).toLocaleString()}
@@ -183,11 +180,9 @@ export default function ForYouPage() {
 
                                 <section className="vora-card p-6">
                                     <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-2 flex items-center gap-2">
-                                        <input
-                                            type="checkbox"
+                                        <Checkbox
                                             checked={serverSettings.enableWeeklyMixes}
                                             onChange={e => setServerSettings({ ...serverSettings, enableWeeklyMixes: e.target.checked })}
-                                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                         />
                                         Weekly Mixes
                                     </h3>
@@ -203,9 +198,9 @@ export default function ForYouPage() {
 
                                 <AiPlaylistsSettings serverSettings={serverSettings} savedSettings={savedSettings ?? serverSettings} onChange={setServerSettings} serverId={serverId} />
 
-                                <button type="submit" disabled={isSaving} className="vora-button-primary">
+                                <Button type="submit" disabled={isSaving} variant="primary">
                                     {isSaving ? 'Saving…' : 'Save recommendation settings'}
-                                </button>
+                                </Button>
                             </form>
                         )}
                     </section>

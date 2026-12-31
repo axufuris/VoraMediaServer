@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Modal, ModalHeader } from '../../Common/Modal';
 import { profileService, type ClearedViewingHistoryVM, type UserProfileVM, type ViewingHistoryVM } from '../../../api/Users/profileService';
 import { resolveReason } from '../../../utils/apiError';
+import Button from '../../Client/Primitives/Button';
+import Checkbox from '../Primitives/Checkbox';
 
 interface ClearViewingHistoryModalProps {
     profile: UserProfileVM;
@@ -65,7 +67,7 @@ export default function ClearViewingHistoryModal({ profile, serverId, onClose }:
                     <p role="status" className="text-sm text-[var(--vora-text-primary)]">{cleared}</p>
                     <p className="text-xs text-[var(--vora-text-muted)]">They can import their own history again with Import from Plex, at the bottom of Account settings in the profile menu. A Plex Home user's history, such as a child's, is imported from the account's main profile.</p>
                     <div className="flex justify-end">
-                        <button type="button" onClick={onClose} className="vora-button-primary">Done</button>
+                        <Button type="button" onClick={onClose} variant="primary">Done</Button>
                     </div>
                 </div>
             ) : (
@@ -77,17 +79,17 @@ export default function ClearViewingHistoryModal({ profile, serverId, onClose }:
                     {history === null && !error ? (
                         <div className="vora-skeleton h-24" />
                     ) : history && (
-                        <fieldset className="space-y-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4">
+                        <fieldset className="space-y-3 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4">
                             <legend className="sr-only">What to clear</legend>
                             <label className="flex items-start gap-3 cursor-pointer">
-                                <input type="checkbox" checked={watchHistory} onChange={e => setWatchHistory(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer" />
+                                <Checkbox checked={watchHistory} onChange={e => setWatchHistory(e.target.checked)} className="mt-0.5" />
                                 <span className="flex flex-col">
                                     <span className="text-sm text-[var(--vora-text-primary)]">Watch history</span>
                                     <span className="text-xs text-[var(--vora-text-muted)]">{watchSummary(history)}. Clears played marks, resume points and Continue Watching.</span>
                                 </span>
                             </label>
                             <label className="flex items-start gap-3 cursor-pointer">
-                                <input type="checkbox" checked={ratings} onChange={e => setRatings(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer" />
+                                <Checkbox checked={ratings} onChange={e => setRatings(e.target.checked)} className="mt-0.5" />
                                 <span className="flex flex-col">
                                     <span className="text-sm text-[var(--vora-text-primary)]">Ratings</span>
                                     <span className="text-xs text-[var(--vora-text-muted)]">{history.ratingCount === 0 ? 'Nothing rated yet' : counted(history.ratingCount, 'rating', 'ratings')}.</span>
@@ -100,15 +102,15 @@ export default function ClearViewingHistoryModal({ profile, serverId, onClose }:
                     {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
 
                     <div className="flex justify-end gap-2 pt-2">
-                        <button type="button" onClick={onClose} disabled={clearing} className="vora-button-secondary">Cancel</button>
-                        <button
+                        <Button type="button" onClick={onClose} disabled={clearing}>Cancel</Button>
+                        <Button
                             type="button"
                             onClick={handleClear}
                             disabled={!canClear || nothingToClear}
-                            className="rounded-[var(--vora-radius-md)] border border-transparent px-4 py-2 text-sm font-semibold bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] enabled:hover:bg-[var(--vora-danger-500)] enabled:hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            variant="danger-soft"
                         >
                             {clearing ? 'Clearing…' : 'Clear history'}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             )}

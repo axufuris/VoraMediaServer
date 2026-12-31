@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../Common/Modal';
 import { filesystemService, type FileSystemRoot, type FileSystemListing } from '../../../api/System/filesystemService';
 import { useDialog } from '../../../dialogs';
+import Button from '../../Client/Primitives/Button';
 
 interface FolderBrowserModalProps {
     isOpen: boolean;
@@ -145,7 +146,7 @@ export default function FolderBrowserModal({
                                         key={r.path}
                                         type="button"
                                         onClick={() => loadListing(r.path)}
-                                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-[var(--vora-radius-md)] bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-border-subtle)] border border-[var(--vora-border-subtle)] cursor-pointer transition-colors text-left"
+                                        className="vora-row-interactive vora-focus-fill w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] cursor-pointer transition-colors text-left"
                                     >
                                         <span className="flex items-center gap-2 min-w-0">
                                             <FolderIcon className="w-4 h-4 text-[var(--vora-accent-text)] shrink-0" />
@@ -160,44 +161,44 @@ export default function FolderBrowserModal({
                 ) : (
                     <>
                         <div className="flex items-center gap-1.5 text-xs flex-wrap">
-                            <button
+                            <Button
                                 type="button"
                                 onClick={() => { setListing(null); setSelectedPath(''); }}
-                                className="text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] font-semibold cursor-pointer"
+                                variant="link"
                             >
                                 Roots
-                            </button>
+                            </Button>
                             {breadcrumbs.map((c, i) => (
                                 <span key={c.path} className="flex items-center gap-1.5">
                                     <span className="text-[var(--vora-text-muted)]">/</span>
                                     {i === breadcrumbs.length - 1 ? (
                                         <span className="text-[var(--vora-text-primary)] font-semibold">{c.label}</span>
                                     ) : (
-                                        <button
+                                        <Button
                                             type="button"
                                             onClick={() => loadListing(c.path)}
-                                            className="text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] font-semibold cursor-pointer"
+                                            variant="link"
                                         >
                                             {c.label}
-                                        </button>
+                                        </Button>
                                     )}
                                 </span>
                             ))}
                         </div>
 
-                        <div className="font-mono text-[11px] text-[var(--vora-text-muted)] px-3 py-2 bg-[var(--vora-bg-sunken)] rounded-[var(--vora-radius-md)] break-all">
+                        <div className="font-mono text-[11px] text-[var(--vora-text-muted)] px-3 py-2 bg-[var(--vora-bg-sunken)] rounded-md break-all">
                             {listing.path}
                         </div>
 
                         {loadingListing ? (
                             <div className="vora-skeleton h-48" />
                         ) : (
-                            <div className="border border-[var(--vora-border-subtle)] rounded-[var(--vora-radius-md)] overflow-hidden">
+                            <div className="border border-[var(--vora-border-subtle)] rounded-md overflow-hidden">
                                 {listing.parentPath && (
                                     <button
                                         type="button"
                                         onClick={() => listing.parentPath && loadListing(listing.parentPath)}
-                                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)] border-b border-[var(--vora-border-subtle)] cursor-pointer transition-colors"
+                                        className="vora-row-interactive vora-focus-fill w-full flex items-center gap-2 px-3 py-2 text-sm text-[var(--vora-text-secondary)] border-b border-[var(--vora-border-subtle)] cursor-pointer transition-colors"
                                     >
                                         <UpIcon className="w-4 h-4" />
                                         <span>.. (parent folder)</span>
@@ -215,10 +216,10 @@ export default function FolderBrowserModal({
                                                 type="button"
                                                 onDoubleClick={() => folder.hasChildren && loadListing(folder.path)}
                                                 onClick={() => setSelectedPath(folder.path)}
-                                                className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm cursor-pointer transition-colors text-left border-b border-[var(--vora-border-subtle)] last:border-b-0 ${
+                                                className={`vora-row-interactive vora-focus-fill w-full flex items-center justify-between gap-2 px-3 py-2 text-sm cursor-pointer transition-colors text-left border-b border-[var(--vora-border-subtle)] last:border-b-0 ${
                                                     selectedPath === folder.path
                                                         ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                                                        : 'hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)]'
+                                                        : 'text-[var(--vora-text-primary)]'
                                                 }`}
                                             >
                                                 <span className="flex items-center gap-2 min-w-0">
@@ -226,13 +227,13 @@ export default function FolderBrowserModal({
                                                     <span className="truncate">{folder.name}</span>
                                                 </span>
                                                 {folder.hasChildren && (
-                                                    <button
+                                                    <Button
                                                         type="button"
                                                         onClick={(e) => { e.stopPropagation(); loadListing(folder.path); }}
-                                                        className="text-xs text-[var(--vora-text-muted)] hover:text-[var(--vora-accent-text)] px-2 py-0.5 rounded cursor-pointer shrink-0"
+                                                        variant="link" size="xs" className="shrink-0"
                                                     >
                                                         open ›
-                                                    </button>
+                                                    </Button>
                                                 )}
                                             </button>
                                         ))}
@@ -248,15 +249,15 @@ export default function FolderBrowserModal({
                     {selectedPath ? <>Selected: <span className="font-mono text-[var(--vora-text-secondary)]">{selectedPath}</span></> : 'Click a folder to select it. Double-click to open.'}
                 </div>
                 <div className="flex gap-2 shrink-0">
-                    <button type="button" onClick={onClose} className="vora-button-secondary">Cancel</button>
-                    <button
+                    <Button type="button" onClick={onClose}>Cancel</Button>
+                    <Button
                         type="button"
                         onClick={handleConfirm}
                         disabled={!selectedPath}
-                        className="vora-button-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                        variant="primary"
                     >
                         Select folder
-                    </button>
+                    </Button>
                 </div>
             </ModalFooter>
         </Modal>

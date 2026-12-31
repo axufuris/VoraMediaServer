@@ -7,6 +7,7 @@ import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
+import Button from '../../components/Client/Primitives/Button';
 
 interface ThemeCardProps {
     meta: ThemeMetaVM;
@@ -56,14 +57,14 @@ function ThemeCard({ meta, isActive, isSaving, onSelect }: ThemeCardProps) {
                     {isActive ? (
                         <span className="text-xs font-semibold text-[var(--vora-text-muted)]">In use</span>
                     ) : (
-                        <button
+                        <Button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onSelect(); }}
                             disabled={isSaving}
-                            className="vora-button-primary text-xs disabled:opacity-50"
+                            variant="primary" size="xs"
                         >
                             {isSaving ? 'Applying…' : 'Set active'}
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>
