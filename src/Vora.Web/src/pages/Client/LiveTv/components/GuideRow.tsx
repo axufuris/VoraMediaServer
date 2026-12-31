@@ -82,12 +82,13 @@ export default memo(function GuideRow({
                             </svg>
                         )}
                         <h3
-                            className="m-0 min-w-0 flex-1 truncate text-sm font-semibold max-md:flex-none max-md:text-[11px]"
+                            className="m-0 min-w-0 flex-1 truncate text-sm font-semibold max-md:line-clamp-2 max-md:flex-initial max-md:whitespace-normal max-md:text-center max-md:text-[11px] max-md:leading-tight"
                             style={{ color: isCurrentlyPlaying ? 'var(--vora-accent-text)' : 'var(--vora-text-primary)' }}
                         >
                             {channel.channelNumber && (
                                 <span className="mr-1.5 font-medium tabular-nums" style={{ color: 'var(--vora-text-muted)' }}>{channel.channelNumber}</span>
                             )}
+                            <wbr />
                             {channel.name}
                         </h3>
                         {channel.resolution && channel.resolution !== 'Unknown' && (
