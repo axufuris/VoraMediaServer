@@ -134,6 +134,11 @@ describes. Where this differs from the first plan, the code on `main` decided:
    part of it — Lua reads it from mpv.
 7. `ChromeIntent`s call the controller functions the web buttons call; Up Next starts
    through `useUpNextAutoPlay`, the hook `UpNextOverlay` uses.
+8. The card mpv draws holds only the next item. When a video has finished and nothing
+   starts by itself (a movie, autoplay off or cancelled), the host stops the engine, which
+   brings the app window back, and shows `UpNextOverlay` there with every row. Picking a
+   movie opens mpv again. An episode that counts down to the next one stays in mpv, so the
+   window doesn't flicker between episodes.
 
 `PlayerChromeState` and `ChromeIntent` are defined in `desktopBridge.ts`; their full
 shape is in `04-player.md`.
