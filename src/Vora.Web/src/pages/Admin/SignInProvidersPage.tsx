@@ -17,6 +17,7 @@ import {
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
 import Button from '../../components/Client/Primitives/Button';
+import { CARD_COLUMNS, MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
 
 type Editing = { provider: AuthProviderAdmin | null; preset: ProviderPreset | null };
 
@@ -24,7 +25,7 @@ function PresetGrid({ heading, presets, onChoose }: { heading: string; presets: 
     return (
         <div className="space-y-2" role="group" aria-label={heading}>
             <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{heading}</h3>
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className={`grid gap-3 md:grid-cols-3 ${MORE_CARDS}`}>
                 {presets.map(preset => (
                     <button
                         key={preset.id}
@@ -144,7 +145,7 @@ export default function SignInProvidersPage() {
         return (
             <div data-vora-page="">
                 <PageHeader title="Sign-in providers" description="Let people sign in with your own identity provider." />
-                <div className="max-w-6xl p-8 max-md:p-4"><div className="vora-skeleton h-32" /></div>
+                <div className="p-8 max-md:p-4"><div className="vora-skeleton h-32" /></div>
             </div>
         );
     }
@@ -156,7 +157,7 @@ export default function SignInProvidersPage() {
                 description="Let people sign in with an identity provider or a directory you run or trust, such as Authentik, Keycloak, Google, Microsoft, Active Directory or LLDAP. Accounts, profiles and permissions stay in Vora."
             />
 
-            <div className="max-w-6xl space-y-8 p-8 max-md:p-4">
+            <div className="space-y-8 p-8 max-md:p-4">
                 {loadError && (
                     <div role="alert" className="rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
                         {loadError}
@@ -190,7 +191,7 @@ export default function SignInProvidersPage() {
                             <EmptyState title="No providers yet" description="Add one above. Until you do, everyone signs in with an email and password, exactly as before." />
                         </div>
                     ) : (
-                        <div className="space-y-4">
+                        <div className={CARD_COLUMNS}>
                             {providers.map(provider => (
                                 <ProviderCard
                                     key={provider.id}

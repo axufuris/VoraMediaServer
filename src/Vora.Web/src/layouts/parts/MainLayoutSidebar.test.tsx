@@ -3,6 +3,7 @@ import { act, createEvent, fireEvent, render, screen } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import MainLayoutSidebar from './MainLayoutSidebar';
 import type { NavItem } from '../MainLayout';
+import { PHONE_MEDIA_QUERY } from '../../hooks/useIsPhone';
 
 const nav = (id: string, order: number): NavItem => ({ id, title: id[0].toUpperCase() + id.slice(1), path: `/${id}`, type: 'system', isPinned: true, order });
 const items = [nav('music', 0), nav('movies', 1), nav('shows', 2)];
@@ -169,15 +170,50 @@ describe('a menu that shrinks to its icons', () => {
         expect(isFolded()).toBe(true);
     });
 
-    it('opens from its button, for touch, and shrinks when the focus leaves', () => {
+    it('has no button to open or fold it, shrunk or open', () => {
         const { panel, isFolded } = renderShrinking();
+        expect(screen.queryByRole('button', { name: /sidebar/ })).toBeNull();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+        fireEvent.pointerEnter(panel.parentElement!, { pointerType: 'mouse' });
+        expect(isFolded()).toBe(false);
+        expect(screen.queryByRole('button', { name: /sidebar/ })).toBeNull();
+    });
+
+    it('opens on the first tap without leaving the page, and shrinks on a tap elsewhere', () => {
+        const { panel, isFolded } = renderShrinking();
+        const home = screen.getByRole('link', { name: 'Home' });
+
+        fireEvent.pointerDown(home, { pointerType: 'touch' });
+        expect(fireEvent.click(home)).toBe(false);
         expect(isFolded()).toBe(false);
         expect(panel.contains(document.activeElement)).toBe(true);
 
-        act(() => screen.getByRole('button', { name: 'On the page' }).focus());
+        fireEvent.pointerDown(screen.getByRole('button', { name: 'On the page' }), { pointerType: 'touch' });
         expect(isFolded()).toBe(true);
+    });
+
+    it('follows a link on the first tap in the drawer of a phone', () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === PHONE_MEDIA_QUERY, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+        renderShrinking();
+        const reached = vi.fn();
+        const home = screen.getByRole('link', { name: 'Home' });
+        home.addEventListener('click', reached);
+
+        fireEvent.pointerDown(home, { pointerType: 'touch' });
+        fireEvent.click(home);
+        expect(reached).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
+    });
+
+    it('follows a link on the first click of a mouse', () => {
+        renderShrinking();
+        const reached = vi.fn();
+        const home = screen.getByRole('link', { name: 'Home' });
+        home.addEventListener('click', reached);
+
+        fireEvent.pointerDown(home, { pointerType: 'mouse' });
+        fireEvent.click(home);
+        expect(reached).toHaveBeenCalledTimes(1);
     });
 
     it('cannot be pinned open in an installed app', () => {

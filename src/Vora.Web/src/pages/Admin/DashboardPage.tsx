@@ -24,6 +24,7 @@ import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 import { isNotFound } from '../../utils/apiError';
 import Button from '../../components/Client/Primitives/Button';
 import IconButton from '../../components/Client/Primitives/IconButton';
+import { MORE_TILES } from '../../components/Admin/Primitives/wideLayout';
 
 function formatRelative(iso: string): string {
     const diffMs = Date.now() - new Date(iso).getTime();
@@ -329,7 +330,7 @@ export default function DashboardPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 space-y-8 max-w-[1400px]">
+            <div className="p-8 max-md:p-4 space-y-8">
                 <SetupGuideBanner serverId={serverId} />
                 {/* Hero stat row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-3">
@@ -436,7 +437,7 @@ export default function DashboardPage() {
                         </Button>
                     </div>
                     {!librariesLoaded ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 ${MORE_TILES}`}>
                             {[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-32" />)}
                         </div>
                     ) : libraries.length === 0 ? (
@@ -449,7 +450,7 @@ export default function DashboardPage() {
                             />
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 ${MORE_TILES}`}>
                             {[...libraries].sort((a, b) => a.name.localeCompare(b.name)).map(lib => (
                                 <EntityCard
                                     key={lib.id}

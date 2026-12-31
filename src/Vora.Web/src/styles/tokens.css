@@ -956,33 +956,6 @@
     accent-color: var(--vora-accent-contrast);
 }
 
-.vora-segmented {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 2px;
-    padding: 0.1875rem;
-    border: 1px solid var(--vora-border-strong);
-    border-radius: var(--vora-shape-button);
-    background: var(--vora-bg-sunken);
-}
-
-.vora-segment {
-    flex: 1 1 auto;
-    padding: 0.3125rem 0.75rem;
-    border: 0;
-    border-radius: max(0px, calc(var(--vora-shape-button) - 3px));
-    background: transparent;
-    color: var(--vora-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
-                color var(--vora-duration-fast) var(--vora-ease-out);
-}
-
-.vora-segment:hover { color: var(--vora-text-primary); }
-.vora-segment[data-active="true"] { background: var(--vora-accent-soft); color: var(--vora-accent-text); }
-
 .vora-choice-card {
     display: flex;
     flex-direction: column;
@@ -1111,6 +1084,12 @@
     transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
                 border-color var(--vora-duration-fast) var(--vora-ease-out),
                 color var(--vora-duration-fast) var(--vora-ease-out);
+}
+
+/* Admin cards share the surface color, so a chip that is off needs its own fill and edge to show on one. */
+[data-vora-admin] .vora-pill {
+    background: var(--vora-button-fill, var(--vora-bg-raised));
+    border-color: var(--vora-button-border, var(--vora-border-strong));
 }
 
 [data-vora-client] .vora-pill[data-active="true"],
