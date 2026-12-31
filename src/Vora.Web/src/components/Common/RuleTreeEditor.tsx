@@ -228,7 +228,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                 )
             )}
 
-            <button type="button" onClick={onRemove} className="ml-auto px-2 py-1 text-[var(--vora-danger-500)] hover:bg-[var(--vora-danger-500)]/20 rounded text-sm cursor-pointer" title="Remove rule">×</button>
+            <button type="button" onClick={onRemove} className="ml-auto px-2 py-1 text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)]/20 rounded text-sm cursor-pointer" title="Remove rule">×</button>
         </div>
     );
 }
