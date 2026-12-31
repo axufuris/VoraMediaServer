@@ -22,8 +22,9 @@ interface TabsProps<TKey extends string> extends TabStripProps<TKey> {
 }
 
 export function TabStrip<TKey extends string>({ tabs, active, onChange, size = 'md', className }: TabStripProps<TKey>) {
+    // A mouse can't swipe to the tabs past the edge, so they go on a second line. A phone swipes.
     return (
-        <div role="tablist" data-size={size} className={`vora-tab-list min-w-0 overflow-x-auto ${className ?? ''}`}>
+        <div role="tablist" data-size={size} className={`vora-tab-list min-w-0 overflow-x-auto md:flex-wrap ${className ?? ''}`}>
             {tabs.map(tab => (
                 <button
                     key={tab.key}
