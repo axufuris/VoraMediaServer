@@ -136,6 +136,24 @@ describe('AdminTemplateEditorPage', () => {
         expect(screen.getByRole('tab', { name: 'Menu hidden' }).getAttribute('aria-selected')).toBe('true');
     });
 
+    it('lets the menu do one thing when it is not in use, or nothing', async () => {
+        const update = vi.spyOn(clientTemplateService, 'update').mockResolvedValue(beach('2'));
+        open();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Menu' }));
+        const pick = (label: string) => {
+            const rest = screen.getByLabelText<HTMLSelectElement>('When not in use');
+            fireEvent.change(rest, { target: { value: [...rest.options].find(option => option.text === label)!.value } });
+        };
+        pick('Hidden');
+        fireEvent.click(screen.getByRole('button', { name: 'Reset When not in use' }));
+        expect(screen.getByLabelText<HTMLSelectElement>('When not in use').value).toBe('');
+
+        pick('Hidden');
+        pick('Shrinks to icons');
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(update).toHaveBeenCalledWith('beach', { ...beach('1').manifest, style: { navigation: { autoCollapse: true } } }, '1', undefined));
+    });
+
     it('shows what the server warns about', async () => {
         open();
         expect(await screen.findByText('Hard to read')).toBeTruthy();

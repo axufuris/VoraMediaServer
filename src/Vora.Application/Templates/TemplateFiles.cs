@@ -103,7 +103,7 @@ public static partial class TemplateFiles
         {
             archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IOException)
         {
             throw new TemplateEditException("That file isn't a zip file.");
         }

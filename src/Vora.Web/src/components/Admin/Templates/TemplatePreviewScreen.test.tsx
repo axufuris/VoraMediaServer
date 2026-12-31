@@ -46,6 +46,21 @@ describe('TemplatePreviewScreen', () => {
         expect(menu.querySelector('button[title] span')!.classList.contains('sr-only') ? 'hidden' : 'shown').toBe(names);
     });
 
+    it.each(['web', 'tv'] as const)('opens a %s menu that shrinks over the page, with its names', device => {
+        const manifest = { ...BUILT_IN_CLIENT_TEMPLATES[0], style: { navigation: { size: 'full' as const, autoCollapse: true } } };
+        const show = (isMenuOpen: boolean) => <TemplatePreviewScreen manifest={manifest} page="home" device={device} isMenuOpen={isMenuOpen} onToggleMenu={() => {}} />;
+        const { rerender } = render(show(false));
+        const menu = screen.getByRole('navigation', { name: 'Sample menu' });
+        const names = () => menu.querySelector('button[title] span')!.classList.contains('sr-only') ? 'hidden' : 'shown';
+        const room = menu.parentElement!.style.width;
+        expect(names()).toBe('hidden');
+
+        rerender(show(true));
+
+        expect(names()).toBe('shown');
+        expect(menu.parentElement!.style.width).toBe(room);
+    });
+
     it('gives a web menu of icons only no button to open it', () => {
         const manifest = { ...BUILT_IN_CLIENT_TEMPLATES[0], style: { navigation: { size: 'icons' as const } } };
         render(<TemplatePreviewScreen manifest={manifest} page="home" device="web" isMenuOpen={false} onToggleMenu={() => {}} />);

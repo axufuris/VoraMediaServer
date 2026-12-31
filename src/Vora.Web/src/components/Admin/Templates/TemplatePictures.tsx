@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { buttonClass } from '../../Client/Primitives/controlClasses';
 import type { PartialThemeManifest, BackgroundSlot, ThemeBackgrounds, ThemeManifest } from '../../../theme/types';
 import { formatColor, parseColor } from '../../../theme/templateColors';
 import InfoTip from '../Primitives/InfoTip';
@@ -123,7 +124,7 @@ function Picture({ slot, wideScreen, picture, complete, onUpload, onChange }: {
                     <p className="m-0 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{slot.hint}</p>
                 </div>
                 <div className="flex gap-2">
-                    <label htmlFor={`${id}-file`} className="vora-button-secondary text-xs focus-within:outline-2" aria-disabled={isUploading}>
+                    <label htmlFor={`${id}-file`} className={buttonClass('secondary', 'xs', 'focus-within:outline-2')} aria-disabled={isUploading}>
                         {isUploading ? 'Uploading…' : picture ? 'Change picture' : 'Add picture'}
                         <input
                             id={`${id}-file`}

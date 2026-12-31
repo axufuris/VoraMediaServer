@@ -1229,23 +1229,6 @@
     box-shadow: var(--vora-shadow-md);
 }
 
-[data-vora-admin] .vora-input {
-    background-color: var(--vora-bg-surface);
-    color: var(--vora-text-primary);
-    border: 1px solid var(--vora-border-strong);
-    border-radius: var(--vora-radius-md);
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
-    transition: border-color var(--vora-duration-fast) var(--vora-ease-out);
-    width: 100%;
-}
-
-[data-vora-admin] .vora-input:focus {
-    outline: none;
-    border-color: var(--vora-accent-500);
-    box-shadow: 0 0 0 3px var(--vora-accent-focus-ring);
-}
-
 @keyframes vora-shimmer {
     0% { background-position: -200% 0; }
     100% { background-position: 200% 0; }

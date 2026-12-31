@@ -21,6 +21,7 @@ import ChoiceCard from '../../../../components/Admin/Primitives/ChoiceCard';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 import Button from '../../../../components/Client/Primitives/Button';
 import { TextField } from '../../../../components/Client/Primitives/Field';
+import { buttonClass } from '../../../../components/Client/Primitives/controlClasses';
 
 type RemoteChoice = 'home' | 'proxy' | 'port';
 
@@ -256,8 +257,8 @@ export function SignInStep({ serverId }: SetupStepProps) {
                 </p>
                 <div>
                     {inDesktop
-                        ? <Link to={providersPath} className="vora-button-secondary inline-block">Set up a provider</Link>
-                        : <a href={providersPath} target="_blank" rel="noreferrer" className="vora-button-secondary inline-block">Set up a provider</a>}
+                        ? <Link to={providersPath} className={buttonClass()}>Set up a provider</Link>
+                        : <a href={providersPath} target="_blank" rel="noreferrer" className={buttonClass()}>Set up a provider</a>}
                 </div>
             </SetupCard>
             <Hint>Skip this if everyone signs in with a password. You can add a provider any time under Sign-in providers.</Hint>

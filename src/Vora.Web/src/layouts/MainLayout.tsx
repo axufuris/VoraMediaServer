@@ -144,6 +144,7 @@ export default function MainLayout() {
     const navigation = template?.active.style?.navigation;
     const iconsOnly = navigation?.size === 'icons';
     const hidesItself = navigation?.autoHide === true;
+    const shrinksItself = navigation?.autoCollapse === true;
     const [isSidebarPinned, toggleSidebarPinned] = useSidebarPinned();
     const installedApp = useIsInstalledApp();
     const { pathname } = useLocation();
@@ -366,7 +367,7 @@ export default function MainLayout() {
 
     const gatedNavItems = navItems.filter(i => isNavItemEnabled(i, flags));
     const pinnedItems = gatedNavItems.filter(i => i.isPinned);
-    const navWidth = isEditingNav ? '16rem' : hidesItself ? '0px' : sidebarCollapsed || iconsOnly ? '4.5rem' : '16rem';
+    const navWidth = isEditingNav ? '16rem' : hidesItself ? '0px' : sidebarCollapsed || shrinksItself || iconsOnly ? '4.5rem' : '16rem';
 
     return (
         <div
@@ -393,6 +394,7 @@ export default function MainLayout() {
                     collapsed={sidebarCollapsed}
                     iconsOnly={iconsOnly}
                     autoHide={hidesItself}
+                    autoCollapse={shrinksItself}
                     onToggleCollapsed={toggleSidebarCollapsed}
                     pin={installedApp ? { pinned: isSidebarPinned, onToggle: pinSidebar } : undefined}
                 />

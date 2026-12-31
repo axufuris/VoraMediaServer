@@ -151,7 +151,7 @@ export interface TemplateStyle {
     cards?: { radius?: number; border?: string; highlight?: string; showTitles?: boolean };
     rows?: { posterSize?: PosterSize; spacing?: number; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize }>> };
     grids?: { posterSize?: PosterSize; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize; columns?: number }>> };
-    navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number; autoHide?: boolean };
+    navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number; autoHide?: boolean; autoCollapse?: boolean };
     /** Admin themes only, down to `page`. */
     fields?: { radius?: number; fill?: string; text?: string; border?: string };
     sidebar?: { fill?: string; text?: string; border?: string; openFill?: string; openText?: string };

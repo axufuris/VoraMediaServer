@@ -18,6 +18,7 @@ import {
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
 import Button from '../../components/Client/Primitives/Button';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 type Editing = { provider: AuthProviderAdmin | null; preset: ProviderPreset | null };
 
@@ -157,7 +158,7 @@ export default function SignInProvidersPage() {
             <PageHeader
                 title="Sign-in providers"
                 description="Let people sign in with an identity provider or a directory you run or trust, such as Authentik, Keycloak, Google, Microsoft, Active Directory or LLDAP. Accounts, profiles and permissions stay in Vora."
-                actions={<Link to={usersPath} className="vora-button-secondary">Users & Access</Link>}
+                actions={<Link to={usersPath} className={buttonClass()}>Users & Access</Link>}
             />
 
             <div className="mx-auto max-w-6xl space-y-8 p-8 max-md:p-4">

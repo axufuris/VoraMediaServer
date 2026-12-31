@@ -78,6 +78,10 @@ export function useManifestDraft({ noun, manifest, revision, store, onBack }: {
     const change = (path: string, value: unknown) => setDraft(current => withSetting(current, path, value));
 
     const changeField = (field: TemplateField, value: unknown) => {
+        if (field.kind === 'flag') {
+            setDraft(current => field.options.reduce((next, { name }) => withSetting(next, `${field.path}.${name}`, name === value || undefined), current));
+            return;
+        }
         const back = (path: string) => isToken(path) ? readSetting(saved.manifest, path) : undefined;
         if (field.kind !== 'color' || !field.main) return change(field.path, value ?? back(field.path));
         const family = colorFamily(field.main, (value as string | undefined) ?? complete.tokens.colors[field.main], complete.tokens.colors);

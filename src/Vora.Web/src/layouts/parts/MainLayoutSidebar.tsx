@@ -23,6 +23,8 @@ interface MainLayoutSidebarProps {
     iconsOnly?: boolean;
     /** The template hides the menu at the side of the page until someone goes to it. */
     autoHide?: boolean;
+    /** The template shrinks the menu to its icons, and it opens over the page while someone uses it. */
+    autoCollapse?: boolean;
     onToggleCollapsed: () => void;
     pin?: { pinned: boolean; onToggle: () => void };
 }
@@ -46,6 +48,7 @@ export default function MainLayoutSidebar({
     collapsed,
     iconsOnly = false,
     autoHide = false,
+    autoCollapse = false,
     onToggleCollapsed,
     pin,
 }: MainLayoutSidebarProps) {
@@ -60,14 +63,15 @@ export default function MainLayoutSidebar({
 
     const keyOf = (item: NavItem) => `${item.serverId || 'local'}-${item.id}`;
     const hides = autoHide && !isEditingNav;
-    const autoCollapse = !autoHide && !iconsOnly && pin !== undefined && !pin.pinned;
+    const shrinks = autoCollapse && !autoHide && !iconsOnly;
+    const foldsAway = shrinks || (!autoHide && !iconsOnly && pin !== undefined && !pin.pinned);
     const [peek, setPeek] = useState({ hovered: false, focused: false });
     const [isOpened, setIsOpened] = useState(false);
     const isOut = hides && (peek.hovered || isOpened);
     const slotRef = useRef<HTMLDivElement>(null);
     const showButtonRef = useRef<HTMLButtonElement>(null);
-    const rail = ((collapsed && !autoHide) || iconsOnly) && !isEditingNav;
-    const peeking = autoCollapse && rail && (peek.hovered || peek.focused);
+    const rail = ((collapsed && !autoHide) || shrinks || iconsOnly) && !isEditingNav;
+    const peeking = foldsAway && rail && (peek.hovered || peek.focused || isOpened);
     const folded = rail && !peeking;
     const nameTag = useNavNameTag(iconsOnly && rail);
     const tooltip = (name: string) => (folded && !iconsOnly ? name : undefined);
@@ -119,14 +123,24 @@ export default function MainLayoutSidebar({
         },
     };
 
-    const peekHandlers = pin === undefined || iconsOnly ? {} : {
+    const fold = () => {
+        setIsOpened(false);
+        setPeek({ hovered: false, focused: false });
+    };
+
+    const peekHandlers = !shrinks && (pin === undefined || iconsOnly) ? {} : {
         onPointerEnter: (e: React.PointerEvent) => {
             if (e.pointerType !== 'touch') setPeek(was => ({ ...was, hovered: true }));
         },
         onPointerLeave: () => setPeek(was => ({ ...was, hovered: false })),
         onFocus: (e: React.FocusEvent) => setPeek(was => ({ ...was, focused: isKeyboardFocus(e.target) })),
         onBlur: (e: React.FocusEvent) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setPeek(was => ({ ...was, focused: false }));
+            if (e.currentTarget.contains(e.relatedTarget)) return;
+            setIsOpened(false);
+            setPeek(was => ({ ...was, focused: false }));
+        },
+        onClick: (e: React.MouseEvent) => {
+            if (e.target instanceof Element && e.target.closest('a')) setIsOpened(false);
         },
     };
 
@@ -134,7 +148,7 @@ export default function MainLayoutSidebar({
         <div
             {...nameTag.handlers}
             data-testid="sidebar-panel"
-            className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking || isOut ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}${hides ? ` md:absolute md:inset-y-0 md:left-0 ${isOut ? COMING_OUT : GOING_BACK}` : ''}`}
+            className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${foldsAway ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking || isOut ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}${hides ? ` md:absolute md:inset-y-0 md:left-0 ${isOut ? COMING_OUT : GOING_BACK}` : ''}`}
         >
             <div className={`flex items-center justify-between p-6 ${folded ? 'md:flex-col md:gap-4 md:px-0 md:py-5' : ''}`}>
                 <div className="flex items-center">
@@ -149,7 +163,7 @@ export default function MainLayoutSidebar({
                 </div>
                 {!isEditingNav && !iconsOnly && !autoHide && (
                     <div className={`flex items-center gap-1 ${folded ? 'md:flex-col' : ''}`}>
-                        {pin && (
+                        {pin && !shrinks && (
                             <IconButton shape="square"
                                 type="button"
                                 onClick={() => {
@@ -171,10 +185,10 @@ export default function MainLayoutSidebar({
                                 </svg>
                             </IconButton>
                         )}
-                        {!autoCollapse && (
+                        {(shrinks || !foldsAway) && (
                             <IconButton shape="square"
                                 type="button"
-                                onClick={onToggleCollapsed}
+                                onClick={!shrinks ? onToggleCollapsed : folded ? () => setIsOpened(true) : fold}
                                 aria-label={folded ? 'Expand sidebar' : 'Collapse sidebar'}
                                 aria-expanded={!folded}
                                 title={folded ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -390,7 +404,8 @@ export default function MainLayoutSidebar({
 
     return (
         <div
-            className={autoCollapse
+            ref={slotRef}
+            className={foldsAway
                 ? `vora-nav-slot shrink-0 transition-all duration-300 max-md:contents md:relative ${peeking ? 'md:z-[101]' : 'md:z-20'} ${rail ? 'md:w-[4.5rem]' : 'md:w-64'}`
                 : 'contents'}
             {...peekHandlers}

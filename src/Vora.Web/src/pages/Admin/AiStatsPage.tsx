@@ -10,6 +10,7 @@ import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { estimateAiCost } from '../../utils/aiPricing';
 import Button from '../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 const getLocalDateString = (date: Date) => {
     const year = date.getFullYear();
@@ -94,7 +95,7 @@ export default function AiStatsPage() {
                 description="Token consumption across all profiles, with an estimated cost for OpenAI's models."
                 actions={
                     <>
-                        <Link to={resolveAdminPath('/admin/ai-settings', serverId)} className="vora-button-secondary">AI settings</Link>
+                        <Link to={resolveAdminPath('/admin/ai-settings', serverId)} className={buttonClass()}>AI settings</Link>
                         <Button
                             type="button"
                             onClick={handleTriggerTask}

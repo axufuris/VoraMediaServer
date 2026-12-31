@@ -71,7 +71,7 @@ const ADMIN_RAW_BUTTONS_ALLOWED: Record<string, number> = {
     'components/Admin/Shell/GlobalSearchTrigger.tsx': 1,
     'components/Admin/Shell/SearchPalette.tsx': 1,
     'components/Admin/Shell/ServerSwitcher.tsx': 2,
-    'components/Admin/Templates/TemplateFieldControl.tsx': 2,
+    'components/Admin/Templates/TemplateFieldControl.tsx': 1,
     'components/Admin/Templates/previewMenu.tsx': 3,
     'components/Admin/Users/AccountPanel.tsx': 1,
     'pages/Admin/AuthorizedDevicesPage.tsx': 1,
@@ -80,15 +80,11 @@ const ADMIN_RAW_BUTTONS_ALLOWED: Record<string, number> = {
     'pages/Admin/PluginsPage.tsx': 1,
     'pages/Admin/SetupGuide/SetupGuidePage.tsx': 1,
     'pages/Admin/SignInProvidersPage.tsx': 1,
-    'pages/Admin/Templates/TemplateEditorPage.tsx': 2,
 };
 
 const ADMIN_RAW_FIELDS_ALLOWED: Record<string, number> = {
     'components/Admin/Integrations/OptionRow.tsx': 1,
     'components/Admin/Shell/SearchPalette.tsx': 1,
-    'components/Admin/Templates/TemplateFieldControl.tsx': 5,
-    'components/Admin/Templates/TemplatePreviewScreen.tsx': 1,
-    'pages/Admin/Templates/TemplateEditorPage.tsx': 2,
 };
 
 /** A picture of a page a few pixels high, whose corners belong to the drawing. */

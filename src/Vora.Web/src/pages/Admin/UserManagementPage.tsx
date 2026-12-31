@@ -25,6 +25,7 @@ import SignUpCard from '../../components/Admin/Users/SignUpCard';
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
 import Button from '../../components/Client/Primitives/Button';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 type UsersTabKey = 'accounts' | 'templates' | 'sign-up';
 
@@ -253,7 +254,7 @@ export default function UserManagementPage() {
                 description="Who has an account, what each one can reach, and how new people sign up."
                 actions={
                     <>
-                        <Link to={resolveAdminPath('/admin/sign-in-providers', serverId)} className="vora-button-secondary">Sign-in providers</Link>
+                        <Link to={resolveAdminPath('/admin/sign-in-providers', serverId)} className={buttonClass()}>Sign-in providers</Link>
                         <Button type="button" onClick={() => setAddingUser(true)} variant="primary">Add user</Button>
                     </>
                 }
