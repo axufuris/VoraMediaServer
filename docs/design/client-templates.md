@@ -62,7 +62,10 @@ The server holds the master. A client keeps the last custom template it used wit
 | button | `textPrimary` at 12%, blur 14 | `accent500` at 22%, blur 14 |
 
 - Every panel has a white line of 22% along its top edge, and a dialog covers the page with black at 42% in place of `bgOverlay`.
+- A menu has no scrim, so it draws that same 42% black under its own fill. Text is hard to read over bright posters without it.
 - Quiet text inside a panel uses `textSecondary`, because `textMuted` is too faint on glass.
+- Red text at rest in a menu or dialog is `dangerText`, on a solid template too. `danger500` is only for fills.
+- On `tinted`, `textSecondary`, `textMuted` and `dangerText` inside a panel are `textSecondary`, `textSecondary` and `dangerText`, each with 30% of `textPrimary` mixed in. The accent and a bright poster behind it lighten the panel: over a page of posters, with an orange accent, the plain colors fall to 3.7 to 4.6 on its lightest parts and these stay above 5. Text needs 4.5. Android, Roku and Apple may use them on the whole page.
 - `buttons.fill` and `buttons.border` win over the glass of a button.
 - Never draw a see-through panel without a blur. A client that cannot blur the page draws a blurred copy of the page's background picture, lined up with the screen, or the solid base when there is no picture.
 - `GET .../assets/{path}?soft=true` sends such a copy, 480 pixels on its longest side. `TemplatePictureCopies` makes it once and keeps it in `imagecache/templates`.

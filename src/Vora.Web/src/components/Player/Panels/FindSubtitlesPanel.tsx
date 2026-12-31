@@ -87,7 +87,7 @@ export default function FindSubtitlesPanel({ mediaItemId, serverId, onBack, onDo
             </div>
 
             {error && (
-                <p className="m-0 text-sm" style={{ color: 'var(--vora-danger-500)' }}>{error}</p>
+                <p className="m-0 text-sm" style={{ color: 'var(--vora-danger-text)' }}>{error}</p>
             )}
 
             <div className="max-h-72 overflow-y-auto pr-1">

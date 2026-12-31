@@ -130,9 +130,25 @@ export const FIELD_SECTIONS: FieldSection[] = [
         ],
     },
     {
+        key: 'glass',
+        label: 'Glass',
+        intro: 'Menus, dialogs and buttons can look like glass, with the page showing softly through them.',
+        groups: [
+            {
+                fields: [
+                    {
+                        kind: 'choice', path: 'style.surfaces.look', label: 'Menus, dialogs and buttons', automatic: 'Solid',
+                        info: 'Solid is a plain color. Frosted lets a blurred page show through, and Tinted does the same with some of the accent color mixed in. A device that cannot blur the page shows the background picture softly instead, so glass looks best with one.',
+                        options: [{ value: 'solid', label: 'Solid' }, { value: 'frosted', label: 'Frosted glass' }, { value: 'tinted', label: 'Tinted glass' }],
+                    },
+                ],
+            },
+        ],
+    },
+    {
         key: 'controls',
-        label: 'Buttons, tabs and glass',
-        intro: 'The shape and colors of buttons and tabs, and whether menus and dialogs are glass. The main button of a page keeps the accent color.',
+        label: 'Buttons and tabs',
+        intro: 'The shape and colors of buttons and tabs. The main button of a page keeps the accent color.',
         groups: [
             {
                 title: 'Buttons',
@@ -170,16 +186,6 @@ export const FIELD_SECTIONS: FieldSection[] = [
                     color('style.tabs.border', 'Border or line of the open tab', 'accentSoftHover'),
                     color('style.tabs.highlight', 'Fill with focus', 'accent500', 'The color of the tab someone is on with a remote or keyboard. The open tab has its own colors above.'),
                     color('style.tabs.highlightText', 'Text with focus', 'accentContrast', 'The text of the tab someone is on with a remote or keyboard.'),
-                ],
-            },
-            {
-                title: 'Glass',
-                fields: [
-                    {
-                        kind: 'choice', path: 'style.surfaces.look', label: 'Menus, dialogs and buttons', automatic: 'Solid',
-                        info: 'Solid is a plain color. Frosted lets a blurred page show through, and Tinted does the same with some of the accent color mixed in. A device that cannot blur the page shows the background picture softly instead, so glass looks best with one.',
-                        options: [{ value: 'solid', label: 'Solid' }, { value: 'frosted', label: 'Frosted glass' }, { value: 'tinted', label: 'Tinted glass' }],
-                    },
                 ],
             },
             {

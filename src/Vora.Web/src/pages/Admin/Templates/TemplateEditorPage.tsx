@@ -126,6 +126,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
     const change = (path: string, value: unknown) => setDraft(current => withSetting(current, path, value));
 
     const changeField = (field: TemplateField, value: unknown) => {
+        if (field.path === 'style.surfaces.look') setPreviewPage('menus');
         const back = (path: string) => isToken(path) ? readSetting(manifest, path) : undefined;
         if (field.kind !== 'color' || !field.main) return change(field.path, value ?? back(field.path));
         const family = colorFamily(field.main, (value as string | undefined) ?? complete.tokens.colors[field.main], complete.tokens.colors);
