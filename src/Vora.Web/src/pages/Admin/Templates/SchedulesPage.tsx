@@ -24,6 +24,7 @@ import { Modal } from '../../../components/Common/Modal';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
+import { MORE_CARDS } from '../../../components/Admin/Primitives/wideLayout';
 
 interface ScheduleFormState {
     id: string | null;
@@ -306,11 +307,11 @@ export default function AdminTemplateSchedulesPage() {
                         The default is what a profile sees until it picks a template of its own. A template you make is only seen by admins until you share it.
                     </p>
                     {isLoading ? (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`}>
                             {[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-32" />)}
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`}>
                             {templates.map(item => (
                                 <TemplateCard
                                     key={item.template.id}
@@ -338,7 +339,7 @@ export default function AdminTemplateSchedulesPage() {
                         </div>
                     </div>
                     {isLoading ? (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`}>
                             {[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-32" />)}
                         </div>
                     ) : schedules.length === 0 ? (
@@ -353,7 +354,7 @@ export default function AdminTemplateSchedulesPage() {
                             {grouped.active.length > 0 && (
                                 <div>
                                     <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-success-text)' }}>Active now</h3>
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`}>
                                         {grouped.active.map(s => renderScheduleCard(s, 'active'))}
                                     </div>
                                 </div>
@@ -361,7 +362,7 @@ export default function AdminTemplateSchedulesPage() {
                             {grouped.upcoming.length > 0 && (
                                 <div>
                                     <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-info-text)' }}>Upcoming</h3>
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`}>
                                         {grouped.upcoming.map(s => renderScheduleCard(s, 'upcoming'))}
                                     </div>
                                 </div>
@@ -369,7 +370,7 @@ export default function AdminTemplateSchedulesPage() {
                             {grouped.disabled.length > 0 && (
                                 <div>
                                     <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Disabled</h3>
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`}>
                                         {grouped.disabled.map(s => renderScheduleCard(s, 'disabled'))}
                                     </div>
                                 </div>
@@ -377,7 +378,7 @@ export default function AdminTemplateSchedulesPage() {
                             {grouped.past.length > 0 && (
                                 <div>
                                     <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Past</h3>
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`}>
                                         {grouped.past.map(s => renderScheduleCard(s, 'past'))}
                                     </div>
                                 </div>

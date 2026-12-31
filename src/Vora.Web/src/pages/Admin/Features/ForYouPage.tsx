@@ -10,6 +10,7 @@ import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
+import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{children}</p>;
@@ -69,7 +70,7 @@ export default function ForYouPage() {
                 description="Suggestions and music mixes made for each profile."
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
+            <div className="px-8 max-md:px-4 pt-6 pb-10">
                 <FeatureToggle
                     featureKey="forYou"
                     label="Enable For You"
@@ -86,117 +87,120 @@ export default function ForYouPage() {
                             <div className="vora-skeleton h-48" />
                         ) : (
                             <form onSubmit={handleSave} className="space-y-6">
-                                <section className="vora-card p-6">
-                                    <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4 flex items-center gap-2">
-                                        <Checkbox
-                                            checked={serverSettings.enableDailyMixes}
-                                            onChange={e => setServerSettings({ ...serverSettings, enableDailyMixes: e.target.checked })}
-                                        />
-                                        Daily Mixes
-                                    </h3>
-                                    <div className={`pl-6 space-y-4 ${!serverSettings.enableDailyMixes ? 'opacity-50' : ''}`}>
-                                        <div>
-                                            <FieldLabel>Make new mixes</FieldLabel>
-                                            <SelectField
-                                                value={serverSettings.dailyMixSchedule}
-                                                onChange={e => setServerSettings({ ...serverSettings, dailyMixSchedule: e.target.value })}
-                                                disabled={!serverSettings.enableDailyMixes}
-                                                className="max-w-md"
-                                            >
-                                                <option value="Daily3am">Every night at 3 AM</option>
-                                                <option value="DailyMidnight">Every night at midnight</option>
-                                                <option value="Daily6am">Every morning at 6 AM</option>
-                                                <option value="Every12Hours">Every 12 hours</option>
-                                                <option value="Every6Hours">Every 6 hours</option>
-                                                <option value="WeeklySunday3am">Weekly (Sunday 3 AM)</option>
-                                                <option value="ManualOnly">Only when I press the button</option>
-                                            </SelectField>
-                                            <FieldHint>The button below makes them now.</FieldHint>
+                                <div className={CARD_COLUMNS}>
+                                    <section className="vora-card p-6">
+                                        <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4 flex items-center gap-2">
+                                            <Checkbox
+                                                checked={serverSettings.enableDailyMixes}
+                                                onChange={e => setServerSettings({ ...serverSettings, enableDailyMixes: e.target.checked })}
+                                            />
+                                            Daily Mixes
+                                        </h3>
+                                        <div className={`pl-6 space-y-4 ${!serverSettings.enableDailyMixes ? 'opacity-50' : ''}`}>
+                                            <div>
+                                                <FieldLabel>Make new mixes</FieldLabel>
+                                                <SelectField
+                                                    value={serverSettings.dailyMixSchedule}
+                                                    onChange={e => setServerSettings({ ...serverSettings, dailyMixSchedule: e.target.value })}
+                                                    disabled={!serverSettings.enableDailyMixes}
+                                                    className="max-w-md"
+                                                >
+                                                    <option value="Daily3am">Every night at 3 AM</option>
+                                                    <option value="DailyMidnight">Every night at midnight</option>
+                                                    <option value="Daily6am">Every morning at 6 AM</option>
+                                                    <option value="Every12Hours">Every 12 hours</option>
+                                                    <option value="Every6Hours">Every 6 hours</option>
+                                                    <option value="WeeklySunday3am">Weekly (Sunday 3 AM)</option>
+                                                    <option value="ManualOnly">Only when I press the button</option>
+                                                </SelectField>
+                                                <FieldHint>The button below makes them now.</FieldHint>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4 max-w-md">
+                                                <div>
+                                                    <FieldLabel info="The most daily mixes each profile gets. Someone who listens to only a few kinds of music may get fewer.">Mixes per profile</FieldLabel>
+                                                    <TextField
+                                                        type="number"
+                                                        min={1}
+                                                        max={12}
+                                                        value={serverSettings.dailyMixCount}
+                                                        onChange={e => setServerSettings({ ...serverSettings, dailyMixCount: parseInt(e.target.value, 10) || 6 })}
+                                                        disabled={!serverSettings.enableDailyMixes}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <FieldLabel info="How many songs Vora puts in each mix. A small library may not fill a large number.">Songs per mix</FieldLabel>
+                                                    <TextField
+                                                        type="number"
+                                                        min={10}
+                                                        max={200}
+                                                        value={serverSettings.dailyMixSize}
+                                                        onChange={e => setServerSettings({ ...serverSettings, dailyMixSize: parseInt(e.target.value, 10) || 50 })}
+                                                        disabled={!serverSettings.enableDailyMixes}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <FieldLabel>Change each time (%)</FieldLabel>
+                                                    <TextField
+                                                        type="number"
+                                                        min={0}
+                                                        max={100}
+                                                        value={serverSettings.dailyMixDriftPercent}
+                                                        onChange={e => setServerSettings({ ...serverSettings, dailyMixDriftPercent: parseInt(e.target.value, 10) || 20 })}
+                                                        disabled={!serverSettings.enableDailyMixes}
+                                                    />
+                                                    <FieldHint>How much of a mix is new songs each time.</FieldHint>
+                                                </div>
+                                                <div>
+                                                    <FieldLabel>Plays needed first</FieldLabel>
+                                                    <TextField
+                                                        type="number"
+                                                        min={0}
+                                                        value={serverSettings.dailyMixMinPlays}
+                                                        onChange={e => setServerSettings({ ...serverSettings, dailyMixMinPlays: parseInt(e.target.value, 10) || 50 })}
+                                                        disabled={!serverSettings.enableDailyMixes}
+                                                    />
+                                                    <FieldHint>How much a profile has to listen to before it gets mixes.</FieldHint>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3 pt-1">
+                                                <Button
+                                                    type="button"
+                                                    onClick={regenerateNow}
+                                                    disabled={!serverSettings.enableDailyMixes}
+                                                    size="xs"
+                                                >
+                                                    Make new mixes now
+                                                </Button>
+                                                {serverSettings.dailyMixLastRefreshedAt && (
+                                                    <span className="text-xs text-[var(--vora-text-muted)]">
+                                                        Last refreshed: {new Date(serverSettings.dailyMixLastRefreshedAt).toLocaleString()}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
-                                        <div className="grid grid-cols-2 gap-4 max-w-md">
-                                            <div>
-                                                <FieldLabel info="The most daily mixes each profile gets. Someone who listens to only a few kinds of music may get fewer.">Mixes per profile</FieldLabel>
-                                                <TextField
-                                                    type="number"
-                                                    min={1}
-                                                    max={12}
-                                                    value={serverSettings.dailyMixCount}
-                                                    onChange={e => setServerSettings({ ...serverSettings, dailyMixCount: parseInt(e.target.value, 10) || 6 })}
-                                                    disabled={!serverSettings.enableDailyMixes}
-                                                />
-                                            </div>
-                                            <div>
-                                                <FieldLabel info="How many songs Vora puts in each mix. A small library may not fill a large number.">Songs per mix</FieldLabel>
-                                                <TextField
-                                                    type="number"
-                                                    min={10}
-                                                    max={200}
-                                                    value={serverSettings.dailyMixSize}
-                                                    onChange={e => setServerSettings({ ...serverSettings, dailyMixSize: parseInt(e.target.value, 10) || 50 })}
-                                                    disabled={!serverSettings.enableDailyMixes}
-                                                />
-                                            </div>
-                                            <div>
-                                                <FieldLabel>Change each time (%)</FieldLabel>
-                                                <TextField
-                                                    type="number"
-                                                    min={0}
-                                                    max={100}
-                                                    value={serverSettings.dailyMixDriftPercent}
-                                                    onChange={e => setServerSettings({ ...serverSettings, dailyMixDriftPercent: parseInt(e.target.value, 10) || 20 })}
-                                                    disabled={!serverSettings.enableDailyMixes}
-                                                />
-                                                <FieldHint>How much of a mix is new songs each time.</FieldHint>
-                                            </div>
-                                            <div>
-                                                <FieldLabel>Plays needed first</FieldLabel>
-                                                <TextField
-                                                    type="number"
-                                                    min={0}
-                                                    value={serverSettings.dailyMixMinPlays}
-                                                    onChange={e => setServerSettings({ ...serverSettings, dailyMixMinPlays: parseInt(e.target.value, 10) || 50 })}
-                                                    disabled={!serverSettings.enableDailyMixes}
-                                                />
-                                                <FieldHint>How much a profile has to listen to before it gets mixes.</FieldHint>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-3 pt-1">
-                                            <Button
-                                                type="button"
-                                                onClick={regenerateNow}
-                                                disabled={!serverSettings.enableDailyMixes}
-                                                size="xs"
-                                            >
-                                                Make new mixes now
-                                            </Button>
-                                            {serverSettings.dailyMixLastRefreshedAt && (
-                                                <span className="text-xs text-[var(--vora-text-muted)]">
-                                                    Last refreshed: {new Date(serverSettings.dailyMixLastRefreshedAt).toLocaleString()}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                </section>
+                                    </section>
 
-                                <section className="vora-card p-6">
-                                    <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-2 flex items-center gap-2">
-                                        <Checkbox
-                                            checked={serverSettings.enableWeeklyMixes}
-                                            onChange={e => setServerSettings({ ...serverSettings, enableWeeklyMixes: e.target.checked })}
-                                        />
-                                        Weekly Mixes
-                                    </h3>
-                                    <p className="text-sm text-[var(--vora-text-muted)] pl-6">
-                                        A mix of songs a person has not played much, and four for a mood (Focus, Energetic, Chill and Late Night), made once a week.
-                                    </p>
-                                    {serverSettings.weeklyMixLastRefreshedAt && (
-                                        <span className="text-xs text-[var(--vora-text-muted)] pl-6 block mt-2">
-                                            Last refreshed: {new Date(serverSettings.weeklyMixLastRefreshedAt).toLocaleString()}
-                                        </span>
-                                    )}
-                                </section>
+                                    <section className="vora-card p-6">
+                                        <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-2 flex items-center gap-2">
+                                            <Checkbox
+                                                checked={serverSettings.enableWeeklyMixes}
+                                                onChange={e => setServerSettings({ ...serverSettings, enableWeeklyMixes: e.target.checked })}
+                                            />
+                                            Weekly Mixes
+                                        </h3>
+                                        <p className="text-sm text-[var(--vora-text-muted)] pl-6">
+                                            A mix of songs a person has not played much, and four for a mood (Focus, Energetic, Chill and Late Night), made once a week.
+                                        </p>
+                                        {serverSettings.weeklyMixLastRefreshedAt && (
+                                            <span className="text-xs text-[var(--vora-text-muted)] pl-6 block mt-2">
+                                                Last refreshed: {new Date(serverSettings.weeklyMixLastRefreshedAt).toLocaleString()}
+                                            </span>
+                                        )}
+                                    </section>
 
-                                <AiPlaylistsSettings serverSettings={serverSettings} savedSettings={savedSettings ?? serverSettings} onChange={setServerSettings} serverId={serverId} />
+                                    <AiPlaylistsSettings serverSettings={serverSettings} savedSettings={savedSettings ?? serverSettings} onChange={setServerSettings} serverId={serverId} />
+
+                                </div>
 
                                 <Button type="submit" disabled={isSaving} variant="primary">
                                     {isSaving ? 'Saving…' : 'Save changes'}

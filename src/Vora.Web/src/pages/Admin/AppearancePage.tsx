@@ -13,8 +13,9 @@ import { useBusyAction } from '../../components/Admin/Templates/useBusyAction';
 import { saveFile } from '../../components/Admin/Integrations/integrations';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import Button from '../../components/Client/Primitives/Button';
+import { MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
 
-const GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3';
+const GRID = `grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${MORE_CARDS}`;
 
 export default function AppearancePage() {
     const { serverId } = useParams<{ serverId?: string }>();

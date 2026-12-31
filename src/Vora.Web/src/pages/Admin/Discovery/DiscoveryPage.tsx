@@ -76,7 +76,7 @@ export default function DiscoveryPage() {
                 description="What people see on the Discover page, where they find new things to watch and ask for."
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
+            <div className="px-8 max-md:px-4 pt-6 pb-10">
                 <FeatureToggle
                     featureKey="discover"
                     label="Enable Discover"
@@ -103,7 +103,7 @@ export default function DiscoveryPage() {
                             </div>
                         ) : (
                             <>
-                                <div {...reorderListProps} className="space-y-2 mb-4">
+                                <div {...reorderListProps} className="mb-2 columns-[36rem] gap-3">
                                     {configs.map((config, index) => (
                                         <div
                                             key={config.id}
@@ -114,7 +114,7 @@ export default function DiscoveryPage() {
                                             onDragEnter={() => (dragOverItem.current = index)}
                                             onDragEnd={handleSort}
                                             onDragOver={(e) => e.preventDefault()}
-                                            className={`flex items-center justify-between p-4 vora-card vora-card-interactive cursor-move ${config.isEnabled ? '' : 'opacity-60'}`}
+                                            className={`mb-2 flex break-inside-avoid items-center justify-between p-4 vora-card vora-card-interactive cursor-move ${config.isEnabled ? '' : 'opacity-60'}`}
                                         >
                                             <div className="flex items-center gap-3 min-w-0">
                                                 <span {...touch.handleProps(index)} aria-hidden="true" className="flex shrink-0 touch-none p-1 -m-1">
