@@ -1,4 +1,4 @@
-import { type MouseEvent } from 'react';
+import { memo, type MouseEvent } from 'react';
 import { type IptvChannelVM } from '../../../../api/Iptv/iptvAdminService';
 import { type IptvProgramDto } from '../../../../api/Iptv/iptvClientService';
 import { type IptvRecordingSessionVM } from '../../../../api/Iptv/dvrService';
@@ -13,6 +13,7 @@ interface GuideRowProps {
     cleanPrograms: CleanedProgram[];
     timelineStart: Date;
     timelineEnd: Date;
+    nowMs: number;
     recordingSessions: IptvRecordingSessionVM[];
     isCurrentlyPlaying: boolean;
     isFavorite: boolean;
@@ -23,11 +24,14 @@ interface GuideRowProps {
     hasReminder?: (program: IptvProgramDto) => boolean;
 }
 
-export default function GuideRow({
+// Memoized: the guide redraws as it scrolls and as the pointer moves, and a row
+// holds a tile for every programme in view.
+export default memo(function GuideRow({
     channel,
     cleanPrograms,
     timelineStart,
     timelineEnd,
+    nowMs,
     recordingSessions,
     isCurrentlyPlaying,
     isFavorite,
@@ -37,8 +41,7 @@ export default function GuideRow({
     onProgramContextMenu,
     hasReminder,
 }: GuideRowProps) {
-    const now = new Date();
-    const currentProgram = cleanPrograms.find(p => p._safeStart <= now.getTime() && p._safeEnd > now.getTime());
+    const currentProgram = cleanPrograms.find(p => p._safeStart <= nowMs && p._safeEnd > nowMs);
 
     return (
         <div
@@ -134,7 +137,7 @@ export default function GuideRow({
                     if (left < 0) { width += left; left = 0; }
                     if (width <= 0 || isNaN(width) || isNaN(left)) return null;
 
-                    const isPlayingNow = start <= now && end > now;
+                    const isPlayingNow = program._safeStart <= nowMs && program._safeEnd > nowMs;
                     const isRestricted = program.title === "Restricted Content";
 
                     const isScheduled = recordingSessions.some(s => {
@@ -247,4 +250,4 @@ export default function GuideRow({
             </div>
         </div>
     );
-}
+});

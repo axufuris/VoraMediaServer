@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
+import { memo, useDeferredValue, useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { profileIdForServer, userIdForServer } from '../../../api/client';
@@ -6,12 +6,14 @@ import { iptvClientService } from '../../../api/Iptv/iptvClientService';
 import { type IptvChannelVM } from '../../../api/Iptv/iptvAdminService';
 import { profileDeviceSettingsService } from '../../../api/Users/profileDeviceSettingsService';
 import { usePlayer } from '../../../contexts/usePlayer';
+import { useLatestCallback } from '../../../hooks/useLatestCallback';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
+import type { MenuPoint } from '../../../components/Client/Primitives/menuEntries';
 import MenuItem from '../../../components/Client/Primitives/MenuItem';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 
@@ -50,6 +52,36 @@ function FavoriteBadge() {
     );
 }
 
+interface StationCardProps {
+    channel: IptvChannelVM;
+    isFavorite: boolean;
+    isHidden: boolean;
+    onPlay: (channel: IptvChannelVM) => void;
+    onMenu: (at: MenuPoint, channelId: string) => void;
+}
+
+// Memoized: a playlist can bring thousands of stations, and only the ones a
+// search, a favorite or a hidden station changes need drawing again.
+const StationCard = memo(function StationCard({ channel, isFavorite, isHidden, onPlay, onMenu }: StationCardProps) {
+    return (
+        <MediaCard
+            title={channel.name}
+            captionLines={stationCaption(channel)}
+            imageUrl={channel.logoUrl}
+            imageFit="contain"
+            uncachedImage
+            shape="square"
+            size="xs"
+            fill
+            placeholderIcon={renderNavIcon('radio', 'h-full w-full')}
+            topLeftBadge={isFavorite ? <FavoriteBadge /> : undefined}
+            onClick={() => onPlay(channel)}
+            onMenu={at => onMenu(at, channel.id)}
+            className={isHidden ? 'opacity-45' : undefined}
+        />
+    );
+});
+
 export default function RadioTab() {
     const { serverId } = useParams<{ serverId?: string }>();
     const { playMedia } = usePlayer();
@@ -57,6 +89,7 @@ export default function RadioTab() {
     const [channels, setChannels] = useState<IptvChannelVM[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [search, setSearch] = useState('');
+    const appliedSearch = useDeferredValue(search);
     const [prefs, setPrefs] = useState<RadioPrefs>(DEFAULT_RADIO_PREFS);
     const [prefsLoaded, setPrefsLoaded] = useState(false);
     const [showHidden, setShowHidden] = useState(false);
@@ -219,14 +252,14 @@ export default function RadioTab() {
 
     const visibleChannels = useMemo(() => {
         const hiddenSet = new Set(prefs.hiddenIds);
-        const lowerSearch = search.toLowerCase();
+        const lowerSearch = appliedSearch.toLowerCase();
         return dedupedChannels.filter(c =>
             (showHidden || !hiddenSet.has(c.id)) &&
             (prefs.countryFilter === 'All' || c.countryCode === prefs.countryFilter) &&
             (c.name.toLowerCase().includes(lowerSearch) ||
                 (c.groupTitle || '').toLowerCase().includes(lowerSearch))
         );
-    }, [dedupedChannels, search, prefs.countryFilter, prefs.hiddenIds, showHidden]);
+    }, [dedupedChannels, appliedSearch, prefs.countryFilter, prefs.hiddenIds, showHidden]);
 
     const groupedRadio = useMemo(() => {
         const favoriteSet = new Set(prefs.favoriteIds);
@@ -266,7 +299,11 @@ export default function RadioTab() {
 
     const hiddenCount = prefs.hiddenIds.length;
 
-    const handlePlay = (channel: IptvChannelVM) => {
+    const favoriteIds = useMemo(() => new Set(prefs.favoriteIds), [prefs.favoriteIds]);
+    const hiddenIds = useMemo(() => new Set(prefs.hiddenIds), [prefs.hiddenIds]);
+    const openMenu = useLatestCallback((at: MenuPoint, channelId: string) => setContextMenu({ ...at, channelId }));
+
+    const handlePlay = useLatestCallback((channel: IptvChannelVM) => {
         playMedia({
             id: channel.id,
             title: channel.name,
@@ -277,7 +314,7 @@ export default function RadioTab() {
             container: 'hls',
             playbackContextType: 'LiveRadio',
         });
-    };
+    });
 
     return (
         <>
@@ -394,21 +431,13 @@ export default function RadioTab() {
                         </h2>
                         <MediaGrid size="xs">
                             {groupedRadio[group].map(c => (
-                                <MediaCard
+                                <StationCard
                                     key={c.id}
-                                    title={c.name}
-                                    captionLines={stationCaption(c)}
-                                    imageUrl={c.logoUrl}
-                                    imageFit="contain"
-                                    uncachedImage
-                                    shape="square"
-                                    size="xs"
-                                    fill
-                                    placeholderIcon={renderNavIcon('radio', 'h-full w-full')}
-                                    topLeftBadge={prefs.favoriteIds.includes(c.id) ? <FavoriteBadge /> : undefined}
-                                    onClick={() => handlePlay(c)}
-                                    onMenu={at => setContextMenu({ ...at, channelId: c.id })}
-                                    className={prefs.hiddenIds.includes(c.id) ? 'opacity-45' : undefined}
+                                    channel={c}
+                                    isFavorite={favoriteIds.has(c.id)}
+                                    isHidden={hiddenIds.has(c.id)}
+                                    onPlay={handlePlay}
+                                    onMenu={openMenu}
                                 />
                             ))}
                         </MediaGrid>
