@@ -30,9 +30,27 @@ public class PartResolutionTests
     public void A_name_without_a_resolution_takes_the_measured_one(int width, int height, string expected) =>
         PartResolution.Of(Unnamed, [Video(width, height)]).Should().Be(expected);
 
+    [Theory]
+    [InlineData("John Wick (2014) 1080p.mkv", 3840, 2160, "2160p")]
+    [InlineData("John Wick (2014) 2160p.mkv", 1920, 1080, "1080p")]
+    [InlineData("Apollo 13 (1995) {imdb-tt0112384} {edition-Remastered} [4K Remaster][Remux-1080p][DTS-HD MA 5.1][AVC]-FraMeSToR.mkv", 1920, 1080, "1080p")]
+    [InlineData("John Wick (2014) 4K Remaster.mkv", 1920, 804, "1080p")]
+    [InlineData("John Wick (2014) remastered in 4K.mkv", 1280, 720, "720p")]
+    [InlineData("John Wick (2014) 4K restoration.mkv", 3840, 1600, "2160p")]
+    [InlineData("John Wick (2014) from 4K master.mkv", 1920, 1080, "1080p")]
+    [InlineData("John Wick (2014) 720p.mkv", 640, 360, "360p")]
+    public void The_picture_wins_over_the_name(string name, int width, int height, string expected) =>
+        PartResolution.Of("/m/" + name, [Video(width, height)]).Should().Be(expected);
+
     [Fact]
-    public void The_resolution_in_the_name_wins() =>
-        PartResolution.Of("/m/John Wick (2014) 1080p.mkv", [Video(3840, 2160)]).Should().Be("1080p");
+    public void A_name_is_read_while_the_picture_is_not_measured() =>
+        PartResolution.Of("/m/Apollo 13 (1995) {imdb-tt0112384} {edition-Remastered} [4K Remaster][Remux-1080p][DTS-HD MA 5.1][AVC]-FraMeSToR.mkv", [Video(null, null)]).Should().Be("1080p");
+
+    [Theory]
+    [InlineData("John Wick (2014) 480p.mkv", 720, 304, "480p")]
+    [InlineData("John Wick (2014) 1080p 3D FSBS.mkv", 3840, 1080, "1080p")]
+    public void The_name_stays_where_the_picture_size_says_less(string name, int width, int height, string expected) =>
+        PartResolution.Of("/m/" + name, [Video(width, height)]).Should().Be(expected);
 
     [Fact]
     public void A_cover_image_is_not_measured()

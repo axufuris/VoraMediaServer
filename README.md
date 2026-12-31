@@ -1000,7 +1000,10 @@ stopping a stream, and making requests that follow the chosen profile's
 approval rules. Make a key in **Admin → Webhooks & API Keys → API Keys**,
 choose what it may do and the profile it acts as, and send it in the
 `X-Api-Key` header. A key is never an admin; a key can be paused or replaced
-from the same tab, which also downloads the OpenAPI description of the API.
+from the same tab. The **API Documentation** tab beside it lists every call a
+key can make, with the permission it needs, what to send, what comes back and
+an example to copy; it works without internet access. The OpenAPI description
+of the API can be downloaded there for tools such as Postman.
 Behind a reverse proxy, a key's allowed networks are checked against the
 proxy's address unless the proxy is named in `ForwardedHeaders__KnownProxies__0`
 (or `ForwardedHeaders__KnownNetworks__0`).

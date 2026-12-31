@@ -1,3 +1,3 @@
 namespace Vora.Application.Media.Dtos;
 
-public sealed record ResolutionsFilledIn(IReadOnlyDictionary<Guid, string> Labelled, int Unmeasured, IReadOnlyCollection<Guid> LibrariesToRedraw);
+public sealed record ResolutionsFilledIn(IReadOnlyDictionary<Guid, string> Labelled, int Corrected, int Unmeasured, IReadOnlyCollection<Guid> LibrariesToRedraw);

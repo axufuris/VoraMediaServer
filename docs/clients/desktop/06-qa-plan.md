@@ -76,6 +76,8 @@ release. Record results in the PR or release notes as a filled-in copy of this t
 - [ ] Skip Intro / Credits chips appear at the right times; auto-skip honours the profile setting
 - [ ] Scrub thumbnails track the mouse and D-pad scrubbing; marker ticks show
 - [ ] Up-next countdown → next episode with no window flicker; cancel works
+- [ ] A movie's end (or Cancel on the card) brings the app window back with the Up next
+      screen and its rows; a movie picked there plays in mpv, a show opens its page
 - [ ] Keyboard-only and remote (D-pad + media keys) control works for a whole episode
 - [ ] Chrome auto-hides after 3 s; mouse move shows it
 - [ ] Chrome brightness comfortable on the HDR display

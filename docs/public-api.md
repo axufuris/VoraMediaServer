@@ -30,7 +30,9 @@ Activity and requests are server-wide: a key with `activity:read` sees every acc
 
 ## Routes
 
-All under `/api/v1`, JSON, enums as strings. The OpenAPI description of exactly these routes is `GET /api/v1/openapi.json`. It is served to an admin who is signed in (the API Keys tab downloads it) or to any key; it is not public.
+All under `/api/v1`, JSON, enums as strings. The OpenAPI description of exactly these routes is `GET /api/v1/openapi.json`. It is served to an admin who is signed in or to any key; it is not public. The **API Documentation** tab in the admin draws its pages from it, and the API Keys tab downloads it.
+
+**A new route is explained where it is written**, and `PublicApiKeyEndpointTests` fails until it is: a short `WithSummary` (its name in the list), a `WithDescription`, a `[Description]` on each parameter and on each property of its models, and an entry in `PublicApiExamples` (example ids, body and answer, and what each status code means). The examples are the API's own model classes, so a renamed field can't leave an old example behind. `PublicApiDetails` puts these in the document, adds the 401, 403 and 429 every route can answer, and names the scope a route needs in `x-vora-scope`, read from the route's own policy.
 
 | Route | Scope | What it answers |
 | --- | --- | --- |

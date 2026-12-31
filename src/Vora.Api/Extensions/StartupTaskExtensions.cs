@@ -184,9 +184,14 @@ public static class StartupTaskExtensions
         try
         {
             var filledIn = await scope.ServiceProvider.GetRequiredService<Vora.Application.Media.IPartResolutionManager>().FillInMissingAsync();
-            if (filledIn.Labelled.Count > 0)
+            var filled = filledIn.Labelled.Count - filledIn.Corrected;
+            if (filled > 0)
             {
-                logger.LogInformation("Gave {Count} files without a resolution in their name the one measured from their video.", filledIn.Labelled.Count);
+                logger.LogInformation("Gave {Count} files without a resolution in their name the one measured from their video.", filled);
+            }
+            if (filledIn.Corrected > 0)
+            {
+                logger.LogInformation("Corrected the resolution of {Count} files whose name says something else than their video.", filledIn.Corrected);
             }
             if (filledIn.Unmeasured > 0)
             {
@@ -195,7 +200,7 @@ public static class StartupTaskExtensions
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not fill in the resolution of files that don't name it; this is tried again at the next start.");
+            logger.LogWarning(ex, "Could not fill in or correct the resolution of files; this is tried again at the next start.");
         }
     }
 

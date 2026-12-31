@@ -15,9 +15,13 @@ export function parseNetworks(text: string): string[] {
     return [...seen];
 }
 
-export function apiBaseUrl(serverId?: string): string {
+export function serverAddress(serverId?: string): string {
     const base = (serverId ? serverVault.getServer(serverId)?.url : undefined) || window.location.origin;
-    return `${base.replace(/\/+$/, '').replace(/\/api$/i, '')}/api/v1`;
+    return base.replace(/\/+$/, '').replace(/\/api$/i, '');
+}
+
+export function apiBaseUrl(serverId?: string): string {
+    return `${serverAddress(serverId)}/api/v1`;
 }
 
 export function urlHost(url: string): string {
