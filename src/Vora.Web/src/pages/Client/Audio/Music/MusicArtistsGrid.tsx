@@ -1,9 +1,10 @@
-import { memo } from 'react';
+import { memo, useDeferredValue } from 'react';
 import { type ArtistVM } from '../../../../api/Music/musicService';
 import MediaCard from '../../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../../components/Client/Primitives/MediaGrid';
 import EmptyState from '../../../../components/Client/Primitives/EmptyState';
 import { useLatestCallback } from '../../../../hooks/useLatestCallback';
+import { useCardsInSteps } from '../../../../hooks/useCardsInSteps';
 import IconButton from '../../../../components/Client/Primitives/IconButton';
 
 interface MusicArtistsGridProps {
@@ -52,6 +53,15 @@ const ArtistCard = memo(function ArtistCard({ artist, canEdit, onOpen, onEdit }:
     );
 });
 
+// About a screen of artists on the largest monitor.
+const FIRST_CARDS = 160;
+
+const ArtistCards = memo(function ArtistCards({ artists, ...actions }: Omit<ArtistCardProps, 'artist'> & { artists: ArtistVM[] }) {
+    const latest = useDeferredValue(artists);
+    const count = useCardsInSteps(latest.length, FIRST_CARDS);
+    return latest.slice(0, count).map(artist => <ArtistCard key={artist.id} artist={artist} {...actions} />);
+});
+
 export default function MusicArtistsGrid({ isLoading, artists, isServerAdmin, onOpenArtist, onEditArtist }: MusicArtistsGridProps) {
     const open = useLatestCallback(onOpenArtist);
     const edit = useLatestCallback(onEditArtist);
@@ -80,9 +90,7 @@ export default function MusicArtistsGrid({ isLoading, artists, isServerAdmin, on
             title="All Artists"
             subtitle={`${artists.length} ${artists.length === 1 ? 'artist' : 'artists'}`}
         >
-            {artists.map(artist => (
-                <ArtistCard key={artist.id} artist={artist} canEdit={isServerAdmin} onOpen={open} onEdit={edit} />
-            ))}
+            <ArtistCards artists={artists} canEdit={isServerAdmin} onOpen={open} onEdit={edit} />
         </MediaGrid>
     );
 }

@@ -4,6 +4,7 @@ import { libraryService, type LibraryItem, type MediaLibrary } from '../../api/M
 import { collectionService, type CollectionSummary } from '../../api/Collections/collectionService';
 import { recommendationService, type RecommendationListVM } from '../../api/Discovery/recommendationService';
 import { libraryAdminService } from '../../api/Media/libraryAdminService';
+import { useCardsInSteps } from '../../hooks/useCardsInSteps';
 import { useLatestCallback } from '../../hooks/useLatestCallback';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import RecommendationRow from '../../components/Media/RecommendationRow';
@@ -86,12 +87,12 @@ function letterSections(items: LibraryItem[], sortDir: SortDir): LibrarySection[
 // About two screens of posters on a large monitor.
 const FIRST_CARDS = 80;
 
-function firstCards(sections: LibrarySection[]): LibrarySection[] {
+function firstCards(sections: LibrarySection[], count: number): LibrarySection[] {
     const first: LibrarySection[] = [];
-    let left = FIRST_CARDS;
+    let left = count;
     for (const section of sections) {
         if (left <= 0) break;
-        first.push({ letter: section.letter, items: section.items.slice(0, left) });
+        first.push(section.items.length <= left ? section : { letter: section.letter, items: section.items.slice(0, left) });
         left -= section.items.length;
     }
     return first;
@@ -105,28 +106,26 @@ interface LibraryCardActions {
 
 const LibraryCard = memo(function LibraryCard({ item, serverId, onOpen, onChanged }: LibraryCardActions & { item: LibraryItem }) {
     return (
-        // The padding keeps the focus ring inside what a skipped card may paint.
-        <div className="-m-2 p-2 [content-visibility:auto] [contain-intrinsic-size:11rem_20rem]">
-            <MediaCard
-                item={item}
-                imageUrl={item.posterUrl}
-                isPlayed={item.isPlayed}
-                unplayedCount={item.unplayedItemCount}
-                onClick={() => onOpen(item.id)}
-                menu={mediaMenuTarget(item, serverId, { onChanged, onDeleted: onChanged })}
-                fill
-            />
-        </div>
+        <MediaCard
+            item={item}
+            imageUrl={item.posterUrl}
+            isPlayed={item.isPlayed}
+            unplayedCount={item.unplayedItemCount}
+            onClick={() => onOpen(item.id)}
+            menu={mediaMenuTarget(item, serverId, { onChanged, onDeleted: onChanged })}
+            fill
+        />
     );
 });
 
 // Every title in the library, which can be thousands of cards. Memoized so the
-// toolbar's menus never redraw them. The first screens are drawn at once and
-// the rest, or a new order, in the background, so a click is never held up.
+// toolbar's menus never redraw them. The first screens are drawn at once, the
+// rest in steps behind them, and a new order in the background.
 const LibraryCards = memo(function LibraryCards({ sections, ...actions }: LibraryCardActions & { sections: LibrarySection[] }) {
-    const [initial] = useState(() => firstCards(sections));
-    const shown = useDeferredValue(sections, initial);
-    return shown.map(({ letter, items }) => {
+    const latest = useDeferredValue(sections);
+    const total = useMemo(() => latest.reduce((sum, section) => sum + section.items.length, 0), [latest]);
+    const count = useCardsInSteps(total, FIRST_CARDS);
+    return firstCards(latest, count).map(({ letter, items }) => {
         const grid = (
             <MediaGrid>
                 {items.map(item => <LibraryCard key={item.id} item={item} {...actions} />)}
