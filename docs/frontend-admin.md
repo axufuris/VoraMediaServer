@@ -49,7 +49,7 @@ The Appearance page and the editor share their parts with Client Templates, in `
 | Page | Tabs |
 | --- | --- |
 | History | Watch History, Music History |
-| Requests | Queue, Approval Rules, Radarr & Sonarr |
+| Requests | Queue, Approval Rules, Request Servers |
 | Scanning & Analysis | Scanning, Intros & Credits, Previews & Subtitles |
 | Live TV & DVR | Live TV, DVR |
 | Discover | Discover Rows, Release Calendar |
@@ -67,11 +67,11 @@ A page whose tabs are whole pages is a `TabbedAdminPage` route in `App.tsx`: the
 
 ## Webhooks & API Keys
 
-`pages/Admin/ExternalConnectionsPage.tsx` at `/admin/external-connections`: **Incoming Webhooks** (`components/Admin/ExternalConnections/WebhooksTab.tsx`), **Outgoing Webhooks**, **API Keys** and **API Documentation** (`components/Admin/Integrations/`). The Radarr and Sonarr servers requests are sent to are the **Radarr & Sonarr** tab of Requests (`RequestServersPage` over `Settings/RequestServersTab`); their explanations (`requestServerText.ts`) are shared with the Setup Guide's `SetupRequestServerCard`.
+`pages/Admin/ExternalConnectionsPage.tsx` at `/admin/external-connections`: **Incoming Webhooks** (`components/Admin/ExternalConnections/WebhooksTab.tsx`), **Outgoing Webhooks**, **API Keys** and **API Documentation** (`components/Admin/Integrations/`). The servers requests are sent to are the **Request Servers** tab of Requests (`RequestServersPage` over `Settings/RequestServersTab`); their explanations (`requestServerText.ts`) are shared with the Setup Guide's `SetupRequestServerCard`.
 
 ### Incoming Webhooks tab
 
-Radarr, Sonarr, Lidarr or any system that can send a webhook tells Vora when a file is imported, upgraded, renamed or deleted, so the library updates at once and a library's real-time watching can be turned off. These are **incoming** webhooks (the tab's intro says so; outgoing ones have their own tab). Each link is a **webhook connection**: the admin adds as many as they like, each made from a **template** (Radarr, Sonarr, Lidarr or Custom). It works like the Radarr & Sonarr tab: a list, and an add/edit form. What the server does with a delivery is in `docs/media-webhooks.md`; the tab only configures it.
+Radarr, Sonarr, Lidarr or any system that can send a webhook tells Vora when a file is imported, upgraded, renamed or deleted, so the library updates at once and a library's real-time watching can be turned off. These are **incoming** webhooks (the tab's intro says so; outgoing ones have their own tab). Each link is a **webhook connection**: the admin adds as many as they like, each made from a **template** (Radarr, Sonarr, Lidarr or Custom). It works like the Request Servers tab: a list, and an add/edit form. What the server does with a delivery is in `docs/media-webhooks.md`; the tab only configures it.
 
 The tab is a short intro, the **connection tiles**, then **Recent deliveries**, all under `components/Admin/ExternalConnections/` (the folder was `LibraryUpdates/`; `libraryUpdates.ts` inside it keeps its name):
 
@@ -94,7 +94,9 @@ Both tabs live in `components/Admin/Integrations/` and call `api/Integrations/in
 
 ## Requests
 
-`pages/Admin/RequestsPage.tsx` (the Queue tab) keeps **movie and show requests apart**: a Movies tab and a Shows tab (the shared `Tabs` strip), each counting what is pending, and under them the Pending / Processing / Available pills, counted for the type on show. A show is a request whose `type` is `TvShow`, in any case; everything else is a movie. It opens on Movies, or on Shows when only shows are waiting; after that, reloads (an approval, a delete) leave the tab alone.
+`pages/Admin/RequestsPage.tsx` (the Queue tab) has a tab for **every type people can request**, never a fixed list: the `mediaType` of each request server that is on, plus the type of any request still in the queue (`components/Admin/Requests/requestTypes.ts`: the order, movies and shows first, and the names; a type it doesn't know gets its plural, `Audiobook` is "Audiobooks"). **All** comes first and is where the page opens: every request, grouped under a heading per type. Each tab counts what is pending, and the Pending / Processing / Available pills count the type on show. A reload (an approval, a delete) leaves the tab alone. A sent request names the server it went to (`assignedServerName`).
+
+The Request Servers tab lists the apps from `GET /api/requests/servers/providers` (`IRequestManager.GetProviders`): every `IRequestProvider` with its `SupportedMediaTypes` and `DefaultPort`. A new request plugin shows up in the form and, once a server is added, in the queue, with no change to either page. Call the servers **request servers** in text about all of them; name an app only where one is picked or meant.
 
 **The sidebar's Requests entry carries a red count of the requests waiting for a decision**, both kinds together (`GET /api/requests/pending-count`, admin only, `RequestStatus.Pending` only), capped at `99+` and not drawn at zero. `usePendingRequestCount` reads it on mount and again on `RequestQueueChanged`, which `RequestManager` sends to the admins group (`docs/realtime.md`) when a request is created, approved or deleted, so a new request shows up without a refresh. `SidebarV2` shows it on the Requests entry, or on the Overview heading while that group is closed.
 

@@ -37,6 +37,8 @@ describe('searching the admin', () => {
         ['background tasks', '/admin/tasks'],
         ['request queue', '/admin/requests'],
         ['request servers', '/admin/requests/servers'],
+        ['radarr', '/admin/requests/servers'],
+        ['sonarr', '/admin/requests/servers'],
         ['external connections', '/admin/external-connections'],
         ['library updates', '/admin/external-connections'],
         ['smart lists', '/admin/smart-lists'],

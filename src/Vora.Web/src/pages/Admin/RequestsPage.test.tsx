@@ -27,7 +27,7 @@ vi.mock('../../dialogs', () => ({
     useDialog: () => ({ alert: (message: string) => api.alert(message), confirm: () => api.confirm(), prompt: () => Promise.resolve(null) }),
 }));
 
-const request = (id: string, title: string, type: 'Movie' | 'TvShow', status = 0): MediaRequestVM => ({
+const request = (id: string, title: string, type: string, status = 0): MediaRequestVM => ({
     id,
     providerId: 'tmdb_discovery',
     externalId: id,
@@ -43,7 +43,7 @@ const request = (id: string, title: string, type: 'Movie' | 'TvShow', status = 0
     requesters: [{ profileId: 'p1', requestedAt: '2026-11-15T22:57:00Z', profile: { name: 'Andy' } }],
 });
 
-const server = (name: string, mediaType: 'Movie' | 'TvShow'): RequestServerVM => ({
+const server = (name: string, mediaType: string): RequestServerVM => ({
     id: `server-${name}`, name, providerId: name.toLowerCase(), mediaType, hostname: '', port: 7878, useSsl: false, apiKey: '', urlBase: '',
     isDefault: true, is4K: false, providesReleaseCalendar: false, providerSettingsJson: '{}', isEnabled: true,
 });
@@ -68,63 +68,101 @@ beforeEach(() => {
     api.confirm.mockReset().mockResolvedValue(true);
 });
 
+const names = (role: 'tab' | 'heading') => screen.getAllByRole(role).map(element => element.textContent);
+const groupNames = () => screen.queryAllByRole('heading', { level: 2 }).map(element => element.textContent);
+
 describe('the request queue', () => {
-    it('keeps movie requests and show requests apart, one tab each', async () => {
+    it('opens on All, with every type under its own heading', async () => {
         renderPage();
         await screen.findByText('The Godfather');
 
-        expect(screen.getByText('Hexed')).toBeInTheDocument();
-        expect(screen.queryByText('MobLand')).not.toBeInTheDocument();
-
-        fireEvent.click(typeTab(/Shows/));
-
-        expect(await screen.findByText('MobLand')).toBeInTheDocument();
-        expect(screen.queryByText('The Godfather')).not.toBeInTheDocument();
-        expect(screen.queryByText('Hexed')).not.toBeInTheDocument();
+        expect(names('tab')).toEqual(['All(3)', 'Movies(2)', 'Shows(1)']);
+        expect(typeTab(/All/)).toHaveAttribute('aria-selected', 'true');
+        expect(groupNames()).toEqual(['Movies (2)', 'Shows (1)']);
+        expect(within(screen.getByRole('region', { name: 'Movies' })).getByText('Hexed')).toBeInTheDocument();
+        expect(within(screen.getByRole('region', { name: 'Shows' })).getByText('MobLand')).toBeInTheDocument();
+        expect(statusPill(/Pending/)).toHaveTextContent('(3)');
     });
 
-    it('counts what is pending on each tab, and counts the statuses for the type on show', async () => {
+    it('leaves out the heading of a type with nothing in the status on show', async () => {
         renderPage();
         await screen.findByText('The Godfather');
 
-        expect(typeTab(/Movies/)).toHaveTextContent('(2)');
-        expect(typeTab(/Shows/)).toHaveTextContent('(1)');
-        expect(statusPill(/Pending/)).toHaveTextContent('(2)');
-        expect(statusPill(/Processing/)).toHaveTextContent('(1)');
+        fireEvent.click(statusPill(/Processing/));
+
+        expect(groupNames()).toEqual(['Movies (1)']);
+        expect(screen.getByText('Dune: Part Three')).toBeInTheDocument();
+    });
+
+    it('shows only the requests of the type whose tab is open, without a heading', async () => {
+        renderPage();
+        await screen.findByText('The Godfather');
 
         fireEvent.click(typeTab(/Shows/));
 
+        expect(screen.getByText('MobLand')).toBeInTheDocument();
+        expect(screen.queryByText('The Godfather')).not.toBeInTheDocument();
+        expect(groupNames()).toEqual([]);
         expect(statusPill(/Pending/)).toHaveTextContent('(1)');
         expect(statusPill(/Processing/)).toHaveTextContent('(0)');
     });
 
-    it('opens on Movies when both have something waiting', async () => {
+    it('gives a new type its tab and group once a server takes it', async () => {
+        api.getRequests.mockResolvedValue([request('5', 'Saga', 'Comic'), request('6', 'Dune', 'Audiobook'), request('1', 'The Godfather', 'Movie')]);
+        api.getServers.mockResolvedValue([server('Comics', 'Comic'), server('Listen', 'Audiobook'), server('Read', 'Book'), server('Radarr', 'Movie')]);
         renderPage();
-        await screen.findByText('The Godfather');
+        await screen.findByText('Saga');
 
-        expect(typeTab(/Movies/)).toHaveAttribute('aria-selected', 'true');
+        expect(names('tab')).toEqual(['All(3)', 'Movies(1)', 'Audiobooks(1)', 'Books(0)', 'Comics(1)']);
+        expect(groupNames()).toEqual(['Movies (1)', 'Audiobooks (1)', 'Comics (1)']);
+
+        fireEvent.click(typeTab(/Comics/));
+
+        expect(screen.getByText('Saga')).toBeInTheDocument();
+        expect(screen.queryByText('Dune')).not.toBeInTheDocument();
     });
 
-    it('opens on Shows when only shows are waiting, so the first thing seen is what needs a decision', async () => {
-        api.getRequests.mockResolvedValue([request('3', 'Dune: Part Three', 'Movie', 3), request('4', 'MobLand', 'TvShow')]);
+    it('has no tab for a type nobody can request, unless requests for it are left', async () => {
+        api.getRequests.mockResolvedValue([request('4', 'MobLand', 'TvShow', 4)]);
+        api.getServers.mockResolvedValue([server('Radarr', 'Movie'), { ...server('Comics', 'Comic'), isEnabled: false }]);
         renderPage();
 
-        expect(await screen.findByText('MobLand')).toBeInTheDocument();
-        expect(typeTab(/Shows/)).toHaveAttribute('aria-selected', 'true');
+        await screen.findByRole('tab', { name: /Movies/ });
+        expect(names('tab')).toEqual(['All(0)', 'Movies(0)', 'Shows(0)']);
+    });
+
+    it('names the server a request was sent to', async () => {
+        api.getRequests.mockResolvedValue([{ ...request('3', 'Dune: Part Three', 'Movie', 3), assignedServerName: 'Movies 4K' }, request('7', 'Hexed', 'Movie', 3)]);
+        renderPage();
+        await screen.findByRole('tab', { name: /Movies/ });
+        fireEvent.click(statusPill(/Processing/));
+
+        expect(await screen.findByText('Sent to Movies 4K')).toBeInTheDocument();
+        expect(screen.getByText('Sent to a request server')).toBeInTheDocument();
+    });
+
+    it('offers each request the qualities of its own server when two servers run the same app', async () => {
+        const shelf = (name: string, mediaType: string): RequestServerVM => ({ ...server(name, mediaType), providerId: 'shelf', hostname: name, apiKey: 'k' });
+        api.getRequests.mockResolvedValue([request('5', 'Dune', 'Book'), request('6', 'Emma', 'Audiobook')]);
+        api.getServers.mockResolvedValue([shelf('read', 'Book'), shelf('listen', 'Audiobook')]);
+        api.getProviderOptions.mockResolvedValueOnce([{ id: '1', name: 'EPUB' }]).mockResolvedValueOnce([{ id: '2', name: 'M4B' }]);
+        renderPage();
+
+        await screen.findByRole('option', { name: 'EPUB' });
+        expect(within(screen.getByRole('region', { name: 'Audiobooks' })).getAllByRole('option').map(o => o.textContent)).toEqual(['M4B']);
     });
 
     it('stays on the tab it was left on when an approval reloads the page', async () => {
-        api.getRequests.mockResolvedValue([request('4', 'MobLand', 'TvShow'), request('1', 'The Godfather', 'Movie')]);
         renderPage();
         await screen.findByText('The Godfather');
         fireEvent.click(typeTab(/Shows/));
-        await screen.findByText('MobLand');
 
         api.getRequests.mockResolvedValue([request('4', 'MobLand', 'TvShow', 3), request('1', 'The Godfather', 'Movie')]);
         fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
         await waitFor(() => expect(api.approveRequest).toHaveBeenCalledWith('4'));
-        await waitFor(() => expect(typeTab(/Shows/)).toHaveAttribute('aria-selected', 'true'));
+        await waitFor(() => expect(typeTab(/Shows/)).toHaveTextContent('(0)'));
+        expect(typeTab(/Shows/)).toHaveAttribute('aria-selected', 'true');
     });
 });
 

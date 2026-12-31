@@ -173,7 +173,7 @@ public class PluginManagerTests
         public string Description => "d";
         public bool IsSystemPlugin => false;
         public string Type => "Metadata";
-        public string? ExternalConfigurationHint => "Configure under Requests → Radarr & Sonarr.";
+        public string? ExternalConfigurationHint => "Configure under Requests → Request Servers.";
         public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => new List<PluginSettingDefinitionDto>();
     }
 
@@ -182,7 +182,7 @@ public class PluginManagerTests
     {
         var result = (await Build(new HintPlugin()).GetActivePluginsAsync()).ToList();
 
-        result[0].ExternalConfigurationHint.Should().Be("Configure under Requests → Radarr & Sonarr.");
+        result[0].ExternalConfigurationHint.Should().Be("Configure under Requests → Request Servers.");
     }
 
     [Fact]

@@ -17,6 +17,14 @@ export interface RequestServerVM {
     isEnabled: boolean;
 }
 
+// An app requests can be sent to, and the kinds of media it takes.
+export interface RequestProviderVM {
+    id: string;
+    name: string;
+    mediaTypes: string[];
+    defaultPort: number;
+}
+
 export interface ProviderOptionDto {
     id: string;
     name: string;
@@ -57,12 +65,19 @@ export interface MediaRequestVM {
     approvalMessages: string[];
     missingEpisodes: number | null;
     missingSeasons: number | null;
+    // The request server it was sent to. A server from before this was added leaves it out.
+    assignedServerName?: string | null;
     requesters: MediaRequestUserVM[];
 }
 
 export const requestAdminService = {
     getServers: async (serverId?: string): Promise<RequestServerVM[]> => {
         const response = await apiClient.get<RequestServerVM[]>('/requests/servers', { serverId });
+        return response.data;
+    },
+
+    getProviders: async (serverId?: string): Promise<RequestProviderVM[]> => {
+        const response = await apiClient.get<RequestProviderVM[]>('/requests/servers/providers', { serverId });
         return response.data;
     },
 

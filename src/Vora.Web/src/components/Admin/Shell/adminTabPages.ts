@@ -20,7 +20,7 @@ export const TAB_PAGES = {
     requests: {
         title: 'Requests',
         path: '/admin/requests',
-        tabs: [{ key: 'queue', label: 'Queue' }, { key: 'approval', label: 'Approval Rules' }, { key: 'servers', label: 'Radarr & Sonarr' }],
+        tabs: [{ key: 'queue', label: 'Queue' }, { key: 'approval', label: 'Approval Rules' }, { key: 'servers', label: 'Request Servers' }],
     },
     scanning: {
         title: 'Scanning & Analysis',

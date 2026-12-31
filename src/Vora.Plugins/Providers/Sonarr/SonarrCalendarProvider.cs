@@ -17,7 +17,7 @@ public class SonarrCalendarProvider : ICalendarProvider
     public string Description => "Fetches upcoming TV episodes and download status directly from your Sonarr instance.";
     public string Version => "1.0.0";
     public string Type => "Calendar";
-    public string ExternalConfigurationHint => "Reads from the servers with \"Use for Release Calendar\" ticked under Requests → Radarr & Sonarr.";
+    public string ExternalConfigurationHint => "Reads from the servers with \"Use for Release Calendar\" ticked under Requests → Request Servers.";
     public string DeveloperName => "System";
     public bool IsSystemPlugin => true;
 

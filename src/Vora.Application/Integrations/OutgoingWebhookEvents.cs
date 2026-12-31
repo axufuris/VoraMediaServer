@@ -27,7 +27,7 @@ public static class OutgoingWebhookEvents
         new(ItemAdded, "Title added", "A new movie, show, season, episode or album is in a library. A library's first scan sends none.", "Library"),
         new(ScanFinished, "Library scan finished", "A full scan of a library is done.", "Library"),
         new(RequestCreated, "Request made", "Someone requests a movie or show.", "Requests"),
-        new(RequestApproved, "Request approved", "A request is sent to Radarr or Sonarr, by an admin or by the approval rules.", "Requests"),
+        new(RequestApproved, "Request approved", "A request is sent to a request server, by an admin or by the approval rules.", "Requests"),
         new(RequestAvailable, "Request available", "A requested title arrives in a library.", "Requests"),
         new(RecordingFinished, "Recording finished", "A Live TV recording is saved and ready to watch.", "Live TV"),
         new(UpdateAvailable, "Update available", "A new Vora version is out: from the Windows update check, or on Docker from GitHub's latest release while a webhook wants this event.", "Server"),
