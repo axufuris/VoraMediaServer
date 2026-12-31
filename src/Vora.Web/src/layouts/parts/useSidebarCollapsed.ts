@@ -1,12 +1,11 @@
 import { useCallback, useState } from 'react';
 import { StorageKeys } from '../../utils/storageKeys';
 
-const readCollapsed = (): boolean | null => {
+const readCollapsed = (): boolean => {
     try {
-        const saved = localStorage.getItem(StorageKeys.sidebarCollapsed);
-        return saved === null ? null : saved === 'true';
+        return localStorage.getItem(StorageKeys.sidebarCollapsed) === 'true';
     } catch {
-        return null;
+        return false;
     }
 };
 
@@ -20,15 +19,13 @@ const saveCollapsed = (collapsed: boolean) => {
 
 // Whether the client sidebar is folded down to its icons on a tablet or wider
 // screen. Remembered per browser, like the other layout choices; a phone always
-// opens the full menu from its drawer, whatever is saved here. Until someone
-// folds or opens it, the template decides.
-export function useSidebarCollapsed(byDefault = false): [boolean, () => void] {
-    const [chosen, setChosen] = useState(readCollapsed);
-    const collapsed = chosen ?? byDefault;
+// opens the full menu from its drawer, whatever is saved here.
+export function useSidebarCollapsed(): [boolean, () => void] {
+    const [collapsed, setCollapsed] = useState(readCollapsed);
 
     const toggle = useCallback(() => {
         saveCollapsed(!collapsed);
-        setChosen(!collapsed);
+        setCollapsed(!collapsed);
     }, [collapsed]);
 
     return [collapsed, toggle];

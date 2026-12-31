@@ -15,7 +15,7 @@ import TemplateFieldControl from '../../../components/Admin/Templates/TemplateFi
 import TemplatePictures from '../../../components/Admin/Templates/TemplatePictures';
 import TemplatePreviewFrame from '../../../components/Admin/Templates/TemplatePreviewFrame';
 import TemplatePreviewScreen, { type PreviewPage } from '../../../components/Admin/Templates/TemplatePreviewScreen';
-import { asSeenOn, menuStartsOpen } from '../../../components/Admin/Templates/previewDevice';
+import { asSeenOn, menuCanOpen, menuStartsOpen } from '../../../components/Admin/Templates/previewDevice';
 import { FIELD_SECTIONS, type PictureSlot, type TemplateField } from '../../../components/Admin/Templates/templateFields';
 
 const CHECK_DELAY_MS = 500;
@@ -189,7 +189,8 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
 
     // Another device or menu size starts again from what that one normally does.
     const menuView = `${device}:${shown.style?.navigation?.size ?? ''}`;
-    const isMenuOpen = menuChoice?.view === menuView ? menuChoice.isOpen : menuStartsOpen(shown, device);
+    const canOpenMenu = menuCanOpen(shown);
+    const isMenuOpen = canOpenMenu && (menuChoice?.view === menuView ? menuChoice.isOpen : menuStartsOpen(shown, device));
     const setMenuOpen = (isOpen: boolean) => setMenuChoice({ view: menuView, isOpen });
 
     const openSection = FIELD_SECTIONS.find(({ key }) => key === section);
@@ -284,14 +285,15 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                                 onChange={setPreviewPage}
                                 tabs={(Object.keys(PREVIEW_PAGES) as PreviewPage[]).map(key => ({ key, label: PREVIEW_PAGES[key] }))}
                             />
-                            {previewPage !== 'signIn' && (
+                            {/* Keeps its room when it has nothing to do, so the other buttons stay where they are. */}
+                            <div className={previewPage === 'signIn' || !canOpenMenu ? 'invisible' : undefined}>
                                 <TabStrip
                                     size="sm"
                                     active={isMenuOpen ? 'open' : 'folded'}
                                     onChange={key => setMenuOpen(key === 'open')}
                                     tabs={[{ key: 'folded', label: device === 'phone' || device === 'tablet' ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}
                                 />
-                            )}
+                            </div>
                         </div>
                         <TemplatePreviewFrame manifest={shown} width={width} height={height} fills={device === 'web'}>
                             <TemplatePreviewScreen manifest={shown} page={previewPage} device={device} isMenuOpen={isMenuOpen} onToggleMenu={() => setMenuOpen(!isMenuOpen)} />
