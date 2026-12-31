@@ -52,7 +52,8 @@ public sealed class MediaAnalyzerFileChangeTests : IDisposable
 
     private string FileOfSize(int bytes)
     {
-        var path = Path.GetTempFileName();
+        // A random name from the system can contain "4k", which reads as a resolution. Hex cannot.
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.tmp");
         File.WriteAllBytes(path, new byte[bytes]);
         _files.Add(path);
         return path;
