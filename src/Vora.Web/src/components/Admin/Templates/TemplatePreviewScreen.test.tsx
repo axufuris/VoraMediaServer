@@ -54,6 +54,7 @@ describe('TemplatePreviewScreen', () => {
         const names = () => menu.querySelector('button[title] span')!.classList.contains('sr-only') ? 'hidden' : 'shown';
         const room = menu.parentElement!.style.width;
         expect(names()).toBe('hidden');
+        expect(screen.queryByRole('button', { name: 'Open the menu' })).toBeNull();
 
         rerender(show(true));
 

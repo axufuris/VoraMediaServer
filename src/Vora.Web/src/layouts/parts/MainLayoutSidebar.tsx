@@ -4,6 +4,7 @@ import { NavLink } from 'react-router-dom';
 import type { NavItem } from '../MainLayout';
 import { isKeyboardFocus } from '../../utils/keyboardFocus';
 import MenuHandle from './MenuHandle';
+import { useIsPhone } from '../../hooks/useIsPhone';
 import { useNavNameTag } from './useNavNameTag';
 import { renderNavIcon, renderNavIconOrDefault } from './navIcons';
 import { dropIndex } from '../../utils/navOrder';
@@ -94,6 +95,15 @@ export default function MainLayoutSidebar({
         (Array.from(links).find(link => link.getAttribute('aria-current') === 'page') ?? links[0])?.focus();
     }, [isOpened]);
 
+    useEffect(() => {
+        if (!isOpened || !shrinks) return;
+        const closeOutside = (e: PointerEvent) => {
+            if (e.target instanceof Node && !slotRef.current?.contains(e.target)) setIsOpened(false);
+        };
+        document.addEventListener('pointerdown', closeOutside);
+        return () => document.removeEventListener('pointerdown', closeOutside);
+    }, [isOpened, shrinks]);
+
     const endDrag = () => {
         setDragIndex(null);
         setDrop(null);
@@ -127,9 +137,18 @@ export default function MainLayoutSidebar({
         },
     };
 
-    const fold = () => {
-        setIsOpened(false);
-        setPeek({ hovered: false, focused: false });
+    // A finger has no hover: its first tap on the icons opens the menu, as the mouse does by going there.
+    // A phone's drawer is open already.
+    const byTouch = useRef(false);
+    const isPhone = useIsPhone();
+    const tapHandlers = !shrinks ? {} : {
+        onPointerDownCapture: (e: React.PointerEvent) => { byTouch.current = e.pointerType === 'touch'; },
+        onClickCapture: (e: React.MouseEvent) => {
+            if (!folded || isPhone || !byTouch.current) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setIsOpened(true);
+        },
     };
 
     const peekHandlers = !shrinks && (pin === undefined || iconsOnly) ? {} : {
@@ -165,9 +184,9 @@ export default function MainLayoutSidebar({
                         ora
                     </h1>
                 </div>
-                {!isEditingNav && !iconsOnly && !autoHide && (
+                {!isEditingNav && !iconsOnly && !autoHide && !shrinks && (
                     <div className={`flex items-center gap-1 ${folded ? 'md:flex-col' : ''}`}>
-                        {pin && !shrinks && (
+                        {pin && (
                             <IconButton shape="square"
                                 type="button"
                                 onClick={() => {
@@ -189,10 +208,10 @@ export default function MainLayoutSidebar({
                                 </svg>
                             </IconButton>
                         )}
-                        {(shrinks || !foldsAway) && (
+                        {!foldsAway && (
                             <IconButton shape="square"
                                 type="button"
-                                onClick={!shrinks ? onToggleCollapsed : folded ? () => setIsOpened(true) : fold}
+                                onClick={onToggleCollapsed}
                                 aria-label={folded ? 'Expand sidebar' : 'Collapse sidebar'}
                                 aria-expanded={!folded}
                                 title={folded ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -412,7 +431,7 @@ export default function MainLayoutSidebar({
             className={foldsAway
                 ? `vora-nav-slot shrink-0 max-md:contents md:relative ${peeking ? OVER_THE_BAR : BACK_UNDER_THE_BAR} ${rail ? 'md:w-[4.5rem]' : 'md:w-64'}`
                 : 'contents'}
-            {...peekHandlers}
+            {...peekHandlers} {...tapHandlers}
         >
             {panel}
             {nameTag.tag}
