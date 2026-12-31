@@ -20,6 +20,7 @@ public sealed record TemplateSharing
 public interface ITemplateSharingStore
 {
     TemplateSharing Get(string templateId);
+    bool Has(string templateId);
     void Set(string templateId, TemplateSharing sharing);
     void Remove(string templateId);
 }
@@ -63,6 +64,11 @@ public class TemplateSharingStore : ITemplateSharingStore
         {
             return _entries.GetValueOrDefault(templateId) ?? (_unreadable ? TemplateSharing.WithNobody : TemplateSharing.WithEveryone);
         }
+    }
+
+    public bool Has(string templateId)
+    {
+        lock (_lock) return _entries.ContainsKey(templateId);
     }
 
     public void Set(string templateId, TemplateSharing sharing) => Save(entries => entries[templateId] = sharing);

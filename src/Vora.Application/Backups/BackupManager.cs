@@ -9,6 +9,7 @@ using Vora.Application.Integrations;
 using Vora.Application.Libraries;
 using Vora.Application.Posters;
 using Vora.Application.Tasks;
+using Vora.Application.Templates;
 using Vora.Application.Watchers;
 
 namespace Vora.Application.Backups;
@@ -466,6 +467,11 @@ public sealed class BackupManager : IBackupManager
             {
                 await AfterRestoreAsync("queueing the poster overlays", () => RedrawPosterOverlaysAsync(scope.ServiceProvider));
             }
+            await AfterRestoreAsync("keeping the client templates that are no longer built in", async () =>
+            {
+                var keeper = scope.ServiceProvider.GetService<IRetiredTemplateKeeper>();
+                if (keeper != null) await keeper.KeepInUseAsync();
+            });
             var notifier = scope.ServiceProvider.GetService<IClientNotifier>();
             if (notifier != null)
             {
