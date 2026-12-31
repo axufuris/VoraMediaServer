@@ -13,10 +13,18 @@ import { PREVIEW_EPISODES } from './previewArt';
 import { AppRow, LibraryGrid, LibraryStrip, LibraryTools, RowCard, SeasonCard } from './previewParts';
 import { CONTINUE_WATCHING, GENRES, HOME_TABS, LIBRARY_TABS, MOVIE, MOVIE_OVERVIEW, OTHER_MOVIES, SEASONS, SHOW, SHOW_OVERVIEW, nothing } from './previewSamples';
 
-function TabletHero() {
+// Over a template's picture the apps also fade the artwork's top and right edges.
+const HERO_TOP_EDGE = 'linear-gradient(to bottom, transparent, var(--vora-bg-canvas) 20%)';
+const HERO_RIGHT_EDGE = 'linear-gradient(to right, var(--vora-bg-canvas) 85%, transparent)';
+
+function TabletHero({ hasPicture }: { hasPicture: boolean }) {
+    const topEdge = hasPicture ? HERO_TOP_EDGE : undefined;
+    const rightEdge = hasPicture ? HERO_RIGHT_EDGE : undefined;
     return (
         <section aria-label="Featured" className="relative flex h-[300px] items-center">
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-[62%]"><CinematicBackdrop src={SHOW.backdropUrl} mask="edge" fill /></div>
+            <div data-testid="tablet-hero-art" className="pointer-events-none absolute inset-y-0 right-0 w-[62%]" style={{ maskImage: topEdge, WebkitMaskImage: topEdge }}>
+                <div className="h-full" style={{ maskImage: rightEdge, WebkitMaskImage: rightEdge }}><CinematicBackdrop src={SHOW.backdropUrl} mask="edge" fill /></div>
+            </div>
             <div className="relative w-1/2 pl-6">
                 <p className="m-0 text-xs font-semibold uppercase" style={{ color: 'var(--vora-accent-text)' }}>Continue Watching</p>
                 <h2 className="m-0 mt-2 text-[34px] font-bold leading-tight">{SHOW.title}</h2>
@@ -29,7 +37,7 @@ function TabletHero() {
     );
 }
 
-export function TouchHomePage({ device }: { device: TemplateDevice }) {
+export function TouchHomePage({ device, hasPicture }: { device: TemplateDevice; hasPicture: boolean }) {
     const [tab, setTab] = useState('home');
     const isTablet = device === 'tablet';
     return (
@@ -46,7 +54,7 @@ export function TouchHomePage({ device }: { device: TemplateDevice }) {
                 </div>
                 <Button size="sm">Customize</Button>
             </div>
-            {isTablet && <TabletHero />}
+            {isTablet && <TabletHero hasPicture={hasPicture} />}
             <div className="space-y-5">
                 <AppRow title="Continue Watching">{CONTINUE_WATCHING.map(title => <RowCard key={title.title} title={title} />)}</AppRow>
                 <AppRow title="Recently Added Movies">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</AppRow>
