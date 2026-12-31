@@ -8,6 +8,17 @@ const channel = { id: 'c1', name: 'News' } as IptvChannelVM;
 const program = { id: 'p1', title: 'Late News', startTime: '2026-12-29T22:00:00Z', endTime: '2026-12-29T23:00:00Z' } as IptvProgramDto;
 
 describe('GuideProgramModal', () => {
+    it('says what the programme is about, which the guide itself only shows on hover', () => {
+        render(
+            <GuideProgramModal
+                channel={channel} program={{ ...program, description: 'The day in review.' }} canRecord={false} formatTimeRange={() => '22:00 - 23:00'}
+                onPlay={vi.fn()} onRecordEpisode={vi.fn()} onRecordSeries={vi.fn()} onCancel={vi.fn()}
+            />
+        );
+
+        expect(screen.getByText('The day in review.')).toBeInTheDocument();
+    });
+
     it('schedules once however often a record button is pressed while the request is out, and holds both until it answers', async () => {
         let answer: () => void = () => { };
         const onRecordEpisode = vi.fn(() => new Promise<void>(resolve => { answer = resolve; }));

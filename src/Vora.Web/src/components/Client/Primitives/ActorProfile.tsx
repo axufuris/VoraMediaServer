@@ -3,6 +3,7 @@ import CinematicBackdrop from './CinematicBackdrop';
 import MediaCard from './MediaCard';
 import MediaGrid from './MediaGrid';
 import EmptyState from './EmptyState';
+import ExpandableText from './ExpandableText';
 import { parseServerDate, yearOf } from '../../../utils/serverTime';
 import { newestFirst } from '../../../utils/credits';
 import type { MediaMenuTarget } from '../../Media/ItemMenu/mediaItemMenu';
@@ -140,12 +141,14 @@ export default function ActorProfile({
                             </div>
                         )}
 
-                        <p
-                            className="mt-6 line-clamp-[10] max-w-3xl text-base leading-relaxed transition-all hover:line-clamp-none"
-                            style={{ color: 'var(--vora-text-secondary)' }}
-                        >
-                            {biography || 'No biography available.'}
-                        </p>
+                        <div className="mt-6 max-w-3xl">
+                            <ExpandableText
+                                text={biography || 'No biography available.'}
+                                lines={10}
+                                className="text-base leading-relaxed"
+                                style={{ color: 'var(--vora-text-secondary)' }}
+                            />
+                        </div>
 
                         {notice}
                     </div>

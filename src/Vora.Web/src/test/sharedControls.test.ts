@@ -34,7 +34,6 @@ const RAW_BUTTONS_ALLOWED: Record<string, number> = {
     'components/Player/RadioNowPlaying.tsx': 1,
     'layouts/parts/MainLayoutSidebar.tsx': 1,
     'pages/Client/Audio/Music/AiPlaylistsSection.tsx': 1,
-    'pages/Client/Audio/Music/ArtistBiography.tsx': 1,
     'pages/Client/Audio/Music/BrowseTile.tsx': 1,
     'pages/Client/Audio/Music/MusicAlbumsView.tsx': 1,
     'pages/Client/Audio/Music/MusicArtistView.tsx': 2,

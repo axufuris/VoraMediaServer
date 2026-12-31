@@ -6,6 +6,7 @@ import { useInertUnderFullPlayer } from '../../hooks/useInertUnderFullPlayer';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useFocusTrap } from '../../hooks/useModalFocus';
 import Button from '../Client/Primitives/Button';
+import ExpandableText from '../Client/Primitives/ExpandableText';
 import { SelectField } from '../Client/Primitives/Field';
 
 interface GuideProgramModalProps {
@@ -63,12 +64,22 @@ export default function GuideProgramModal({
             className="vora-scrim fixed inset-0 z-[200] flex items-center justify-center p-4 backdrop-blur-md focus-visible:outline-none!"
         >
             <div
-                className="vora-panel shadow-[var(--vora-shadow-overlay)] w-full max-w-md overflow-hidden rounded-2xl p-6"
+                className="vora-panel shadow-[var(--vora-shadow-overlay)] max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-6"
             >
                 <h3 className="m-0 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{program.title}</h3>
                 <p className="m-0 mb-6 mt-1 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
                     {channel.name} · {formatTimeRange(program)}
                 </p>
+                {program.description && (
+                    <div className="-mt-3 mb-6">
+                        <ExpandableText
+                            text={program.description}
+                            lines={4}
+                            className="text-sm leading-relaxed"
+                            style={{ color: 'var(--vora-text-secondary)' }}
+                        />
+                    </div>
+                )}
 
                 <div className="flex flex-col gap-3">
                     <Button variant="primary"
