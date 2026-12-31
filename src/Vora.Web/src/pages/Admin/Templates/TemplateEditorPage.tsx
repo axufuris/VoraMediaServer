@@ -16,7 +16,7 @@ import TemplatePictures from '../../../components/Admin/Templates/TemplatePictur
 import TemplatePreviewFrame from '../../../components/Admin/Templates/TemplatePreviewFrame';
 import TemplatePreviewScreen, { type PreviewPage } from '../../../components/Admin/Templates/TemplatePreviewScreen';
 import { asSeenOn, menuCanOpen, menuHides, menuStartsOpen } from '../../../components/Admin/Templates/previewDevice';
-import { FIELD_SECTIONS, type PictureSlot, type TemplateField } from '../../../components/Admin/Templates/templateFields';
+import { FIELD_SECTIONS, PICTURE_SLOTS, type PictureSlot, type TemplateField } from '../../../components/Admin/Templates/templateFields';
 
 const CHECK_DELAY_MS = 500;
 const DEVICES: Record<TemplateDevice, { label: string; width: number; height: number }> = {
@@ -266,7 +266,15 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                         )}
 
                         {section === 'pictures' && (
-                            <TemplatePictures draft={draft} complete={complete} onUpload={upload} onChange={changePicture} />
+                            <TemplatePictures
+                                slots={PICTURE_SLOTS}
+                                intro="Each one is shown behind the page on every device, never while something plays."
+                                wideScreen="TV"
+                                draft={draft}
+                                complete={complete}
+                                onUpload={upload}
+                                onChange={changePicture}
+                            />
                         )}
                     </div>
                 </div>

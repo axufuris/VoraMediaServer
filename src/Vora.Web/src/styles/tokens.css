@@ -261,17 +261,17 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 8px 12px 8px 16px;
+    padding: 0.5rem 0.75rem 0.5rem 1rem;
     border-radius: var(--vora-shape-button);
     color: var(--vora-text-secondary);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 500;
     transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
                 color var(--vora-duration-fast) var(--vora-ease-out);
 }
 
-.vora-nav-item:hover { background: var(--vora-bg-sunken); color: var(--vora-text-primary); }
-.vora-nav-item[aria-current="page"] { background: var(--vora-accent-soft); color: var(--vora-accent-text); }
+.vora-nav-item:hover { background: color-mix(in srgb, var(--vora-text-primary) 6%, transparent); color: var(--vora-text-primary); }
+.vora-nav-item[aria-current="page"] { background: var(--vora-sidebar-open-fill, var(--vora-accent-soft)); color: var(--vora-sidebar-open-text, var(--vora-accent-text)); }
 
 /* === Semantic utility classes for hand-authoring === */
 
@@ -364,12 +364,18 @@
     border-right: 1px solid var(--vora-border-subtle);
 }
 
-[data-vora-admin] .vora-nav-frame { background: var(--vora-bg-surface); }
+[data-vora-admin] .vora-nav-frame { background: var(--vora-sidebar-fill, var(--vora-bg-surface)); border-color: var(--vora-sidebar-border, var(--vora-border-subtle)); }
 
 .vora-top-bar {
     background: var(--vora-bg-surface);
     border-bottom: 1px solid var(--vora-border-subtle);
 }
+
+[data-vora-admin] .vora-top-bar { background: var(--vora-top-bar-fill, var(--vora-bg-surface)); border-color: var(--vora-top-bar-border, var(--vora-border-subtle)); }
+
+/* The steps are rem, so one size here scales every admin page. */
+[data-vora-size="compact"] { font-size: 93.75%; }
+[data-vora-size="large"] { font-size: 112.5%; }
 
 @media (width >= 48rem) {
     [data-vora-nav="floating"] .vora-nav-frame {
@@ -674,26 +680,27 @@
     .vora-icon-button-square { border-radius: var(--vora-shape-button); }
 
     .vora-field {
-        padding: 10px 12px;
+        padding: 0.625rem 0.75rem;
         border: 1px solid var(--vora-border-subtle);
         border-radius: var(--vora-shape-field);
         background: var(--vora-bg-sunken);
         color: var(--vora-text-primary);
-        font-size: 14px;
+        font-size: 0.875rem;
         transition: border-color var(--vora-duration-fast) var(--vora-ease-out);
     }
 
-    .vora-field-sm { padding: 5px 8px; font-size: 13px; }
+    .vora-field-sm { padding: 0.3125rem 0.5rem; font-size: 0.8125rem; }
 
     /* An admin field fills its place unless a width utility says otherwise. */
     [data-vora-admin] .vora-field {
         width: 100%;
-        padding: 8px 12px;
-        border-color: var(--vora-border-strong);
-        background: var(--vora-bg-surface);
+        padding: 0.5rem 0.75rem;
+        border-color: var(--vora-field-border, var(--vora-border-strong));
+        background: var(--vora-field-fill, var(--vora-bg-surface));
+        color: var(--vora-field-text, var(--vora-text-primary));
     }
 
-    [data-vora-admin] .vora-field-sm { padding: 5px 8px; }
+    [data-vora-admin] .vora-field-sm { padding: 0.3125rem 0.5rem; }
     select.vora-field { cursor: pointer; }
     .vora-field::placeholder { color: var(--vora-text-muted); }
     .vora-field[aria-invalid="true"] { border-color: var(--vora-danger-500); }
@@ -715,8 +722,8 @@
     color: var(--vora-accent-contrast);
     border: 1px solid transparent;
     border-radius: var(--vora-shape-button);
-    padding: 8px 16px;
-    font-size: 14px;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--vora-duration-fast) var(--vora-ease-out);
@@ -730,8 +737,8 @@
     color: var(--vora-button-text, var(--vora-text-primary));
     border: 1px solid var(--vora-button-border, var(--vora-border-strong));
     border-radius: var(--vora-shape-button);
-    padding: 8px 16px;
-    font-size: 14px;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
@@ -743,25 +750,25 @@
     border-color: var(--vora-accent-soft-hover);
 }
 
-:is([data-vora-client], [data-vora-admin]) .vora-button-lg { padding: 14px 30px; font-size: 15px; }
-:is([data-vora-client], [data-vora-admin]) .vora-button-sm { padding: 8px 16px; }
-:is([data-vora-client], [data-vora-admin]) .vora-button-xs { padding: 6px 12px; font-size: 12px; font-weight: 600; }
+:is([data-vora-client], [data-vora-admin]) .vora-button-lg { padding: 0.875rem 1.875rem; font-size: 0.9375rem; }
+:is([data-vora-client], [data-vora-admin]) .vora-button-sm { padding: 0.5rem 1rem; }
+:is([data-vora-client], [data-vora-admin]) .vora-button-xs { padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; }
 
 @layer components {
-    :is([data-vora-client], [data-vora-admin]) .vora-chip-lg { padding: 7px 16px; font-size: 14px; font-weight: 500; }
-    :is([data-vora-client], [data-vora-admin]) .vora-chip-md { padding: 6px 12px; font-size: 12px; font-weight: 600; }
-    :is([data-vora-client], [data-vora-admin]) .vora-chip-sm { padding: 4px 12px; font-size: 12px; font-weight: 500; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-lg { padding: 0.4375rem 1rem; font-size: 0.875rem; font-weight: 500; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-md { padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-sm { padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500; }
     :is([data-vora-client], [data-vora-admin]) .vora-chip-icon { padding: 0; width: 36px; height: 36px; }
-    :is([data-vora-client], [data-vora-admin]) .vora-chip-tile { padding: 8px 4px; border-radius: var(--vora-shape-button); font-size: 12px; font-weight: 500; }
+    :is([data-vora-client], [data-vora-admin]) .vora-chip-tile { padding: 0.5rem 0.25rem; border-radius: var(--vora-shape-button); font-size: 0.75rem; font-weight: 500; }
 }
 
 :is([data-vora-client], [data-vora-admin]) .vora-menu-item {
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 10px 16px;
+    padding: 0.625rem 1rem;
     border: 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     text-align: left;
     color: var(--vora-text-primary);
     cursor: pointer;
@@ -781,14 +788,14 @@
                 color var(--vora-duration-fast) var(--vora-ease-out);
 }
 
-:is([data-vora-client], [data-vora-admin]) :is(.vora-button-ghost, .vora-button-danger, .vora-button-danger-soft):is(.vora-button-md, .vora-button-sm) { font-size: 14px; }
-:is([data-vora-client], [data-vora-admin]) :is(.vora-button-ghost, .vora-button-danger, .vora-button-danger-soft).vora-button-md { padding: 12px 22px; }
-[data-vora-admin] .vora-button.vora-button-md { padding: 8px 16px; }
-[data-vora-admin] .vora-button.vora-button-sm { padding: 6px 14px; font-size: 13px; }
+:is([data-vora-client], [data-vora-admin]) :is(.vora-button-ghost, .vora-button-danger, .vora-button-danger-soft):is(.vora-button-md, .vora-button-sm) { font-size: 0.875rem; }
+:is([data-vora-client], [data-vora-admin]) :is(.vora-button-ghost, .vora-button-danger, .vora-button-danger-soft).vora-button-md { padding: 0.75rem 1.375rem; }
+[data-vora-admin] .vora-button.vora-button-md { padding: 0.5rem 1rem; }
+[data-vora-admin] .vora-button.vora-button-sm { padding: 0.375rem 0.875rem; font-size: 0.8125rem; }
 
 /* Text that acts, inside a sentence or at the end of a row. */
 :is([data-vora-client], [data-vora-admin]) .vora-button.vora-button-link {
-    padding: 2px 6px;
+    padding: 0.125rem 0.375rem;
     border: 1px solid transparent;
     border-radius: var(--vora-shape-button);
     background: transparent;
@@ -865,7 +872,7 @@
     flex-shrink: 0;
     width: 44px;
     height: 24px;
-    padding: 0 4px;
+    padding: 0 0.25rem;
     border: 0;
     border-radius: var(--vora-radius-pill);
     background: var(--vora-bg-sunken);
@@ -912,7 +919,7 @@
     display: inline-flex;
     flex-wrap: wrap;
     gap: 2px;
-    padding: 3px;
+    padding: 0.1875rem;
     border: 1px solid var(--vora-border-strong);
     border-radius: var(--vora-shape-button);
     background: var(--vora-bg-sunken);
@@ -920,12 +927,12 @@
 
 .vora-segment {
     flex: 1 1 auto;
-    padding: 5px 12px;
+    padding: 0.3125rem 0.75rem;
     border: 0;
     border-radius: max(0px, calc(var(--vora-shape-button) - 3px));
     background: transparent;
     color: var(--vora-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--vora-duration-fast) var(--vora-ease-out),
@@ -941,7 +948,7 @@
     align-items: flex-start;
     gap: 6px;
     min-width: 0;
-    padding: 16px;
+    padding: 1rem;
     border: 1px solid var(--vora-border-strong);
     border-radius: var(--vora-shape-panel);
     background: var(--vora-bg-surface);
@@ -983,12 +990,12 @@
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-    padding: 8px 16px;
+    padding: 0.5rem 1rem;
     border: 1px solid transparent;
     border-radius: var(--vora-shape-tab);
     background: transparent;
     color: var(--vora-text-muted);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
@@ -996,7 +1003,7 @@
                 color var(--vora-duration-fast) var(--vora-ease-out);
 }
 
-.vora-tab-list[data-size="sm"] .vora-tab { padding: 5px 12px; font-size: 12px; font-weight: 600; }
+.vora-tab-list[data-size="sm"] .vora-tab { padding: 0.3125rem 0.75rem; font-size: 0.75rem; font-weight: 600; }
 
 .vora-tab-list .vora-tab:hover {
     background: color-mix(in srgb, var(--vora-text-primary) 6%, transparent);
@@ -1351,4 +1358,32 @@
     backdrop-filter: var(--vora-glass-control-blur);
     border-color: var(--vora-button-border, var(--vora-glass-edge));
     box-shadow: var(--vora-glass-shine);
+}
+
+/* Text colors a theme gives the admin menu and top bar, after glass so they win there too. */
+[data-vora-sidebar-text],
+[data-vora-top-bar-text] {
+    --vora-page-text-primary: var(--vora-text-primary);
+    --vora-page-text-secondary: var(--vora-text-secondary);
+    --vora-page-text-muted: var(--vora-text-muted);
+}
+
+[data-vora-sidebar-text] .vora-nav-frame {
+    --vora-text-primary: var(--vora-sidebar-text);
+    --vora-text-secondary: var(--vora-sidebar-text);
+    --vora-text-muted: color-mix(in srgb, var(--vora-sidebar-text) 78%, transparent);
+}
+
+[data-vora-top-bar-text] .vora-top-bar {
+    --vora-text-primary: var(--vora-top-bar-text);
+    --vora-text-secondary: var(--vora-top-bar-text);
+    --vora-text-muted: color-mix(in srgb, var(--vora-top-bar-text) 78%, transparent);
+}
+
+/* A menu opened from there is a panel like any other. */
+[data-vora-sidebar-text] .vora-nav-frame .vora-panel,
+[data-vora-top-bar-text] .vora-top-bar .vora-panel {
+    --vora-text-primary: var(--vora-page-text-primary);
+    --vora-text-secondary: var(--vora-glass-text, var(--vora-page-text-secondary));
+    --vora-text-muted: var(--vora-glass-text, var(--vora-page-text-muted));
 }

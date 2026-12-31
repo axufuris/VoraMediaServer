@@ -37,6 +37,7 @@ public class StorageRootsTests
             VideoThumbnails = Path.Combine(elsewhere, "thumbs"),
             AudioFingerprints = Path.Combine(elsewhere, "prints"),
             Templates = Path.Combine(elsewhere, "looks"),
+            Themes = Path.Combine(elsewhere, "admin-looks"),
             Logs = Path.Combine(elsewhere, "log"),
             Backups = Path.Combine(elsewhere, "saved"),
             DataProtection = Path.Combine(elsewhere, "keys")
@@ -53,6 +54,7 @@ public class StorageRootsTests
             [nameof(StoragePathsOptions.VideoThumbnails)] = paths.VideoThumbnails,
             [nameof(StoragePathsOptions.AudioFingerprints)] = paths.AudioFingerprints,
             [nameof(StoragePathsOptions.Templates)] = paths.Templates,
+            [nameof(StoragePathsOptions.Themes)] = paths.Themes,
             [nameof(StoragePathsOptions.Logs)] = paths.Logs,
             [nameof(StoragePathsOptions.Backups)] = paths.Backups,
             [nameof(StoragePathsOptions.DataProtection)] = paths.DataProtection
@@ -75,6 +77,7 @@ public class StorageRootsTests
             [nameof(StoragePathsOptions.VideoThumbnails)] = Path.Combine(Data, "video-thumbnails"),
             [nameof(StoragePathsOptions.AudioFingerprints)] = Path.Combine(Data, "audiofingerprints"),
             [nameof(StoragePathsOptions.Templates)] = Path.Combine(Data, "templates"),
+            [nameof(StoragePathsOptions.Themes)] = Path.Combine(Data, "themes"),
             [nameof(StoragePathsOptions.Logs)] = Path.Combine(Data, "logs"),
             [nameof(StoragePathsOptions.Backups)] = Path.Combine(Data, "backups"),
             [nameof(StoragePathsOptions.DataProtection)] = Path.Combine(Data, "dp-keys")
@@ -148,7 +151,7 @@ public class StorageRootsTests
         var folders = StorageRoots.All(ReadmeCompose(), null, App);
 
         folders.Select(f => f.Setting).Should().OnlyHaveUniqueItems();
-        folders.Should().HaveCount(12);
+        folders.Should().HaveCount(13);
     }
 
     [Fact]

@@ -1,5 +1,8 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
+using Vora.Api.Extensions;
+using Vora.Application.Templates;
 using Vora.Application.Themes;
 
 namespace Vora.Api.Endpoints;
@@ -8,104 +11,114 @@ public static class ThemeEndpoints
 {
     private static readonly FileExtensionContentTypeProvider ContentTypeProvider = new();
 
-    public static RouteGroupBuilder MapThemeEndpoints(this IEndpointRouteBuilder routes)
+    public static void MapThemeEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/admin/themes").WithTags("Admin Themes");
 
-        // Active theme id is profile-accessible because the ThemeProvider needs
-        // it before the admin pages even render — any signed-in profile may
-        // read which theme to apply. The list of all themes and the setter
-        // remain admin-only.
-        group.MapGet("/active", GetActiveAsync)
-            .RequireAuthorization()
-            .Produces<ActiveThemeResponse>();
-
-        group.MapGet("/", GetAllAsync)
-            .RequireAuthorization("AdminOnly")
-            .Produces<List<ThemeMetaVM>>();
-
-        group.MapPut("/active", SetActiveAsync)
-            .RequireAuthorization("AdminOnly")
-            .Produces(StatusCodes.Status204NoContent)
-            .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status404NotFound);
-
-        // Full manifest for a plugin theme. Built-in themes 404 here because
-        // the frontend bundles their manifests at build time. Auth required
-        // (same reasoning as /active — the ThemeProvider needs this on boot
-        // when the active theme is a plugin one).
-        group.MapGet("/{themeId}/manifest", GetManifestAsync)
+        group.MapGet("/active", GetActiveAsync).RequireAuthorization().Produces<ActiveThemeVM>();
+        group.MapGet("/{themeId}/manifest", GetManifest)
             .RequireAuthorization()
             .Produces(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
-        // Asset bytes from inside a plugin theme bundle. Deliberately
-        // unauthenticated: these URLs are consumed by CSS `background-image:
-        // url(...)` and `<img src>`, neither of which sends our JWT bearer
-        // header. The asset service enforces path-traversal protection, and
-        // the bytes themselves are non-sensitive (background images, preview
-        // thumbnails). Theme metadata and the active-theme setter remain
-        // auth-gated; only the raw assets are public.
-        group.MapGet("/{themeId}/assets/{*assetPath}", GetAssetAsync)
+        // Read by CSS and <img>, which send no sign-in.
+        group.MapGet("/{themeId}/assets/{*assetPath}", GetAsset)
             .AllowAnonymous()
             .Produces(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
-        return group;
+        var admin = group.MapGroup("").RequireAuthorization("AdminOnly");
+        admin.MapGet("/", GetAllAsync).Produces<List<AdminThemeVM>>();
+        admin.MapPut("/active", SetActiveAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+        admin.MapGet("/{id}", Get).Produces<AdminThemeVM>().Produces(StatusCodes.Status404NotFound);
+        admin.MapPost("/check", Check).Produces<TemplateCheckVM>();
+        admin.MapPost("/", CreateAsync).Produces<AdminThemeVM>().Produces(StatusCodes.Status400BadRequest);
+        admin.MapPut("/{id}", UpdateAsync)
+            .Produces<AdminThemeVM>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
+        admin.MapDelete("/{id}", DeleteAsync).Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
+        admin.MapPost("/{id}/copy", CopyAsync)
+            .Produces<AdminThemeVM>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+        admin.MapPost("/{id}/pictures", AddPictureAsync)
+            .DisableAntiforgery()
+            .Produces<TemplatePictureVM>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+        admin.MapGet("/{id}/export", Export).Produces(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        admin.MapPost("/import", ImportAsync)
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(BundleEndpoints.MaxImportBytes))
+            .Produces<AdminThemeVM>()
+            .Produces(StatusCodes.Status400BadRequest);
     }
 
-    private static async Task<IResult> GetAllAsync(IThemeManager manager)
-    {
-        var list = await manager.GetAllAsync();
-        return Results.Ok(list);
-    }
-
-    private static async Task<IResult> GetActiveAsync(IThemeManager manager)
-    {
-        var id = await manager.GetActiveIdAsync();
-        return Results.Ok(new ActiveThemeResponse(id));
-    }
+    private static async Task<IResult> GetActiveAsync(IThemeManager manager) => Results.Ok(await manager.GetActiveAsync());
 
     private static async Task<IResult> SetActiveAsync([FromBody] SetActiveThemeRequest request, IThemeManager manager)
     {
-        if (string.IsNullOrWhiteSpace(request.ThemeId))
-        {
-            return Results.BadRequest(new { message = "themeId is required." });
-        }
-
-        var ok = await manager.SetActiveIdAsync(request.ThemeId);
-        return ok ? Results.NoContent() : Results.NotFound(new { message = $"Unknown themeId: {request.ThemeId}" });
+        if (string.IsNullOrWhiteSpace(request.ThemeId)) return BundleEndpoints.Refuse("themeId is required.");
+        return await manager.SetActiveIdAsync(request.ThemeId)
+            ? Results.NoContent()
+            : Results.NotFound(new { message = $"Unknown themeId: {request.ThemeId}" });
     }
 
-    private static IResult GetManifestAsync(string themeId, IThemeRegistry registry)
+    private static IResult GetManifest(string themeId, IThemeRegistry registry) => registry.GetManifestJson(themeId) is { } json
+        ? Results.Content(json, contentType: "application/json")
+        : Results.NotFound(new { message = $"No server-side manifest for theme: {themeId}" });
+
+    private static IResult GetAsset(HttpContext httpContext, string themeId, string assetPath, IThemeAssetService assetService)
     {
-        var json = registry.GetManifestJson(themeId);
-        if (json == null)
-        {
-            // Either the theme doesn't exist, or it's a built-in (frontend has it locally).
-            return Results.NotFound(new { message = $"No server-side manifest for theme: {themeId}" });
-        }
-        return Results.Content(json, contentType: "application/json");
-    }
+        if (assetService.ResolveAssetPath(themeId, assetPath) is not { } absolutePath) return Results.NotFound();
 
-    private static IResult GetAssetAsync(string themeId, string assetPath, IThemeAssetService assetService)
-    {
-        var absolutePath = assetService.ResolveAssetPath(themeId, assetPath);
-        if (absolutePath == null)
-        {
-            return Results.NotFound();
-        }
-
-        if (!ContentTypeProvider.TryGetContentType(absolutePath, out var contentType))
-        {
-            contentType = "application/octet-stream";
-        }
-
-        // Cache aggressively — theme assets change only when the bundle is
-        // updated, which requires a server restart anyway.
+        httpContext.Response.Headers.CacheControl =
+            TemplatePictureAddress.HasVersion(assetPath) ? WebClientFileCaching.HashedAsset : WebClientFileCaching.AppShell;
+        if (!ContentTypeProvider.TryGetContentType(absolutePath, out var contentType)) contentType = "application/octet-stream";
         return Results.File(absolutePath, contentType: contentType, enableRangeProcessing: true);
     }
 
-    public record ActiveThemeResponse(string ThemeId);
+    private static async Task<IResult> GetAllAsync(IThemeEditor editor) => Results.Ok(await editor.GetAllAsync());
+
+    private static IResult Get(string id, IThemeEditor editor) => BundleEndpoints.Found(editor.Get(id));
+
+    private static Task<IResult> Check([FromBody] JsonObject manifest, IThemeEditor editor) =>
+        TryAsync(() => Task.FromResult(Results.Ok(editor.Check(manifest))));
+
+    private static Task<IResult> CreateAsync([FromBody] SaveTemplateRequest request, IThemeEditor editor) =>
+        TryAsync(async () => request.Manifest == null
+            ? BundleEndpoints.Refuse("A manifest is required.")
+            : Results.Ok(await editor.CreateAsync(request.Manifest)));
+
+    private static Task<IResult> UpdateAsync(string id, [FromBody] SaveTemplateRequest request, IThemeEditor editor) =>
+        TryAsync(async () => request.Manifest == null
+            ? BundleEndpoints.Refuse("A manifest is required.")
+            : BundleEndpoints.Found(await editor.UpdateAsync(id, request.Manifest, request.Revision)));
+
+    private static Task<IResult> DeleteAsync(string id, IThemeEditor editor) =>
+        TryAsync(async () => await editor.DeleteAsync(id) ? Results.NoContent() : Results.NotFound());
+
+    private static Task<IResult> CopyAsync(string id, [FromBody] CopyTemplateRequest request, IThemeEditor editor) =>
+        TryAsync(async () => BundleEndpoints.Found(await editor.CopyAsync(id, request.Name)));
+
+    private static Task<IResult> AddPictureAsync(string id, IFormFile file, IThemeEditor editor) =>
+        TryAsync(() => BundleEndpoints.AddPictureAsync(file, upload => editor.AddPictureAsync(id, upload)));
+
+    private static Task<IResult> Export(string id, IThemeEditor editor) =>
+        TryAsync(() => Task.FromResult(BundleEndpoints.Download(id, editor.Export(id))));
+
+    private static Task<IResult> ImportAsync(IFormFile file, IThemeEditor editor) => TryAsync(async () =>
+    {
+        await using var zip = file.OpenReadStream();
+        return Results.Ok(await editor.ImportAsync(zip));
+    });
+
+    private static Task<IResult> TryAsync(Func<Task<IResult>> action) => BundleEndpoints.TryAsync("theme", action);
+
     public record SetActiveThemeRequest(string ThemeId);
 }

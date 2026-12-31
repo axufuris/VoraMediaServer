@@ -10,6 +10,7 @@ namespace Vora.Application.Templates;
 public static class TemplateStyle
 {
     private static readonly string[] PosterSizes = ["small", "medium", "large"];
+    private static readonly string[] PageSizes = ["compact", "normal", "large"];
     private const int LongestMessage = 40;
     private static readonly string[] LogoPictures = ["santa-hat", "pumpkin", "easter-egg", "fireworks", "shamrock", "leaf", "heart", "star"];
     private static readonly string[] ControlColors = ["fill", "text", "border", "highlight", "highlightText"];
@@ -57,6 +58,31 @@ public static class TemplateStyle
             ["size"] = Setting.Choice("full", "icons"),
             ["autoHide"] = Setting.Flag,
             ["radius"] = Setting.Number(0, 40),
+        },
+        ["fields"] = new(StringComparer.Ordinal)
+        {
+            ["radius"] = Setting.Number(0, 40),
+            ["fill"] = Setting.Color,
+            ["text"] = Setting.Color,
+            ["border"] = Setting.Color,
+        },
+        ["sidebar"] = new(StringComparer.Ordinal)
+        {
+            ["fill"] = Setting.Color,
+            ["text"] = Setting.Color,
+            ["border"] = Setting.Color,
+            ["openFill"] = Setting.Color,
+            ["openText"] = Setting.Color,
+        },
+        ["topBar"] = new(StringComparer.Ordinal)
+        {
+            ["fill"] = Setting.Color,
+            ["text"] = Setting.Color,
+            ["border"] = Setting.Color,
+        },
+        ["page"] = new(StringComparer.Ordinal)
+        {
+            ["size"] = Setting.Choice(PageSizes),
         },
         ["surfaces"] = new(StringComparer.Ordinal)
         {

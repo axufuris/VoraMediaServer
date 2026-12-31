@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
     clientTemplateService,
-    templateErrorMessage,
     type AdminTemplateVM,
     type TemplateScheduleVM,
     type CreateTemplateScheduleRequest,
@@ -14,6 +13,8 @@ import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import TemplateCard from '../../../components/Admin/Templates/TemplateCard';
+import ImportButton from '../../../components/Admin/Templates/ImportButton';
+import { useBusyAction } from '../../../components/Admin/Templates/useBusyAction';
 import HolidayDialog from '../../../components/Admin/Templates/HolidayDialog';
 import TemplateSharingDialog from '../../../components/Admin/Templates/TemplateSharingDialog';
 import { sharingSummary } from '../../../components/Admin/Templates/templateSharing';
@@ -77,10 +78,9 @@ export default function AdminTemplateSchedulesPage() {
     const [schedules, setSchedules] = useState<TemplateScheduleVM[]>([]);
     const [defaultId, setDefaultId] = useState<string>('vora-cinema');
     const [isLoading, setIsLoading] = useState(true);
-    const [busyId, setBusyId] = useState<string | null>(null);
+    const { isBusy, run } = useBusyAction();
     const [sharingItem, setSharingItem] = useState<AdminTemplateVM | null>(null);
     const [addingHolidays, setAddingHolidays] = useState(false);
-    const importInput = useRef<HTMLInputElement>(null);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [form, setForm] = useState<ScheduleFormState>(() => emptyForm('vora-cinema'));
@@ -107,18 +107,6 @@ export default function AdminTemplateSchedulesPage() {
         void loadAll();
     }, [loadAll]);
 
-    const run = async (id: string, failure: string, work: () => Promise<void>) => {
-        setBusyId(id);
-        try {
-            await work();
-        } catch (err) {
-            console.error(failure, err);
-            await dialog.alert({ title: failure, message: templateErrorMessage(err), tone: 'danger' });
-        } finally {
-            setBusyId(null);
-        }
-    };
-
     const openEditor = (id: string) => navigate(resolveAdminPath(`/admin/client-templates/${encodeURIComponent(id)}`, serverId));
 
     const showSharing = ({ template, sharing }: AdminTemplateVM) =>
@@ -131,7 +119,7 @@ export default function AdminTemplateSchedulesPage() {
             message: 'It is limited to certain people now. The default is what everybody sees until they pick a template, so it has to be shared with everyone.',
             confirmText: 'Share and set as default',
         });
-        if (ok) await run(template.id, 'Could not set the default', async () => {
+        if (ok) await run('Could not set the default', async () => {
             if (!isForEveryone) showSharing(await clientTemplateService.setSharing(template.id, { ...sharing, everyone: true }, serverId));
             await clientTemplateService.setDefault(template.id, serverId);
             setDefaultId(template.id);
@@ -149,7 +137,7 @@ export default function AdminTemplateSchedulesPage() {
             confirmText: 'Create',
         });
         if (!name?.trim()) return;
-        await run(item?.template.id ?? '', 'Could not create the template', async () => {
+        await run('Could not create the template', async () => {
             const created = item && !item.template.isBuiltIn
                 ? await clientTemplateService.copy(item.template.id, name.trim(), serverId)
                 : await clientTemplateService.create({
@@ -162,11 +150,11 @@ export default function AdminTemplateSchedulesPage() {
         });
     };
 
-    const handleExport = ({ template }: AdminTemplateVM) => run(template.id, 'Could not export the template', async () => {
+    const handleExport = ({ template }: AdminTemplateVM) => run('Could not export the template', async () => {
         saveFile(await clientTemplateService.exportTemplate(template.id, serverId), `${template.id}.zip`);
     });
 
-    const handleImport = (file: File) => run('', 'Could not import the template', async () => {
+    const handleImport = (file: File) => run('Could not import the template', async () => {
         const imported = await clientTemplateService.importTemplate(file, serverId);
         await loadAll();
         await dialog.alert({ title: `${imported.template.name} imported`, message: 'Only admins see it until you share it.', tone: 'success' });
@@ -179,7 +167,7 @@ export default function AdminTemplateSchedulesPage() {
             confirmText: 'Delete',
             tone: 'danger',
         });
-        if (ok) await run(template.id, 'Could not delete the template', async () => {
+        if (ok) await run('Could not delete the template', async () => {
             await clientTemplateService.remove(template.id, serverId);
             await loadAll();
         });
@@ -298,20 +286,8 @@ export default function AdminTemplateSchedulesPage() {
 
     const headerActions = (
         <>
-            <Button type="button" onClick={() => importInput.current?.click()} disabled={busyId !== null}>Import</Button>
-            <input
-                ref={importInput}
-                type="file"
-                accept=".zip,application/zip"
-                aria-label="Template file to import"
-                hidden
-                onChange={e => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file) void handleImport(file);
-                }}
-            />
-            <Button type="button" onClick={() => void handleCopy()} disabled={busyId !== null} variant="primary">New template</Button>
+            <ImportButton label="Template file to import" disabled={isBusy} onPick={file => void handleImport(file)} />
+            <Button type="button" onClick={() => void handleCopy()} disabled={isBusy} variant="primary">New template</Button>
         </>
     );
 
@@ -340,7 +316,7 @@ export default function AdminTemplateSchedulesPage() {
                                     key={item.template.id}
                                     item={item}
                                     isDefault={item.template.id === defaultId}
-                                    isBusy={busyId !== null}
+                                    isBusy={isBusy}
                                     onSetDefault={() => void handleSetDefault(item)}
                                     onEdit={() => openEditor(item.template.id)}
                                     onCopy={() => void handleCopy(item)}

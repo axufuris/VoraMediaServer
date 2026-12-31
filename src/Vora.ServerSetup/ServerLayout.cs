@@ -19,7 +19,8 @@ internal sealed record ServerLayout(string AppFolder, string DataRoot)
         ("IptvDvr", @"iptv\dvr"),
         ("Metadata", "metadata"),
         ("AudioFingerprints", "audiofingerprints"),
-        ("Templates", "templates")
+        ("Templates", "templates"),
+        ("Themes", "themes")
     ];
 
     public static string DefaultDataRoot =>

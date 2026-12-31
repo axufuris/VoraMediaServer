@@ -1,23 +1,11 @@
 import type { ThemeManifest } from '../types';
 
-/**
- * Vora Dark — second built-in theme.
- *
- * Cool-neutral palette (Tailwind's zinc family) with the same amber accent
- * as Vora Default, slightly brightened so it stays legible on dark surfaces.
- * Ships a faint amber radial-glow on the canvas (embedded as a data:image
- * SVG so no external request) to validate the backgrounds feature.
- */
-
-const canvasGlowSvg =
-    "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%201600%201000'%3E%3Cdefs%3E%3CradialGradient%20id%3D'g'%20cx%3D'0.5'%20cy%3D'0.35'%20r%3D'0.7'%3E%3Cstop%20offset%3D'0%25'%20stop-color%3D'%23f59e0b'%20stop-opacity%3D'0.35'%2F%3E%3Cstop%20offset%3D'100%25'%20stop-color%3D'%2309090b'%20stop-opacity%3D'0'%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'1600'%20height%3D'1000'%20fill%3D'url%28%23g%29'%2F%3E%3C%2Fsvg%3E";
-
 export const voraDark: ThemeManifest = {
     id: 'vora-dark',
     name: 'Vora Dark',
     version: '1.0.0',
     author: 'Vora',
-    description: 'Cool zinc neutrals with a brighter amber accent and a subtle canvas glow.',
+    description: 'Cool zinc neutrals with a brighter amber accent.',
 
     tokens: {
         colors: {
@@ -100,14 +88,7 @@ export const voraDark: ThemeManifest = {
         },
     },
 
-    backgrounds: {
-        canvas: {
-            image: canvasGlowSvg,
-            opacity: 1,
-            position: 'center top',
-            size: 'cover',
-            tint: 'rgba(9, 9, 11, 0.6)',
-        },
-        pageHeader: null,
+    style: {
+        tabs: { style: 'underline' },
     },
 };

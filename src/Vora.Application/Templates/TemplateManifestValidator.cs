@@ -9,7 +9,7 @@ public static partial class TemplateManifestValidator
 
     public static bool IsValidId(string id) => IdPattern().IsMatch(id);
 
-    public static string? FindProblem(JsonElement manifest, IReadOnlySet<string> builtInIds)
+    public static string? FindProblem(JsonElement manifest, IReadOnlySet<string> builtInIds, string noun = "template")
     {
         var id = manifest.GetProperty("id").GetString()!;
         if (!IsValidId(id)) return $"id '{id}' may only use letters, numbers, dots, dashes and underscores, at most 64 of them";
@@ -17,7 +17,7 @@ public static partial class TemplateManifestValidator
         if (manifest.TryGetProperty("extends", out var parent) && parent.ValueKind != JsonValueKind.Null
             && (parent.ValueKind != JsonValueKind.String || !builtInIds.Contains(parent.GetString()!)))
         {
-            return "'extends' must name a built-in template";
+            return $"'extends' must name a built-in {noun}";
         }
 
         if (!manifest.TryGetProperty("tokens", out var tokens) || tokens.ValueKind != JsonValueKind.Object)
@@ -32,7 +32,7 @@ public static partial class TemplateManifestValidator
 
         return FindBadValue("colors", colors, TemplateColor.IsValid, TemplateColor.Expected)
             ?? OptionalTokenGroups.Select(group => FindGroupProblem(tokens, group)).FirstOrDefault(problem => problem != null)
-            ?? FindBackgroundProblem(manifest)
+            ?? FindBackgroundProblem(manifest, noun)
             ?? TemplateStyle.FindProblem(manifest);
     }
 
@@ -49,7 +49,7 @@ public static partial class TemplateManifestValidator
         };
     }
 
-    private static string? FindBackgroundProblem(JsonElement manifest)
+    private static string? FindBackgroundProblem(JsonElement manifest, string noun)
     {
         if (!manifest.TryGetProperty("backgrounds", out var backgrounds) || backgrounds.ValueKind == JsonValueKind.Null) return null;
         if (backgrounds.ValueKind != JsonValueKind.Object) return "'backgrounds' must be a block";
@@ -60,7 +60,7 @@ public static partial class TemplateManifestValidator
                 || !slot.Value.TryGetProperty("image", out var image) || image.ValueKind != JsonValueKind.String
                 || !ImagePattern().IsMatch(image.GetString()!.Trim()))
             {
-                return $"'backgrounds.{slot.Name}.image' must be a file in the template's assets folder or an https address";
+                return $"'backgrounds.{slot.Name}.image' must be a file in the {noun}'s assets folder or an https address";
             }
 
             if (slot.Value.TryGetProperty("tint", out var tint) && tint.ValueKind != JsonValueKind.Null

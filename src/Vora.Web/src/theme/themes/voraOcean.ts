@@ -1,15 +1,5 @@
 import type { ThemeManifest } from '../types';
 
-/**
- * Vora Ocean — third built-in theme.
- *
- * Deep navy/slate surfaces with a teal accent. Distinct hue family from
- * stone+amber (Vora Default) and zinc+amber (Vora Dark), which is the point
- * — it stress-tests the token system across a different palette and proves
- * the abstraction isn't accidentally amber-only.
- *
- * Tonally: tech-forward, slightly corporate, "data center under glass."
- */
 export const voraOcean: ThemeManifest = {
     id: 'vora-ocean',
     name: 'Vora Ocean',
@@ -98,8 +88,7 @@ export const voraOcean: ThemeManifest = {
         },
     },
 
-    backgrounds: {
-        canvas: null,
-        pageHeader: null,
+    style: {
+        tabs: { style: 'underline' },
     },
 };

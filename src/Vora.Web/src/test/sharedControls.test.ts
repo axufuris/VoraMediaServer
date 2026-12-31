@@ -91,6 +91,9 @@ const ADMIN_RAW_FIELDS_ALLOWED: Record<string, number> = {
     'pages/Admin/Templates/TemplateEditorPage.tsx': 2,
 };
 
+/** A picture of a page a few pixels high, whose corners belong to the drawing. */
+const DRAWINGS = ['components/Admin/Templates/ManifestCard.tsx'];
+
 const FIELD_TAG = /<(?:select|textarea|input)\b/g;
 const NOT_A_FIELD = /type="(?:checkbox|radio|file|range|color|hidden)"/;
 
@@ -141,7 +144,7 @@ describe.each([
     });
 
     it('types in no radius', () => {
-        const typed = files.flatMap(file => (file.source.match(/rounded(?:-[a-z]+)?-\[\d[^\]]*\]|borderRadius: ['"]?\d+(?:px)?['"]?[,\s}]/g) ?? [])
+        const typed = files.filter(file => !DRAWINGS.includes(file.name)).flatMap(file => (file.source.match(/rounded(?:-[a-z]+)?-\[\d[^\]]*\]|borderRadius: ['"]?\d+(?:px)?['"]?[,\s}]/g) ?? [])
             .filter(match => !/borderRadius: ['"]?0/.test(match))
             .map(match => `${file.name}: ${match}`));
         expect(typed).toEqual([]);

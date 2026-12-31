@@ -1,15 +1,7 @@
+using System.Text.Json.Nodes;
+
 namespace Vora.Application.Themes;
 
-/// <summary>
-/// Display metadata for an admin theme. The full manifest (token values,
-/// background images, layout flags) lives in the frontend bundle for built-in
-/// themes; the backend's job is to enumerate which themes exist + which one
-/// is active per server.
-///
-/// When plugin-shipped themes arrive in a future phase, this VM grows an
-/// optional manifest payload so frontend can render themes it doesn't know
-/// about at build time.
-/// </summary>
 public class ThemeMetaVM
 {
     public string Id { get; init; } = string.Empty;
@@ -19,4 +11,18 @@ public class ThemeMetaVM
     public string? Description { get; init; }
     public string? Preview { get; init; }
     public bool IsBuiltIn { get; init; }
+    /// <summary>Changes with the theme's content. Null for a built-in theme.</summary>
+    public string? Revision { get; init; }
 }
+
+public class AdminThemeVM
+{
+    public required ThemeMetaVM Theme { get; init; }
+    /// <summary>False for the built-in themes, and for one in the app's own folder, which an update would undo.</summary>
+    public required bool CanEdit { get; init; }
+    public required IReadOnlyList<string> Warnings { get; init; }
+    /// <summary>Null for a built-in theme, which the web app carries itself.</summary>
+    public required JsonObject? Manifest { get; init; }
+}
+
+public record ActiveThemeVM(string ThemeId, string? Revision);
