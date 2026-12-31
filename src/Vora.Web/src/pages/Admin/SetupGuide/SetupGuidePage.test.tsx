@@ -190,12 +190,12 @@ describe('SetupGuidePage', () => {
         expect(screen.getByText(/one lookup fills both Rotten Tomatoes scores/)).toBeInTheDocument();
     });
 
-    it('tells the admin the Requests step can be skipped and where Request Servers are now, without leaving the guide', async () => {
+    it('tells the admin the Requests step can be skipped and where the servers are later, without leaving the guide', async () => {
         mocks.getGuide.mockResolvedValue(guide({ step: 'requests' }));
         renderGuide();
 
         expect(await screen.findByRole('heading', { name: 'Requests' })).toBeInTheDocument();
-        expect(screen.getByText(/you can connect them later in External Connections → Request Servers\./)).toBeInTheDocument();
+        expect(screen.getByText(/you can connect them later under Requests → Radarr & Sonarr\./)).toBeInTheDocument();
         expect(screen.queryByText(/System Settings → Request Servers/)).not.toBeInTheDocument();
         expect(await screen.findByLabelText('Address', { selector: '#setup-radarr-host' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Skip this step' })).toBeInTheDocument();
@@ -295,7 +295,7 @@ describe('SetupGuidePage', () => {
         expect(await screen.findByRole('heading', { name: 'Lyrics' })).toBeInTheDocument();
     });
 
-    it('shows lyrics as off when no lyrics source is on, and points at Client Defaults', async () => {
+    it('shows lyrics as off when no lyrics source is on, and points at New Profile Defaults', async () => {
         mocks.getGuide.mockResolvedValue(guide({ step: 'done' }));
         mocks.getPlugins.mockResolvedValue([plugin('listenbrainz_listening', false), { ...plugin('lrclib_lyrics', false), isEnabled: false }]);
         renderGuide();
@@ -303,7 +303,7 @@ describe('SetupGuidePage', () => {
         expect(await screen.findByRole('heading', { name: 'The groundwork is set' })).toBeInTheDocument();
         expect(screen.getByText('Lyrics', { selector: 'li > b' }).closest('li')).toHaveTextContent('Off');
         expect(screen.getByText('Music info', { selector: 'li > b' }).closest('li')).toHaveTextContent('Set up');
-        expect(screen.getByRole('link', { name: 'Client Defaults' })).toHaveAttribute('href', '/admin/client-defaults');
+        expect(screen.getByRole('link', { name: 'New Profile Defaults' })).toHaveAttribute('href', '/admin/client-defaults');
     });
 
     it('saves the address of a reverse proxy as the remote access URL', async () => {
@@ -393,13 +393,14 @@ describe('SetupGuidePage', () => {
         expect(mocks.updateRegistrationMode).not.toHaveBeenCalled();
     });
 
-    it("fills in the provider's server and saves email with the public address from remote access", async () => {
+    it("fills in the provider's server, and leaves the address for links to Remote access", async () => {
         mocks.getGuide.mockResolvedValue(guide({ step: 'email' }));
         mocks.getServerSettings.mockResolvedValue({ ...settings, registrationMode: 3 });
         mocks.getRemoteStatus.mockResolvedValue({ ...remote, isEnabled: true, externalUrl: 'https://vora.example.com' });
         renderGuide();
 
-        expect(await screen.findByLabelText('Public base URL')).toHaveValue('https://vora.example.com');
+        expect(await screen.findByLabelText('Another address for links in emails (optional)')).toHaveValue('');
+        expect(screen.getByText(/open https:\/\/vora\.example\.com, from Remote Access/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Gmail' }));
         fireEvent.click(screen.getByRole('button', { name: 'Fill in server settings' }));
         expect(screen.getByLabelText('SMTP server')).toHaveValue('smtp.gmail.com');
@@ -417,7 +418,7 @@ describe('SetupGuidePage', () => {
             smtpUsername: 'vora@example.com',
             newSmtpPassword: 'example-password',
             smtpFromAddress: 'vora@example.com',
-            emailPublicBaseUrl: 'https://vora.example.com',
+            emailPublicBaseUrl: null,
         }), undefined));
     });
 

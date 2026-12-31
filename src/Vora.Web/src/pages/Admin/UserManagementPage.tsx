@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { userIdForServer } from '../../api/client';
 import { requestApprovalService, type RequestApprovalMode } from '../../api/Discovery/requestApprovalService';
 import { iptvAdminService, type IptvPlaylistVM } from '../../api/Iptv/iptvAdminService';
@@ -7,9 +7,10 @@ import { libraryService, type LibrarySummary } from '../../api/Media/libraryServ
 import { accessTemplateService, type AccessGrant, type AccessTemplateVM, type SaveAccessTemplateRequest } from '../../api/Users/accessTemplateService';
 import type { UserProfileVM } from '../../api/Users/profileService';
 import { userService, type UserVM } from '../../api/Users/userService';
-import FeatureTabs from '../../components/Admin/Features/FeatureTabs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
-import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
+import { PageTabsContext } from '../../components/Admin/Primitives/pageTabs';
+import { TAB_PAGES, tabPath } from '../../components/Admin/Shell/adminTabPages';
+import { useAdminTabs } from '../../components/Admin/Shell/useAdminTabs';
 import UserAccessModal from '../../components/Admin/UserAccessModal';
 import AccessTemplateModal from '../../components/Admin/Users/AccessTemplateModal';
 import AccessTemplatesPanel from '../../components/Admin/Users/AccessTemplatesPanel';
@@ -25,21 +26,9 @@ import SignUpCard from '../../components/Admin/Users/SignUpCard';
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
 import Button from '../../components/Client/Primitives/Button';
-import { buttonClass } from '../../components/Client/Primitives/controlClasses';
+import SignInProvidersPage from './SignInProvidersPage';
 
-type UsersTabKey = 'accounts' | 'templates' | 'sign-up';
-
-const TABS: { key: UsersTabKey; label: string }[] = [
-    { key: 'accounts', label: 'Accounts' },
-    { key: 'templates', label: 'Access templates' },
-    { key: 'sign-up', label: 'Sign-up & invitations' },
-];
-
-const DEFAULT_TAB: UsersTabKey = 'accounts';
-
-const usersTabPath = (tab: UsersTabKey, serverId?: string) => resolveAdminPath(`/admin/users/${tab}`, serverId);
-
-const isTabKey = (value?: string): value is UsersTabKey => TABS.some(tab => tab.key === value);
+const usersTabPath = (tab: string, serverId?: string) => tabPath(TAB_PAGES.users, tab, serverId);
 
 function namesOf(users: UserVM[]): string {
     const names = users.map(u => u.displayName);
@@ -50,11 +39,12 @@ function namesOf(users: UserVM[]): string {
 // bulk actions), each opening in a side panel; access templates, named sets of access
 // that new accounts start on and that accounts can be put on together; and how new
 // people sign up, with the email invitations still waiting. The tab is in the address
-// (`/admin/users/:tab`); the old Email Invitations page redirects to the sign-up tab.
+// (`/admin/users/:tab`); the old Email Invitations and Sign-in Providers pages redirect to their tabs.
 export default function UserManagementPage() {
     const dialog = useDialog();
     const navigate = useNavigate();
-    const { serverId, tab } = useParams<{ serverId?: string; tab?: string }>();
+    const { serverId } = useParams<{ serverId?: string }>();
+    const { active: tab, tabs, redirect } = useAdminTabs('users');
     const currentAccountId = userIdForServer(serverId);
 
     const [users, setUsers] = useState<UserVM[]>([]);
@@ -240,8 +230,9 @@ export default function UserManagementPage() {
         }
     };
 
-    if (!isTabKey(tab)) {
-        return <Navigate to={usersTabPath(DEFAULT_TAB, serverId)} replace />;
+    if (redirect) return redirect;
+    if (tab === 'sign-in') {
+        return <PageTabsContext.Provider value={tabs}><SignInProvidersPage /></PageTabsContext.Provider>;
     }
 
     const childModalOpen = editingAccess || editingShowtimes !== null || clearingHistory !== null;
@@ -252,21 +243,11 @@ export default function UserManagementPage() {
             <PageHeader
                 title="Users & Access"
                 description="Who has an account, what each one can reach, and how new people sign up."
-                actions={
-                    <>
-                        <Link to={resolveAdminPath('/admin/sign-in-providers', serverId)} className={buttonClass()}>Sign-in providers</Link>
-                        <Button type="button" onClick={() => setAddingUser(true)} variant="primary">Add user</Button>
-                    </>
-                }
+                tabs={tabs}
+                actions={<Button type="button" onClick={() => setAddingUser(true)} variant="primary">Add user</Button>}
             />
 
-            <div className="px-8 max-md:px-4 pt-2 pb-10 max-w-6xl mx-auto">
-                <FeatureTabs
-                    tabs={TABS}
-                    activeKey={tab}
-                    onChange={key => { if (isTabKey(key)) navigate(usersTabPath(key, serverId)); }}
-                />
-
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
                 {tab === 'accounts' && (
                     loading ? (
                         <div className="vora-skeleton h-32" />

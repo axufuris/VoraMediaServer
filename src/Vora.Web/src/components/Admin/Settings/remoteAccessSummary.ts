@@ -58,7 +58,7 @@ export function summarizeRemoteAccess(status: RemoteAccessStatus, homeAddress: s
         if (isTailscaleAddress(status.externalUrl)) {
             return { tone: 'info', title: 'Using Tailscale', detail: tailscaleCheckAdvice(status.externalUrl, homeAddress), reason };
         }
-        return { tone: 'warn', title: "Couldn't check your external URL", detail: proxyCheckAdvice(status.externalUrl), reason };
+        return { tone: 'warn', title: "Couldn't check your public address", detail: proxyCheckAdvice(status.externalUrl), reason };
     }
 
     if (status.upnpSupported || status.manuallySpecifyPort) {

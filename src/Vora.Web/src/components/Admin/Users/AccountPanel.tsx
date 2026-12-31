@@ -223,7 +223,7 @@ function DevicesTab({ user, serverId }: Pick<AccountPanelProps, 'user' | 'server
             )}
             <p className="text-xs text-[var(--vora-text-muted)]">
                 Devices are listed by the account that last used them. Block or rename one on{' '}
-                <Link to={resolveAdminPath('/admin/devices', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Authorized Devices</Link>.
+                <Link to={resolveAdminPath('/admin/devices', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Devices</Link>.
             </p>
         </div>
     );

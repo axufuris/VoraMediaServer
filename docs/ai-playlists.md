@@ -15,7 +15,7 @@ Playlists made from a profile's listening with OpenAI: a weekly **Made for you b
 | A request | one embedding plus one small chat call |
 | Ordering a request that builds or winds down | one more small chat call (~$0.0005 for 45 songs) |
 
-Every call goes through `IOpenAiClient` (`CompleteJsonAsync` / `EmbedAsync`): the AI connection (`docs/ai-connection.md`), its monthly token limit, and a row in AI Usage & Stats under plugin id `openai_music_playlists`. The figures above are OpenAI's defaults. The chat model is `music_playlists_model` (empty uses the recommendations model) and the embedding model is `embedding_model`; on a server other than OpenAI the cost is time, not money.
+Every call goes through `IOpenAiClient` (`CompleteJsonAsync` / `EmbedAsync`): the AI connection (`docs/ai-connection.md`), its monthly token limit, and a row in AI → Usage under plugin id `openai_music_playlists`. The figures above are OpenAI's defaults. The chat model is `music_playlists_model` (empty uses the recommendations model) and the embedding model is `embedding_model`; on a server other than OpenAI the cost is time, not money.
 
 ## Switches
 

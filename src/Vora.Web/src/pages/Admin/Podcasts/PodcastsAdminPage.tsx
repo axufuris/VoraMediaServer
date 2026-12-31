@@ -107,7 +107,7 @@ export default function PodcastsAdminPage() {
     }, [trimmedQuery, queryIsUrl, serverId]);
 
     const removeFromCatalog = async (item: CatalogPodcastVM) => {
-        const confirmed = await dialog.confirm(`Remove "${item.title}" from the curated catalog?`);
+        const confirmed = await dialog.confirm(`Remove "${item.title}" from the list?`);
         if (!confirmed) return;
 
         try {
@@ -125,24 +125,24 @@ export default function PodcastsAdminPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Podcasts"
-                description="Curate a catalog of approved shows and configure podcast-discovery plugins."
+                description="The podcasts everyone on this server can follow."
             />
 
             <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
                 <FeatureToggle
                     featureKey="podcasts"
                     label="Enable Podcasts"
-                    description="When off, the Audio hub Podcasts tab is hidden from clients and the /api/podcasts endpoints return 403. The catalog below stays editable so admins can prep before turning it on."
+                    description="When it is off, podcasts are gone from every app. You can still set up the list below."
                     serverId={serverId}
                 />
 
                 <section>
                         <p className="text-sm text-[var(--vora-text-muted)] mb-4">
-                            Curate a list of approved podcasts. Profiles without the "Add custom podcast feeds" permission can only subscribe to shows in this catalog.
+                            Podcasts anyone can follow. Profiles without the "Add custom podcast feeds" permission can only follow the ones here.
                         </p>
 
                         <div className="vora-card p-4 mb-6">
-                            <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-accent-text)] mb-2">Add to catalog</label>
+                            <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-accent-text)] mb-2">Add a podcast</label>
                             <div className="flex gap-2">
                                 <TextField
                                     type="text"
@@ -159,7 +159,7 @@ export default function PodcastsAdminPage() {
                                         disabled={isAddingDirect || !trimmedQuery}
                                         variant="primary"
                                     >
-                                        {isAddingDirect ? 'Adding…' : 'Add to catalog'}
+                                        {isAddingDirect ? 'Adding…' : 'Add podcast'}
                                     </Button>
                                 )}
                             </div>
@@ -208,7 +208,7 @@ export default function PodcastsAdminPage() {
                         </div>
 
                         <h2 className="text-xs font-bold uppercase tracking-widest text-[var(--vora-accent-text)] mb-3">
-                            Curated catalog ({catalog.length})
+                            Podcasts ({catalog.length})
                         </h2>
                         {isLoading ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -218,7 +218,7 @@ export default function PodcastsAdminPage() {
                             <div className="vora-card">
                                 <EmptyState
                                     title="No podcasts yet"
-                                    description="Use the search above to add shows to the curated catalog."
+                                    description="Search above to add the first one."
                                 />
                             </div>
                         ) : (

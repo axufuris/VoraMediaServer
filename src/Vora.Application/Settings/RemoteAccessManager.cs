@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -78,7 +78,7 @@ public class RemoteAccessManager(
 
     private async Task<RemoteAccessStatusVM> CheckAndMapPortAsync(bool isEnabled, bool manualPort, int publicPort, string? externalUrl, bool forceUpdate, LogLevel failedProbe)
     {
-        var normalizedUrl = NormalizeExternalUrl(externalUrl);
+        var normalizedUrl = PublicAddress.WithScheme(externalUrl);
         var status = new RemoteAccessStatusVM
         {
             IsEnabled = isEnabled,
@@ -91,7 +91,7 @@ public class RemoteAccessManager(
 
         if (!isEnabled)
         {
-            await RemoveExistingMappingsAsync(status.LocalPort);
+            if (forceUpdate) await RemoveExistingMappingsAsync(status.LocalPort);
             return status;
         }
 
@@ -118,7 +118,7 @@ public class RemoteAccessManager(
         catch (NatDeviceNotFoundException)
         {
             status.UpnpSupported = false;
-            status.ErrorMessage = "Your router does not support UPnP, or it is disabled. Configure port forwarding on your router, or set an external URL below if you reach Vora through a reverse proxy.";
+            status.ErrorMessage = "Your router does not support UPnP, or it is disabled. Configure port forwarding on your router, or set a public address below if you reach Vora through a reverse proxy.";
             status.PublicIp = await GetPublicIpFallbackAsync();
         }
         catch (Exception ex)
@@ -146,18 +146,6 @@ public class RemoteAccessManager(
         if (result.Reachable) return;
 
         logger.Log(failedProbe, "Vora couldn't reach its public address {Url} from inside the server: {Problem} People outside may still reach it; this only tests the server's own view.", status.AccessUrl, result.Problem);
-    }
-
-    private static string? NormalizeExternalUrl(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return null;
-        var trimmed = url.Trim();
-        if (!trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            && !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            trimmed = "https://" + trimmed;
-        }
-        return trimmed.TrimEnd('/');
     }
 
     private async Task RemoveExistingMappingsAsync(int localPort, NatDevice? specificDevice = null)

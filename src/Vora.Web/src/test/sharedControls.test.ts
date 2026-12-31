@@ -67,6 +67,7 @@ const ADMIN_RAW_BUTTONS_ALLOWED: Record<string, number> = {
     'components/Admin/Shell/AccountMenu.tsx': 1,
     'components/Admin/Shell/ActivityPill.tsx': 1,
     'components/Admin/Shell/GlobalSearchTrigger.tsx': 1,
+    'components/Admin/Shell/NavGroup.tsx': 1,
     'components/Admin/Shell/SearchPalette.tsx': 1,
     'components/Admin/Shell/ServerSwitcher.tsx': 2,
     'components/Admin/Templates/TemplateFieldControl.tsx': 1,

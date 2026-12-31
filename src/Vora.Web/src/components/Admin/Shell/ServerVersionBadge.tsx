@@ -32,7 +32,7 @@ export default function ServerVersionBadge() {
                 <span
                     role="status"
                     aria-label={`Vora ${availableVersion} is available`}
-                    title={`Vora ${availableVersion} is available. Update it in System Settings.`}
+                    title={`Vora ${availableVersion} is available. Update it under Settings.`}
                     className="h-2 w-2 shrink-0 rounded-full"
                     style={{ background: 'var(--vora-accent-500)' }}
                 />

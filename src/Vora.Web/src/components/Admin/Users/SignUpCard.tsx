@@ -13,7 +13,7 @@ import Button from '../../Client/Primitives/Button';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
 
 // How new people get an account, and the one thing to do about it, on the page
-// where accounts are managed. The mode used to live only in System Settings and
+// where accounts are managed. The mode used to live only in Settings and
 // this page only ever offered a PIN, whatever the mode, so an admin on
 // "Invitation only" or "Disabled" had nothing here that worked.
 const RegistrationModes = {
@@ -175,7 +175,7 @@ export default function SignUpCard({ serverId, templates, templatesPath, onInvit
 
             <p className="text-xs text-[var(--vora-text-muted)]">
                 People who sign in with a provider are held to this setting too, unless a provider is set to decide for itself.{' '}
-                <Link to={resolveAdminPath('/admin/sign-in-providers', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Sign-in providers</Link>
+                <Link to={resolveAdminPath('/admin/users/sign-in', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Sign-in providers</Link>
             </p>
 
             {inviteStatus && <p role="status" className="text-sm text-[var(--vora-text-secondary)]">{inviteStatus}</p>}

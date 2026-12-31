@@ -744,7 +744,7 @@ public class AuthManager(
 
         await repository.CreatePasswordResetTicketAsync(ticket);
 
-        var resetLink = BuildResetLink(settings.EmailPublicBaseUrl, requestOriginFallback, token);
+        var resetLink = BuildResetLink(PublicAddress.ForEmail(settings, requestOriginFallback), requestOriginFallback, token);
 
         try
         {
@@ -857,7 +857,7 @@ public class AuthManager(
         };
         await repository.CreateEmailChangeTicketAsync(ticket);
 
-        var confirmLink = BuildEmailChangeLink(settings.EmailPublicBaseUrl, requestOriginFallback, token);
+        var confirmLink = BuildEmailChangeLink(PublicAddress.ForEmail(settings, requestOriginFallback), requestOriginFallback, token);
 
         try
         {

@@ -132,14 +132,6 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                             </SelectField>
                         </div>
                     )}
-                    <div>
-                        <label htmlFor="account-sort" className={labelClass}>Sort by</label>
-                        <SelectField id="account-sort" value={filters.sort} onChange={e => update({ sort: e.target.value as AccountSort })}>
-                            <option value="name">Name</option>
-                            <option value="lastActive">Last active</option>
-                            <option value="email">Email</option>
-                        </SelectField>
-                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--vora-text-muted)]">
                     <span role="status">
@@ -152,6 +144,14 @@ export default function AccountsTable({ users, libraries, templates, hasLiveTv, 
                             Clear filters
                         </Button>
                     )}
+                    <div className="ml-auto flex items-center gap-2 max-md:ml-0">
+                        <label htmlFor="account-sort">Sort by</label>
+                        <SelectField id="account-sort" value={filters.sort} onChange={e => update({ sort: e.target.value as AccountSort })} fieldSize="sm" className="w-auto">
+                            <option value="name">Name</option>
+                            <option value="lastActive">Last active</option>
+                            <option value="email">Email</option>
+                        </SelectField>
+                    </div>
                 </div>
             </div>
 

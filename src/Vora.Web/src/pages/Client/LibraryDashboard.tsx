@@ -32,8 +32,8 @@ export default function LibraryDashboard() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="Library Management"
-                description="Configure media sources, scanners, and real-time watchers."
+                title="Libraries"
+                description="Your movies, shows, music and home videos, and the folders they come from."
                 actions={
                     <Button variant="primary"
                         type="button"
@@ -55,7 +55,7 @@ export default function LibraryDashboard() {
                         <div className="vora-card">
                             <EmptyState
                                 title="No libraries yet"
-                                description="Add a library to start indexing your media."
+                                description="Add one to bring in your movies, shows or music."
                                 actionLabel="Add library"
                                 onAction={() => navigate(serverId ? `/admin/server/${serverId}/libraries/new` : '/admin/libraries/new')}
                             />
@@ -67,11 +67,11 @@ export default function LibraryDashboard() {
                                     key={lib.id}
                                     title={lib.name}
                                     subtitle={LIBRARY_TYPE_LABEL[lib.type] ?? lib.type}
-                                    badge={<HealthBadge tone={lib.isBeingWatched ? 'ok' : 'neutral'}>{lib.isBeingWatched ? 'Watching' : 'Idle'}</HealthBadge>}
+                                    badge={<HealthBadge tone={lib.isBeingWatched ? 'ok' : 'neutral'}>{lib.isBeingWatched ? 'Watching for new files' : 'Not watching'}</HealthBadge>}
                                     onClick={() => navigate(serverId ? `/admin/server/${serverId}/libraries/${lib.id}/manage` : `/admin/libraries/${lib.id}/manage`)}
                                     footer={
                                         <div className="text-xs font-semibold text-[var(--vora-accent-text)] text-right">
-                                            Manage settings →
+                                            Manage →
                                         </div>
                                     }
                                 />

@@ -193,7 +193,7 @@ export function RequestsStep({ serverId }: SetupStepProps) {
         <>
             <StepHeading eyebrow="Movies & TV" title="Requests" lead="Let your users ask for movies and shows you don't have yet. Vora sends each request to Radarr (movies) or Sonarr (shows), which download it." />
             <WhyNote>
-                Radarr and Sonarr can also feed the <b className="font-semibold text-[var(--vora-text-primary)]">Release Calendar</b> with the upcoming releases they track; tick the box in each. Skip this if you don't use them; you can connect them later in External Connections → Request Servers.
+                Radarr and Sonarr can also feed the <b className="font-semibold text-[var(--vora-text-primary)]">Release Calendar</b> with the upcoming releases they track; tick the box in each. Skip this if you don't use them; you can connect them later under Requests → Radarr &amp; Sonarr.
             </WhyNote>
             {servers === null
                 ? <div className="vora-skeleton h-40" />
@@ -205,7 +205,7 @@ export function RequestsStep({ serverId }: SetupStepProps) {
                 <div>
                     <FieldLabel>Which requests need your OK?</FieldLabel>
                     <ApprovalModePicker value={mode} recommended={approval.recommendedMode} recommendedReason={approval.recommendedReasons.mode} onChange={setMode} />
-                    <Hint>The rules behind Conditional, such as how many episodes a show may have, are under Request Queue → Request Approval. An account can ask for titles once its access allows requests.</Hint>
+                    <Hint>The rules behind Conditional, such as how many episodes a show may have, are under Requests → Approval Rules. An account can ask for titles once its access allows requests.</Hint>
                 </div>
             )}
         </>

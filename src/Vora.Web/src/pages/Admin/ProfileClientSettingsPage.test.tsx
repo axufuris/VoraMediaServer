@@ -101,7 +101,7 @@ describe('ProfileClientSettingsPage', () => {
         expect(await screen.findByText('Big screen')).toBeInTheDocument();
         expect(mocks.adminGetDeviceSettings).toHaveBeenCalledWith('p-sam', 's1');
         expect(screen.queryByLabelText('Audio language')).toBeNull();
-        expect(screen.getByRole('link', { name: 'Authorized Devices' })).toHaveAttribute('href', '/admin/server/s1/devices');
+        expect(screen.getByRole('link', { name: 'Devices' })).toHaveAttribute('href', '/admin/server/s1/devices');
         expect(screen.getByTestId('where')).toHaveTextContent('?tab=devices');
     });
 

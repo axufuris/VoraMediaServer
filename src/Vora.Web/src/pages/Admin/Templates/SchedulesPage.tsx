@@ -294,7 +294,7 @@ export default function AdminTemplateSchedulesPage() {
     return (
         <div data-vora-page="" className="min-h-full pb-16">
             <PageHeader
-                title="Client templates"
+                title="Client Templates"
                 description="Make templates, pick who can use them, and schedule them for a season."
                 actions={headerActions}
             />

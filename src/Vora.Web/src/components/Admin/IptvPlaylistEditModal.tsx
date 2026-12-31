@@ -99,7 +99,7 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
             cardClassName="p-6"
         >
             <ModalHeader
-                title="Edit Playlist"
+                title={isRadio ? 'Edit radio playlist' : 'Edit channel source'}
                 subtitle={<span className="text-[var(--vora-accent-text)] text-sm font-semibold">{playlist.name}</span>}
                 onClose={onClose}
                 closeDisabled={isSaving}
@@ -136,8 +136,8 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
                     <CheckboxCard
                         checked={supportsWebPlayback}
                         onChange={setSupportsWebPlayback}
-                        label="Supports web browser playback"
-                        hint="Uncheck if streams block browsers with CORS."
+                        label="Plays in a web browser"
+                        hint="Untick it if these streams only play in the apps."
                     />
 
                     <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
@@ -162,14 +162,14 @@ function PlaylistEditor({ isOpen, onClose, playlist, serverId, onSaved }: Props)
                     checked={isActive}
                     onChange={setIsActive}
                     label="Active"
-                    hint="Inactive playlists are hidden from clients but kept for later."
+                    hint="When it is off, its channels are hidden but kept for later."
                 />
 
                 <CheckboxCard
                     checked={enableHealthCheck}
                     onChange={setEnableHealthCheck}
-                    label="Health-check channels"
-                    hint="Probe each stream on sync and nightly; dead channels are hidden from clients until they work again. Leave off for large paid providers to avoid probing bans."
+                    label="Hide channels that do not work"
+                    hint="Checks every channel each night. A big paid provider may block a server that does this, so leave it off there."
                 />
 
                 {isRadio && (

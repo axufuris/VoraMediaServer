@@ -49,7 +49,7 @@ export default function SkipMarkerFields({ source, serverId, onSourceChange, fin
                     {selected.help}
                     {online && (
                         <>
-                            {' '}The intro and credits switches above pick which kinds are kept. New titles are looked up as soon as they are scanned, and System Settings → Core → Online Markers sets when they are asked again. Set up providers and sharing on the{' '}
+                            {' '}The intro and credits switches above pick which kinds are kept. New titles are looked up as soon as they are scanned, and Scanning &amp; Analysis → Intros &amp; Credits sets when they are asked again. Set up providers and sharing on the{' '}
                             {pluginsLink} page.
                         </>
                     )}

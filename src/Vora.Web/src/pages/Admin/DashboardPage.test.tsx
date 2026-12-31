@@ -97,7 +97,7 @@ describe('Dashboard storage row', () => {
         expect(await screen.findByText('Scrub-bar thumbnails')).toBeInTheDocument();
         expect(mocks.getStorageUsage).toHaveBeenCalledTimes(1);
         expect(mocks.getStorageUsage).toHaveBeenCalledWith(false, 's1');
-        expect(screen.getByRole('link', { name: /Storage settings/ })).toHaveAttribute('href', '/admin/server/s1/settings?tab=storage');
+        expect(screen.getByRole('link', { name: /Storage settings/ })).toHaveAttribute('href', '/admin/server/s1/settings/storage');
 
         fireEvent.click(row);
 

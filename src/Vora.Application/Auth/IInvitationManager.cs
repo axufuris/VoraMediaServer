@@ -115,7 +115,7 @@ public class InvitationManager : IInvitationManager
 
         await _invitationRepo.CreateAsync(ticket);
 
-        var inviteLink = BuildInviteLink(settings.EmailPublicBaseUrl, token);
+        var inviteLink = BuildInviteLink(PublicAddress.ForEmail(settings), token);
         var serverName = string.IsNullOrWhiteSpace(settings.ServerName) ? "Vora" : settings.ServerName;
         var emailSent = false;
         string? errorMessage = null;

@@ -61,7 +61,7 @@ export default function DiscoveryPage() {
         setIsSaving(true);
         try {
             await discoveryService.updateAdminConfigs(configs, serverId);
-            await dialog.alert('Discovery layout saved.');
+            await dialog.alert('Saved.');
         } catch {
             await dialog.alert('Failed to save layout.');
         } finally {
@@ -73,21 +73,21 @@ export default function DiscoveryPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Discover"
-                description="Curate the dynamic rows that appear on the client Discover page."
+                description="What people see on the Discover page, where they find new things to watch and ask for."
             />
 
             <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
                 <FeatureToggle
                     featureKey="discover"
                     label="Enable Discover"
-                    description="When off, the Discover nav entry is hidden from clients and all Discover endpoints return 403. Existing settings below stay editable so you can configure ahead of time."
-                    unavailableHint="No discovery provider configured — this stays hidden for clients until a TMDB or MyAnimeList API key is entered in Plugins."
+                    description="Shows people new and popular titles that may not be in your library. When it is off, Discover is gone from every app. You can still set up the rows below."
+                    unavailableHint="People do not see it yet: add a TMDB or MyAnimeList API key under Plugins first."
                     serverId={serverId}
                 />
 
                 <section>
                         <p className="text-sm text-[var(--vora-text-muted)] mb-4">
-                            Drag rows to reorder. Toggle to show or hide each row on the client Discover page.
+                            Drag the rows into the order you want, and switch off the ones you do not.
                         </p>
 
                         {isLoading ? (
@@ -97,8 +97,8 @@ export default function DiscoveryPage() {
                         ) : configs.length === 0 ? (
                             <div className="vora-card">
                                 <EmptyState
-                                    title="No discovery rows available"
-                                    description="Make sure a Discovery or Theater plugin is installed and enabled."
+                                    title="No rows yet"
+                                    description="Add a TMDB or MyAnimeList key, or turn on In theaters, under Plugins."
                                 />
                             </div>
                         ) : (
@@ -122,7 +122,7 @@ export default function DiscoveryPage() {
                                                 </span>
                                                 <div className="min-w-0">
                                                     <h3 className="text-sm font-semibold text-[var(--vora-text-primary)] truncate">{config.name}</h3>
-                                                    <p className="text-xs text-[var(--vora-text-muted)] truncate">Provider: {config.providerName || config.providerId}</p>
+                                                    <p className="text-xs text-[var(--vora-text-muted)] truncate">From {config.providerName || config.providerId}</p>
                                                 </div>
                                             </div>
 
@@ -137,7 +137,7 @@ export default function DiscoveryPage() {
                                     disabled={isSaving}
                                     variant="primary"
                                 >
-                                    {isSaving ? 'Saving…' : 'Save layout'}
+                                    {isSaving ? 'Saving…' : 'Save changes'}
                                 </Button>
                             </>
                         )}

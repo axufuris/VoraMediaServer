@@ -20,7 +20,7 @@ All on plugin `openai_recommendations` (`AiConnection.PluginId`). The keys are c
 
 **A server that never saved these behaves as the form shows.** `AiConnection` reads an unset `base_url` as OpenAI's, an unset `chat_model` as `gpt-4o-mini`, an unset `embedding_model` as `text-embedding-3-small`, and an unset `collections_model` as `gpt-5` when the server is OpenAI. The form shows those same values, so opening and saving it changes nothing.
 
-**Model fallback.** A feature model that is empty uses `chat_model`, except `collections_model` on OpenAI, which uses `gpt-5` (`AiConnection.OpenAiCollectionsModel`) so the form and the server agree. Until this was changed a server that never saved the form ran its collections on `chat_model` (`gpt-4o-mini`) while the form showed `gpt-5`, and a story order came out wrong: `gpt-4o-mini` ignored the rule that years before an in-universe event are negative and misjudged some years outright. An account without access to `gpt-5` gets the provider's model-not-found error on the next AI list, theme or story-order run; pick another model in AI Settings. On a server other than OpenAI nothing is assumed and an empty `collections_model` still uses `chat_model`.
+**Model fallback.** A feature model that is empty uses `chat_model`, except `collections_model` on OpenAI, which uses `gpt-5` (`AiConnection.OpenAiCollectionsModel`) so the form and the server agree. Until this was changed a server that never saved the form ran its collections on `chat_model` (`gpt-4o-mini`) while the form showed `gpt-5`, and a story order came out wrong: `gpt-4o-mini` ignored the rule that years before an in-universe event are negative and misjudged some years outright. An account without access to `gpt-5` gets the provider's model-not-found error on the next AI list, theme or story-order run; pick another model on the AI page. On a server other than OpenAI nothing is assumed and an empty `collections_model` still uses `chat_model`.
 
 **On a server other than OpenAI nothing is assumed.** There is no default model: `chat_model` must be chosen before AI counts as set up (`AiConnection.CanChat`), and an empty `embedding_model` means no embeddings (`CanEmbed` false). Collections then still work; recommendations and AI playlists are off.
 
@@ -65,7 +65,7 @@ Failures are `AiEndpointException` (an `InvalidOperationException`, with the HTT
 
 **Rows with no model are OpenAI's.** Rows written before the model was recorded, which in practice means movies and shows, have `Model = null`. They count as `text-embedding-3-small` (`AiConnection.IsLegacyStamp`), so a server that stays on OpenAI is not read again. No migration was needed: the column already existed for songs.
 
-**Changing the embedding model empties recommendations and AI playlists until the library is read again**, on the nightly run or at once. `POST /api/admin/ai-stats/trigger` now queues both the movie and show embeddings and the song preparation; the AI Settings form offers it after such a save.
+**Changing the embedding model empties recommendations and AI playlists until the library is read again**, on the nightly run or at once. `POST /api/admin/ai-stats/trigger` now queues both the movie and show embeddings and the song preparation; the AI page's form offers it after such a save.
 
 **The match cut-offs were tuned on `text-embedding-3-small`** (`OpenAiRecommendationRepository.CosineDistanceThreshold`, the `AiPlaylistService` match window). Other models spread their distances differently, so results will be looser or tighter. Nothing breaks; this has not been measured on another model.
 
@@ -80,11 +80,11 @@ Failures are `AiEndpointException` (an `InvalidOperationException`, with the HTT
 
 `POST /api/settings/ai/models` returns the server's models split into chat and embedding lists (`AiModelNames`: names containing `embed`, `bge-`, `e5-`, `gte-` or `minilm` are embeddings; on OpenAI, speech, image and moderation models are left out). The split only feeds the pickers; any name can still be typed.
 
-`GET /api/settings/ai/status` says whether the saved connection can chat and embed. The setup guide's summary and the AI Settings badge read it, so "is AI set up" has one definition.
+`GET /api/settings/ai/status` says whether the saved connection can chat and embed. The setup guide's summary and the AI page's badge read it, so "is AI set up" has one definition.
 
 ## Web
 
-- **AI Settings** (`/admin/ai-settings`, always in the sidebar) is the home for all of this. AI Usage & Stats links to it.
+- **AI** (`/admin/ai`, with Usage as its second tab) is the home for all of this. AI → Usage links to it.
 - `components/Admin/Ai/`: `AiSettingsForm` (the whole form), `AiConnectionFields` (address, key, the four model pickers), `AiProviderGuide` + `aiProviders.ts` (presets, like the email provider guide), `ModelPicker` (the server's list, or a typed name), `useAiSettings` (state, save, test, model loading).
 - The same form is shown in the plugin's panel on the Plugins page, and `SetupAiCard` reuses `AiConnectionFields` in the setup guide, so there is one set of fields.
 - **Picking a different provider clears the API key and the model names.** A key belongs to the server it was made for; left in the field it would be sent to the next one.
@@ -92,7 +92,7 @@ Failures are `AiEndpointException` (an `InvalidOperationException`, with the HTT
 
 ## Cost on the usage page
 
-AI Usage & Stats estimates cost in `utils/aiPricing.ts`: OpenAI's standard list prices per million tokens, looked up by the exact model name (a dated snapshot and an `openai/` prefix resolve to their model). A model with no price there, such as one from another company or one on the admin's own computer, adds nothing and is named under the figure. Add a row when Vora starts offering a new OpenAI model; the old "name contains" rule left `gpt-5` at $0.
+AI → Usage estimates cost in `utils/aiPricing.ts`: OpenAI's standard list prices per million tokens, looked up by the exact model name (a dated snapshot and an `openai/` prefix resolve to their model). A model with no price there, such as one from another company or one on the admin's own computer, adds nothing and is named under the figure. Add a row when Vora starts offering a new OpenAI model; the old "name contains" rule left `gpt-5` at $0.
 
 ## Not done
 

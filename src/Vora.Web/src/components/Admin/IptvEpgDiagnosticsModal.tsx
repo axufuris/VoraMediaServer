@@ -44,7 +44,7 @@ export default function IptvEpgDiagnosticsModal({ isOpen, onClose, serverId }: P
             cardClassName="p-6 flex flex-col max-h-[90vh] h-full"
         >
             <ModalHeader
-                title="EPG Match Diagnostics"
+                title="Channels without a guide"
                 subtitle={<span className="text-[var(--vora-text-muted)] text-sm">Compare what the M3U calls each channel against what the XMLTV calls them.</span>}
                 onClose={onClose}
                 bordered={false}
@@ -64,9 +64,9 @@ export default function IptvEpgDiagnosticsModal({ isOpen, onClose, serverId }: P
                                 <span className={`text-3xl font-semibold ${data.coverage.coverageRate >= 0.5 ? 'text-[var(--vora-success-text)]' : data.coverage.coverageRate >= 0.2 ? 'text-[var(--vora-warning-text)]' : 'text-[var(--vora-danger-text)]'}`}>
                                     {data.coverage.channelsWithEpg.toLocaleString()}
                                 </span>
-                                <span className="text-[var(--vora-text-muted)]">of {data.coverage.totalChannels.toLocaleString()} channels have EPG data ({(data.coverage.coverageRate * 100).toFixed(1)}%)</span>
+                                <span className="text-[var(--vora-text-muted)]">of {data.coverage.totalChannels.toLocaleString()} channels have a guide ({(data.coverage.coverageRate * 100).toFixed(1)}%)</span>
                             </div>
-                            <p className="text-xs text-[var(--vora-text-muted)] mb-3">Channels below have <span className="text-[var(--vora-danger-text)] font-semibold">no programmes</span> in any active EPG source. If a major channel is listed here, its tvg-id likely needs to be in one of your XMLTV feeds — check the unmatched samples lower down for similar names.</p>
+                            <p className="text-xs text-[var(--vora-text-muted)] mb-3">Channels below have <span className="text-[var(--vora-danger-text)] font-semibold">no programmes</span> in any TV guide. If a major channel is listed here, its tvg-id likely needs to be in one of your XMLTV feeds — check the unmatched samples lower down for similar names.</p>
                             {data.coverage.uncoveredSamples.length === 0 ? (
                                 <div className="text-xs text-[var(--vora-text-disabled)] italic">All channels have at least one programme. Great.</div>
                             ) : (
@@ -122,7 +122,7 @@ export default function IptvEpgDiagnosticsModal({ isOpen, onClose, serverId }: P
                         </section>
 
                         <section>
-                            <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-3">EPG sources (per-source match stats)</h3>
+                            <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-3">What each TV guide covers</h3>
                             <p className="text-xs text-[var(--vora-text-muted)] mb-3">Each source's last parse. If matched is near zero, the XMLTV's channel IDs don't line up with the M3U tvg-ids shown above. Look at the sample unmatched IDs to see what the XMLTV is using.</p>
                             <div className="space-y-3">
                                 {data.sources.map(s => (
@@ -165,7 +165,7 @@ export default function IptvEpgDiagnosticsModal({ isOpen, onClose, serverId }: P
                                     </div>
                                 ))}
                                 {data.sources.length === 0 && (
-                                    <div className="text-[var(--vora-text-disabled)] text-sm italic">No EPG sources configured.</div>
+                                    <div className="text-[var(--vora-text-disabled)] text-sm italic">No TV guides yet.</div>
                                 )}
                             </div>
                         </section>
@@ -175,8 +175,8 @@ export default function IptvEpgDiagnosticsModal({ isOpen, onClose, serverId }: P
                             <ul className="text-xs text-[var(--vora-text-secondary)] space-y-1.5 list-disc list-inside">
                                 <li>Compare the <span className="text-[var(--vora-accent-text)] font-mono">tvg-id column</span> above against the <span className="text-[var(--vora-warning-text)] font-mono">yellow unmatched IDs</span> below.</li>
                                 <li>If they look like the same channel with different formatting (e.g. <span className="font-mono">ComedyCentralEast.us</span> vs <span className="font-mono">Comedy.Central.East</span>), tell me — I'll adjust the matcher.</li>
-                                <li>If they look completely different (e.g. M3U has cryptic UUIDs, XMLTV has channel names), your M3U and XMLTV aren't designed to pair — you'll need a different EPG source.</li>
-                                <li>Run "Refresh all" on the EPG sources to populate this data.</li>
+                                <li>If they look completely different (e.g. M3U has cryptic UUIDs, XMLTV has channel names), your M3U and XMLTV aren't designed to pair — you'll need a different TV guide.</li>
+                                <li>Run "Refresh all" on the TV guides to populate this data.</li>
                             </ul>
                         </section>
                     </>

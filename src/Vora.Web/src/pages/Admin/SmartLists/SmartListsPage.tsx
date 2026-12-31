@@ -152,18 +152,18 @@ export default function SmartListsPage() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="Smart Lists"
-                description="The rows on everyone's home screen. Reorder them by dragging. Turn a list off to take it off every home screen without deleting it. A row with nothing to show for a profile is hidden for that profile."
+                title="Home Screen Rows"
+                description="The rows on everyone's home screen, in order. Drag to move one, or turn it off to hide it without deleting it. A row with nothing to show is hidden by itself."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {missingDefaults.length > 0 && (
                             <Button type="button" onClick={handleRestoreDefaults} disabled={restoring}>
-                                {restoring ? 'Restoring…' : `Restore default lists (${missingDefaults.length})`}
+                                {restoring ? 'Restoring…' : `Restore Vora's rows (${missingDefaults.length})`}
                             </Button>
                         )}
                         <Button type="button" onClick={openCreate} variant="primary">
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-                            Create list
+                            Add row
                         </Button>
                     </div>
                 }
@@ -173,9 +173,9 @@ export default function SmartListsPage() {
                 {lists.length === 0 ? (
                     <div className="vora-card">
                         <EmptyState
-                            title="No smart lists yet"
-                            description="Create a list to populate one of the rows on the home screen."
-                            actionLabel="Create list"
+                            title="No rows yet"
+                            description="Add a row to fill the home screen."
+                            actionLabel="Add row"
                             onAction={openCreate}
                         />
                     </div>
@@ -188,7 +188,7 @@ export default function SmartListsPage() {
                                     <th className="px-4 py-3 font-semibold">Row title</th>
                                     <th className="px-4 py-3 font-semibold">Shows</th>
                                     <th className="px-4 py-3 font-semibold">Libraries</th>
-                                    <th className="px-4 py-3 font-semibold">Visibility</th>
+                                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Seen by</th>
                                     <th className="px-4 py-3 text-right font-semibold">Actions</th>
                                 </tr>
                             </thead>
@@ -219,7 +219,7 @@ export default function SmartListsPage() {
                                         <td className="px-4 py-3 text-sm text-[var(--vora-text-secondary)]">{describeList(list, collectionTitle)}</td>
                                         <td className="px-4 py-3 text-sm text-[var(--vora-text-secondary)]">{describeLibraries(list, libraryName) ?? <span className="text-[var(--vora-text-disabled)]">—</span>}</td>
                                         <td className="px-4 py-3">
-                                            <div className="flex flex-col gap-1 text-xs">
+                                            <div className="flex flex-col gap-1 whitespace-nowrap text-xs">
                                                 <span className={list.showOnHomepage ? 'text-[var(--vora-success-text)]' : 'text-[var(--vora-text-disabled)]'}>
                                                     {list.showOnHomepage ? 'On home screen' : 'Turned off'}
                                                 </span>
@@ -229,7 +229,7 @@ export default function SmartListsPage() {
                                             </div>
                                         </td>
                                         <td className="px-4 py-3 text-right">
-                                            <div className="flex justify-end gap-3 text-xs font-semibold">
+                                            <div className="flex justify-end gap-3 whitespace-nowrap text-xs font-semibold">
                                                 <Button type="button" onClick={() => setEditor({ id: list.id, form: formFromList(list) })} variant="link">Edit</Button>
                                                 <Button type="button" onClick={() => handleTurnOn(list, !list.showOnHomepage)} aria-label={`${list.showOnHomepage ? 'Turn off' : 'Turn on'} ${list.title}`} variant="link" data-tone="muted">{list.showOnHomepage ? 'Turn off' : 'Turn on'}</Button>
                                                 <Button type="button" onClick={() => handleDelete(list)} variant="link" data-tone="danger">Delete</Button>

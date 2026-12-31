@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import App from './App';
 import { serverVault } from './utils/serverVault';
@@ -20,6 +20,8 @@ vi.mock('./theme/ClientTemplateProvider', () => ({ ClientTemplateProvider: ({ ch
 vi.mock('./pages/Client/HomePage', () => ({ default: () => <h1>Home page</h1> }));
 vi.mock('./pages/Client/SearchPage', () => ({ default: () => <h1>Search page</h1> }));
 vi.mock('./pages/Auth/LinkDevicePage', () => ({ default: () => <h1>Link page</h1> }));
+vi.mock('./components/Admin/Shell/TabbedAdminPage', () => ({ default: ({ page }: { page: string }) => <h1>Tabs of {page}</h1> }));
+vi.mock('./pages/Admin/UserManagementPage', () => ({ default: () => <h1>Users</h1> }));
 vi.mock('./pages/Admin/ExternalConnectionsPage', async () => {
     const { useLocation, useParams } = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
     const ExternalConnectionsStub = () => {
@@ -99,14 +101,6 @@ describe('admin routes', () => {
         expect(await screen.findByRole('heading', { name: 'External Connections page at /admin/external-connections tab none' })).toBeInTheDocument();
     });
 
-    it('opens External Connections on a tab on a server', async () => {
-        window.history.pushState({}, '', '/admin/server/home/external-connections/request-servers');
-
-        render(<App />);
-
-        expect(await screen.findByRole('heading', { name: 'External Connections page at /admin/server/home/external-connections/request-servers tab request-servers' })).toBeInTheDocument();
-    });
-
     it('opens External Connections with no tab on a server', async () => {
         window.history.pushState({}, '', '/admin/server/home/external-connections');
 
@@ -115,22 +109,26 @@ describe('admin routes', () => {
         expect(await screen.findByRole('heading', { name: 'External Connections page at /admin/server/home/external-connections tab none' })).toBeInTheDocument();
     });
 
-    it('sends the old Library Updates address to the Webhooks tab', async () => {
-        window.history.pushState({}, '', '/admin/library-updates');
+    it.each([
+        ['library-updates', 'external-connections'],
+        ['external-connections/request-servers', 'requests/servers'],
+        ['music-history', 'history/music'],
+        ['release-calendar', 'discovery/calendar'],
+        ['dvr-settings', 'live-tv/dvr'],
+        ['sign-in-providers', 'users/sign-in'],
+        ['invitations', 'users/sign-up'],
+        ['ai-settings', 'ai'],
+        ['ai-stats', 'ai/usage'],
+        ['logs', 'tasks/logs'],
+    ])('sends the old address %s to %s, on a server too', async (from, to) => {
+        window.history.pushState({}, '', `/admin/${from}`);
+        const { unmount } = render(<App />);
+        await waitFor(() => expect(window.location.pathname).toBe(`/admin/${to}`));
+        unmount();
 
+        window.history.pushState({}, '', `/admin/server/home/${from}`);
         render(<App />);
-
-        expect(await screen.findByRole('heading', { name: 'External Connections page at /admin/external-connections/webhooks tab webhooks' })).toBeInTheDocument();
-        expect(window.location.pathname).toBe('/admin/external-connections/webhooks');
-    });
-
-    it('sends the old Library Updates address on a server to the Webhooks tab on that server', async () => {
-        window.history.pushState({}, '', '/admin/server/home/library-updates');
-
-        render(<App />);
-
-        expect(await screen.findByRole('heading', { name: 'External Connections page at /admin/server/home/external-connections/webhooks tab webhooks' })).toBeInTheDocument();
-        expect(window.location.pathname).toBe('/admin/server/home/external-connections/webhooks');
+        await waitFor(() => expect(window.location.pathname).toBe(`/admin/server/home/${to}`));
     });
 
     it('replaces the old address, so Back does not bounce through it again', async () => {

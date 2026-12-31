@@ -192,14 +192,14 @@ public sealed partial class AuthProviderManager(
     private async Task<string> BaseUrlAsync(string requestOrigin)
     {
         var settings = await settingsRepo.GetSettingsAsync();
-        return AuthRedirectUris.BaseUrl(settings.PublicBaseUrl, settings.EmailPublicBaseUrl, requestOrigin);
+        return PublicAddress.ForSignIn(settings, requestOrigin);
     }
 
     private static AuthSettingsVM ToSettingsVM(Domain.Entities.Settings.ServerSetting settings, string requestOrigin) => new()
     {
         PasswordSignInEnabled = settings.PasswordSignInEnabled,
         PublicBaseUrl = settings.PublicBaseUrl,
-        EffectiveBaseUrl = AuthRedirectUris.BaseUrl(settings.PublicBaseUrl, settings.EmailPublicBaseUrl, requestOrigin)
+        EffectiveBaseUrl = PublicAddress.ForSignIn(settings, requestOrigin)
     };
 
     private static AuthProviderAdminVM ToAdminVM(AuthProvider provider, string baseUrl) => new()

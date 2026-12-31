@@ -4,7 +4,7 @@ SMTP-based outbound email subsystem. Powers password reset, admin-initiated invi
 
 ## Configuration
 
-All email config lives on `ServerSetting`. Admin edits through **Admin → System Settings → Email**.
+All email config lives on `ServerSetting`. Admin edits through **Admin → Settings → Email**.
 
 | Column | Purpose |
 | --- | --- |
@@ -14,7 +14,7 @@ All email config lives on `ServerSetting`. Admin edits through **Admin → Syste
 | `SmtpUsername` | Auth username (optional — anonymous SMTP works if both creds are blank). |
 | `SmtpPasswordCiphertext` | DataProtection-encrypted password. **Never leaves the server**; the VM masks it as a boolean `smtpPasswordIsSet`. |
 | `SmtpFromAddress` / `SmtpFromDisplayName` | From header. |
-| `EmailPublicBaseUrl` | Used to build absolute links in emails. Required for production — background workers have no HTTP context to fall back to. |
+| `EmailPublicBaseUrl` | An address only for links in emails. Usually blank: `PublicAddress.ForEmail` then uses the sign-in address (`PublicBaseUrl`), else the public address under Remote Access while that is on, else the address the request came from. A background worker has no request, so one of the first three must be set for its links. |
 
 **Provider guide.** The Email tab's SMTP card, and the Setup Guide's Email step, open with `EmailProviderGuide`: pick Gmail, Microsoft 365, Outlook.com, Yahoo, iCloud, Zoho, Fastmail, Proton, SendGrid, Mailgun, Amazon SES or Brevo to see the server, port, security, what goes in Username and Password, the provider's caveats and links to its own instructions; **Fill in server settings** copies the server, port and security into the form. The data is `components/Admin/Settings/Email/emailProviders.ts` (checked October 2026); the shared form is `SmtpConnectionFields`, and `smtpSettings.ts` turns the draft into the PUT. Personal Outlook.com, Hotmail and Live addresses are listed but marked unusable: Microsoft only accepts OAuth for SMTP on them, and Vora signs in with a password. Microsoft 365 still allows password SMTP AUTH per mailbox, but turns it off by default for existing organizations at the end of December 2026.
 
@@ -50,7 +50,7 @@ Four built-in keys (`Vora.Domain.Enums.EmailTemplateKey`):
 
 Each template ships as three embedded resources under `Vora.Application/Email/Templates/`: `<Key>.subject.txt`, `<Key>.html`, `<Key>.txt`. All three must be marked `<EmbeddedResource>` in `Vora.Application.csproj`.
 
-The `EmailTemplate` entity stores per-key admin overrides (`SubjectOverride`, `HtmlBodyOverride`, `TextBodyOverride`). Any non-null override replaces the built-in field. Edit via **Admin → System Settings → Email → Templates → Edit**.
+The `EmailTemplate` entity stores per-key admin overrides (`SubjectOverride`, `HtmlBodyOverride`, `TextBodyOverride`). Any non-null override replaces the built-in field. Edit via **Admin → Settings → Email → Templates → Edit**.
 
 ### Variables
 

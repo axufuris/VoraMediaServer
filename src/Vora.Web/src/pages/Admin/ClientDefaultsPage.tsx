@@ -37,20 +37,17 @@ export default function ClientDefaultsPage() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="Client Defaults"
-                description="The settings a new profile starts with. Each person can change theirs in Settings, and changing these never touches a profile that already exists."
+                title="New Profile Defaults"
+                description="The settings a new profile starts with. Each person can change their own afterwards."
             />
-            <div className="p-8 max-md:p-4 max-w-4xl mx-auto space-y-6">
-                <p className="m-0 text-sm text-[var(--vora-text-secondary)]">
-                    A profile added after you save here starts with these choices, whether someone signs up, you add them, or a profile is created under an account. To change one existing profile, use Client settings on its tile in Users &amp; Access.
-                </p>
+            <div className="p-8 max-md:p-4 max-w-6xl mx-auto space-y-6">
                 {error && <p role="alert" className="m-0 text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 {!error && !settings && <div className="vora-skeleton h-64" />}
                 {settings && (
                     <>
                         <section className="vora-card p-6">
                             <h2 className="m-0 mb-1 text-base font-semibold text-[var(--vora-text-primary)]">New profiles start with</h2>
-                            <p className="m-0 mb-6 text-sm text-[var(--vora-text-muted)]">Copied into a profile when it is created. A profile that already exists keeps what it has.</p>
+                            <p className="m-0 mb-6 text-sm text-[var(--vora-text-muted)]">Copied into a profile when it is created. A profile that already exists keeps what it has: change it with Client settings on its tile in Users &amp; Access.</p>
                             <ClientSettingsEditor
                                 settings={settings}
                                 onSave={save}

@@ -87,7 +87,7 @@ export default function SignInSettingsCard({ settings, enabledProviderCount, dir
                 </div>
                 <Hint>
                     The address your sign-in provider sends people back to. Providers are currently told <span className="font-mono">{settings.effectiveBaseUrl}</span>.
-                    Set it when Vora is behind a reverse proxy or reached from outside your network, and register the matching redirect address at each provider.
+                    Leave it blank to use the public address set under Settings → Remote Access. After a change, register the matching redirect address at each provider.
                 </Hint>
             </form>
 

@@ -48,7 +48,7 @@ public sealed class ApiKeyAuthenticationHandler(
 
         _refusal = check.Refusal switch
         {
-            ApiKeyRefusal.Paused => "This API key is paused. Turn it back on in Admin → External Connections → API Keys.",
+            ApiKeyRefusal.Paused => "This API key is paused. Turn it back on in Admin → Webhooks & API Keys → API Keys.",
             ApiKeyRefusal.Expired => "This API key has expired.",
             ApiKeyRefusal.AddressNotAllowed => "This API key can't be used from this address.",
             ApiKeyRefusal.ProfileUnavailable => "The profile this API key acts as is gone or its account is turned off.",
@@ -75,6 +75,6 @@ public sealed class ApiKeyAuthenticationHandler(
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status403Forbidden;
-        return Response.WriteAsJsonAsync(new { error = "This API key isn't allowed to do that. Give it the scope in Admin → External Connections → API Keys." });
+        return Response.WriteAsJsonAsync(new { error = "This API key isn't allowed to do that. Give it the scope in Admin → Webhooks & API Keys → API Keys." });
     }
 }

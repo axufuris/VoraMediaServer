@@ -48,7 +48,7 @@ public class RequestNotificationService : IRequestNotificationService
         }
 
         var serverName = string.IsNullOrWhiteSpace(settings.ServerName) ? "Vora" : settings.ServerName;
-        var mediaLink = BuildMediaLink(settings.EmailPublicBaseUrl, mediaItemId, request.ExternalId);
+        var mediaLink = BuildMediaLink(PublicAddress.ForEmail(settings), mediaItemId, request.ExternalId);
         var anyChanged = false;
 
         foreach (var requester in pending)

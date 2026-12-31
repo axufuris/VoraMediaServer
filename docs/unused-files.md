@@ -1,10 +1,10 @@
 # Storage used and unused files
 
-System Settings → Storage has two cards: **Storage used**, what Vora keeps on disk by kind, and **Unused files**, below it. Both find their folders through `AppStorageFolderResolver` (`Vora.Application/Maintenance/AppStorageFolders.cs`), so an unset `StoragePaths` folder is measured and swept where files really go.
+Settings → Storage has two cards: **Storage used**, what Vora keeps on disk by kind, and **Unused files**, below it. Both find their folders through `AppStorageFolderResolver` (`Vora.Application/Maintenance/AppStorageFolders.cs`), so an unset `StoragePaths` folder is measured and swept where files really go.
 
 ## Unused files
 
-Vora names most of what it writes under the data folder after a database id. When a row goes away — an item or library deleted, or the database wiped and the server reinstalled with the data folder kept — the file stays. A few caches tidy themselves (the subtitle cache after a scan, the transcode and timeshift janitors, the 512 MB resized-artwork cap, log retention); nothing else ever compared the folders against the database. **System Settings → Storage → Unused files** does.
+Vora names most of what it writes under the data folder after a database id. When a row goes away — an item or library deleted, or the database wiped and the server reinstalled with the data folder kept — the file stays. A few caches tidy themselves (the subtitle cache after a scan, the transcode and timeshift janitors, the 512 MB resized-artwork cap, log retention); nothing else ever compared the folders against the database. **Settings → Storage → Unused files** does.
 
 ### Using it
 
@@ -68,7 +68,7 @@ A kind whose folder does not exist is left out; an empty folder shows 0. A folde
 
 **Cache.** Walking a big library's thumbnails takes a while, so a measurement is kept for 10 minutes (`AppStorageUsage.FreshFor`). `GET` returns it while fresh and otherwise measures; `?refresh=true` measures at once. Callers at the same time share one measurement, which runs on its own and is not cancelled when one caller goes away.
 
-**Dashboard.** `GET /api/streaming/admin/system-stats` never waits for a walk: it returns the last measurement (`appStorageBytes`, `databaseBytes`, `appStorageMeasuredAt`, all null before the first) and starts a new one in the background when that one is older than 10 minutes. `diskTotalBytes` / `diskFreeBytes` are the drive holding the data folder. The Storage row reads *application total app · database total database · free space on that drive* (`48.2 GB app · 2.0 GB database · 1.2 TB free`), and its tone is the drive's free space: **Critical** under 5% free, **Low** under 15%, otherwise **Healthy**, however much of it is Vora's. The row opens the breakdown in place (fetched only when opened, never in the 5-second poll) with a link to System Settings → Storage (`/admin/settings?tab=storage`).
+**Dashboard.** `GET /api/streaming/admin/system-stats` never waits for a walk: it returns the last measurement (`appStorageBytes`, `databaseBytes`, `appStorageMeasuredAt`, all null before the first) and starts a new one in the background when that one is older than 10 minutes. `diskTotalBytes` / `diskFreeBytes` are the drive holding the data folder. The Storage row reads *application total app · database total database · free space on that drive* (`48.2 GB app · 2.0 GB database · 1.2 TB free`), and its tone is the drive's free space: **Critical** under 5% free, **Low** under 15%, otherwise **Healthy**, however much of it is Vora's. The row opens the breakdown in place (fetched only when opened, never in the 5-second poll) with a link to Settings → Storage (`/admin/settings/storage`).
 
 **Memory.** The same response carries the memory the server and PostgreSQL hold, read on every request (`Vora.Application/Admin/SystemMemory.cs`, `PostgresMemoryReader`), each with where the figure came from (`MemorySource`):
 

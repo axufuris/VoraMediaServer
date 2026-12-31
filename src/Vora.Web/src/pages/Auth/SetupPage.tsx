@@ -47,6 +47,7 @@ export default function SetupPage() {
             sessionStorage.setItem(SessionKeys.pendingServerUrl, targetUrl);
             sessionStorage.setItem(SessionKeys.pendingUserToken, auth.accessToken);
             sessionStorage.setItem('pending_user_id', auth.userId);
+            sessionStorage.setItem('pending_server_name', serverName.trim() || 'Vora Server');
             sessionStorage.setItem(SessionKeys.freshServerSetup, 'true');
 
             localStorage.setItem(StorageKeys.accountToken, auth.accessToken);
@@ -82,7 +83,7 @@ export default function SetupPage() {
                 <div>
                     <label htmlFor="setup-server-name" className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Server Name</label>
                     <TextField id="setup-server-name" autoFocus type="text" maxLength={100} value={serverName} onChange={e => setServerName(e.target.value)} className="w-full" placeholder="Vora Server" />
-                    <p className="mt-1 text-xs" style={{ color: 'var(--vora-text-muted)' }}>What this server is called in apps and emails. You can change it later in System Settings.</p>
+                    <p className="mt-1 text-xs" style={{ color: 'var(--vora-text-muted)' }}>What this server is called in apps and emails. You can change it later under Settings.</p>
                 </div>
                 <div>
                     <label htmlFor="setup-display-name" className="block text-sm font-medium mb-1" style={{ color: 'var(--vora-text-muted)' }}>Your Name</label>

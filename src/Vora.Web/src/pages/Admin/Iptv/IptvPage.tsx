@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { iptvAdminService, type IptvPlaylistVM, type IptvChannelKind, type IptvPlaylistRequest } from '../../../api/Iptv/iptvAdminService';
 import { iptvEpgAdminService, type IptvEpgSourceVM } from '../../../api/Iptv/iptvEpgAdminService';
-import { systemSettingsAdminService, type ServerSettings } from '../../../api/System/systemSettingsAdminService';
 import AdminIptvChannelsModal from '../../../components/Admin/IptvChannelsModal';
 import IptvPlaylistEditModal from '../../../components/Admin/IptvPlaylistEditModal';
 import IptvEpgSourceEditModal from '../../../components/Admin/IptvEpgSourceEditModal';
@@ -10,6 +9,8 @@ import IptvEpgDiagnosticsModal from '../../../components/Admin/IptvEpgDiagnostic
 import TunerStatusModal from '../../../components/Admin/Iptv/TunerStatusModal';
 import FeatureToggle from '../../../components/Admin/Features/FeatureToggle';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
+import { Modal, ModalHeader } from '../../../components/Common/Modal';
+import LiveTvSettings from '../../../components/Admin/Iptv/LiveTvSettings';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import { COUNTRY_OPTIONS } from '../../../utils/countries';
 import { useDialog } from '../../../dialogs';
@@ -38,11 +39,11 @@ export default function IptvPage({ kind }: IptvPageProps) {
 
     const isRadio = kind === 'Radio';
     const pageTitle = isRadio ? 'Internet Radio' : 'Live TV';
-    const playlistNoun = isRadio ? 'Radio Playlist' : 'Live TV Playlist';
-    const playlistNounPlural = isRadio ? 'Radio Playlists' : 'Live TV Playlists';
+    const sourceNoun = isRadio ? 'radio playlist' : 'channel source';
+    const sourceNounPlural = isRadio ? 'Radio playlists' : 'Channel sources';
     const playlistDescription = isRadio
-        ? 'A playlist is an M3U source or an Xtream Codes account that supplies radio stations.'
-        : 'A playlist is an M3U source, an Xtream Codes account or an HDHomeRun tuner that supplies channels. Programme guide data is layered on separately from EPG sources below.';
+        ? 'Where the stations come from: an M3U list or an Xtream Codes account.'
+        : 'Where the channels come from: an M3U list, an Xtream Codes account or an HDHomeRun tuner. What is on each channel comes from a TV guide, which you add separately.';
     const filteredFreePlaylists = FREE_PLAYLISTS.filter(p => p.defaultKind === kind);
 
     const [playlists, setPlaylists] = useState<IptvPlaylistVM[]>([]);
@@ -77,29 +78,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
     const [showDiagnostics, setShowDiagnostics] = useState(false);
     const [tunerPlaylist, setTunerPlaylist] = useState<IptvPlaylistVM | null>(null);
 
-    const [serverSettings, setServerSettings] = useState<ServerSettings | null>(null);
-    const [isSavingTimeshift, setIsSavingTimeshift] = useState(false);
-
-    useEffect(() => {
-        if (isRadio) return;
-        systemSettingsAdminService.getServerSettings(serverId)
-            .then(setServerSettings)
-            .catch(error => console.error("Failed to load timeshift settings", error));
-    }, [serverId, isRadio]);
-
-    const handleSaveTimeshift = async () => {
-        if (!serverSettings) return;
-        setIsSavingTimeshift(true);
-        try {
-            await systemSettingsAdminService.updateServerSettings(serverSettings, serverId);
-            await dialog.alert({ title: "Saved", message: "Timeshift settings saved." });
-        } catch (error) {
-            console.error("Failed to save timeshift settings", error);
-            await dialog.alert({ title: "Error", message: "Failed to save timeshift settings." });
-        } finally {
-            setIsSavingTimeshift(false);
-        }
-    };
+    const [adding, setAdding] = useState<'playlist' | 'guide' | null>(null);
 
     const loadData = useCallback(async () => {
         try {
@@ -176,7 +155,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
 
     const handleAddPlaylist = async () => {
         if (!playlistName.trim() || missingSource) {
-            await dialog.alert({ title: "Validation Error", message: missingSource ?? "Give the playlist a name." });
+            await dialog.alert({ title: "Something is missing", message: missingSource ?? "Give the playlist a name." });
             return;
         }
 
@@ -191,6 +170,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
             setCountryFilter('');
             setEnableHealthCheck(false);
             setPlaylistQuickAdd('');
+            setAdding(null);
             await loadData();
         } catch (error) {
             console.error("Failed to add playlist", error);
@@ -239,8 +219,8 @@ export default function IptvPage({ kind }: IptvPageProps) {
 
     const handleDeletePlaylist = async (id: string) => {
         const confirmed = await dialog.confirm({
-            title: "Delete Playlist",
-            message: "Are you sure you want to delete this playlist? All associated channels will be removed.",
+            title: "Delete source",
+            message: "Delete this source and all of its channels?",
             tone: 'danger',
             confirmText: 'Delete'
         });
@@ -257,7 +237,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
 
     const handleAddEpgSource = async () => {
         if (!epgName || !xmlTvUrl) {
-            await dialog.alert({ title: "Validation Error", message: "Both a Source Name and an XMLTV URL are required." });
+            await dialog.alert({ title: "Something is missing", message: "Give the guide a name and an address." });
             return;
         }
 
@@ -268,10 +248,11 @@ export default function IptvPage({ kind }: IptvPageProps) {
             setXmlTvUrl('');
             setEpgPriority(0);
             setEpgQuickAdd('');
+            setAdding(null);
             await loadData();
         } catch (error) {
             console.error("Failed to add EPG source", error);
-            await dialog.alert({ title: "Error", message: "Failed to add EPG source." });
+            await dialog.alert({ title: "Error", message: "Failed to add the TV guide." });
         } finally {
             setIsSavingEpg(false);
         }
@@ -288,7 +269,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
             await loadData();
         } catch (error) {
             console.error("Failed to refresh EPG source", error);
-            await dialog.alert({ title: "Error", message: "Failed to trigger EPG refresh." });
+            await dialog.alert({ title: "Error", message: "Failed to refresh the TV guide." });
         } finally {
             setRefreshingEpgIds(prev => {
                 const next = new Set(prev);
@@ -309,7 +290,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
             await loadData();
         } catch (error) {
             console.error("Failed to refresh EPG sources", error);
-            await dialog.alert({ title: "Error", message: "EPG re-sync failed. Check the table for per-source errors." });
+            await dialog.alert({ title: "Error", message: "The guides did not all refresh. The table shows what went wrong." });
         } finally {
             setRefreshingEpgIds(new Set());
             setIsRefreshingAllEpg(false);
@@ -318,8 +299,8 @@ export default function IptvPage({ kind }: IptvPageProps) {
 
     const handleDeleteEpgSource = async (id: string) => {
         const confirmed = await dialog.confirm({
-            title: "Delete EPG Source",
-            message: "Are you sure you want to delete this EPG source? Cached programme data from this source will be cleared on the next sync.",
+            title: "Delete TV guide",
+            message: "Delete this TV guide? Its programmes disappear at the next refresh.",
             tone: 'danger',
             confirmText: 'Delete'
         });
@@ -330,14 +311,14 @@ export default function IptvPage({ kind }: IptvPageProps) {
             setEpgSources(prev => prev.filter(s => s.id !== id));
         } catch (error) {
             console.error("Failed to delete EPG source", error);
-            await dialog.alert({ title: "Error", message: "Failed to delete EPG source." });
+            await dialog.alert({ title: "Error", message: "Failed to delete the TV guide." });
         }
     };
 
     if (isLoading) return (
         <div data-vora-page="">
             <PageHeader title={pageTitle} />
-            <div className="px-8 max-md:px-4 max-w-[1400px] mx-auto"><div className="vora-skeleton h-64" /></div>
+            <div className="px-8 max-md:px-4 max-w-7xl mx-auto"><div className="vora-skeleton h-64" /></div>
         </div>
     );
 
@@ -345,184 +326,48 @@ export default function IptvPage({ kind }: IptvPageProps) {
         <div data-vora-page="">
             <PageHeader
                 title={pageTitle}
-                description={isRadio ? 'Add radio playlists and configure providers.' : 'Manage IPTV playlists and electronic program guide (EPG) sources.'}
+                description={isRadio ? 'Stations people can listen to, and where they come from.' : 'Where your channels and TV guide come from.'}
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-[1400px] mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-7xl mx-auto">
                 <FeatureToggle
                     featureKey={isRadio ? 'internetRadio' : 'liveTv'}
                     label={`Enable ${pageTitle}`}
                     description={isRadio
-                        ? 'When off, the Audio hub Radio tab is hidden from clients and radio playlists are filtered out of the IPTV client endpoint.'
-                        : 'When off, the Live TV nav entry is hidden from clients, the program guide endpoint returns 403, and live TV playlists are filtered out of the IPTV client endpoint. DVR is also disabled when Live TV is off.'}
+                        ? 'When it is off, radio is gone from every app. Your playlists are kept.'
+                        : 'When it is off, Live TV and DVR are gone from every app. Your channel sources and guides are kept.'}
                     unavailableHint={isRadio
-                        ? 'No radio source configured — this stays hidden for clients until a radio playlist is added below.'
-                        : 'No Live TV source configured — this stays hidden for clients until a Live TV playlist is added below.'}
+                        ? 'People do not see it yet: add a radio playlist below first.'
+                        : 'People do not see it yet: add a channel source below first.'}
                     serverId={serverId}
                 />
 
-                {!isRadio && serverSettings && (
-                    <section className="vora-card p-6 mb-6">
-                        <h2 className="text-base font-semibold text-[var(--vora-text-primary)] mb-1">Timeshift</h2>
-                        <p className="text-xs text-[var(--vora-text-muted)] mb-4">Timeshift lets viewers pause and rewind live channels. Each active viewer holds a tuner and a transcode process for the duration of the session.</p>
-                        <div className="flex flex-wrap items-end gap-4">
-                            <div>
-                                <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Max session length (hours)</label>
-                                <TextField
-                                    type="number"
-                                    min={1}
-                                    max={48}
-                                    value={serverSettings.timeshiftMaxSessionHours}
-                                    onChange={e => setServerSettings({ ...serverSettings, timeshiftMaxSessionHours: parseInt(e.target.value, 10) || 6 })}
-                                    className="w-32 text-center font-semibold"
-                                />
-                            </div>
+                <section className="vora-card overflow-hidden mb-10">
+                    <div className="bg-[var(--vora-bg-sunken)] px-5 py-3 border-b border-[var(--vora-border-subtle)] flex justify-between items-center max-md:flex-col max-md:items-start max-md:gap-3">
+                        <span className="text-xs text-[var(--vora-text-muted)] font-bold uppercase tracking-widest">
+                            {sourceNounPlural} ({playlists.length})
+                        </span>
+                        <div className="flex items-center gap-2 max-md:flex-wrap">
                             <Button
                                 type="button"
-                                onClick={handleSaveTimeshift}
-                                disabled={isSavingTimeshift}
-                                variant="primary"
+                                onClick={handleRefreshAllPlaylists}
+                                disabled={playlists.length === 0 || isRefreshingAllPlaylists}
+                                size="xs"
                             >
-                                {isSavingTimeshift ? 'Saving…' : 'Save'}
+                                {isRefreshingAllPlaylists ? 'Refreshing all…' : 'Refresh all'}
                             </Button>
+                            <Button type="button" onClick={() => setAdding('playlist')} variant="primary" size="xs">Add a {sourceNoun}</Button>
                         </div>
-                        <p className="text-xs text-[var(--vora-text-muted)] mt-3 max-w-2xl">
-                            A safety cap on how long a single timeshift session may run before the server tears it down and frees its tuner, even if the client keeps it alive. Idle sessions are still reaped within ~2 minutes; this only bounds abandoned-but-active ones. Default 6. Range 1–48.
-                        </p>
-                    </section>
-                )}
-
-                <section className="vora-card p-6 mb-6">
-                    <h2 className="text-base font-semibold text-[var(--vora-text-primary)] mb-1">Add {playlistNoun}</h2>
-                    <p className="text-xs text-[var(--vora-text-muted)] mb-4">{playlistDescription}</p>
-
-                    {filteredFreePlaylists.length > 0 && (
-                        <div className="mb-5">
-                            <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Quick add free {playlistNoun}</label>
-                            <SelectField
-                                value={playlistQuickAdd}
-                                onChange={handlePlaylistQuickSelect}
-                            >
-                                <option value="">Select a free {isRadio ? 'radio' : 'playlist'} to autofill…</option>
-                                {filteredFreePlaylists.map(p => (
-                                    <option key={p.name} value={p.name}>{p.name}</option>
-                                ))}
-                            </SelectField>
-                        </div>
-                    )}
-
-                    <div className="mb-4">
-                        <label htmlFor={`iptv-add-${kind}-name`} className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{playlistNoun} name</label>
-                        <TextField
-                            id={`iptv-add-${kind}-name`}
-                            type="text"
-                            value={playlistName}
-                            onChange={e => setPlaylistName(e.target.value)}
-                            className="md:max-w-md"
-                            placeholder={isRadio ? 'e.g. Top 100 Radio' : 'e.g. US — IPTV Org'}
-                        />
-                    </div>
-
-                    <div className="mb-5">
-                        <IptvSourceFields
-                            key={sourceFieldsKey}
-                            idPrefix={`iptv-add-${kind}`}
-                            kind={kind}
-                            draft={sourceDraft}
-                            onChange={changeSource}
-                            onTest={() => iptvAdminService.testConnection(playlistRequest(), undefined, serverId)}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-                        <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] select-none">
-                            <Checkbox
-                                checked={supportsWebPlayback}
-                                onChange={e => setSupportsWebPlayback(e.target.checked)}
-                            />
-                            <div className="flex flex-col">
-                                <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Supports web browser playback</span>
-                                <span className="text-xs text-[var(--vora-text-muted)]">Uncheck if this playlist's streams block browsers with CORS.</span>
-                            </div>
-                        </label>
-
-                        <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
-                            <div className="flex flex-col min-w-0">
-                                <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Max concurrent streams (tuners)</span>
-                                <span className="text-xs text-[var(--vora-text-muted)]">0 = unlimited, or the account's own limit for an Xtream Codes account. Set this to prevent premium provider bans.</span>
-                            </div>
-                            <TextField
-                                type="number"
-                                min={0}
-                                value={maxConcurrentStreams}
-                                onChange={e => setMaxConcurrentStreams(parseInt(e.target.value) || 0)}
-                                className="w-20 text-center font-semibold"
-                            />
-                        </div>
-                    </div>
-
-                    <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] select-none mb-5">
-                        <Checkbox
-                            checked={enableHealthCheck}
-                            onChange={e => setEnableHealthCheck(e.target.checked)}
-                        />
-                        <div className="flex flex-col">
-                            <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Health-check channels</span>
-                            <span className="text-xs text-[var(--vora-text-muted)]">Probe each stream on sync and nightly; dead channels are hidden from clients until they work again. Leave off for large paid providers to avoid probing bans.</span>
-                        </div>
-                    </label>
-
-                    {isRadio && (
-                        <div className="mb-5">
-                            <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Country</label>
-                            <SelectField
-                                value={countryFilter}
-                                onChange={e => setCountryFilter(e.target.value)}
-                            >
-                                <option value="">All countries</option>
-                                {COUNTRY_OPTIONS.map(c => (
-                                    <option key={c.code} value={c.code}>{c.name} ({c.code})</option>
-                                ))}
-                            </SelectField>
-                            <span className="text-xs text-[var(--vora-text-muted)] mt-1.5 block">When set, clients only see this playlist's stations from that country.</span>
-                        </div>
-                    )}
-
-                    <div className="flex justify-end">
-                        <Button
-                            type="button"
-                            onClick={handleAddPlaylist}
-                            disabled={isSavingPlaylist || !playlistName.trim() || missingSource !== null}
-                            variant="primary"
-                        >
-                            {isSavingPlaylist ? 'Adding & parsing…' : `Add ${playlistNoun}`}
-                        </Button>
-                    </div>
-                </section>
-
-                <section className="vora-card overflow-hidden mb-10">
-                    <div className="bg-[var(--vora-bg-sunken)] px-5 py-3 border-b border-[var(--vora-border-subtle)] flex justify-between items-center">
-                        <span className="text-xs text-[var(--vora-text-muted)] font-bold uppercase tracking-widest">
-                            {playlistNounPlural} ({playlists.length})
-                        </span>
-                        <Button
-                            type="button"
-                            onClick={handleRefreshAllPlaylists}
-                            disabled={playlists.length === 0 || isRefreshingAllPlaylists}
-                            size="xs"
-                        >
-                            {isRefreshingAllPlaylists ? 'Refreshing all…' : 'Refresh all'}
-                        </Button>
                     </div>
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left max-md:min-w-[40rem]">
+                        <table className="w-full text-left max-md:min-w-[56rem]">
                             <thead className="bg-[var(--vora-bg-sunken)] border-b border-[var(--vora-border-subtle)] text-[11px] uppercase tracking-wider text-[var(--vora-text-muted)]">
                                 <tr>
                                     <th className="px-4 py-3 font-semibold w-1/4">Name</th>
                                     <th className="px-4 py-3 font-semibold w-1/4">Source</th>
                                     <th className="px-4 py-3 font-semibold">Channels</th>
                                     <th className="px-4 py-3 font-semibold">Limit</th>
-                                    <th className="px-4 py-3 font-semibold">Last Synced</th>
+                                    <th className="px-4 py-3 font-semibold">Last refreshed</th>
                                     <th className="px-4 py-3 font-semibold text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -532,8 +377,8 @@ export default function IptvPage({ kind }: IptvPageProps) {
                                         <td className="px-4 py-3 align-top">
                                             <div className="flex flex-wrap items-center gap-2 font-semibold text-[var(--vora-text-primary)]">
                                                 {p.name}
-                                                {!p.supportsWebPlayback && <HealthBadge tone="neutral" showDot={false}>Native only</HealthBadge>}
-                                                {p.enableHealthCheck && <HealthBadge tone="ok">Health check</HealthBadge>}
+                                                {!p.supportsWebPlayback && <HealthBadge tone="neutral" showDot={false}>Apps only</HealthBadge>}
+                                                {p.enableHealthCheck && <HealthBadge tone="ok">Checked nightly</HealthBadge>}
                                             </div>
                                             {p.lastError && (
                                                 <div className="text-[var(--vora-danger-text)] text-xs mt-1.5 bg-[var(--vora-danger-soft)] p-1.5 rounded border border-[var(--vora-danger-500)]/20">
@@ -590,7 +435,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
                                     </tr>
                                 ))}
                                 {playlists.length === 0 && (
-                                    <tr><td colSpan={6} className="px-4 py-8 text-center text-[var(--vora-text-muted)]">No {playlistNounPlural.toLowerCase()} added yet.</td></tr>
+                                    <tr><td colSpan={6} className="px-4 py-8 text-center text-[var(--vora-text-muted)]">No {sourceNounPlural.toLowerCase()} yet.</td></tr>
                                 )}
                             </tbody>
                         </table>
@@ -599,60 +444,16 @@ export default function IptvPage({ kind }: IptvPageProps) {
 
                 {!isRadio && (
                 <>
-                <section className="vora-card p-6 mb-6">
-                    <h2 className="text-base font-semibold text-[var(--vora-text-primary)] mb-1">Add EPG Source</h2>
-                    <p className="text-xs text-[var(--vora-text-muted)] mb-4">EPG sources supply programme guide data. They are merged globally by channel ID (tvg-id) across all playlists, so a single XMLTV feed can enrich any number of playlists at once. Lower priority numbers sync first.</p>
-
-                    <div className="mb-5">
-                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Quick add free EPG source</label>
-                        <SelectField
-                            value={epgQuickAdd}
-                            onChange={handleEpgQuickSelect}
-                        >
-                            <option value="">Select a free EPG source to autofill…</option>
-                            {FREE_EPG_SOURCES.map(s => (
-                                <option key={s.name} value={s.name}>{s.name}</option>
-                            ))}
-                        </SelectField>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-                        <div>
-                            <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Source name</label>
-                            <TextField type="text" value={epgName} onChange={e => setEpgName(e.target.value)} placeholder="e.g. US Sports Bundle" />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">XMLTV EPG URL</label>
-                            <TextField type="text" value={xmlTvUrl} onChange={e => setXmlTvUrl(e.target.value)} className="font-mono" placeholder="https://…" />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Priority (lower = first)</label>
-                            <TextField type="number" value={epgPriority} onChange={e => setEpgPriority(parseInt(e.target.value) || 0)} className="text-center font-semibold" />
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end">
-                        <Button
-                            type="button"
-                            onClick={handleAddEpgSource}
-                            disabled={isSavingEpg || !epgName || !xmlTvUrl}
-                            variant="primary"
-                        >
-                            {isSavingEpg ? 'Adding & syncing…' : 'Add EPG source'}
-                        </Button>
-                    </div>
-                </section>
-
-                <section className="vora-card overflow-hidden">
-                    <div className="bg-[var(--vora-bg-sunken)] px-5 py-3 border-b border-[var(--vora-border-subtle)] flex justify-between items-center">
-                        <span className="text-xs text-[var(--vora-text-muted)] font-bold uppercase tracking-widest">EPG sources ({epgSources.length})</span>
-                        <div className="flex items-center gap-2">
+                <section className="vora-card overflow-hidden mb-10">
+                    <div className="bg-[var(--vora-bg-sunken)] px-5 py-3 border-b border-[var(--vora-border-subtle)] flex justify-between items-center max-md:flex-col max-md:items-start max-md:gap-3">
+                        <span className="text-xs text-[var(--vora-text-muted)] font-bold uppercase tracking-widest">TV guides ({epgSources.length})</span>
+                        <div className="flex items-center gap-2 max-md:flex-wrap">
                             <Button
                                 type="button"
                                 onClick={() => setShowDiagnostics(true)}
                                 size="xs"
                             >
-                                Match diagnostics
+                                Channels without a guide
                             </Button>
                             <Button
                                 type="button"
@@ -662,16 +463,17 @@ export default function IptvPage({ kind }: IptvPageProps) {
                             >
                                 {isRefreshingAllEpg ? 'Refreshing all…' : 'Refresh all'}
                             </Button>
+                            <Button type="button" onClick={() => setAdding('guide')} variant="primary" size="xs">Add a TV guide</Button>
                         </div>
                     </div>
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left max-md:min-w-[40rem]">
+                        <table className="w-full text-left max-md:min-w-[56rem]">
                             <thead className="bg-[var(--vora-bg-sunken)] border-b border-[var(--vora-border-subtle)] text-[11px] uppercase tracking-wider text-[var(--vora-text-muted)]">
                                 <tr>
                                     <th className="px-4 py-3 font-semibold w-1/4">Name</th>
-                                    <th className="px-4 py-3 font-semibold w-1/3">XMLTV URL</th>
-                                    <th className="px-4 py-3 font-semibold">Priority</th>
-                                    <th className="px-4 py-3 font-semibold">Last Synced</th>
+                                    <th className="px-4 py-3 font-semibold w-1/3">Address</th>
+                                    <th className="px-4 py-3 font-semibold">Order</th>
+                                    <th className="px-4 py-3 font-semibold">Last refreshed</th>
                                     <th className="px-4 py-3 font-semibold text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -721,15 +523,188 @@ export default function IptvPage({ kind }: IptvPageProps) {
                                     </tr>
                                 ))}
                                 {epgSources.length === 0 && (
-                                    <tr><td colSpan={5} className="px-4 py-8 text-center text-[var(--vora-text-muted)]">No EPG sources added yet.</td></tr>
+                                    <tr><td colSpan={5} className="px-4 py-8 text-center text-[var(--vora-text-muted)]">No TV guides yet. Without one, channels show no programmes.</td></tr>
                                 )}
                             </tbody>
                         </table>
                     </div>
                 </section>
+
                 </>
                 )}
+
+                <LiveTvSettings isRadio={isRadio} serverId={serverId} />
             </div>
+
+            <Modal
+                isOpen={adding === 'playlist'}
+                onClose={() => setAdding(null)}
+                size="3xl"
+                surface="light"
+                closeOnBackdropClick={false}
+                overlayPadding="p-6 max-md:p-3"
+                cardClassName="p-6 max-md:p-4"
+                label={`Add a ${sourceNoun}`}
+            >
+                <ModalHeader title={`Add a ${sourceNoun}`} onClose={() => setAdding(null)} closeDisabled={isSavingPlaylist} bordered={false} surface="light" />
+                <p className="mb-5 text-sm text-[var(--vora-text-secondary)]">{playlistDescription}</p>
+
+                {filteredFreePlaylists.length > 0 && (
+                    <div className="mb-5">
+                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Start from a free one</label>
+                        <SelectField
+                            value={playlistQuickAdd}
+                            onChange={handlePlaylistQuickSelect}
+                        >
+                            <option value="">Choose one to fill in the form…</option>
+                            {filteredFreePlaylists.map(p => (
+                                <option key={p.name} value={p.name}>{p.name}</option>
+                            ))}
+                        </SelectField>
+                    </div>
+                )}
+
+                <div className="mb-4">
+                    <label htmlFor={`iptv-add-${kind}-name`} className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Name</label>
+                    <TextField
+                        id={`iptv-add-${kind}-name`}
+                        type="text"
+                        value={playlistName}
+                        onChange={e => setPlaylistName(e.target.value)}
+                        className="md:max-w-md"
+                        placeholder={isRadio ? 'e.g. Top 100 Radio' : 'e.g. US — IPTV Org'}
+                    />
+                </div>
+
+                <div className="mb-5">
+                    <IptvSourceFields
+                        key={sourceFieldsKey}
+                        idPrefix={`iptv-add-${kind}`}
+                        kind={kind}
+                        draft={sourceDraft}
+                        onChange={changeSource}
+                        onTest={() => iptvAdminService.testConnection(playlistRequest(), undefined, serverId)}
+                    />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                    <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] select-none">
+                        <Checkbox
+                            checked={supportsWebPlayback}
+                            onChange={e => setSupportsWebPlayback(e.target.checked)}
+                        />
+                        <div className="flex flex-col">
+                            <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Plays in a web browser</span>
+                            <span className="text-xs text-[var(--vora-text-muted)]">Untick it if these streams only play in the apps.</span>
+                        </div>
+                    </label>
+
+                    <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
+                        <div className="flex flex-col min-w-0">
+                            <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Streams at once</span>
+                            <span className="text-xs text-[var(--vora-text-muted)]">How many your provider or tuner allows. 0 = no limit, or the account's own limit with Xtream Codes.</span>
+                        </div>
+                        <TextField
+                            type="number"
+                            min={0}
+                            value={maxConcurrentStreams}
+                            onChange={e => setMaxConcurrentStreams(parseInt(e.target.value) || 0)}
+                            className="w-20 text-center font-semibold"
+                        />
+                    </div>
+                </div>
+
+                <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] select-none mb-5">
+                    <Checkbox
+                        checked={enableHealthCheck}
+                        onChange={e => setEnableHealthCheck(e.target.checked)}
+                    />
+                    <div className="flex flex-col">
+                        <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Hide channels that do not work</span>
+                        <span className="text-xs text-[var(--vora-text-muted)]">Checks every channel each night. A big paid provider may block a server that does this, so leave it off there.</span>
+                    </div>
+                </label>
+
+                {isRadio && (
+                    <div className="mb-5">
+                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Country</label>
+                        <SelectField
+                            value={countryFilter}
+                            onChange={e => setCountryFilter(e.target.value)}
+                        >
+                            <option value="">All countries</option>
+                            {COUNTRY_OPTIONS.map(c => (
+                                <option key={c.code} value={c.code}>{c.name} ({c.code})</option>
+                            ))}
+                        </SelectField>
+                        <span className="text-xs text-[var(--vora-text-muted)] mt-1.5 block">People only see stations from this country.</span>
+                    </div>
+                )}
+
+                <div className="flex justify-end">
+                    <Button
+                        type="button"
+                        onClick={handleAddPlaylist}
+                        disabled={isSavingPlaylist || !playlistName.trim() || missingSource !== null}
+                        variant="primary"
+                    >
+                        {isSavingPlaylist ? 'Adding…' : 'Add'}
+                    </Button>
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={adding === 'guide'}
+                onClose={() => setAdding(null)}
+                size="3xl"
+                surface="light"
+                closeOnBackdropClick={false}
+                overlayPadding="p-6 max-md:p-3"
+                cardClassName="p-6 max-md:p-4"
+                label={'Add a TV guide'}
+            >
+                <ModalHeader title={'Add a TV guide'} onClose={() => setAdding(null)} closeDisabled={isSavingEpg} bordered={false} surface="light" />
+                <p className="mb-5 text-sm text-[var(--vora-text-secondary)]">A TV guide says what is on each channel. One guide can cover the channels of several sources, because Vora matches them by channel. When two guides cover the same channel, the lowest order number wins.</p>
+
+                <div className="mb-5">
+                    <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Start from a free one</label>
+                    <SelectField
+                        value={epgQuickAdd}
+                        onChange={handleEpgQuickSelect}
+                    >
+                        <option value="">Choose one to fill in the form…</option>
+                        {FREE_EPG_SOURCES.map(s => (
+                            <option key={s.name} value={s.name}>{s.name}</option>
+                        ))}
+                    </SelectField>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+                    <div>
+                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Name</label>
+                        <TextField type="text" value={epgName} onChange={e => setEpgName(e.target.value)} placeholder="e.g. US Sports Bundle" />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Address (XMLTV)</label>
+                        <TextField type="text" value={xmlTvUrl} onChange={e => setXmlTvUrl(e.target.value)} className="font-mono" placeholder="https://…" />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Order (lowest first)</label>
+                        <TextField type="number" value={epgPriority} onChange={e => setEpgPriority(parseInt(e.target.value) || 0)} className="text-center font-semibold" />
+                    </div>
+                </div>
+
+                <div className="flex justify-end">
+                    <Button
+                        type="button"
+                        onClick={handleAddEpgSource}
+                        disabled={isSavingEpg || !epgName || !xmlTvUrl}
+                        variant="primary"
+                    >
+                        {isSavingEpg ? 'Adding…' : 'Add'}
+                    </Button>
+                </div>
+            </Modal>
 
             {selectedPlaylist && (
                 <AdminIptvChannelsModal

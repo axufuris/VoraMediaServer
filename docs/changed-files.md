@@ -22,7 +22,7 @@ Four routes, most precise first. All of them end in the same re-read (below).
 
 ## The polling interval
 
-**System Settings → Core → Scanning → Real-Time File Watcher → Polling Interval (seconds)**, shown when the Polling Watcher is picked: `ServerSetting.FolderWatcherPollingInterval`, 30 by default, 10 at least in the form. With settling, a replaced file is read again one to two intervals after its copy finishes. The hourly check has no setting.
+**Scanning & Analysis → Scanning → Watch folders for new files → Check every (seconds)**, shown when the Polling Watcher is picked: `ServerSetting.FolderWatcherPollingInterval`, 30 by default, 10 at least in the form. With settling, a replaced file is read again one to two intervals after its copy finishes. The hourly check has no setting.
 
 ## What is read again
 

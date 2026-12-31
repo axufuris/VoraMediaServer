@@ -1,3 +1,4 @@
+import Checkbox from '../../Admin/Primitives/Checkbox';
 import type { EpisodeLayout, UpNextOrder } from '../../../api/Users/profileService';
 import type { PlaybackForm } from './clientSettingsForm';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
@@ -27,29 +28,23 @@ export default function PlaybackBehaviourFields({ form, onChange }: PlaybackBeha
     return (
         <div className="flex flex-col gap-4">
             <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                    type="checkbox"
+                <Checkbox
                     checked={form.autoSkipIntro}
                     onChange={e => onChange({ autoSkipIntro: e.target.checked })}
-                    className="h-4 w-4 cursor-pointer"
                 />
                 <span style={{ color: 'var(--vora-text-primary)' }}>Auto-skip intros and recaps</span>
             </label>
             <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                    type="checkbox"
+                <Checkbox
                     checked={form.autoSkipCredits}
                     onChange={e => onChange({ autoSkipCredits: e.target.checked })}
-                    className="h-4 w-4 cursor-pointer"
                 />
                 <span style={{ color: 'var(--vora-text-primary)' }}>Auto-skip end credits (only when no credit scene follows)</span>
             </label>
             <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                    type="checkbox"
+                <Checkbox
                     checked={form.autoPlayNext}
                     onChange={e => onChange({ autoPlayNext: e.target.checked })}
-                    className="h-4 w-4 cursor-pointer"
                 />
                 <span style={{ color: 'var(--vora-text-primary)' }}>Play the next episode automatically (also moves on through a playlist)</span>
             </label>

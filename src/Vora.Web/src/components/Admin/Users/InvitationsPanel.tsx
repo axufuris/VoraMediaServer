@@ -165,7 +165,7 @@ export default function InvitationsPanel({ serverId, templates, refreshKey = 0 }
                 <div className="vora-card p-5">
                     <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-1">Email isn't enabled</h3>
                     <p className="text-sm text-[var(--vora-text-secondary)]">
-                        Invitations are delivered by email, so you'll need to enable and configure SMTP before you can send any. Open <span className="font-semibold text-[var(--vora-text-primary)]">System Settings → Email</span> to set it up.
+                        Invitations are delivered by email, so set up email before you send any. Open <span className="font-semibold text-[var(--vora-text-primary)]">Settings → Email</span> to set it up.
                     </p>
                 </div>
             )}

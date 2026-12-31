@@ -42,8 +42,8 @@ describe('ClientDefaultsPage', () => {
         renderPage();
 
         expect(await screen.findByLabelText('Audio language')).toHaveValue('');
-        expect(screen.getByRole('heading', { name: 'Client Defaults' })).toBeInTheDocument();
-        expect(screen.getByText(/changing these never touches a profile that already exists/)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'New Profile Defaults' })).toBeInTheDocument();
+        expect(screen.getByText(/A profile that already exists keeps what it has/)).toBeInTheDocument();
         expect(mocks.get).toHaveBeenCalledWith('s1');
     });
 

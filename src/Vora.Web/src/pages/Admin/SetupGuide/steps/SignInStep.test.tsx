@@ -30,7 +30,7 @@ describe('SignInStep', () => {
 
         expect(await screen.findByText('None set up yet')).toBeInTheDocument();
         const link = screen.getByRole('link', { name: 'Set up a provider' });
-        expect(link).toHaveAttribute('href', '/admin/sign-in-providers');
+        expect(link).toHaveAttribute('href', '/admin/users/sign-in');
         expect(link).toHaveAttribute('target', '_blank');
     });
 
@@ -39,7 +39,7 @@ describe('SignInStep', () => {
         render(<SignInStep {...props('s1')} />);
 
         expect(await screen.findByText('Turned on: Authentik')).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Set up a provider' })).toHaveAttribute('href', '/admin/server/s1/sign-in-providers');
+        expect(screen.getByRole('link', { name: 'Set up a provider' })).toHaveAttribute('href', '/admin/server/s1/users/sign-in');
     });
 });
 
@@ -60,7 +60,7 @@ describe('SignInStep inside Vora Desktop', () => {
 
         expect(await screen.findByText('None set up yet')).toBeInTheDocument();
         const link = screen.getByRole('link', { name: 'Set up a provider' });
-        expect(link).toHaveAttribute('href', '/admin/server/s1/sign-in-providers');
+        expect(link).toHaveAttribute('href', '/admin/server/s1/users/sign-in');
         expect(link).not.toHaveAttribute('target');
         expect(screen.queryByText(/opens in a new tab/)).not.toBeInTheDocument();
         expect(screen.getByText(/picks up at this step when you come back/)).toBeInTheDocument();

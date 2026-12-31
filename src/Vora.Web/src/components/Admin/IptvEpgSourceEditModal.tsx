@@ -53,7 +53,7 @@ export default function IptvEpgSourceEditModal({ isOpen, onClose, source, server
             onClose();
         } catch (err) {
             console.error('Failed to update EPG source', err);
-            setError('Failed to update EPG source. Check the URL and try again.');
+            setError('Failed to update the TV guide. Check the address and try again.');
         } finally {
             setIsSaving(false);
         }
@@ -71,7 +71,7 @@ export default function IptvEpgSourceEditModal({ isOpen, onClose, source, server
             cardClassName="p-6"
         >
             <ModalHeader
-                title="Edit EPG Source"
+                title="Edit TV guide"
                 subtitle={<span className="text-[var(--vora-accent-text)] text-sm font-semibold">{source.name}</span>}
                 onClose={onClose}
                 closeDisabled={isSaving}
@@ -92,7 +92,7 @@ export default function IptvEpgSourceEditModal({ isOpen, onClose, source, server
                 </div>
 
                 <div>
-                    <FieldLabel info={IPTV_INFO.epgUrl}>XMLTV EPG URL</FieldLabel>
+                    <FieldLabel info={IPTV_INFO.epgUrl}>Address (XMLTV)</FieldLabel>
                     <TextField
                         type="text"
                         value={xmlTvUrl}
@@ -100,15 +100,15 @@ export default function IptvEpgSourceEditModal({ isOpen, onClose, source, server
                         className="font-mono"
                         placeholder="https://…"
                     />
-                    <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Saving will trigger a full EPG re-sync.</p>
+                    <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">Saving refreshes every guide.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
                         <div className="flex flex-col min-w-0">
                             <span className="flex items-center gap-1.5">
-                                <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Priority</span>
-                                <InfoTip label="Priority">{IPTV_INFO.epgPriority}</InfoTip>
+                                <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Order</span>
+                                <InfoTip label="Order">{IPTV_INFO.epgPriority}</InfoTip>
                             </span>
                             <span className="text-xs text-[var(--vora-text-muted)]">Lower numbers sync first.</span>
                         </div>

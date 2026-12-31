@@ -165,7 +165,7 @@ describe('UserManagementPage', () => {
     it('opens on the Accounts tab and lists every account in a table', async () => {
         renderPage('/admin/users');
 
-        await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/users/accounts'));
+        await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/admin/users'));
         expect(await screen.findByRole('button', { name: 'Sam' })).toBeInTheDocument();
         expect(within(row('Sam')).getByText('1 of 2')).toBeInTheDocument();
         expect(within(row('Jo')).getByText('Off')).toBeInTheDocument();
@@ -408,7 +408,7 @@ describe('UserManagementPage', () => {
 
         fireEvent.click(within(await screen.findByRole('listitem', { name: 'Family' })).getByRole('button', { name: '1 account' }));
 
-        await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/users/accounts'));
+        await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/admin/users'));
         expect(await screen.findByRole('button', { name: 'Sam' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Jo' })).not.toBeInTheDocument();
         expect(screen.getByLabelText('Template')).toHaveValue('t-family');

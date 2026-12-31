@@ -132,7 +132,7 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
     it('has an API Keys tab beside the others, in the address', async () => {
         renderTab();
 
-        for (const name of ['Request Servers', 'Incoming Webhooks', 'Outgoing Webhooks', 'API Keys']) {
+        for (const name of ['Incoming Webhooks', 'Outgoing Webhooks', 'API Keys']) {
             expect(screen.getByRole('tab', { name })).toBeInTheDocument();
         }
         expect(screen.getByRole('tab', { name: 'API Keys' })).toHaveAttribute('aria-selected', 'true');

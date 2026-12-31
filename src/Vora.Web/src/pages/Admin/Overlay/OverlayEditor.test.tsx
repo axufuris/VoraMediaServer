@@ -103,17 +103,17 @@ describe('the overlay editor', () => {
         await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
         const canvas = screen.getByTestId('overlay-canvas');
 
-        expect(screen.getByLabelText('Watched Checkmark')).toBeChecked();
+        expect(screen.getByLabelText('Watched tick')).toBeChecked();
         expect(canvas.querySelector('svg path')).not.toBeNull();
 
         fireEvent.change(screen.getByDisplayValue('Movie Poster (2:3)'), { target: { value: 'Season' } });
 
-        expect(screen.getByLabelText('Unplayed Count')).toBeChecked();
+        expect(screen.getByLabelText('Episode count')).toBeChecked();
         expect(canvas).toHaveTextContent('3');
 
         fireEvent.change(screen.getByDisplayValue('Season Poster (2:3)'), { target: { value: 'Episode' } });
 
-        expect(screen.getByLabelText('Watched Checkmark')).toBeChecked();
+        expect(screen.getByLabelText('Watched tick')).toBeChecked();
         expect(canvas).toHaveTextContent('E1');
     });
 
@@ -133,7 +133,7 @@ describe('the overlay editor', () => {
         renderEditor();
         await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
 
-        fireEvent.click(screen.getByLabelText('Watched Checkmark'));
+        fireEvent.click(screen.getByLabelText('Watched tick'));
 
         const corner = screen.getByTestId('overlay-canvas').querySelector('svg path')?.closest('div[style*="container-type"]') as HTMLElement | null;
         expect(corner).not.toBeNull();
@@ -168,7 +168,7 @@ describe('the overlay editor', () => {
             expect(screen.getByRole('button', { name: 'Multi-Audio' })).toBeDisabled();
             expect(screen.getByTestId('overlay-canvas').querySelector('img[src="/Overlays/MultiAudio/MultiAudio.png"]')).not.toBeNull();
 
-            fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Save badges' }));
 
             await waitFor(() => expect(mocks.saveTemplate).toHaveBeenCalled());
             expect(savedLayouts()).toEqual([{ target: 'Movie', types: ['multi_audio'] }]);
@@ -286,7 +286,7 @@ describe('the overlay editor', () => {
             fireEvent.change(screen.getByLabelText('Middle · library rating 1 (preview)'), { target: { value: '/Overlays/Rating/IMDb.png' } });
 
             expect(ratingBadges()).toEqual(['/Overlays/Rating/Vora.png', '/Overlays/Rating/IMDb.png', '/Overlays/Rating/RT-Crit-Fresh.png']);
-            fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Save badges' }));
             await waitFor(() => expect(mocks.saveTemplate).toHaveBeenCalled());
             expect(JSON.parse(mocks.saveTemplate.mock.calls[0][0].configurationJson)).toEqual(JSON.parse(cluster));
         });

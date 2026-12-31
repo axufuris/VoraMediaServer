@@ -52,7 +52,7 @@ describe('SkipMarkerFields', () => {
         renderFields('OnlinePreferred');
 
         expect(screen.getByText(/Anything not found, or not asked about yet, is detected on this server/)).toBeInTheDocument();
-        expect(screen.getByText(/System Settings → Core → Online Markers/)).toBeInTheDocument();
+        expect(screen.getByText(/Scanning & Analysis → Intros & Credits/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('href', '/admin/plugins');
         expect(screen.getByText('playback switch')).toBeInTheDocument();
     });

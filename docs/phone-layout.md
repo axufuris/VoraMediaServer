@@ -76,7 +76,7 @@ The browser's drag and drop (`draggable`, `onDragStart`, `onDrop`) only works wi
 - manual and music playlists;
 - Customize Discovery;
 - the admin Discover rows;
-- Smart Lists;
+- Home Screen Rows;
 - Manual Sort Order on collections.
 
 To add it to a list:

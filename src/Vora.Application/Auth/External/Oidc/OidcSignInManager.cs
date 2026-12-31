@@ -314,7 +314,7 @@ public sealed class OidcSignInManager(
     private async Task<string> BaseUrlAsync(string requestOrigin)
     {
         var settings = await settingsRepo.GetSettingsAsync();
-        return AuthRedirectUris.BaseUrl(settings.PublicBaseUrl, settings.EmailPublicBaseUrl, requestOrigin);
+        return PublicAddress.ForSignIn(settings, requestOrigin);
     }
 
     private static bool IsUsable([NotNullWhen(true)] AuthProvider? provider) =>

@@ -167,7 +167,7 @@ public sealed class SmartListsBackupSection : EntityTableBackupSection<SmartList
     }
 
     public override string Key => "library.smart-lists";
-    public override string DisplayName => "Smart Lists";
+    public override string DisplayName => "Home Screen Rows";
     public override BackupSectionGroup Group => BackupSectionGroup.Library;
     protected override DbSet<SmartList> Set(VoraDbContext db) => db.SmartLists;
 

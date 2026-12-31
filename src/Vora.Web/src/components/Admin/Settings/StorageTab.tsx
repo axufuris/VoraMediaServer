@@ -116,7 +116,7 @@ export default function StorageTab({ serverId }: StorageTabProps) {
                         {removalQueued && (
                             <p role="status" className="mt-4 text-sm text-[var(--vora-text-secondary)]">
                                 Removing unused files in the background. Follow it in{' '}
-                                <Link to={resolveAdminPath('/admin/tasks', serverId)} className="text-[var(--vora-accent-text)] underline">Background Tasks</Link>, then scan again to check.
+                                <Link to={resolveAdminPath('/admin/tasks', serverId)} className="text-[var(--vora-accent-text)] underline">Tasks &amp; Logs</Link>, then scan again to check.
                             </p>
                         )}
                     </div>

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { NavLink, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation, useParams } from 'react-router-dom';
 import { pluginAdminService } from '../../../api/System/pluginAdminService';
 import { usePendingRequestCount } from '../../../hooks/usePendingRequestCount';
 import StatusDot from '../Primitives/StatusDot';
-import { ADMIN_NAV, Icons, resolveAdminPath, type AdminNavEntry, type IconName, type NavSection } from './adminNavData';
+import { ADMIN_NAV, Icons, NAV_SECTIONS, navEntryAt, resolveAdminPath, type IconName } from './adminNavData';
+import NavGroup from './NavGroup';
 import ServerVersionBadge from './ServerVersionBadge';
+import { useOpenNavGroups } from './useOpenNavGroups';
 
 interface NavItemProps {
     to: string;
@@ -13,6 +15,18 @@ interface NavItemProps {
     end?: boolean;
     statusTone?: 'ok' | 'warn' | 'error' | 'info' | 'neutral';
     count?: number;
+}
+
+function PendingCount({ count }: { count?: number }) {
+    if (!count) return null;
+    return (
+        <span
+            className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--vora-danger-500)] px-1.5 text-[11px] font-bold leading-none tabular-nums text-[var(--vora-text-primary)]"
+            aria-label={`${count} pending`}
+        >
+            {count > 99 ? '99+' : count}
+        </span>
+    );
 }
 
 function NavItem({ to, label, icon, end, statusTone, count }: NavItemProps) {
@@ -30,39 +44,23 @@ function NavItem({ to, label, icon, end, statusTone, count }: NavItemProps) {
                     <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">{Icons[icon]}</svg>
                     <span className="flex-1 truncate">{label}</span>
                     {statusTone && <StatusDot tone={statusTone} />}
-                    {count ? (
-                        <span
-                            className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--vora-danger-500)] px-1.5 text-[11px] font-bold leading-none tabular-nums text-[var(--vora-text-primary)]"
-                            aria-label={`${count} pending`}
-                        >
-                            {count > 99 ? '99+' : count}
-                        </span>
-                    ) : null}
+                    <PendingCount count={count} />
                 </>
             )}
         </NavLink>
     );
 }
 
-function SidebarSection({ title, children }: { title: string, children: ReactNode }) {
-    return (
-        <div>
-            <h3 className="px-3 mb-1.5 text-[10px] font-bold text-[var(--vora-text-muted)] uppercase tracking-widest">{title}</h3>
-            <div className="space-y-0.5">{children}</div>
-        </div>
-    );
-}
-
 export default function SidebarV2() {
     const { serverId } = useParams<{ serverId?: string }>();
-    const [hasAiPlugin, setHasAiPlugin] = useState(false);
+    const { pathname } = useLocation();
+    const { isOpen, toggle } = useOpenNavGroups(navEntryAt(pathname, serverId)?.section, pathname);
     const pendingRequests = usePendingRequestCount(serverId);
     const [pluginsTone, setPluginsTone] = useState<'ok' | 'warn' | 'error' | 'info' | 'neutral' | undefined>(undefined);
 
     useEffect(() => {
         pluginAdminService.getPlugins(serverId)
             .then(plugins => {
-                setHasAiPlugin(plugins.some(p => p.isAiPlugin && p.isEnabled));
                 // Wave 1: a soft warning indicator when 0 plugins are enabled — gives the dot a chance to exist.
                 // Real health states come in a later wave.
                 const enabledCount = plugins.filter(p => p.isEnabled).length;
@@ -71,35 +69,20 @@ export default function SidebarV2() {
             .catch(console.error);
     }, [serverId]);
 
-    // Filter the shared nav data by runtime conditions, then group by section
-    // in their declared order. Sections render in the order their first entry
-    // appears in ADMIN_NAV.
-    const grouped = useMemo(() => {
-        const visible = ADMIN_NAV.filter(e => {
-            if (e.requires === 'ai' && !hasAiPlugin) return false;
-            return true;
-        });
-
-        const sectionOrder: NavSection[] = [];
-        const bySection = new Map<NavSection, AdminNavEntry[]>();
-        for (const entry of visible) {
-            if (!bySection.has(entry.section)) {
-                sectionOrder.push(entry.section);
-                bySection.set(entry.section, []);
-            }
-            bySection.get(entry.section)!.push(entry);
-        }
-        return sectionOrder.map(s => ({ section: s, entries: bySection.get(s)! }));
-    }, [hasAiPlugin]);
-
     return (
         <aside
             className="vora-nav-frame w-[var(--vora-shell-sidebar-w)] shrink-0 flex flex-col"
         >
-            <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-                {grouped.map(({ section, entries }) => (
-                    <SidebarSection key={section} title={section}>
-                        {entries.map(entry => (
+            <div className="flex-1 overflow-y-auto px-3 py-4 space-y-2">
+                {NAV_SECTIONS.map(section => (
+                    <NavGroup
+                        key={section}
+                        title={section}
+                        open={isOpen(section)}
+                        onToggle={() => toggle(section)}
+                        badge={section === 'Overview' ? <PendingCount count={pendingRequests} /> : undefined}
+                    >
+                        {ADMIN_NAV.filter(entry => entry.section === section).map(entry => (
                             <NavItem
                                 key={entry.pathTemplate}
                                 to={resolveAdminPath(entry.pathTemplate, serverId)}
@@ -110,7 +93,7 @@ export default function SidebarV2() {
                                 count={entry.pathTemplate === '/admin/requests' ? pendingRequests : undefined}
                             />
                         ))}
-                    </SidebarSection>
+                    </NavGroup>
                 ))}
             </div>
 

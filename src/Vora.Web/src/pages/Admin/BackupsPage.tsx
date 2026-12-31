@@ -25,9 +25,10 @@ import Button from '../../components/Client/Primitives/Button';
 import CloseButton from '../../components/Client/Primitives/CloseButton';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 import Checkbox from '../../components/Admin/Primitives/Checkbox';
-import Tabs from '../../components/Client/Primitives/Tabs';
 
 type TabId = 'backups' | 'settings';
+
+const BACKUP_TABS = [{ key: 'backups', label: 'Backups' }, { key: 'settings', label: 'What and when' }];
 
 const CADENCE_OPTIONS: BackupCadence[] = ['Off', 'Daily', 'Weekly', 'Monthly'];
 const DAYS: DayOfWeekName[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -46,14 +47,11 @@ export default function BackupsPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Backup & Restore"
-                description="Create configuration snapshots, schedule automatic backups, and restore from a backup file. Configuration backups stay small; user-data sections can be large and are flagged accordingly."
+                description="Save this server's settings, users and watch history to a file, on a schedule if you like, and bring them back from one."
+                tabs={{ title: 'Backup & Restore', tabs: BACKUP_TABS, active: activeTab, onChange: key => setActiveTab(key === 'settings' ? 'settings' : 'backups') }}
             />
 
-            <div className="px-8 max-md:px-4 pt-2 max-w-7xl mx-auto">
-                <Tabs<TabId> tabs={[{ key: 'backups', label: 'Backups' }, { key: 'settings', label: 'Settings' }]} active={activeTab} onChange={setActiveTab} />
-            </div>
-
-            <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-6">
+            <div className="p-8 max-md:p-4">
                 {activeTab === 'backups' && <BackupsTab serverId={serverId} />}
                 {activeTab === 'settings' && <SettingsTab serverId={serverId} />}
             </div>
@@ -582,7 +580,7 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                     {settings.cadence !== 'Off' && (
                         <div className="grid grid-cols-2 gap-3">
                             <p className="col-span-2 text-xs text-[var(--vora-text-muted)]">
-                                Times follow the server time zone{settings.scheduleTimeZone ? ` (${settings.scheduleTimeZone})` : ''}, set in System Settings.
+                                Times follow the server time zone{settings.scheduleTimeZone ? ` (${settings.scheduleTimeZone})` : ''}, set under Settings.
                             </p>
                             <div>
                                 <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Hour</label>

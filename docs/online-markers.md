@@ -24,7 +24,7 @@ Feature settings belong to the server, never to a provider: whether a provider i
   - Moving a library off `OnlineOnly` clears its titles' `MarkersAnalyzedAt` (`ForgetMarkerAnalysisAsync`), since that source stamps them without decoding, so the next detection run decodes them.
   - With an online source and no marker provider plugin on, the fields say so.
   - **Episode Ordering** (`MediaLibrary.EpisodeOrder`) is read as whose numbers the file names follow, so it picks the ids sent with season and episode.
-- **Server** (System Settings → Core → Online Markers):
+- **Server** (Scanning & Analysis → Intros & Credits):
   - `OnlineMarkersSyncTime` (03:00, in the schedule time zone).
   - `OnlineMarkersRefreshDays` (30, 0–365). 0 asks a title only once.
 - **Per provider** (Plugins page, the generic plugin form). TheIntroDB has:

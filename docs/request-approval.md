@@ -1,6 +1,6 @@
 # Request approval
 
-Adding a title to a watchlist can send a request to Radarr or Sonarr. Whether it is sent at once or waits in the Request Queue is decided by the server's **approval mode**, an account's override, and, in Conditional mode, a set of **rules** read against TMDB's details for the show.
+Adding a title to a watchlist can send a request to Radarr or Sonarr. Whether it is sent at once or waits in the queue is decided by the server's **approval mode**, an account's override, and, in Conditional mode, a set of **rules** read against TMDB's details for the show.
 
 ## Modes
 
@@ -49,7 +49,7 @@ Missing episodes per season are its episodes, less those downloaded unless *Coun
 
 `REQUESTS_DISABLED`, `MANUAL_APPROVAL_MODE`, `MOVIES_REQUIRE_APPROVAL`, `SHOWS_REQUIRE_APPROVAL`, `METADATA_UNAVAILABLE` (no answer from TMDB), `METADATA_INCOMPLETE` (no type, status, genres, seasons or episode counts), `METADATA_INCONSISTENT` (`number_of_seasons` differs from the regular seasons listed), `SERIES_TYPE_REQUIRES_APPROVAL`, `GENRE_REQUIRES_APPROVAL`, `STATUS_REQUIRES_APPROVAL`, `EPISODE_LIMIT_EXCEEDED`, `SEASON_LIMIT_EXCEEDED`, `EPISODES_PER_SEASON_LIMIT_EXCEEDED`.
 
-The decision is saved on the request (`MediaRequests.AutoApproved`, `ApprovalReasons`, `ApprovalNotes`, `MissingEpisodes`, `MissingSeasons`) and shown on the Request Queue's pending cards. A request already held is decided again when another account asks for the same title; if that account passes, it is sent.
+The decision is saved on the request (`MediaRequests.AutoApproved`, `ApprovalReasons`, `ApprovalNotes`, `MissingEpisodes`, `MissingSeasons`) and shown on the queue's pending cards. A request already held is decided again when another account asks for the same title; if that account passes, it is sent.
 
 ## API
 
@@ -59,6 +59,6 @@ The decision is saved on the request (`MediaRequests.AutoApproved`, `ApprovalRea
 
 ## Web
 
-- **Request Queue → Approval rules** (`/admin/requests/approval`, `RequestApprovalPage`): the mode as cards with a Recommended badge, the rules (`ApprovalRulesEditor`; status and counting switches under a collapsed Advanced), Apply recommended settings, Reset to defaults (Manual and the recommended rules), and *Try a title* (`ApprovalCheckPanel`), which runs `/check` without making a request.
+- **Requests → Approval Rules** (`/admin/requests/approval`, `RequestApprovalPage`): the mode as cards with a Recommended badge, the rules (`ApprovalRulesEditor`; status and counting switches under a collapsed Advanced), Apply recommended settings, Reset to defaults (Manual and the recommended rules), and *Try a title* (`ApprovalCheckPanel`), which runs `/check` without making a request.
 - **Users & Access → account → Requests & AI**: the account's approval choice, and in Conditional its own rules (`AccountApprovalRules`).
 - **Discovery details**: the toast after adding to the watchlist, and the Request pending / Requested chip.

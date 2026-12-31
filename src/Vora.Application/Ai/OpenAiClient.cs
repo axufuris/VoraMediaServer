@@ -81,7 +81,7 @@ public class OpenAiClient(
         var used = await usage.GetMonthlyTokenUsageAsync();
         if (used >= limit)
         {
-            throw new InvalidOperationException($"AI monthly token limit reached ({used:N0} / {limit:N0} tokens). Raise 'Monthly Token Limit' in AI Settings or wait until next month.");
+            throw new InvalidOperationException($"AI monthly token limit reached ({used:N0} / {limit:N0} tokens). Raise 'Monthly Token Limit' under Admin → AI or wait until next month.");
         }
     }
 }

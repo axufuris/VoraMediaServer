@@ -148,7 +148,7 @@ opens the **Setup Guide**: your server's name, language and time zone,
 playback and the GPU, remote access, sign-ups and email, the metadata,
 artwork and ratings services, Live TV, radio, podcasts, music, AI and
 backups. Each step saves as you go, every step after the basics can
-be skipped, and you can run it again any time from **System Settings →
+be skipped, and you can run it again any time from **Settings →
 Setup guide**. Then add your libraries.
 
 Key environment variables:
@@ -178,8 +178,8 @@ Key environment variables:
   admin settings (nightly scan, intro/credit detection, thumbnail
   generation, IPTV syncs, poster overlays) is read against UTC — so
   "02:00" runs at 02:00 UTC, which is the previous evening in the
-  Americas. Either set this, or pick a zone under **Settings → Core
-  → Scanning → Schedule Time Zone**, which overrides it.
+  Americas. Either set this, or pick a zone under **Settings →
+  General → Time zone for schedules**, which overrides it.
 - `StoragePaths__*` — locations inside the container for
   user-uploaded artwork, the original-artwork download cache, the IPTV
   EPG cache, DVR recordings, user profile images, uploaded plugins,
@@ -275,8 +275,8 @@ Postgres container to start, apply migrations, and then begin serving.
 ### Optional: GPU transcoding
 
 Vora can transcode on an NVIDIA, Intel or AMD GPU (x86-64), or on the video
-processor of a Rockchip board such as the RK3588 (arm64). Under **System
-Settings → Core → Transcoding**, **Hardware acceleration** starts on
+processor of a Rockchip board such as the RK3588 (arm64). Under **Settings →
+Playback**, **Hardware acceleration** starts on
 **Auto**: at startup Vora test-encodes a 2-second clip on each GPU it can
 see (NVIDIA first, then Rockchip, Intel Quick Sync, then VAAPI) and uses the first
 that works. **Test hardware** runs the same check on demand. If a GPU
@@ -381,7 +381,7 @@ The server's log then says `Transcode workers can connect at
 /hubs/workers with the join token.` (and, with dispatch on, `Playback
 transcodes go to a transcode worker with a free slot, else run on this
 server`). Leave **Hardware acceleration** and **Hardware encoding** on
-under **System Settings → Core → Transcoding** (they are on by default),
+under **Settings → Playback** (they are on by default),
 even if the server has no GPU of its own: they are what sends a video
 encode to a worker's GPU.
 
@@ -580,7 +580,7 @@ variables: add `"Workers": { "Enabled": true, "JoinToken": "…",
 service.
 
 **Updating.** When a new release is out, the admin sidebar's version gets
-a dot and **System Settings** shows **Update to X.Y.Z**. One click checks
+a dot and **Settings** shows **Update to X.Y.Z**. One click checks
 the release's signature, saves a copy of the database and a backup,
 downloads the installer, and installs it; Vora restarts by itself a few
 minutes later. If streams, recordings or tasks are running it asks first.
@@ -754,7 +754,7 @@ The worker needs no appdata and no ports.
 
 ### Behind a reverse proxy
 
-Nothing to configure. Vora reads the real client address from the `X-Forwarded-For` header whenever the connection comes from a private network (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12` — which includes Docker's networks — `192.168.0.0/16`, and IPv6 unique-local / link-local). That covers a proxy on the same machine, in Docker beside Vora (Nginx Proxy Manager, SWAG, Traefik, Caddy), or elsewhere on your LAN, and chains such as a Cloudflare tunnel feeding a proxy. The real address is what the **Authorized Devices** page shows and locates, what per-client rate limits use, and what decides whether a stream counts as remote for your remote-bitrate and upload limits.
+Nothing to configure. Vora reads the real client address from the `X-Forwarded-For` header whenever the connection comes from a private network (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12` — which includes Docker's networks — `192.168.0.0/16`, and IPv6 unique-local / link-local). That covers a proxy on the same machine, in Docker beside Vora (Nginx Proxy Manager, SWAG, Traefik, Caddy), or elsewhere on your LAN, and chains such as a Cloudflare tunnel feeding a proxy. The real address is what the **Devices** page shows and locates, what per-client rate limits use, and what decides whether a stream counts as remote for your remote-bitrate and upload limits.
 
 It can't be spoofed from the internet: an address on the public internet is never trusted to forward, and the header is read from the right, stopping at the first address that isn't one of your own proxies.
 
@@ -860,10 +860,10 @@ in addition to the keys shown.
 | `genius_lyrics` | Genius Lyrics | `access_token` |
 | `lrclib_lyrics` | LRClib Lyrics | — |
 | `serpapi_theater` | SerpApi Google Showtimes | `api_key`, `default_location`, `max_theaters`, `auto_showtimes` |
-| `radarr_calendar` | Radarr Calendar | — *(reads from Request Servers tagged "Use for Release Calendar")* |
-| `radarr_requester` | Radarr | — *(uses External Connections → Request Servers)* |
-| `sonarr_calendar` | Sonarr Calendar | — *(reads from Request Servers tagged "Use for Release Calendar")* |
-| `sonarr_requester` | Sonarr | — *(uses External Connections → Request Servers)* |
+| `radarr_calendar` | Radarr Calendar | — *(reads from the servers under Requests → Radarr & Sonarr tagged "Use for Release Calendar")* |
+| `radarr_requester` | Radarr | — *(uses Requests → Radarr & Sonarr)* |
+| `sonarr_calendar` | Sonarr Calendar | — *(reads from the servers under Requests → Radarr & Sonarr tagged "Use for Release Calendar")* |
+| `sonarr_requester` | Sonarr | — *(uses Requests → Radarr & Sonarr)* |
 | `trakt_collection_sync` | Trakt.tv Lists | `client_id` |
 | `trakt_chronology` | Trakt.tv Community Lists | — |
 | `mdblist_collection_sync` | MDbList.com | `api_key` |
@@ -997,7 +997,7 @@ and IMDb ids), libraries and their titles a page at a time, a show's seasons
 and episodes, title lookups and search, the key's own profile's watched state
 and Continue Watching (and marking titles watched), starting a library scan,
 stopping a stream, and making requests that follow the chosen profile's
-approval rules. Make a key in **Admin → External Connections → API Keys**,
+approval rules. Make a key in **Admin → Webhooks & API Keys → API Keys**,
 choose what it may do and the profile it acts as, and send it in the
 `X-Api-Key` header. A key is never an admin; a key can be paused or replaced
 from the same tab, which also downloads the OpenAPI description of the API.

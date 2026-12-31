@@ -254,8 +254,8 @@ export default function LogsPage() {
     return (
         <div data-vora-page="" className="flex h-full flex-col max-md:h-auto">
             <PageHeader
-                title="Server Logs"
-                description="Live view of server-side logs. Filter by level, category, time, or text — pause to investigate a row, resume to keep tailing."
+                title="Logs"
+                description="What the server writes down as it works, as it happens. Useful when something goes wrong."
                 actions={actions}
             />
 
@@ -398,7 +398,7 @@ function FilterBar(props: FilterBarProps) {
                             type="text"
                             value={props.searchTerm}
                             onChange={e => props.onSearchChange(e.target.value)}
-                            placeholder="Substring in message or exception"
+                            placeholder="Words in a message or error"
                             className="flex-1 text-xs"
                         />
                     </label>

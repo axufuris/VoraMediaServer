@@ -40,7 +40,7 @@ The version seed is `v3-sheets`. An item still on `v2-webp` (`LegacySpriteVersio
 
 ## Server-wide settings
 
-All in `ServerSetting` (admin UI: System Settings → Core → Thumbnails → **Video Preview Thumbnails**):
+All in `ServerSetting` (admin UI: **Scanning & Analysis → Previews & Subtitles**):
 
 - `VideoThumbnailGeneration` — `DetectionTrigger` (the same enum analysis's `RunDetections` uses), default `Never`. Controls when generation runs **automatically**: `OnAddition` generates right after a scan adds files, `OnSchedule` runs the nightly pass, `OnAdditionAndSchedule` both, `Never` neither. A manual per-item/library **Regenerate** (`forceOverride`) always runs regardless. Gated in three places, mirroring analysis: `ScheduledJobWorker` skips the nightly enqueue unless the setting includes schedule; the addition paths queue a pass only when `WantsAdditionThumbnailsAsync` (library on, video type, setting includes addition) says so; and `VideoThumbnailManager.TriggerLibraryThumbnailGenerationAsync` re-checks both flags defensively.
 - `VideoThumbnailScheduleTime` — `TimeSpan`, default `04:00`. Daily run time (only used when `VideoThumbnailGeneration` includes schedule). Mirrors the `DetectionScheduleTime` pattern.
@@ -143,7 +143,7 @@ Authenticated client endpoints (any logged-in profile with access to the library
 
 Admin endpoints (`AdminOnly`):
 
-- `POST /api/media/{id}/thumbnails/regenerate` — queues a single-item regen (forces override). Looks up `MediaItem.Title` first so the Background Tasks list shows `Generate Video Thumbnails: <item title>` instead of a raw GUID.
+- `POST /api/media/{id}/thumbnails/regenerate` — queues a single-item regen (forces override). Looks up `MediaItem.Title` first so the Tasks list shows `Generate Video Thumbnails: <item title>` instead of a raw GUID.
 - `POST /api/libraries/{id}/thumbnails/regenerate` — queues a library-wide regen. Same name-lookup treatment via `ILibraryRepository.GetProjectedByIdAsync(id, l => l.Name)`.
 - `GET /api/libraries/{id}/thumbnails/coverage` — returns `{ total, withThumbnails }` filtered to Movies + Episodes only.
 - `GET / PUT /api/media/{id}/thumbnails/lock` — read/toggle the `LockedFields["Thumbnails"]` flag.
@@ -164,7 +164,7 @@ Live TV and DVR contexts are excluded from the hook (`playbackContextType !== 'L
 
 ## Admin UI
 
-- **System Settings → Core → Thumbnails → Video Preview Thumbnails** — schedule time, interval, width, height, image quality (with its WebP value), columns. Changing a size or quality makes every title's thumbnails again.
+- **Scanning & Analysis → Previews & Subtitles** — schedule time, interval, width, height, image quality (with its WebP value), columns. Changing a size or quality makes every title's thumbnails again.
 - **Manage Library** — `ThumbnailCoverageCard` shows `total / withThumbnails / missing`, plus a "Regenerate missing" button that calls the library admin endpoint, pops a confirmation dialog, and auto-refreshes the coverage stats so the user can watch the missing count tick down. The card hides itself for non-video library types.
 - **Media details page (admin menu)** — "Regenerate thumbnails" and "Lock/Unlock thumbnails" appear in the dropdown next to "Analyze media" for Movie and Episode items.
 

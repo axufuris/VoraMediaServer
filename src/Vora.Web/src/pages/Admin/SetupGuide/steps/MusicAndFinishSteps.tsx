@@ -128,9 +128,9 @@ export function DoneStep({ settings, features, plugins, status, steps, content, 
                 </WhyNote>
             )}
             <Hint>
-                Anything skipped can be set up later in Plugins or System Settings, or by running this guide again from System Settings.
+                Anything skipped can be set up later in the admin, or by running this guide again from Settings.
                 What new profiles and devices start with (audio and subtitle languages, auto-skip, autoplay, asking before Back closes an app) is under{' '}
-                <Link to={resolveAdminPath('/admin/client-defaults', serverId)} className={textLinkClass}>Client Defaults</Link>.
+                <Link to={resolveAdminPath('/admin/client-defaults', serverId)} className={textLinkClass}>New Profile Defaults</Link>.
                 Have a backup to bring in? <Link to={resolveAdminPath('/admin/backups', serverId)} className={textLinkClass}>Restore it</Link>.
             </Hint>
         </>

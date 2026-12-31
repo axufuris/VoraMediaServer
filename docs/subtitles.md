@@ -124,7 +124,7 @@ An external track's cached VTT is fingerprinted against the **sidecar**, not the
 
 ### Pre-extraction on scan
 
-`ServerSetting.PreExtractSubtitlesOnScan` (**default on**, System Settings → Video Preview Thumbnails → Subtitles) warms the cache after a scan so the endpoint is a hit before anyone plays anything. It is **the only switch** for the feature and is fully independent of thumbnail generation — either can be on with the other off.
+`ServerSetting.PreExtractSubtitlesOnScan` (**default on**, Scanning & Analysis → Previews & Subtitles) warms the cache after a scan so the endpoint is a hit before anyone plays anything. It is **the only switch** for the feature and is fully independent of thumbnail generation — either can be on with the other off.
 
 `ISubtitlePreExtractionManager` is its own job with its own triggers, deliberately not chained to the thumbnail step:
 

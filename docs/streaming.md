@@ -136,7 +136,7 @@ The transcoder still writes `.ts`; segmenting, seeking, throttling and workers a
 
 A transcode stops working ahead of the viewer once it has a buffer written. `TranscodeThrottleWorker` calls `ITranscodeService.ThrottleAsync` every 5 seconds. For each encoding session it measures how far the last finished segment runs past the one the player last fetched (`LastServedSegment`, set by `NotifySegmentServed`), and `TranscodeThrottle.Decide` says what to do:
 
-- **Pause** at `TranscoderThrottleBuffer` seconds ahead (Server Settings → Core → Transcoder → Throttle Buffer, default 60, never under 30). FFmpeg pauses on `p` written to its stdin and resumes on `u` (`LocalTranscodeRun.SetPausedAsync`). Only jellyfin-ffmpeg understands them; the Docker image ships it (`HostEnvironmentDetector.HasJellyfinFfmpeg`), and without it nothing pauses.
+- **Pause** at `TranscoderThrottleBuffer` seconds ahead (Settings → Playback → Convert ahead by, default 60, never under 30). FFmpeg pauses on `p` written to its stdin and resumes on `u` (`LocalTranscodeRun.SetPausedAsync`). Only jellyfin-ffmpeg understands them; the Docker image ships it (`HostEnvironmentDetector.HasJellyfinFfmpeg`), and without it nothing pauses.
 - **Resume** when the player is within half the buffer of the edge, so it doesn't flap at the line, and at once when the player asks for a segment that isn't written yet (`EnsureSegmentAvailableAsync`), whether it caught up or seeked.
 - **Leave alone** copied video (cheap to run to the end), a setting of 0, and a session the player hasn't fetched from yet.
 

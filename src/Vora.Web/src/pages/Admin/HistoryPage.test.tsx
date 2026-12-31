@@ -81,7 +81,7 @@ describe('HistoryPage', () => {
 
         expect(await screen.findByTitle('Account')).toHaveTextContent('Andy');
         expect(screen.getAllByTitle('Account')).toHaveLength(1);
-        expect(screen.getByRole('cell', { name: /^AX Media Server\s*Andy$/ })).toBeInTheDocument();
+        expect(screen.getByRole('cell', { name: /^AX Media Server\s*Andy/ })).toBeInTheDocument();
     });
 
     it('pages through the history on the server', async () => {
@@ -105,7 +105,7 @@ describe('HistoryPage', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Next' }));
         await waitFor(() => expect(mocks.getHistory).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), undefined));
 
-        fireEvent.click(screen.getByRole('button', { name: 'Transcode' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Converted' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Shows' }));
 
         await waitFor(() => expect(mocks.getHistory).toHaveBeenLastCalledWith(
@@ -118,9 +118,9 @@ describe('HistoryPage', () => {
         await screen.findByTitle('Account');
         const calls = mocks.getHistory.mock.calls.length;
 
-        fireEvent.click(screen.getByRole('button', { name: 'Direct Play' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Direct Stream' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Transcode' }));
+        fireEvent.click(screen.getByRole('button', { name: 'As it is' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Repackaged' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Converted' }));
 
         expect(await screen.findByText('No matching history found.')).toBeInTheDocument();
         expect(mocks.getHistory.mock.calls.length).toBe(calls + 2);

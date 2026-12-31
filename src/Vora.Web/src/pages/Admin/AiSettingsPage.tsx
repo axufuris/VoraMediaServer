@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { aiSettingsService, type AiStatus } from '../../api/System/aiSettingsService';
 import AiSettingsForm from '../../components/Admin/Ai/AiSettingsForm';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
-import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
-import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 function StatusLine({ status }: { status: AiStatus | null }) {
     if (!status) return null;
@@ -31,14 +29,11 @@ export default function AiSettingsPage() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="AI Settings"
+                title="AI"
                 description="Where Vora's AI features send their requests, and which model does each job: OpenAI, another service, or a model you run yourself."
-                actions={
-                    <Link to={resolveAdminPath('/admin/ai-stats', serverId)} className={buttonClass()}>Usage &amp; stats</Link>
-                }
             />
 
-            <div className="mx-auto max-w-4xl space-y-6 p-8 max-md:p-4">
+            <div className="mx-auto max-w-6xl space-y-6 p-8 max-md:p-4">
                 <section className="vora-card flex flex-col gap-5 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">

@@ -37,7 +37,7 @@ public sealed class DevicePairingManager(
 
         var issued = store.Create(device);
         var settings = await settingsRepo.GetSettingsAsync();
-        var baseUrl = AuthRedirectUris.BaseUrl(settings?.PublicBaseUrl, settings?.EmailPublicBaseUrl, requestOrigin);
+        var baseUrl = PublicAddress.ForSignIn(settings, requestOrigin);
 
         return new DevicePairingStartResult(DevicePairingStartOutcome.Started, new DevicePairingStartVM
         {
