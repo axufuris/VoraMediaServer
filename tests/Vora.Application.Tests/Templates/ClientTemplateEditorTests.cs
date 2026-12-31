@@ -341,6 +341,59 @@ public sealed class ClientTemplateEditorTests : IDisposable
         NewSharingStore().Get("snow").Should().BeEquivalentTo(TemplateSharing.WithNobody);
     }
 
+    [Theory]
+    [InlineData("vora-noir", "Vora Noir", 1)]
+    [InlineData("vora-velvet", "Vora Velvet", 2)]
+    public async Task A_retired_template_becomes_an_ordinary_one_for_everyone(string id, string name, int files)
+    {
+        await _editor.KeepRetiredAsync(id);
+
+        var kept = _editor.Get(id)!;
+        kept.CanEdit.Should().BeTrue();
+        kept.Template.IsBuiltIn.Should().BeFalse();
+        kept.Template.Name.Should().Be(name);
+        kept.Sharing.Everyone.Should().BeTrue();
+        _editor.ReadOwnTemplates()[id].Should().HaveCount(files);
+    }
+
+    [Fact]
+    public async Task A_retired_template_keeps_the_admins_changes_and_stays_deleted()
+    {
+        await _editor.KeepRetiredAsync("vora-noir");
+        var manifest = _editor.Get("vora-noir")!.Manifest!;
+        manifest["name"] = "Mine";
+        await _editor.UpdateAsync("vora-noir", manifest, null);
+
+        await _editor.KeepRetiredAsync("vora-noir");
+        _editor.Get("vora-noir")!.Template.Name.Should().Be("Mine");
+
+        await _editor.DeleteAsync("vora-noir");
+        await _editor.KeepRetiredAsync("vora-noir");
+        _editor.Get("vora-noir").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Only_a_retired_template_can_be_kept()
+    {
+        await _editor.KeepRetiredAsync("vora-cinema");
+
+        _editor.ReadOwnTemplates().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_template_on_disk_that_starts_from_a_retired_one_is_sent_complete()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(DataFolder, "old")).FullName;
+        File.WriteAllText(Path.Combine(folder, "manifest.json"), """{"id":"old","name":"Old","version":"1.0.0","extends":"vora-velvet","tokens":{"colors":{"accent500":"#ff0000"}}}""");
+        _bundles.Refresh();
+
+        var sent = JsonNode.Parse(_bundles.Get("old")!.ClientManifestJson)!;
+        sent["extends"].Should().BeNull();
+        sent["tokens"]!["colors"]!["accent500"]!.GetValue<string>().Should().Be("#ff0000");
+        sent["tokens"]!["colors"]!["bgCanvas"].Should().NotBeNull();
+        File.Exists(Path.Combine(folder, "assets", "picture-vora-velvet.jpg")).Should().BeTrue();
+    }
+
     [Fact]
     public async Task The_default_template_stays_shared_with_everyone()
     {

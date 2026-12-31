@@ -23,24 +23,6 @@ public class ClientTemplateRegistry : IClientTemplateRegistry
         },
         new()
         {
-            Id = "vora-noir",
-            Name = "Vora Noir",
-            Version = "1.0.0",
-            Author = "Vora",
-            Description = "Pure black canvas, cool steel accent, high contrast. For OLED screens and high-glare rooms.",
-            IsBuiltIn = true,
-        },
-        new()
-        {
-            Id = "vora-velvet",
-            Name = "Vora Velvet",
-            Version = "1.0.0",
-            Author = "Vora",
-            Description = "Burgundy canvas with sepia-tinted artwork and gold accents. Holiday-warm without losing cinematic gravitas.",
-            IsBuiltIn = true,
-        },
-        new()
-        {
             Id = "vora-aurora",
             Name = "Vora Aurora",
             Version = "1.0.0",

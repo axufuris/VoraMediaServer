@@ -86,6 +86,11 @@ public class UserRepository(VoraDbContext context) : IUserRepository
             .Include(p => p.AccessSchedules)
             .FirstOrDefaultAsync(p => p.Id == id);
 
+    public Task<List<string>> GetChosenClientTemplateIdsAsync() =>
+        context.UserProfiles.Where(p => p.ClientTemplateId != null).Select(p => p.ClientTemplateId!)
+            .Union(context.UserProfiles.Where(p => p.ScheduleOverrideTemplateId != null).Select(p => p.ScheduleOverrideTemplateId!))
+            .ToListAsync();
+
     public Task<UserProfile?> GetProfileWithUserAsync(Guid accountId, Guid profileId) =>
         context.UserProfiles
             .Include(p => p.User)

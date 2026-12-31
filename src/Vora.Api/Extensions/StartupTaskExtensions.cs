@@ -36,6 +36,7 @@ public static class StartupTaskExtensions
         await EnsureServerSettingsAsync(services);
         await CheckStorageFoldersAsync(services);
         await SeedPluginSettingsFromEnvironmentAsync(services);
+        await KeepRetiredTemplatesAsync(services);
         await MoveLibrariesOffRetiredRatingsProvidersAsync(services);
         await RefreshSeasonRatingsAsync(services);
         await RemoveUnwantedLinkedVideosAsync(services);
@@ -47,6 +48,19 @@ public static class StartupTaskExtensions
         await QueueScrubSheetSplitAsync(services);
         await RemoveOnlineEndMarkersFromEpisodeRangesAsync(services);
         await PreloadIptvEpgCacheAsync(services);
+    }
+
+    private static async Task KeepRetiredTemplatesAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<Vora.Application.Templates.IRetiredTemplateKeeper>().KeepInUseAsync();
+        }
+        catch (Exception ex)
+        {
+            scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogError(ex, "Could not keep the client templates that are no longer built in; it is tried again at the next start.");
+        }
     }
 
     private static async Task QueueScrubSheetSplitAsync(IServiceProvider services)

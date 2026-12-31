@@ -10,7 +10,13 @@ public static class BuiltInTemplates
 {
     private const string Fallback = "vora-cinema";
 
-    public static readonly IReadOnlyList<string> Ids = [Fallback, "vora-noir", "vora-velvet", "vora-aurora"];
+    public static readonly IReadOnlySet<string> Ids = new HashSet<string>(StringComparer.Ordinal) { Fallback, "vora-aurora" };
+
+    /// <summary>Built in once. A server where one is in use keeps it as its own template, see <see cref="RetiredTemplateKeeper"/>.</summary>
+    public static readonly IReadOnlySet<string> RetiredIds = new HashSet<string>(StringComparer.Ordinal) { "vora-noir", "vora-velvet" };
+
+    /// <summary>What <c>extends</c> may name. An older template can still start from a retired one.</summary>
+    public static readonly IReadOnlySet<string> Parents = Ids.Union(RetiredIds).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Fills in what the manifest leaves out with the look it has now, takes out the <c>extends</c> link, and adds the
@@ -19,7 +25,7 @@ public static class BuiltInTemplates
     public static void CopyInto(JsonObject manifest, IDictionary<string, byte[]> files)
     {
         var parentId = manifest["extends"] is JsonValue link && link.TryGetValue<string>(out var text) ? text : null;
-        if (manifest["extends"] != null && (parentId == null || !Ids.Contains(parentId))) return;
+        if (manifest["extends"] != null && (parentId == null || !Parents.Contains(parentId))) return;
         if (manifest["tokens"] is not JsonObject tokens) return;
 
         var parent = JsonNode.Parse(TemplateFiles.ReadResource($"BuiltIn/{parentId ?? Fallback}/{TemplateFiles.Manifest}"))!.AsObject();
@@ -33,6 +39,15 @@ public static class BuiltInTemplates
         }
 
         manifest.Remove("extends");
+    }
+
+    /// <summary>A retired template as files of its own.</summary>
+    public static Dictionary<string, byte[]> ReadRetired(string id)
+    {
+        var manifest = JsonNode.Parse(TemplateFiles.ReadResource($"BuiltIn/{id}/{TemplateFiles.Manifest}"))!.AsObject();
+        var files = PicturesOf(manifest, id).ToDictionary(picture => TemplateFiles.AssetsFolder + picture, picture => TemplateFiles.ReadResource($"BuiltIn/{id}/{picture}"), StringComparer.Ordinal);
+        files[TemplateFiles.Manifest] = TemplateFiles.ReadResource($"BuiltIn/{id}/{TemplateFiles.Manifest}");
+        return files;
     }
 
     private static void AddMissing(JsonObject owner, string name, JsonObject values)

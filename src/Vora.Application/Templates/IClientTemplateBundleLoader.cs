@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 
 namespace Vora.Application.Templates;
@@ -12,14 +13,6 @@ public interface IClientTemplateBundleLoader
 
 public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
 {
-    private static readonly HashSet<string> ReservedIds = new(StringComparer.Ordinal)
-    {
-        "vora-cinema",
-        "vora-noir",
-        "vora-velvet",
-        "vora-aurora"
-    };
-
     private readonly IReadOnlyList<string> _bundleRootPaths;
     private readonly ILogger<ClientTemplateBundleLoader> _logger;
     private readonly object _lock = new();
@@ -125,9 +118,9 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
         }
 
         var id = TryGetString(manifest, "id")!;
-        return ReservedIds.Contains(id)
+        return BuiltInTemplates.Ids.Contains(id)
             ? $"id '{id}' is reserved for built-in templates"
-            : TemplateManifestValidator.FindProblem(manifest, ReservedIds);
+            : TemplateManifestValidator.FindProblem(manifest, BuiltInTemplates.Parents);
     }
 
     private static TemplateBundle? ParseAndValidate(string rawJson, string bundlePath, string folderName, ILogger logger)
@@ -144,6 +137,7 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
             return Reject(folderName, $"folder name '{folderName}' must match manifest id '{id}'", logger);
         }
 
+        if (TryGetString(root, "extends") is { } parent && BuiltInTemplates.RetiredIds.Contains(parent)) rawJson = CompleteFromRetired(rawJson, bundlePath);
         var manifestJson = TemplateStyle.Clamp(rawJson);
         return new TemplateBundle
         {
@@ -159,6 +153,21 @@ public class ClientTemplateBundleLoader : IClientTemplateBundleLoader
             Warnings = TemplateReadability.FindWarnings(root),
             Revision = TemplateRevision.Compute(rawJson, bundlePath),
         };
+    }
+
+    // The clients no longer hold the retired templates, so they can't fill in the rest themselves.
+    private static string CompleteFromRetired(string rawJson, string bundlePath)
+    {
+        var manifest = JsonNode.Parse(rawJson)!.AsObject();
+        var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        BuiltInTemplates.CopyInto(manifest, pictures);
+        foreach (var (name, content) in pictures)
+        {
+            var target = Path.Combine(bundlePath, name);
+            if (!File.Exists(target)) TemplateFiles.WriteWhole(target, content);
+        }
+
+        return manifest.ToJsonString();
     }
 
     private static TemplateBundle? Reject(string folderName, string reason, ILogger logger)

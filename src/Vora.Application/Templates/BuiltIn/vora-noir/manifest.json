@@ -1,4 +1,9 @@
 {
+  "id": "vora-noir",
+  "name": "Vora Noir",
+  "version": "1.0.0",
+  "author": "Vora",
+  "description": "Pure black canvas, cool steel accent, high contrast. For OLED screens and high-glare rooms.",
   "tokens": {
     "colors": {
       "bgCanvas": "#000000",

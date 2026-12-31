@@ -17,6 +17,7 @@ public interface IUserRepository
     Task<User?> GetUserWithProfilesByEmailAsync(string email);
     Task<User?> GetUserForProfileAsync(Guid profileId);
     Task<UserProfile?> GetProfileByIdAsync(Guid id);
+    Task<List<string>> GetChosenClientTemplateIdsAsync();
     Task<UserProfile?> GetProfileWithUserAsync(Guid accountId, Guid profileId);
     Task<string?> GetUserSecurityStampAsync(Guid userId);
     Task<string?> GetProfileSecurityStampAsync(Guid profileId);
