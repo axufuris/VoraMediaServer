@@ -70,6 +70,7 @@ export const TAB_PAGES = {
             { key: 'webhooks', label: 'Incoming Webhooks' },
             { key: 'outgoing-webhooks', label: 'Outgoing Webhooks' },
             { key: 'api-keys', label: 'API Keys' },
+            { key: 'api-docs', label: 'API Documentation' },
         ],
     },
     tasks: {

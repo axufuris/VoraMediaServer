@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { ApiDescription } from './apiDescription';
 
 export interface ApiScope {
     id: string;
@@ -90,6 +91,7 @@ export interface OutgoingWebhookSecret {
 
 const KEYS = '/integrations/api-keys';
 const HOOKS = '/integrations/webhooks';
+const DESCRIPTION = '/v1/openapi.json';
 
 const byId = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
 
@@ -164,8 +166,13 @@ export const integrationsService = {
         return response.data;
     },
 
+    getApiDescription: async (serverId?: string): Promise<ApiDescription> => {
+        const response = await apiClient.get<ApiDescription>(DESCRIPTION, { serverId });
+        return response.data;
+    },
+
     downloadApiDescription: async (serverId?: string): Promise<Blob> => {
-        const response = await apiClient.get<Blob>('/v1/openapi.json', { serverId, responseType: 'blob' });
+        const response = await apiClient.get<Blob>(DESCRIPTION, { serverId, responseType: 'blob' });
         return response.data;
     }
 };
