@@ -47,6 +47,26 @@ describe('UpNextOverlay', () => {
         expect(onOpenShow).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
         expect(onPlayNext).not.toHaveBeenCalled();
     });
+
+    it('shows both rows when two collections have the same name', () => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const twins: UpNextResultVM = {
+            relatedLists: [
+                { title: 'More in Favorites', items: [{ id: 'm1', title: 'Paper Orchard', type: 'Movie', posterUrl: '/a.jpg' }] },
+                { title: 'More in Favorites', items: [{ id: 'm2', title: 'Silver River', type: 'Movie', posterUrl: '/b.jpg' }] },
+            ],
+        };
+        render(
+            <MemoryRouter>
+                <UpNextOverlay currentMedia={{ title: 'Lantern Road' }} upNextData={twins} onPlayNext={vi.fn()} onClose={vi.fn()} onOpenShow={vi.fn()} />
+            </MemoryRouter>,
+        );
+
+        expect(screen.getAllByText('More in Favorites')).toHaveLength(2);
+        expect(screen.getByText('Silver River')).toBeInTheDocument();
+        expect(errors).not.toHaveBeenCalled();
+        errors.mockRestore();
+    });
 });
 
 const nextEpisode: UpNextResultVM = {

@@ -129,8 +129,8 @@ export default function UpNextOverlay({ currentMedia, upNextData, onPlayNext, on
                     </div>
                 )}
 
-                {upNextData?.relatedLists.map(list => (
-                    <MediaRow key={list.title} title={list.title} variant="section" className="mb-6">
+                {upNextData?.relatedLists.map((list, index) => (
+                    <MediaRow key={`${index}-${list.title}`} title={list.title} variant="section" className="mb-6">
                         {list.items.map(item => (
                             <MediaRowItem key={item.id}>
                                 <MediaCard
