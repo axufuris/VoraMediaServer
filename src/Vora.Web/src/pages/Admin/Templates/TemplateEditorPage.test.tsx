@@ -55,6 +55,7 @@ describe('AdminTemplateEditorPage', () => {
         expect([...look.options].map(option => option.text)).toEqual(expect.arrayContaining(['Frosted glass', 'Tinted glass']));
 
         fireEvent.change(look, { target: { value: [...look.options].find(option => option.text === 'Tinted glass')!.value } });
+        expect(screen.getByRole('tab', { name: 'Menus and messages' }).getAttribute('aria-selected')).toBe('true');
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
         await waitFor(() => expect(update).toHaveBeenCalledWith('beach', { ...beach('1').manifest, style: { surfaces: { look: 'tinted' } } }, '1', undefined));
