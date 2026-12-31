@@ -10,6 +10,7 @@ import { secureImageUrl } from '../../../utils/secureImageUrl';
 import { podcastPlayable } from '../../../utils/playables';
 import { tokenClaimsForServer } from '../../../api/client';
 import Button from '../../../components/Client/Primitives/Button';
+import ExpandableText from '../../../components/Client/Primitives/ExpandableText';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import MenuItem from '../../../components/Client/Primitives/MenuItem';
 import { TabStrip } from '../../../components/Client/Primitives/Tabs';
@@ -605,7 +606,7 @@ export default function PodcastsTab() {
                                             <div className="flex-1 min-w-0">
                                                 <div className="font-bold text-sm text-[var(--vora-text-primary)] truncate" title={item.title}>{item.title}</div>
                                                 <div className="text-xs text-[var(--vora-text-muted)] truncate">{item.author || 'Unknown'}</div>
-                                                {item.description && <div className="text-xs text-[var(--vora-text-disabled)] mt-1 line-clamp-2">{item.description}</div>}
+                                                {item.description && <div className="mt-1 text-xs text-[var(--vora-text-disabled)]"><ExpandableText text={item.description} lines={2} /></div>}
                                                 {showServerChoice && (
                                                     <div className="mt-2 flex flex-wrap items-center gap-1">
                                                         <span className="text-[10px] uppercase tracking-widest text-[var(--vora-text-disabled)] mr-1">On</span>
@@ -718,10 +719,10 @@ export default function PodcastsTab() {
                                             ? <img src={secureImageUrl(selectedSub.artworkUrl, 'poster')} alt={selectedSub.title} className="max-w-full max-h-full object-cover" />
                                             : <svg className="w-12 h-12 text-[var(--vora-text-disabled)]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
                                     </div>
-                                    <div className="flex-1">
+                                    <div className="min-w-0 flex-1">
                                         <h2 className="text-xl font-bold text-[var(--vora-text-primary)]">{selectedSub.title}</h2>
                                         {selectedSub.author && <p className="text-sm text-[var(--vora-text-secondary)]">{selectedSub.author}</p>}
-                                        {selectedSub.description && <p className="text-sm text-[var(--vora-text-muted)] mt-2 line-clamp-3">{selectedSub.description}</p>}
+                                        {selectedSub.description && <div className="mt-2 text-sm text-[var(--vora-text-muted)]"><ExpandableText text={selectedSub.description} lines={3} /></div>}
                                     </div>
                                     <Button variant="secondary" size="xs"
                                         onClick={handleRefresh}

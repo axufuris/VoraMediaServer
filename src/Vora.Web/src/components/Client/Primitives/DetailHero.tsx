@@ -3,6 +3,7 @@ import CinematicBackdrop from './CinematicBackdrop';
 import ActionMenu from './ActionMenu';
 import type { MenuEntry, MenuPoint } from './menuEntries';
 import ArtImage from './ArtImage';
+import ExpandableText from './ExpandableText';
 import { thumbUrl } from '../../../utils/thumbnails';
 
 export type DetailHeroPosterShape = 'poster' | 'still';
@@ -30,9 +31,9 @@ interface DetailHeroProps {
     actions?: ReactNode;
     notice?: ReactNode;
     overview?: string | null;
-    // Clamps the overview to this many lines and holds that much room, so a
-    // page that swaps what the hero describes (a season's selected episode)
-    // does not move everything below it.
+    // Clamps the overview to this many lines, with Show more when it runs
+    // longer, and holds that much room, so a page that swaps what the hero
+    // describes (a season's selected episode) does not move everything below it.
     overviewLines?: number;
     // Above the title: the season pills on a season page.
     topContent?: ReactNode;
@@ -135,6 +136,7 @@ export function HeroIconButton({ label, active, onClick, children }: {
 // into a paragraph. Library items were scanned that way too, so the cap has to
 // live here rather than only in the provider.
 const MAX_CREDIT_NAMES = 3;
+const NO_OVERVIEW = 'No overview available.';
 
 function creditLine(names: string[]): string {
     if (names.length <= MAX_CREDIT_NAMES) return names.join(', ');
@@ -287,20 +289,13 @@ export default function DetailHero({
 
                         {notice}
 
-                        <p
-                            data-testid="hero-overview"
-                            className="mt-5 max-w-3xl text-[0.9375rem] leading-relaxed"
-                            style={{
-                                color: 'var(--vora-text-secondary)',
-                                ...(overviewLines ? {
-                                    display: '-webkit-box', WebkitLineClamp: overviewLines, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                                    minHeight: `${overviewLines * 1.625}em`,
-                                } : undefined),
-                            }}
-                            title={overviewLines && overview ? overview : undefined}
-                        >
-                            {overview || 'No overview available.'}
-                        </p>
+                        <div className="mt-5 max-w-3xl text-[0.9375rem] leading-relaxed" style={{ color: 'var(--vora-text-secondary)' }}>
+                            {overviewLines ? (
+                                <ExpandableText data-testid="hero-overview" text={overview || NO_OVERVIEW} lines={overviewLines} reserveSpace />
+                            ) : (
+                                <p data-testid="hero-overview" className="m-0">{overview || NO_OVERVIEW}</p>
+                            )}
+                        </div>
 
                         {(techChips || steady) && (
                             <div data-testid="hero-tech-chips" className={`mt-4 flex flex-wrap items-center gap-2 lg:absolute lg:bottom-6 lg:right-12 lg:mt-0 lg:justify-end ${steady ? 'min-h-8 lg:min-h-0' : ''}`}>

@@ -2,6 +2,7 @@ import type { IptvRecordingSessionVM } from '../../api/Iptv/dvrService';
 import { dvrStatusClasses, dvrStatusLabel, isDvrPlayable, isDvrProcessing } from '../../utils/dvrDisplay';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import Button from '../Client/Primitives/Button';
+import ExpandableText from '../Client/Primitives/ExpandableText';
 
 interface DvrSessionCardProps {
     session: IptvRecordingSessionVM;
@@ -70,8 +71,8 @@ export default function DvrSessionCard({
                 </div>
 
                 {session.errorMessage && (
-                    <div className="bg-[var(--vora-danger-soft)] border border-[var(--vora-danger-500)] p-2 rounded text-xs text-[var(--vora-danger-text)] line-clamp-2" title={session.errorMessage}>
-                        {session.errorMessage}
+                    <div className="bg-[var(--vora-danger-soft)] border border-[var(--vora-danger-500)] p-2 rounded text-xs text-[var(--vora-danger-text)]">
+                        <ExpandableText text={session.errorMessage} lines={2} />
                     </div>
                 )}
 
