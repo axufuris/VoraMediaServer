@@ -9,14 +9,14 @@ import { TabStrip } from '../../../components/Client/Primitives/Tabs';
 import ManifestEditor from '../../../components/Admin/Templates/ManifestEditor';
 import TemplatePictures from '../../../components/Admin/Templates/TemplatePictures';
 import TemplatePreviewFrame from '../../../components/Admin/Templates/TemplatePreviewFrame';
-import TemplatePreviewScreen, { type PreviewPage } from '../../../components/Admin/Templates/TemplatePreviewScreen';
-import { asSeenOn, menuCanOpen, menuHides, menuStartsOpen } from '../../../components/Admin/Templates/previewDevice';
+import TemplatePreviewScreen from '../../../components/Admin/Templates/TemplatePreviewScreen';
+import { asSeenOn, isHandheld, menuCanOpen, menuHides, menuStartsOpen, pageHasMenu, type PreviewPage } from '../../../components/Admin/Templates/previewDevice';
 import { FIELD_SECTIONS, PICTURE_SLOTS, type PictureSlot } from '../../../components/Admin/Templates/templateFields';
 import { useManifestDraft, type ManifestStore, type SavedManifest } from '../../../components/Admin/Templates/useManifestDraft';
 
-const DEVICES: Record<TemplateDevice, { label: string; width: number; height: number }> = {
+const DEVICES: Record<TemplateDevice, { label: string; width: number; height: number; maxScale?: number }> = {
     web: { label: 'Web', width: 1280, height: 860 },
-    tv: { label: 'TV', width: 1280, height: 720 },
+    tv: { label: 'TV', width: 960, height: 540, maxScale: 4 / 3 },
     tablet: { label: 'Tablet', width: 834, height: 860 },
     phone: { label: 'Phone', width: 390, height: 844 },
 };
@@ -98,11 +98,11 @@ function TemplateEditor({ manifest, revision, serverId, onBack }: {
 
     // Another device or menu size starts again from what that one normally does.
     const menuView = `${device}:${shown.style?.navigation?.size ?? ''}:${shown.style?.navigation?.autoHide ?? ''}:${shown.style?.navigation?.autoCollapse ?? ''}`;
-    const canOpenMenu = menuCanOpen(shown);
+    const canOpenMenu = menuCanOpen(shown) && pageHasMenu(previewPage, device);
     const isMenuOpen = canOpenMenu && (menuChoice?.view === menuView ? menuChoice.isOpen : menuStartsOpen(shown, device));
     const setMenuOpen = (isOpen: boolean) => setMenuChoice({ view: menuView, isOpen });
 
-    const { width, height } = DEVICES[device];
+    const { width, height, maxScale } = DEVICES[device];
 
     return (
         <ManifestEditor
@@ -140,21 +140,21 @@ function TemplateEditor({ manifest, revision, serverId, onBack }: {
                             tabs={(Object.keys(PREVIEW_PAGES) as PreviewPage[]).map(key => ({ key, label: PREVIEW_PAGES[key] }))}
                         />
                         {/* Keeps its room when it has nothing to do, so the other buttons stay where they are. */}
-                        <div className={previewPage === 'signIn' || !canOpenMenu ? 'invisible' : undefined}>
+                        <div className={!canOpenMenu ? 'invisible' : undefined}>
                             <TabStrip
                                 size="sm"
                                 className="flex-wrap"
                                 active={isMenuOpen ? 'open' : 'folded'}
                                 onChange={key => setMenuOpen(key === 'open')}
-                                tabs={[{ key: 'folded', label: device === 'phone' || device === 'tablet' || menuHides(shown) ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}
+                                tabs={[{ key: 'folded', label: isHandheld(device) || menuHides(shown) ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}
                             />
                         </div>
                     </div>
-                    <TemplatePreviewFrame manifest={shown} width={width} height={height} fills={device === 'web'}>
+                    <TemplatePreviewFrame manifest={shown} width={width} height={height} fills={device === 'web'} maxScale={maxScale}>
                         <TemplatePreviewScreen manifest={shown} page={previewPage} device={device} isMenuOpen={isMenuOpen} onToggleMenu={() => setMenuOpen(!isMenuOpen)} />
                     </TemplatePreviewFrame>
                     <p className="m-0 mt-2 text-xs" style={{ color: 'var(--vora-text-muted)' }}>
-                        Drawn with the web app&apos;s own parts. TV, tablet and phone apps use the same settings, and their pages are laid out a little differently.
+                        Drawn with the web app&apos;s own parts and laid out as each app lays out its pages. Small details can still differ from the app.
                     </p>
                 </>
             )}

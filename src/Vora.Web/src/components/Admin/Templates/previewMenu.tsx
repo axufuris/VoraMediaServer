@@ -12,8 +12,18 @@ const ENTRIES = [
     { icon: 'Music', label: 'Music' },
 ];
 
-// The TV app's own width (240 dp) on a preview 1280 wide.
-const TV_OPEN_WIDTH = 320;
+// The apps' menus also hold what the web keeps in the bar above its page.
+const APP_ENTRIES = [
+    { icon: 'search', label: 'Search' },
+    { icon: 'home', label: 'Home' },
+    { icon: 'Music', label: 'Music' },
+    { icon: 'podcasts', label: 'Podcasts' },
+    { icon: 'calendar', label: 'Calendar' },
+    { icon: 'Movie', label: 'Movies' },
+    { icon: 'TvShow', label: 'TV Shows' },
+];
+
+const TV_OPEN_WIDTH = 240;
 const OUT_OF_SIGHT = 'invisible -translate-x-[calc(100%+24px)]';
 
 interface PreviewMenuProps {
@@ -23,8 +33,19 @@ interface PreviewMenuProps {
     onToggle: () => void;
 }
 
-function Entries({ current, showNames, hasFocus = false }: { current?: string; showNames: boolean; hasFocus?: boolean }) {
-    return ENTRIES.map(({ icon, label }) => {
+const SEARCH_ICON = (
+    <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+);
+
+interface EntriesProps {
+    entries?: typeof ENTRIES;
+    current?: string;
+    showNames: boolean;
+    hasFocus?: boolean;
+}
+
+function Entries({ entries = ENTRIES, current, showNames, hasFocus = false }: EntriesProps) {
+    return entries.map(({ icon, label }) => {
         const colors = hasFocus
             ? { background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)' }
             : { background: 'var(--vora-accent-soft)', color: 'var(--vora-accent-text)' };
@@ -36,11 +57,28 @@ function Entries({ current, showNames, hasFocus = false }: { current?: string; s
                 className={`vora-focus-fill flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${showNames ? '' : 'justify-center'}`}
                 style={label === current ? colors : { color: 'var(--vora-text-muted)' }}
             >
-                {renderNavIconOrDefault(icon, 'h-5 w-5')}
+                {icon === 'search' ? SEARCH_ICON : renderNavIconOrDefault(icon, 'h-5 w-5')}
                 <span className={showNames ? undefined : 'sr-only'}>{label}</span>
             </button>
         );
     });
+}
+
+function ProfileCircle({ className }: { className: string }) {
+    return <span className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${className}`} style={{ background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)' }}>V</span>;
+}
+
+function MenuFooter({ showNames }: { showNames: boolean }) {
+    const row = `flex items-center gap-3 whitespace-nowrap px-3 py-2 text-sm font-medium ${showNames ? '' : 'justify-center'}`;
+    return (
+        <div className="mt-auto" style={{ color: 'var(--vora-text-muted)' }}>
+            <div className={row}><ProfileCircle className="h-6 w-6 text-xs" />{showNames && 'Profile'}</div>
+            <div className={row}>
+                <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></svg>
+                {showNames && 'Edit navigation'}
+            </div>
+        </div>
+    );
 }
 
 function PreviewWordmark() {
@@ -98,7 +136,7 @@ export function WebBar({ hasGreeting }: { hasGreeting: boolean }) {
             </div>
             {hasGreeting && <HolidayBanner className="max-w-md shadow-[var(--vora-shadow-md)]" />}
             <span className="vora-float flex h-11 items-center rounded-[var(--vora-shape-icon-button)] px-1.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold" style={{ background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)' }}>V</span>
+                <ProfileCircle className="h-8 w-8 text-sm" />
             </span>
         </header>
     );
@@ -114,10 +152,11 @@ export function TvMenu({ manifest, current, isOpen }: PreviewMenuProps) {
         <div className="relative z-10 shrink-0" style={{ width: menuStrip(manifest, 'tv', isOpen) }}>
             <nav
                 aria-label="Sample menu"
-                className={`vora-nav-frame absolute inset-y-0 left-0 flex flex-col gap-1 overflow-hidden px-2 py-6 transition-all duration-200 ${hides && !isOpen ? OUT_OF_SIGHT : ''}`}
+                className={`vora-nav-frame absolute inset-y-0 left-0 flex flex-col gap-1 overflow-hidden px-1.5 py-4 transition-all duration-200 ${hides && !isOpen ? OUT_OF_SIGHT : ''}`}
                 style={{ width: opensWide ? TV_OPEN_WIDTH : tvMenuWidth(manifest) }}
             >
-                <Entries current={current} showNames={opensWide || hasNames} hasFocus={isOpen} />
+                <Entries entries={APP_ENTRIES} current={current} showNames={opensWide || hasNames} hasFocus={isOpen} />
+                <MenuFooter showNames={opensWide || hasNames} />
             </nav>
         </div>
     );
@@ -134,7 +173,9 @@ export function DrawerMenu({ current, isOpen, onToggle }: PreviewMenuProps) {
             {isOpen && (
                 <div className="absolute inset-0 z-10 flex">
                     <nav aria-label="Sample menu" className="vora-nav-frame flex w-80 max-w-[85vw] flex-col gap-1 px-3 py-6">
-                        <Entries current={current} showNames />
+                        <div className="mb-3 px-3"><PreviewWordmark /></div>
+                        <Entries entries={APP_ENTRIES} current={current} showNames />
+                        <MenuFooter showNames />
                     </nav>
                     <button type="button" aria-label="Close the menu" onClick={onToggle} className="min-w-0 flex-1" style={{ background: 'var(--vora-bg-overlay)' }} />
                 </div>

@@ -8,9 +8,10 @@ const BORDER = 1;
 
 /**
  * Draws its children in a page of their own that wears `manifest`, `width` pixels wide and shrunk to fit,
- * so the template's variables never reach the admin page around it. With `fills` it grows into a wider space.
+ * so the template's variables never reach the admin page around it. With `fills` it grows into a wider space, and
+ * `maxScale` lets it be drawn larger than life, as a TV draws its 960 wide page.
  */
-export default function TemplatePreviewFrame({ manifest, width, height, fills = false, children }: { manifest: ThemeManifest; width: number; height: number; fills?: boolean; children: ReactNode }) {
+export default function TemplatePreviewFrame({ manifest, width, height, fills = false, maxScale = 1, children }: { manifest: ThemeManifest; width: number; height: number; fills?: boolean; maxScale?: number; children: ReactNode }) {
     const [page, setPage] = useState<Document | null>(null);
     const [room, setRoom] = useState(width);
     const box = useRef<HTMLDivElement>(null);
@@ -35,7 +36,7 @@ export default function TemplatePreviewFrame({ manifest, width, height, fills = 
     };
 
     const inside = room - 2 * BORDER;
-    const scale = Math.min(1, inside / width);
+    const scale = Math.min(maxScale, inside / width);
     const drawnWidth = fills ? Math.max(width, inside) : width;
     return (
         <div ref={box}>
