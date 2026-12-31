@@ -1,6 +1,7 @@
 ﻿using System.Linq.Expressions;
 using Vora.Application.Media;
 using Vora.Application.Streaming.Dtos;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Streaming;
 using Vora.Domain.Entities.Users;
@@ -39,6 +40,7 @@ public interface IStreamRepository
     Task<ExtraThumbnailSourceDto?> GetExtraThumbnailSourceAsync(Guid extraId);
     Task<MediaStreamInfoDto?> GetExtraStreamInfoAsync(Guid extraId);
     Task<(List<HistorySessionDto> Data, int Total)> GetGroupedHistoryAsync(StreamHistoryQuery query);
+    Task<RemovedHistoryVM> RemoveHistoryAsync(IReadOnlyCollection<Guid> sessionIds, HistoryOwner? owner);
     Task<IEnumerable<T>> GetProjectedActiveStreamsAsync<T>(TimeSpan activeThreshold, Expression<Func<StreamSession, T>> projection);
 }
 

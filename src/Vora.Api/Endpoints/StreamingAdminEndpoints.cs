@@ -5,6 +5,7 @@ using Vora.Application.Maintenance;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Dtos;
+using Vora.Application.Streaming.Requests;
 using Vora.Application.Streaming.ViewModels;
 
 namespace Vora.Api.Endpoints;
@@ -22,6 +23,10 @@ public static class StreamingAdminEndpoints
         group.MapGet("/history", GetHistoryAsync)
             .Produces(StatusCodes.Status200OK)
             .Produces<StreamHistoryPageVM>(StatusCodes.Status200OK);
+        group.MapPost("/history/remove", RemoveHistoryAsync)
+            .WithName("RemoveWatchHistory")
+            .Produces<RemovedHistoryVM>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/system-stats", GetSystemStatsAsync)
             .Produces<SystemStatsVM>(StatusCodes.Status200OK);
         group.MapPost("/sessions/{sessionId:guid}/command", SendSessionCommandAsync)
@@ -51,6 +56,11 @@ public static class StreamingAdminEndpoints
         var result = await streamManager.GetGroupedHistoryAsync(page, pageSize, search ?? string.Empty, profileId, libraries, deliveries);
         return Results.Ok(new StreamHistoryPageVM { Data = result.Data, Total = result.Total });
     }
+
+    private static async Task<IResult> RemoveHistoryAsync([FromBody] RemoveHistoryRequest body, IStreamManager streamManager) =>
+        body.IsValid
+            ? Results.Ok(await streamManager.RemoveHistoryAsync(body.Ids))
+            : Results.Problem($"Pick between 1 and {RemoveHistoryRequest.MaxEntries} entries.", statusCode: StatusCodes.Status400BadRequest);
 
     private static string[] SplitCsv(string? csv) =>
         string.IsNullOrWhiteSpace(csv) ? [] : csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

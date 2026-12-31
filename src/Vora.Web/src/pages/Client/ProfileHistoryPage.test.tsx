@@ -7,11 +7,14 @@ import { StorageKeys } from '../../utils/storageKeys';
 
 const mocks = vi.hoisted(() => ({
     getPlayHistory: vi.fn(),
+    removePlayHistory: vi.fn(),
+    confirm: vi.fn(),
     getUserAccount: vi.fn(),
 }));
 
+vi.mock('../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: vi.fn() }) }));
 vi.mock('../../api/Users/userService', () => ({
-    userService: { getPlayHistory: mocks.getPlayHistory, getUserAccount: mocks.getUserAccount },
+    userService: { getPlayHistory: mocks.getPlayHistory, removePlayHistory: mocks.removePlayHistory, getUserAccount: mocks.getUserAccount },
 }));
 
 const tokenFor = (profileId: string, accountId: string) => `header.${btoa(JSON.stringify({ sub: profileId, accountId }))}.signature`;

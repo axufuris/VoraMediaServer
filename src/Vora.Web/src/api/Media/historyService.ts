@@ -58,6 +58,11 @@ export interface HistoryQuery {
     deliveries?: HistoryDelivery[];
 }
 
+export interface RemovedHistoryVM {
+    removed: number;
+    stillPlaying: number;
+}
+
 export const historyService = {
     getHistory: async (query: HistoryQuery, serverId?: string): Promise<{ data: HistorySessionDto[], total: number }> => {
         const response = await apiClient.get<{ data: HistorySessionDto[], total: number }>('/streaming/admin/history', {
@@ -71,6 +76,11 @@ export const historyService = {
             },
             serverId
         });
+        return response.data;
+    },
+
+    removeHistory: async (ids: string[], serverId?: string): Promise<RemovedHistoryVM> => {
+        const response = await apiClient.post<RemovedHistoryVM>('/streaming/admin/history/remove', { ids }, { serverId });
         return response.data;
     }
 };

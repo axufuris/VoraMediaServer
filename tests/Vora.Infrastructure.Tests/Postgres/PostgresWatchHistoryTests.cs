@@ -224,4 +224,76 @@ public class PostgresWatchHistoryTests(PostgresDatabase database) : IClassFixtur
         ownTotal.Should().Be(3);
         ownLibrary.Should().HaveCount(3);
     }
+
+    private static async Task<List<Guid>> SessionIdsAsync(VoraDbContext db, World world, Guid profileId) =>
+        await db.StreamSessions.Where(s => s.MediaItemId == world.MovieId && s.UserProfileId == profileId)
+            .OrderBy(s => s.StartedAt).Select(s => s.Id).ToListAsync(TestContext.Current.CancellationToken);
+
+    private static async Task<Guid> AccountIdAsync(VoraDbContext db, World world) =>
+        (await db.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == world.AdminProfileId, TestContext.Current.CancellationToken)).UserId;
+
+    [Fact]
+    public async Task Removing_one_sitting_of_a_group_leaves_the_others_and_every_watch_mark()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var db = database.NewContext();
+        var world = new World();
+        await world.SeedAsync(db);
+        var lastPlayed = new DateTime(2026, 10, 6, 16, 0, 57, DateTimeKind.Utc);
+        db.Add(new UserMediaState { ProfileId = world.AdminProfileId, MediaItemId = world.MovieId, ResumePositionSeconds = 1234, LastPlayedAt = lastPlayed });
+        await db.SaveChangesAsync(cancellationToken);
+        var sittings = await SessionIdsAsync(db, world, world.AdminProfileId);
+
+        var removed = await new StreamRepository(db).RemoveHistoryAsync([sittings[1]], null);
+
+        removed.Removed.Should().Be(1);
+        removed.StillPlaying.Should().Be(0);
+        (await SessionIdsAsync(db, world, world.AdminProfileId)).Should().Equal(sittings[0]);
+        (await SessionIdsAsync(db, world, world.KidsProfileId)).Should().ContainSingle();
+        var state = await db.UserMediaStates.AsNoTracking().SingleAsync(s => s.MediaItemId == world.MovieId, cancellationToken);
+        state.ResumePositionSeconds.Should().Be(1234);
+        state.LastPlayedAt.Should().Be(lastPlayed);
+    }
+
+    [Fact]
+    public async Task Removing_with_an_owner_never_touches_another_profile_or_account()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        await using var db = database.NewContext();
+        var world = new World();
+        await world.SeedAsync(db);
+        var accountId = await AccountIdAsync(db, world);
+        var admins = await SessionIdsAsync(db, world, world.AdminProfileId);
+        var kids = await SessionIdsAsync(db, world, world.KidsProfileId);
+        var everything = admins.Concat(kids).ToList();
+        var repository = new StreamRepository(db);
+
+        var asStranger = await repository.RemoveHistoryAsync(everything, new HistoryOwner(Guid.NewGuid(), null));
+        var asKids = await repository.RemoveHistoryAsync(everything, new HistoryOwner(accountId, world.KidsProfileId));
+
+        asStranger.Removed.Should().Be(0);
+        asKids.Removed.Should().Be(1);
+        (await SessionIdsAsync(db, world, world.AdminProfileId)).Should().Equal(admins);
+        (await SessionIdsAsync(db, world, world.KidsProfileId)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_sitting_that_is_still_playing_is_kept_and_counted()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var db = database.NewContext();
+        var world = new World();
+        await world.SeedAsync(db);
+        var sittings = await SessionIdsAsync(db, world, world.AdminProfileId);
+        await db.StreamSessions.Where(s => s.Id == sittings[1])
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndedAt, (DateTime?)null).SetProperty(s => s.LastPingAt, DateTime.UtcNow), cancellationToken);
+
+        var removed = await new StreamRepository(db).RemoveHistoryAsync(sittings, null);
+
+        removed.Removed.Should().Be(1);
+        removed.StillPlaying.Should().Be(1);
+        (await SessionIdsAsync(db, world, world.AdminProfileId)).Should().Equal(sittings[1]);
+    }
 }

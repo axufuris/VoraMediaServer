@@ -4,6 +4,7 @@ using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Dtos;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Streaming;
 using Vora.Domain.Entities.Users;
@@ -490,6 +491,20 @@ SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN N
 
     public Task<(List<HistorySessionDto> Data, int Total)> GetGroupedHistoryAsync(StreamHistoryQuery query) =>
         StreamHistoryProjection.LoadAsync(context, query);
+
+    public async Task<RemovedHistoryVM> RemoveHistoryAsync(IReadOnlyCollection<Guid> sessionIds, HistoryOwner? owner)
+    {
+        var ids = sessionIds.Distinct().ToList();
+        var sessions = context.StreamSessions.Where(s => ids.Contains(s.Id) && s.ExtraId == null);
+        if (owner != null)
+        {
+            sessions = sessions.Where(s => s.UserId == owner.AccountId);
+            if (owner.ProfileId is { } profileId) sessions = sessions.Where(s => s.UserProfileId == profileId);
+        }
+
+        var removed = await sessions.Where(s => s.EndedAt != null).ExecuteDeleteAsync();
+        return new RemovedHistoryVM { Removed = removed, StillPlaying = await sessions.CountAsync() };
+    }
 
     public async Task<IEnumerable<T>> GetProjectedActiveStreamsAsync<T>(TimeSpan activeThreshold, Expression<Func<StreamSession, T>> projection)
     {

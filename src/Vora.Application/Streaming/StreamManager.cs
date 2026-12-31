@@ -32,6 +32,7 @@ public interface IStreamManager
     Task<StartedStream> StartExtraSessionAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, double startPosition, DeviceCapsDto? capabilities = null, string? clientAddress = null);
     Task<StartedStream?> StartExtraPreviewAsync(Guid extraId, string deviceId, Guid userId, Guid? profileId, DeviceCapsDto? capabilities = null, string? clientAddress = null);
     Task<(List<HistorySessionDto> Data, int Total)> GetGroupedHistoryAsync(int page, int pageSize, string search, Guid? profileId = null, IReadOnlyCollection<Guid>? libraryIds = null, IReadOnlyCollection<HistoryDelivery>? deliveries = null, DateTime? since = null, int? offset = null);
+    Task<RemovedHistoryVM> RemoveHistoryAsync(IReadOnlyCollection<Guid> sessionIds, HistoryOwner? owner = null);
     Task<bool> PingSessionAsync(Guid sessionId, Guid accountId, double currentPosition, double duration, bool isPaused);
     Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync();
     Task EndDeadSessionsAsync();
@@ -404,6 +405,12 @@ public class StreamManager : IStreamManager
             since,
             offset);
         return await _repository.GetGroupedHistoryAsync(query);
+    }
+
+    public async Task<RemovedHistoryVM> RemoveHistoryAsync(IReadOnlyCollection<Guid> sessionIds, HistoryOwner? owner = null)
+    {
+        await EndDeadSessionsAsync();
+        return await _repository.RemoveHistoryAsync(sessionIds, owner);
     }
 
     public async Task<bool> PingSessionAsync(Guid sessionId, Guid accountId, double currentPosition, double duration, bool isPaused)

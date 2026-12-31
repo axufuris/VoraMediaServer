@@ -91,6 +91,7 @@ public interface IMusicRepository
     Task<List<Track>> GetRandomTracksForMoodAsync(string mood, MusicAccessFilter access, int count);
 
     Task<(List<AdminPlayHistoryRow> Rows, int Total)> GetAdminPlayHistoryAsync(Guid? profileId, DateTime? from, DateTime? to, string? search, int page, int pageSize);
+    Task<int> RemovePlaysAsync(IReadOnlyCollection<Guid> playIds);
     Task<List<AdminTopTrackRow>> GetServerTopTracksAsync(DateTime? from, DateTime? to, int limit);
     Task<List<AdminTopArtistRow>> GetServerTopArtistsAsync(DateTime? from, DateTime? to, int limit);
     Task<List<AdminProfilePlayCount>> GetPlaysPerProfileAsync(DateTime? from, DateTime? to);

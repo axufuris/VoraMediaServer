@@ -70,6 +70,7 @@ public interface IMusicManager
     Task<MoodTracksVM?> GetMoodTracksAsync(string mood, Guid? profileId, MusicAccessFilter access, int skip, int take);
     Task<List<ArtistTrackVM>?> GetMoodShuffleAsync(string mood, Guid? profileId, MusicAccessFilter access, int count);
 
+    Task<int> RemovePlaysAsync(IReadOnlyCollection<Guid> playIds);
     Task<AdminMusicHistoryVM> GetAdminMusicHistoryAsync(Guid? profileId, DateTime? from, DateTime? to, string? search, int page, int pageSize);
     Task<AdminMusicSummaryVM> GetAdminMusicSummaryAsync(DateTime? from, DateTime? to);
 
@@ -1113,6 +1114,8 @@ public class MusicManager : IMusicManager
             }).ToList()
         };
     }
+
+    public Task<int> RemovePlaysAsync(IReadOnlyCollection<Guid> playIds) => _repository.RemovePlaysAsync(playIds);
 
     public async Task<AdminMusicSummaryVM> GetAdminMusicSummaryAsync(DateTime? from, DateTime? to)
     {

@@ -1,4 +1,5 @@
 import { apiClient, createDirectClient } from '../client';
+import type { RemovedHistoryVM } from '../Media/historyService';
 import type { AccessGrant } from './accessTemplateService';
 import type { UserProfileVM } from './profileService';
 
@@ -107,6 +108,11 @@ export const userService = {
             params: { profileId, page, pageSize, search, typeFilter },
             serverId
         });
+        return response.data;
+    },
+
+    removePlayHistory: async (userId: string, ids: string[], serverId?: string): Promise<RemovedHistoryVM> => {
+        const response = await apiClient.post<RemovedHistoryVM>(`/users/${userId}/play-history/remove`, { ids }, { serverId });
         return response.data;
     },
 

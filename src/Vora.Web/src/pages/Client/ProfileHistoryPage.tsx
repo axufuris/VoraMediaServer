@@ -10,6 +10,19 @@ import IconButton from '../../components/Client/Primitives/IconButton';
 import Button from '../../components/Client/Primitives/Button';
 import { TabStrip } from '../../components/Client/Primitives/Tabs';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+import HistoryRow from '../../components/History/HistoryRow';
+import { useHistoryRemoval } from '../../components/History/useHistoryRemoval';
+
+const entryTitle = (row: UserProfileHistoryDto): string => {
+    if (row.type !== 'Episode' || !row.tvShowTitle) return row.title;
+    const code = row.seasonNumber != null && row.episodeNumber != null
+        ? seasonEpisodeLabel(row.seasonNumber, row.episodeNumber, { endEpisodeNumber: row.endEpisodeNumber })
+        : null;
+    return [row.tvShowTitle, code, row.title].filter(Boolean).join(' · ');
+};
+
+const playIds = (row: UserProfileHistoryDto): string[] => row.subSessions?.length ? row.subSessions.map(sub => sub.sessionId) : [row.sessionId];
+
 export default function ProfileHistoryPage() {
     const { serverId } = useParams<{ serverId?: string }>();
     const [data, setData] = useState<UserProfileHistoryDto[]>([]);
@@ -27,6 +40,7 @@ export default function ProfileHistoryPage() {
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
 
     useEffect(() => {
         if (userId && isServerAdmin) {
@@ -44,7 +58,9 @@ export default function ProfileHistoryPage() {
 
         userService.getPlayHistory(userId, selectedProfileId, page, pageSize, search, typeFilter, serverId)
             .then(res => {
-                if (isMounted) {
+                if (isMounted && res.data.length === 0 && page > 1) {
+                    setPage(page - 1);
+                } else if (isMounted) {
                     setData(res.data);
                     setTotalItems(res.total);
                     setLoading(false);
@@ -56,7 +72,13 @@ export default function ProfileHistoryPage() {
             });
 
         return () => { isMounted = false; };
-    }, [userId, selectedProfileId, page, pageSize, search, typeFilter, serverId]);
+    }, [userId, selectedProfileId, page, pageSize, search, typeFilter, serverId, refreshTrigger]);
+
+    const removal = useHistoryRemoval(
+        'watch',
+        ids => userId ? userService.removePlayHistory(userId, ids, serverId) : Promise.resolve({ removed: 0, stillPlaying: 0 }),
+        () => setRefreshTrigger(prev => prev + 1),
+    );
 
     const toggleRow = (id: string) => {
         const newSet = new Set(expandedRows);
@@ -146,17 +168,18 @@ export default function ProfileHistoryPage() {
                                 <th className="px-5 py-4 text-right">Duration</th>
                                 <th className="px-5 py-4 text-right">Started</th>
                                 <th className="px-5 py-4 text-right">Stopped</th>
+                                <th className="px-3 py-4" aria-label="Remove" />
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--vora-border-subtle)]">
                             {loading ? (
-                                <tr><td colSpan={10} className="px-5 py-12 text-center text-[var(--vora-text-disabled)]">Loading history...</td></tr>
+                                <tr><td colSpan={11} className="px-5 py-12 text-center text-[var(--vora-text-disabled)]">Loading history...</td></tr>
                             ) : data.length === 0 ? (
-                                <tr><td colSpan={10} className="px-5 py-12 text-center text-[var(--vora-text-disabled)]">No play history found.</td></tr>
+                                <tr><td colSpan={11} className="px-5 py-12 text-center text-[var(--vora-text-disabled)]">No play history found.</td></tr>
                             ) : (
                                 data.map((row) => (
                                     <Fragment key={row.sessionId}>
-                                        <tr className="vora-row-interactive">
+                                        <HistoryRow entry={{ title: entryTitle(row), ids: playIds(row) }} removal={removal} className="vora-row-interactive">
                                             <td className="px-5 py-3 text-[var(--vora-text-muted)] font-medium flex items-center gap-2">
                                                 {row.isGrouped ? (
                                                     <IconButton shape="square" surface="raised" onClick={() => toggleRow(row.sessionId)} className="h-5 w-5 text-xs">
@@ -193,10 +216,10 @@ export default function ProfileHistoryPage() {
                                             <td className="px-5 py-3 text-right text-[var(--vora-text-muted)]">{formatDuration(row.durationMinutes)}</td>
                                             <td className="px-5 py-3 text-right text-[var(--vora-text-secondary)] font-medium">{formatLocalTime(row.timeStarted)}</td>
                                             <td className="px-5 py-3 text-right text-[var(--vora-text-muted)]">{formatLocalTime(row.timeStopped)}</td>
-                                        </tr>
+                                        </HistoryRow>
 
                                         {row.isGrouped && expandedRows.has(row.sessionId) && row.subSessions?.map((sub) => (
-                                            <tr key={sub.sessionId} className="bg-[var(--vora-bg-sunken)] vora-row-interactive border-l-4 border-l-[var(--vora-border-strong)]">
+                                            <HistoryRow key={sub.sessionId} entry={{ title: entryTitle(sub), ids: [sub.sessionId] }} removal={removal} className="bg-[var(--vora-bg-sunken)] vora-row-interactive border-l-4 border-l-[var(--vora-border-strong)]">
                                                 <td className="px-5 py-3 pl-11 text-[var(--vora-text-disabled)]">{formatLocalDate(sub.timeStarted)}</td>
                                                 {isServerAdmin && selectedProfileId === null && (
                                                     <td className="px-5 py-3 text-[var(--vora-text-disabled)]">{sub.profileName}</td>
@@ -226,7 +249,7 @@ export default function ProfileHistoryPage() {
                                                 <td className="px-5 py-3 text-right text-[var(--vora-text-disabled)]">{formatDuration(sub.durationMinutes)}</td>
                                                 <td className="px-5 py-3 text-right text-[var(--vora-text-muted)] font-medium">{formatLocalTime(sub.timeStarted)}</td>
                                                 <td className="px-5 py-3 text-right text-[var(--vora-text-disabled)]">{formatLocalTime(sub.timeStopped)}</td>
-                                            </tr>
+                                            </HistoryRow>
                                         ))}
                                     </Fragment>
                                 ))
@@ -250,6 +273,7 @@ export default function ProfileHistoryPage() {
                     </div>
                 )}
             </div>
+            {removal.menu}
         </div>
     );
 }
