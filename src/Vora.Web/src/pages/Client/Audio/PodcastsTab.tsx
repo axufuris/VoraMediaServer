@@ -410,7 +410,7 @@ export default function PodcastsTab() {
             {contextMenu && (
                 <div
                     style={{ top: contextMenu.y, left: contextMenu.x }}
-                    className="fixed z-[9999] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 w-52 text-sm"
+                    className="vora-panel fixed z-[9999] bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 w-52 text-sm"
                     onClick={e => e.stopPropagation()}
                 >
                     {!contextMenu.isPlayed && (
@@ -649,7 +649,7 @@ export default function PodcastsTab() {
                                                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                                                     </Button>
                                                     {dropdownOpen && (
-                                                        <div className="absolute right-0 top-full mt-1 z-20 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 min-w-[180px]">
+                                                        <div className="vora-panel absolute right-0 top-full mt-1 z-20 bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 min-w-[180px]">
                                                             {item.availableOn.map(a => (
                                                                 <button
                                                                     key={a.serverId}

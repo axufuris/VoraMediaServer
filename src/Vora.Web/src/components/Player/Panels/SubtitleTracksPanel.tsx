@@ -76,18 +76,12 @@ export default function SubtitleTracksPanel({
 
     return (
         <div
-            className="absolute inset-0 z-50 flex animate-fade-in items-center justify-center backdrop-blur-md"
+            className="vora-scrim absolute inset-0 z-50 flex animate-fade-in items-center justify-center backdrop-blur-md"
             onClick={onClose}
-            style={{ background: 'var(--vora-bg-overlay)' }}
         >
             <div
-                className="w-full max-w-lg overflow-hidden rounded-2xl p-7"
+                className="vora-panel shadow-[var(--vora-shadow-overlay)] w-full max-w-lg overflow-hidden rounded-2xl p-7"
                 onClick={e => e.stopPropagation()}
-                style={{
-                    background: 'var(--vora-bg-raised)',
-                    border: '1px solid var(--vora-border-strong)',
-                    boxShadow: 'var(--vora-shadow-overlay)',
-                }}
             >
                 <div className="mb-6 flex items-center justify-between">
                     <h2 className="m-0 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>

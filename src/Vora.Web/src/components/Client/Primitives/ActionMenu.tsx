@@ -221,14 +221,9 @@ export default function ActionMenu({ at, title, entries, note, onClose }: Action
                     event.stopPropagation();
                 }}
                 className={isPhone
-                    ? 'fixed inset-x-0 bottom-0 z-[151] max-h-[75dvh] overflow-y-auto rounded-t-2xl pb-[env(safe-area-inset-bottom)] outline-none'
-                    : 'fixed z-[151] max-h-[calc(100dvh-1rem)] w-56 overflow-y-auto rounded-[var(--vora-shape-panel)] outline-none'}
-                style={{
-                    visibility: 'hidden',
-                    background: 'var(--vora-bg-raised)',
-                    border: '1px solid var(--vora-border-strong)',
-                    boxShadow: 'var(--vora-shadow-lg)',
-                }}
+                    ? 'vora-panel fixed inset-x-0 bottom-0 z-[151] max-h-[75dvh] overflow-y-auto rounded-t-2xl pb-[env(safe-area-inset-bottom)] outline-none'
+                    : 'vora-panel fixed z-[151] max-h-[calc(100dvh-1rem)] w-56 overflow-y-auto rounded-[var(--vora-shape-panel)] outline-none'}
+                style={{ visibility: 'hidden' }}
             >
                 {title && (
                     <div

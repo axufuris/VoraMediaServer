@@ -1150,7 +1150,7 @@ export default function MusicTab() {
             {trackContextMenu && currentAlbum && (
                 <div
                     style={{ top: trackContextMenu.y, left: trackContextMenu.x }}
-                    className="fixed z-[9999] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 w-48 text-sm"
+                    className="vora-panel fixed z-[9999] bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] rounded-md shadow-[var(--vora-shadow-overlay)] py-1 w-48 text-sm"
                     onClick={e => e.stopPropagation()}
                 >
                     <MenuItem

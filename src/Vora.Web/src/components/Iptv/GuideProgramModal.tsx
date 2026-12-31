@@ -60,16 +60,10 @@ export default function GuideProgramModal({
             role="dialog"
             aria-modal="true"
             aria-label={program.title}
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4 backdrop-blur-md focus-visible:outline-none!"
-            style={{ background: 'var(--vora-bg-overlay)' }}
+            className="vora-scrim fixed inset-0 z-[200] flex items-center justify-center p-4 backdrop-blur-md focus-visible:outline-none!"
         >
             <div
-                className="w-full max-w-md overflow-hidden rounded-2xl p-6"
-                style={{
-                    background: 'var(--vora-bg-raised)',
-                    border: '1px solid var(--vora-border-strong)',
-                    boxShadow: 'var(--vora-shadow-overlay)',
-                }}
+                className="vora-panel shadow-[var(--vora-shadow-overlay)] w-full max-w-md overflow-hidden rounded-2xl p-6"
             >
                 <h3 className="m-0 text-xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.01em' }}>{program.title}</h3>
                 <p className="m-0 mb-6 mt-1 text-sm" style={{ color: 'var(--vora-text-muted)' }}>

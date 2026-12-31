@@ -286,11 +286,8 @@ export default function RadioTab() {
                     style={{
                         top: `min(${contextMenu.y}px, calc(100dvh - 6rem))`,
                         left: `min(${contextMenu.x}px, calc(100vw - 13.5rem))`,
-                        background: 'var(--vora-bg-raised)',
-                        border: '1px solid var(--vora-border-strong)',
-                        boxShadow: 'var(--vora-shadow-lg)',
-                    }}
-                    className="fixed z-[9999] w-52 overflow-hidden rounded-xl text-sm"
+                        }}
+                    className="vora-panel fixed z-[9999] w-52 overflow-hidden rounded-xl text-sm"
                     onClick={e => e.stopPropagation()}
                 >
                     <MenuItem

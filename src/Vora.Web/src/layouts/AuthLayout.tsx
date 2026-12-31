@@ -25,14 +25,7 @@ export default function AuthLayout({ title, subtitle, children }: AuthLayoutProp
             />
 
             <div
-                className="relative max-w-md w-full p-8 rounded-2xl"
-                style={{
-                    background: 'color-mix(in srgb, var(--vora-bg-raised) 88%, transparent)',
-                    border: '1px solid var(--vora-border-strong)',
-                    boxShadow: 'var(--vora-shadow-overlay)',
-                    backdropFilter: 'blur(12px)',
-                    WebkitBackdropFilter: 'blur(12px)',
-                }}
+                className="vora-panel relative max-w-md w-full p-8 rounded-2xl bg-[color-mix(in_srgb,var(--vora-bg-raised)_88%,transparent)] shadow-[var(--vora-shadow-overlay)] backdrop-blur-md"
             >
                 <div className="text-center mb-8 flex flex-col items-center">
                     <div className="flex items-center mb-3" role="img" aria-label="Vora">

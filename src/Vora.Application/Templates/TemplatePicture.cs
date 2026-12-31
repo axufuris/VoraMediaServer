@@ -22,7 +22,15 @@ public static class TemplatePicture
     public const int LongestSide = 2560;
     private static readonly Size Largest = new(LongestSide, LongestSide);
 
-    public static (byte[] Content, string Extension) Prepare(byte[] upload)
+    private static readonly Size SoftSize = new(480, 480);
+    private const float SoftBlur = 8;
+
+    public static (byte[] Content, string Extension) Prepare(byte[] upload) => Convert(upload, Largest);
+
+    /// <summary>A small, blurred copy. A device that cannot blur draws it behind a template's glass menus and dialogs.</summary>
+    public static (byte[] Content, string Extension) Soften(byte[] picture) => Convert(picture, SoftSize, SoftBlur);
+
+    private static (byte[] Content, string Extension) Convert(byte[] upload, Size largest, float blur = 0)
     {
         try
         {
@@ -33,10 +41,11 @@ public static class TemplatePicture
             image.Mutate(picture =>
             {
                 picture.AutoOrient();
-                if (image.Width > Largest.Width || image.Height > Largest.Height)
+                if (image.Width > largest.Width || image.Height > largest.Height)
                 {
-                    picture.Resize(new ResizeOptions { Size = Largest, Mode = ResizeMode.Max });
+                    picture.Resize(new ResizeOptions { Size = largest, Mode = ResizeMode.Max });
                 }
+                if (blur > 0) picture.GaussianBlur(blur);
             });
             image.Metadata.ExifProfile = null;
             image.Metadata.XmpProfile = null;

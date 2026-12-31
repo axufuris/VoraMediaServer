@@ -68,6 +68,31 @@ public sealed class TemplatePictureCopiesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_soft_copy_is_small_and_blurred_and_lives_beside_the_other_one()
+    {
+        var picture = Path.Combine(Assets, "edge.png");
+        using (var image = new Image<Rgba32>(4000, 2000, new Rgba32(0, 0, 0)))
+        {
+            image.ProcessPixelRows(rows =>
+            {
+                for (var y = 0; y < rows.Height; y++) rows.GetRowSpan(y)[2000..].Fill(new Rgba32(255, 255, 255));
+            });
+            await image.SaveAsync(picture, TestContext.Current.CancellationToken);
+        }
+
+        var soft = await _copies.GetSoftAsync("snow", picture);
+        var plain = await _copies.GetAsync("snow", picture);
+
+        soft.Should().NotBe(plain);
+        (await _copies.GetSoftAsync("snow", picture)).Should().Be(soft);
+        using var copy = await Image.LoadAsync<Rgba32>(soft, TestContext.Current.CancellationToken);
+        copy.Size.Should().Be(new Size(480, 240));
+        copy[240, 120].R.Should().BeInRange(90, 165);
+        copy[5, 120].R.Should().BeLessThan(10);
+        copy[474, 120].R.Should().BeGreaterThan(245);
+    }
+
+    [Fact]
     public async Task A_file_that_is_not_a_picture_is_sent_as_it_is()
     {
         var broken = Path.Combine(Assets, "broken.jpg");

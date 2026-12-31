@@ -51,12 +51,7 @@ export default function ProgramReminderNotices() {
                 return (
                     <div
                         key={reminder.id}
-                        className="pointer-events-auto flex items-center gap-3 rounded-2xl p-4"
-                        style={{
-                            background: 'var(--vora-bg-raised)',
-                            border: '1px solid var(--vora-border-strong)',
-                            boxShadow: 'var(--vora-shadow-overlay)',
-                        }}
+                        className="vora-panel shadow-[var(--vora-shadow-overlay)] pointer-events-auto flex items-center gap-3 rounded-2xl p-4"
                     >
                         <div
                             className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md"

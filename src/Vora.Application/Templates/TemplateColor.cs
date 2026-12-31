@@ -19,6 +19,14 @@ public static partial class TemplateColor
         return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
     }
 
+    /// <summary>A solid color with <paramref name="share"/> of <paramref name="added"/> in it, or null when either cannot be read.</summary>
+    public static string? Mix(string? color, string? added, double share)
+    {
+        if (Parse(color) is not { } back || Parse(added) is not { } front) return null;
+        static int Byte(double channel) => (int)Math.Round(channel * 255);
+        return $"rgb({Byte(Blend(front.R, back.R, share))}, {Byte(Blend(front.G, back.G, share))}, {Byte(Blend(front.B, back.B, share))})";
+    }
+
     private static Rgba? Parse(string? value)
     {
         if (value == null || !IsValid(value)) return null;

@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Vora.Application.Templates;
 
 /// <summary>
-/// The optional <c>style</c> block of a template: shapes, sizes, navigation and holiday extras, as plain choices and
+/// The optional <c>style</c> block of a template: shapes, sizes, navigation, glass and holiday extras, as plain choices and
 /// numbers every client can read. Numbers are clamped to a safe range; anything else wrong is a problem.
 /// </summary>
 public static class TemplateStyle
@@ -56,6 +56,10 @@ public static class TemplateStyle
             ["placement"] = Setting.Choice("attached", "floating"),
             ["size"] = Setting.Choice("full", "icons"),
             ["radius"] = Setting.Number(0, 40),
+        },
+        ["surfaces"] = new(StringComparer.Ordinal)
+        {
+            ["look"] = Setting.Choice("solid", "frosted", "tinted"),
         },
         ["banner"] = new(StringComparer.Ordinal)
         {
