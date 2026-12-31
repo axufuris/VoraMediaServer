@@ -1,101 +1,84 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import SettingsPage from './SettingsPage';
 
-vi.mock('../../api/client', () => ({ apiClient: { get: () => Promise.resolve({ data: [] }) } }));
-vi.mock('../../api/System/systemSettingsAdminService', () => ({ systemSettingsAdminService: { getHardware: () => Promise.resolve(null) } }));
-vi.mock('../../components/Admin/Settings/CoreSettingsTab', () => ({ default: () => <p>Core tab content</p> }));
-vi.mock('../../components/Admin/Settings/RemoteAccessTab', () => ({ default: () => <p>Remote Access tab content</p> }));
-vi.mock('../../components/Admin/Settings/EmailTab', () => ({ default: () => <p>Email tab content</p> }));
-vi.mock('../../components/Admin/Settings/StorageTab', () => ({ default: () => <p>Storage tab content</p> }));
+const mocks = vi.hoisted(() => ({ getServerSettings: vi.fn(), updateServerSettings: vi.fn(), addOrUpdateServer: vi.fn() }));
+
+vi.mock('../../api/System/systemSettingsAdminService', () => ({
+    systemSettingsAdminService: { getHardware: () => Promise.resolve(null), getServerSettings: mocks.getServerSettings, updateServerSettings: mocks.updateServerSettings },
+}));
+vi.mock('../../utils/serverVault', () => ({ serverVault: { getServer: (id: string) => ({ id, name: 'Old name' }), getActiveServer: () => ({ id: 'home', name: 'Old name' }), addOrUpdateServer: mocks.addOrUpdateServer } }));
+vi.mock('../../components/Admin/Settings/Server/GeneralSettings', () => ({
+    default: ({ settings, patch }: { settings: { serverName: string }; patch: (changes: { serverName: string }) => void }) => (
+        <input aria-label="Server name" value={settings.serverName} onChange={e => patch({ serverName: e.target.value })} />
+    ),
+}));
+vi.mock('../../components/Admin/Settings/Server/PlaybackSettings', () => ({ default: () => <p>Playback content</p> }));
+vi.mock('../../components/Admin/Settings/RemoteAccessTab', () => ({ default: () => <p>Remote Access content</p> }));
+vi.mock('../../components/Admin/Settings/EmailTab', () => ({ default: () => <p>Email content</p> }));
+vi.mock('../../components/Admin/Settings/StorageTab', () => ({ default: () => <p>Storage content</p> }));
 vi.mock('../../components/Admin/Settings/ServerUpdateCard', () => ({ default: () => null }));
 
-const renderPage = (path = '/admin/settings') => render(
-    <MemoryRouter initialEntries={[path]}>
-        <Routes>
-            <Route path="/admin/settings" element={<SettingsPage />} />
-            <Route path="/admin/server/:serverId/settings" element={<SettingsPage />} />
-        </Routes>
-    </MemoryRouter>
-);
+const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
 
-describe('System Settings tabs', () => {
-    beforeEach(() => localStorage.clear());
-    afterEach(cleanup);
+const renderPage = (path = '/admin/settings') => {
+    mocks.getServerSettings.mockResolvedValue({ serverName: 'Vora QA' });
+    mocks.updateServerSettings.mockImplementation((settings: object) => Promise.resolve(settings));
+    return render(
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route path="/admin/settings/:tab?" element={<><SettingsPage /><Where /></>} />
+                <Route path="/admin/server/:serverId/settings/:tab?" element={<><SettingsPage /><Where /></>} />
+            </Routes>
+        </MemoryRouter>
+    );
+};
 
-    it('are Core, Remote Access, Email and Storage, with no Request Servers', () => {
+const where = () => screen.getByTestId('where').textContent;
+
+describe('Settings', () => {
+    afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+    it('has five tabs and opens on General, with the way into the setup guide', async () => {
         renderPage();
 
-        const tabs = screen.getAllByRole('tab', { name: /^(Core|Remote Access|Email|Storage|Request Servers)$/ }).map(tab => tab.textContent);
-
-        expect(tabs).toEqual(['Core', 'Remote Access', 'Email', 'Storage']);
-        expect(screen.queryByText(/request provider/i)).not.toBeInTheDocument();
+        expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['General', 'Playback', 'Remote Access', 'Email', 'Storage']);
+        expect(await screen.findByLabelText('Server name')).toHaveValue('Vora QA');
+        expect(screen.getByRole('link', { name: 'Run setup guide' })).toHaveAttribute('href', '/admin/setup');
     });
 
-    it('open on Core by default', () => {
-        renderPage();
-
-        expect(screen.getByText('Core tab content')).toBeInTheDocument();
-    });
-
-    it('remember the tab that was open', () => {
-        const { unmount } = renderPage();
-        fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
-        expect(screen.getByText('Email tab content')).toBeInTheDocument();
-        unmount();
-
-        renderPage();
-
-        expect(screen.getByText('Email tab content')).toBeInTheDocument();
-        expect(localStorage.getItem('admin_settings_tab_global')).toBe('email');
-    });
-
-    it('fall back to Core when the remembered tab was Request Servers, instead of showing nothing', () => {
-        localStorage.setItem('admin_settings_tab_global', 'requests');
-
-        renderPage();
-
-        expect(screen.getByText('Core tab content')).toBeInTheDocument();
-        expect(screen.queryByText('Remote Access tab content')).not.toBeInTheDocument();
-        expect(localStorage.getItem('admin_settings_tab_global')).toBe('core');
-    });
-
-    it('fall back to Core for the same remembered tab on a server of the multi-server form', () => {
-        localStorage.setItem('admin_settings_tab_s1', 'requests');
-
+    it('keeps the open tab in the address', () => {
         renderPage('/admin/server/s1/settings');
 
-        expect(screen.getByText('Core tab content')).toBeInTheDocument();
-        expect(localStorage.getItem('admin_settings_tab_s1')).toBe('core');
+        fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
+
+        expect(where()).toBe('/admin/server/s1/settings/email');
+        expect(screen.getByText('Email content')).toBeInTheDocument();
     });
 
-    it('fall back to Core for any value that is not a tab', () => {
-        localStorage.setItem('admin_settings_tab_global', 'something-else');
+    it.each([
+        ['/admin/settings?tab=storage', '/admin/settings/storage'],
+        ['/admin/settings?tab=core', '/admin/settings'],
+        ['/admin/server/s1/settings?tab=email', '/admin/server/s1/settings/email'],
+        ['/admin/settings/general', '/admin/settings'],
+        ['/admin/settings/nope', '/admin/settings'],
+    ])('sends %s to %s', (from, to) => {
+        renderPage(from);
 
+        expect(where()).toBe(to);
+    });
+
+    it('keeps what was typed while another tab is open, and saves only once', async () => {
         renderPage();
+        fireEvent.change(await screen.findByLabelText('Server name'), { target: { value: 'Attic' } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Playback' }));
+        fireEvent.click(screen.getByRole('tab', { name: 'General' }));
 
-        expect(screen.getByText('Core tab content')).toBeInTheDocument();
-    });
+        expect(screen.getByLabelText('Server name')).toHaveValue('Attic');
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    it('keep a remembered tab that still exists', () => {
-        localStorage.setItem('admin_settings_tab_global', 'storage');
-
-        renderPage();
-
-        expect(screen.getByText('Storage tab content')).toBeInTheDocument();
-    });
-
-    it('open the tab the address asks for, as the Dashboard storage link does', () => {
-        localStorage.setItem('admin_settings_tab_s1', 'email');
-
-        renderPage('/admin/server/s1/settings?tab=storage');
-
-        expect(screen.getByText('Storage tab content')).toBeInTheDocument();
-        expect(localStorage.getItem('admin_settings_tab_s1')).toBe('storage');
-
-        fireEvent.click(screen.getByRole('tab', { name: 'Core' }));
-
-        expect(screen.getByText('Core tab content')).toBeInTheDocument();
+        await waitFor(() => expect(mocks.updateServerSettings).toHaveBeenCalledOnce());
+        await waitFor(() => expect(mocks.addOrUpdateServer).toHaveBeenCalledWith(expect.objectContaining({ id: 'home', name: 'Attic' })));
     });
 });

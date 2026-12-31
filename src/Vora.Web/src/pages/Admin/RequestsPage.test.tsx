@@ -121,7 +121,7 @@ describe('the request queue', () => {
         await screen.findByText('MobLand');
 
         api.getRequests.mockResolvedValue([request('4', 'MobLand', 'TvShow', 3), request('1', 'The Godfather', 'Movie')]);
-        fireEvent.click(screen.getByRole('button', { name: 'Approve & Send' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
         await waitFor(() => expect(api.approveRequest).toHaveBeenCalledWith('4'));
         await waitFor(() => expect(typeTab(/Shows/)).toHaveAttribute('aria-selected', 'true'));
@@ -133,7 +133,7 @@ describe('approving a request', () => {
         renderPage();
         await screen.findByText('The Godfather');
 
-        fireEvent.click(within(screen.getByText('The Godfather').closest('.vora-card') as HTMLElement).getByRole('button', { name: 'Approve & Send' }));
+        fireEvent.click(within(screen.getByText('The Godfather').closest('.vora-card') as HTMLElement).getByRole('button', { name: 'Approve' }));
 
         const toast = await screen.findByRole('status');
         await waitFor(() => expect(toast).toHaveTextContent('Approved "The Godfather" and sent to Radarr.'));
@@ -147,7 +147,7 @@ describe('approving a request', () => {
         fireEvent.click(typeTab(/Shows/));
         await screen.findByText('MobLand');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Approve & Send' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Approved "MobLand" and sent to Sonarr.'));
     });
@@ -157,7 +157,7 @@ describe('approving a request', () => {
         renderPage();
         await screen.findByText('The Godfather');
 
-        fireEvent.click(within(screen.getByText('The Godfather').closest('.vora-card') as HTMLElement).getByRole('button', { name: 'Approve & Send' }));
+        fireEvent.click(within(screen.getByText('The Godfather').closest('.vora-card') as HTMLElement).getByRole('button', { name: 'Approve' }));
 
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Approved "The Godfather" and sent.'));
     });
@@ -167,7 +167,7 @@ describe('approving a request', () => {
         renderPage();
         await screen.findByText('The Godfather');
 
-        fireEvent.click(within(screen.getByText('The Godfather').closest('.vora-card') as HTMLElement).getByRole('button', { name: 'Approve & Send' }));
+        fireEvent.click(within(screen.getByText('The Godfather').closest('.vora-card') as HTMLElement).getByRole('button', { name: 'Approve' }));
 
         await waitFor(() => expect(api.alert).toHaveBeenCalledWith('Failed to send request to the provider. Check your server settings!'));
         expect(screen.getByRole('status')).toBeEmptyDOMElement();

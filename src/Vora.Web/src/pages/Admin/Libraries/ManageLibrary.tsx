@@ -264,7 +264,7 @@ function ThumbnailCoverageCard({ libraryId, libraryType, enabled, serverId }: { 
                 <div className="vora-skeleton h-20" />
             )}
             <p className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>
-                Generation runs daily at the time set in System Settings → Video Preview Thumbnails. Items with locked thumbnails are skipped. "Regenerate missing" fills the gaps; "Regenerate all" redoes every item. Both carry on where they stopped if the server restarts. Turning thumbnails off for this library deletes them; "Delete thumbnails" does the same without changing the setting.
+                Generation runs daily at the time set under Scanning & Analysis → Previews & Subtitles. Items with locked thumbnails are skipped. "Regenerate missing" fills the gaps; "Regenerate all" redoes every item. Both carry on where they stopped if the server restarts. Turning thumbnails off for this library deletes them; "Delete thumbnails" does the same without changing the setting.
             </p>
         </div>
     );
@@ -367,7 +367,7 @@ export default function ManageLibrary() {
     const handleDelete = () => {
         showConfirm(
             'Delete library',
-            'Are you absolutely sure you want to delete this library?\n\nThis will remove all associated media records from Vora (your physical files on disk will NOT be touched).\n\nDeletion runs in the background — for a large library it may take a little while to fully disappear. You can watch its progress under Background Tasks.',
+            'Are you absolutely sure you want to delete this library?\n\nThis will remove all associated media records from Vora (your physical files on disk will NOT be touched).\n\nDeletion runs in the background — for a large library it may take a little while to fully disappear. You can watch its progress under Tasks & Logs.',
             async () => {
                 try {
                     await libraryAdminService.deleteLibrary(library.id, serverId);

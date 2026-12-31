@@ -292,7 +292,7 @@ export default function HomePage() {
                 {lists.length === 0 ? (
                     <EmptyState
                         title="Your home screen is empty"
-                        description="Create Smart Lists in Server Settings to populate rows on this page."
+                        description="Add rows under Home Screen Rows in the server admin to fill this page."
                         icon={(
                             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                                 <rect x="3" y="3" width="18" height="18" rx="2" />

@@ -105,7 +105,7 @@ export default function AppearancePage() {
     return (
         <div data-vora-page="" className="min-h-full pb-16">
             <PageHeader
-                title="Appearance"
+                title="Admin Themes"
                 description="Make themes for the server admin and pick the one it uses."
                 actions={(
                     <>

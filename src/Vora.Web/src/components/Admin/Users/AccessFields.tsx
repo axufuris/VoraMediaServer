@@ -36,7 +36,7 @@ interface AccessFieldsProps {
 }
 
 const APPROVAL_HINTS: Record<AccountRequestApproval, string> = {
-    ServerDefault: 'Follows the approval mode set under Request Queue → Approval rules.',
+    ServerDefault: 'Follows the approval mode set under Requests → Approval Rules.',
     Conditional: 'Requests that pass the approval rules are sent at once; the rest wait for you.',
     Manual: 'Every request from this account waits for you.',
     Automatic: 'Every request from this account is sent at once.',
@@ -171,7 +171,7 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                         checked={isAdmin || value.canAddCustomPodcastFeeds}
                         onChange={v => set({ canAddCustomPodcastFeeds: v })}
                         label="Allow adding their own podcast feeds"
-                        hint="When on, they can paste any RSS URL and use iTunes search to subscribe to podcasts. When off, they can only subscribe to shows in the server's curated catalog. An account's main profile can also restrict its other profiles from Account Settings."
+                        hint="When on, they can paste any RSS URL and use iTunes search to subscribe to podcasts. When off, they can only subscribe to shows in the server's list, under Podcasts. An account's main profile can also restrict its other profiles from Account Settings."
                         disabled={isAdmin}
                     />
                 )}
@@ -221,7 +221,7 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{APPROVAL_HINTS[value.requestApproval]}</p>
                                 {serverApprovalMode === 'Disabled' && (
                                     <p role="note" className="text-xs text-[var(--vora-text-secondary)] mt-1.5">
-                                        Requests are off for the whole server (Request Queue → Approval rules), so this account sends none until they are turned back on.
+                                        Requests are off for the whole server (Requests → Approval Rules), so this account sends none until they are turned back on.
                                     </p>
                                 )}
                             </div>

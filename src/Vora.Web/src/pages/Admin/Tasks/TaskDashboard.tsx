@@ -62,8 +62,8 @@ export default function TaskDashboard() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="Background Tasks"
-                description="Queued and currently-running server jobs."
+                title="Tasks"
+                description="What the server is working on now, and what is waiting."
                 actions={
                     tasks.length > 0 && (
                         <div className="flex items-center gap-2 text-xs text-[var(--vora-text-muted)]">
@@ -77,7 +77,7 @@ export default function TaskDashboard() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 max-w-5xl mx-auto">
+            <div className="p-8 max-md:p-4 max-w-6xl mx-auto">
                 {total === 0 ? (
                     <div className="vora-card">
                         <EmptyState

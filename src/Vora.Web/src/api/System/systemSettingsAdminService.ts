@@ -146,7 +146,7 @@ export const systemSettingsAdminService = {
         await apiClient.put('/settings/server', settings, { serverId });
     },
     // Its own call: the full settings save leaves the registration mode alone,
-    // so System Settings can never undo a change made on Users & Access.
+    // so Settings can never undo a change made on Users & Access.
     updateRegistrationMode: async (mode: number, serverId?: string): Promise<void> => {
         await apiClient.put('/settings/registration-mode', { mode: REGISTRATION_MODES[mode] ?? 'SecretWord' }, { serverId });
     },

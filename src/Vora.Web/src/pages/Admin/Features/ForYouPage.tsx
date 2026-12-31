@@ -66,20 +66,20 @@ export default function ForYouPage() {
         <div data-vora-page="">
             <PageHeader
                 title="For You"
-                description="Per-profile Daily Mixes and weekly Discover/Mood mixes."
+                description="Suggestions and music mixes made for each profile."
             />
 
             <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
                 <FeatureToggle
                     featureKey="forYou"
                     label="Enable For You"
-                    description="When off, the For You nav entry is hidden from clients and all recommendation endpoints return 403. The mix-generation engine below stays editable so you can configure ahead of time."
+                    description="Suggests movies, shows and music each person may like. When it is off, For You is gone from every app. You can still change the settings below."
                     serverId={serverId}
                 />
 
                 <section>
                         <p className="text-sm text-[var(--vora-text-muted)] mb-4">
-                            Controls how Vora generates Daily Mixes, Discover Mix, and Mood Mixes for each profile. These are independent of the For You feature toggle — turning off Daily/Weekly mixes here stops the engine entirely.
+                            Music mixes Vora makes for each profile from what they listen to. They are made even while For You is off, unless you turn them off here.
                         </p>
 
                         {!serverSettings ? (
@@ -96,7 +96,7 @@ export default function ForYouPage() {
                                     </h3>
                                     <div className={`pl-6 space-y-4 ${!serverSettings.enableDailyMixes ? 'opacity-50' : ''}`}>
                                         <div>
-                                            <FieldLabel>Refresh schedule</FieldLabel>
+                                            <FieldLabel>Make new mixes</FieldLabel>
                                             <SelectField
                                                 value={serverSettings.dailyMixSchedule}
                                                 onChange={e => setServerSettings({ ...serverSettings, dailyMixSchedule: e.target.value })}
@@ -109,9 +109,9 @@ export default function ForYouPage() {
                                                 <option value="Every12Hours">Every 12 hours</option>
                                                 <option value="Every6Hours">Every 6 hours</option>
                                                 <option value="WeeklySunday3am">Weekly (Sunday 3 AM)</option>
-                                                <option value="ManualOnly">Manual only (no schedule)</option>
+                                                <option value="ManualOnly">Only when I press the button</option>
                                             </SelectField>
-                                            <FieldHint>When the background worker regenerates each profile's daily mixes. Use the button below to force a run.</FieldHint>
+                                            <FieldHint>The button below makes them now.</FieldHint>
                                         </div>
                                         <div className="grid grid-cols-2 gap-4 max-w-md">
                                             <div>
@@ -126,7 +126,7 @@ export default function ForYouPage() {
                                                 />
                                             </div>
                                             <div>
-                                                <FieldLabel info="How many songs Vora puts in each mix. A small library may not fill a large number.">Tracks per mix</FieldLabel>
+                                                <FieldLabel info="How many songs Vora puts in each mix. A small library may not fill a large number.">Songs per mix</FieldLabel>
                                                 <TextField
                                                     type="number"
                                                     min={10}
@@ -137,7 +137,7 @@ export default function ForYouPage() {
                                                 />
                                             </div>
                                             <div>
-                                                <FieldLabel>Drift % per refresh</FieldLabel>
+                                                <FieldLabel>Change each time (%)</FieldLabel>
                                                 <TextField
                                                     type="number"
                                                     min={0}
@@ -146,10 +146,10 @@ export default function ForYouPage() {
                                                     onChange={e => setServerSettings({ ...serverSettings, dailyMixDriftPercent: parseInt(e.target.value, 10) || 20 })}
                                                     disabled={!serverSettings.enableDailyMixes}
                                                 />
-                                                <FieldHint>% of each mix replaced on every refresh.</FieldHint>
+                                                <FieldHint>How much of a mix is new songs each time.</FieldHint>
                                             </div>
                                             <div>
-                                                <FieldLabel>Min plays to enable</FieldLabel>
+                                                <FieldLabel>Plays needed first</FieldLabel>
                                                 <TextField
                                                     type="number"
                                                     min={0}
@@ -157,7 +157,7 @@ export default function ForYouPage() {
                                                     onChange={e => setServerSettings({ ...serverSettings, dailyMixMinPlays: parseInt(e.target.value, 10) || 50 })}
                                                     disabled={!serverSettings.enableDailyMixes}
                                                 />
-                                                <FieldHint>Total weighted plays required before mixes generate.</FieldHint>
+                                                <FieldHint>How much a profile has to listen to before it gets mixes.</FieldHint>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-3 pt-1">
@@ -167,7 +167,7 @@ export default function ForYouPage() {
                                                 disabled={!serverSettings.enableDailyMixes}
                                                 size="xs"
                                             >
-                                                Regenerate now
+                                                Make new mixes now
                                             </Button>
                                             {serverSettings.dailyMixLastRefreshedAt && (
                                                 <span className="text-xs text-[var(--vora-text-muted)]">
@@ -187,7 +187,7 @@ export default function ForYouPage() {
                                         Weekly Mixes
                                     </h3>
                                     <p className="text-sm text-[var(--vora-text-muted)] pl-6">
-                                        Generates a Discover Mix and four mood mixes (Focus / Energetic / Chill / Late Night) once a week. Discover Mix draws on ListenBrainz similar artists, so it improves as the library gains artists ListenBrainz knows.
+                                        A mix of songs a person has not played much, and four for a mood (Focus, Energetic, Chill and Late Night), made once a week.
                                     </p>
                                     {serverSettings.weeklyMixLastRefreshedAt && (
                                         <span className="text-xs text-[var(--vora-text-muted)] pl-6 block mt-2">
@@ -199,7 +199,7 @@ export default function ForYouPage() {
                                 <AiPlaylistsSettings serverSettings={serverSettings} savedSettings={savedSettings ?? serverSettings} onChange={setServerSettings} serverId={serverId} />
 
                                 <Button type="submit" disabled={isSaving} variant="primary">
-                                    {isSaving ? 'Saving…' : 'Save recommendation settings'}
+                                    {isSaving ? 'Saving…' : 'Save changes'}
                                 </Button>
                             </form>
                         )}

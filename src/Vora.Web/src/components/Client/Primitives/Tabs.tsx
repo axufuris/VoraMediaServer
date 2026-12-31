@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 export interface TabDefinition<TKey extends string> {
     key: TKey;
@@ -22,9 +22,19 @@ interface TabsProps<TKey extends string> extends TabStripProps<TKey> {
 }
 
 export function TabStrip<TKey extends string>({ tabs, active, onChange, size = 'md', className }: TabStripProps<TKey>) {
+    const listRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const list = listRef.current;
+        const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+        if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+        const listBox = list.getBoundingClientRect();
+        const tabBox = tab.getBoundingClientRect();
+        list.scrollLeft += tabBox.left - listBox.left - (listBox.width - tabBox.width) / 2;
+    }, [active]);
+
     // A mouse can't swipe to the tabs past the edge, so they go on a second line. A phone swipes.
     return (
-        <div role="tablist" data-size={size} className={`vora-tab-list min-w-0 overflow-x-auto md:flex-wrap ${className ?? ''}`}>
+        <div ref={listRef} role="tablist" data-size={size} className={`vora-tab-list min-w-0 overflow-x-auto md:flex-wrap ${className ?? ''}`}>
             {tabs.map(tab => (
                 <button
                     key={tab.key}

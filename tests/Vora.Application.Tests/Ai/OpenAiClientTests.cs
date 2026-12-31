@@ -94,7 +94,7 @@ public class OpenAiClientTests
         var act = () => client.CompleteJsonAsync("openai_recommendations", "For you", TestContext.Current.CancellationToken);
 
         (await act.Should().ThrowAsync<InvalidOperationException>())
-            .Which.Message.Should().Be("AI monthly token limit reached (1,000,000 / 1,000,000 tokens). Raise 'Monthly Token Limit' in AI Settings or wait until next month.");
+            .Which.Message.Should().Be("AI monthly token limit reached (1,000,000 / 1,000,000 tokens). Raise 'Monthly Token Limit' under Admin → AI or wait until next month.");
         _endpoint.ReceivedCalls().Should().BeEmpty();
     }
 

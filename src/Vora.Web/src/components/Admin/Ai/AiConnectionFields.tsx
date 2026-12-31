@@ -19,7 +19,7 @@ function Help({ children }: { children: ReactNode }) {
     return <p className="mt-1.5 max-w-[78ch] text-xs text-[var(--vora-text-muted)]">{children}</p>;
 }
 
-// Where the AI runs and which model does each job. Shared by AI Settings, the
+// Where the AI runs and which model does each job. Shared by the AI page, the
 // plugin's panel and the setup guide, so the three cannot drift.
 export default function AiConnectionFields({ form, idPrefix }: AiConnectionFieldsProps) {
     const { values, set, models, isOpenAi } = form;

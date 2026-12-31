@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { systemSettingsAdminService, type ServerSettings } from '../../../api/System/systemSettingsAdminService';
 import FeatureToggle from '../../../components/Admin/Features/FeatureToggle';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
+import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { useDialog } from '../../../dialogs';
 import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathInput';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
@@ -66,14 +67,14 @@ export default function DvrPage() {
         <div data-vora-page="">
             <PageHeader
                 title="DVR"
-                description="Storage, recording defaults, conflict handling, and admin notifications."
+                description="Where recordings go, how long they are kept, and what happens when two overlap."
             />
 
             <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
                 <FeatureToggle
                     featureKey="dvr"
                     label="Enable DVR"
-                    description="When off, the DVR nav entry is hidden, scheduling new recordings is blocked, and the recording session endpoints return 403. DVR is also automatically disabled when Live TV is off. Existing recordings stay accessible to admins."
+                    description="Lets people record shows from Live TV. When it is off, nobody sees the DVR tab or can set up a recording. Recordings you already have are kept. It also needs Live TV on."
                     serverId={serverId}
                 />
 
@@ -84,34 +85,34 @@ export default function DvrPage() {
                         <SettingsCard title="Storage">
                             <div className="space-y-5">
                                 <div>
-                                    <FieldLabel>Storage path</FieldLabel>
+                                    <FieldLabel>Folder for recordings</FieldLabel>
                                     <div className="max-w-xl">
                                         <FolderPathInput
                                             value={serverSettings.dvrStoragePath || ''}
                                             onChange={v => set('dvrStoragePath', v)}
                                             placeholder="/app/data/iptv/dvr"
                                             serverId={serverId}
-                                            modalTitle="Select DVR storage folder"
+                                            modalTitle="Select the folder for recordings"
                                         />
                                     </div>
                                     <FieldHint>
-                                        Where recordings and post-processed MP4s are written. Leave blank to fall back to the StoragePaths:IptvDvr config value (default <code className="font-mono text-[var(--vora-text-secondary)]">/app/data/iptv/dvr</code>).
+                                        Leave it blank to use the usual folder (<code className="font-mono text-[var(--vora-text-secondary)]">/app/data/iptv/dvr</code>).
                                     </FieldHint>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4 max-w-xl">
                                     <div>
-                                        <FieldLabel>Max server-wide storage (GB)</FieldLabel>
+                                        <FieldLabel>Space for all recordings (GB)</FieldLabel>
                                         <TextField
                                             type="number"
                                             min={0}
                                             value={serverSettings.dvrMaxStorageGb}
                                             onChange={e => set('dvrMaxStorageGb', parseInt(e.target.value, 10) || 0)}
                                         />
-                                        <FieldHint>0 = unlimited. Separate from per-user quotas.</FieldHint>
+                                        <FieldHint>0 = no limit. An account can have its own limit too.</FieldHint>
                                     </div>
                                     <div>
-                                        <FieldLabel>Warning threshold (%)</FieldLabel>
+                                        <FieldLabel>Warn when this full (%)</FieldLabel>
                                         <TextField
                                             type="number"
                                             min={0}
@@ -119,12 +120,12 @@ export default function DvrPage() {
                                             value={serverSettings.dvrStorageWarningPercent}
                                             onChange={e => set('dvrStorageWarningPercent', parseInt(e.target.value, 10) || 90)}
                                         />
-                                        <FieldHint>% of max storage at which to surface a warning.</FieldHint>
+                                        <FieldHint>Only when there is a limit.</FieldHint>
                                     </div>
                                 </div>
 
                                 <div className="max-w-xl">
-                                    <FieldLabel>Auto-delete watched recordings after (days)</FieldLabel>
+                                    <FieldLabel>Delete watched recordings after (days)</FieldLabel>
                                     <TextField
                                         type="number"
                                         min={0}
@@ -132,14 +133,14 @@ export default function DvrPage() {
                                         onChange={e => set('dvrAutoDeleteWatchedDays', parseInt(e.target.value, 10) || 0)}
                                         className="w-32"
                                     />
-                                    <FieldHint>0 = never. A nightly sweep removes recordings that have been fully watched older than this.</FieldHint>
+                                    <FieldHint>0 = never. Checked every night.</FieldHint>
                                 </div>
                             </div>
                         </SettingsCard>
 
-                        <SettingsCard title="Recording Defaults">
+                        <SettingsCard title="New recordings">
                             <div className="max-w-xl mb-5">
-                                <FieldLabel>Default series retention</FieldLabel>
+                                <FieldLabel>Episodes to keep of a series</FieldLabel>
                                 <TextField
                                     type="number"
                                     min={0}
@@ -147,66 +148,66 @@ export default function DvrPage() {
                                     onChange={e => set('dvrDefaultSeriesRetention', parseInt(e.target.value, 10) || 0)}
                                     className="w-32"
                                 />
-                                <FieldHint>Number of episodes to keep when scheduling a series. 0 = keep all. Clients can override per-schedule.</FieldHint>
+                                <FieldHint>0 = keep all. People can change it for each series they record.</FieldHint>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4 max-w-xl mb-5">
                                 <div>
-                                    <FieldLabel>Pre-roll padding (seconds)</FieldLabel>
+                                    <FieldLabel>Start early by (seconds)</FieldLabel>
                                     <TextField
                                         type="number"
                                         min={0}
                                         value={serverSettings.dvrPreRollSeconds}
                                         onChange={e => set('dvrPreRollSeconds', parseInt(e.target.value, 10) || 0)}
                                     />
-                                    <FieldHint>Start recording this many seconds before the scheduled program start. Default 120 (2 min).</FieldHint>
+                                    <FieldHint>Usually 120 (2 minutes).</FieldHint>
                                 </div>
                                 <div>
-                                    <FieldLabel>Post-roll padding (seconds)</FieldLabel>
+                                    <FieldLabel>End late by (seconds)</FieldLabel>
                                     <TextField
                                         type="number"
                                         min={0}
                                         value={serverSettings.dvrPostRollSeconds}
                                         onChange={e => set('dvrPostRollSeconds', parseInt(e.target.value, 10) || 0)}
                                     />
-                                    <FieldHint>Keep recording this many seconds after the scheduled program end. Default 300 (5 min).</FieldHint>
+                                    <FieldHint>Usually 300 (5 minutes), for shows that run over.</FieldHint>
                                 </div>
                             </div>
 
                             <div className="max-w-xl">
-                                <FieldLabel>Conflict resolution policy</FieldLabel>
+                                <FieldLabel>When there are not enough tuners</FieldLabel>
                                 <SelectField
                                     value={serverSettings.dvrConflictPolicy}
                                     onChange={e => set('dvrConflictPolicy', e.target.value)}
                                 >
-                                    <option value="AlwaysRecord">Always record (ignore tuner limits)</option>
-                                    <option value="DropOldest">Drop oldest conflicting recording</option>
+                                    <option value="AlwaysRecord">Record anyway</option>
+                                    <option value="DropOldest">Stop the oldest recording</option>
                                     <option value="DropNewest">Skip the new recording</option>
                                 </SelectField>
                                 <FieldHint>
-                                    Applies when a new session would push the count of overlapping pending/active recordings on a playlist above its Max Concurrent Streams (tuner) limit. Playlists with unlimited tuners are never affected.
+                                    Used when more recordings overlap than the source's limit of streams at once. Sources with no limit are not affected.
                                 </FieldHint>
                             </div>
                         </SettingsCard>
 
-                        <SettingsCard title="Post-Processing">
+                        <SettingsCard title="After recording">
                             <div className="space-y-2 text-sm text-[var(--vora-text-secondary)]">
                                 <p>
-                                    Recordings are automatically converted to MP4 using your{' '}
-                                    <a className="text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] hover:underline" href={serverId ? `/admin/server/${serverId}/settings` : '/admin/settings'}>
-                                        global transcoding settings
+                                    Recordings are converted to MP4 with your{' '}
+                                    <a className="text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] hover:underline" href={resolveAdminPath('/admin/settings/playback', serverId)}>
+                                        playback settings
                                     </a>
-                                    . The raw .ts file is deleted on successful conversion.
+                                    . The original file is deleted once that has worked.
                                 </p>
                                 <p>
-                                    If <code className="font-mono text-[var(--vora-text-primary)]">comskip</code> is installed in the container, commercial detection runs automatically after transcoding and writes markers to each recording.
+                                    If <code className="font-mono text-[var(--vora-text-primary)]">comskip</code> is installed, Vora also finds the commercials so people can skip them.
                                 </p>
                             </div>
                         </SettingsCard>
 
                         <SettingsCard
                             title="Notifications"
-                            description="Alerts appear in the bell at the top of the admin shell and as toasts in real time."
+                            description="Shown in the bell at the top of the admin."
                         >
                             <div className="space-y-3">
                                 <WithInfo label="Notify admins when a recording fails" info="Tells every admin when a recording could not be made, for example because the channel stopped or the disk was full.">

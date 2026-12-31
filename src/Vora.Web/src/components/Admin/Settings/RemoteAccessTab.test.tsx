@@ -48,7 +48,7 @@ describe('remoteAccessSummary', () => {
         const summary = summarizeRemoteAccess(status({ externalUrl: 'https://vora.example.com' }), null);
 
         expect(summary.tone).toBe('warn');
-        expect(summary.title).toBe("Couldn't check your external URL");
+        expect(summary.title).toBe("Couldn't check your public address");
     });
 
     it('reports a reachable address as accessible', () => {

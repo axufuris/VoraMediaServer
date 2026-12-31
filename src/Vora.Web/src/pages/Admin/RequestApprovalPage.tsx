@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { requestApprovalService, type RequestApprovalMode, type RequestApprovalRules, type RequestApprovalSettings } from '../../api/Discovery/requestApprovalService';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
-import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import ApprovalCheckPanel from '../../components/Admin/Requests/ApprovalCheckPanel';
 import ApprovalModePicker from '../../components/Admin/Requests/ApprovalModePicker';
 import ApprovalRulesEditor from '../../components/Admin/Requests/ApprovalRulesEditor';
@@ -13,7 +12,6 @@ import Button from '../../components/Client/Primitives/Button';
 
 export default function RequestApprovalPage() {
     const { serverId } = useParams<{ serverId?: string }>();
-    const navigate = useNavigate();
     const dialog = useDialog();
     const { toast, showToast } = useActionToast();
     const [settings, setSettings] = useState<RequestApprovalSettings | null>(null);
@@ -68,13 +66,8 @@ export default function RequestApprovalPage() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="Request Approval"
-                description="Decide which requests are sent to Radarr and Sonarr straight away and which wait for you in the Request Queue."
-                breadcrumb={(
-                    <Button type="button" onClick={() => navigate(resolveAdminPath('/admin/requests', serverId))} variant="link" size="xs" data-tone="muted">
-                        Request Queue
-                    </Button>
-                )}
+                title="Approval Rules"
+                description="Decide which requests are sent to Radarr and Sonarr straight away and which wait for you."
                 actions={settings && (
                     <>
                         <Button type="button" onClick={resetToDefaults} disabled={isDefault}>Reset to defaults</Button>
@@ -86,7 +79,7 @@ export default function RequestApprovalPage() {
                 )}
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-5xl mx-auto pt-2 space-y-5">
+            <div className="px-8 max-md:px-4 pb-10 max-w-6xl mx-auto pt-6 space-y-5">
                 {loadFailed && (
                     <div role="alert" className="vora-card p-6 text-sm text-[var(--vora-danger-text)]">The request approval settings could not be loaded.</div>
                 )}

@@ -153,7 +153,7 @@ export default function EmailTab({ serverId }: EmailTabProps) {
             <form onSubmit={handleSave} className="space-y-6">
                 <SettingsCard
                     title="Email"
-                    description="Configure how Vora sends transactional email — password resets, invites, request notifications."
+                    description="For password resets, invitations and telling people a request has arrived."
                     headingControl={
                         <Checkbox
                             checked={settings.emailEnabled}
@@ -164,11 +164,11 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                     }
                 >
                     <p className="text-xs text-[var(--vora-text-muted)]">
-                        When disabled, no outbound emails are sent and the forgot-password link is hidden on the sign-in page. The test button still works regardless.
+                        While this is off, Vora sends no email and the sign-in page has no forgot-password link. You can still send a test.
                     </p>
                 </SettingsCard>
 
-                <SettingsCard title="SMTP connection" description="The outgoing mail server Vora signs in to. Pick your provider for its settings and how to get a password for Vora.">
+                <SettingsCard title="Email account" description="The account Vora sends from. Pick your email service to see what to enter and how to get a password for Vora.">
                     <div className="flex flex-col gap-6">
                         <EmailProviderGuide
                             initialProviderId={guessEmailProvider(settings.smtpHost)}
@@ -196,7 +196,7 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                 </Button>
             </form>
 
-            <SettingsCard title="Send test email" description="Sends a one-off test message using the current SMTP settings, bypassing the queue. Works even when email is disabled.">
+            <SettingsCard title="Send test email" description="Sends one message with the settings above, even while email is off.">
                 <div className="flex flex-col sm:flex-row gap-3">
                     <TextField
                         type="email"
@@ -242,7 +242,7 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                 </ul>
             </SettingsCard>
 
-            <SettingsCard title="Recent activity" description="Most recent delivery attempts. Older entries are pruned automatically.">
+            <SettingsCard title="Recent activity" description="The latest emails and whether they were sent. Old ones are removed by themselves.">
                 {isLoadingLogs ? (
                     <div className="vora-skeleton h-24" />
                 ) : logs.length === 0 ? (

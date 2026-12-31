@@ -1,66 +1,30 @@
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import WebhooksTab from '../../components/Admin/ExternalConnections/WebhooksTab';
 import ApiKeysTab from '../../components/Admin/Integrations/ApiKeysTab';
 import OutgoingWebhooksTab from '../../components/Admin/Integrations/OutgoingWebhooksTab';
-import FeatureTabs from '../../components/Admin/Features/FeatureTabs';
-import { useNoticeModal } from '../../components/Admin/Primitives/NoticeModal';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
-import RequestServersTab from '../../components/Admin/Settings/RequestServersTab';
-import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
+import { useAdminTabs } from '../../components/Admin/Shell/useAdminTabs';
 
-type ExternalConnectionsTabKey = 'request-servers' | 'webhooks' | 'outgoing-webhooks' | 'api-keys';
-
-const TABS: { key: ExternalConnectionsTabKey; label: string }[] = [
-    { key: 'request-servers', label: 'Request Servers' },
-    { key: 'webhooks', label: 'Incoming Webhooks' },
-    { key: 'outgoing-webhooks', label: 'Outgoing Webhooks' },
-    { key: 'api-keys', label: 'API Keys' },
-];
-
-const DEFAULT_TAB: ExternalConnectionsTabKey = 'request-servers';
-
-const tabPath = (tab: ExternalConnectionsTabKey, serverId?: string) => resolveAdminPath(`/admin/external-connections/${tab}`, serverId);
-
-const isTabKey = (value?: string): value is ExternalConnectionsTabKey => TABS.some(tab => tab.key === value);
+const DESCRIPTIONS: Record<string, string> = {
+    webhooks: 'Apps that tell Vora when files arrive or change, such as Radarr, Sonarr and Lidarr.',
+    'outgoing-webhooks': 'Apps Vora tells when something happens, such as Discord or Home Assistant.',
+    'api-keys': "Keys other apps use to reach this server's API.",
+};
 
 export default function ExternalConnectionsPage() {
-    const { serverId, tab } = useParams<{ serverId?: string; tab?: string }>();
-    const navigate = useNavigate();
-    const { noticeModal, showModal } = useNoticeModal();
-
-    if (!isTabKey(tab)) {
-        return <Navigate to={tabPath(DEFAULT_TAB, serverId)} replace />;
-    }
+    const { serverId } = useParams<{ serverId?: string }>();
+    const { active, tabs, redirect } = useAdminTabs('connections');
+    if (redirect) return redirect;
 
     return (
         <div data-vora-page="">
-            <PageHeader
-                title="External Connections"
-                description="The services Vora talks to: where requests are sent, the apps that tell Vora about new files, the apps Vora tells about events, and the keys other apps use for its API."
-            />
+            <PageHeader title="Webhooks & API Keys" description={DESCRIPTIONS[active]} tabs={tabs} />
 
-            <div className="px-8 max-md:px-4 pt-2 pb-10 max-w-6xl mx-auto">
-                <FeatureTabs
-                    tabs={TABS}
-                    activeKey={tab}
-                    onChange={key => { if (isTabKey(key)) navigate(tabPath(key, serverId)); }}
-                />
-
-                {tab === 'request-servers' && (
-                    <RequestServersTab serverId={serverId} showModal={showModal} />
-                )}
-                {tab === 'webhooks' && (
-                    <WebhooksTab serverId={serverId} />
-                )}
-                {tab === 'outgoing-webhooks' && (
-                    <OutgoingWebhooksTab serverId={serverId} />
-                )}
-                {tab === 'api-keys' && (
-                    <ApiKeysTab serverId={serverId} />
-                )}
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+                {active === 'webhooks' && <WebhooksTab serverId={serverId} />}
+                {active === 'outgoing-webhooks' && <OutgoingWebhooksTab serverId={serverId} />}
+                {active === 'api-keys' && <ApiKeysTab serverId={serverId} />}
             </div>
-
-            {noticeModal}
         </div>
     );
 }

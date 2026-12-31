@@ -1,51 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { libraryService } from '../../../api/Media/libraryService';
+import { ADMIN_NAV } from './adminNavData';
+import { TAB_PAGES, type AdminTabPage } from './adminTabPages';
 
-const LABELS: Record<string, string> = {
+const EXTRA_LABELS: Record<string, string> = {
     admin: 'Admin',
-    settings: 'System Settings',
-    tasks: 'Background Tasks',
-    plugins: 'Plugins',
-    'external-connections': 'External Connections',
-    'request-servers': 'Request Servers',
-    webhooks: 'Incoming Webhooks',
-    'outgoing-webhooks': 'Outgoing Webhooks',
-    'api-keys': 'API Keys',
-    users: 'Users & Access',
-    accounts: 'Accounts',
-    'sign-up': 'Sign-up & invitations',
-    templates: 'Access templates',
-    devices: 'Authorized Devices',
-    history: 'Watch History',
-    'music-history': 'Music History',
-    'ai-stats': 'AI Usage & Stats',
-    'ai-settings': 'AI Settings',
-    libraries: 'Libraries',
-    collections: 'Collections',
-    music: 'Music',
-    overlays: 'Poster Overlays',
-    dedupe: 'Media Deduplication',
-    'smart-lists': 'Smart Lists',
-    requests: 'Request Queue',
-    discovery: 'Discover',
-    'for-you': 'For You',
-    'release-calendar': 'Release Calendar',
-    'live-tv': 'Live TV',
-    'dvr-settings': 'DVR',
-    'internet-radio': 'Internet Radio',
-    podcasts: 'Podcasts',
-    appearance: 'Appearance',
     new: 'New',
     manage: 'Manage',
-    server: 'Server',
+    'client-settings': 'Client settings',
+    setup: 'Setup guide',
 };
+
+const PAGE_LABELS = Object.fromEntries(ADMIN_NAV.map(entry => [entry.pathTemplate.split('/')[2] ?? 'admin', entry.label]));
+
+const TAB_LABELS = Object.fromEntries(Object.values<AdminTabPage>(TAB_PAGES)
+    .flatMap(page => page.tabs.map(tab => [`${page.path.split('/')[2]}/${tab.key}`, tab.label])));
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function pretty(segment: string): string {
-    if (LABELS[segment]) return LABELS[segment];
-    return segment.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+function pretty(segment: string, previous: string | undefined): string {
+    return TAB_LABELS[`${previous}/${segment}`]
+        ?? EXTRA_LABELS[segment]
+        ?? PAGE_LABELS[segment]
+        ?? segment.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
 export default function Breadcrumb() {
@@ -76,7 +54,7 @@ export default function Breadcrumb() {
         if (names[seg]) return names[seg];
         if (seg === libraryId) return 'Library';
         if (GUID_RE.test(seg)) return previous === 'users' ? 'Profile' : 'Details';
-        return pretty(seg);
+        return pretty(seg, previous);
     };
 
     // An id in the path has no page of its own, so its crumb names where we are

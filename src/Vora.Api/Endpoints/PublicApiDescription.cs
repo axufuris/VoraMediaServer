@@ -39,7 +39,7 @@ public static class PublicApiDescription
                 Type = SecuritySchemeType.ApiKey,
                 In = ParameterLocation.Header,
                 Name = ApiKeyAuthenticationHandler.HeaderName,
-                Description = "An API key from Admin → External Connections → API Keys."
+                Description = "An API key from Admin → Webhooks & API Keys → API Keys."
             });
             document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(SecuritySchemeName, document)] = [] }];
         }

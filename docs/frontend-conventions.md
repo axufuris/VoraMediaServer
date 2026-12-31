@@ -94,13 +94,16 @@ components/Admin/Features/
                           FeaturePluginList (groups plugins by type with
                           accent section headers), FeatureTabs (admin
                           page sub-tabs)
-components/Admin/Settings/CoreSettingsTab, PluginSettingsTab,
-                          RemoteAccessTab, EmailTab, StorageTab (the System
-                          Settings tabs), RequestServersTab (mounted by
-                          External Connections), requestServerText
+components/Admin/Settings/RemoteAccessTab, EmailTab, StorageTab (tabs
+                          of Settings), RequestServersTab (mounted by
+                          RequestServersPage), requestServerText
+components/Admin/Settings/Server/
+                          useServerSettingsForm and the pieces of the server
+                          settings (General, Playback, Scanning, Markers,
+                          Thumbnails, TrashRetention)
 components/Admin/ExternalConnections/
                           WebhooksTab and its tiles, modal and deliveries
-                          (the Incoming Webhooks tab of External Connections)
+                          (the Incoming Webhooks tab of Webhooks & API Keys)
 components/Admin/Integrations/
                           ApiKeysTab, OutgoingWebhooksTab and their modals
                           (the API Keys and Outgoing Webhooks tabs)
@@ -131,8 +134,8 @@ pages/Admin/              DashboardPage, AiStatsPage, HistoryPage,
                           AuthorizedDevicesPage, ProfileClientSettingsPage,
                           AppearancePage,
                           MediaTrashPage, ExternalConnectionsPage
-                          (Request Servers, Incoming Webhooks, Outgoing
-                          Webhooks and API Keys tabs)
+                          (Incoming Webhooks, Outgoing Webhooks and API
+                          Keys tabs), ScanningPage, RequestServersPage
 pages/Admin/Libraries/    CreateLibrary, ManageLibrary
 pages/Admin/SmartLists/   SmartListsPage, SmartListEditorModal (+ smartListForm.ts)
 pages/Admin/Discovery/    DiscoveryPage

@@ -65,7 +65,7 @@ export default function AiPlaylistsSettings({ serverSettings, savedSettings, onC
             </p>
             <p className="mt-2 text-sm text-[var(--vora-text-muted)] pl-6">
                 Turning it on prepares your music once in the background: each song is described by mood, energy and occasion
-                (about $0.03 per 1,000 songs, roughly a minute per 1,000), then only new songs are. See Background Tasks for progress.
+                (about $0.03 per 1,000 songs, roughly a minute per 1,000), then only new songs are. See Tasks & Logs for progress.
             </p>
 
             {unsaved && (
@@ -77,7 +77,7 @@ export default function AiPlaylistsSettings({ serverSettings, savedSettings, onC
             {!unsaved && savedEnabled && active && (
                 <div className="mt-3 pl-6 flex flex-wrap items-center gap-3">
                     <Button type="button" onClick={generateNow} disabled={queued} size="xs">
-                        {queued ? 'Started — see Background Tasks' : 'Make AI playlists now'}
+                        {queued ? 'Started — see Tasks & Logs' : 'Make AI playlists now'}
                     </Button>
                     <span className="text-xs text-[var(--vora-text-muted)]">Otherwise they're made weekly, overnight.</span>
                 </div>

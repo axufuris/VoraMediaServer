@@ -19,7 +19,7 @@ public sealed class RequestServersBackupSection : EntityTableBackupSection<Reque
 {
     public RequestServersBackupSection(VoraDbContext db) : base(db) { }
     public override string Key => "discovery.request-servers";
-    public override string DisplayName => "Request Servers (Radarr/Sonarr)";
+    public override string DisplayName => "Radarr & Sonarr";
     public override BackupSectionGroup Group => BackupSectionGroup.Discovery;
     protected override DbSet<RequestServer> Set(VoraDbContext db) => db.RequestServers;
 

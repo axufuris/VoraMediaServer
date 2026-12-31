@@ -32,7 +32,7 @@ const choiceOf = (status: RemoteAccessStatus): RemoteChoice => !status.isEnabled
 const BAD_URL = 'Enter the full web address people use to reach Vora, such as https://vora.example.com.';
 
 const REMOTE_CHOICES: { value: RemoteChoice; title: string; description: string; recommended?: boolean }[] = [
-    { value: 'home', title: 'Only at home', description: 'Vora works on your home network only. You can open it up later in System Settings → Remote Access.' },
+    { value: 'home', title: 'Only at home', description: 'Vora works on your home network only. You can open it up later under Settings → Remote Access.' },
     { value: 'proxy', title: 'Reverse proxy or tunnel', description: 'You already reach this server at a web address, through Nginx Proxy Manager, Caddy, Traefik, a Cloudflare Tunnel, Tailscale Funnel or similar.', recommended: true },
     { value: 'port', title: 'Open a port on my router', description: "Vora asks your router to forward a port (UPnP), or you forward it yourself. People connect to your home's internet address." },
 ];
@@ -127,7 +127,7 @@ export function RemoteAccessStep({ serverId, settings, onSettings }: SetupStepPr
     return (
         <>
             <StepHeading eyebrow="Access" title="Remote access" lead="Decide whether Vora can be used away from home, and how people reach it." />
-            {loadFailed && <StatusMessage tone="error">Couldn't load the remote access settings. You can set them later in System Settings → Remote Access.</StatusMessage>}
+            {loadFailed && <StatusMessage tone="error">Couldn't load the remote access settings. You can set them later under Settings → Remote Access.</StatusMessage>}
             {!status && !loadFailed && <div className="vora-skeleton h-40" />}
             {status && (
                 <>
@@ -270,7 +270,7 @@ export function SignUpStep({ serverId, settings, onSettings, emailWanted, onEmai
 export function SignInStep({ serverId }: SetupStepProps) {
     const [names, setNames] = useState<string[] | null>(null);
     const inDesktop = getDesktopBridge() !== null;
-    const providersPath = resolveAdminPath('/admin/sign-in-providers', serverId);
+    const providersPath = resolveAdminPath('/admin/users/sign-in', serverId);
 
     useEffect(() => {
         let cancelled = false;
@@ -311,7 +311,7 @@ export function EmailStep({ serverId, settings }: SetupStepProps) {
     const [tlsMode, setTlsMode] = useState<TlsMode>('startTls');
     const [password, setPassword] = useState<SmtpPasswordDraft>(EMPTY_PASSWORD_DRAFT);
     const [dirty, setDirty] = useState(false);
-    const [filledUrl, setFilledUrl] = useState(false);
+    const [publicUrl, setPublicUrl] = useState<string | null>(null);
     const [testTo, setTestTo] = useState('');
     const [testing, setTesting] = useState(false);
     const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -322,16 +322,14 @@ export function EmailStep({ serverId, settings }: SetupStepProps) {
         Promise.all([
             emailAdminService.getSettings(serverId),
             remoteAccessService.getRemoteAccessStatus(serverId).then(s => s.isEnabled ? s.externalUrl ?? null : null).catch(() => null),
-        ]).then(([loaded, publicUrl]) => {
+        ]).then(([loaded, remoteUrl]) => {
             if (cancelled) return;
-            const fillUrl = missing(loaded.emailPublicBaseUrl) && !!publicUrl;
             setEmail({
                 ...loaded,
                 emailEnabled: loaded.emailEnabled || missing(loaded.smtpHost),
-                emailPublicBaseUrl: fillUrl ? publicUrl : loaded.emailPublicBaseUrl,
             });
             setTlsMode(tlsModeFromSettings(loaded));
-            setFilledUrl(fillUrl);
+            setPublicUrl(remoteUrl);
         }).catch(() => { if (!cancelled) setLoadFailed(true); });
         return () => { cancelled = true; };
     }, [serverId]);
@@ -378,7 +376,7 @@ export function EmailStep({ serverId, settings }: SetupStepProps) {
     return (
         <>
             <StepHeading eyebrow="Access" title="Email" lead={lead} />
-            {loadFailed && <StatusMessage tone="error">Couldn't load the email settings. You can set them later in System Settings → Email.</StatusMessage>}
+            {loadFailed && <StatusMessage tone="error">Couldn't load the email settings. You can set them later under Settings → Email.</StatusMessage>}
             {!email && !loadFailed && <div className="vora-skeleton h-40" />}
             {email && (
                 <>
@@ -408,7 +406,7 @@ export function EmailStep({ serverId, settings }: SetupStepProps) {
                                     onTlsMode={mode => { setTlsMode(mode); setDirty(true); }}
                                     password={password}
                                     onPassword={next => { setPassword(current => ({ ...current, ...next })); setDirty(true); }}
-                                    publicUrlHint={filledUrl ? 'Filled in from Remote access. Used to build the links in emails, such as invitations and password resets.' : undefined}
+                                    publicUrl={publicUrl}
                                 />
                             </SetupCard>
                             <SetupCard>

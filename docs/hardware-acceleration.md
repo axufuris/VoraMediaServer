@@ -137,7 +137,7 @@ jellyfin-ffmpeg ships the Intel (`iHD`, `i965`) and AMD (`radeonsi`) VA-API driv
 
 ## Admin UI
 
-System Settings → Core → Transcoding and the Setup Guide's Playback step share `HardwareAccelerationPicker`: a type select whose Auto option says what was detected (`GET /api/settings/hardware`), only the types the host can drive (`types`; a saved type it can't drive stays listed, marked as not available with Auto used), a device select filtered to what the chosen type can drive, each GPU named by maker, and **Test hardware**, which tests the unsaved choice. The Setup Guide leaves Off out because its switch covers it.
+Settings → Playback and the Setup Guide's Playback step share `HardwareAccelerationPicker`: a type select whose Auto option says what was detected (`GET /api/settings/hardware`), only the types the host can drive (`types`; a saved type it can't drive stays listed, marked as not available with Auto used), a device select filtered to what the chosen type can drive, each GPU named by maker, and **Test hardware**, which tests the unsaved choice. The Setup Guide leaves Off out because its switch covers it.
 
 ## Testing on real hardware
 

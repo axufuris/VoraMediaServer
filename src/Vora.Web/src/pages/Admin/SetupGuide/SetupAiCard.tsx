@@ -21,7 +21,7 @@ interface SetupAiCardProps {
 
 const ENABLED = { is_enabled: 'true' };
 
-// The setup guide's AI step: the same connection form as AI Settings, saved
+// The setup guide's AI step: the same connection form as the AI page, saved
 // with the step and tested on request.
 export default function SetupAiCard({ plugin, serverId, onChanged, children }: SetupAiCardProps) {
     const form = useAiSettings(serverId);
@@ -71,7 +71,7 @@ export default function SetupAiCard({ plugin, serverId, onChanged, children }: S
     return (
         <SetupCard>
             <CardHeading title="AI connection" subtitle="Powers every AI feature. OpenAI charges per use; a model you run yourself does not." badges={badge} />
-            {form.loadError && <StatusMessage tone="error">Couldn't load the AI settings. Open AI Settings to set them up.</StatusMessage>}
+            {form.loadError && <StatusMessage tone="error">Couldn't load the AI settings. Open the AI page to set them up.</StatusMessage>}
             {form.loading && <div className="vora-skeleton h-16" />}
             {!form.loading && !form.loadError && !showForm && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -108,7 +108,7 @@ export default function SetupAiCard({ plugin, serverId, onChanged, children }: S
             )}
             {children}
             <p className="text-xs text-[var(--vora-text-muted)]">
-                These settings, with the nightly schedule and guardrails, stay in <Link to={resolveAdminPath('/admin/ai-settings', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">AI Settings</Link>.
+                These settings, with the nightly schedule and guardrails, stay in <Link to={resolveAdminPath('/admin/ai', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">the AI page</Link>.
             </p>
         </SetupCard>
     );

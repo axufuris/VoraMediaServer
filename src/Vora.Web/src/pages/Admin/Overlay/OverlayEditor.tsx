@@ -433,7 +433,7 @@ export default function OverlayEditor() {
     })));
 
     const askToUpdateLibraryNow = () => dialog.confirm({
-        title: 'Save Template',
+        title: 'Save badges',
         message: 'Your template has been saved. Would you like to process the entire library now, or leave it to the next library scan, ratings refresh or scheduled overlay pass?',
         confirmText: 'Update Library Now',
         cancelText: 'Later'
@@ -526,14 +526,14 @@ export default function OverlayEditor() {
         <div data-vora-page="" className="lg:h-full lg:flex lg:flex-col lg:overflow-hidden">
             <PageHeader
                 title="Poster Overlays"
-                description="Compose badges (resolution, content rating, audio codec, ratings) onto your posters."
+                description="Put badges on your posters, such as 4K, the age rating, the sound format or review scores."
             />
 
             <div className="flex flex-col lg:flex-row gap-6 px-8 max-md:px-4 pt-4 pb-8 lg:flex-1 lg:min-h-0">
 
                 <div className="w-full lg:w-80 shrink-0 vora-card p-5 lg:overflow-y-auto flex flex-col">
                     <div className="mb-6">
-                        <FieldLabel info="Which kind of artwork you are designing. Each kind has its own layout, so a badge you place on movie posters doesn't appear on episodes.">Target Canvas</FieldLabel>
+                        <FieldLabel info="Which kind of artwork you are designing. Each kind has its own layout, so a badge you place on movie posters doesn't appear on episodes.">Artwork</FieldLabel>
                         <SelectField
                             value={mediaType}
                             onChange={(e) => {
@@ -557,7 +557,7 @@ export default function OverlayEditor() {
                                               type === 'content_rating' ? 'Content Rating' :
                                               type === 'audio_codec' ? 'Audio' :
                                               type === 'edition' ? 'Edition' :
-                                              type === 'multi_audio' ? 'Multi-Audio' : 'Stinger Tag';
+                                              type === 'multi_audio' ? 'Multi-Audio' : 'After-credits scene';
                                 const disabled = hasElement(type);
                                 return (
                                     <Button
@@ -577,7 +577,7 @@ export default function OverlayEditor() {
                                 disabled={hasElement('composite_ratings')}
                                 size="xs" className="col-span-2 mt-1"
                             >
-                                + Add Ratings Cluster
+                                + Add ratings
                             </Button>
                         </div>
                     </div>
@@ -641,7 +641,7 @@ export default function OverlayEditor() {
                     )}
 
                     <div className="border-t border-[var(--vora-border-subtle)] pt-5 mt-auto">
-                        <FieldLabel info="Shows the watched tick or episode count that Vora draws in the corner, so you can keep your badges clear of it. It is only for this preview and isn't saved.">UI Collision Mockup</FieldLabel>
+                        <FieldLabel info="Shows the watched tick or episode count that Vora draws in the corner, so you can keep your badges clear of it. It is only for this preview and isn't saved.">Preview with</FieldLabel>
                         <div className="space-y-2">
                             {(['none', 'watched', 'unplayed'] as MockType[]).map(option => (
                                 <label key={option} className="flex items-center gap-3 cursor-pointer group select-none">
@@ -650,7 +650,7 @@ export default function OverlayEditor() {
                                         onChange={() => setMockUI(option)}
                                     />
                                     <span className="text-sm text-[var(--vora-text-primary)] group-hover:text-[var(--vora-text-secondary)] transition-colors">
-                                        {option === 'none' ? 'Clean Poster' : option === 'watched' ? 'Watched Checkmark' : 'Unplayed Count'}
+                                        {option === 'none' ? 'Nothing in the corner' : option === 'watched' ? 'Watched tick' : 'Episode count'}
                                     </span>
                                 </label>
                             ))}
@@ -778,7 +778,7 @@ export default function OverlayEditor() {
 
                     <div className="mt-4 shrink-0 z-10 flex gap-3">
                         <Button type="button" onClick={handleSave} variant="primary">
-                            Save Template
+                            Save badges
                         </Button>
                         {isPortrait && elements.length > 0 && (
                             <Button type="button" onClick={openCopy}>

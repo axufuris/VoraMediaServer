@@ -1,16 +1,14 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { aiStatsService, type AiStatsDashboardVM, AI_FEATURE_OPTIONS, aiFeatureLabel } from '../../api/System/aiStatsService';
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import StatCard from '../../components/Admin/Primitives/StatCard';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
-import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { estimateAiCost } from '../../utils/aiPricing';
 import Button from '../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
-import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 const getLocalDateString = (date: Date) => {
     const year = date.getFullYear();
@@ -91,11 +89,10 @@ export default function AiStatsPage() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="AI Usage & Cost"
-                description="Token consumption across all profiles, with an estimated cost for OpenAI's models."
+                title="AI Usage"
+                description="How much AI everyone has used, with an estimated cost for OpenAI's models. AI services charge by the token, about three quarters of a word."
                 actions={
                     <>
-                        <Link to={resolveAdminPath('/admin/ai-settings', serverId)} className={buttonClass()}>AI settings</Link>
                         <Button
                             type="button"
                             onClick={handleTriggerTask}
@@ -103,7 +100,7 @@ export default function AiStatsPage() {
                             variant="primary"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                            {isTriggering ? 'Queuing…' : 'Generate vectors now'}
+                            {isTriggering ? 'Starting…' : 'Read new titles now'}
                         </Button>
                     </>
                 }
@@ -145,20 +142,20 @@ export default function AiStatsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <StatCard
-                        label="Prompt Tokens"
+                        label="Tokens sent"
                         value={costTotals.prompt.toLocaleString()}
                     />
                     <StatCard
-                        label="Completion Tokens"
+                        label="Tokens received"
                         value={costTotals.comp.toLocaleString()}
                     />
                     <StatCard
-                        label="Total Tokens"
+                        label="All tokens"
                         value={costTotals.total.toLocaleString()}
                         tone="info"
                     />
                     <StatCard
-                        label="Estimated Cost"
+                        label="Estimated cost"
                         value={`$${costTotals.cost.toFixed(3)}`}
                         tone="accent"
                         footer={costTotals.unpriced.length > 0
@@ -169,18 +166,18 @@ export default function AiStatsPage() {
 
                 <div className="vora-card overflow-hidden">
                     <div className="px-5 py-3 border-b border-[var(--vora-border-subtle)]">
-                        <h2 className="text-sm font-semibold text-[var(--vora-text-primary)]">Usage Log</h2>
+                        <h2 className="text-sm font-semibold text-[var(--vora-text-primary)]">Each use</h2>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-left max-md:min-w-[40rem]">
                             <thead>
                                 <tr className="bg-[var(--vora-bg-sunken)] border-b border-[var(--vora-border-subtle)] text-[11px] uppercase tracking-wider text-[var(--vora-text-muted)]">
-                                    <th className="px-5 py-3 font-semibold">Timestamp</th>
+                                    <th className="px-5 py-3 font-semibold">When</th>
                                     <th className="px-5 py-3 font-semibold">Feature</th>
                                     <th className="px-5 py-3 font-semibold">Profile</th>
                                     <th className="px-5 py-3 font-semibold">Model</th>
-                                    <th className="px-5 py-3 font-semibold text-right">Prompt</th>
-                                    <th className="px-5 py-3 font-semibold text-right">Completion</th>
+                                    <th className="px-5 py-3 font-semibold text-right">Sent</th>
+                                    <th className="px-5 py-3 font-semibold text-right">Received</th>
                                     <th className="px-5 py-3 font-semibold text-right">Total</th>
                                 </tr>
                             </thead>
@@ -194,7 +191,7 @@ export default function AiStatsPage() {
                                         <td colSpan={7} className="p-0">
                                             <EmptyState
                                                 title="No usage in this period"
-                                                description="Adjust the date range above to see other periods, or kick off a vector generation task."
+                                                description="Pick other dates above to see earlier use."
                                             />
                                         </td>
                                     </tr>

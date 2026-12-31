@@ -144,7 +144,7 @@ export default function MusicHistoryPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Music History"
-                description="Listening sessions, top tracks, and per-profile play counts."
+                description="What people listened to, the most played songs, and plays for each profile."
                 actions={
                     <Button
                         type="button"

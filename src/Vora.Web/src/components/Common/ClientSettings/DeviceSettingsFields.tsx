@@ -1,3 +1,4 @@
+import Checkbox from '../../Admin/Primitives/Checkbox';
 import { useId, type ChangeEvent } from 'react';
 import type { DeviceSettingsVM } from '../../../api/Users/profileService';
 import { BITRATE_CHOICES, RESOLUTION_CHOICES, type PlaybackChoice } from '../../../utils/playbackChoices';
@@ -42,7 +43,7 @@ export default function DeviceSettingsFields({ settings, onChange }: DeviceSetti
     const toggle = (key: 'soundOnClick' | 'soundOnNavOpen' | 'soundOnMove' | 'confirmExit' | 'autoPlayTrailers' | 'titleLogos', label: string, info: string) => (
         <div className="flex items-center gap-1.5">
             <label className="flex cursor-pointer items-center gap-3">
-                <input type="checkbox" checked={settings[key]} onChange={event => onChange({ [key]: event.target.checked })} className="h-4 w-4 cursor-pointer" />
+                <Checkbox checked={settings[key]} onChange={event => onChange({ [key]: event.target.checked })} />
                 <span className="text-sm" style={{ color: 'var(--vora-text-primary)' }}>{label}</span>
             </label>
             <InfoTip label={label}>{info}</InfoTip>

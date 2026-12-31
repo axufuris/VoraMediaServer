@@ -9,7 +9,8 @@ import { getOrCreateDeviceId } from './utils/deviceId';
 import { defaultApiBaseUrl } from './utils/apiBase';
 import MainLayout from './layouts/MainLayout';
 import AdminShell from './components/Admin/Shell/AdminShell';
-import { resolveAdminPath } from './components/Admin/Shell/adminNavData';
+import AdminRedirect from './components/Admin/Shell/AdminRedirect';
+import TabbedAdminPage from './components/Admin/Shell/TabbedAdminPage';
 import { PlayerProvider } from './contexts/PlayerContext';
 import { DialogProvider } from './dialogs';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -39,7 +40,6 @@ const CreateLibrary = lazyPage(() => import('./pages/Admin/Libraries/CreateLibra
 const AccountSettingsPage = lazyPage(() => import('./pages/Profile/AccountSettingsPage'));
 const LinkDevicePage = lazyPage(() => import('./pages/Auth/LinkDevicePage'));
 const AdminUserManagementPage = lazyPage(() => import('./pages/Admin/UserManagementPage'));
-const AdminSignInProvidersPage = lazyPage(() => import('./pages/Admin/SignInProvidersPage'));
 const AdminClientDefaultsPage = lazyPage(() => import('./pages/Admin/ClientDefaultsPage'));
 const AuthorizedDevicesPage = lazyPage(() => import('./pages/Admin/AuthorizedDevicesPage'));
 const AdminProfileClientSettingsPage = lazyPage(() => import('./pages/Admin/ProfileClientSettingsPage'));
@@ -59,6 +59,8 @@ const ClientDiscoveryDetailsPage = lazyPage(() => import('./pages/Client/Discove
 const ClientDiscoveryActorPage = lazyPage(() => import('./pages/Client/Discovery/DiscoveryActorPage'));
 const ClientDiscoveryViewAllPage = lazyPage(() => import('./pages/Client/Discovery/DiscoveryViewAllPage'));
 const AdminRequestsPage = lazyPage(() => import('./pages/Admin/RequestsPage'));
+const AdminRequestServersPage = lazyPage(() => import('./pages/Admin/RequestServersPage'));
+const AdminScanningPage = lazyPage(() => import('./pages/Admin/ScanningPage'));
 const AdminRequestApprovalPage = lazyPage(() => import('./pages/Admin/RequestApprovalPage'));
 const AdminAiStatsPage = lazyPage(() => import('./pages/Admin/AiStatsPage'));
 const AdminAiSettingsPage = lazyPage(() => import('./pages/Admin/AiSettingsPage'));
@@ -151,17 +153,52 @@ const RequireAuth = ({ children }: { children: ReactElement }) => {
     return children;
 };
 
-// Library Updates became the Webhooks tab of External Connections; an old bookmark or link still lands there.
-const LibraryUpdatesRedirect = () => {
-    const { serverId } = useParams<{ serverId?: string }>();
-    return <Navigate to={resolveAdminPath('/admin/external-connections/webhooks', serverId)} replace />;
-};
-
-// Email Invitations became part of the Sign-up & invitations tab of Users & Access.
-const InvitationsRedirect = () => {
-    const { serverId } = useParams<{ serverId?: string }>();
-    return <Navigate to={resolveAdminPath('/admin/users/sign-up', serverId)} replace />;
-};
+/* The admin's pages, once for /admin and once for /admin/server/:serverId. The redirects keep old addresses working. */
+const ADMIN_PAGES = (
+    <>
+        <Route index element={<AdminDashboardPage />} />
+        <Route path="history/:tab?" element={<TabbedAdminPage page="history" panels={{ watch: <AdminHistoryPage />, music: <AdminMusicHistoryPage /> }} />} />
+        <Route path="requests/:tab?" element={<TabbedAdminPage page="requests" panels={{ queue: <AdminRequestsPage />, approval: <AdminRequestApprovalPage />, servers: <AdminRequestServersPage /> }} />} />
+        <Route path="libraries" element={<LibraryDashboard />} />
+        <Route path="libraries/new" element={<CreateLibrary />} />
+        <Route path="libraries/:id/manage" element={<ManageLibrary />} />
+        <Route path="scanning/:tab?" element={<AdminScanningPage />} />
+        <Route path="smart-lists" element={<AdminSmartListsPage />} />
+        <Route path="overlays" element={<OverlayEditor />} />
+        <Route path="dedupe" element={<AdminDedupePage />} />
+        <Route path="media-trash" element={<AdminMediaTrashPage />} />
+        <Route path="live-tv/:tab?" element={<TabbedAdminPage page="liveTv" panels={{ channels: <AdminLiveTvPage />, dvr: <AdminDvrPage /> }} />} />
+        <Route path="internet-radio" element={<AdminInternetRadioPage />} />
+        <Route path="podcasts" element={<AdminPodcastsPage />} />
+        <Route path="discovery/:tab?" element={<TabbedAdminPage page="discover" panels={{ rows: <AdminDiscoveryPage />, calendar: <AdminReleaseCalendarPage /> }} />} />
+        <Route path="for-you" element={<AdminForYouPage />} />
+        <Route path="users/:tab?" element={<AdminUserManagementPage />} />
+        <Route path="users/:profileId/client-settings" element={<AdminProfileClientSettingsPage />} />
+        <Route path="devices" element={<AuthorizedDevicesPage />} />
+        <Route path="client-defaults" element={<AdminClientDefaultsPage />} />
+        <Route path="client-templates" element={<AdminTemplateSchedulesPage />} />
+        <Route path="client-templates/:templateId" element={<AdminTemplateEditorPage />} />
+        <Route path="appearance" element={<AdminAppearancePage />} />
+        <Route path="appearance/:themeId" element={<AdminThemeEditorPage />} />
+        <Route path="settings/:tab?" element={<AdminSettingsPage />} />
+        <Route path="ai/:tab?" element={<TabbedAdminPage page="ai" panels={{ settings: <AdminAiSettingsPage />, usage: <AdminAiStatsPage /> }} />} />
+        <Route path="plugins" element={<AdminPluginsPage />} />
+        <Route path="external-connections/request-servers" element={<AdminRedirect to="/admin/requests/servers" />} />
+        <Route path="external-connections/:tab?" element={<AdminExternalConnectionsPage />} />
+        <Route path="tasks/:tab?" element={<TabbedAdminPage page="tasks" panels={{ running: <TaskDashboard />, logs: <AdminLogsPage /> }} />} />
+        <Route path="backups" element={<AdminBackupsPage />} />
+        <Route path="setup" element={<AdminSetupGuidePage />} />
+        <Route path="music-history" element={<AdminRedirect to="/admin/history/music" />} />
+        <Route path="release-calendar" element={<AdminRedirect to="/admin/discovery/calendar" />} />
+        <Route path="dvr-settings" element={<AdminRedirect to="/admin/live-tv/dvr" />} />
+        <Route path="sign-in-providers" element={<AdminRedirect to="/admin/users/sign-in" />} />
+        <Route path="invitations" element={<AdminRedirect to="/admin/users/sign-up" />} />
+        <Route path="library-updates" element={<AdminRedirect to="/admin/external-connections" />} />
+        <Route path="ai-settings" element={<AdminRedirect to="/admin/ai" />} />
+        <Route path="ai-stats" element={<AdminRedirect to="/admin/ai/usage" />} />
+        <Route path="logs" element={<AdminRedirect to="/admin/tasks/logs" />} />
+    </>
+);
 
 const RouteErrorBoundary = ({ children }: { children: ReactNode }) => {
     const location = useLocation();
@@ -248,86 +285,9 @@ export default function App() {
 
                     {/* ADMIN ROUTES */}
                     <Route path="/admin" element={<RequireAuth><RequireAdmin><AdminShell /></RequireAdmin></RequireAuth>}>
-                        <Route index element={<AdminDashboardPage />} />
-                        <Route path="history" element={<AdminHistoryPage />} />
-                        <Route path="libraries" element={<LibraryDashboard />} />
-                        <Route path="dedupe" element={<AdminDedupePage />} />
-                        <Route path="media-trash" element={<AdminMediaTrashPage />} />
-                        <Route path="external-connections/:tab?" element={<AdminExternalConnectionsPage />} />
-                        <Route path="library-updates" element={<LibraryUpdatesRedirect />} />
-                        <Route path="devices" element={<AuthorizedDevicesPage />} />
-                        <Route path="users/:tab?" element={<AdminUserManagementPage />} />
-                        <Route path="users/:profileId/client-settings" element={<AdminProfileClientSettingsPage />} />
-                        <Route path="invitations" element={<InvitationsRedirect />} />
-                        <Route path="sign-in-providers" element={<AdminSignInProvidersPage />} />
-                        <Route path="client-defaults" element={<AdminClientDefaultsPage />} />
-                        <Route path="libraries/:id/manage" element={<ManageLibrary />} />
-                        <Route path="libraries/new" element={<CreateLibrary />} />
-                        <Route path="tasks" element={<TaskDashboard />} />
-                        <Route path="smart-lists" element={<AdminSmartListsPage />} />
-                        <Route path="plugins" element={<AdminPluginsPage />} />
-                        <Route path="settings" element={<AdminSettingsPage />} />
-                        <Route path="discovery" element={<AdminDiscoveryPage />} />
-                        <Route path="for-you" element={<AdminForYouPage />} />
-                        <Route path="release-calendar" element={<AdminReleaseCalendarPage />} />
-                        <Route path="dvr-settings" element={<AdminDvrPage />} />
-                        <Route path="requests" element={<AdminRequestsPage />} />
-                        <Route path="requests/approval" element={<AdminRequestApprovalPage />} />
-                        <Route path="ai-stats" element={<AdminAiStatsPage />} />
-                        <Route path="ai-settings" element={<AdminAiSettingsPage />} />
-                        <Route path="overlays" element={<OverlayEditor />} />
-                        <Route path="live-tv" element={<AdminLiveTvPage />} />
-                        <Route path="internet-radio" element={<AdminInternetRadioPage />} />
-                        <Route path="podcasts" element={<AdminPodcastsPage />} />
-                        <Route path="music-history" element={<AdminMusicHistoryPage />} />
-                        <Route path="appearance" element={<AdminAppearancePage />} />
-                        <Route path="appearance/:themeId" element={<AdminThemeEditorPage />} />
-                        <Route path="client-templates" element={<AdminTemplateSchedulesPage />} />
-                        <Route path="client-templates/:templateId" element={<AdminTemplateEditorPage />} />
-                        <Route path="logs" element={<AdminLogsPage />} />
-                        <Route path="backups" element={<AdminBackupsPage />} />
-                        <Route path="setup" element={<AdminSetupGuidePage />} />
-
+                        {ADMIN_PAGES}
                         <Route path="server/:serverId" element={<ServerContextWrapper />}>
-                            <Route index element={<AdminDashboardPage />} />
-                            <Route path="history" element={<AdminHistoryPage />} />
-                            <Route path="libraries" element={<LibraryDashboard />} />
-                            <Route path="dedupe" element={<AdminDedupePage />} />
-                            <Route path="media-trash" element={<AdminMediaTrashPage />} />
-                            <Route path="external-connections/:tab?" element={<AdminExternalConnectionsPage />} />
-                            <Route path="library-updates" element={<LibraryUpdatesRedirect />} />
-                            <Route path="devices" element={<AuthorizedDevicesPage />} />
-                            <Route path="users/:tab?" element={<AdminUserManagementPage />} />
-                            <Route path="users/:profileId/client-settings" element={<AdminProfileClientSettingsPage />} />
-                            <Route path="invitations" element={<InvitationsRedirect />} />
-                            <Route path="sign-in-providers" element={<AdminSignInProvidersPage />} />
-                            <Route path="client-defaults" element={<AdminClientDefaultsPage />} />
-                            <Route path="libraries/:id/manage" element={<ManageLibrary />} />
-                            <Route path="libraries/new" element={<CreateLibrary />} />
-                            <Route path="tasks" element={<TaskDashboard />} />
-                            <Route path="smart-lists" element={<AdminSmartListsPage />} />
-                            <Route path="plugins" element={<AdminPluginsPage />} />
-                            <Route path="settings" element={<AdminSettingsPage />} />
-                            <Route path="discovery" element={<AdminDiscoveryPage />} />
-                        <Route path="for-you" element={<AdminForYouPage />} />
-                        <Route path="release-calendar" element={<AdminReleaseCalendarPage />} />
-                        <Route path="dvr-settings" element={<AdminDvrPage />} />
-                            <Route path="requests" element={<AdminRequestsPage />} />
-                            <Route path="requests/approval" element={<AdminRequestApprovalPage />} />
-                            <Route path="ai-stats" element={<AdminAiStatsPage />} />
-                            <Route path="ai-settings" element={<AdminAiSettingsPage />} />
-                            <Route path="overlays" element={<OverlayEditor />} />
-                            <Route path="live-tv" element={<AdminLiveTvPage />} />
-                        <Route path="internet-radio" element={<AdminInternetRadioPage />} />
-                        <Route path="podcasts" element={<AdminPodcastsPage />} />
-                        <Route path="music-history" element={<AdminMusicHistoryPage />} />
-                            <Route path="appearance" element={<AdminAppearancePage />} />
-                            <Route path="appearance/:themeId" element={<AdminThemeEditorPage />} />
-                            <Route path="client-templates" element={<AdminTemplateSchedulesPage />} />
-                            <Route path="client-templates/:templateId" element={<AdminTemplateEditorPage />} />
-                            <Route path="logs" element={<AdminLogsPage />} />
-                            <Route path="backups" element={<AdminBackupsPage />} />
-                            <Route path="setup" element={<AdminSetupGuidePage />} />
+                            {ADMIN_PAGES}
                         </Route>
                     </Route>
 

@@ -15,7 +15,7 @@ interface AiSettingsFormProps {
 }
 
 // Every AI setting in one form: where the AI runs, the model for each job, and
-// the limits. AI Settings and the plugin's panel on the Plugins page both show
+// the limits. The AI page and the plugin's panel on the Plugins page both show
 // this, so there is one place to learn and one behaviour.
 export default function AiSettingsForm({ serverId, idPrefix, onSaved }: AiSettingsFormProps) {
     const dialog = useDialog();

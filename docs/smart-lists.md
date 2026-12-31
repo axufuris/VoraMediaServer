@@ -1,6 +1,6 @@
 # Smart lists (home-screen rows)
 
-A smart list is one row on the client home screen. Admins manage them at **Admin → Smart Lists** (`pages/Admin/SmartLists/`); every client draws the rows the server says are active, in `DisplayOrder`, and a profile can still hide or reorder rows for itself on its own device (`HomeLayoutItem`, see `docs/auth-and-devices.md`).
+A smart list is one row on the client home screen. Admins manage them at **Admin → Home Screen Rows** (`pages/Admin/SmartLists/`); every client draws the rows the server says are active, in `DisplayOrder`, and a profile can still hide or reorder rows for itself on its own device (`HomeLayoutItem`, see `docs/auth-and-devices.md`).
 
 ## Sources
 

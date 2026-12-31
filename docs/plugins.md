@@ -49,7 +49,7 @@ When adding a **new** provider interface:
 
 **Request providers** (`IRequestProvider`: Radarr, Sonarr) send a request with `SubmitRequestAsync` and answer `HasTitleAsync` (default `false`), whether the server already tracks a TMDB id: Radarr by `GET api/v3/movie?tmdbId=`, Sonarr by a `series/lookup` match with an `id` above 0. A title already there counts as sent, so a new request for it goes straight to `Processing` with that server assigned, and so does a `Pending` one when `RequestReconcileWorker` runs (two minutes after start-up, then hourly). A submit the server refuses because the title already exists (`MovieExistsValidator`, `SeriesExistsValidator`) also counts as sent.
 
-`Vora.Application/Requests/RequestServerLookupAdapter.cs` implements `IRequestServerLookup` (declared in `Vora.Plugins.Interfaces`). Plugins that need to consume credentials owned by a different aggregate — most prominently the Radarr/Sonarr calendar providers — resolve `IRequestServerLookup` and ask for "calendar servers" by request-provider id (e.g. `radarr_requester`). This is how the calendar plugins share credentials with the Request Servers tab of External Connections (`/admin/external-connections/request-servers`); see the section on the `ProvidesReleaseCalendar` flag in `docs/database.md`.
+`Vora.Application/Requests/RequestServerLookupAdapter.cs` implements `IRequestServerLookup` (declared in `Vora.Plugins.Interfaces`). Plugins that need to consume credentials owned by a different aggregate — most prominently the Radarr/Sonarr calendar providers — resolve `IRequestServerLookup` and ask for "calendar servers" by request-provider id (e.g. `radarr_requester`). This is how the calendar plugins share credentials with the Radarr & Sonarr tab of Requests (`/admin/requests/servers`); see the section on the `ProvidesReleaseCalendar` flag in `docs/database.md`.
 
 ## Seeding plugin settings from environment variables
 
@@ -73,7 +73,7 @@ Plugin settings (API keys, endpoints) come through `IPluginSettingsProvider`. Th
 
 ### Server-wide metadata language
 
-`IPluginSettingsProvider.GetMetadataLanguageAsync()` returns the admin's chosen metadata language (Admin → Settings → Core) as a **TVDB-style ISO 639-2 (3-letter) code** — e.g. `"eng"`, `"kor"`. Any metadata/artwork provider should read it so titles, overviews, and localized artwork come back in the admin's language instead of the item's original language. TVDB endpoints take the 3-letter code verbatim; for APIs that expect ISO 639-1 (2-letter, e.g. TMDB) call `Vora.Plugins.MetadataLanguageCodes.ToIso6391(code)` rather than re-deriving the table — adding a language to the admin dropdown then lights up every provider at once. Prefer skipping the extra translation call when the item is already in the target language (TVDB exposes `originalLanguage`), and always fall back to the original language when no translation exists. Built-in consumers: `TvdbMetadataProvider`, `TmdbMetadataProvider`, `TmdbArtworkProvider`.
+`IPluginSettingsProvider.GetMetadataLanguageAsync()` returns the admin's chosen metadata language (Admin → Settings → General) as a **TVDB-style ISO 639-2 (3-letter) code** — e.g. `"eng"`, `"kor"`. Any metadata/artwork provider should read it so titles, overviews, and localized artwork come back in the admin's language instead of the item's original language. TVDB endpoints take the 3-letter code verbatim; for APIs that expect ISO 639-1 (2-letter, e.g. TMDB) call `Vora.Plugins.MetadataLanguageCodes.ToIso6391(code)` rather than re-deriving the table — adding a language to the admin dropdown then lights up every provider at once. Prefer skipping the extra translation call when the item is already in the target language (TVDB exposes `originalLanguage`), and always fall back to the original language when no translation exists. Built-in consumers: `TvdbMetadataProvider`, `TmdbMetadataProvider`, `TmdbArtworkProvider`.
 
 ### Setting definitions, required fields, and connection tests
 
@@ -85,7 +85,7 @@ A plugin declares its settings by returning `PluginSettingDefinitionDto`s from `
 Two plugin-level flags surface on `PluginVM` and drive admin UX:
 
 - **`RequiresConfiguration`** (computed, not authored) — true when any `Required` definition has an empty `DefaultValue` **and** no saved value yet (`PluginManager.RequiresConfiguration`). The admin list uses it to badge plugins that are installed but not yet usable.
-- **`ExternalConfigurationHint`** (`IVoraPlugin.ExternalConfigurationHint`, default `null`) — a short string for plugins whose credentials live elsewhere, so the settings form shows a pointer instead of empty fields. The Radarr/Sonarr **calendar** providers set this because their credentials come from Request Servers via `IRequestServerLookup` (see the `ProvidesReleaseCalendar` note in `docs/database.md`); they return no setting definitions of their own.
+- **`ExternalConfigurationHint`** (`IVoraPlugin.ExternalConfigurationHint`, default `null`) — a short string for plugins whose credentials live elsewhere, so the settings form shows a pointer instead of empty fields. The Radarr/Sonarr **calendar** providers set this because their credentials come from the Radarr and Sonarr servers under Requests via `IRequestServerLookup` (see the `ProvidesReleaseCalendar` note in `docs/database.md`); they return no setting definitions of their own.
 
 **Connection test.** A plugin that can verify its credentials implements `IPluginConnectionTest.TestConnectionAsync(settings, ct)` and returns `PluginConnectionTestResult.Ok(msg)` / `.Fail(msg)` (exceptions are caught and reported as a failure, 15s timeout). `PluginManager` sets `SupportsConnectionTest = plugin is IPluginConnectionTest`; when true, the admin form renders a **Test connection** button that POSTs the current (unsaved) field values to `POST /api/settings/plugins/{pluginId}/test` (AdminOnly) and shows the ✓/✕ message inline. Test against a cheap, auth-only upstream endpoint — the built-in providers (TMDB, TVDB, OMDb, Fanart, MDbList, Last.fm, Genius, SerpApi) each probe a lightweight authenticated call.
 
@@ -99,16 +99,16 @@ Each plugin category has a canonical home:
 | --- | --- |
 | `Discovery`, `Theater` | Discover (`/admin/discovery`) |
 | `Recommendation` | For You (`/admin/for-you`) |
-| `Calendar` | Release Calendar (`/admin/release-calendar`) |
+| `Calendar` | Discover → Release Calendar (`/admin/discovery/calendar`) |
 | `PodcastDiscovery` | Podcasts (`/admin/podcasts`) |
 | `Artwork`, `Metadata`, `Ratings`, `FolderWatcher`, `LocalScanner`, `Chronology` | Libraries (TBD) |
 | `CollectionSync` | Collections (TBD) |
 | `OverlayEngine` | Poster Overlays (TBD) |
-| `Request` | Request Queue (TBD) |
-| `MediaWebhook` | External Connections → Webhooks (`/admin/external-connections/webhooks`) |
+| `Request` | Requests → Radarr & Sonarr (`/admin/requests/servers`) |
+| `MediaWebhook` | Webhooks & API Keys → Incoming Webhooks (`/admin/external-connections`) |
 | `Lyrics`, `ListeningData`, `MusicMetadata` | Music (TBD) |
 
-Categories marked TBD don't have a dedicated admin page yet, so their plugin settings are still reachable via the System Settings → Plugins sub-sidebar. That sub-sidebar filters out the homed categories automatically — when every category has a home, the section disappears entirely.
+Categories marked TBD don't have a dedicated admin page yet, so their plugin settings are still reachable via the Plugins page.
 
 The **Plugin Management** page at `/admin/plugins` is a separate concern: it lists every installed plugin and lets admins upload, enable, disable, and uninstall whole plugin packages. It does not host per-plugin settings.
 

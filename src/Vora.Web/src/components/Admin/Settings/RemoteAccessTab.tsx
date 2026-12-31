@@ -93,7 +93,12 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
         }
     };
 
-    if (!serverSettings || !remoteStatus || !applied) return <div className="vora-skeleton h-32 mt-6" />;
+    if (!serverSettings || !remoteStatus || !applied) return (
+        <div role="status">
+            <p className="mb-4 text-sm text-[var(--vora-text-secondary)]">Checking how this server is reached. This can take a few seconds.</p>
+            <div className="vora-skeleton h-32" />
+        </div>
+    );
 
     const summary = summarizeRemoteAccess(applied, homeAddressBeside(applied.externalUrl, window.location.origin));
     const statusTone = summary.tone;
@@ -178,13 +183,13 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                     />
                 </div>
                 <FieldHint>
-                    Vora attempts to automatically map the port via UPnP. If your router requires manual port forwarding, check the box above and configure your router to forward traffic to the private IP and port shown.
+                    Vora asks your router to open the port by itself (UPnP). If your router can't do that, tick the box above and forward the port in your router to the private IP and port shown.
                 </FieldHint>
                 </>
                 )}
 
                 <div className="mt-6 pt-6 border-t border-[var(--vora-border-subtle)]">
-                    <FieldLabel>External URL (reverse proxy / tunnel)</FieldLabel>
+                    <FieldLabel>Public address (optional)</FieldLabel>
                     <TextField
                         type="text"
                         value={remoteStatus.externalUrl ?? ''}
@@ -193,7 +198,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                         className="max-w-md"
                     />
                     <FieldHint>
-                        If you reach Vora through a reverse proxy, tunnel, or custom domain, enter its public address here. Vora will verify that URL is reachable and skip UPnP — you don't need port forwarding.
+                        If you have a domain name, a reverse proxy or a tunnel, enter the address people open. Vora checks that it works, and you do not need to forward a port. Links in emails and sign-in with other services use this address too.
                     </FieldHint>
                     <FieldHint>
                         Tailscale: enter your Funnel address (https://your-server.your-tailnet.ts.net) for people outside your tailnet, or the Serve address if everyone uses the Tailscale app. Vora often can't test a Tailscale address from inside its container, so check it on a phone instead.
@@ -202,7 +207,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
             </section>
 
             <section className="vora-card p-6">
-                <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Bandwidth Restrictions</h3>
+                <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Limits on speed</h3>
                 <div className="space-y-5">
                     <div>
                         <FieldLabel info="The upload speed of your home internet, which a speed test shows. Vora uses it to keep streams outside your home from asking for more than your line can send. A fixed limit below is used instead when you set one.">Internet Upload Speed (Mbps)</FieldLabel>

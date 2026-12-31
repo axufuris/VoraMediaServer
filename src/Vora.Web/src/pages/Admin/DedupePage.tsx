@@ -17,9 +17,14 @@ import Button from '../../components/Client/Primitives/Button';
 import Chip from '../../components/Client/Primitives/Chip';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 import CheckboxRow from '../../components/Admin/Primitives/CheckboxRow';
-import Tabs from '../../components/Client/Primitives/Tabs';
 
 type TabId = 'duplicates' | 'rules' | 'ignored';
+
+const DEDUPE_TABS: { key: TabId; label: string }[] = [
+    { key: 'duplicates', label: 'Duplicates' },
+    { key: 'rules', label: 'Rules' },
+    { key: 'ignored', label: 'Ignored' },
+];
 
 function formatBytes(bytes: number) {
     if (bytes === 0) return '0 B';
@@ -57,13 +62,10 @@ export default function DedupePage() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="Media Deduplication"
-                description="Identify and remove duplicate files, tune the rules used to detect them, and review groups you've chosen to ignore."
+                title="Duplicates"
+                description="Titles with more than one file, so you can keep the best one and free up space."
+                tabs={{ title: 'Duplicates', tabs: DEDUPE_TABS, active: activeTab, onChange: key => setActiveTab(DEDUPE_TABS.find(tab => tab.key === key)?.key ?? 'duplicates') }}
             />
-
-            <div className="px-8 max-md:px-4 pt-2 max-w-7xl mx-auto">
-                <Tabs<TabId> tabs={[{ key: 'duplicates', label: 'Duplicates' }, { key: 'rules', label: 'Rules' }, { key: 'ignored', label: 'Ignored' }]} active={activeTab} onChange={setActiveTab} />
-            </div>
 
             <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-6">
                 {activeTab === 'duplicates' && <DuplicatesTab dialog={dialog} serverId={serverId} />}
@@ -148,7 +150,7 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
         if (!ok) return;
         try {
             await libraryAdminService.mergeDuplicateShows(serverId);
-            await dialog.alert({ title: 'Merge queued', message: 'Merging duplicate TV shows — watch progress under Background Tasks.' });
+            await dialog.alert({ title: 'Merge queued', message: 'Merging duplicate TV shows — follow it under Tasks & Logs.' });
         } catch {
             await dialog.alert({ title: 'Failed', message: 'Could not queue the duplicate-show merge.', tone: 'danger' });
         }

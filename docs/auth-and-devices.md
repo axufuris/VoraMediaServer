@@ -100,7 +100,8 @@ These are the canonical keys. Don't invent new ones in a vacuum.
 | `sidebar_collapsed` | `"true"` while the client sidebar is folded to its icons (tablet width and up); anything else, or nothing, shows it in full. Device-local. | `MainLayout` (`layouts/parts/useSidebarCollapsed.ts`) |
 | `sidebar_pinned` | `"true"` while the client sidebar is pinned: in an installed app or Vora Desktop it stays as the viewer set it instead of folding away on its own (`docs/phone-layout.md`). Anything else, or nothing, lets it fold. A browser tab never folds itself and ignores it. Device-local. | `MainLayout` (`layouts/parts/useSidebarPinned.ts`) |
 | `trailer_muted` | `"true"` while the viewer has muted the backdrop trailer: every later trailer on this browser starts muted until they unmute one; removed on unmute. Device-local, not per profile, never sent to the server. | `BackdropTrailer` (`useBackdropTrailer`) |
-| `admin_devices_grouped` | `"true"` when the admin Authorized Devices page groups devices under the account that used each last, `"false"` for the flat list. Nothing saved is the flat list. Device-local. | `AuthorizedDevicesPage` |
+| `admin_nav_open_groups` | The groups an admin has open in the admin menu, a JSON array of their names. Nothing saved, or an unreadable value, opens Overview only; the open page's group is always open until it is closed. Device-local. | `SidebarV2` (`components/Admin/Shell/useOpenNavGroups.ts`) |
+| `admin_devices_grouped` | `"true"` when the admin Devices page groups devices under the account that used each last, `"false"` for the flat list. Nothing saved is the flat list. Device-local. | `AuthorizedDevicesPage` |
 | `desktop_mpv_notice_dismissed` | `"true"` once a Vora Desktop user on Linux dismissed the notice that mpv is missing and videos play in the built-in player. Device-local. | `MainLayout` (`components/Desktop/MpvMissingBanner.tsx`) |
 | `Vora_servers_vault`, `Vora_active_server_id` | The connected servers (a JSON array, see Multi-server clients) and the active one's id. | `serverVault` (`utils/serverVault.ts`) |
 
@@ -176,7 +177,7 @@ Every authenticated request goes through `Vora.Api/Middleware/DeviceTrackingMidd
 
 `DeviceEndpoints.UpdateCapabilitiesAsync` (`PUT /api/devices/capabilities`) reads the same `X-Vora-Device-Id` header to attach codec/container/audio-channel capabilities to the device row, and names a row it has to create from the same companion headers (`ReadDeviceIdentity` in `Extensions/DeviceHeaderExtensions.cs`, which the middleware uses too; the `DeviceIdentity.Unknown…` names when one is missing). `StreamingEndpoints` start-session does the same. **Header naming is universal: `X-Vora-Device-Id`.** Older code may reference `X-Device-Id`; treat any sighting as a bug and fix it.
 
-### The Authorized Devices page and nicknames
+### The Devices page and nicknames
 
 `GET /api/admin/devices` (admin only, `ClientDeviceVM`) lists every device; `PUT /api/admin/devices/{id}/block` and `/unblock`, and `DELETE`, act on one. `PUT /api/admin/devices/{id}/nickname` (`{ "nickname": "…" }`, 204, 404 for a device that is not there) gives an admin's own name for a device, the way a person names a speaker. `DeviceNickname.Normalize` trims it, turns runs of white space into one space, and refuses control characters and anything over 64 characters (400); an empty or missing nickname takes it off. It is stored in `ClientDevices.Nickname`. Neither device tracking nor a capability report writes it, so it stays when the client renames itself, and only the admin endpoints carry it: a device's own app never sees it. The Client settings Devices tab shows it too (`ProfileDeviceVM.nickname`, `docs/client-settings.md`).
 

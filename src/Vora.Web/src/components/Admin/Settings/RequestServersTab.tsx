@@ -174,9 +174,9 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
     if (!editingRequestServer) {
         return (
             <div className="pt-2">
-                <div className="flex items-end justify-between mb-4">
+                <div className="flex items-end justify-between gap-4 mb-4 max-md:flex-col max-md:items-start">
                     <p className="text-sm text-[var(--vora-text-muted)]">
-                        Connect Radarr or Sonarr to process user watchlist requests automatically. Either can also feed the Release Calendar with its upcoming releases.
+                        Approved requests go to these servers to be downloaded. They can also give the Release Calendar its dates.
                     </p>
                     <Button type="button" onClick={handleAddRequestServer} variant="primary">
                         Add server
@@ -186,7 +186,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                 {requestServers.length === 0 ? (
                     <div className="vora-card">
                         <EmptyState
-                            title="No request servers configured"
+                            title="No servers yet"
                             description='Click "Add server" above to connect Radarr or Sonarr.'
                         />
                     </div>

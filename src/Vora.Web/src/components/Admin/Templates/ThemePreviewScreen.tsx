@@ -3,7 +3,6 @@ import PhoneNavDrawer from '../../Layout/PhoneNavDrawer';
 import Button from '../../Client/Primitives/Button';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
 import IconButton from '../../Client/Primitives/IconButton';
-import { TabStrip } from '../../Client/Primitives/Tabs';
 import CheckboxRow from '../Primitives/CheckboxRow';
 import FieldLabel from '../Primitives/FieldLabel';
 import HealthBadge from '../Primitives/HealthBadge';
@@ -12,34 +11,33 @@ import PageHeader from '../Primitives/PageHeader';
 import Segmented from '../Primitives/Segmented';
 import StatCard from '../Primitives/StatCard';
 import SwitchRow from '../Primitives/SwitchRow';
-import { ADMIN_NAV, Icons } from '../Shell/adminNavData';
+import { ADMIN_NAV, Icons, NAV_SECTIONS, type NavSection } from '../Shell/adminNavData';
+import NavGroup from '../Shell/NavGroup';
+import { TAB_PAGES } from '../Shell/adminTabPages';
 
 export type ThemePreviewPage = 'dashboard' | 'settings' | 'dialogs';
 
 const OPEN_PAGE: Record<ThemePreviewPage, string> = { dashboard: '/admin', settings: '/admin/settings', dialogs: '/admin/users' };
-const SHOWN_ENTRIES = ADMIN_NAV.slice(0, 13);
-const SECTIONS = [...new Set(SHOWN_ENTRIES.map(entry => entry.section))];
 
 function PreviewMenu({ page }: { page: ThemePreviewPage }) {
+    const [open, setOpen] = useState<NavSection[]>(['Overview', 'People', 'Server']);
+    const toggle = (section: NavSection) => setOpen(current => current.includes(section) ? current.filter(name => name !== section) : [...current, section]);
     return (
         <aside className="vora-nav-frame flex w-[var(--vora-shell-sidebar-w)] shrink-0 flex-col">
-            <div className="flex-1 space-y-6 overflow-y-auto px-3 py-4" style={{ scrollbarWidth: 'none' }}>
-                {SECTIONS.map(section => (
-                    <div key={section}>
-                        <h3 className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{section}</h3>
-                        <div className="space-y-0.5">
-                            {SHOWN_ENTRIES.filter(entry => entry.section === section).map(entry => {
-                                const isOpen = entry.pathTemplate === OPEN_PAGE[page];
-                                return (
-                                    <a key={entry.pathTemplate} aria-current={isOpen ? 'page' : undefined} className="vora-nav-item">
-                                        {isOpen && <span className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-[var(--vora-accent-500)]" />}
-                                        <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">{Icons[entry.icon]}</svg>
-                                        <span className="flex-1 truncate">{entry.label}</span>
-                                    </a>
-                                );
-                            })}
-                        </div>
-                    </div>
+            <div className="flex-1 space-y-2 overflow-y-auto px-3 py-4" style={{ scrollbarWidth: 'none' }}>
+                {NAV_SECTIONS.map(section => (
+                    <NavGroup key={section} title={section} open={open.includes(section)} onToggle={() => toggle(section)}>
+                        {ADMIN_NAV.filter(entry => entry.section === section).map(entry => {
+                            const isOpen = entry.pathTemplate === OPEN_PAGE[page];
+                            return (
+                                <a key={entry.pathTemplate} aria-current={isOpen ? 'page' : undefined} className="vora-nav-item">
+                                    {isOpen && <span className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-[var(--vora-accent-500)]" />}
+                                    <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">{Icons[entry.icon]}</svg>
+                                    <span className="flex-1 truncate">{entry.label}</span>
+                                </a>
+                            );
+                        })}
+                    </NavGroup>
                 ))}
             </div>
         </aside>
@@ -82,19 +80,16 @@ function DashboardPage() {
     );
 }
 
-const SETTINGS_TABS = [{ key: 'core', label: 'Core' }, { key: 'streaming', label: 'Streaming' }, { key: 'storage', label: 'Storage' }];
 const QUALITY = [{ value: 'auto', label: 'Automatic' }, { value: 'high', label: 'High' }, { value: 'low', label: 'Low' }];
 
 function SettingsPage() {
-    const [tab, setTab] = useState('core');
+    const [tab, setTab] = useState('general');
     const [quality, setQuality] = useState('auto');
     const [isOn, setIsOn] = useState(true);
     const [isChecked, setIsChecked] = useState(true);
     return (
         <>
-            <PageHeader title="System Settings" description="How this server works." actions={<Button variant="primary">Save changes</Button>}>
-                <TabStrip tabs={SETTINGS_TABS} active={tab} onChange={setTab} />
-            </PageHeader>
+            <PageHeader title="Settings" description="How this server works." actions={<Button variant="primary">Save changes</Button>} tabs={{ title: 'Settings', tabs: TAB_PAGES.settings.tabs, active: tab, onChange: setTab }} />
             <div className="grid grid-cols-2 gap-6 px-8 pt-6 max-md:grid-cols-1 max-md:px-4">
                 <div className="vora-card space-y-5 p-5">
                     <div>

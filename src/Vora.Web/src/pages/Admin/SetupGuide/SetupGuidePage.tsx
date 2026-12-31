@@ -194,7 +194,7 @@ export default function SetupGuidePage() {
         }
         const confirmed = await dialog.confirm({
             title: 'Skip the setup guide?',
-            message: "It won't open by itself again. Anything you've already saved stays saved, and you can run the guide any time from System Settings.",
+            message: "It won't open by itself again. Anything you've already saved stays saved, and you can run the guide any time from Settings.",
             confirmText: 'Skip setup',
         });
         if (!confirmed) return;

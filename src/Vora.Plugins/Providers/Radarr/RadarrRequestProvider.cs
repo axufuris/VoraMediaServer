@@ -19,7 +19,7 @@ public class RadarrRequestProvider : IRequestProvider
     public string Description => "Sends movie requests directly to Radarr.";
     public bool IsSystemPlugin => true;
     public string Type => "Request";
-    public string ExternalConfigurationHint => "Add your Radarr connection under External Connections → Request Servers. This plugin only enables the integration.";
+    public string ExternalConfigurationHint => "Add your Radarr connection under Requests → Radarr & Sonarr. This plugin only enables the integration.";
 
     public string[] SupportedMediaTypes => new[] { "Movie" };
 

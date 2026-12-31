@@ -159,7 +159,7 @@ Recommendations weight each row by how much was heard rather than counting it as
 
 ## Admin music history
 
-`/api/admin/music/history` and `/api/admin/music/summary` (server-admin only). Backend queries `TrackPlayHistory` joined with profiles, tracks, albums, artists. Frontend at `/admin/music-history` — summary cards + top-tracks/top-artists/plays-per-profile panels + filterable paginated table.
+`/api/admin/music/history` and `/api/admin/music/summary` (server-admin only). Backend queries `TrackPlayHistory` joined with profiles, tracks, albums, artists. Frontend at `/admin/history/music` — summary cards + top-tracks/top-artists/plays-per-profile panels + filterable paginated table.
 
 ## Audio playback pipeline
 

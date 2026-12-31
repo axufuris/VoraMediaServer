@@ -107,9 +107,9 @@ function CompletionIcon({ percent }: { percent: number }) {
 }
 
 const STREAM_KINDS = [
-    { value: 'directPlay', label: 'Direct Play' },
-    { value: 'directStream', label: 'Direct Stream' },
-    { value: 'transcode', label: 'Transcode' },
+    { value: 'directPlay', label: 'As it is' },
+    { value: 'directStream', label: 'Repackaged' },
+    { value: 'transcode', label: 'Converted' },
 ] as const;
 
 export default function HistoryPage() {
@@ -327,7 +327,7 @@ export default function HistoryPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Watch History"
-                description="Every playback session, with transcoding decisions and quality details."
+                description="Everything that was played, by whom, and how. Press + to see sittings that were grouped together."
                 actions={
                     <Button type="button" onClick={() => setRefreshTrigger(prev => prev + 1)}>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
@@ -336,7 +336,7 @@ export default function HistoryPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 space-y-4">
+            <div className="p-8 max-md:p-4 max-w-[1600px] mx-auto space-y-4">
                 <div className="vora-card p-4 flex flex-wrap items-center gap-3">
                     <SelectField
                         aria-label="Profile"
@@ -366,7 +366,7 @@ export default function HistoryPage() {
                         options={STREAM_KINDS}
                     />
 
-                    <div className="ml-auto flex items-center gap-2">
+                    <div className="flex items-center gap-2 max-md:w-full">
                         <TextField
                             type="text"
                             value={search}
@@ -394,25 +394,20 @@ export default function HistoryPage() {
                         <table className="w-full text-left text-sm whitespace-nowrap">
                             <thead className="bg-[var(--vora-bg-sunken)] border-b border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] text-[11px] uppercase tracking-wider">
                                 <tr>
-                                    <th className="px-4 py-3 font-semibold w-40">Date & Time</th>
-                                    <th className="px-4 py-3 font-semibold">Profile</th>
-                                    <th className="px-4 py-3 font-semibold">IP</th>
-                                    <th className="px-4 py-3 font-semibold">Platform</th>
-                                    <th className="px-4 py-3 font-semibold">Product</th>
-                                    <th className="px-4 py-3 font-semibold">Player</th>
-                                    <th className="px-4 py-3 font-semibold w-1/5">Title</th>
-                                    <th className="px-4 py-3 font-semibold">Stream</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Paused</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Stopped</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Duration</th>
-                                    <th className="px-4 py-3 font-semibold text-center">Status</th>
+                                    <th className="px-4 py-3 font-semibold">When</th>
+                                    <th className="px-4 py-3 font-semibold">Who</th>
+                                    <th className="w-1/3 px-4 py-3 font-semibold">Title</th>
+                                    <th className="px-4 py-3 font-semibold">Device</th>
+                                    <th className="px-4 py-3 font-semibold">How it played</th>
+                                    <th className="px-4 py-3 text-right font-semibold">Watched</th>
+                                    <th className="px-4 py-3 text-center font-semibold">Finished</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--vora-border-subtle)]">
                                 {loading ? (
-                                    <tr><td colSpan={12} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">Loading history…</td></tr>
+                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">Loading history…</td></tr>
                                 ) : data.length === 0 ? (
-                                    <tr><td colSpan={12} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">No matching history found.</td></tr>
+                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">No matching history found.</td></tr>
                                 ) : (
                                     data.map(row => (
                                         <Fragment key={row.id}>
@@ -430,20 +425,13 @@ export default function HistoryPage() {
                                                         ) : <span className="w-4 inline-block" />}
                                                         <div className="flex flex-col">
                                                             <span className="text-[var(--vora-text-primary)] tabular-nums">{formatLocalDate(row.date)}</span>
-                                                            <span className="text-[var(--vora-text-muted)] text-[11px] tabular-nums">{formatLocalTime(row.startedAt)}</span>
+                                                            <span className="text-[var(--vora-text-muted)] text-[11px] tabular-nums">{formatLocalTime(row.startedAt)} – {formatLocalTime(row.stoppedAt)}</span>
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-2.5"><ProfileName row={row} primary /></td>
-                                                <td className="px-4 py-2.5"><NetworkCell ipAddress={row.ipAddress} location={row.location} /></td>
-                                                <td className="px-4 py-2.5 text-[var(--vora-text-secondary)]">{row.platform}</td>
-                                                <td className="px-4 py-2.5 text-[var(--vora-text-secondary)]">{row.product}</td>
                                                 <td className="px-4 py-2.5">
-                                                    <div className="flex flex-col">
-                                                        <span className="text-[var(--vora-text-secondary)]">{row.player}</span>
-                                                        <span className="text-[var(--vora-text-muted)] text-[10px] tabular-nums">{(row.bandwidthKbps / 1000).toFixed(1)} Mbps</span>
-                                                        <HistoryQualityCell row={row} />
-                                                    </div>
+                                                    <ProfileName row={row} primary={true} />
+                                                    <NetworkCell ipAddress={row.ipAddress} location={row.location} />
                                                 </td>
                                                 <td className="px-4 py-2.5 font-medium">
                                                     {row.showTitle ? (
@@ -458,11 +446,20 @@ export default function HistoryPage() {
                                                     )}
                                                 </td>
                                                 <td className="px-4 py-2.5">
+                                                    <div className="flex max-w-[14rem] flex-col">
+                                                        <span className="truncate text-[var(--vora-text-secondary)]" title={row.player}>{row.player}</span>
+                                                        <span className="truncate text-[11px] text-[var(--vora-text-muted)]">{[row.product, row.platform].filter(part => part && part !== row.player).join(' · ')}</span>
+                                                        <span className="text-[11px] tabular-nums text-[var(--vora-text-muted)]">{(row.bandwidthKbps / 1000).toFixed(1)} Mbps</span>
+                                                        <HistoryQualityCell row={row} />
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-2.5">
                                                     {renderStreamDetails(row)}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right text-[var(--vora-text-secondary)] tabular-nums">{row.pausedMinutes}m</td>
-                                                <td className="px-4 py-2.5 text-right text-[var(--vora-text-secondary)] tabular-nums">{formatLocalTime(row.stoppedAt)}</td>
-                                                <td className="px-4 py-2.5 text-right text-[var(--vora-text-secondary)] tabular-nums">{row.durationMinutes}m</td>
+                                                <td className="px-4 py-2.5 text-right tabular-nums text-[var(--vora-text-secondary)]">
+                                                    {row.durationMinutes}m
+                                                    {row.pausedMinutes > 0 && <span className="block text-[11px] text-[var(--vora-text-muted)]">{row.pausedMinutes}m paused</span>}
+                                                </td>
                                                 <td className="px-4 py-2.5"><CompletionIcon percent={row.percentComplete} /></td>
                                             </tr>
 
@@ -471,27 +468,29 @@ export default function HistoryPage() {
                                                     <td className="px-4 py-2 pl-10">
                                                         <div className="flex flex-col">
                                                             <span className="text-[var(--vora-text-secondary)] tabular-nums">{formatLocalDate(sub.date)}</span>
-                                                            <span className="text-[var(--vora-text-muted)] text-[11px] tabular-nums">{formatLocalTime(sub.startedAt)}</span>
+                                                            <span className="text-[var(--vora-text-muted)] text-[11px] tabular-nums">{formatLocalTime(sub.startedAt)} – {formatLocalTime(sub.stoppedAt)}</span>
                                                         </div>
                                                     </td>
-                                                    <td className="px-4 py-2"><ProfileName row={sub} primary={false} /></td>
-                                                    <td className="px-4 py-2"><NetworkCell ipAddress={sub.ipAddress} location={sub.location} muted /></td>
-                                                    <td className="px-4 py-2 text-[var(--vora-text-secondary)]">{sub.platform}</td>
-                                                    <td className="px-4 py-2 text-[var(--vora-text-muted)]">{sub.product}</td>
                                                     <td className="px-4 py-2">
-                                                        <div className="flex flex-col">
-                                                            <span className="text-[var(--vora-text-secondary)]">{sub.player}</span>
-                                                            <span className="text-[var(--vora-text-muted)] text-[10px] tabular-nums">{(sub.bandwidthKbps / 1000).toFixed(1)} Mbps</span>
-                                                            <HistoryQualityCell row={sub} />
-                                                        </div>
+                                                        <ProfileName row={sub} primary={false} />
+                                                        <NetworkCell ipAddress={sub.ipAddress} location={sub.location} muted />
                                                     </td>
                                                     <td className="px-4 py-2 text-[var(--vora-text-secondary)]">
                                                         <span className="truncate max-w-[220px] inline-block align-bottom" title={sub.title}>{sub.title}</span>
                                                     </td>
+                                                    <td className="px-4 py-2">
+                                                        <div className="flex max-w-[14rem] flex-col">
+                                                            <span className="truncate text-[var(--vora-text-secondary)]" title={sub.player}>{sub.player}</span>
+                                                            <span className="truncate text-[11px] text-[var(--vora-text-muted)]">{[sub.product, sub.platform].filter(part => part && part !== sub.player).join(' · ')}</span>
+                                                            <span className="text-[11px] tabular-nums text-[var(--vora-text-muted)]">{(sub.bandwidthKbps / 1000).toFixed(1)} Mbps</span>
+                                                            <HistoryQualityCell row={sub} />
+                                                        </div>
+                                                    </td>
                                                     <td className="px-4 py-2">{renderStreamDetails(sub)}</td>
-                                                    <td className="px-4 py-2 text-right text-[var(--vora-text-muted)] tabular-nums">{sub.pausedMinutes}m</td>
-                                                    <td className="px-4 py-2 text-right text-[var(--vora-text-muted)] tabular-nums">{formatLocalTime(sub.stoppedAt)}</td>
-                                                    <td className="px-4 py-2 text-right text-[var(--vora-text-muted)] tabular-nums">{sub.durationMinutes}m</td>
+                                                    <td className="px-4 py-2 text-right tabular-nums text-[var(--vora-text-muted)]">
+                                                        {sub.durationMinutes}m
+                                                        {sub.pausedMinutes > 0 && <span className="block text-[11px] text-[var(--vora-text-muted)]">{sub.pausedMinutes}m paused</span>}
+                                                    </td>
                                                     <td className="px-4 py-2"><CompletionIcon percent={sub.percentComplete} /></td>
                                                 </tr>
                                             ))}

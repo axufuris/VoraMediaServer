@@ -229,7 +229,7 @@ changed by any pass.**
 
 The AI providers share one model setting — `collections_model` on the
 `openai_recommendations` plugin (`OpenAiRecommendationProvider`), set under
-**AI Settings**. On OpenAI its form default is **`gpt-5`**, with
+**AI**. On OpenAI its form default is **`gpt-5`**, with
 `gpt-5-mini`/`gpt-5-nano` and the older `gpt-4o`/`gpt-4.1` families as
 alternatives; any model the server lists can be chosen. An empty value is
 **`gpt-5` on OpenAI** (whether or not the form was ever saved) and the

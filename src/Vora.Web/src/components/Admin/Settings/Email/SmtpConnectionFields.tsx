@@ -15,7 +15,7 @@ interface SmtpConnectionFieldsProps {
     onTlsMode: (mode: TlsMode) => void;
     password: SmtpPasswordDraft;
     onPassword: (patch: Partial<SmtpPasswordDraft>) => void;
-    publicUrlHint?: ReactNode;
+    publicUrl?: string | null;
 }
 
 const SECURITY_OPTIONS: { value: TlsMode; label: string }[] = [
@@ -28,7 +28,7 @@ function FieldHint({ children }: { children: ReactNode }) {
     return <p className="mt-2 text-xs text-[var(--vora-text-muted)]">{children}</p>;
 }
 
-export default function SmtpConnectionFields({ idPrefix, settings, onChange, tlsMode, onTlsMode, password, onPassword, publicUrlHint }: SmtpConnectionFieldsProps) {
+export default function SmtpConnectionFields({ idPrefix, settings, onChange, tlsMode, onTlsMode, password, onPassword, publicUrl }: SmtpConnectionFieldsProps) {
     const id = (name: string) => `${idPrefix}-${name}`;
     const passwordIsSet = settings.smtpPasswordIsSet;
 
@@ -94,7 +94,7 @@ export default function SmtpConnectionFields({ idPrefix, settings, onChange, tls
                             )}
                         </div>
                     )}
-                    <FieldHint>Encrypted at rest using the server's data-protection keys.</FieldHint>
+                    <FieldHint>Kept encrypted on this server.</FieldHint>
                 </div>
             </div>
 
@@ -110,9 +110,9 @@ export default function SmtpConnectionFields({ idPrefix, settings, onChange, tls
             </div>
 
             <div>
-                <FieldLabel htmlFor={id('public-url')}>Public base URL</FieldLabel>
-                <TextField id={id('public-url')} type="url" value={settings.emailPublicBaseUrl ?? ''} onChange={e => onChange({ emailPublicBaseUrl: e.target.value || null })} placeholder="https://vora.example.com" />
-                <FieldHint>{publicUrlHint ?? 'Used to build the links in emails, such as password resets and invitations. Leave blank to use the address the request came from.'}</FieldHint>
+                <FieldLabel htmlFor={id('public-url')}>Another address for links in emails (optional)</FieldLabel>
+                <TextField id={id('public-url')} type="url" value={settings.emailPublicBaseUrl ?? ''} onChange={e => onChange({ emailPublicBaseUrl: e.target.value || null })} placeholder={publicUrl ?? 'https://vora.example.com'} />
+                <FieldHint>{publicUrl ? `Links such as password resets and invitations open ${publicUrl}, from Remote Access. Fill this in only to use another address.` : 'Links such as password resets and invitations open the public address set under Remote Access. Fill this in only to use another address.'}</FieldHint>
             </div>
         </div>
     );

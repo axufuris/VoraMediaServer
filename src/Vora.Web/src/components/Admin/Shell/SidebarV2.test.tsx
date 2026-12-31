@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SidebarV2 from './SidebarV2';
 
@@ -9,116 +9,90 @@ vi.mock('../../../hooks/usePendingRequestCount', () => ({ usePendingRequestCount
 vi.mock('../../../api/System/pluginAdminService', () => ({ pluginAdminService: { getPlugins: () => Promise.resolve([]) } }));
 vi.mock('./ServerVersionBadge', () => ({ default: () => null }));
 
-const renderSidebar = () => render(<MemoryRouter><SidebarV2 /></MemoryRouter>);
+const renderAt = (path = '/admin') => render(
+    <MemoryRouter initialEntries={[path]}>
+        <Routes>
+            <Route path="/admin/server/:serverId/*" element={<SidebarV2 />} />
+            <Route path="/admin/*" element={<SidebarV2 />} />
+        </Routes>
+    </MemoryRouter>
+);
+
+const group = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
 describe('the admin sidebar', () => {
-    beforeEach(() => { pending.value = 0; });
+    beforeEach(() => {
+        pending.value = 0;
+        localStorage.clear();
+    });
 
-    it('puts a red count on Request Queue while requests are waiting', async () => {
+    it('opens Overview and the group of the page you are on', () => {
+        renderAt('/admin/plugins');
+
+        expect(group('Overview')).toHaveAttribute('aria-expanded', 'true');
+        expect(group('Server')).toHaveAttribute('aria-expanded', 'true');
+        expect(group('Media')).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByRole('link', { name: 'Libraries' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('opens and closes a group, and remembers it', () => {
+        const { unmount } = renderAt();
+
+        fireEvent.click(group('Media'));
+        fireEvent.click(group('Overview'));
+
+        expect(screen.getByRole('link', { name: 'Libraries' })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+        unmount();
+
+        renderAt('/admin/plugins');
+
+        expect(group('Media')).toHaveAttribute('aria-expanded', 'true');
+        expect(group('Overview')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it.each(['not json', '{"a":1}', '5'])('starts over from an unreadable choice, %s', saved => {
+        localStorage.setItem('admin_nav_open_groups', saved);
+
+        renderAt('/admin/plugins');
+
+        expect(group('Overview')).toHaveAttribute('aria-expanded', 'true');
+        expect(group('People')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('keeps the page highlighted on every one of its tabs, and under a server', () => {
+        renderAt('/admin/server/s1/external-connections/api-keys');
+
+        const link = screen.getByRole('link', { name: 'Webhooks & API Keys' });
+        expect(link).toHaveAttribute('aria-current', 'page');
+        expect(link).toHaveAttribute('href', '/admin/server/s1/external-connections');
+    });
+
+    it('puts a red count on Requests while requests are waiting, and on nothing else', () => {
         pending.value = 9;
-        renderSidebar();
+        renderAt();
 
-        const link = await screen.findByRole('link', { name: /Request Queue/ });
+        const badge = within(screen.getByRole('link', { name: /Requests/ })).getByLabelText('9 pending');
 
-        const badge = within(link).getByLabelText('9 pending');
         expect(badge).toHaveTextContent('9');
         expect(badge.className).toContain('--vora-danger-500');
-    });
-
-    it('draws nothing beside Request Queue when none is waiting', async () => {
-        renderSidebar();
-
-        const link = await screen.findByRole('link', { name: /Request Queue/ });
-
-        expect(within(link).queryByLabelText(/pending/)).not.toBeInTheDocument();
-    });
-
-    it('caps a long count at 99+', async () => {
-        pending.value = 150;
-        renderSidebar();
-
-        const link = await screen.findByRole('link', { name: /Request Queue/ });
-
-        expect(within(link).getByLabelText('150 pending')).toHaveTextContent('99+');
-    });
-
-    it('lists External Connections under Server, after Plugins', async () => {
-        renderSidebar();
-
-        const heading = await screen.findByRole('heading', { name: 'Server' });
-        const section = within(heading.parentElement as HTMLElement);
-        const link = section.getByRole('link', { name: /External Connections/ });
-
-        expect(link).toHaveAttribute('href', '/admin/external-connections');
-        const labels = section.getAllByRole('link').map(l => l.textContent ?? '');
-        const plugins = labels.findIndex(text => /Plugins/.test(text));
-        expect(labels[plugins + 1]).toMatch(/External Connections/);
-    });
-
-    it('has no Library Updates entry any more', async () => {
-        renderSidebar();
-        await screen.findByRole('link', { name: /External Connections/ });
-
-        expect(screen.queryByRole('link', { name: /Library Updates/ })).not.toBeInTheDocument();
-    });
-
-    it('opens External Connections under the server on the multi-server form', async () => {
-        render(
-            <MemoryRouter initialEntries={['/admin/server/s1']}>
-                <Routes>
-                    <Route path="/admin/server/:serverId" element={<SidebarV2 />} />
-                </Routes>
-            </MemoryRouter>
-        );
-
-        expect(await screen.findByRole('link', { name: /External Connections/ })).toHaveAttribute('href', '/admin/server/s1/external-connections');
-    });
-
-    describe('highlighting External Connections', () => {
-        const renderAt = (path: string, route: string) => render(
-            <MemoryRouter initialEntries={[path]}>
-                <Routes>
-                    <Route path={route} element={<SidebarV2 />} />
-                </Routes>
-            </MemoryRouter>
-        );
-
-        it.each([
-            ['/admin/external-connections/request-servers'],
-            ['/admin/external-connections/webhooks'],
-            ['/admin/external-connections'],
-        ])('stays highlighted at %s', async path => {
-            renderAt(path, '/admin/*');
-
-            const link = await screen.findByRole('link', { name: /External Connections/ });
-
-            expect(link).toHaveAttribute('aria-current', 'page');
-            expect(screen.getByRole('link', { name: /System Settings/ })).not.toHaveAttribute('aria-current');
-            expect(screen.getByRole('link', { name: /Plugins/ })).not.toHaveAttribute('aria-current');
-        });
-
-        it.each([
-            ['/admin/server/s1/external-connections/request-servers'],
-            ['/admin/server/s1/external-connections/webhooks'],
-        ])('stays highlighted at %s on the multi-server form', async path => {
-            renderAt(path, '/admin/server/:serverId/*');
-
-            expect(await screen.findByRole('link', { name: /External Connections/ })).toHaveAttribute('aria-current', 'page');
-        });
-
-        it('is not highlighted on System Settings', async () => {
-            renderAt('/admin/settings', '/admin/*');
-
-            expect(await screen.findByRole('link', { name: /System Settings/ })).toHaveAttribute('aria-current', 'page');
-            expect(screen.getByRole('link', { name: /External Connections/ })).not.toHaveAttribute('aria-current');
-        });
-    });
-
-    it('counts on no other entry', async () => {
-        pending.value = 4;
-        renderSidebar();
-        await screen.findByRole('link', { name: /Request Queue/ });
-
         expect(screen.getAllByLabelText(/pending/)).toHaveLength(1);
+    });
+
+    it('moves the count to the Overview heading while that group is closed', () => {
+        pending.value = 150;
+        renderAt();
+
+        fireEvent.click(group('Overview'));
+
+        expect(within(group('Overview')).getByLabelText('150 pending')).toHaveTextContent('99+');
+    });
+
+    it('draws no count when none is waiting', () => {
+        renderAt();
+
+        expect(screen.queryByLabelText(/pending/)).not.toBeInTheDocument();
     });
 });

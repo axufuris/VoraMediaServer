@@ -1,27 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { pluginAdminService } from '../../../api/System/pluginAdminService';
 import { useModalEscape } from '../../../hooks/useModalEscape';
 import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
-import { ADMIN_NAV, Icons, resolveAdminPath, type AdminNavEntry } from './adminNavData';
-
-function score(entry: AdminNavEntry, query: string): number {
-    if (!query) return 0;
-    const q = query.toLowerCase();
-    const label = entry.label.toLowerCase();
-
-    if (label === q) return 1000;
-    if (label.startsWith(q)) return 500;
-    if (label.includes(q)) return 250;
-
-    // Match against keywords with a smaller weight.
-    if (entry.keywords?.some(k => k.toLowerCase().includes(q))) return 100;
-
-    // Match against the section name (so "library" surfaces all library pages).
-    if (entry.section.toLowerCase().includes(q)) return 50;
-
-    return 0;
-}
+import { Icons, resolveAdminPath } from './adminNavData';
+import { searchAdmin, type AdminSearchEntry } from './adminSearch';
 
 interface SearchPaletteProps {
     isOpen: boolean;
@@ -33,27 +15,11 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
     const { serverId } = useParams<{ serverId?: string }>();
     const [query, setQuery] = useState('');
     const [selectedIndex, setSelectedIndex] = useState(0);
-    const [hasAiPlugin, setHasAiPlugin] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
     useModalEscape(cardRef, isOpen, onClose);
     useFocusTrap(cardRef, isOpen);
     useFocusReturn(isOpen);
-
-    // Same runtime gate as the sidebar: don't surface AI pages in search if no
-    // AI plugin is installed. Fetched when the palette opens (and re-fetched
-    // when the active server changes) rather than on every keystroke.
-    useEffect(() => {
-        if (!isOpen) return;
-        let cancelled = false;
-        pluginAdminService.getPlugins(serverId)
-            .then(plugins => {
-                if (cancelled) return;
-                setHasAiPlugin(plugins.some(p => p.isAiPlugin && p.isEnabled));
-            })
-            .catch(() => { /* unauthenticated or offline — hide AI entries by default */ });
-        return () => { cancelled = true; };
-    }, [isOpen, serverId]);
 
     // Reset state on open; focus the input.
     useEffect(() => {
@@ -66,21 +32,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
         }
     }, [isOpen]);
 
-    // Apply runtime visibility (mirrors the sidebar's filtering).
-    const visibleEntries = useMemo(() => ADMIN_NAV.filter(e => {
-        if (e.requires === 'ai' && !hasAiPlugin) return false;
-        return true;
-    }), [hasAiPlugin]);
-
-    // Empty query shows everything; a query filters + sorts by score.
-    const results = useMemo(() => {
-        if (!query.trim()) return visibleEntries;
-        return visibleEntries
-            .map(e => ({ entry: e, score: score(e, query.trim()) }))
-            .filter(r => r.score > 0)
-            .sort((a, b) => b.score - a.score)
-            .map(r => r.entry);
-    }, [visibleEntries, query]);
+    const results = useMemo(() => searchAdmin(query), [query]);
 
     useEffect(() => {
         if (selectedIndex >= results.length) {
@@ -88,8 +40,8 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
         }
     }, [results.length, selectedIndex]);
 
-    const navigateToEntry = (entry: AdminNavEntry) => {
-        navigate(resolveAdminPath(entry.pathTemplate, serverId));
+    const navigateToEntry = (entry: AdminSearchEntry) => {
+        navigate(resolveAdminPath(entry.path, serverId));
         onClose();
     };
 
@@ -118,7 +70,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
                 ref={cardRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Jump to an admin page"
+                aria-label="Find a page or a setting"
                 className="vora-panel rounded-[var(--vora-shape-dialog)] bg-[var(--vora-bg-surface)] shadow-[var(--vora-shadow-overlay)] w-full max-w-xl overflow-hidden"
                 onClick={e => e.stopPropagation()}
             >
@@ -132,7 +84,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
                         value={query}
                         onChange={e => { setQuery(e.target.value); setSelectedIndex(0); }}
                         onKeyDown={handleKeyDown}
-                        placeholder="Jump to an admin page…"
+                        placeholder="Find a page or a setting…"
                         className="w-full bg-transparent border-none pl-11 pr-4 py-4 text-base text-[var(--vora-text-primary)] placeholder:text-[var(--vora-text-muted)] focus:outline-none"
                     />
                 </div>
@@ -140,14 +92,14 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
                 <div className="max-h-[50vh] overflow-y-auto py-2">
                     {results.length === 0 ? (
                         <div className="px-4 py-8 text-center text-sm text-[var(--vora-text-muted)]">
-                            No matching pages.
+                            Nothing matches.
                         </div>
                     ) : (
                         results.map((entry, index) => {
                             const isSelected = index === selectedIndex;
                             return (
                                 <button
-                                    key={entry.pathTemplate}
+                                    key={`${entry.place}:${entry.label}`}
                                     type="button"
                                     onClick={() => navigateToEntry(entry)}
                                     onMouseEnter={() => setSelectedIndex(index)}
@@ -156,7 +108,7 @@ export default function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
                                     <svg className="w-4 h-4 shrink-0 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">{Icons[entry.icon]}</svg>
                                     <span className="text-sm font-semibold truncate flex-1">{entry.label}</span>
                                     <span className={`text-[10px] font-bold uppercase tracking-widest shrink-0 ${isSelected ? 'text-[var(--vora-accent-active)]' : 'text-[var(--vora-text-muted)]'}`}>
-                                        {entry.section}
+                                        {entry.place}
                                     </span>
                                 </button>
                             );

@@ -21,7 +21,27 @@ interface PluginReleaseData {
     Version?: string;
 }
 
+const TYPE_LABELS: Record<string, string> = {
+    Chronology: 'Story order',
+    Collection_Sync: 'Collections',
+    Discovery: 'Discover',
+    FolderWatcher: 'Watching folders',
+    Library_Sync: 'Import from another server',
+    ListeningData: 'Listening history',
+    LocalScanner: 'Reading your files',
+    MediaWebhook: 'Webhooks',
+    Metadata: 'Movie & TV details',
+    MusicMetadata: 'Music details',
+    OverlayEngine: 'Poster overlays',
+    PodcastDiscovery: 'Podcast search',
+    Recommendation: 'For You',
+    Request: 'Requests',
+    SubtitleSearch: 'Subtitles',
+    Theater: 'In theaters',
+};
+
 function formatTypeLabel(type: string): string {
+    if (TYPE_LABELS[type]) return TYPE_LABELS[type];
     const withSpaces = type.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
     return withSpaces.replace(/\b\w/g, c => c.toUpperCase());
 }
@@ -285,7 +305,7 @@ export default function PluginsPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Plugins"
-                description="Every metadata agent, artwork source, scanner, ratings provider, and integration in one place — enable, configure, and manage them all here."
+                description="Where Vora gets details, artwork, ratings, subtitles and more. Turn each one on or off, and enter the keys some of them need."
                 actions={
                     <>
                         <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".dll" className="hidden" />
@@ -302,7 +322,7 @@ export default function PluginsPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 max-w-5xl mx-auto space-y-8">
+            <div className="p-8 max-md:p-4 space-y-8">
                 {!loading && plugins.length > 0 && (
                     <div className="space-y-3">
                         <div className="relative">

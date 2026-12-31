@@ -15,19 +15,19 @@ const renderPage = (path: string) => render(
 );
 
 describe('ReleaseCalendarPage', () => {
-    it('sends the admin to the Request Servers tab of External Connections for the Radarr and Sonarr credentials', () => {
+    it('sends the admin to Requests for the Radarr and Sonarr servers', () => {
         renderPage('/admin/release-calendar');
 
-        const link = screen.getByRole('link', { name: 'External Connections → Request Servers' });
+        const link = screen.getByRole('link', { name: 'Requests → Radarr & Sonarr' });
 
-        expect(link).toHaveAttribute('href', '/admin/external-connections/request-servers');
+        expect(link).toHaveAttribute('href', '/admin/requests/servers');
         expect(screen.queryByRole('link', { name: /System Settings/ })).not.toBeInTheDocument();
     });
 
     it('keeps the server in that link on the multi-server form', () => {
         renderPage('/admin/server/s1/release-calendar');
 
-        expect(screen.getByRole('link', { name: 'External Connections → Request Servers' })).toHaveAttribute('href', '/admin/server/s1/external-connections/request-servers');
+        expect(screen.getByRole('link', { name: 'Requests → Radarr & Sonarr' })).toHaveAttribute('href', '/admin/server/s1/requests/servers');
     });
 
     it('still links to Plugins for the individual calendar sources', () => {

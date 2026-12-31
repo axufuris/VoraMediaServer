@@ -570,7 +570,7 @@ function StorageHealthRow({ stats, serverId }: { stats: SystemStats | null; serv
                 <div id="dashboard-storage-breakdown" className="space-y-4 border-t border-[var(--vora-border-subtle)] px-5 py-4 max-md:px-4">
                     <AppStorageBreakdown serverId={serverId} />
                     <Link
-                        to={resolveAdminPath('/admin/settings?tab=storage', serverId)}
+                        to={resolveAdminPath('/admin/settings/storage', serverId)}
                         className="inline-block rounded-sm text-xs font-semibold text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] vora-focus-fill"
                     >
                         Storage settings and unused files →

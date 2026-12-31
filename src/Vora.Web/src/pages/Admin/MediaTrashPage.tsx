@@ -4,6 +4,7 @@ import { mediaTrashService, type TrashMediaItem } from '../../api/Media/mediaTra
 import { thumbUrl } from '../../utils/thumbnails';
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
+import TrashRetentionSettings from '../../components/Admin/Settings/Server/TrashRetentionSettings';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { episodeCode, seasonName } from '../../utils/seasonLabel';
 import Button from '../../components/Client/Primitives/Button';
@@ -84,10 +85,10 @@ export default function MediaTrashPage() {
         <div data-vora-page="">
             <PageHeader
                 title="Media Trash"
-                description="Items whose files went missing are held here instead of being deleted, so watch progress and ratings survive. If the file returns, the item is restored automatically on the next scan."
+                description="Titles whose files have gone missing. Watch progress and ratings are kept, and a title comes back by itself when its file does."
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-5xl mx-auto pt-6">
+            <div className="px-8 max-md:px-4 pb-10 max-w-6xl mx-auto pt-6 space-y-6">
                 {loading ? (
                     <div className="vora-skeleton h-48" />
                 ) : items.length === 0 ? (
@@ -141,6 +142,8 @@ export default function MediaTrashPage() {
                         ))}
                     </div>
                 )}
+
+                <TrashRetentionSettings serverId={serverId} />
             </div>
         </div>
     );

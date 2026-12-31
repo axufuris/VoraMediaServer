@@ -1,6 +1,6 @@
 # Public API and outgoing webhooks (issue #576)
 
-Vora has a small, stable API for scripts, dashboards and home automation, under `/api/v1`, and outgoing webhooks that tell another service when something happens. Both are set up by the admin in **Admin → External Connections**, on the **API Keys** and **Outgoing Webhooks** tabs. The rest of `/api` is the apps' own API: it changes with the apps and an API key is never accepted there.
+Vora has a small, stable API for scripts, dashboards and home automation, under `/api/v1`, and outgoing webhooks that tell another service when something happens. Both are set up by the admin under **Admin → Webhooks & API Keys**, on the **API Keys** and **Outgoing Webhooks** tabs. The rest of `/api` is the apps' own API: it changes with the apps and an API key is never accepted there.
 
 ## API keys
 

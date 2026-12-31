@@ -4,7 +4,7 @@ The admin page for accounts: who has one, what each can reach (by hand or throug
 
 ## The page
 
-`pages/Admin/UserManagementPage.tsx`, at `/admin/users/:tab` (and the `server/:serverId` mirror). The tab is in the address, like External Connections; the bare path and an unknown tab open **Accounts**.
+`pages/Admin/UserManagementPage.tsx`, at `/admin/users/:tab` (and the `server/:serverId` mirror). The tab is in the address, like every page with tabs; the bare path and an unknown tab open **Accounts**.
 
 - **Accounts**: `AccountsTable`. Search matches every word against the account's name, email and profile names. Filters: role (admins / not), status (on / turned off), a library the account can see (an account with every library matches any), its template (one template, or no template: members with access of their own), and how it signs in (`Password`, each provider by name, or not signed in yet). Sort by name, last active or email. The filtering and sorting are plain functions in `accountFilters.ts`, tested on their own.
 - Columns: a checkbox, the account (Admin, Off and You badges), access (the account's template, `Own access` or `Full access` for an admin, once the server has a template; then `All libraries` or `n of m`, the names in the tooltip), features beyond libraries (Live TV, DVR, Requests, AI, Podcast feeds, and No Discover / No calendar / No subtitle downloads for an account that lost them; `featureLabels`), profile count, sign-in methods, and last active.
@@ -19,7 +19,7 @@ Clicking a row (or its name) opens `AccountPanel`, a panel at the right (full wi
 
 - **Access**: the account's template with **Put on a template…** / **Move to another template…**, a summary of its access, and **Edit access** opening `UserAccessModal`, which warns that saving takes the account off its template.
 - **Profiles**: each profile with **Client settings**, **Showtimes** (`ShowtimesLocationModal`) and **Clear history**.
-- **Devices**: the devices whose `LastUserId` is the account, newest first, with a link to Authorized Devices to block or rename one.
+- **Devices**: the devices whose `LastUserId` is the account, newest first, with a link to Devices to block or rename one.
 - **Account**: set a new password, email a reset link, turn the account off or on, delete it. The admin's own account gets the first two only.
 
 ## Access templates

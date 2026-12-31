@@ -7,7 +7,6 @@ import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
 import Tabs from '../../components/Client/Primitives/Tabs';
-import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { reasonLabel, sizeSummary } from '../../components/Admin/Requests/approvalText';
 import InfoTip from '../../components/Admin/Primitives/InfoTip';
 import Button from '../../components/Client/Primitives/Button';
@@ -139,19 +138,14 @@ export default function RequestsPage() {
     return (
         <div data-vora-page="">
             <PageHeader
-                title="Request Queue"
-                description="Manage user media requests and monitor Radarr/Sonarr download status."
-                actions={(
-                    <Button type="button" onClick={() => navigate(resolveAdminPath('/admin/requests/approval', serverId))}>
-                        Approval rules
-                    </Button>
-                )}
+                title="Requests"
+                description="What people asked for, and how far each one has got in Radarr and Sonarr."
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-2">
+            <div className="px-8 max-md:px-4 pb-10 max-w-7xl mx-auto pt-6">
                 <Tabs tabs={typeTabs} active={activeType} onChange={setActiveType} className="mb-5" />
 
-                <div className="flex gap-2 mb-6">
+                <div className="flex gap-2 mb-6 max-md:flex-wrap">
                             {statusPills.map(pill => {
                                 const count = typeRequests.filter(r => r.status === pill.value).length;
                                 const isActive = activeStatus === pill.value;
@@ -239,8 +233,8 @@ export default function RequestsPage() {
                                                             {defaultServer && availableProfiles && availableProfiles.length > 0 && (
                                                                 <div className="mb-3">
                                                                     <div className="mb-1 flex items-center gap-1.5">
-                                                                        <label className="block text-[10px] font-bold text-[var(--vora-text-muted)] uppercase tracking-widest">Quality Profile Override</label>
-                                                                        <InfoTip label="Quality Profile Override">The quality to ask Radarr or Sonarr for, for this request only. It starts on the request server's own profile.</InfoTip>
+                                                                        <label className="block text-[10px] font-bold text-[var(--vora-text-muted)] uppercase tracking-widest">Quality</label>
+                                                                        <InfoTip label="Quality">The quality to ask Radarr or Sonarr for, for this request only. It starts on the request server's own profile.</InfoTip>
                                                                     </div>
                                                                     <SelectField
                                                                         value={selectedProfiles[req.id] || ''}
@@ -254,15 +248,15 @@ export default function RequestsPage() {
                                                             <Button
                                                                 type="button"
                                                                 onClick={() => handleApprove(req)}
-                                                                variant="primary" size="xs" className="w-full"
+                                                                variant="primary" size="sm" className="w-full"
                                                             >
-                                                                Approve & Send
+                                                                Approve
                                                             </Button>
                                                         </>
                                                     )}
                                                     {activeStatus === 3 && (
                                                         <div className="w-full flex flex-wrap justify-center gap-1.5">
-                                                            <HealthBadge tone="info">Sent to provider</HealthBadge>
+                                                            <HealthBadge tone="info">Sent to Radarr or Sonarr</HealthBadge>
                                                             {req.autoApproved && <HealthBadge tone="ok" showDot={false}>Approved automatically</HealthBadge>}
                                                         </div>
                                                     )}

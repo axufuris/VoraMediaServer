@@ -94,7 +94,7 @@ public sealed class AutomaticServerUpdater(
             if (_refusedVersion != update.Version)
             {
                 _refusedVersion = update.Version;
-                logger.LogInformation("Vora {Version} is not installed automatically: an earlier attempt to install it failed. Update on the System Settings page still tries it.", update.Version);
+                logger.LogInformation("Vora {Version} is not installed automatically: an earlier attempt to install it failed. Update on the Settings page still tries it.", update.Version);
             }
             _waitingFor = null;
             return new AutomaticUpdateDecision(AutomaticUpdateStep.FailedBefore, update.Version);

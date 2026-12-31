@@ -23,62 +23,35 @@ const renderPalette = (path = '/admin') => render(
     </MemoryRouter>
 );
 
-const search = (text: string) => fireEvent.change(screen.getByPlaceholderText('Jump to an admin page…'), { target: { value: text } });
+const search = (text: string) => fireEvent.change(screen.getByPlaceholderText('Find a page or a setting…'), { target: { value: text } });
 
-describe('the Cmd-K palette and External Connections', () => {
-    it.each([
-        ['external'],
-        ['connections'],
-        ['request servers'],
-        ['webhooks'],
-        ['webhook'],
-        ['radarr'],
-        ['sonarr'],
-        ['lidarr'],
-        ['integration'],
-    ])('finds it for "%s"', text => {
+describe('the Cmd-K palette', () => {
+    it('opens a single setting on the tab it is on', () => {
         renderPalette();
 
-        search(text);
+        search('hardware');
+        fireEvent.click(screen.getByRole('button', { name: /Hardware acceleration/ }));
 
-        expect(screen.getByRole('button', { name: /External Connections/ })).toBeInTheDocument();
-    });
-
-    it('shows no Library Updates entry', () => {
-        renderPalette();
-
-        expect(screen.getByRole('button', { name: /External Connections/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Library Updates/ })).not.toBeInTheDocument();
-    });
-
-    it('no longer offers System Settings for "request servers"', () => {
-        renderPalette();
-
-        search('request servers');
-
-        expect(screen.queryByRole('button', { name: /System Settings/ })).not.toBeInTheDocument();
-    });
-
-    it('opens the page, which then picks its default tab', () => {
-        renderPalette();
-
-        search('external');
-        fireEvent.click(screen.getByRole('button', { name: /External Connections/ }));
-
-        expect(screen.getByTestId('where')).toHaveTextContent('/admin/external-connections');
+        expect(screen.getByTestId('where')).toHaveTextContent('/admin/settings/playback');
     });
 
     it('opens it under the server on the multi-server form', () => {
         renderPalette('/admin/server/s1');
 
-        search('external');
-        fireEvent.click(screen.getByRole('button', { name: /External Connections/ }));
+        search('hardware');
+        fireEvent.click(screen.getByRole('button', { name: /Hardware acceleration/ }));
 
-        expect(screen.getByTestId('where')).toHaveTextContent('/admin/server/s1/external-connections');
+        expect(screen.getByTestId('where')).toHaveTextContent('/admin/server/s1/settings/playback');
     });
-});
 
-describe('the Cmd-K palette and the device defaults', () => {
+    it('says so when nothing matches', () => {
+        renderPalette();
+
+        search('zzzz');
+
+        expect(screen.getByText('Nothing matches.')).toBeInTheDocument();
+    });
+
     it.each([
         ['continue watching'],
         ['wide'],
@@ -88,12 +61,12 @@ describe('the Cmd-K palette and the device defaults', () => {
         ['volume'],
         ['sounds'],
         ['bitrate'],
-    ])('finds Client Defaults for "%s"', text => {
+    ])('finds New Profile Defaults for "%s"', text => {
         renderPalette();
 
         search(text);
 
-        expect(screen.getByRole('button', { name: /Client Defaults/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /New Profile Defaults/ })).toBeInTheDocument();
     });
 });
 
@@ -105,7 +78,7 @@ describe('the Cmd-K palette and Escape', () => {
                 <SearchPalette isOpen onClose={onClose} />
             </MemoryRouter>
         );
-        const field = screen.getByPlaceholderText('Jump to an admin page…');
+        const field = screen.getByPlaceholderText('Find a page or a setting…');
 
         expect(fireEvent.keyDown(field, { key: 'Escape', repeat: true })).toBe(false);
         expect(onClose).not.toHaveBeenCalled();
@@ -133,7 +106,7 @@ describe('the Cmd-K palette over an admin modal', () => {
 
         fireEvent.keyDown(name, { key: 'k', ctrlKey: true });
         await act(async () => { });
-        const field = screen.getByPlaceholderText('Jump to an admin page…');
+        const field = screen.getByPlaceholderText('Find a page or a setting…');
         expect(field).toHaveFocus();
 
         await userEvent.type(field, 'logs');
@@ -141,7 +114,7 @@ describe('the Cmd-K palette over an admin modal', () => {
         expect(name).toHaveValue('');
 
         await userEvent.keyboard('{Escape}');
-        expect(screen.queryByPlaceholderText('Jump to an admin page…')).not.toBeInTheDocument();
+        expect(screen.queryByPlaceholderText('Find a page or a setting…')).not.toBeInTheDocument();
         expect(closeModal).not.toHaveBeenCalled();
         expect(name).toHaveFocus();
 

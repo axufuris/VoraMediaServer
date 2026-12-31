@@ -1,3 +1,4 @@
+import Checkbox from '../../Admin/Primitives/Checkbox';
 import type { SubtitleMode } from '../../../api/Users/profileService';
 import { METADATA_LANGUAGES } from '../../../utils/serverSettingOptions';
 import { Automatic, type TrackForm } from './clientSettingsForm';
@@ -76,7 +77,7 @@ export default function TrackPreferenceFields({ form, serverLanguage, serverSubt
                 </div>
             </div>
             <label className="mt-5 flex cursor-pointer items-center gap-3">
-                <input type="checkbox" checked={form.preferSdh} onChange={e => onChange({ preferSdh: e.target.checked })} className="h-4 w-4 cursor-pointer" />
+                <Checkbox checked={form.preferSdh} onChange={e => onChange({ preferSdh: e.target.checked })} />
                 <span className="text-sm" style={{ color: 'var(--vora-text-primary)' }}>Prefer subtitles for the deaf and hard of hearing (SDH)</span>
             </label>
         </>

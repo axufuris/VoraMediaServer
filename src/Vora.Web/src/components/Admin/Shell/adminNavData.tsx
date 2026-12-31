@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 /**
  * Single source of truth for admin navigation. Consumed by both:
  *   - SidebarV2 (renders the persistent left-rail nav)
- *   - SearchPalette (Cmd-K jump-to-page)
+ *   - SearchPalette (Cmd-K jump to a page or a setting, with adminSearch)
  *
  * Add a new admin page here once and it appears in both places. No more drift.
  */
@@ -44,13 +44,7 @@ export const Icons: Record<IconName, ReactNode> = {
     trash: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
 };
 
-export type NavSection = 'Server' | 'Library' | 'Features';
-
-/**
- * Optional gate that hides an entry until a runtime condition is true.
- * `ai` — only show when the server has an AI plugin installed and enabled.
- */
-export type NavRequires = 'ai';
+export type NavSection = 'Overview' | 'Media' | 'Features' | 'People' | 'Appearance' | 'Server';
 
 export interface AdminNavEntry {
     /** Display label in the sidebar AND the palette. */
@@ -62,50 +56,49 @@ export interface AdminNavEntry {
     section: NavSection;
     /** Used by the NavLink `end` prop for parent-route matching. */
     end?: boolean;
-    /** Search-only synonyms — never displayed; only used to broaden the
-     *  fuzzy match in the Cmd-K palette. */
+    /** Search-only synonyms, never displayed. */
     keywords?: string[];
-    /** Hide the entry unless this runtime condition holds. */
-    requires?: NavRequires;
 }
 
 export const ADMIN_NAV: AdminNavEntry[] = [
-    // === Server ===
-    { label: 'Dashboard',            pathTemplate: '/admin',                  section: 'Server',  icon: 'dashboard',  end: true,  keywords: ['home'] },
-    { label: 'System Settings',      pathTemplate: '/admin/settings',         section: 'Server',  icon: 'settings',   keywords: ['core', 'transcoder', 'remote'] },
-    { label: 'Background Tasks',     pathTemplate: '/admin/tasks',            section: 'Server',  icon: 'tasks',      keywords: ['jobs', 'queue', 'worker'] },
-    { label: 'Plugins',              pathTemplate: '/admin/plugins',          section: 'Server',  icon: 'plugins',    keywords: ['extensions'] },
-    { label: 'External Connections', pathTemplate: '/admin/external-connections', section: 'Server', icon: 'radio',    keywords: ['external', 'connection', 'request', 'requests', 'request servers', 'radarr', 'sonarr', 'lidarr', 'webhook', 'webhooks', 'notify', 'import', 'integration', 'outgoing', 'events', 'discord', 'home assistant', 'api', 'api key', 'api keys', 'token'] },
-    { label: 'Users & Access',       pathTemplate: '/admin/users',            section: 'Server',  icon: 'users',      keywords: ['accounts', 'profiles', 'invite', 'invites', 'invitation', 'invitations', 'email', 'register', 'sign up', 'sign-up', 'password', 'turn off', 'disable', 'delete', 'access templates', 'defaults'] },
-    { label: 'Sign-in Providers',    pathTemplate: '/admin/sign-in-providers', section: 'Server', icon: 'key',        keywords: ['sso', 'oidc', 'openid', 'ldap', 'login', 'authentik', 'keycloak', 'google', 'microsoft', 'single sign-on', 'password'] },
-    { label: 'Authorized Devices',   pathTemplate: '/admin/devices',          section: 'Server',  icon: 'devices',    keywords: ['clients', 'block'] },
-    { label: 'Watch History',        pathTemplate: '/admin/history',          section: 'Server',  icon: 'history',    keywords: ['playback', 'sessions'] },
-    { label: 'Music History',        pathTemplate: '/admin/music-history',    section: 'Server',  icon: 'music-note', keywords: ['listening', 'plays'] },
-    { label: 'Appearance',           pathTemplate: '/admin/appearance',       section: 'Server',  icon: 'palette',    keywords: ['theme', 'colors', 'look', 'admin appearance'] },
-    { label: 'Client Templates',     pathTemplate: '/admin/client-templates', section: 'Server',  icon: 'image',      keywords: ['client', 'template', 'schedule', 'thanksgiving', 'holiday', 'seasonal'] },
-    { label: 'Client Defaults',      pathTemplate: '/admin/client-defaults',  section: 'Server',  icon: 'settings',   keywords: ['new profile', 'new user', 'default', 'defaults', 'auto skip', 'autoplay', 'subtitles', 'audio language', 'sort', 'preferences', 'playback', 'device', 'devices', 'continue watching', 'tiles', 'wide', 'posters', 'trailers', 'auto play trailers', 'skip back', 'skip forward', 'seek', 'volume', 'sounds', 'confirm exit', 'bitrate', 'resolution', 'quality'] },
-    { label: 'AI Settings',          pathTemplate: '/admin/ai-settings',      section: 'Server',  icon: 'layers',     keywords: ['openai', 'ollama', 'lm studio', 'openrouter', 'local', 'llm', 'model', 'api key', 'embedding', 'endpoint'] },
-    { label: 'AI Usage & Stats',     pathTemplate: '/admin/ai-stats',         section: 'Server',  icon: 'chart',      keywords: ['tokens', 'openai', 'cost'], requires: 'ai' },
-    { label: 'Server Logs',          pathTemplate: '/admin/logs',             section: 'Server',  icon: 'logs',       keywords: ['logs', 'errors', 'warnings', 'tail', 'trace', 'debug'] },
-    { label: 'Backup & Restore',     pathTemplate: '/admin/backups',          section: 'Server',  icon: 'backup',     keywords: ['backup', 'restore', 'export', 'import', 'snapshot', 'schedule'] },
-
-    // === Library ===
-    { label: 'Libraries',            pathTemplate: '/admin/libraries',        section: 'Library', icon: 'folder',     keywords: ['media', 'sources', 'folders'] },
-    { label: 'Poster Overlays',      pathTemplate: '/admin/overlays',         section: 'Library', icon: 'image',      keywords: ['badges', 'resolution', 'ratings', 'editor'] },
-    { label: 'Media Deduplication',  pathTemplate: '/admin/dedupe',           section: 'Library', icon: 'copy',       keywords: ['duplicates', 'duplicate', 'cleanup'] },
-    { label: 'Media Trash',          pathTemplate: '/admin/media-trash',      section: 'Library', icon: 'trash',      keywords: ['missing', 'trash', 'deleted', 'removed', 'restore', 'retention'] },
-    { label: 'Smart Lists',          pathTemplate: '/admin/smart-lists',      section: 'Library', icon: 'list',       keywords: ['home screen', 'rows'] },
-    { label: 'Request Queue',        pathTemplate: '/admin/requests',         section: 'Library', icon: 'inbox',      keywords: ['radarr', 'sonarr', 'approve', 'approval', 'auto-approve', 'approval rules'] },
-
-    // === Features ===
-    { label: 'Discover',             pathTemplate: '/admin/discovery',        section: 'Features', icon: 'compass',    keywords: ['discovery', 'tmdb'] },
-    { label: 'For You',              pathTemplate: '/admin/for-you',          section: 'Features', icon: 'star',       keywords: ['recommendations', 'mixes', 'daily mix', 'ai playlists', 'match cutoff'] },
-    { label: 'Release Calendar',     pathTemplate: '/admin/release-calendar', section: 'Features', icon: 'calendar',   keywords: ['upcoming', 'calendar'] },
-    { label: 'Live TV',              pathTemplate: '/admin/live-tv',          section: 'Features', icon: 'tv',         keywords: ['iptv', 'playlists', 'epg'] },
-    { label: 'DVR',                  pathTemplate: '/admin/dvr-settings',     section: 'Features', icon: 'record',     keywords: ['recording', 'tuners'] },
-    { label: 'Internet Radio',       pathTemplate: '/admin/internet-radio',   section: 'Features', icon: 'radio',      keywords: ['radio', 'streams'] },
-    { label: 'Podcasts',             pathTemplate: '/admin/podcasts',         section: 'Features', icon: 'mic',        keywords: ['rss', 'feeds', 'catalog'] },
+    { label: 'Dashboard', pathTemplate: '/admin', section: 'Overview', icon: 'dashboard', end: true, keywords: ['home', 'overview', 'activity', 'now playing'] },
+    { label: 'History', pathTemplate: '/admin/history', section: 'Overview', icon: 'history', keywords: ['watch history', 'music history', 'playback', 'sessions', 'listening', 'plays'] },
+    { label: 'Requests', pathTemplate: '/admin/requests', section: 'Overview', icon: 'inbox', keywords: ['request', 'request queue', 'approve', 'approval', 'radarr', 'sonarr'] },
+    { label: 'Libraries', pathTemplate: '/admin/libraries', section: 'Media', icon: 'folder', keywords: ['library', 'media', 'sources', 'folders', 'add library'] },
+    { label: 'Scanning & Analysis', pathTemplate: '/admin/scanning', section: 'Media', icon: 'tasks', keywords: ['scan', 'scanning', 'analysis', 'watch folders'] },
+    { label: 'Home Screen Rows', pathTemplate: '/admin/smart-lists', section: 'Media', icon: 'list', keywords: ['smart lists', 'smart list', 'home screen', 'rows'] },
+    { label: 'Poster Overlays', pathTemplate: '/admin/overlays', section: 'Media', icon: 'image', keywords: ['badges', 'resolution', 'ratings', 'editor'] },
+    { label: 'Duplicates', pathTemplate: '/admin/dedupe', section: 'Media', icon: 'copy', keywords: ['media deduplication', 'deduplication', 'duplicate', 'cleanup'] },
+    { label: 'Media Trash', pathTemplate: '/admin/media-trash', section: 'Media', icon: 'trash', keywords: ['missing', 'deleted', 'removed', 'restore', 'retention'] },
+    { label: 'Live TV & DVR', pathTemplate: '/admin/live-tv', section: 'Features', icon: 'tv', keywords: ['iptv', 'playlists', 'guide', 'epg', 'dvr', 'recording', 'tuners', 'hdhomerun'] },
+    { label: 'Internet Radio', pathTemplate: '/admin/internet-radio', section: 'Features', icon: 'radio', keywords: ['streams', 'stations'] },
+    { label: 'Podcasts', pathTemplate: '/admin/podcasts', section: 'Features', icon: 'mic', keywords: ['rss', 'feeds', 'catalog'] },
+    { label: 'Discover', pathTemplate: '/admin/discovery', section: 'Features', icon: 'compass', keywords: ['discovery', 'tmdb', 'release calendar', 'upcoming'] },
+    { label: 'For You', pathTemplate: '/admin/for-you', section: 'Features', icon: 'star', keywords: ['recommendations', 'mixes'] },
+    { label: 'Users & Access', pathTemplate: '/admin/users', section: 'People', icon: 'users', keywords: ['accounts', 'profiles', 'register', 'password', 'turn off', 'disable', 'delete'] },
+    { label: 'Devices', pathTemplate: '/admin/devices', section: 'People', icon: 'devices', keywords: ['authorized devices', 'clients', 'block'] },
+    { label: 'New Profile Defaults', pathTemplate: '/admin/client-defaults', section: 'People', icon: 'settings', keywords: ['client defaults', 'new profile', 'new user', 'default', 'defaults', 'auto skip', 'autoplay', 'subtitles', 'audio language', 'sort', 'preferences', 'playback', 'device', 'devices', 'continue watching', 'tiles', 'wide', 'trailers', 'skip forward', 'skip back', 'volume', 'sounds', 'bitrate', 'resolution'] },
+    { label: 'Client Templates', pathTemplate: '/admin/client-templates', section: 'Appearance', icon: 'image', keywords: ['client', 'template', 'theme', 'schedule', 'thanksgiving', 'holiday', 'seasonal', 'look'] },
+    { label: 'Admin Themes', pathTemplate: '/admin/appearance', section: 'Appearance', icon: 'palette', keywords: ['appearance', 'theme', 'colors', 'look', 'admin appearance'] },
+    { label: 'Settings', pathTemplate: '/admin/settings', section: 'Server', icon: 'settings', keywords: ['system settings', 'core', 'update', 'version'] },
+    { label: 'AI', pathTemplate: '/admin/ai', section: 'Server', icon: 'layers', keywords: ['ai settings', 'openai', 'ollama'] },
+    { label: 'Plugins', pathTemplate: '/admin/plugins', section: 'Server', icon: 'plugins', keywords: ['extensions', 'tmdb', 'tvdb', 'last.fm', 'trakt', 'opensubtitles'] },
+    { label: 'Webhooks & API Keys', pathTemplate: '/admin/external-connections', section: 'Server', icon: 'key', keywords: ['external connections', 'external', 'connection', 'webhook', 'lidarr', 'notify', 'import', 'integration', 'events', 'discord', 'home assistant', 'api'] },
+    { label: 'Tasks & Logs', pathTemplate: '/admin/tasks', section: 'Server', icon: 'logs', keywords: ['background tasks', 'jobs', 'queue', 'worker'] },
+    { label: 'Backup & Restore', pathTemplate: '/admin/backups', section: 'Server', icon: 'backup', keywords: ['export', 'import', 'snapshot', 'schedule'] },
 ];
+
+export const NAV_SECTIONS: NavSection[] = [...new Set(ADMIN_NAV.map(entry => entry.section))];
+
+/** The menu entry the address belongs to: the longest path it sits under. */
+export function navEntryAt(pathname: string, serverId?: string): AdminNavEntry | undefined {
+    return ADMIN_NAV
+        .filter(entry => {
+            const path = resolveAdminPath(entry.pathTemplate, serverId);
+            return pathname === path || (!entry.end && pathname.startsWith(`${path}/`));
+        })
+        .sort((a, b) => b.pathTemplate.length - a.pathTemplate.length)[0];
+}
 
 /**
  * Resolve a `/admin/...` path template against the active server context.
