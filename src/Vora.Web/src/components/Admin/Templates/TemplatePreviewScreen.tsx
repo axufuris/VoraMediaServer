@@ -12,7 +12,7 @@ import { TvHomePage, TvLibraryPage, TvSeasonPage, TvTitlePage } from './previewT
 
 const MENU_ENTRY: Partial<Record<PreviewPage, string>> = { home: 'Home', library: 'Movies', title: 'Movies', season: 'TV Shows' };
 
-type Pages = Record<Exclude<PreviewPage, 'signIn'>, ComponentType<{ device: TemplateDevice }>>;
+type Pages = Record<Exclude<PreviewPage, 'signIn'>, ComponentType<{ device: TemplateDevice; hasPicture: boolean }>>;
 
 const TOUCH_PAGES: Pages = { home: TouchHomePage, library: TouchLibraryPage, title: TouchTitlePage, season: TouchSeasonPage, menus: MenusPage };
 
@@ -72,7 +72,7 @@ function PreviewScreen({ manifest, page, device, isMenuOpen, onToggleMenu }: Tem
             {pageHasMenu(page, device) && <Menu manifest={manifest} current={MENU_ENTRY[page]} isOpen={isMenuOpen} onToggle={onToggleMenu} />}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {device === 'web' && <WebBar hasGreeting={page === 'home'} />}
-                <main className="isolate min-h-0 flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none', ...underMenu } as CSSProperties}><Page device={device} /></main>
+                <main className="isolate min-h-0 flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none', ...underMenu } as CSSProperties}><Page device={device} hasPicture={!!manifest.backgrounds?.canvas} /></main>
             </div>
         </div>
     );

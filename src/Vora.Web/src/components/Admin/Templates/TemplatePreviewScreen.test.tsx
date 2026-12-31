@@ -81,6 +81,13 @@ describe('TemplatePreviewScreen', () => {
         expect(screen.getByText('Recently Added Movies')).toBeTruthy();
     });
 
+    it.each([{ hasPicture: true }, { hasPicture: false }])('fades the top of the tablet hero only over a picture: $hasPicture', ({ hasPicture }) => {
+        const [first] = BUILT_IN_CLIENT_TEMPLATES;
+        const manifest = { ...first, backgrounds: hasPicture ? { canvas: { image: '/city.jpg' } } : undefined };
+        render(<TemplatePreviewScreen manifest={manifest} page="home" device="tablet" isMenuOpen={false} onToggleMenu={() => {}} />);
+        expect(screen.getByTestId('tablet-hero-art').style.maskImage !== '').toBe(hasPicture);
+    });
+
     it('features the poster picked on the TV', () => {
         pageOn('home', 'tv');
         const featured = screen.getByRole('region', { name: 'Featured' });
