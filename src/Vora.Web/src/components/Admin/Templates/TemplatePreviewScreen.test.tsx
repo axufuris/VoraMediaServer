@@ -66,4 +66,51 @@ describe('TemplatePreviewScreen', () => {
         render(<TemplatePreviewScreen manifest={manifest} page="home" device="web" isMenuOpen={false} onToggleMenu={() => {}} />);
         expect(screen.queryByRole('button', { name: 'Open the menu' })).toBeNull();
     });
+
+    const pageOn = (page: 'home' | 'library' | 'title' | 'season', device: 'web' | 'tv' | 'tablet' | 'phone') =>
+        render(<TemplatePreviewScreen manifest={BUILT_IN_CLIENT_TEMPLATES[0]} page={page} device={device} isMenuOpen={false} onToggleMenu={() => {}} />);
+
+    it.each([
+        { device: 'web', hasHero: false },
+        { device: 'tv', hasHero: true },
+        { device: 'tablet', hasHero: true },
+        { device: 'phone', hasHero: false },
+    ] as const)('shows a featured title on Home of the $device: $hasHero', ({ device, hasHero }) => {
+        pageOn('home', device);
+        expect(screen.queryByRole('region', { name: 'Featured' }) !== null).toBe(hasHero);
+        expect(screen.getByText('Recently Added Movies')).toBeTruthy();
+    });
+
+    it('features the poster picked on the TV', () => {
+        pageOn('home', 'tv');
+        const featured = screen.getByRole('region', { name: 'Featured' });
+        expect(featured.textContent).toContain('Night Ferry');
+
+        fireEvent.click(screen.getAllByText('Copper Sky').at(-1)!);
+
+        expect(featured.textContent).toContain('Copper Sky');
+    });
+
+    it.each(['web', 'tv', 'tablet', 'phone'] as const)('moves between the show and its seasons on the %s', device => {
+        pageOn('season', device);
+        expect(screen.getByText('Episodes')).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: /^Show/ }));
+
+        expect(screen.queryByText('Episodes')).toBeNull();
+        expect(screen.getByText('Seasons')).toBeTruthy();
+    });
+
+    it.each(['web', 'tv', 'tablet', 'phone'] as const)('draws a library and a title on the %s', device => {
+        pageOn('library', device).unmount();
+        pageOn('title', device);
+        expect(screen.getByRole('heading', { name: 'Harbor Lights' })).toBeTruthy();
+        expect(screen.getByText('More like this')).toBeTruthy();
+    });
+
+    it.each(['tablet', 'phone'] as const)('has a back button and no menu on a title of the %s', device => {
+        pageOn('title', device);
+        expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Open the menu' })).toBeNull();
+    });
 });

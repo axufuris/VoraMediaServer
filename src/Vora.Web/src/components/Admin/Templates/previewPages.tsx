@@ -1,58 +1,31 @@
 import { useState, type ReactNode } from 'react';
-import type { Season } from '../../../api/Media/mediaService';
 import { ActionMenuList } from '../../Client/Primitives/ActionMenu';
 import { BookmarkIcon, CheckIcon, MoreIcon, PlayIcon, StarIcon } from '../../Client/Primitives/ActionIcons';
 import Button from '../../Client/Primitives/Button';
-import Chip from '../../Client/Primitives/Chip';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton } from '../../Client/Primitives/DetailHero';
-import HolidayBanner from '../../Client/Primitives/HolidayBanner';
 import MediaCard from '../../Client/Primitives/MediaCard';
-import MediaGrid from '../../Client/Primitives/MediaGrid';
 import MediaRow, { MediaRowItem } from '../../Client/Primitives/MediaRow';
 import { menuAction, menuChoice, menuHeading, menuSeparator } from '../../Client/Primitives/menuEntries';
 import Switch from '../../Client/Primitives/Switch';
 import Tabs from '../../Client/Primitives/Tabs';
 import SeasonPills from '../../Media/SeasonPills';
-import type { TemplateDevice } from '../../../theme/types';
+import LibraryHero from '../../Client/LibraryHero';
 import { PREVIEW_EPISODES, PREVIEW_TITLES } from './previewArt';
+import { LibraryActions, LibraryGrid, LibraryTools, RowCard, SeasonCard } from './previewParts';
+import { CONTINUE_WATCHING, HOME_TABS, LIBRARY_TABS, LIBRARY_TITLES, MOVIE, MOVIE_OVERVIEW, OTHER_MOVIES, SAMPLE_PICTURES, SEASONS, SHOW, SHOW_OVERVIEW, nothing } from './previewSamples';
 import { TextField } from '../../Client/Primitives/Field';
 
-type PreviewTitle = typeof PREVIEW_TITLES[number];
-
-const nothing = () => undefined;
-
-const card = ({ title, year, imageUrl }: PreviewTitle, fill = false) => (
-    <MediaCard key={title} title={title} captionLines={[year]} imageUrl={imageUrl} uncachedImage fill={fill} onClick={nothing} />
-);
-
-const inRow = (title: PreviewTitle) => <MediaRowItem key={title.title}>{card(title)}</MediaRowItem>;
-
-export function HomePage({ device }: { device: TemplateDevice }) {
-    const [tab, setTab] = useState('all');
+export function HomePage() {
+    const [tab, setTab] = useState('home');
     return (
-        <div className="space-y-8 py-8 max-md:py-5">
-            <div className="px-8 max-md:px-4">
-                <HolidayBanner className="mb-3 md:hidden" />
-                <h1 className="m-0 mb-5 text-3xl font-semibold max-md:text-2xl">Home</h1>
-                <Tabs
-                    active={tab}
-                    onChange={setTab}
-                    tabs={[{ key: 'all', label: 'Everything' }, { key: 'movies', label: 'Movies' }, { key: 'shows', label: 'TV Shows' }]}
-                    actions={device === 'web' ? undefined : <HolidayBanner className="max-md:hidden" />}
-                />
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <Button variant="primary">Play</Button>
-                    <Button>More details</Button>
-                </div>
+        <div className="pb-8 pt-4">
+            <div className="px-8">
+                <Tabs active={tab} onChange={setTab} tabs={HOME_TABS} actions={<Button>Customize</Button>} />
             </div>
-            <MediaRow title="Continue watching">
-                {PREVIEW_EPISODES.map(({ title, imageUrl }, index) => (
-                    <MediaRowItem key={title}>
-                        <MediaCard title={title} captionLines={[`S1 · E${index + 1}`]} imageUrl={imageUrl} uncachedImage shape="still" progressPercent={70 - index * 12} onClick={nothing} />
-                    </MediaRowItem>
-                ))}
-            </MediaRow>
-            <MediaRow title="Recently added">{PREVIEW_TITLES.map(inRow)}</MediaRow>
+            <div className="space-y-10 pt-6">
+                <MediaRow title="Continue Watching">{CONTINUE_WATCHING.map(title => <RowCard key={title.title} title={title} />)}</MediaRow>
+                <MediaRow title="Recently Added Movies">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</MediaRow>
+            </div>
         </div>
     );
 }
@@ -60,18 +33,13 @@ export function HomePage({ device }: { device: TemplateDevice }) {
 export function LibraryPage() {
     const [tab, setTab] = useState('library');
     return (
-        <div className="flex flex-col gap-6 px-8 py-8 max-md:px-4 max-md:py-5">
-            <h1 className="m-0 text-3xl font-semibold max-md:text-2xl">Movies</h1>
-            <Tabs
-                active={tab}
-                onChange={setTab}
-                tabs={[{ key: 'library', label: 'Library' }, { key: 'collections', label: 'Collections' }, { key: 'recommendations', label: 'For You' }]}
-            />
-            <div className="flex flex-wrap items-center gap-2">
-                <Chip size="lg" selected>Unwatched</Chip>
-                <Chip size="lg">By name</Chip>
+        <div className="pb-8">
+            <LibraryHero library={{ name: 'Movies', type: 'Movie' }} totalItems={LIBRARY_TITLES.length} totalCollections={0} samplePosters={SAMPLE_PICTURES} actions={<LibraryActions />} />
+            <div className="space-y-6 px-8 pt-2">
+                <Tabs active={tab} onChange={setTab} tabs={LIBRARY_TABS} />
+                <LibraryTools />
+                <LibraryGrid />
             </div>
-            <MediaGrid>{[...PREVIEW_TITLES, ...PREVIEW_TITLES].map((title, index) => card({ ...title, title: index < PREVIEW_TITLES.length ? title.title : `${title.title} II` }, true))}</MediaGrid>
         </div>
     );
 }
@@ -98,53 +66,49 @@ const facts = (text: string, rating: string) => (
 const FILE_FACTS = <><HeroChip tone="accent">4K</HeroChip><HeroChip>English 5.1</HeroChip></>;
 
 export function TitlePage() {
-    const [title, ...others] = PREVIEW_TITLES;
     return (
         <div className="pb-10">
             <DetailHero
-                backdropSrc={title.imageUrl}
-                posterSrc={title.imageUrl}
-                title={title.title}
-                chips={facts(`${title.year} · 1h 52m`, 'PG-13')}
+                backdropSrc={MOVIE.backdropUrl}
+                posterSrc={MOVIE.imageUrl}
+                title={MOVIE.title}
+                chips={facts(`${MOVIE.year} · 1h 52m`, 'PG-13')}
                 credits={<HeroCredits directors={['Mara Ellison']} genres={['Drama', 'Mystery']} />}
                 actions={<HeroActions />}
-                overview="The keeper of a small lighthouse finds a letter that was posted forty years ago, and sets out to deliver it."
+                overview={MOVIE_OVERVIEW}
                 techChips={FILE_FACTS}
             />
-            <div className="mt-8 px-12 max-md:px-4"><MediaRow title="More like this" variant="section">{others.map(inRow)}</MediaRow></div>
+            <div className="mt-8 px-12 max-md:px-4"><MediaRow title="More like this" variant="section">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</MediaRow></div>
         </div>
     );
 }
 
-const SEASONS: Season[] = [1, 2, 3, 4].map(seasonNumber => ({ id: String(seasonNumber), seasonNumber, title: `Season ${seasonNumber}` }));
-
 export function SeasonPage() {
     const [seasonId, setSeasonId] = useState<string | undefined>(SEASONS[0].id);
     const [episode, setEpisode] = useState(PREVIEW_EPISODES[0]);
-    const show = PREVIEW_TITLES[3];
     const season = SEASONS.find(({ id }) => id === seasonId);
     const number = PREVIEW_EPISODES.indexOf(episode) + 1;
     return (
         <div className="pb-10">
             <DetailHero
                 backdropSrc={episode.imageUrl}
-                posterSrc={show.imageUrl}
+                posterSrc={SHOW.imageUrl}
                 topContent={(
                     <SeasonPills
                         seasons={SEASONS}
                         currentId={seasonId}
                         onPick={picked => setSeasonId(picked.id)}
-                        showTitle={show.title}
+                        showTitle={SHOW.title}
                         showIsCurrent={!season}
                         onPickShow={() => setSeasonId(undefined)}
                     />
                 )}
-                title={show.title}
+                title={SHOW.title}
                 subtitle={season && episode.title}
                 titleSuffix={season && `S${season.seasonNumber} · E${number}`}
                 chips={facts(season ? '48m' : `${SEASONS.length} seasons`, 'TV-14')}
                 actions={<HeroActions />}
-                overview={season ? episode.overview : 'The last boat of the day is never empty, and its captain keeps a list of everyone who does not get off.'}
+                overview={season ? episode.overview : SHOW_OVERVIEW}
                 overviewLines={3}
                 techChips={season && FILE_FACTS}
             />
@@ -169,11 +133,7 @@ export function SeasonPage() {
                     </MediaRow>
                 ) : (
                     <MediaRow title="Seasons" variant="section">
-                        {SEASONS.map((item, index) => (
-                            <MediaRowItem key={item.id}>
-                                <MediaCard title={item.title} captionLines={['5 episodes']} imageUrl={PREVIEW_TITLES[index + 3].imageUrl} uncachedImage onClick={() => setSeasonId(item.id)} />
-                            </MediaRowItem>
-                        ))}
+                        {SEASONS.map(item => <SeasonCard key={item.id} season={item} onPick={() => setSeasonId(item.id)} />)}
                     </MediaRow>
                 )}
             </div>
