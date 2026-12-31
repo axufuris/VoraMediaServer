@@ -336,8 +336,8 @@ export default function HistoryPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 max-w-[1600px] space-y-4">
-                <div className="vora-card p-4 flex flex-wrap items-center gap-3">
+            <div className="p-8 max-md:p-4 space-y-4">
+                <div className="vora-card p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                     <SelectField
                         aria-label="Profile"
                         value={selectedProfileId}
@@ -352,19 +352,25 @@ export default function HistoryPage() {
                         ))}
                     </SelectField>
 
-                    <Segmented
-                        label="Libraries"
-                        value={[...activeLibraryIds]}
-                        onSelect={toggleLibrary}
-                        options={libraries.map(lib => ({ value: lib.id, label: lib.name }))}
-                    />
+                    <div className="flex items-center gap-2.5 max-md:flex-col max-md:items-start">
+                        <span aria-hidden="true" className="shrink-0 text-xs text-[var(--vora-text-muted)]">Libraries</span>
+                        <Segmented
+                            label="Libraries"
+                            value={[...activeLibraryIds]}
+                            onSelect={toggleLibrary}
+                            options={libraries.map(lib => ({ value: lib.id, label: lib.name }))}
+                        />
+                    </div>
 
-                    <Segmented
-                        label="How it played"
-                        value={STREAM_KINDS.filter(kind => streamFilters[kind.value]).map(kind => kind.value)}
-                        onSelect={toggleStream}
-                        options={STREAM_KINDS}
-                    />
+                    <div className="flex items-center gap-2.5 max-md:flex-col max-md:items-start">
+                        <span aria-hidden="true" className="shrink-0 text-xs text-[var(--vora-text-muted)]">How it played</span>
+                        <Segmented
+                            label="How it played"
+                            value={STREAM_KINDS.filter(kind => streamFilters[kind.value]).map(kind => kind.value)}
+                            onSelect={toggleStream}
+                            options={STREAM_KINDS}
+                        />
+                    </div>
 
                     <div className="flex items-center gap-2 max-md:w-full">
                         <TextField

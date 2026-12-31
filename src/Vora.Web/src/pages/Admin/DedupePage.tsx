@@ -17,6 +17,7 @@ import Button from '../../components/Client/Primitives/Button';
 import Chip from '../../components/Client/Primitives/Chip';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 import CheckboxRow from '../../components/Admin/Primitives/CheckboxRow';
+import { CARD_COLUMNS, ROW_COLUMNS } from '../../components/Admin/Primitives/wideLayout';
 
 type TabId = 'duplicates' | 'rules' | 'ignored';
 
@@ -67,7 +68,7 @@ export default function DedupePage() {
                 tabs={{ title: 'Duplicates', tabs: DEDUPE_TABS, active: activeTab, onChange: key => setActiveTab(DEDUPE_TABS.find(tab => tab.key === key)?.key ?? 'duplicates') }}
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-7xl pt-6">
+            <div className="px-8 max-md:px-4 pb-10 pt-6">
                 {activeTab === 'duplicates' && <DuplicatesTab dialog={dialog} serverId={serverId} />}
                 {activeTab === 'rules' && <RulesTab dialog={dialog} serverId={serverId} />}
                 {activeTab === 'ignored' && <IgnoredTab dialog={dialog} serverId={serverId} />}
@@ -229,7 +230,7 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                     />
                 </div>
             ) : (
-                <div className="space-y-6">
+                <div className={CARD_COLUMNS}>
                     {filteredGroups.map(group => (
                         <section key={`${group.mediaItemId}|${group.resolution}`} className="vora-card overflow-hidden">
                             <div className="bg-[var(--vora-bg-sunken)] px-5 py-4 border-b border-[var(--vora-border-subtle)] flex justify-between items-center gap-3 flex-wrap">
@@ -446,8 +447,8 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
     const showAudioSections = isGlobalScope || isMusicScope;
 
     return (
-        <div className="space-y-6">
-            <div className="vora-card p-5 flex flex-wrap gap-4 items-end">
+        <div className={CARD_COLUMNS}>
+            <div className="col-span-full vora-card p-5 flex flex-wrap gap-4 items-end">
                 <div className="flex-1 min-w-[240px]">
                     <FieldLabel info="Global rules cover every library. Pick a library to give it rules of its own, which then replace the global ones there.">Apply to</FieldLabel>
                     <SelectField
@@ -478,27 +479,29 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
             </div>
 
             {selectedLibraryId !== 'global' && !isOverride && (
-                <div className="text-xs text-[var(--vora-text-muted)] bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 rounded-md px-3 py-2">
+                <div className="col-span-full text-xs text-[var(--vora-text-muted)] bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 rounded-md px-3 py-2">
                     This library is using the global rules. Edit and save to create an override.
                 </div>
             )}
 
-            <SettingsSection title="Eligibility thresholds" description="Files that fall below these are never flagged.">
-                <NumberField
-                    label="Minimum file size (MB)"
-                    value={Math.round(editing.minimumFileSizeBytes / (1024 * 1024))}
-                    onChange={v => setEditing({ ...editing, minimumFileSizeBytes: v * 1024 * 1024 })}
-                    hint="Files smaller than this are skipped (avoid flagging sample files)."
-                />
-                {showVideoSections && (
+            <div className="col-span-full">
+                <SettingsSection title="Eligibility thresholds" description="Files that fall below these are never flagged.">
                     <NumberField
-                        label="Minimum runtime (seconds)"
-                        value={editing.minimumRuntimeSeconds}
-                        onChange={v => setEditing({ ...editing, minimumRuntimeSeconds: v })}
-                        hint="Files shorter than this are skipped (avoid flagging extras and trailers). Video only."
+                        label="Minimum file size (MB)"
+                        value={Math.round(editing.minimumFileSizeBytes / (1024 * 1024))}
+                        onChange={v => setEditing({ ...editing, minimumFileSizeBytes: v * 1024 * 1024 })}
+                        hint="Files smaller than this are skipped (avoid flagging sample files)."
                     />
-                )}
-            </SettingsSection>
+                    {showVideoSections && (
+                        <NumberField
+                            label="Minimum runtime (seconds)"
+                            value={editing.minimumRuntimeSeconds}
+                            onChange={v => setEditing({ ...editing, minimumRuntimeSeconds: v })}
+                            hint="Files shorter than this are skipped (avoid flagging extras and trailers). Video only."
+                        />
+                    )}
+                </SettingsSection>
+            </div>
 
             {showVideoSections && (
                 <>
@@ -637,7 +640,7 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
     return (
-        <div className="pt-4 pb-1">
+        <div className="col-span-full pt-4 pb-1">
             <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{children}</h3>
         </div>
     );
@@ -690,7 +693,7 @@ function IgnoredTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string
     }
 
     return (
-        <div className="space-y-3">
+        <div className={ROW_COLUMNS}>
             {ignored.map(item => (
                 <div key={item.id} className="vora-card p-4 flex justify-between items-start gap-4 flex-wrap">
                     <div className="min-w-0 flex-1">

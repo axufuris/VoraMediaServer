@@ -152,7 +152,7 @@ export default function AuthorizedDevicesPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 max-w-7xl space-y-4">
+            <div className="p-8 max-md:p-4 space-y-4">
                 {loading ? (
                     <div className="vora-skeleton h-64" />
                 ) : devices.length === 0 ? (

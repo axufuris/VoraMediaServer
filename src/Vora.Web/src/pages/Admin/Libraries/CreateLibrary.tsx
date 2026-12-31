@@ -21,6 +21,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
+import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
 
 const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
@@ -212,179 +213,188 @@ export default function CreateLibrary() {
                 }
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-5xl pt-6">
-                <div className="vora-card p-6 space-y-6">
-                    <SectionHeading>General</SectionHeading>
+            <div className="px-8 max-md:px-4 pb-10 pt-6">
+                <div className={CARD_COLUMNS}>
+                    <div className="vora-card p-6 space-y-6">
+                        <SectionHeading>General</SectionHeading>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <FieldLabel info={LIBRARY_INFO.name}>Library Name</FieldLabel>
-                            <TextField
-                                type="text"
-                                value={library.name}
-                                onChange={e => handleChange('name', e.target.value)}
-                                placeholder="e.g. Movies, Kids TV"
-                            />
-                        </div>
-                        <div>
-                            <FieldLabel info={LIBRARY_INFO.mediaType}>Media Type</FieldLabel>
-                            <IconSelect<number>
-                                value={library.type}
-                                options={MEDIA_TYPE_OPTIONS}
-                                onChange={handleTypeChange}
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
-                        <SelectField
-                            value={library.metadataProviderId}
-                            onChange={e => handleChange('metadataProviderId', e.target.value)}
-                        >
-                            {availableMetadataProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </SelectField>
-                    </div>
-
-                    {showVideoOptions && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <FieldLabel info={LIBRARY_INFO.rating1}>Third Party Rating 1</FieldLabel>
-                                <SelectField
-                                    value={library.thirdPartyRating1ProviderId || ''}
-                                    onChange={e => handleChange('thirdPartyRating1ProviderId', e.target.value)}
-                                >
-                                    <option value="">None</option>
-                                    {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </SelectField>
-                            </div>
-                            <div>
-                                <FieldLabel info={LIBRARY_INFO.rating2}>Third Party Rating 2</FieldLabel>
-                                <SelectField
-                                    value={library.thirdPartyRating2ProviderId || ''}
-                                    onChange={e => handleChange('thirdPartyRating2ProviderId', e.target.value)}
-                                >
-                                    <option value="">None</option>
-                                    {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </SelectField>
-                            </div>
-                        </div>
-                    )}
-
-                    <div>
-                        <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
-                        <SelectField
-                            value={library.artworkProviderId || ''}
-                            onChange={e => handleChange('artworkProviderId', e.target.value)}
-                        >
-                            {availableArtworkProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </SelectField>
-                    </div>
-
-                    {showVideoOptions && (
-                        <LocalFilesFields
-                            mode={library.localMetadataMode}
-                            preferLocalArtwork={library.preferLocalArtwork}
-                            onModeChange={mode => handleChange('localMetadataMode', mode)}
-                            onPreferLocalArtworkChange={prefer => handleChange('preferLocalArtwork', prefer)}
-                        />
-                    )}
-
-                    <SectionHeading info={LIBRARY_INFO.folderPaths} infoLabel="Folder Paths">Folder Paths</SectionHeading>
-                    <div className="space-y-3">
-                        {library.folderPaths.map((path, idx) => (
-                            <div key={idx} className="flex justify-between items-center bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
-                                <span className="text-[var(--vora-text-secondary)] font-mono text-sm break-all">{path}</span>
-                                <Button
-                                    type="button"
-                                    onClick={() => handleRemovePath(path)}
-                                    variant="danger-soft" size="xs" className="shrink-0"
-                                >
-                                    Remove
-                                </Button>
-                            </div>
-                        ))}
-                        {library.folderPaths.length === 0 && (
-                            <p className="text-sm text-[var(--vora-text-muted)] italic">No folder paths added yet. Add at least one path to scan media.</p>
-                        )}
-
-                        <div className="flex gap-2 mt-3 flex-wrap">
-                            <div className="flex-1 min-w-[260px]">
-                                <FolderPathInput
-                                    value={newPath}
-                                    onChange={setNewPath}
-                                    onBrowseSelect={path => { void addPath(path); }}
-                                    onEnter={handleAddPath}
-                                    placeholder="Pick or paste a folder (e.g. /media/movies)"
-                                    serverId={serverId}
-                                    modalTitle="Add library folder"
-                                />
-                            </div>
-                            <Button type="button" onClick={handleAddPath}>
-                                Add path
-                            </Button>
-                        </div>
-                    </div>
-
-                    {showVideoOptions && (
-                        <>
-                            <SectionHeading>Exclude Filters</SectionHeading>
-                            <div className="space-y-2">
+                                <FieldLabel info={LIBRARY_INFO.name}>Library Name</FieldLabel>
                                 <TextField
                                     type="text"
-                                    value={(library.excludeFilters ?? []).join(', ')}
-                                    onChange={e => handleChange('excludeFilters', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
-                                    spellCheck={false}
-                                    placeholder="e.g. .TDARR, .sample, WIP"
-                                    className="font-mono text-xs"
+                                    value={library.name}
+                                    onChange={e => handleChange('name', e.target.value)}
+                                    placeholder="e.g. Movies, Kids TV"
                                 />
-                                <p className="text-xs text-[var(--vora-text-muted)]">
-                                    Comma-separated. Any file whose name contains one of these (case-insensitive) is skipped by the scanner — useful for files still being transcoded (e.g. <span className="font-mono">.TDARR</span>).
-                                </p>
                             </div>
-                        </>
-                    )}
-
-                    <SectionHeading>Options</SectionHeading>
-                    <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-md transition-colors hover:bg-[var(--vora-info-soft)]/70">
-                        <WithInfo label="Real-Time Folder Watching" info={LIBRARY_INFO.watching}>
-                            <label className="flex items-center gap-3 cursor-pointer select-none">
-                                <Checkbox
-                                    checked={library.enableRealTimeWatching}
-                                    onChange={e => handleChange('enableRealTimeWatching', e.target.checked)}
+                            <div>
+                                <FieldLabel info={LIBRARY_INFO.mediaType}>Media Type</FieldLabel>
+                                <IconSelect<number>
+                                    value={library.type}
+                                    options={MEDIA_TYPE_OPTIONS}
+                                    onChange={handleTypeChange}
                                 />
-                                <span className="text-sm font-semibold text-[var(--vora-info-text)]">Enable Real-Time Folder Watching</span>
-                            </label>
-                        </WithInfo>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {showVideoOptions && <CheckboxRow checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" info={LIBRARY_INFO.findExtras} />}
-                        {showVideoOptions && <CheckboxRow checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" info={LIBRARY_INFO.onlyTrailers} />}
-                        {showVideoPreviewThumbnails && <CheckboxRow checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" info={LIBRARY_INFO.previewThumbnails} />}
-                        {isTvShow && <CheckboxRow checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" info={LIBRARY_INFO.useSeasonTitles} />}
-                        {showVideoOptions && <CheckboxRow checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} info={LIBRARY_INFO.introDetection} />}
-                        {showVideoOptions && <CheckboxRow checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" info={LIBRARY_INFO.creditsDetection} />}
-                        {isTvShow && <CheckboxRow checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" info={LIBRARY_INFO.previewDetection} />}
-                    </div>
-
-                    {showVideoOptions && (
-                        <SkipMarkerFields
-                            source={library.markerSource}
-                            serverId={serverId}
-                            onSourceChange={source => handleChange('markerSource', source)}
-                            findOnPlaybackSwitch={<CheckboxRow checked={library.findMarkersOnPlayback} onChange={v => handleChange('findMarkersOnPlayback', v)} label="Look up markers when a title that hasn’t been looked up yet starts playing" />}
-                        />
-                    )}
-
-                    {showVideoOptions && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <MinimumCollectionSizeField value={library.minimumCollectionSize} onChange={v => handleChange('minimumCollectionSize', v)} />
+                            </div>
                         </div>
-                    )}
+
+                        <div>
+                            <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
+                            <SelectField
+                                value={library.metadataProviderId}
+                                onChange={e => handleChange('metadataProviderId', e.target.value)}
+                            >
+                                {availableMetadataProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </SelectField>
+                        </div>
+
+                        {showVideoOptions && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <FieldLabel info={LIBRARY_INFO.rating1}>Third Party Rating 1</FieldLabel>
+                                    <SelectField
+                                        value={library.thirdPartyRating1ProviderId || ''}
+                                        onChange={e => handleChange('thirdPartyRating1ProviderId', e.target.value)}
+                                    >
+                                        <option value="">None</option>
+                                        {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                    </SelectField>
+                                </div>
+                                <div>
+                                    <FieldLabel info={LIBRARY_INFO.rating2}>Third Party Rating 2</FieldLabel>
+                                    <SelectField
+                                        value={library.thirdPartyRating2ProviderId || ''}
+                                        onChange={e => handleChange('thirdPartyRating2ProviderId', e.target.value)}
+                                    >
+                                        <option value="">None</option>
+                                        {availableRatingProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                    </SelectField>
+                                </div>
+                            </div>
+                        )}
+
+                        <div>
+                            <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
+                            <SelectField
+                                value={library.artworkProviderId || ''}
+                                onChange={e => handleChange('artworkProviderId', e.target.value)}
+                            >
+                                {availableArtworkProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </SelectField>
+                        </div>
+
+                        {showVideoOptions && (
+                            <LocalFilesFields
+                                mode={library.localMetadataMode}
+                                preferLocalArtwork={library.preferLocalArtwork}
+                                onModeChange={mode => handleChange('localMetadataMode', mode)}
+                                onPreferLocalArtworkChange={prefer => handleChange('preferLocalArtwork', prefer)}
+                            />
+                        )}
+
+                    </div>
+
+                    <div className="vora-card p-6 space-y-6">
+                        <SectionHeading info={LIBRARY_INFO.folderPaths} infoLabel="Folder Paths">Folder Paths</SectionHeading>
+                        <div className="space-y-3">
+                            {library.folderPaths.map((path, idx) => (
+                                <div key={idx} className="flex justify-between items-center bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
+                                    <span className="text-[var(--vora-text-secondary)] font-mono text-sm break-all">{path}</span>
+                                    <Button
+                                        type="button"
+                                        onClick={() => handleRemovePath(path)}
+                                        variant="danger-soft" size="xs" className="shrink-0"
+                                    >
+                                        Remove
+                                    </Button>
+                                </div>
+                            ))}
+                            {library.folderPaths.length === 0 && (
+                                <p className="text-sm text-[var(--vora-text-muted)] italic">No folder paths added yet. Add at least one path to scan media.</p>
+                            )}
+
+                            <div className="flex gap-2 mt-3 flex-wrap">
+                                <div className="flex-1 min-w-[260px]">
+                                    <FolderPathInput
+                                        value={newPath}
+                                        onChange={setNewPath}
+                                        onBrowseSelect={path => { void addPath(path); }}
+                                        onEnter={handleAddPath}
+                                        placeholder="Pick or paste a folder (e.g. /media/movies)"
+                                        serverId={serverId}
+                                        modalTitle="Add library folder"
+                                    />
+                                </div>
+                                <Button type="button" onClick={handleAddPath}>
+                                    Add path
+                                </Button>
+                            </div>
+                        </div>
+
+                        {showVideoOptions && (
+                            <>
+                                <SectionHeading>Exclude Filters</SectionHeading>
+                                <div className="space-y-2">
+                                    <TextField
+                                        type="text"
+                                        value={(library.excludeFilters ?? []).join(', ')}
+                                        onChange={e => handleChange('excludeFilters', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
+                                        spellCheck={false}
+                                        placeholder="e.g. .TDARR, .sample, WIP"
+                                        className="font-mono text-xs"
+                                    />
+                                    <p className="text-xs text-[var(--vora-text-muted)]">
+                                        Comma-separated. Any file whose name contains one of these (case-insensitive) is skipped by the scanner — useful for files still being transcoded (e.g. <span className="font-mono">.TDARR</span>).
+                                    </p>
+                                </div>
+                            </>
+                        )}
+
+                    </div>
+
+                    <div className="vora-card p-6 space-y-6">
+                        <SectionHeading>Options</SectionHeading>
+                        <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-md transition-colors hover:bg-[var(--vora-info-soft)]/70">
+                            <WithInfo label="Real-Time Folder Watching" info={LIBRARY_INFO.watching}>
+                                <label className="flex items-center gap-3 cursor-pointer select-none">
+                                    <Checkbox
+                                        checked={library.enableRealTimeWatching}
+                                        onChange={e => handleChange('enableRealTimeWatching', e.target.checked)}
+                                    />
+                                    <span className="text-sm font-semibold text-[var(--vora-info-text)]">Enable Real-Time Folder Watching</span>
+                                </label>
+                            </WithInfo>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {showVideoOptions && <CheckboxRow checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" info={LIBRARY_INFO.findExtras} />}
+                            {showVideoOptions && <CheckboxRow checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" info={LIBRARY_INFO.onlyTrailers} />}
+                            {showVideoPreviewThumbnails && <CheckboxRow checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" info={LIBRARY_INFO.previewThumbnails} />}
+                            {isTvShow && <CheckboxRow checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" info={LIBRARY_INFO.useSeasonTitles} />}
+                            {showVideoOptions && <CheckboxRow checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} info={LIBRARY_INFO.introDetection} />}
+                            {showVideoOptions && <CheckboxRow checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" info={LIBRARY_INFO.creditsDetection} />}
+                            {isTvShow && <CheckboxRow checked={library.enablePreviewDetection} onChange={v => handleChange('enablePreviewDetection', v)} label="Enable next-episode preview skips" info={LIBRARY_INFO.previewDetection} />}
+                        </div>
+
+                        {showVideoOptions && (
+                            <SkipMarkerFields
+                                source={library.markerSource}
+                                serverId={serverId}
+                                onSourceChange={source => handleChange('markerSource', source)}
+                                findOnPlaybackSwitch={<CheckboxRow checked={library.findMarkersOnPlayback} onChange={v => handleChange('findMarkersOnPlayback', v)} label="Look up markers when a title that hasn’t been looked up yet starts playing" />}
+                            />
+                        )}
+
+                        {showVideoOptions && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <MinimumCollectionSizeField value={library.minimumCollectionSize} onChange={v => handleChange('minimumCollectionSize', v)} />
+                            </div>
+                        )}
+
+                    </div>
 
                     {isTvShow && (
-                        <>
+                        <div className="vora-card p-6 space-y-6">
                             <SectionHeading>TV Show Settings</SectionHeading>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -421,7 +431,7 @@ export default function CreateLibrary() {
                                     </SelectField>
                                 </div>
                             </div>
-                        </>
+                        </div>
                     )}
                 </div>
             </div>

@@ -10,7 +10,7 @@ export default function RequestServersPage() {
     return (
         <div data-vora-page="">
             <PageHeader title="Radarr & Sonarr" description="Where approved requests are sent, and where the Release Calendar gets its dates." />
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
+            <div className="px-8 max-md:px-4 pt-6 pb-10">
                 <RequestServersTab serverId={serverId} showModal={showModal} />
             </div>
             {noticeModal}

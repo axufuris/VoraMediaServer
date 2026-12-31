@@ -13,6 +13,7 @@ import Button from '../../components/Client/Primitives/Button';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import { SelectField } from '../../components/Client/Primitives/Field';
 import Chip from '../../components/Client/Primitives/Chip';
+import { MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
 
 type RequestType = 'Movie' | 'TvShow';
 
@@ -142,7 +143,7 @@ export default function RequestsPage() {
                 description="What people asked for, and how far each one has got in Radarr and Sonarr."
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-7xl pt-6">
+            <div className="px-8 max-md:px-4 pb-10 pt-6">
                 <Tabs tabs={typeTabs} active={activeType} onChange={setActiveType} className="mb-5" />
 
                 <div className="flex gap-2 mb-6 max-md:flex-wrap">
@@ -167,7 +168,7 @@ export default function RequestsPage() {
                                 />
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                            <div className={`grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 ${MORE_CARDS}`}>
                                 {filteredRequests.map(req => {
                                     const defaultServer = servers.find(s => s.mediaType === req.type && s.isDefault && s.isEnabled);
                                     const availableProfiles = defaultServer ? profilesMap[defaultServer.providerId] : [];

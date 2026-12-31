@@ -119,7 +119,7 @@ export function WebMenu({ manifest, current, isOpen, onToggle }: PreviewMenuProp
             <nav aria-label="Sample menu" className={`vora-nav-frame flex flex-col gap-1 py-4 transition-all duration-300 ${showNames ? 'w-64 px-4' : 'w-[4.5rem] px-2'} ${hides || shrinks ? 'absolute inset-y-0 left-0' : ''} ${hides && !isOpen ? OUT_OF_SIGHT : ''}`}>
                 <div className={`mb-3 flex items-center ${showNames ? 'justify-between pl-2' : 'flex-col gap-3'}`}>
                     {showNames ? <PreviewWordmark /> : <VoraLogo size={28} />}
-                    {!hides && menuCanOpen(manifest) && <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />}
+                    {!hides && !shrinks && menuCanOpen(manifest) && <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />}
                 </div>
                 <Entries current={current} showNames={showNames} />
             </nav>
