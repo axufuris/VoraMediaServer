@@ -68,7 +68,7 @@ export default function ProfileClientSettingsPage() {
                     : "A profile's own preferences, the same ones it sets in Settings. The profile can change them again."}
                 actions={<Link to={resolveAdminPath('/admin/users', serverId)} className={buttonClass()}>Back to Users &amp; Access</Link>}
             />
-            <div className="p-8 max-md:p-4 max-w-6xl">
+            <div className="p-8 max-md:p-4">
                 {error && <p role="alert" className="m-0 text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 {!error && !loaded && <div className="vora-skeleton h-64" />}
                 {loaded && profileId && (

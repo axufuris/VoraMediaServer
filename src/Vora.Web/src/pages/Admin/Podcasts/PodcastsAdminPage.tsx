@@ -9,6 +9,7 @@ import { secureImageUrl } from '../../../utils/secureImageUrl';
 import Button from '../../../components/Client/Primitives/Button';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import { TextField } from '../../../components/Client/Primitives/Field';
+import { MORE_CARDS } from '../../../components/Admin/Primitives/wideLayout';
 
 function PodcastIcon({ className }: { className: string }) {
     return (
@@ -128,7 +129,7 @@ export default function PodcastsAdminPage() {
                 description="The podcasts everyone on this server can follow."
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
+            <div className="px-8 max-md:px-4 pt-6 pb-10">
                 <FeatureToggle
                     featureKey="podcasts"
                     label="Enable Podcasts"
@@ -172,7 +173,7 @@ export default function PodcastsAdminPage() {
                                     ) : searchResults.length === 0 && hasSearched ? (
                                         <div className="text-sm text-[var(--vora-text-muted)] py-3">No matches.</div>
                                     ) : searchResults.length > 0 ? (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto pr-1">
+                                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto pr-1 ${MORE_CARDS}`}>
                                             {searchResults.map(result => {
                                                 const isAdding = addingFeedUrl === result.feedUrl;
                                                 const alreadyInCatalog = inCatalogUrls.has(result.feedUrl.toLowerCase());
@@ -211,7 +212,7 @@ export default function PodcastsAdminPage() {
                             Podcasts ({catalog.length})
                         </h2>
                         {isLoading ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 ${MORE_CARDS}`}>
                                 {[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-20" />)}
                             </div>
                         ) : catalog.length === 0 ? (
@@ -222,7 +223,7 @@ export default function PodcastsAdminPage() {
                                 />
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 ${MORE_CARDS}`}>
                                 {catalog.map(item => (
                                     <div
                                         key={item.showId}

@@ -4,6 +4,7 @@ import { requestAdminService, type MediaRequestVM, type RequestServerVM, type Pr
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
+import { MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
 import RequestCard from '../../components/Admin/Requests/RequestCard';
 import { orderRequestTypes, requestTypeLabel, sameRequestType } from '../../components/Admin/Requests/requestTypes';
@@ -148,7 +149,7 @@ export default function RequestsPage() {
                 description="What people asked for, and how far each one has got."
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-7xl pt-6">
+            <div className="px-8 max-md:px-4 pb-10 pt-6">
                 <Tabs tabs={typeTabs} active={activeType} onChange={setPickedType} className="mb-5" />
 
                 <div className="flex gap-2 mb-6 max-md:flex-wrap">
@@ -180,7 +181,7 @@ export default function RequestsPage() {
                                         {requestTypeLabel(group.type)} <span className="text-sm font-normal tabular-nums text-[var(--vora-text-muted)]">({group.requests.length})</span>
                                     </h2>
                                 )}
-                                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                                <div className={`grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 ${MORE_CARDS}`}>
                                     {group.requests.map(request => (
                                         <RequestCard
                                             key={request.id}

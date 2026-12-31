@@ -79,7 +79,7 @@ export default function RequestApprovalPage() {
                 )}
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-6xl pt-6 space-y-5">
+            <div className="px-8 max-md:px-4 pb-10 pt-6 space-y-5">
                 {loadFailed && (
                     <div role="alert" className="vora-card p-6 text-sm text-[var(--vora-danger-text)]">The request approval settings could not be loaded.</div>
                 )}

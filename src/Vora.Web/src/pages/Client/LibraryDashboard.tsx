@@ -6,6 +6,7 @@ import EntityCard from '../../components/Admin/Primitives/EntityCard';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import Button from '../../components/Client/Primitives/Button';
+import { MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
 
 const LIBRARY_TYPE_LABEL: Record<string, string> = {
     Movie: 'Movies',
@@ -45,9 +46,9 @@ export default function LibraryDashboard() {
                 }
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-7xl mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10">
                 {loading ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 ${MORE_CARDS}`}>
                         {[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-32" />)}
                     </div>
                 ) : (
@@ -61,7 +62,7 @@ export default function LibraryDashboard() {
                             />
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 ${MORE_CARDS}`}>
                             {[...libraries].sort((a, b) => a.name.localeCompare(b.name)).map(lib => (
                                 <EntityCard
                                     key={lib.id}

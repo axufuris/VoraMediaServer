@@ -12,6 +12,7 @@ import WithInfo from '../Primitives/WithInfo';
 import Button from '../../Client/Primitives/Button';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
+import { CARD_COLUMNS } from '../Primitives/wideLayout';
 
 // For a managed server too old to say which apps it can send requests to.
 const OLDER_SERVER_PROVIDERS: RequestProviderVM[] = [
@@ -265,223 +266,225 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
             </div>
 
             <form onSubmit={handleSaveRequestServer} className="space-y-6">
-                <section className="vora-card p-6">
-                    <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Connection</h3>
-                    <div className="space-y-4">
-                        <div className="flex gap-4 max-md:flex-col">
-                            <div className="flex-1">
-                                <FieldLabel info={REQUEST_SERVER_INFO.name} infoLabel="Server name">Server name *</FieldLabel>
-                                <TextField
-                                    required
-                                    type="text"
-                                    value={editingRequestServer.name}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, name: e.target.value })}
-                                    placeholder="e.g. Movies 1080p"
-                                />
-                            </div>
-                            <div className="w-56 max-md:w-full">
-                                <FieldLabel info={REQUEST_SERVER_INFO.provider} infoLabel="Provider">Provider *</FieldLabel>
-                                <SelectField
-                                    value={editingRequestServer.providerId}
-                                    onChange={e => handlePickProvider(e.target.value)}
-                                >
-                                    {!provider && <option value={editingRequestServer.providerId}>{editingRequestServer.providerId}</option>}
-                                    {providers.map(p => <option key={p.id} value={p.id}>{p.name} ({requestTypesLabel(p.mediaTypes)})</option>)}
-                                </SelectField>
-                            </div>
-                            {provider && provider.mediaTypes.length > 1 && (
-                                <div className="w-48 max-md:w-full">
-                                    <FieldLabel info={REQUEST_SERVER_INFO.mediaType} infoLabel="Requests for">Requests for *</FieldLabel>
+                <div className={CARD_COLUMNS}>
+                    <section className="vora-card p-6">
+                        <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Connection</h3>
+                        <div className="space-y-4">
+                            <div className="flex gap-4 max-md:flex-col">
+                                <div className="flex-1">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.name} infoLabel="Server name">Server name *</FieldLabel>
+                                    <TextField
+                                        required
+                                        type="text"
+                                        value={editingRequestServer.name}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, name: e.target.value })}
+                                        placeholder="e.g. Movies 1080p"
+                                    />
+                                </div>
+                                <div className="w-56 max-md:w-full">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.provider} infoLabel="Provider">Provider *</FieldLabel>
                                     <SelectField
-                                        value={provider.mediaTypes.find(type => sameRequestType(type, editingRequestServer.mediaType)) ?? ''}
-                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, mediaType: e.target.value })}
+                                        value={editingRequestServer.providerId}
+                                        onChange={e => handlePickProvider(e.target.value)}
                                     >
-                                        {provider.mediaTypes.map(type => <option key={type} value={type}>{requestTypeLabel(type)}</option>)}
+                                        {!provider && <option value={editingRequestServer.providerId}>{editingRequestServer.providerId}</option>}
+                                        {providers.map(p => <option key={p.id} value={p.id}>{p.name} ({requestTypesLabel(p.mediaTypes)})</option>)}
+                                    </SelectField>
+                                </div>
+                                {provider && provider.mediaTypes.length > 1 && (
+                                    <div className="w-48 max-md:w-full">
+                                        <FieldLabel info={REQUEST_SERVER_INFO.mediaType} infoLabel="Requests for">Requests for *</FieldLabel>
+                                        <SelectField
+                                            value={provider.mediaTypes.find(type => sameRequestType(type, editingRequestServer.mediaType)) ?? ''}
+                                            onChange={e => setEditingRequestServer({ ...editingRequestServer, mediaType: e.target.value })}
+                                        >
+                                            {provider.mediaTypes.map(type => <option key={type} value={type}>{requestTypeLabel(type)}</option>)}
+                                        </SelectField>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex gap-4">
+                                <div className="w-24">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.protocol}>Protocol</FieldLabel>
+                                    <SelectField
+                                        value={editingRequestServer.useSsl ? 'https' : 'http'}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, useSsl: e.target.value === 'https' })}
+                                    >
+                                        <option value="http">HTTP</option>
+                                        <option value="https">HTTPS</option>
+                                    </SelectField>
+                                </div>
+                                <div className="flex-1">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.hostname} infoLabel="Hostname or IP">Hostname or IP *</FieldLabel>
+                                    <TextField
+                                        required
+                                        type="text"
+                                        value={editingRequestServer.hostname}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, hostname: e.target.value })}
+                                        className="font-mono"
+                                        placeholder="192.168.1.50"
+                                    />
+                                </div>
+                                <div className="w-24">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.port} infoLabel="Port">Port *</FieldLabel>
+                                    <TextField
+                                        required
+                                        type="number"
+                                        value={editingRequestServer.port}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, port: parseInt(e.target.value) || 0 })}
+                                        className="font-mono"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <div className="flex-1">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.apiKey} infoLabel="API Key">API Key *</FieldLabel>
+                                    <TextField
+                                        required
+                                        type="password"
+                                        value={editingRequestServer.apiKey}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, apiKey: e.target.value })}
+                                        className="font-mono tracking-widest"
+                                    />
+                                </div>
+                                <div className="flex-1">
+                                    <FieldLabel info={REQUEST_SERVER_INFO.urlBase}>URL Base</FieldLabel>
+                                    <TextField
+                                        type="text"
+                                        value={editingRequestServer.urlBase}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, urlBase: e.target.value })}
+                                        className="font-mono"
+                                        placeholder={`/${(provider?.name ?? 'radarr').toLowerCase()}`}
+                                    />
+                                </div>
+                            </div>
+
+                            <Button
+                                type="button"
+                                onClick={handleTestRequestServer}
+                                disabled={isTestingServer}
+                            >
+                                {isTestingServer ? 'Testing…' : 'Test connection & fetch options'}
+                            </Button>
+                        </div>
+                    </section>
+
+                    <section className="vora-card p-6">
+                        <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Request defaults</h3>
+                        <div className="space-y-5">
+                            <div className="pb-5 border-b border-[var(--vora-border-subtle)]">
+                                <WithInfo label="Enable server connection" info={REQUEST_SERVER_INFO.enabled}>
+                                    <label className="flex items-center gap-3 cursor-pointer group select-none">
+                                        <Checkbox
+                                            checked={editingRequestServer.isEnabled}
+                                            onChange={e => setEditingRequestServer({ ...editingRequestServer, isEnabled: e.target.checked })}
+                                        />
+                                        <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Enable server connection</span>
+                                    </label>
+                                </WithInfo>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <WithInfo label="Default server" info={REQUEST_SERVER_INFO.isDefault}>
+                                    <label className="flex items-center gap-3 cursor-pointer group select-none">
+                                        <Checkbox
+                                            checked={editingRequestServer.isDefault}
+                                            onChange={e => setEditingRequestServer({ ...editingRequestServer, isDefault: e.target.checked })}
+                                        />
+                                        <span className="text-sm text-[var(--vora-text-primary)]">Default server</span>
+                                    </label>
+                                </WithInfo>
+                                <WithInfo label="4K server" info={REQUEST_SERVER_INFO.is4K}>
+                                    <label className="flex items-center gap-3 cursor-pointer group select-none">
+                                        <Checkbox
+                                            checked={editingRequestServer.is4K}
+                                            onChange={e => setEditingRequestServer({ ...editingRequestServer, is4K: e.target.checked })}
+                                        />
+                                        <span className="text-sm text-[var(--vora-text-primary)]">4K server</span>
+                                    </label>
+                                </WithInfo>
+                                <label className="flex items-center gap-3 cursor-pointer group select-none col-span-2">
+                                    <Checkbox
+                                        checked={editingRequestServer.providesReleaseCalendar}
+                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, providesReleaseCalendar: e.target.checked })}
+                                        className="mt-0.5"
+                                    />
+                                    <span className="min-w-0">
+                                        <span className="block text-sm text-[var(--vora-text-primary)]">Use for Release Calendar</span>
+                                        <span className="block text-xs text-[var(--vora-text-muted)]">When on, the Release Calendar pulls upcoming releases from this server. You can leave “Enable server connection” off if you only want this server for calendar data.</span>
+                                    </span>
+                                </label>
+                            </div>
+
+                            {(qualityProfiles.length > 0 || dynamicSettings.qualityProfileId !== undefined) && (
+                                <div>
+                                    <FieldLabel info={REQUEST_SERVER_INFO.qualityProfile} infoLabel="Quality profile">Quality profile *</FieldLabel>
+                                    <SelectField
+                                        value={(dynamicSettings.qualityProfileId as number) || ''}
+                                        onChange={e => setDynamicSettings({ ...dynamicSettings, qualityProfileId: parseInt(e.target.value) })}
+                                        className="max-w-md"
+                                    >
+                                        {qualityProfiles.length === 0 && (
+                                            <option value={(dynamicSettings.qualityProfileId as number) || ''}>
+                                                Saved ID: {dynamicSettings.qualityProfileId as number} (test to load names)
+                                            </option>
+                                        )}
+                                        {qualityProfiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                     </SelectField>
                                 </div>
                             )}
-                        </div>
 
-                        <div className="flex gap-4">
-                            <div className="w-24">
-                                <FieldLabel info={REQUEST_SERVER_INFO.protocol}>Protocol</FieldLabel>
-                                <SelectField
-                                    value={editingRequestServer.useSsl ? 'https' : 'http'}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, useSsl: e.target.value === 'https' })}
-                                >
-                                    <option value="http">HTTP</option>
-                                    <option value="https">HTTPS</option>
-                                </SelectField>
-                            </div>
-                            <div className="flex-1">
-                                <FieldLabel info={REQUEST_SERVER_INFO.hostname} infoLabel="Hostname or IP">Hostname or IP *</FieldLabel>
-                                <TextField
-                                    required
-                                    type="text"
-                                    value={editingRequestServer.hostname}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, hostname: e.target.value })}
-                                    className="font-mono"
-                                    placeholder="192.168.1.50"
-                                />
-                            </div>
-                            <div className="w-24">
-                                <FieldLabel info={REQUEST_SERVER_INFO.port} infoLabel="Port">Port *</FieldLabel>
-                                <TextField
-                                    required
-                                    type="number"
-                                    value={editingRequestServer.port}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, port: parseInt(e.target.value) || 0 })}
-                                    className="font-mono"
-                                />
-                            </div>
-                        </div>
+                            {(rootFolders.length > 0 || dynamicSettings.rootFolderPath !== undefined) && (
+                                <div>
+                                    <FieldLabel info={REQUEST_SERVER_INFO.rootFolder} infoLabel="Root folder">Root folder *</FieldLabel>
+                                    <SelectField
+                                        value={(dynamicSettings.rootFolderPath as string) || ''}
+                                        onChange={e => setDynamicSettings({ ...dynamicSettings, rootFolderPath: e.target.value })}
+                                        className="max-w-md"
+                                    >
+                                        {rootFolders.length === 0 && (
+                                            <option value={(dynamicSettings.rootFolderPath as string) || ''}>
+                                                Saved path: {dynamicSettings.rootFolderPath as string} (test to load names)
+                                            </option>
+                                        )}
+                                        {rootFolders.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
+                                    </SelectField>
+                                </div>
+                            )}
 
-                        <div className="flex gap-4">
-                            <div className="flex-1">
-                                <FieldLabel info={REQUEST_SERVER_INFO.apiKey} infoLabel="API Key">API Key *</FieldLabel>
-                                <TextField
-                                    required
-                                    type="password"
-                                    value={editingRequestServer.apiKey}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, apiKey: e.target.value })}
-                                    className="font-mono tracking-widest"
-                                />
-                            </div>
-                            <div className="flex-1">
-                                <FieldLabel info={REQUEST_SERVER_INFO.urlBase}>URL Base</FieldLabel>
-                                <TextField
-                                    type="text"
-                                    value={editingRequestServer.urlBase}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, urlBase: e.target.value })}
-                                    className="font-mono"
-                                    placeholder={`/${(provider?.name ?? 'radarr').toLowerCase()}`}
-                                />
-                            </div>
-                        </div>
+                            {editingRequestServer.providerId === 'radarr_requester' && (
+                                <div>
+                                    <FieldLabel>Minimum availability *</FieldLabel>
+                                    <SelectField
+                                        value={(dynamicSettings.minimumAvailability as string) || 'announced'}
+                                        onChange={e => setDynamicSettings({ ...dynamicSettings, minimumAvailability: e.target.value })}
+                                        className="max-w-md"
+                                    >
+                                        <option value="announced">Announced</option>
+                                        <option value="inCinemas">In Cinemas</option>
+                                        <option value="released">Released</option>
+                                        <option value="preDB">PreDB</option>
+                                    </SelectField>
+                                    <p className="mt-1.5 max-w-xl text-xs text-[var(--vora-text-muted)]">{MINIMUM_AVAILABILITY_HINT}</p>
+                                </div>
+                            )}
 
-                        <Button
-                            type="button"
-                            onClick={handleTestRequestServer}
-                            disabled={isTestingServer}
-                        >
-                            {isTestingServer ? 'Testing…' : 'Test connection & fetch options'}
-                        </Button>
-                    </div>
-                </section>
-
-                <section className="vora-card p-6">
-                    <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Request defaults</h3>
-                    <div className="space-y-5">
-                        <div className="pb-5 border-b border-[var(--vora-border-subtle)]">
-                            <WithInfo label="Enable server connection" info={REQUEST_SERVER_INFO.enabled}>
-                                <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <Checkbox
-                                        checked={editingRequestServer.isEnabled}
-                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, isEnabled: e.target.checked })}
-                                    />
-                                    <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Enable server connection</span>
-                                </label>
-                            </WithInfo>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <WithInfo label="Default server" info={REQUEST_SERVER_INFO.isDefault}>
-                                <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <Checkbox
-                                        checked={editingRequestServer.isDefault}
-                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, isDefault: e.target.checked })}
-                                    />
-                                    <span className="text-sm text-[var(--vora-text-primary)]">Default server</span>
-                                </label>
-                            </WithInfo>
-                            <WithInfo label="4K server" info={REQUEST_SERVER_INFO.is4K}>
-                                <label className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <Checkbox
-                                        checked={editingRequestServer.is4K}
-                                        onChange={e => setEditingRequestServer({ ...editingRequestServer, is4K: e.target.checked })}
-                                    />
-                                    <span className="text-sm text-[var(--vora-text-primary)]">4K server</span>
-                                </label>
-                            </WithInfo>
-                            <label className="flex items-center gap-3 cursor-pointer group select-none col-span-2">
+                            <label className="flex items-start gap-3 cursor-pointer group select-none pt-2">
                                 <Checkbox
-                                    checked={editingRequestServer.providesReleaseCalendar}
-                                    onChange={e => setEditingRequestServer({ ...editingRequestServer, providesReleaseCalendar: e.target.checked })}
+                                    checked={(dynamicSettings.searchOnAdd as boolean) ?? true}
+                                    onChange={e => setDynamicSettings({ ...dynamicSettings, searchOnAdd: e.target.checked })}
                                     className="mt-0.5"
                                 />
                                 <span className="min-w-0">
-                                    <span className="block text-sm text-[var(--vora-text-primary)]">Use for Release Calendar</span>
-                                    <span className="block text-xs text-[var(--vora-text-muted)]">When on, the Release Calendar pulls upcoming releases from this server. You can leave “Enable server connection” off if you only want this server for calendar data.</span>
+                                    <span className="block text-sm text-[var(--vora-text-primary)]">Enable automatic search</span>
+                                    <span className="block text-xs text-[var(--vora-text-muted)]">{SEARCH_ON_ADD_HINT(provider?.name ?? 'the server')}</span>
                                 </span>
                             </label>
                         </div>
-
-                        {(qualityProfiles.length > 0 || dynamicSettings.qualityProfileId !== undefined) && (
-                            <div>
-                                <FieldLabel info={REQUEST_SERVER_INFO.qualityProfile} infoLabel="Quality profile">Quality profile *</FieldLabel>
-                                <SelectField
-                                    value={(dynamicSettings.qualityProfileId as number) || ''}
-                                    onChange={e => setDynamicSettings({ ...dynamicSettings, qualityProfileId: parseInt(e.target.value) })}
-                                    className="max-w-md"
-                                >
-                                    {qualityProfiles.length === 0 && (
-                                        <option value={(dynamicSettings.qualityProfileId as number) || ''}>
-                                            Saved ID: {dynamicSettings.qualityProfileId as number} (test to load names)
-                                        </option>
-                                    )}
-                                    {qualityProfiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </SelectField>
-                            </div>
-                        )}
-
-                        {(rootFolders.length > 0 || dynamicSettings.rootFolderPath !== undefined) && (
-                            <div>
-                                <FieldLabel info={REQUEST_SERVER_INFO.rootFolder} infoLabel="Root folder">Root folder *</FieldLabel>
-                                <SelectField
-                                    value={(dynamicSettings.rootFolderPath as string) || ''}
-                                    onChange={e => setDynamicSettings({ ...dynamicSettings, rootFolderPath: e.target.value })}
-                                    className="max-w-md"
-                                >
-                                    {rootFolders.length === 0 && (
-                                        <option value={(dynamicSettings.rootFolderPath as string) || ''}>
-                                            Saved path: {dynamicSettings.rootFolderPath as string} (test to load names)
-                                        </option>
-                                    )}
-                                    {rootFolders.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
-                                </SelectField>
-                            </div>
-                        )}
-
-                        {editingRequestServer.providerId === 'radarr_requester' && (
-                            <div>
-                                <FieldLabel>Minimum availability *</FieldLabel>
-                                <SelectField
-                                    value={(dynamicSettings.minimumAvailability as string) || 'announced'}
-                                    onChange={e => setDynamicSettings({ ...dynamicSettings, minimumAvailability: e.target.value })}
-                                    className="max-w-md"
-                                >
-                                    <option value="announced">Announced</option>
-                                    <option value="inCinemas">In Cinemas</option>
-                                    <option value="released">Released</option>
-                                    <option value="preDB">PreDB</option>
-                                </SelectField>
-                                <p className="mt-1.5 max-w-xl text-xs text-[var(--vora-text-muted)]">{MINIMUM_AVAILABILITY_HINT}</p>
-                            </div>
-                        )}
-
-                        <label className="flex items-start gap-3 cursor-pointer group select-none pt-2">
-                            <Checkbox
-                                checked={(dynamicSettings.searchOnAdd as boolean) ?? true}
-                                onChange={e => setDynamicSettings({ ...dynamicSettings, searchOnAdd: e.target.checked })}
-                                className="mt-0.5"
-                            />
-                            <span className="min-w-0">
-                                <span className="block text-sm text-[var(--vora-text-primary)]">Enable automatic search</span>
-                                <span className="block text-xs text-[var(--vora-text-muted)]">{SEARCH_ON_ADD_HINT(provider?.name ?? 'the server')}</span>
-                            </span>
-                        </label>
-                    </div>
-                </section>
+                    </section>
+                </div>
 
                 <Button type="submit" disabled={isSaving} variant="primary">
                     {isSaving ? 'Saving…' : 'Save request server'}

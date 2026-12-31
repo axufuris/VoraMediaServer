@@ -77,7 +77,7 @@ export default function TaskDashboard() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 max-w-6xl">
+            <div className="p-8 max-md:p-4">
                 {total === 0 ? (
                     <div className="vora-card">
                         <EmptyState
