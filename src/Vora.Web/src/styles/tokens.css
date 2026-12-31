@@ -1118,6 +1118,8 @@
     --vora-glass-control-blur: blur(14px) saturate(150%);
     --vora-glass-sunken: color-mix(in srgb, var(--vora-bg-canvas) 35%, transparent);
     --vora-glass-raised: color-mix(in srgb, var(--vora-text-primary) 8%, transparent);
+    --vora-glass-text: var(--vora-text-secondary);
+    --vora-glass-danger: var(--vora-danger-text);
 }
 
 [data-vora-look="tinted"] {
@@ -1126,10 +1128,14 @@
     --vora-glass-blur: blur(28px) saturate(150%);
     --vora-glass-edge: color-mix(in srgb, var(--vora-accent-500) 55%, transparent);
     --vora-glass-control: color-mix(in srgb, var(--vora-accent-500) 22%, transparent);
+    --vora-glass-text: color-mix(in srgb, var(--vora-text-primary) 30%, var(--vora-text-secondary));
+    --vora-glass-danger: color-mix(in srgb, var(--vora-text-primary) 30%, var(--vora-danger-text));
 }
 
 [data-vora-look] :is(.vora-nav-frame, .vora-panel, .vora-glass) {
-    --vora-text-muted: var(--vora-text-secondary);
+    --vora-text-secondary: var(--vora-glass-text);
+    --vora-text-muted: var(--vora-glass-text);
+    --vora-danger-text: var(--vora-glass-danger);
     --vora-bg-sunken: var(--vora-glass-sunken);
     --vora-bg-surface: var(--vora-glass-raised);
     --vora-bg-raised: var(--vora-glass-raised);
@@ -1140,6 +1146,12 @@
 }
 
 [data-vora-look] .vora-panel { box-shadow: var(--vora-glass-shine), 0 18px 50px rgba(0, 0, 0, 0.4); }
+
+/* A menu has no scrim, so it darkens the page behind it itself, as much as the scrim does behind a dialog. */
+[data-vora-look] .vora-panel:not(.vora-scrim *) {
+    -webkit-backdrop-filter: var(--vora-glass-blur) brightness(58%);
+    backdrop-filter: var(--vora-glass-blur) brightness(58%);
+}
 
 /* The browser draws an open list on its own, with nothing behind it. */
 [data-vora-look] .vora-panel option { background: var(--vora-glass-base); }
