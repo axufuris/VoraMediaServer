@@ -47,6 +47,18 @@ describe('completeManifest', () => {
         expect(style.getPropertyValue('--vora-bg-canvas-image')).toBe(`url("${assets}snow.jpg")`);
         expect(style.getPropertyValue('--vora-radius-md')).toBe('20px');
     });
+
+    it.each([
+        ['picture-holiday.jpg', undefined, '50% 80%'],
+        ['picture-holiday.jpg', 'center', 'center'],
+        ['snow.jpg', undefined, 'center'],
+    ])('keeps the scenery of a holiday picture in view, unless the template says otherwise: %s, %s', (image, position, shown) => {
+        applyTheme(completeManifest({ ...snow, backgrounds: { canvas: { image, position } } }, voraCinema, assets));
+
+        const style = document.documentElement.style;
+        expect(style.getPropertyValue('--vora-bg-canvas-image-position')).toBe(shown);
+        expect(style.getPropertyValue('--vora-bg-title-page-image-position')).toBe(shown);
+    });
 });
 
 describe('template backgrounds', () => {
