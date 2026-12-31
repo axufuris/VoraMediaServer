@@ -140,7 +140,8 @@ export default function MainLayout() {
     const [isServerManagerOpen, setIsServerManagerOpen] = useState(false);
     const [isPhoneNavOpen, setIsPhoneNavOpen] = useState(false);
     const template = useContext(ClientTemplateContext);
-    const [isSidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed(template?.active.style?.navigation?.size === 'icons');
+    const [isSidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+    const iconsOnly = template?.active.style?.navigation?.size === 'icons';
     const [isSidebarPinned, toggleSidebarPinned] = useSidebarPinned();
     const installedApp = useIsInstalledApp();
     const { pathname } = useLocation();
@@ -387,6 +388,7 @@ export default function MainLayout() {
                     onMoveItem={moveItem}
                     onTogglePin={togglePin}
                     collapsed={sidebarCollapsed}
+                    iconsOnly={iconsOnly}
                     onToggleCollapsed={toggleSidebarCollapsed}
                     pin={installedApp ? { pinned: isSidebarPinned, onToggle: pinSidebar } : undefined}
                 />

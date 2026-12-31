@@ -124,7 +124,7 @@ Shapes, sizes and navigation, as plain choices, colours and whole pixels. The ru
 - A browser window narrower than 48rem reads the `phone` sizes.
 - Focus is always a fill on buttons and tabs, whatever the tab style. Only artwork gets a ring.
 - `highlight` without `highlightText` uses `accentContrast`.
-- `navigation.size: icons` starts the web menu folded until the viewer opens it. A TV menu shows icons unless the template says `full`.
+- `navigation.size: icons` keeps the web and TV menus to their icons: nothing opens them, and the name of the entry in use shows beside its icon. Edit navigation still opens at full width. Left out, a web menu opens and folds as the viewer likes, and a TV menu rests as icons and opens over the page.
 - The greeting shows on Home only, never takes focus, and is hidden without a message. Where there is room it sits in the row of the tabs, on a phone on a line above them. The logo's picture is beside it.
 - The pictures are drawings that come with each app: the source is `src/assets/holiday/*.svg` on the web, and the native apps have a 192-pixel PNG of each. In the 64 × 64 box of the V a picture is 30 wide with its middle at 32, 8. The Santa hat is 36 wide at 14, 3, on the left tip (`logoPicturePlace`).
 - A phone or tablet menu is always attached. iPhone, iPad and Apple TV keep the system navigation and ignore `navigation`.

@@ -1,6 +1,7 @@
 import type { ThemeManifest } from '../../../theme/types';
 import VoraLogo from '../../Client/Primitives/VoraLogo';
 import { renderNavIconOrDefault } from '../../../layouts/parts/navIcons';
+import { menuCanOpen } from './previewDevice';
 
 const ENTRIES = [
     { icon: 'home', label: 'Home' },
@@ -70,13 +71,13 @@ function MenuButton({ label, isOpen, onToggle }: { label: string; isOpen: boolea
 }
 
 /** Folds to icons when its button is pressed, and the page takes the space. */
-export function WebMenu({ current, isOpen, onToggle }: PreviewMenuProps) {
+export function WebMenu({ manifest, current, isOpen, onToggle }: PreviewMenuProps) {
     return (
         <div className="vora-nav-slot flex shrink-0">
             <nav aria-label="Sample menu" className={`vora-nav-frame flex flex-col gap-1 py-4 transition-all duration-300 ${isOpen ? 'w-64 px-4' : 'w-[4.5rem] px-2'}`}>
                 <div className={`mb-3 flex items-center ${isOpen ? 'justify-between pl-2' : 'flex-col gap-3'}`}>
                     {isOpen ? <PreviewWordmark /> : <VoraLogo size={28} />}
-                    <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />
+                    {menuCanOpen(manifest) && <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />}
                 </div>
                 <Entries current={current} showNames={isOpen} />
             </nav>

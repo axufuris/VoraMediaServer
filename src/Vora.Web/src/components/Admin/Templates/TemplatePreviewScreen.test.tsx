@@ -27,4 +27,10 @@ describe('TemplatePreviewScreen', () => {
         const name = menu?.querySelector('button[title] span');
         expect(menu ? (name!.classList.contains('sr-only') ? 'hidden' : 'shown') : 'no menu').toBe(names);
     });
+
+    it('gives a web menu of icons only no button to open it', () => {
+        const manifest = { ...BUILT_IN_CLIENT_TEMPLATES[0], style: { navigation: { size: 'icons' as const } } };
+        render(<TemplatePreviewScreen manifest={manifest} page="home" device="web" isMenuOpen={false} onToggleMenu={() => {}} />);
+        expect(screen.queryByRole('button', { name: 'Open the menu' })).toBeNull();
+    });
 });

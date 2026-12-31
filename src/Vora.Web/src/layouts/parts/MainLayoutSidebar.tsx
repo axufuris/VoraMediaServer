@@ -2,6 +2,8 @@ import VoraLogo from '../../components/Client/Primitives/VoraLogo';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { NavItem } from '../MainLayout';
+import { isKeyboardFocus } from '../../utils/keyboardFocus';
+import { useNavNameTag } from './useNavNameTag';
 import { renderNavIcon, renderNavIconOrDefault } from './navIcons';
 import { dropIndex } from '../../utils/navOrder';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/useTouchReorder';
@@ -16,6 +18,8 @@ interface MainLayoutSidebarProps {
     onMoveItem: (from: number, to: number) => void;
     onTogglePin: (id: string, itemServerId?: string) => void;
     collapsed: boolean;
+    /** The template keeps the menu to its icons: nothing opens it but Edit Navigation. */
+    iconsOnly?: boolean;
     onToggleCollapsed: () => void;
     pin?: { pinned: boolean; onToggle: () => void };
 }
@@ -33,6 +37,7 @@ export default function MainLayoutSidebar({
     onMoveItem,
     onTogglePin,
     collapsed,
+    iconsOnly = false,
     onToggleCollapsed,
     pin,
 }: MainLayoutSidebarProps) {
@@ -46,11 +51,13 @@ export default function MainLayoutSidebar({
     const activeDrop = touch.drag ? { over: touch.drag.over, after: touch.drag.after } : drop;
 
     const keyOf = (item: NavItem) => `${item.serverId || 'local'}-${item.id}`;
-    const autoCollapse = pin !== undefined && !pin.pinned;
+    const autoCollapse = !iconsOnly && pin !== undefined && !pin.pinned;
     const [peek, setPeek] = useState({ hovered: false, focused: false });
-    const rail = collapsed && !isEditingNav;
+    const rail = (collapsed || iconsOnly) && !isEditingNav;
     const peeking = autoCollapse && rail && (peek.hovered || peek.focused);
     const folded = rail && !peeking;
+    const nameTag = useNavNameTag(iconsOnly && rail);
+    const tooltip = (name: string) => (folded && !iconsOnly ? name : undefined);
     const foldedLink = folded ? 'md:justify-center md:px-0' : '';
     const foldedLabel = folded ? 'md:sr-only' : undefined;
 
@@ -73,7 +80,7 @@ export default function MainLayoutSidebar({
         onMoveItem(index, to);
     };
 
-    const peekHandlers = pin === undefined ? {} : {
+    const peekHandlers = pin === undefined || iconsOnly ? {} : {
         onPointerEnter: (e: React.PointerEvent) => {
             if (e.pointerType !== 'touch') setPeek(was => ({ ...was, hovered: true }));
         },
@@ -86,6 +93,7 @@ export default function MainLayoutSidebar({
 
     const panel = (
         <div
+            {...nameTag.handlers}
             data-testid="sidebar-panel"
             className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${autoCollapse ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}`}
         >
@@ -100,7 +108,7 @@ export default function MainLayoutSidebar({
                         ora
                     </h1>
                 </div>
-                {!isEditingNav && (
+                {!isEditingNav && !iconsOnly && (
                     <div className={`flex items-center gap-1 ${folded ? 'md:flex-col' : ''}`}>
                         {pin && (
                             <IconButton shape="square"
@@ -152,7 +160,8 @@ export default function MainLayoutSidebar({
                         <NavLink
                             to="/"
                             end
-                            title={folded ? 'Home' : undefined}
+                            title={tooltip('Home')}
+                            data-nav-name="Home"
                             className={({ isActive }) => `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition-colors ${foldedLink} ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
                             style={({ isActive }) => navItemStyle(isActive)}
                         >
@@ -172,7 +181,8 @@ export default function MainLayoutSidebar({
                                     <NavLink
                                         key={`${item.serverId || 'local'}-${item.id}`}
                                         to={item.path}
-                                        title={folded ? item.title : undefined}
+                                        title={tooltip(item.title)}
+                                        data-nav-name={item.serverName ? `${item.title} · ${item.serverName}` : item.title}
                                         className={({ isActive }) => `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${foldedLink} ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
                                         style={({ isActive }) => navItemStyle(isActive)}
                                     >
@@ -191,7 +201,8 @@ export default function MainLayoutSidebar({
                         <button
                             type="button"
                             onClick={() => onToggleEditNav(true)}
-                            title={folded ? 'Edit Navigation' : undefined}
+                            title={tooltip('Edit Navigation')}
+                            data-nav-name="Edit Navigation"
                             className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors vora-row-interactive hover:text-[var(--vora-text-primary)] ${foldedLink}`}
                             style={{ color: 'var(--vora-text-muted)' }}
                         >
@@ -335,14 +346,7 @@ export default function MainLayoutSidebar({
             {...peekHandlers}
         >
             {panel}
+            {nameTag.tag}
         </div>
     );
-}
-
-function isKeyboardFocus(target: EventTarget): boolean {
-    try {
-        return (target as Element).matches(':focus-visible');
-    } catch {
-        return true;
-    }
 }

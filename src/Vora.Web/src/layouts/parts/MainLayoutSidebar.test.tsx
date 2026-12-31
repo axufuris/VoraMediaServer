@@ -298,3 +298,44 @@ describe('Folding away on its own, in an installed app', () => {
         expect(classes).toContain('vora-focus-fill');
     });
 });
+
+describe('a template with an icons-only menu', () => {
+    const renderIconsOnly = (editing = false) => {
+        render(
+            <MemoryRouter>
+                <MainLayoutSidebar
+                    navItems={items}
+                    pinnedItems={items}
+                    isEditingNav={editing}
+                    onToggleEditNav={vi.fn()}
+                    onMoveItem={vi.fn()}
+                    onTogglePin={vi.fn()}
+                    collapsed={false}
+                    iconsOnly
+                    onToggleCollapsed={vi.fn()}
+                    pin={{ pinned: false, onToggle: vi.fn() }}
+                />
+            </MemoryRouter>,
+        );
+        return screen.getByTestId('sidebar-panel');
+    };
+
+    it('stays folded, with nothing to open it', () => {
+        const panel = renderIconsOnly();
+        fireEvent.pointerEnter(panel, { pointerType: 'mouse' });
+        expect(panel.className).toContain('md:w-[4.5rem]');
+        expect(screen.queryByRole('button', { name: /sidebar/i })).toBeNull();
+    });
+
+    it('names the entry under the mouse until it leaves', () => {
+        const panel = renderIconsOnly();
+        fireEvent.pointerOver(screen.getByRole('link', { name: 'Movies' }), { pointerType: 'mouse' });
+        expect(document.querySelector('[data-vora-portal]')?.textContent).toBe('Movies');
+        fireEvent.pointerLeave(panel);
+        expect(document.querySelector('[data-vora-portal]')).toBeNull();
+    });
+
+    it('opens at full width for Edit Navigation', () => {
+        expect(renderIconsOnly(true).className).not.toContain('md:w-[4.5rem]');
+    });
+});
