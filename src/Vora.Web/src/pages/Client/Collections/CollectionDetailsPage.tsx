@@ -208,7 +208,7 @@ export default function CollectionDetailsPage() {
                 />
             )}
 
-            <div className="absolute inset-x-0 top-0 z-0">
+            <div className="vora-behind-bar absolute inset-x-0 z-0">
                 <CinematicBackdrop src={collection.backdropUrl || collection.posterUrl} intensity="detail" parallax transitionKey={collection.id} />
             </div>
 

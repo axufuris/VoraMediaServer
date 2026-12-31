@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { topOfView } from '../utils/topOfView';
 
 export const SCROLL_RESTORE_TIMEOUT_MS = 8000;
 
@@ -73,7 +74,7 @@ function findTile(container: HTMLElement, tile: NavTile): HTMLElement | null {
 function isVisibleWithin(el: HTMLElement, container: HTMLElement) {
     const box = el.getBoundingClientRect();
     const view = container.getBoundingClientRect();
-    return box.top >= view.top && box.bottom <= view.bottom;
+    return box.top >= topOfView(container) && box.bottom <= view.bottom;
 }
 
 // The client scrolls inside its layout's <main>, not the window, so the

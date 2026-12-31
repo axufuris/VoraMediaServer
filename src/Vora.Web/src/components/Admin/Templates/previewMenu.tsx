@@ -1,4 +1,5 @@
 import type { ThemeManifest } from '../../../theme/types';
+import HolidayBanner from '../../Client/Primitives/HolidayBanner';
 import VoraLogo from '../../Client/Primitives/VoraLogo';
 import { renderNavIconOrDefault } from '../../../layouts/parts/navIcons';
 import MenuHandle from '../../../layouts/parts/MenuHandle';
@@ -85,6 +86,21 @@ export function WebMenu({ manifest, current, isOpen, onToggle }: PreviewMenuProp
                 <Entries current={current} showNames={showNames} />
             </nav>
         </div>
+    );
+}
+
+/** The search and the profile button, which float over the page. */
+export function WebBar({ hasGreeting }: { hasGreeting: boolean }) {
+    return (
+        <header className="vora-floating-bar pointer-events-none relative z-[1] flex h-16 shrink-0 items-center gap-4 px-8">
+            <div className="min-w-0 flex-1">
+                <p className="vora-float m-0 max-w-xl rounded-full px-4 py-2 text-base" style={{ color: 'var(--vora-text-muted)' }}>Search</p>
+            </div>
+            {hasGreeting && <HolidayBanner className="max-w-md shadow-[var(--vora-shadow-md)]" />}
+            <span className="vora-float flex h-11 items-center rounded-[var(--vora-shape-icon-button)] px-1.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold" style={{ background: 'var(--vora-accent-500)', color: 'var(--vora-accent-contrast)' }}>V</span>
+            </span>
+        </header>
     );
 }
 

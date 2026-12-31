@@ -13,6 +13,7 @@ import { menuAction, menuChoice, menuHeading, menuSeparator } from '../../Client
 import Switch from '../../Client/Primitives/Switch';
 import Tabs from '../../Client/Primitives/Tabs';
 import SeasonPills from '../../Media/SeasonPills';
+import type { TemplateDevice } from '../../../theme/types';
 import { PREVIEW_EPISODES, PREVIEW_TITLES } from './previewArt';
 import { TextField } from '../../Client/Primitives/Field';
 
@@ -26,7 +27,7 @@ const card = ({ title, year, imageUrl }: PreviewTitle, fill = false) => (
 
 const inRow = (title: PreviewTitle) => <MediaRowItem key={title.title}>{card(title)}</MediaRowItem>;
 
-export function HomePage() {
+export function HomePage({ device }: { device: TemplateDevice }) {
     const [tab, setTab] = useState('all');
     return (
         <div className="space-y-8 py-8 max-md:py-5">
@@ -37,7 +38,7 @@ export function HomePage() {
                     active={tab}
                     onChange={setTab}
                     tabs={[{ key: 'all', label: 'Everything' }, { key: 'movies', label: 'Movies' }, { key: 'shows', label: 'TV Shows' }]}
-                    actions={<HolidayBanner className="max-md:hidden" />}
+                    actions={device === 'web' ? undefined : <HolidayBanner className="max-md:hidden" />}
                 />
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                     <Button variant="primary">Play</Button>

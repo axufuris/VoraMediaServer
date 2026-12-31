@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { dropIndex } from '../utils/navOrder';
+import { topOfView } from '../utils/topOfView';
 
 export interface TouchDrag {
     from: number;
@@ -86,7 +87,7 @@ export function useTouchReorder(onMove: (from: number, to: number) => void) {
         function autoScroll() {
             if (scroller) {
                 const box = scroller.getBoundingClientRect();
-                const step = lastY < box.top + SCROLL_EDGE ? -SCROLL_STEP : lastY > box.bottom - SCROLL_EDGE ? SCROLL_STEP : 0;
+                const step = lastY < topOfView(scroller) + SCROLL_EDGE ? -SCROLL_STEP : lastY > box.bottom - SCROLL_EDGE ? SCROLL_STEP : 0;
                 if (step !== 0) {
                     scroller.scrollTop += step;
                     update();

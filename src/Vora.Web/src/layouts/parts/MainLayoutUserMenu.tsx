@@ -1,3 +1,6 @@
+import { useLocation } from 'react-router-dom';
+import HolidayBanner from '../../components/Client/Primitives/HolidayBanner';
+import { isAtHome } from '../../utils/homePath';
 import HistoryBackButton from '../../components/Layout/HistoryBackButton';
 import SearchBar from '../../components/Layout/SearchBar';
 import IconButton from '../../components/Client/Primitives/IconButton';
@@ -38,10 +41,10 @@ export default function MainLayoutUserMenu({
     onSwitchProfile,
     onSignOut,
 }: MainLayoutUserMenuProps) {
+    const { pathname } = useLocation();
     return (
         <header
-            className="relative z-[100] flex h-16 w-full shrink-0 items-center justify-between px-8 max-md:gap-2 max-md:px-3"
-            style={{ background: 'var(--vora-bg-sunken)', borderBottom: '1px solid var(--vora-border-subtle)' }}
+            className="vora-floating-bar pointer-events-none relative z-[100] flex h-16 w-full shrink-0 items-center justify-between px-8 max-md:gap-2 max-md:px-3"
         >
             <HistoryBackButton homePath={homePath} />
 
@@ -50,7 +53,7 @@ export default function MainLayoutUserMenu({
                 onClick={onOpenPhoneNav}
                 aria-label="Open navigation"
                 aria-expanded={isPhoneNavOpen}
-                className="h-10 w-10 shrink-0 md:hidden"
+                className="vora-float pointer-events-auto h-10 w-10 shrink-0 md:hidden"
                 style={{ color: 'var(--vora-text-secondary)' }}
             >
                 <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -62,12 +65,13 @@ export default function MainLayoutUserMenu({
                 <SearchBar />
             </div>
 
-            <div className="relative">
+            {isAtHome(pathname, homePath) && <HolidayBanner className="mr-4 max-w-md shadow-[var(--vora-shadow-md)] max-lg:hidden" />}
+
+            <div className="pointer-events-auto relative">
                 <IconButton
                     type="button"
                     onClick={onToggleMenu}
-                    className="p-1.5 pr-3"
-                    style={{ background: 'var(--vora-bg-surface)', border: '1px solid var(--vora-border-subtle)' }}
+                    className="vora-float p-1.5 pr-3"
                 >
                     <div
                         className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold uppercase shadow-[inset_0_2px_4px_color-mix(in_srgb,var(--vora-bg-canvas)_35%,transparent)]"

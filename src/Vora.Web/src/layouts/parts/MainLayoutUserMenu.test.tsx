@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { TemplateStyleContext } from '../../theme/templateStyleContext';
 import MainLayoutUserMenu from './MainLayoutUserMenu';
 
 vi.mock('../../components/Layout/SearchBar', () => ({ default: () => <div>Search</div> }));
 
 const noop = () => { };
 
-const renderBar = (path: string, homePath = '/') => render(
+const bar = (path: string, homePath: string) => (
     <MemoryRouter initialEntries={['/', path]} initialIndex={1}>
         <MainLayoutUserMenu
             profileName="Andy"
@@ -26,8 +27,10 @@ const renderBar = (path: string, homePath = '/') => render(
             onSwitchProfile={noop}
             onSignOut={noop}
         />
-    </MemoryRouter>,
+    </MemoryRouter>
 );
+
+const renderBar = (path: string, homePath = '/') => render(bar(path, homePath));
 
 describe('MainLayoutUserMenu Back button', () => {
     afterEach(() => {
@@ -59,5 +62,27 @@ describe('MainLayoutUserMenu Back button', () => {
         renderBar('/');
 
         expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    });
+});
+
+describe('MainLayoutUserMenu greeting', () => {
+    afterEach(cleanup);
+
+    const showOn = (path: string) => {
+        const { container } = render(<TemplateStyleContext value={{ banner: { message: 'Merry Christmas' } }}>{bar(path, '/server/s1')}</TemplateStyleContext>);
+        return container;
+    };
+
+    it('comes right before the profile button on Home', () => {
+        const container = showOn('/server/s1');
+
+        const greeting = screen.getByText('Merry Christmas').closest('p');
+        expect(greeting?.nextElementSibling).toBe(container.querySelector('header > :last-child'));
+    });
+
+    it('stays off every other page', () => {
+        showOn('/server/s1/library/1');
+
+        expect(screen.queryByText('Merry Christmas')).toBeNull();
     });
 });

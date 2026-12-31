@@ -822,7 +822,7 @@ export default function MusicTab() {
     return (
         <div className="relative">
             {activeBackgroundUrl && (
-                <div className="absolute inset-x-0 top-0 z-0 pointer-events-none">
+                <div className="vora-behind-bar absolute inset-x-0 z-0 pointer-events-none">
                     <div
                         className="h-[75vh] bg-[var(--vora-bg-canvas)]"
                         style={{ WebkitMaskImage: ALBUM_GROUND_EDGE, maskImage: ALBUM_GROUND_EDGE }}
