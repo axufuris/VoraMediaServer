@@ -132,6 +132,7 @@ export default function AppearancePage() {
                                 key={item.theme.id}
                                 template={item.theme}
                                 colors={item.manifest ? completeCustomTheme(item.manifest, '') : findBuiltInAdminTheme(item.theme.id)}
+                                drawing="admin"
                                 warnings={item.warnings}
                                 actions={actionsFor(item)}
                                 isDefault={item.theme.id === defaultId}

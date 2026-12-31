@@ -1,5 +1,5 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { themeService } from '../api/System/themeService';
 import { StorageKeys } from '../utils/storageKeys';
@@ -20,6 +20,11 @@ function Active() {
 }
 
 const open = () => render(<MemoryRouter initialEntries={['/admin']}><ThemeProvider><Active /></ThemeProvider></MemoryRouter>);
+
+function ToAdmin() {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate('/admin')}>Admin</button>;
+}
 
 describe('ThemeProvider', () => {
     beforeEach(() => {
@@ -49,8 +54,19 @@ describe('ThemeProvider', () => {
 
         getActive.mockResolvedValue({ themeId: 'harbor', revision: '2' });
         getManifest.mockResolvedValue(harbor('#445566'));
-        act(() => events.get('AdminThemeChanged')!());
+        act(() => { events.get('AdminThemeChanged')?.(); });
         await waitFor(() => expect(accent()).toBe('#445566'));
+    });
+
+    it('asks for the theme when someone signs in and opens the admin without a reload', async () => {
+        localStorage.clear();
+        vi.spyOn(themeService, 'getActive').mockResolvedValue({ themeId: 'vora-ocean' });
+        render(<MemoryRouter initialEntries={['/login']}><ThemeProvider><Active /><ToAdmin /></ThemeProvider></MemoryRouter>);
+        expect(screen.getByText('vora-dark')).toBeTruthy();
+
+        localStorage.setItem(StorageKeys.profileToken, 'token');
+        fireEvent.click(screen.getByText('Admin'));
+        expect(await screen.findByText('vora-ocean')).toBeTruthy();
     });
 
     it('starts from the copy it saved, and downloads nothing while the revision is the same', async () => {

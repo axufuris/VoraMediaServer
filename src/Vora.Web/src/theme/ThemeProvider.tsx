@@ -38,6 +38,15 @@ function extractServerIdFromPath(pathname: string): string | undefined {
     return match ? match[1] : undefined;
 }
 
+/** Mounted with the admin, so it listens on the connection of whoever is signed in by then. */
+function FollowServerTheme({ follow }: { follow: () => void }) {
+    useEffect(() => { void Promise.resolve().then(follow); }, [follow]);
+
+    // Another admin picked a theme, or the one in use was edited.
+    useSignalREvent<string>('AdminThemeChanged', follow);
+    return null;
+}
+
 interface ThemeProviderProps {
     children: ReactNode;
 }
@@ -86,11 +95,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         }
     }, [serverId, resolveManifest]);
 
-    useEffect(() => { void Promise.resolve().then(followServer); }, [followServer]);
-
-    // Another admin picked a theme, or the one in use was edited.
-    useSignalREvent<string>('AdminThemeChanged', useCallback(() => { void followServer(); }, [followServer]));
-
     const setActive = useCallback(async (id: string, revision?: string | null): Promise<boolean> => {
         const manifest = await resolveManifest(id, revision);
         if (!manifest) return false;
@@ -110,5 +114,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
     const value: ThemeContextValue = useMemo(() => ({ active, setActive }), [active, setActive]);
 
-    return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+    return (
+        <ThemeContext.Provider value={value}>
+            {children}
+            {ownsSurface && <FollowServerTheme follow={followServer} />}
+        </ThemeContext.Provider>
+    );
 }

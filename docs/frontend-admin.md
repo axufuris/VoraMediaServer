@@ -28,18 +28,17 @@ Prefer these over hand-rolling `bg-[var(--vora-...)]` chains; reach for the `var
 
 ## Admin theme system
 
-`ThemeProvider` from `theme/ThemeProvider.tsx` is mounted inside `BrowserRouter` in `App.tsx` and exposes `useTheme()` with `{ active, builtInThemes, isLoading, isSwitching, setActive }`. Built-in manifests live in `theme/themes/` (`voraDefault.ts`, `voraDark.ts`, `voraOcean.ts`); the schema is in `theme/types.ts`.
+`ThemeProvider` (`theme/ThemeProvider.tsx`) is mounted inside `BrowserRouter` in `App.tsx` and exposes `useTheme()` with `{ active, setActive }`. The built-in themes are in `theme/themes/` (`voraDark.ts`, `voraLight.ts`, `voraOcean.ts`), listed in `theme/builtInAdminThemes.ts`.
 
-On mount, the provider:
-1. Applies localStorage / URL-param / default manifest to `:root` for the first paint.
-2. Calls `/api/admin/themes/active` to learn the server's persisted theme.
-3. If it's a plugin theme (not bundled), fetches `/api/admin/themes/{id}/manifest`, hydrates `assetsBaseUrl`, applies it.
+1. The first paint uses `?theme=`, else the id this browser last used, from the built-in themes or the saved copy of a custom one (`theme/savedTemplate.ts`).
+2. It then asks `/api/admin/themes/active` for the default and its revision, and downloads the manifest only when the saved copy is older.
+3. `AdminThemeChanged` repeats step 2, also when the id is the same, because an edit to the theme in use raises it too.
 
-`setActive(id)` is async — optimistically applies + writes localStorage + POSTs to the backend; reverts on backend failure. Live propagation across browsers is via the `AdminThemeChanged` SignalR event.
+`setActive(id)` applies the theme, saves it as the server's default and goes back when the save fails.
 
-URL escape hatch: append `?theme=<id>` to any URL to preview without persisting.
+The Appearance page and the editor share their parts with Client Templates, in `components/Admin/Templates/`: `ManifestCard` (a card in the list), `useManifestDraft` (the draft, the check while typing, saving with a revision, leaving), `ManifestEditor`, `TemplateFieldControl`, `TemplatePictures` and `TemplatePreviewFrame`. The admin's settings are `themeFields.ts` and its sample pages `ThemePreviewScreen.tsx`. See [`docs/admin-theme-bundles.md`](admin-theme-bundles.md).
 
-Authoring a new built-in theme: see the row in `docs/architecture.md`. Plugin-shipped themes don't touch frontend code at all — see `docs/admin-theme-bundles.md`.
+**Admin pages use the shared controls** in `components/Client/Primitives/` like client screens do: `Button`, `IconButton`, `Chip`, `TabStrip`, `Switch`, `MenuItem`, `TextField`, `SelectField`, `TextArea`, plus the admin's `Checkbox` and `Segmented`. That is how a theme reaches every page. `src/test/sharedControls.test.ts` fails on a raw one.
 
 ## Admin nav data (single source of truth)
 

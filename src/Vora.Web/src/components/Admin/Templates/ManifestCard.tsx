@@ -14,6 +14,8 @@ interface ManifestCardProps {
     template: TemplateMetaVM;
     /** What the small drawing is colored with when there is no preview picture. */
     colors: ThemeManifest | undefined;
+    /** The small drawing shows a page to watch from, or one of the admin's lists. */
+    drawing?: 'client' | 'admin';
     warnings: string[];
     note?: ReactNode;
     actions: ManifestCardAction[];
@@ -56,11 +58,56 @@ const PLACEHOLDER_SWATCH: TemplateSwatch = {
     border: 'var(--vora-border-subtle)',
 };
 
-function TemplatePreview({ template, colors }: Pick<ManifestCardProps, 'template' | 'colors'>) {
+const ROW_WIDTHS = [58, 74, 46];
+
+function AdminDrawing({ colors }: { colors: ThemeManifest }) {
+    const s = swatchOf(colors);
+    const { sidebar, topBar } = colors.style ?? {};
+    const menuText = sidebar?.text ?? s.textMuted;
+    return (
+        <div className="flex h-full flex-col" style={{ background: s.canvas }}>
+            <div className="flex h-3.5 shrink-0 items-center px-2" style={{ background: topBar?.fill ?? s.surface, borderBottom: `1px solid ${topBar?.border ?? s.border}` }}>
+                <div style={{ height: 3, width: 26, background: topBar?.text ?? s.text }} />
+            </div>
+            <div className="flex min-h-0 flex-1">
+                <div className="flex w-12 shrink-0 flex-col gap-1.5 p-1.5" style={{ background: sidebar?.fill ?? s.surface, borderRight: `1px solid ${sidebar?.border ?? s.border}` }}>
+                    <div className="flex h-3 items-center px-1" style={{ background: sidebar?.openFill ?? colors.tokens.colors.accentSoft, borderRadius: 2 }}>
+                        <div style={{ height: 3, width: 20, background: sidebar?.openText ?? s.accentText }} />
+                    </div>
+                    {[24, 18, 28, 20].map(width => <div key={width} className="ml-1" style={{ height: 3, width, background: menuText, opacity: 0.7 }} />)}
+                </div>
+                <div className="min-w-0 flex-1 p-3">
+                    <div className="flex items-center justify-between">
+                        <div style={{ height: 5, width: 60, background: s.text }} />
+                        <div style={{ height: 11, width: 30, borderRadius: 3, background: s.accent }} />
+                    </div>
+                    <div className="mt-2.5" style={{ background: s.surface, border: `1px solid ${colors.style?.cards?.border ?? s.border}`, borderRadius: 5 }}>
+                        {ROW_WIDTHS.map((width, index) => (
+                            <div key={width} className="flex items-center justify-between px-2.5 py-2" style={index > 0 ? { borderTop: `1px solid ${s.border}` } : undefined}>
+                                <div style={{ height: 3, width, background: s.text, opacity: 0.85 }} />
+                                <div style={{ height: 5, width: 16, borderRadius: 3, background: index === 1 ? s.border : s.accent }} />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function TemplatePreview({ template, colors, drawing }: Pick<ManifestCardProps, 'template' | 'colors' | 'drawing'>) {
     if (template.preview) {
         return (
             <div className="h-32 overflow-hidden" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>
                 <img src={template.preview} alt={`${template.name} preview`} className="h-full w-full object-cover" />
+            </div>
+        );
+    }
+
+    if (drawing === 'admin' && colors) {
+        return (
+            <div className="h-32 overflow-hidden" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }} role="img" aria-label={`${template.name} preview`}>
+                <AdminDrawing colors={colors} />
             </div>
         );
     }
@@ -135,10 +182,10 @@ function TemplatePreview({ template, colors }: Pick<ManifestCardProps, 'template
 }
 
 /** One client template or admin theme in its list. */
-export default function ManifestCard({ template, colors, warnings, note, actions, isDefault, defaultLabel, isBusy, onSetDefault }: ManifestCardProps) {
+export default function ManifestCard({ template, colors, drawing = 'client', warnings, note, actions, isDefault, defaultLabel, isBusy, onSetDefault }: ManifestCardProps) {
     return (
         <div className="vora-card flex flex-col overflow-hidden" style={isDefault ? { boxShadow: '0 0 0 2px var(--vora-accent-500)' } : undefined}>
-            <TemplatePreview template={template} colors={colors} />
+            <TemplatePreview template={template} colors={colors} drawing={drawing} />
             <div className="flex flex-1 flex-col p-5">
                 <div className="mb-1 flex items-start justify-between gap-2">
                     <h3 className="m-0 min-w-0 text-sm font-semibold [overflow-wrap:anywhere]" style={{ color: 'var(--vora-text-primary)' }}>{template.name}</h3>

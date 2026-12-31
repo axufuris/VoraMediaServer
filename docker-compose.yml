@@ -24,6 +24,7 @@ services:
       - StoragePaths__Logs=/app/data/logs
       - StoragePaths__Backups=/app/data/backups
       - StoragePaths__Templates=/app/data/templates
+      - StoragePaths__Themes=/app/data/themes
       - StoragePaths__DataProtection=/app/data/dp-keys
       - StoragePaths__VideoThumbnails=/app/data/video-thumbnails
     ports:

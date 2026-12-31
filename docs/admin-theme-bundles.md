@@ -1,192 +1,109 @@
-# Admin Theme Bundles
+# Admin themes
 
-How to author a plugin-shipped admin theme for Vora.
+How the server admin's look works: the built-in themes, the ones admins make, and the files behind them. Client templates are the same idea for the screens people watch on, and share most of this code; [`design/client-templates.md`](design/client-templates.md) covers the parts both use.
 
-## What a bundle is
+One theme is the default (`ServerSetting.AdminThemeId`) and every admin of the server sees it. There is nothing to share and nothing to pick per person. Vora Dark, Vora Light and Vora Ocean are built in and cannot be changed, only copied.
 
-A theme bundle is a folder on the server at:
+## Making one
+
+**Admin → Appearance** lists the themes. **New theme** starts from Vora Dark, and **Copy** from any other. The editor (`/admin/appearance/:themeId`) shows a sample of the admin beside the settings, at computer and phone size, drawn with the admin's own parts. The real admin changes after a save, and only while the theme is the default; every open admin page follows without a reload.
+
+**Export** gives a zip, **Import** takes one and always adds a new theme. Deleting the default puts the admin back on Vora Dark.
+
+`?theme=<id>` on any admin address shows a theme without saving it. Use `?theme=vora-dark` to get back from one that cannot be read.
+
+## Where the files are
+
+`ThemeBundleLoader` reads two folders; the first that holds an id wins:
+
+1. `StorageRoots.Themes`: `StoragePaths__Themes` when set, else `themes/` beside the other data folders (`/app/data/themes` in Docker).
+2. `Themes/` in the app folder, for themes placed there by hand. In Docker an update wipes it. One found there can be copied and exported, not changed.
+
+They are read when the server starts and when an admin opens Appearance. Nothing watches or polls them.
 
 ```
-<Vora install>/Themes/<theme-id>/
-```
-
-It contains a `manifest.json` describing the theme's tokens and backgrounds, plus an optional `assets/` folder of images the manifest references.
-
-The folder name **must** match the manifest's `id` field. Mismatches are rejected at load time.
-
-The reserved ids `vora-default` and `vora-dark` cannot be used — they're the built-in themes that ship with Vora.
-
-## Minimum layout
-
-```
-Themes/
-  midnight-cinema/
+themes/
+  midnight/
     manifest.json
     assets/
-      preview.png
-      canvas-grain.svg
+      canvas.jpg
 ```
 
-Theme bundles live in a top-level `Themes/` folder, separate from `Plugins/`. Code plugins (`.dll` files) and theme bundles (folders with `manifest.json`) are different artifacts and stay in different directories so the plugin loader never accidentally walks into a theme bundle.
+The folder name must match the manifest's `id`. The three built-in ids are reserved. Themes and their pictures are part of a backup (`templates.admin-themes`).
 
 ## manifest.json
 
-This is the same shape the frontend uses for its built-in themes. See
-`src/Vora.Web/src/theme/types.ts` for the full TypeScript definition and
-`src/Vora.Web/src/theme/themes/voraDark.ts` for a complete worked example.
-
-Minimum required fields are `id`, `name`, `version`, and a `tokens` block. Everything else is optional.
+`src/Vora.Web/src/theme/types.ts` has the full type and `src/Vora.Web/src/theme/themes/voraDark.ts` a complete example. `id`, `name`, `version` and `tokens.colors` are required.
 
 ```jsonc
 {
-  "id": "midnight-cinema",
-  "name": "Midnight Cinema",
+  "id": "midnight",
+  "name": "Midnight",
   "version": "1.0.0",
-  "author": "You",
-  "description": "Deep navy surfaces with a teal accent.",
-  "preview": "preview.png",
-
+  "extends": "vora-dark",
   "tokens": {
-    "colors": {
-      "bgCanvas": "#0b0f17",
-      "bgSurface": "#131a25",
-      "bgRaised": "#1c2433",
-      "bgSunken": "#070a10",
-      "bgOverlay": "rgba(0,0,0,0.7)",
-
-      "borderSubtle": "#1f2839",
-      "borderStrong": "#2f3a52",
-      "borderFocus": "#14b8a6",
-
-      "textPrimary": "#f1f5f9",
-      "textSecondary": "#cbd5e1",
-      "textMuted": "#64748b",
-      "textDisabled": "#475569",
-      "textInverse": "#0b0f17",
-
-      "accent500": "#14b8a6",
-      "accentHover": "#2dd4bf",
-      "accentActive": "#5eead4",
-      "accentSoft": "rgba(20,184,166,0.15)",
-      "accentSoftHover": "rgba(20,184,166,0.25)",
-      "accentText": "#5eead4",
-      "accentContrast": "#0b0f17",
-
-      "success500": "#22c55e",
-      "successSoft": "rgba(34,197,94,0.15)",
-      "successText": "#86efac",
-
-      "warning500": "#eab308",
-      "warningSoft": "rgba(234,179,8,0.15)",
-      "warningText": "#fde047",
-
-      "danger500": "#ef4444",
-      "dangerSoft": "rgba(239,68,68,0.15)",
-      "dangerText": "#fca5a5",
-
-      "info500": "#0ea5e9",
-      "infoSoft": "rgba(14,165,233,0.15)",
-      "infoText": "#7dd3fc"
-    },
-
-    "typography": {
-      "fontSans": "\"Inter\", system-ui, sans-serif",
-      "fontMono": "\"JetBrains Mono\", monospace"
-    },
-
-    "radii":   { "sm": "4px", "md": "6px", "lg": "10px", "xl": "14px", "pill": "9999px" },
-    "shadows": {
-      "sm":      "0 1px 2px rgba(0,0,0,0.4)",
-      "md":      "0 4px 8px rgba(0,0,0,0.5)",
-      "lg":      "0 12px 24px rgba(0,0,0,0.6)",
-      "overlay": "0 24px 48px rgba(0,0,0,0.8)"
-    },
-    "motion": {
-      "durationFast": "150ms",
-      "durationMed":  "200ms",
-      "easeOut":      "cubic-bezier(0.2, 0.0, 0.0, 1)"
-    },
-    "layout": {
-      "topbarHeight":     "56px",
-      "sidebarWidth":     "240px",
-      "sidebarRailWidth": "64px"
-    },
-    "misc": {
-      "skeletonShimmer": "#1c2433",
-      "accentFocusRing": "rgba(20,184,166,0.25)"
-    }
+    "colors": { "bgCanvas": "#0b0f17", "accent500": "#14b8a6" },
+    "radii": { "lg": "14px" },
+    "layout": { "sidebarWidth": "260px" }
   },
-
+  "style": {
+    "sidebar": { "fill": "#101828", "text": "#dbe4f0" },
+    "page": { "size": "compact" }
+  },
   "backgrounds": {
-    "canvas": {
-      "image": "canvas-grain.svg",
-      "opacity": 1,
-      "position": "center",
-      "size": "cover",
-      "tint": "rgba(11,15,23,0.5)"
-    },
-    "pageHeader": null
+    "canvas": { "image": "canvas.jpg", "position": "center", "size": "cover", "tint": "rgba(11,15,23,0.5)" }
   }
 }
 ```
 
-Older bundles may still have a top-level `layout` block (`sidebar`, `header`, `density`,
-`card`). Nothing ever read it, so it is ignored.
+A theme placed by hand may leave tokens out: they come from the built-in theme in `extends`, or from Vora Dark. One the editor writes is always complete (`BuiltInThemes.CopyInto`). `Vora.Application/Themes/BuiltIn/` repeats the web's built-in themes for that, so **change one in both places**; `theme/builtInFiles.test.ts` fails when they differ.
 
-## Images
+### Style
 
-Image references in `manifest.json` (the `preview` field and any
-`backgrounds.*.image`) are **relative to the `assets/` folder**, not the
-bundle root. So `"image": "canvas-grain.svg"` resolves to
-`assets/canvas-grain.svg`.
+| Group | Settings | What it changes |
+|---|---|---|
+| `buttons` | `shape` square / rounded / pill, `radius`, `fill`, `text`, `border`, `highlight`, `highlightText` | every button except the main one, which keeps the accent |
+| `tabs` | `style` pill / filled / underline (underline in the built-in themes), the same colors | tab strips |
+| `fields` | `radius` 0-40, `fill`, `text`, `border` | boxes you type in and lists |
+| `sidebar` | `fill`, `text`, `border`, `openFill`, `openText` | the menu, and the page that is open in it |
+| `topBar` | `fill`, `text`, `border` | the bar across the top |
+| `navigation` | `placement` attached / floating, `radius` | the menu's place, on a computer only |
+| `page` | `size` compact / normal / large | the root font size, 93.75% or 112.5%, so text, controls and spacing scale together |
+| `cards` | `border` | the edge of cards |
+| `surfaces` | `look` solid / frosted / tinted | what menus, dialogs and buttons are made of |
 
-Allowed image sources:
+`fields`, `sidebar`, `topBar` and `page` are for admin themes only. The web writes them as variables and `data-vora-*` marks in `theme/applyStyle.ts`, and `styles/tokens.css` reads them with the normal look as the fallback. **Keep control sizes in `rem`** there, or `page.size` stops reaching them.
 
-- `assets/...` paths inside your bundle (preferred — keeps the theme self-contained)
-- `data:image/png;base64,...`, `data:image/svg+xml,...`, etc.
-- `https://` URLs (external host — caveat: leaks the user's IP to that host)
+A new setting needs: `TemplateStyle.cs` (what is allowed), `TemplateReadability.cs` when it is a text color, `theme/types.ts`, `applyStyle.ts`, `tokens.css`, and one entry in `components/Admin/Templates/themeFields.ts`, which draws its control.
 
-`http://` URLs, `javascript:`, and anything that contains characters that
-could escape a CSS `url("…")` context (`"`, `(`, `)`, `\`, newlines) are
-rejected by the runtime sanitizer.
+### Pictures
 
-An SVG data URI that points at a gradient or filter contains `url(#id)`.
-Percent-encode those parentheses (`url%28%23id%29`) or the whole image is
-rejected with a console warning. `theme/builtInBackgrounds.test.ts` checks
-every built-in theme and template background against the sanitizer.
+`backgrounds.canvas` sits behind every page and `backgrounds.pageHeader` behind the page titles. `image` is a file in `assets/`, an `https` address or a `data:image` value; an `https` one tells that host who opened the admin. `tint` is a color laid over the picture so text stays readable.
 
-Vora serves your assets from `/api/admin/themes/<theme-id>/assets/<file>`.
-That endpoint enforces path-traversal protection — any request that resolves
-outside your bundle's `assets/` folder returns 404.
+An SVG data URI that points at a gradient contains `url(#id)`. Percent-encode those parentheses or the whole image is refused.
 
-## The `tint` overlay (important)
+## What the server checks
 
-The runtime applies image-slot backgrounds as a **layered** background:
+The same rules as client templates (`TemplateManifestValidator`, `TemplateStyle`): a wrong value is refused with the setting's name. Text that is hard to read against its background is a warning, shown in the editor and on the card, and does not stop a save.
 
-```css
-background-image:
-    linear-gradient(<tint>, <tint>),
-    url(<your-image>);
-```
+`ThemeMetaVM.Revision` is a hash of the manifest and its pictures. The web keeps its last downloaded copy under server, id and revision, so the admin opens in the right look and an edit shows at once.
 
-That is, the tint sits *over* the image as a constant-color overlay. This
-is what keeps text on top of the surface legible regardless of what image
-you choose. Set the `tint` to a semi-transparent version of the surface's
-solid color (`tokens.colors.bgCanvas` for the canvas slot, etc.) and adjust
-the alpha until the image reads at the strength you want.
+## Endpoints
 
-## Activating
+`Vora.Api/Endpoints/ThemeEndpoints.cs`, admins only except the pictures:
 
-Drop the folder, then go to **Admin → Server → Appearance**. Opening that page
-reads the themes folder again, so your theme appears in the picker alongside the built-ins, tagged with a "Plugin" badge. Click
-"Set active" to apply it server-wide.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/admin/themes`, `/{id}` | the themes with manifest, warnings and `canEdit` |
+| `POST` | `/api/admin/themes`, `/{id}/copy`, `/import` | make one |
+| `PUT` | `/api/admin/themes/{id}` | save, with the revision that was opened; 409 when someone saved since |
+| `DELETE` | `/api/admin/themes/{id}` | delete |
+| `POST` | `/api/admin/themes/check` | what is wrong with an unsaved one |
+| `POST` | `/api/admin/themes/{id}/pictures` | add a picture |
+| `GET` | `/api/admin/themes/{id}/export`, `/{id}/manifest` | the zip, the manifest |
+| `GET`, `PUT` | `/api/admin/themes/active` | the default; a change raises `AdminThemeChanged` |
+| `GET` | `/api/admin/themes/{id}/assets/{file}` | a picture, without signing in, so uploads get a name nobody can guess |
 
-## Troubleshooting
+## When a theme does not show up
 
-The bundle loader logs to the API console at startup. Look for lines
-prefixed `[Theme bundles]`:
-
-- `Loaded '<id>' (<name>)` — bundle parsed successfully.
-- `Skipping <folder>: missing manifest.json` — your folder doesn't have a manifest at the top level.
-- `Skipping <folder>: duplicate theme id '<id>'` — two bundles declare the same id; one was already loaded.
-- `Rejected <folder>: <reason>` — the manifest is malformed or violates a constraint (folder name vs id mismatch, reserved id, missing required fields).
+The log names the reason on a line starting `Skipping admin theme` or `Rejected admin theme`: no `manifest.json`, a folder name that differs from the id, a reserved or repeated id, or a bad value.
