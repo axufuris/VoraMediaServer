@@ -193,7 +193,7 @@ public sealed class LiveRemuxTests : IAsyncDisposable
         new TimeshiftVideo(Substitute.For<ISystemSettingsRepository>(), Substitute.For<IHardwareCapabilityService>(), Substitute.For<IEncodeSlots>(), NullLogger<TimeshiftVideo>.Instance)
             .ReadFormatAsync(segment, cancellationToken);
 
-    private IptvManager Manager()
+    private IptvManager Manager(Func<ITimeshiftVideo, ITimeshiftVideo>? watch = null)
     {
         var settings = Substitute.For<ISystemSettingsRepository>();
         settings.GetSettingsAsync().Returns(new ServerSetting { UseHardwareAcceleration = false });
@@ -201,6 +201,7 @@ public sealed class LiveRemuxTests : IAsyncDisposable
         signer.Sign(default!, default!, default).ReturnsForAnyArgs("token");
         var protector = Substitute.For<IIptvSecretProtector>();
         var slots = new EncodeSlots([_coordinator]);
+        ITimeshiftVideo video = new TimeshiftVideo(settings, Substitute.For<IHardwareCapabilityService>(), slots, NullLogger<TimeshiftVideo>.Instance);
 
         return new IptvManager(
             _repository,
@@ -210,7 +211,7 @@ public sealed class LiveRemuxTests : IAsyncDisposable
             _coordinator,
             _tuners,
             signer,
-            new TimeshiftVideo(settings, Substitute.For<IHardwareCapabilityService>(), slots, NullLogger<TimeshiftVideo>.Instance),
+            watch?.Invoke(video) ?? video,
             slots,
             Substitute.For<IIptvChannelLoader>(),
             new IptvUpstreamResolver(protector),
@@ -266,6 +267,42 @@ public sealed class LiveRemuxTests : IAsyncDisposable
         master.Should().Contain("#EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\",NAME=\"Closed captions\",INSTREAM-ID=\"CC1\"")
             .And.Contain("CLOSED-CAPTIONS=\"cc\"")
             .And.EndWith("\nindex.m3u8\n");
+    }
+
+    [Fact]
+    public async Task A_stream_whose_first_segments_are_gone_before_they_are_read_keeps_its_captions()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var channel = Serve(await BroadcastCaptionSample.CreateAsync(_root, seconds: 48, cancellationToken));
+        var upstream = new IptvUpstream(channel.StreamUrl, IptvRequestPolicy.None);
+
+        var url = await Manager(video => new ReadsOnceTheWindowHasRolled(video)).StartLiveRemuxAsync(channel, upstream, _viewer, connectionLimit: 1);
+
+        File.Exists(Path.Combine(SessionFolder(url), "seg_001.ts")).Should().BeFalse("the test is about a window that has rolled past it");
+        url.Should().EndWith("/master.m3u8");
+        (await File.ReadAllTextAsync(Path.Combine(SessionFolder(url), "master.m3u8"), cancellationToken)).Should().Contain("INSTREAM-ID=\"CC1\"");
+    }
+
+    private sealed class ReadsOnceTheWindowHasRolled(ITimeshiftVideo inner) : ITimeshiftVideo
+    {
+        public async Task<LiveVideoFormat?> ReadFormatAsync(string segmentPath, CancellationToken cancellationToken = default)
+        {
+            var format = await inner.ReadFormatAsync(segmentPath, cancellationToken);
+            var folder = Path.GetDirectoryName(segmentPath)!;
+            var giveUp = DateTime.UtcNow.AddSeconds(60);
+            while (string.CompareOrdinal(Directory.GetFiles(folder, "seg_*.ts").Min(), Path.Combine(folder, "seg_002.ts")) < 0 && DateTime.UtcNow < giveUp)
+            {
+                await Task.Delay(100, cancellationToken);
+            }
+            return format;
+        }
+
+        public Task<LiveStreamTracks?> ReadStreamTracksAsync(string segmentPath, CancellationToken cancellationToken = default) =>
+            inner.ReadStreamTracksAsync(segmentPath, cancellationToken);
+
+        public Task<TimeshiftVideoArguments> EncodeArgumentsAsync(LiveVideoEncode encode, Guid viewerKey, bool onCpu, CancellationToken cancellationToken = default) =>
+            inner.EncodeArgumentsAsync(encode, viewerKey, onCpu, cancellationToken);
     }
 
     [Fact]
