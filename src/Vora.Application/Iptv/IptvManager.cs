@@ -50,6 +50,7 @@ public class IptvManager : IIptvManager
     private const string SegmentFilePattern = "seg_%03d.ts";
     private const string SegmentPrefix = "seg_";
     private const string SegmentExtension = ".ts";
+    private const int SegmentReadAttempts = 3;
     private const string TimeshiftTokenScope = "timeshift";
     private const string ProviderGuideSuffix = " (provider guide)";
     private const string DeviceGuideSuffix = " (HDHomeRun guide)";
@@ -710,11 +711,8 @@ public class IptvManager : IIptvManager
 
     private async Task DeclareTracksAsync(IptvChannel channel, TimeshiftRun run, int segmentSeconds, string label)
     {
-        var newest = Segments(run.SessionPath).TakeLast(2).Select(segment => segment.File).ToList();
-        if (newest.Count == 0) return;
-        var segmentBytes = newest.Select(file => file.Length).ToList();
-
-        var tracks = await _timeshiftVideo.ReadStreamTracksAsync(newest[^1].FullName);
+        var segmentBytes = Segments(run.SessionPath).TakeLast(2).Select(segment => segment.File.Length).ToList();
+        var tracks = await ReadNewestSegmentAsync(run, path => _timeshiftVideo.ReadStreamTracksAsync(path));
         if (tracks is not { HasVideo: true }) return;
 
         string? subtitlePlaylist = null;
@@ -828,9 +826,8 @@ public class IptvManager : IIptvManager
     private async Task<LiveVideoFormat?> LearnVideoFormatAsync(IptvChannel channel, LiveVideoFormat? known, Guid profileId, TimeshiftRun run)
     {
         if (!await WaitForSegmentAsync(profileId, run, number: 0)) return null;
-        if (Segments(run.SessionPath) is not [.., var newest]) return null;
 
-        var seen = await _timeshiftVideo.ReadFormatAsync(newest.File.FullName);
+        var seen = await ReadNewestSegmentAsync(run, path => _timeshiftVideo.ReadFormatAsync(path));
         if (seen is null || seen == known) return seen;
 
         try
@@ -856,6 +853,19 @@ public class IptvManager : IIptvManager
             await Task.Delay(InitializationRetryDelayMs);
         }
         return true;
+    }
+
+    // Tries the next one when the live remux deleted the segment before it was read.
+    private static async Task<T?> ReadNewestSegmentAsync<T>(TimeshiftRun run, Func<string, Task<T?>> read) where T : class
+    {
+        for (var attempt = 0; attempt < SegmentReadAttempts; attempt++)
+        {
+            if (Segments(run.SessionPath) is not [.., var newest]) return null;
+
+            var result = await read(newest.File.FullName);
+            if (result is not null || File.Exists(newest.File.FullName)) return result;
+        }
+        return null;
     }
 
     // The finished segments still in the session's folder, oldest first.

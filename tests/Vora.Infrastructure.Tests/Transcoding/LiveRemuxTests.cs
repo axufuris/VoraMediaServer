@@ -18,6 +18,8 @@ namespace Vora.Infrastructure.Tests.Transcoding;
 public sealed class LiveRemuxTests : IAsyncDisposable
 {
     private const int ChunkBytes = 64 * 1024;
+    // Several times faster than a broadcast, but slow enough that a segment lasts longer than it takes to read it.
+    private static readonly TimeSpan ChunkDelay = TimeSpan.FromMilliseconds(60);
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "vora-live-remux-" + Guid.NewGuid().ToString("N"));
     private readonly IIptvRepository _repository = Substitute.For<IIptvRepository>();
@@ -442,7 +444,7 @@ public sealed class LiveRemuxTests : IAsyncDisposable
                 for (var offset = 0; offset < stream.Length; offset += ChunkBytes)
                 {
                     await network.WriteAsync(stream.AsMemory(offset, Math.Min(ChunkBytes, stream.Length - offset)), cancellationToken);
-                    await Task.Delay(15, cancellationToken);
+                    await Task.Delay(ChunkDelay, cancellationToken);
                 }
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
