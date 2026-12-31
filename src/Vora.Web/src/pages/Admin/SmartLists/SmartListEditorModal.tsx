@@ -88,7 +88,6 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                             value={form.mode}
                             onSelect={mode => update({ mode })}
                             options={[{ value: 'rules', label: 'Rule-based' }, { value: 'collection', label: 'Collection-based' }]}
-                            className="w-full"
                         />
                     )}
 

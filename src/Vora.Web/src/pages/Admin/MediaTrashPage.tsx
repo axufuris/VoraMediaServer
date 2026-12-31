@@ -8,6 +8,7 @@ import TrashRetentionSettings from '../../components/Admin/Settings/Server/Trash
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { episodeCode, seasonName } from '../../utils/seasonLabel';
 import Button from '../../components/Client/Primitives/Button';
+import { ROW_COLUMNS } from '../../components/Admin/Primitives/wideLayout';
 
 const TYPE_LABELS: Record<string, string> = {
     Movie: 'Movie',
@@ -88,7 +89,7 @@ export default function MediaTrashPage() {
                 description="Titles whose files have gone missing. Watch progress and ratings are kept, and a title comes back by itself when its file does."
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-6xl pt-6 space-y-6">
+            <div className="px-8 max-md:px-4 pb-10 pt-6 space-y-6">
                 {loading ? (
                     <div className="vora-skeleton h-48" />
                 ) : items.length === 0 ? (
@@ -100,7 +101,7 @@ export default function MediaTrashPage() {
                         />
                     </div>
                 ) : (
-                    <div className="space-y-2">
+                    <div className={ROW_COLUMNS}>
                         {items.map(item => (
                             <div key={item.id} className="vora-card p-3 flex items-center gap-4 max-md:flex-wrap max-md:gap-3">
                                 <div className="w-12 h-[72px] shrink-0 overflow-hidden rounded-sm" style={{ background: 'var(--vora-bg-sunken)' }}>

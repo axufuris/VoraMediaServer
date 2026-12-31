@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Chip from '../../Client/Primitives/Chip';
 
 interface SegmentedProps<TValue extends string> {
     options: readonly { value: TValue; label: ReactNode }[];
@@ -10,26 +11,25 @@ interface SegmentedProps<TValue extends string> {
     className?: string;
 }
 
-/** A few choices joined in one box. */
+/** A few choices side by side. Each is a chip, so one that is off still looks like something to press. */
 export default function Segmented<TValue extends string>({ options, value, onSelect, label, labelledBy, className }: SegmentedProps<TValue>) {
     const isOneOf = typeof value === 'string';
     return (
-        <div role={isOneOf ? 'radiogroup' : 'group'} aria-label={label} aria-labelledby={labelledBy} className={`vora-segmented ${className ?? ''}`.trim()}>
+        <div role={isOneOf ? 'radiogroup' : 'group'} aria-label={label} aria-labelledby={labelledBy} className={`flex flex-wrap gap-2 ${className ?? ''}`.trim()}>
             {options.map(option => {
                 const isOn = isOneOf ? option.value === value : value.includes(option.value);
                 return (
-                    <button
+                    <Chip
                         key={option.value}
                         type="button"
                         role={isOneOf ? 'radio' : undefined}
                         aria-checked={isOneOf ? isOn : undefined}
                         aria-pressed={isOneOf ? undefined : isOn}
-                        data-active={isOn}
+                        selected={isOn}
                         onClick={() => onSelect(option.value)}
-                        className="vora-segment vora-focus-fill"
                     >
                         {option.label}
-                    </button>
+                    </Chip>
                 );
             })}
         </div>

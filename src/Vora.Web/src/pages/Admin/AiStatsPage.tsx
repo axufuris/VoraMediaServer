@@ -106,7 +106,7 @@ export default function AiStatsPage() {
                 }
             />
 
-            <div className="p-8 max-md:p-4 max-w-7xl space-y-6">
+            <div className="p-8 max-md:p-4 space-y-6">
                 <form onSubmit={handleFilter} className="vora-card p-4 flex flex-wrap items-end gap-3">
                     <div>
                         <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">Start Date</label>

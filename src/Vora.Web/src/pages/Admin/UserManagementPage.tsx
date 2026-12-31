@@ -247,7 +247,7 @@ export default function UserManagementPage() {
                 actions={<Button type="button" onClick={() => setAddingUser(true)} variant="primary">Add user</Button>}
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
+            <div className="px-8 max-md:px-4 pt-6 pb-10">
                 {tab === 'accounts' && (
                     loading ? (
                         <div className="vora-skeleton h-32" />

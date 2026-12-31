@@ -232,7 +232,7 @@ export default function SetupGuidePage() {
         return (
             <div data-vora-page="">
                 <PageHeader title="Set up Vora" />
-                <div className="max-w-6xl px-4 pt-6 md:px-8"><div className="vora-skeleton h-72" /></div>
+                <div className="px-4 pt-6 md:px-8"><div className="vora-skeleton h-72" /></div>
             </div>
         );
     }
@@ -255,7 +255,7 @@ export default function SetupGuidePage() {
                 description={current.group ? `${current.group} · ${current.title}` : current.title}
                 actions={<Button type="button" onClick={skipSetup} size="xs">{finished ? 'Close guide' : 'Skip setup'}</Button>}
             />
-            <div className="grid w-full max-w-6xl flex-1 gap-7 px-4 pt-6 pb-8 md:px-8 lg:grid-cols-[240px_minmax(0,1fr)] max-md:content-start">
+            <div className="grid w-full flex-1 gap-7 px-4 pt-6 pb-8 md:px-8 lg:grid-cols-[240px_minmax(0,1fr)] max-md:content-start">
                 <aside className="flex flex-col gap-3 self-start lg:sticky lg:top-24" aria-label="Setup steps">
                     <div className="flex items-center justify-between gap-2">
                         <span className="text-xs text-[var(--vora-text-muted)]">Step <b className="tabular-nums text-[var(--vora-text-secondary)]">{index + 1}</b> of <b className="tabular-nums text-[var(--vora-text-secondary)]">{steps.length}</b></span>
@@ -327,7 +327,7 @@ export default function SetupGuidePage() {
                 </div>
             </div>
             <div className="sticky bottom-0 z-10 border-t border-[var(--vora-border-subtle)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_90%,transparent)] backdrop-blur-md">
-                <div className="flex w-full max-w-6xl flex-wrap items-center gap-2.5 px-4 py-3 md:px-8">
+                <div className="flex w-full flex-wrap items-center gap-2.5 px-4 py-3 md:px-8">
                     {index > 0 && <Button type="button" onClick={() => void goTo(steps[index - 1].id)} disabled={busy} variant="ghost">← Back</Button>}
                     <div className="min-w-0 flex-1">{error && <StatusMessage tone="error">{error}</StatusMessage>}</div>
                     {SKIPPABLE_STEPS.includes(current.id) && (

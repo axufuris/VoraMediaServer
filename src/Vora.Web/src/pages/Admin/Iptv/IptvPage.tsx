@@ -318,7 +318,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
     if (isLoading) return (
         <div data-vora-page="">
             <PageHeader title={pageTitle} />
-            <div className="px-8 max-md:px-4 max-w-7xl"><div className="vora-skeleton h-64" /></div>
+            <div className="px-8 max-md:px-4"><div className="vora-skeleton h-64" /></div>
         </div>
     );
 
@@ -329,7 +329,7 @@ export default function IptvPage({ kind }: IptvPageProps) {
                 description={isRadio ? 'Stations people can listen to, and where they come from.' : 'Where your channels and TV guide come from.'}
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-7xl">
+            <div className="px-8 max-md:px-4 pt-6 pb-10">
                 <FeatureToggle
                     featureKey={isRadio ? 'internetRadio' : 'liveTv'}
                     label={`Enable ${pageTitle}`}

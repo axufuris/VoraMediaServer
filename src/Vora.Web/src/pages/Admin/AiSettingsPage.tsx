@@ -33,7 +33,7 @@ export default function AiSettingsPage() {
                 description="Where Vora's AI features send their requests, and which model does each job: OpenAI, another service, or a model you run yourself."
             />
 
-            <div className="max-w-6xl space-y-6 p-8 max-md:p-4">
+            <div className="space-y-6 p-8 max-md:p-4">
                 <section className="vora-card flex flex-col gap-5 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
