@@ -151,7 +151,7 @@ export interface TemplateStyle {
     cards?: { radius?: number; border?: string; highlight?: string; showTitles?: boolean };
     rows?: { posterSize?: PosterSize; spacing?: number; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize }>> };
     grids?: { posterSize?: PosterSize; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize; columns?: number }>> };
-    navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number; autoHide?: boolean };
+    navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number; autoHide?: boolean; autoCollapse?: boolean };
     /** What menus, dialogs and buttons are made of. */
     surfaces?: { look?: SurfaceLook };
     /** A short greeting on Home. */

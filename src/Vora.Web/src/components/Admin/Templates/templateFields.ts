@@ -32,13 +32,21 @@ export interface ChoiceField extends FieldBase {
     automatic: string;
 }
 
+/** One of several on and off settings of a block, or none of them. */
+export interface FlagField extends FieldBase {
+    kind: 'flag';
+    options: { name: string; label: string }[];
+    /** What none of them means. */
+    automatic: string;
+}
+
 export interface TextField extends FieldBase {
     kind: 'text';
     maxLength: number;
     placeholder: string;
 }
 
-export type TemplateField = ColorField | NumberField | ChoiceField | TextField;
+export type TemplateField = ColorField | NumberField | ChoiceField | FlagField | TextField;
 
 export interface FieldGroup {
     title?: string;
@@ -246,13 +254,13 @@ export const FIELD_SECTIONS: FieldSection[] = [
                 },
                 {
                     kind: 'choice', path: 'style.navigation.size', label: 'Size', automatic: 'Each app’s own',
-                    info: 'With names shows an icon and a name for each page. Icons only keeps the menu narrow on the web and on a TV, and shows the name beside the icon you are on. Left automatic, each person can open or fold the menu on the web, and on a TV it opens over the page when the remote is on it. Phones and tablets hide the menu until its button is tapped.',
-                    options: [{ value: 'full', label: 'With names' }, { value: 'icons', label: 'Icons only' }],
+                    info: 'With names shows an icon and a name for each page. Icons only keeps the menu narrow on the web and on a TV even while you use it, and shows the name beside the icon you are on. For a menu that opens when you go to it, pick Shrinks to icons below instead. Left automatic, each person can open or fold the menu on the web, and on a TV it opens over the page when the remote is on it. Phones and tablets hide the menu until its button is tapped.',
+                    options: [{ value: 'full', label: 'With names' }, { value: 'icons', label: 'Icons only, never opens' }],
                 },
                 {
-                    kind: 'choice', path: 'style.navigation.autoHide', label: 'When not in use', automatic: 'Always there',
-                    info: 'Hidden takes the menu off the screen, so pages use its space, and it slides in from the side when someone goes to it. On a TV that is moving left past the first item, or pressing Back. On the web it is the small handle at the left edge, by mouse, tap or keyboard. Not used on iPhone, iPad and Apple TV, which keep the menu Apple draws.',
-                    options: [{ value: false, label: 'Always there' }, { value: true, label: 'Hidden' }],
+                    kind: 'flag', path: 'style.navigation', label: 'When not in use', automatic: 'Always there',
+                    info: 'Shrinks to icons keeps only the icons at the side, and the menu opens over the page with its names while someone uses it. On the web that is the mouse, the keyboard or its button. A TV menu already does this unless its size is With names. It does nothing when the size is Icons only. Hidden takes the menu off the screen, so pages use its space, and it slides in from the side when someone goes to it. On a TV that is moving left past the first item, or pressing Back. On the web it is the small handle at the left edge, by mouse, tap or keyboard. Not used on iPhone, iPad and Apple TV, which keep the menu Apple draws.',
+                    options: [{ name: 'autoCollapse', label: 'Shrinks to icons' }, { name: 'autoHide', label: 'Hidden' }],
                 },
                 {
                     kind: 'number', path: 'style.navigation.radius', label: 'Corner size', min: 0, max: 40, info: CORNER_INFO,

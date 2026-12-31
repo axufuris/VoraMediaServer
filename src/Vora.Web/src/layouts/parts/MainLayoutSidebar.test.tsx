@@ -134,6 +134,65 @@ describe('a menu that hides itself', () => {
     });
 });
 
+describe('a menu that shrinks to its icons', () => {
+    const renderShrinking = (props: { iconsOnly?: boolean; pin?: { pinned: boolean; onToggle: () => void } } = {}) => {
+        render(
+            <MemoryRouter>
+                <MainLayoutSidebar
+                    navItems={items}
+                    pinnedItems={items}
+                    isEditingNav={false}
+                    onToggleEditNav={vi.fn()}
+                    onMoveItem={vi.fn()}
+                    onTogglePin={vi.fn()}
+                    collapsed={false}
+                    autoCollapse
+                    onToggleCollapsed={vi.fn()}
+                    {...props}
+                />
+                <button type="button">On the page</button>
+            </MemoryRouter>,
+        );
+        const panel = screen.getByTestId('sidebar-panel');
+        return { panel, isFolded: () => panel.className.includes('md:w-[4.5rem]') };
+    };
+
+    it('opens over the page for the mouse and shrinks when it leaves', () => {
+        const { panel, isFolded } = renderShrinking();
+        expect(isFolded()).toBe(true);
+
+        fireEvent.pointerEnter(panel.parentElement!, { pointerType: 'mouse' });
+        expect(isFolded()).toBe(false);
+        expect(panel.className).toContain('md:absolute');
+
+        fireEvent.pointerLeave(panel.parentElement!);
+        expect(isFolded()).toBe(true);
+    });
+
+    it('opens from its button, for touch, and shrinks when the focus leaves', () => {
+        const { panel, isFolded } = renderShrinking();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+        expect(isFolded()).toBe(false);
+        expect(panel.contains(document.activeElement)).toBe(true);
+
+        act(() => screen.getByRole('button', { name: 'On the page' }).focus());
+        expect(isFolded()).toBe(true);
+    });
+
+    it('cannot be pinned open in an installed app', () => {
+        const { isFolded } = renderShrinking({ pin: { pinned: true, onToggle: vi.fn() } });
+        expect(isFolded()).toBe(true);
+        expect(screen.queryByRole('button', { name: 'Pin sidebar' })).toBeNull();
+    });
+
+    it('never opens when the template keeps it to icons only', () => {
+        const { panel, isFolded } = renderShrinking({ iconsOnly: true });
+        fireEvent.pointerEnter(panel.parentElement!, { pointerType: 'mouse' });
+        expect(isFolded()).toBe(true);
+    });
+});
+
 const dataTransfer = () => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' });
 
 // jsdom's drag events carry no pointer position and rows have no size, so give
