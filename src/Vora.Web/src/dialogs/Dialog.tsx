@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { DialogContext, type AlertOptions, type ConfirmOptions, type PromptOptions, type DialogApi } from './useDialog';
 import { keepFocusInside, keepTabInside } from '../utils/focusTrap';
 import { focusOriginOf, returnFocusTo, type FocusOrigin } from '../hooks/useModalFocus';
+import Button from '../components/Client/Primitives/Button';
 import { TextArea, TextField } from '../components/Client/Primitives/Field';
 
 type DialogState = { id: number; origin: FocusOrigin } & (
@@ -191,10 +192,6 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
 
     const tone = dialog.options.tone ?? 'default';
     const startsOnCancel = tone === 'danger' && dialog.kind !== 'alert';
-    const confirmClass =
-        tone === 'danger' ? 'bg-[var(--vora-danger-500)] hover:bg-[var(--vora-danger-text)]'
-            : tone === 'success' ? 'bg-[var(--vora-success-500)] hover:bg-[var(--vora-success-text)]'
-                : 'bg-[var(--vora-accent-500)] hover:bg-[var(--vora-accent-hover)]';
 
     const handleCancel = useCallback(() => {
         if (dialog.kind === 'confirm') dialog.resolve(false);
@@ -328,25 +325,20 @@ function DialogShell({ dialog, onClose, settleHandoff, isTop, heldKeys }: Dialog
 
                 <div className="mt-6 flex justify-end gap-2">
                     {dialog.kind !== 'alert' && (
-                        <button
-                            ref={cancelButtonRef}
-                            type="button"
-                            onClick={handleCancel}
-                            className="vora-focus-fill px-4 py-2 rounded-[var(--vora-shape-button)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]"
-                        >
+                        <Button ref={cancelButtonRef} type="button" onClick={handleCancel}>
                             {dialog.options.cancelText ?? 'Cancel'}
-                        </button>
+                        </Button>
                     )}
-                    <button
+                    <Button
                         ref={confirmButtonRef}
                         type="button"
+                        variant={tone === 'danger' ? 'danger' : 'primary'}
                         onClick={handleConfirm}
                         data-filled="true"
                         data-tone={tone === 'default' ? undefined : tone}
-                        className={`vora-focus-fill px-4 py-2 rounded-[var(--vora-shape-button)] text-[var(--vora-accent-contrast)] ${confirmClass}`}
                     >
                         {dialog.options.confirmText ?? (dialog.kind === 'alert' ? 'OK' : 'Confirm')}
-                    </button>
+                    </Button>
                 </div>
             </div>
         </div>

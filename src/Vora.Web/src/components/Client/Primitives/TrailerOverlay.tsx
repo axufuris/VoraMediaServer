@@ -6,6 +6,7 @@ import { useFocusReturn, useFocusTrap } from '../../../hooks/useModalFocus';
 import { usePlayerCoversPage } from '../../../contexts/playerCover';
 import { passesFocusOn } from '../../../utils/focusTrap';
 import { useCloseWhenCovered } from '../../Iptv/useCloseWhenPlayerExpands';
+import Button from './Button';
 
 export interface TrailerSource {
     name: string;
@@ -71,18 +72,18 @@ function TrailerPlayer({ name, src, onClose }: { name: string; src: string; onCl
             data-vora-portal=""
             className="fixed inset-0 z-[99999] flex items-center justify-center bg-[var(--vora-bg-sunken)]"
         >
-            <button
+            <Button
                 ref={closeRef}
                 type="button"
                 onClick={onClose}
                 title="Close video"
-                className="vora-focus-fill absolute left-1/2 top-6 z-10 flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-[var(--vora-border-strong)] bg-[color-mix(in_srgb,var(--vora-bg-raised)_80%,transparent)] px-6 py-2.5 text-sm font-bold tracking-wider text-[var(--vora-text-primary)] backdrop-blur-md transition-colors"
+                className="absolute left-1/2 top-6 z-10 -translate-x-1/2"
             >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
-                CLOSE
-            </button>
+                Close
+            </Button>
             <iframe
                 className="h-full w-full border-none bg-[var(--vora-bg-sunken)]"
                 src={src}

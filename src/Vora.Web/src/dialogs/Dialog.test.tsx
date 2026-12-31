@@ -1042,9 +1042,9 @@ describe('Dialog system', () => {
         expect(dialog.closest('[data-vora-client], [data-vora-admin]')).toBeNull();
         const cancel = screen.getByRole('button', { name: 'Cancel' });
         const confirm = screen.getByRole('button', { name: 'Confirm' });
-        expect(cancel).toHaveClass('vora-focus-fill');
+        expect(cancel).toHaveClass('vora-button', 'vora-button-secondary', 'vora-focus-fill');
         expect(cancel).not.toHaveAttribute('data-filled');
-        expect(confirm).toHaveClass('vora-focus-fill');
+        expect(confirm).toHaveClass('vora-button', 'vora-button-primary', 'vora-focus-fill');
         expect(confirm).toHaveAttribute('data-filled', 'true');
         expect(confirm).not.toHaveAttribute('data-tone');
         fireEvent.keyDown(window, { key: 'Escape' });
@@ -1052,9 +1052,16 @@ describe('Dialog system', () => {
 
         await userEvent.click(screen.getByText('Open Delete'));
         const remove = screen.getByRole('button', { name: 'Delete' });
-        expect(remove).toHaveClass('vora-focus-fill');
+        expect(remove).toHaveClass('vora-button', 'vora-button-danger', 'vora-focus-fill');
         expect(remove).toHaveAttribute('data-filled', 'true');
         expect(remove).toHaveAttribute('data-tone', 'danger');
+    });
+
+    it('gives a button in a portal the fill, text and border a theme or template sets', () => {
+        const secondary = declarationsOf(readTokensCss(), ':is([data-vora-portal], [data-vora-admin]) .vora-button-secondary');
+        expect(secondary).toContain('background: var(--vora-button-fill, var(--vora-bg-surface))');
+        expect(secondary).toContain('color: var(--vora-button-text, var(--vora-text-primary))');
+        expect(secondary).toContain('border: 1px solid var(--vora-button-border, var(--vora-border-strong))');
     });
 
     it('styles a portal scope the way the client wrapper styles focus: fills for buttons, the ring for fields', () => {
