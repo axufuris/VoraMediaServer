@@ -50,6 +50,28 @@ public class PostgresNetworkTests(PostgresDatabase database) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task The_library_page_lists_titles_without_their_descriptions()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        await using var db = database.NewContext();
+
+        var library = new MediaLibrary { Name = "Movies " + tag, Type = LibraryType.Movie, FolderPaths = new List<string> { "/movies/" + tag } };
+        var arrival = new Movie { Title = "Arrival " + tag, LibraryId = library.Id, Overview = "A linguist meets visitors.", ContentRating = "PG-13" };
+        db.AddRange(library, arrival);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var items = await new MediaRepository(NullLogger<MediaRepository>.Instance, db)
+            .GetLibraryItemsAsync(library.Id, null, true, new List<Guid>(), new List<string>(), new List<string>(), false);
+
+        var item = items.Should().ContainSingle().Subject;
+        item.Title.Should().Be(arrival.Title);
+        item.ContentRating.Should().Be("PG-13");
+        item.Overview.Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_smart_collection_finds_titles_by_network_and_leaves_one_out()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);

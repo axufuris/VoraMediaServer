@@ -1204,9 +1204,12 @@ public partial class MediaRepository : IMediaRepository
 
         if (!hasAllAccess) query = query.Where(m => allowedLibs.Contains(m.LibraryId));
 
+        // No library page shows a description, and on a large library they are
+        // most of what a client has to download and read.
         return await TitlesInLibrary(query, libraryId)
             .Select(LibraryItemVM.ProjectionFor(profileId, _context.UserMediaStates, _context.UserMediaRatings)
-                .Assign(vm => vm.Networks, LibraryItemVM.NetworkNames(_context.Set<TvShow>())))
+                .Assign(vm => vm.Networks, LibraryItemVM.NetworkNames(_context.Set<TvShow>()))
+                .Assign(vm => vm.Overview, _ => null))
             .ToListAsync();
     }
 
